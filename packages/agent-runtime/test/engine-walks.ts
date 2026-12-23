@@ -12,16 +12,21 @@
 import assert from 'node:assert/strict';
 import { Cause, Effect, Exit } from 'effect';
 import type { EngineShape } from '../src/index.ts';
+import type { SessionInUse } from '../src/harness/cgroup.ts';
 import { noTranscript } from '../src/harness/transcript.ts';
 
 /** Where a walk moves a task: at work, or settled. */
 export type Moved = 'working' | 'succeeded' | 'failed' | 'stopped';
 
-/** What a session ended with: its process's exit code, what it stated, and the text it printed, stream by stream. */
+/**
+ * What a session ended with: its process's exit code, what it stated, and the text it printed, stream by stream; and what one at work
+ * holds of the machine.
+ */
 export type End = {
   readonly exitCode?: number;
   readonly closeout?: unknown;
   readonly printed?: { readonly stdout?: string; readonly stderr?: string };
+  readonly inUse?: SessionInUse;
 };
 
 /**
@@ -379,6 +384,30 @@ const OUTPUT: readonly Walk[] = [
       return asked(engine.output('a', 'stdout'));
     },
     says: { refused: 'OutputRefused' },
+  },
+];
+
+const IN_USE: readonly Walk[] = [
+  {
+    name: 'what a session holds of the machine is said while it is at work, and not before it starts, once it has ended, or for no task',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      const before = await asked(engine.inUse('a'));
+      await settle('a', 'working', { inUse: { memoryBytes: 2048, cpuSeconds: 1.5, at: '2026-12-23T10:00:00.000Z' } });
+      const working = await asked(engine.inUse('a'));
+      await settle('a', 'succeeded', { exitCode: 0 });
+      return [before, working, await asked(engine.inUse('a')), await asked(engine.inUse('nope'))];
+    },
+    says: [null, { memoryBytes: 2048, cpuSeconds: 1.5, at: '<time>' }, null, null],
+  },
+  {
+    name: 'a session at work in no scope of its own says nothing, never an estimate',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      await settle('a', 'working');
+      return asked(engine.inUse('a'));
+    },
+    says: null,
   },
 ];
 
@@ -845,6 +874,7 @@ export const WALKS = {
   logs: LOGS,
   feed: FEED,
   output: OUTPUT,
+  inUse: IN_USE,
   list: LIST,
   say: SAY,
   interrupt: INTERRUPT,

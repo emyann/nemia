@@ -4,11 +4,12 @@
  *
  * The ladder is the person's, from the artboard "Run component" (16 Nov), with the runs row of 6 Dec: a mark says its state and its id;
  * a line adds the step now, its title and its clock; a row or a card adds where it runs (factory / workflow), its round, what it waits
- * for in words, its steps as a graph, the step's budget, its cost and how many runs wait on it; a card at lg adds its labels and Open
- * run; a panel adds each step named under the graph with its agent, the facts (clock with its start, cost against the step's budget,
- * tokens and context, gates), the runs it waits on and that wait on it, and its session's last line. From md up the graph names the
- * step now and its round, so no chip or agent stands over it: the agent is said by the panel's graph alone (6 Dec). Layout matters at
- * md alone, and for the labels alone: a row has the width for them, a card leaves them to lg.
+ * for in words, its steps as a graph, the step's budget, its cost, the memory its sessions hold (23 Dec) and how many runs wait on it;
+ * a card at lg adds its labels and Open run; a panel adds each step named under the graph with its agent, the facts (clock with its
+ * start, cost against the step's budget, tokens and context, gates, memory and CPU), the runs it waits on and that wait on it, and its
+ * session's last line. From md up the graph names the step now and its round, so no chip or agent stands over it: the agent is said by
+ * the panel's graph alone (6 Dec). Layout matters at md alone, and for the labels alone: a row has the width for them, a card leaves
+ * them to lg.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -32,6 +33,7 @@ export type RunSays =
   | 'graph'
   | 'budget'
   | 'cost'
+  | 'memory'
   | 'waitedBy'
   | 'labels'
   | 'action'
@@ -54,6 +56,7 @@ const ofMd = (thing: RunSays) =>
   thing === 'graph' ||
   thing === 'budget' ||
   thing === 'cost' ||
+  thing === 'memory' ||
   thing === 'waitedBy';
 
 /** Added by the panel alone: its graph at M names each step and its agent. */
@@ -76,7 +79,7 @@ const smallestSizeSpec = spec<(thing: RunSays, layout: RunLayout) => RunSize>({
     },
     mdAddsWhatTheRunIsDoing: {
       description:
-        'Where it runs, the round, the words, the graph, the budget, the cost and who waits on it are said from md up, in either layout',
+        'Where it runs, the round, the words, the graph, the budget, the cost, the memory and who waits on it are said from md up, in either layout',
       condition: ({ input: [thing], output }) => !ofMd(thing) || output === 'md',
     },
     aRowSaysTheLabelsAtMd: {

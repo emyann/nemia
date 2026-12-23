@@ -46,6 +46,7 @@ const SESSION_METHODS = [
   'interruptSession',
   'sessionLogs',
   'sessionOutput',
+  'sessionInUse',
   'releaseSession',
   'sessionTranscript',
   'observeSessions',

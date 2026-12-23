@@ -374,7 +374,7 @@ Bring your own harness — three ways, in order of how much you have to write:
 |---|---|
 | `'claude'` | Claude Code as the engine runs it: every session on the Agent SDK — a task as a job, always in a process of its own, and a long-lived session (`restartPolicy: 'Always'`) attached in the daemon's holder |
 | a `HarnessSpec` | any CLI that runs a prompt and exits — a command and an exit code |
-| a `RunnerOps` | four Effect methods, and six optional ones, `find`, `output`, `release`, `transcript`, `say` and `refuses`, for anything else at all; its own `refuses` is asked by `file` |
+| a `RunnerOps` | four Effect methods, and seven optional ones, `find`, `output`, `inUse`, `release`, `transcript`, `say` and `refuses`, for anything else at all; its own `refuses` is asked by `file` |
 
 **`src/cli/main.ts` builds its engine from `Engine.layer(…)` once and runs each verb as an Effect**, a refusal worded by the runtime's
 `refusalWords` — a `WordedRefusal`: exit code 2, the message led by the verb, the refusal's `reason` kept (`REFUSAL_REASONS`, `src/core/refusal-reasons.ts`), which `ae` prints in brackets after the sentence — through the entries alone. `test/verb-refusals.test.ts` pins the
@@ -540,6 +540,12 @@ yield* engine.output(id, 'stderr', 4096);  // its last 4096 bytes, starting on a
 no streams. It refuses (`OutputRefused`, exit 2 in `refusalWords`) a stream that is neither, a `lastBytes` that is not a whole
 number above 0, a task the board does not have, and a harness that keeps no whole streams, whose `logs` is what it has. On
 the command line, `ae output <task> [stdout|stderr]`, which says on stderr when there is nothing kept to print.
+
+`inUse` says what the session of a task's attempt in flight holds of the machine now: `memoryBytes`, its memory in use with the file
+cache left out, `cpuSeconds`, the CPU time it has used, and when it was read (`at`). It is read off the kernel's files of the session's
+own scope (`memory.current`, `memory.stat`, `cpu.stat`) as it is asked, under a limit or not, and written nowhere. A session that runs in
+no scope of its own (a host with no systemd user manager on cgroup v2), one that has ended and a remote agent's answer `undefined`:
+nothing is estimated.
 
 A task's `terminationMessagePath` is Kubernetes' name for it, read as the kubelet reads a container's: once, when the process
 exits (`src/harness/detached/termination-message.ts`), its first 4096 bytes (`TERMINATION_MESSAGE_BYTES`,
@@ -2422,7 +2428,7 @@ of pure code sits beside it.
 | `src/a2a/index.ts` | the face of `a2a/`, as the face takes it: it imports no name of the SDK's |
 | `src/service/drain.ts` | the two drains' refusals (`DrainRefused`): the holder's (`drainRefusalOf`) and the jobs' (`drainSessionsRefusalOf`), and what each pass reads of the engine's options and store: its admission and whether the sessions' drain stands (`passReadsOf`) |
 | `src/service/engine.ts` | the engine as an Effect service, `Engine`: `Engine.layer(options)` assembles each harness behind its A2A agent, the store and the memo, and its verbs are Effects that fail with tagged errors (`ListRefused`, `TranscriptRefused`, `say.ts`'s `SayRefused` and `SayUnsent`, and the core's) |
-| `src/service/test-engine.ts` | the engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer, with what it was asked to read back and `settle` to move a task; it keeps `file`, `view`, `stop`, `logs`, `feed`, `output`, `say`, `answer`, `forget` and `kept`, held to the real engine by `test/engine-walks.ts`; an answer is the task's input, and the next `settle` begins its turn |
+| `src/service/test-engine.ts` | the engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer, with what it was asked to read back and `settle` to move a task; it keeps `file`, `view`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `answer`, `forget` and `kept`, held to the real engine by `test/engine-walks.ts`; an answer is the task's input, and the next `settle` begins its turn |
 | `src/service/forget.ts` | the engine's `forget` verb, `forgetVerbOf`, and `ForgetRefused`: every guard asked of every id first, then each session's files through its harness, the feed's lines and the journal; without `yes`, a count (`ForgetReport`) |
 | `src/service/kept.ts` | the engine's `kept` verb, `keptVerbOf`, and `KeptRefused`: what the store and the harnesses keep on the disk by task (`KeptReport`), each harness asked once with every session, a path counted once, nothing removed |
 | `src/service/compact.ts` | the engine's `compact` verb, `compactVerbOf`, and `CompactRefused`: each harness with a `compact` asked to count, or with `{ yes: true }` rewrite, its ended sessions' captures (`CompactReport`) |
@@ -2446,6 +2452,7 @@ of pure code sits beside it.
 | `src/service/say.ts` | the engine's `say` verb, `sayVerbOf`, and `SayRefused` and `SayUnsent`: words handed to the attempt in flight through its harness, then journalled with where its transcript stood (`after`) |
 | `src/service/transcript-end.ts` | `transcriptEndOf`: the last event of a session's transcript as a `TranscriptMark`, or null when there is none to read; never fails |
 | `src/service/follow.ts` | the engine's `follow` verb, `followVerbOf`, and `FollowRefused`: the session of a task's latest attempt, followed live by its harness |
+| `src/service/in-use.ts` | the engine's `inUse` verb, `inUseVerbOf`: what the session of a task at work holds of the machine now, read off its own scope |
 | `src/service/output.ts` | the engine's `output` verb, `outputVerbOf`, and `OutputRefused`: one stream of a task's latest attempt, kept whole by its harness |
 | `src/service/default-harnesses.ts` | `DEFAULT_HARNESSES`, the harnesses an engine runs when its options name none, where the options and the engine both read them |
 | `src/service/harnesses.ts` | `configRefusal`, what the default harnesses refuse of a task's configuration, exported for the layers above to ask before they file |

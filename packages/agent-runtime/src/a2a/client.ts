@@ -133,6 +133,10 @@ export class InProcessTransport implements Transport {
     return this.handler.interruptSession(params, new ServerCallContext());
   }
 
+  sessionInUse(params: { name: string }) {
+    return this.handler.sessionInUse(params, new ServerCallContext());
+  }
+
   sessionOutput(params: OutputRequest) {
     return this.handler.sessionOutput(params, new ServerCallContext());
   }
@@ -220,6 +224,10 @@ const forgetThrough = (transport: InProcessTransport) => (session: { name: strin
 const keptThrough = (transport: InProcessTransport) => (sessions: readonly { name: string; nativeId?: string }[]) =>
   call('kept', () => transport.sessionKept({ sessions }));
 
+/** `inUse` through the seam: what the session under a name holds of the machine now; `undefined` when it runs in no scope of its own. */
+const inUseThrough = (transport: InProcessTransport) => (name: string) =>
+  call('inUse', () => transport.sessionInUse({ name })).pipe(Effect.map((r) => r.inUse ?? undefined));
+
 /** `output` through the seam: one stream of the session under a name, whole or its last bytes; `undefined` when none was kept. */
 const outputThrough = (transport: InProcessTransport) => (name: string, stream: 'stdout' | 'stderr', lastBytes?: number) =>
   call('output', () => transport.sessionOutput({ name, stream, lastBytes })).pipe(Effect.map((r) => r.output ?? undefined));
@@ -244,6 +252,7 @@ const askedOfTransport = (offered: RuntimeExtensionParams, transport: InProcessT
   ...(streaming ? { follow: followThrough((params) => transport.resubscribeTask(params)) } : {}),
   ...(offered.methods.includes('findSession') ? { find: findThrough(transport) } : {}),
   ...(offered.methods.includes('sessionOutput') ? { output: outputThrough(transport) } : {}),
+  ...(offered.methods.includes('sessionInUse') ? { inUse: inUseThrough(transport) } : {}),
   ...(offered.methods.includes('harnessQuota') ? { quota: call('quota', () => transport.harnessQuota({})) } : {}),
   ...(offered.methods.includes('harnessModels') ? { models: call('models', () => transport.harnessModels({})) } : {}),
   ...(offered.methods.includes('forgetSession') ? { forget: forgetThrough(transport) } : {}),

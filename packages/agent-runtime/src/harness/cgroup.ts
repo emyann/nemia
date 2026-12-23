@@ -179,6 +179,43 @@ export const cgroupMemoryOf = (pid: number | 'self') => {
   } satisfies ScopeMemory;
 };
 
+/** The CPU time a cgroup has used, in seconds, off its `cpu.stat`, or `undefined` where the file or its "usage_usec" line is not there. */
+const cpuSecondsOf = (folder: string) => {
+  try {
+    const line = /^usage_usec (\d+)$/m.exec(fs.readFileSync(`${folder}/cpu.stat`, 'utf8'));
+    return line?.[1] === undefined ? undefined : Number(line[1]) / 1e6;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * What a session at work holds of the machine at one read of its scope: the memory in use, file cache left out (`inUseOf`), the CPU time
+ * it has used since the scope was made, each absent where its file did not tell it, and when it was read (ISO). A rate of CPU is two
+ * reads' difference over their times.
+ */
+export type SessionInUse = { memoryBytes?: number; cpuSeconds?: number; at: string };
+
+/**
+ * What the scope a run file `recorded` holds now (`SessionInUse`), read off the kernel's files on each call, limited or not, and kept
+ * nowhere; `undefined` where none is recorded, it is no scope of the session's own (`scopeToEnd`, read again here, so the runtime's own
+ * cgroup is never told as a session's), or it is gone.
+ * @param recorded The cgroup folder the session's run file recorded, or undefined where it recorded none.
+ */
+export const inUseIn = (recorded: string | undefined) => {
+  if (recorded === undefined || !scopeToEnd(recorded, cgroupNow('self'))) return undefined;
+  const current = numberIn(`${recorded}/memory.current`);
+  const inactive = inactiveFileOf(recorded);
+  const cpuSeconds = cpuSecondsOf(recorded);
+  const memoryBytes = current === undefined || inactive === undefined ? undefined : inUseOf(current, inactive);
+  if (memoryBytes === undefined && cpuSeconds === undefined) return undefined;
+  return {
+    ...(memoryBytes === undefined ? {} : { memoryBytes }),
+    ...(cpuSeconds === undefined ? {} : { cpuSeconds }),
+    at: new Date().toISOString(),
+  } satisfies SessionInUse;
+};
+
 /**
  * Whether the scope a session's run file `recorded` may be ended whole by the runtime, which runs in `own` (`cgroupNow('self')`), each
  * read again where the end is written (`scope-end.contract.ts`): a transient scope's folder under the cgroup mount, with no `/..` out of

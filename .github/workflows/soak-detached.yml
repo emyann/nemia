@@ -1,4 +1,4 @@
-# A soak of agent-runtime's suite: twenty runs of it, ten per node, on every pull request that touches the detached worker or its test.
+# A soak of agent-runtime's suite: ten runs of it, on every pull request that touches the detached worker or its test.
 #
 # Why: on 2026-11-13 main's ci went red twice in two hours on packages/agent-runtime/test/detached.test.ts, on one node only, and a
 # re-run of the failed job passed both times (da83c96a9, e46b993eb). A test that fails one run in many is not seen by one run, and ci
@@ -25,7 +25,7 @@ on:
 permissions:
   contents: read
 
-# A superseded push's soak is cancelled: only the head's twenty runs say anything about what will land.
+# A superseded push's soak is cancelled: only the head's ten runs say anything about what will land.
 concurrency:
   group: soak-detached-${{ github.ref }}
   cancel-in-progress: true
@@ -42,8 +42,8 @@ jobs:
       # Ten at once, so the soak leaves runners to ci's own jobs.
       max-parallel: 10
       matrix:
-        # Quoted, as in ci.yml: YAML reads 24.16 as a number. 24.16.0 is the floor engines.node claims; 24 is its line's latest.
-        node: ['24.16.0', '24']
+        # The version a release ships, quoted as in ci.yml: YAML reads 26.15 as a number.
+        node: ['26.15.1']
         run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v7

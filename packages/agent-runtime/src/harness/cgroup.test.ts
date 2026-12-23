@@ -6,7 +6,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { memoryEventsOf, scopeArgv, scopeRefusal } from './cgroup.ts';
+import { cgroupNow, inUseIn, memoryEventsOf, scopeArgv, scopeRefusal } from './cgroup.ts';
 
 describe('scopeArgv: the scope a limited task runs in, with and without a slice, and the program a test stands in', () => {
   const ROWS: Array<{ name: string; argv: string[]; is: string[] }> = [
@@ -77,4 +77,14 @@ describe('memoryEventsOf: the kills of any OOM killer and the times the cgroupâ€
     { name: 'lines missing read as none', text: '', is: { oomKills: 0, oom: 0 } },
   ];
   for (const row of ROWS) test(row.name, () => assert.deepEqual(memoryEventsOf(row.text), row.is));
+});
+
+describe('inUseIn: nothing is told of a folder that is no scope of the sessionâ€™s own', () => {
+  const ROWS: Array<{ name: string; recorded: string | undefined }> = [
+    { name: 'none recorded, as a session run without isolation records none', recorded: undefined },
+    { name: 'the cgroup this process runs in', recorded: cgroupNow('self') },
+    { name: 'a scope that has gone', recorded: '/sys/fs/cgroup/user.slice/gone-with-its-session.scope' },
+    { name: 'a folder outside the cgroup mount', recorded: '/tmp/elsewhere.scope' },
+  ];
+  for (const { name, recorded } of ROWS) test(name, () => assert.equal(inUseIn(recorded), undefined));
 });

@@ -26,11 +26,13 @@ const tailOf = (text: string | undefined, lastBytes?: number) =>
 function realSide() {
   const sessions = new Map<string, Sighting>();
   const printed = new Map<string, NonNullable<End['printed']>>();
+  const inUse = new Map<string, NonNullable<End['inUse']>>();
   const harness: RunnerOps = {
     ...testOps({ sessions }),
     say: () => Effect.void,
     transcript: () => Effect.succeed(noTranscript()),
     output: (name, stream, lastBytes) => Effect.succeed(tailOf(printed.get(name)?.[stream], lastBytes)),
+    inUse: (name) => Effect.succeed(inUse.get(name)),
   };
   const engine = builtEngine(Engine.layer({ root: scratch('ae-engine-walks-'), harnesses: { test: harness }, defaultHarness: 'test' }));
   const pass = () => Effect.runPromise(engine.tick());
@@ -45,6 +47,7 @@ function realSide() {
     if (inFlight?.ended !== null) await pass();
     const session = nameFor(id, (await last())!.n);
     if (end.printed) printed.set(session, end.printed);
+    if (end.inUse) inUse.set(session, end.inUse);
     if (moved === 'working') return;
     sessions.set(session, {
       ...sessions.get(session)!,

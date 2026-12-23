@@ -17,6 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
 import { engineOf, EngineService } from '../runtime-client.ts';
 import { PROGRAM_RESOURCES } from './program.ts';
+import { PROGRAM_PRIORITY } from '../status/status.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionSecrets, TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
@@ -56,7 +57,7 @@ test('files one program-harness task for a declared program, long-lived, in the 
   assert.equal(stand.specs.length, 1);
   const spec = stand.specs[0];
   assert.ok(spec);
-  assert.deepEqual([spec.harness, spec.restartPolicy, spec.cwd], ['program', 'Always', '/trees/mill']);
+  assert.deepEqual([spec.harness, spec.restartPolicy, spec.cwd, spec.priority], ['program', 'Always', '/trees/mill', PROGRAM_PRIORITY]);
   const config = spec.config as { env: Record<string, string>; secretEnv: Record<string, string> };
   assert.equal(SESSION_TOKEN in config.env, false, 'the token is named as a secret, never put in the environment the task journals');
   const token = sessionSecrets(root)(config.secretEnv[SESSION_TOKEN] ?? '', spec.id ?? '');

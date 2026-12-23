@@ -20,6 +20,7 @@
  */
 import { Effect } from 'effect';
 import { TaskState } from '@a2a-js/sdk';
+import type { SessionInUse } from '../harness/cgroup.ts';
 import type {
   CancelTaskRequest,
   DeleteTaskPushNotificationConfigRequest,
@@ -125,6 +126,7 @@ export const cardOf = (harness: string, ops: RunnerOps) => ({
             ...(ops.interrupt ? ['interruptSession' as const] : []),
             'sessionLogs' as const,
             ...(ops.output ? ['sessionOutput' as const] : []),
+            ...(ops.inUse ? ['sessionInUse' as const] : []),
             ...(ops.release ? ['releaseSession' as const] : []),
             ...(ops.transcript ? ['sessionTranscript' as const] : []),
             ...(ops.observeFor ? ['observeSessions' as const] : []),
@@ -179,6 +181,8 @@ export interface SessionMethods {
   sessionLogs(params: { sessionId: string }, context: ServerCallContext): Promise<{ logs: string }>;
   /** One stream of the session under a name, as the harness kept it whole, or its last bytes; `null` when it kept none. */
   sessionOutput(params: OutputRequest, context: ServerCallContext): Promise<{ output: string | null }>;
+  /** What the session under a name holds of the machine now, read off its own scope; `null` when it runs in none or has ended. */
+  sessionInUse(params: { name: string }, context: ServerCallContext): Promise<{ inUse: SessionInUse | null }>;
   /** Let go of a session whose end is on the record; what it consumed, when the harness reads that only as it exits. */
   releaseSession(
     params: { session: Sighting; task: { worktree?: string | boolean } },
@@ -475,6 +479,18 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
       );
     }
     return { output: (await this.run(this.ops.output(params.name, params.stream, params.lastBytes))) ?? null };
+  }
+
+  async sessionInUse(params: { name: string }, _context: ServerCallContext) {
+    if (!this.ops.inUse) {
+      throw new UnsupportedOperationError(
+        `the \`${this.harness}\` harness runs no process on this host: what its sessions hold of the machine is not read here.`,
+      );
+    }
+    if (typeof params.name !== 'string' || !nameParts(params.name)) {
+      throw new RequestMalformedError(`\`${params.name}\` is not a session name: a session is named \`ae/<task>/<n>\`, n from 1.`);
+    }
+    return { inUse: (await this.run(this.ops.inUse(params.name))) ?? null };
   }
 
   async interruptSession(params: { session: { name: string; sessionId: string } }, _context: ServerCallContext) {

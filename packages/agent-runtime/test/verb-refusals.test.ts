@@ -133,6 +133,7 @@ const VERBS = [
   'harnessSignInCode',
   'harnessSignInState',
   'hold',
+  'inUse',
   'interrupt',
   'io',
   'kept',

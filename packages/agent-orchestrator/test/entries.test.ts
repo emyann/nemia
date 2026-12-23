@@ -837,6 +837,7 @@ const PINNED: Record<string, string[]> = {
     'runObject',
     'runTimelineOf',
     'runIn',
+    'runInUse',
     'runList',
     'runNamespace',
     'runLines',

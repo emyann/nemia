@@ -110,7 +110,7 @@ icon button in a cut (a composer's send), `CutButton` for the filled cut button 
 a page's name; `Sticker` for a tile that carries a number and `StatTile` for one over its breakdown; `BreakdownRows` for a breakdown's rows and
 `BreakdownPreview` for one hung off a focusable trigger of your own; `GraphMark` for any small graph, a workflow's shape alone or a run of it painted by its marks, at `xs`, `s` and `m` (a workflow's takes `starts`, a bolt or a clock at its left, `named`, each step's agent under its name at `m`, and `wrap`, a press that opens the step: `pressStep`; a run's takes `picked`, the step whose handoffs are drawn as arcs with a packet chip each, whose rule is `handoffsOf`, `lib/handoffs.ts`: three of its laws proved by `contracts/hand-offs.contract.ts`, four tested by `test/handoffs.test.ts` (`handoffsTestedSpec`), and `fit`, to draw at the largest of m, s and xs its box holds; `MarkOutline` is one node's outline alone, for a table or a legend); `MarkLegend` for the legend of those marks behind an (i);
 `Run` for a run at any of its five sizes, from its mark in a sentence to its opened panel (`RunMeta`, `RunClock` and
-`RunCost` for its parts a table draws alone, `QuietLabels` for a run's labels said quietly, `HoldLine` for a held run's hold under
+`RunCost` for its parts a table draws alone, `RunMemory` for what its sessions hold of the machine, `QuietLabels` for a run's labels said quietly, `HoldLine` for a held run's hold under
 its row's words, `AssigneeLine` for who has a run in hand, after the hold's, `RunMark` for another run named in a run's words); `Reading`
 for what a page or a part draws while its first read is out, the kit's `SkeletonGroup` named by the line it replaces around the kit's
 `Skeleton`s in the shape of what is coming, held back a moment so a fast read draws nothing (`reading.css`), and `ReadingLines` for its
@@ -628,9 +628,10 @@ e2e page*.
 - `hasText` reads `textContent`, which puts no space between elements: put `{' '}` between a label and what follows it.
 - A React Aria switch, checkbox or radio is clicked through its `<label>`; a sheet is closed with its
   Close button, not Escape.
-- A kit `DisclosurePanel` opens by growing for 300 ms, and a button Playwright scrolls into view inside it moves at each frame it grows: a
-  press then can be let go beside the button and do nothing. Wait until the panel is open whole first (`openSendBack`,
-  `apps/web/test/e2e/board.ts`).
+- Playwright presses what has kept its box for two frames, and a part does between two moves (a panel that grows, a sheet that slides out,
+  a read that comes in above or beside it): the press is then let go beside the button and does nothing. A helper that presses, or opens
+  what is pressed next, waits for the part to be at rest first (`atRest`, `apps/web/test/e2e/checks.ts`; the helpers of
+  `apps/web/test/e2e/board.ts` do, or say in their doc why not).
 - A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: watch a
   frame's size on both axes (`useFrameSize`) before aiming a view at it.
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove

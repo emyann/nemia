@@ -238,3 +238,24 @@ test('the three reads the RunList replaced are gone', async () => {
     assert.equal(res.status, 404, address);
   }
 });
+
+test('a session at work says what it holds of the machine on the lists and its run, never on a run finished nor in the recorded status', async () => {
+  const held = { memoryBytes: 3 * 1024 ** 3, cpuSeconds: 42.5, at: at(31) };
+  standIn().settle('l-moves-write', 'working', { inUse: held });
+  const inUseIn = (list: RunList) =>
+    list.items.flatMap((item) => item.status.steps.flatMap((step) => (step.inUse ? [[item.metadata.name, step.inUse]] : [])));
+  assert.deepEqual(inUseIn(await read<RunList>('/api/runs?fieldSelector=status.state!%3Dfinished')), [['l-moves', held]]);
+  assert.deepEqual(inUseIn(await read<RunList>('/api/runs')), [['l-moves', held]]);
+  const run = await read<RunList['items'][number]>('/api/runs/l-moves');
+  assert.deepEqual(run.status.steps[0]?.inUse, held);
+  const keyed = await read<{ answer: { status: unknown } }>('/api/runs/l-moves?keys=status.steps.inUse');
+  assert.deepEqual(keyed.answer.status, { steps: [{ name: 'write', inUse: held }] }, 'and that key alone is answered where it is asked');
+  assert.doesNotMatch(runStatusText(root, 'l-moves') ?? assert.fail('its status is recorded'), /inUse"/, 'and the store holds none of it');
+});
+
+test('a session in no scope of its own says nothing of the machine, and one figure not told is null', async () => {
+  const step = async () => (await read<RunList['items'][number]>('/api/runs/l-moves')).status.steps[0];
+  assert.equal('inUse' in ((await step()) ?? assert.fail('its step')), false);
+  standIn().settle('l-moves-write', 'working', { inUse: { memoryBytes: 1024, at: at(31) } });
+  assert.deepEqual((await step())?.inUse, { memoryBytes: 1024, cpuSeconds: null, at: at(31) });
+});

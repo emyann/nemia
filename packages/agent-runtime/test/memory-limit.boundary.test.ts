@@ -2,7 +2,8 @@
  * A task's memory limit on a real cgroup: a command task limited to 256Mi runs in a scope of systemd's user manager, its worker beside
  * it, and a child it starts that allocates far past the limit is ended by the kernel inside that scope alone. The worker outlives it
  * there, reads the scope's files at the harness's exit, and the attempt says so (`memory`); a neighbour with no limit, on the same
- * engine, settles `succeeded` untouched.
+ * engine, settles `succeeded` untouched. And a task with no limit says what its scope holds now while it is at work (`inUse`), and nothing
+ * once it has ended.
  *
  * Skipped, with the probe's words, on a host that cannot make such a scope (`scopeRefusal`): no systemd user manager, cgroup v1, or a
  * systemd older than 253.
@@ -10,6 +11,7 @@
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { Effect } from 'effect';
 import { Engine as EngineService } from '../src/index.ts';
 import { commandHarness } from '../src/harness/command/command.ts';
@@ -91,5 +93,49 @@ describe.skipIf(refused)(
       assert.equal(neighbour.settled, 'succeeded');
       assert.equal(neighbour.attempts[0]?.memory, undefined);
     });
+  },
+);
+
+/** A command that uses some CPU, says it has, and runs until the file its last argument names is there. */
+const HOLDS = [
+  process.execPath,
+  '-e',
+  `const fs = require('node:fs'); const held = Buffer.alloc(64 << 20, 1); while (process.cpuUsage().user < 200_000); setInterval(() => fs.existsSync(process.argv[1]) && process.exit(held.length ? 0 : 1), 20);`,
+];
+
+test.skipIf(refused)(
+  'a session with no limit says the memory in use and the CPU time of its scope while it is at work, and nothing once it has ended',
+  WAITED,
+  async (t) => {
+    const root = scratch('ae-in-use-boundary-');
+    const end = `${scratch('ae-in-use-boundary-end-')}/end`;
+    const engine = builtEngine(EngineService.layer({ root, harnesses: { command: commandHarness } }));
+    t.onTestFinished(() => fs.writeFileSync(end, ''));
+    const id = await Effect.runPromise(engine.file({ brief: 'hold', cwd: root, harness: 'command', config: { command: [...HOLDS, end] } }));
+    const inUse = () => Effect.runPromise(engine.inUse(id));
+    assert.equal(await inUse(), undefined, 'nothing before it starts');
+    const pass = () => Effect.runPromise(engine.tick());
+    await pass();
+    const read = await until(
+      t,
+      async () => {
+        const now = await inUse();
+        return (now?.memoryBytes ?? 0) > 64 * 1024 ** 2 && (now?.cpuSeconds ?? 0) >= 0.2 ? now : undefined;
+      },
+      'its scope said the memory it holds and the CPU it used',
+      { everyMs: 50 },
+    );
+    assert.ok(read && Date.parse(read.at) <= Date.now(), `read at an instant: ${JSON.stringify(read)}`);
+    fs.writeFileSync(end, '');
+    await until(
+      t,
+      async () => {
+        await pass();
+        return (await Effect.runPromise(engine.view(id))).state.settled !== null;
+      },
+      'the task settled',
+      { everyMs: 50 },
+    );
+    assert.equal(await inUse(), undefined, 'nothing once it has ended');
   },
 );

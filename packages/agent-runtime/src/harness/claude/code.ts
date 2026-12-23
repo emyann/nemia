@@ -482,6 +482,7 @@ const withAttached = (job: RunnerOps, attached: Attached) => {
     },
     stop: (name) => to(name).stop(name),
     logs: (name) => to(name).logs(name),
+    inUse: (name) => verbOf(to(name), 'inUse')(name),
     release: (session, task) => {
       const by = attached.has(session.sessionId) ? a : job;
       return by.release ? by.release(session, task) : Effect.succeed(undefined);

@@ -19,7 +19,7 @@ import { CutButton } from './CutButton';
 import { cutRing } from './cut';
 import { CutFrame, FRAMED_ROW, type FrameHue } from './CutFrame';
 import { runRecipe, runType, type RunTone, type RunType } from './run.recipe.ts';
-import { RunClock, RunCost } from './RunFigures';
+import { RunClock, RunCost, RunMemory } from './RunFigures';
 import { HoldLine } from './RunHold';
 import { AssigneeLine } from './RunAssignee';
 import { Chip, Fan, Ring, RunMark, Words } from './RunMarks';
@@ -389,6 +389,7 @@ function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false
                 </span>
               </span>
               <CostSaid run={run} />
+              <RunMemory run={run} />
             </span>
           </span>
         </span>
@@ -482,6 +483,7 @@ function RunCard({
       <span className={s.now()}>
         <WordsSaid run={run} look={look} among={among} cut />
         <span className={cn(s.end(), 'gap-1.5')}>
+          <RunMemory run={run} size="small" />
           {now.budget && (
             <span {...saying('budget')} className="inline-flex">
               <Ring budget={now.budget} />
@@ -525,6 +527,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
           </Tag>
         )}
         <span className={s.end()}>
+          {!xl && <RunMemory run={run} />}
           {!xl && waiters > 0 && (
             <span {...saying('waitedBy')} className="inline-flex">
               <Fan count={waiters} />
@@ -574,7 +577,7 @@ function PanelParts({ run, asOf, among, wrap, pick, read = null, still, look }: 
       <span {...saying('graph', 'state', 'step', 'round', 'named', 'agent')} className={look.s.steps()}>
         <NamedGraph run={run} read={read} now={asOf.getTime()} wrap={pick ? pickWrap(pick, still) : wrap} />
       </span>
-      <span {...saying('facts', 'clock', 'cost')} className="contents">
+      <span {...saying('facts', 'clock', 'cost', 'memory')} className="contents">
         <Facts run={run} now={nowOf(run)} asOf={asOf} clock={<ClockSaid run={run} look={look} asOf={asOf} />} className={look.s.facts()} />
       </span>
       <span {...saying('runs', 'waitedBy')} data-waiters={waiters.length} className="contents">

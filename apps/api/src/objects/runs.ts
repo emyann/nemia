@@ -38,6 +38,7 @@ import {
   RM,
   ROUTE,
   runIn,
+  runInUse,
   runLines,
   runList,
   runRowOf,
@@ -129,7 +130,8 @@ const fittedList = (list: RunList) => {
  * A page of the runs of `namespace` (every run for none) the query asks for, `?selector=` read as `?labelSelector=`: a limit, a token or a
  * selector the package refuses is its `Invalid`, a 422. `?fieldSelector=status.state…` or `status.outcome…` asks the board's list by a
  * field (`runList`). Each run is served fitted to the `Run` (`fittedList`). Asked for a `Table` (`wantsTable`), the page's table
- * (`runTable`), the orchestrator's columns and cells; never on a watch, whose events carry the runs themselves.
+ * (`runTable`), the orchestrator's columns and cells; never on a watch, whose events carry the runs themselves. Else each run says what
+ * its sessions at work hold of the machine now (`runInUse`), which neither a table nor a watch carries.
  */
 const page = (namespace: string | undefined, query: ListQuery) =>
   Effect.gen(function* () {
@@ -145,7 +147,10 @@ const page = (namespace: string | undefined, query: ListQuery) =>
       ),
     );
     const listed = fittedList(read);
-    return query.watch !== 'true' && (yield* wantsTable) ? runTable(listed) : listed;
+    if (query.watch === 'true') return listed;
+    if (yield* wantsTable) return runTable(listed);
+    const items = yield* answered((s) => s.inRequest(Effect.forEach(listed.items, (run) => runInUse(run))));
+    return { ...listed, items } satisfies RunList;
   });
 
 /** The run `name`, judged into its object, where it is in `namespace` (none for every namespace): `NotFound`, else, or `Unjudged`. */
@@ -157,13 +162,14 @@ const one = (name: string, namespace?: string) =>
       if (namespace !== undefined) await Effect.runPromise(runIn(run, namespace));
       const object = await s.inRequest(informed(s, runObject(run, s)));
       if ('unjudged' in object) return object;
+      const live = await s.inRequest(runInUse(object));
       const row = await s.inRequest(runRowOf(run.id, Date.now()));
       return row === undefined
-        ? object
+        ? live
         : {
-            ...object,
-            metadata: { ...object.metadata, resourceVersion: String(row.revision) },
-            status: { ...object.status, ...row.timed },
+            ...live,
+            metadata: { ...live.metadata, resourceVersion: String(row.revision) },
+            status: { ...live.status, ...row.timed },
           };
     });
     if (object === null) return yield* Effect.fail(new NotFound({ message: noSuchRun(name), details: { kind: 'Run', name } }));

@@ -27,6 +27,7 @@ import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { needsEnv } from '../needs/needs.verb.ts';
 import { ownBin } from '../nemia/nemia.store.ts';
 import { apiUrlOn } from '../daemon/daemon.store.ts';
+import { PROGRAM_PRIORITY } from '../status/status.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
 import {
   PROGRAM_HARNESS,
@@ -67,7 +68,8 @@ const recorded = (home: string, ids: readonly string[]) => {
  * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
  * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
  * and its session token named as a secret the engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a
- * session's defaults. Where an api ticks the store, its url too, as `NEMIA_SERVER`, so a program reaches the api without a CLI.
+ * session's defaults, at a priority above every step and check (`PROGRAM_PRIORITY`). Where an api ticks the store, its url too, as
+ * `NEMIA_SERVER`, so a program reaches the api without a CLI.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param tree The folder the factory runs from.
@@ -84,6 +86,7 @@ const programFiling = (factory: string, name: string, tree: string, program: Pro
   return {
     harness: PROGRAM_HARNESS,
     restartPolicy: 'Always',
+    priority: PROGRAM_PRIORITY,
     brief: `program ${name} of ${factory}: ${program.run}`,
     cwd: tree,
     resources: PROGRAM_RESOURCES,

@@ -99,14 +99,13 @@ What it runs, all of it reporting **one required context, `ci`**, from a single 
 branch protection is configured once and never touched as the job list grows. The gate's `needs` clause is what refuses adding a job
 and forgetting to wire it in:
 
-- **Twelve test legs**: one per workspace, on node 24.16.0 — the floor `engines.node` claims — and 24, the orchestrator in two shards
-  on each node, so four legs of its own. Each leg runs its package's suite once, under `TZ=UTC`; the web's leg alone runs it a second
-  time under `TZ=America/New_York`, conditioned with `if: matrix.workspace == 'web'`. Both runs pass `--force`: `turbo.json` hashes no
-  environment, so without it the second run replays the first from the cache and the second timezone is never tested. The floor's legs
-  run their suites on a push to main and not on a pull request, where each says so and runs nothing: a pull request is judged on 24,
-  and main's `ci`, which the landing waits on, is where a failure of the floor alone is read. Measured over 400 `ci` runs (2026-11-12 to
-  11-14): the two versions disagreed twice, 24 failing both times and never the floor alone, the floor's legs were a third of a push's
-  runner time, and under load a run's wall time was its wait for a runner (13 to 42 minutes on the four slowest).
+- **Eleven test legs**: one per workspace, the orchestrator in two shards, all on node 26.15.1 — the version a release ships
+  (`tools/release/node.json`) and the floor `engines.node` claims. Each leg runs its package's suite once, under `TZ=UTC`; the web's leg
+  alone runs it a second time under `TZ=America/New_York`, conditioned with `matrix.workspace == 'web'`. Both runs pass `--force`:
+  `turbo.json` hashes no environment, so without it the second run replays the first from the cache and the second timezone is never
+  tested. Until 2026-12-23 each suite also ran on the line's latest version. A server and an install run the Node the release carries, so
+  the second version tested what nobody is given: a newer Node is tested by the pull request that moves the pin. What is lost is an early
+  word that a later 26 breaks a checkout run by hand.
 
   The second zone was every leg's until the card of 2026-10-21 measured what it bought. Local time is read in `apps/web/src/lib` (8
   files) and nowhere else: the orchestrator, the runtime and the api read none, and the runtime's one hit formats a number. In 54 `ci`
@@ -116,10 +115,11 @@ and forgetting to wire it in:
   the file: nothing scans for one, and the risk is named here rather than held.
 
   The orchestrator's leg was the longest job of the run, 766 s for its two passes against one pass of 364 s, so its suite runs in two
-  halves with Node's `--test-shard=<i>/2`. Its four legs arrive through `matrix.include` rather than a `shard` axis: a matrix cannot
+  halves with Node's `--test-shard=<i>/2`. Its legs arrive through `matrix.include` rather than a `shard` axis: a matrix cannot
   split one combination, and GitHub makes a leg of its own of an `include` entry whose value for an axis the axis does not hold — so
-  `agent-orchestrator` is off `matrix.workspace` and named by four entries, two nodes by two halves. A `shard` axis would instead need
-  nine `exclude` entries, and a forgotten exclusion would run a workspace's whole suite beside its halves.
+  `agent-orchestrator` is off `matrix.workspace` and named by two entries, one a half. A `shard`
+  axis would instead need an `exclude` entry per other workspace, and a forgotten exclusion would run a workspace's whole suite beside
+  its halves.
 
   The fraction reaches `node --test` through a hole in the orchestrator's own `test` script,
   `${WF_TEST_SHARD:+--test-shard=$WF_TEST_SHARD}`, written after `--test` and before the script's globs, with the leg passing
@@ -135,6 +135,10 @@ and forgetting to wire it in:
   which the mutant runner passed before it was removed. The first is what sets the floor: libuv 1.52.1 keeps the millisecond, no Node 22 release
   ships it (22.23.3, the line's latest, carries 1.51.0), and 24.16.0 is the first 24.x that does — 24.15.0 still carries 1.51.0. So the
   floor is the first release the suite passes on, not a round number.
+
+  It rose again to 26.15.1 on 2026-12-23, for memory: V8 in Node 24 keeps the pages its heap no longer uses for as long as the process
+  lives, and the daemon on the owner's server held 2.4 GB for a heap of about 500 MB. Node 26 gives them back within a minute. After the
+  same start on a store of 1,000 finished runs, an idle daemon held 477 MB on 24.16.0 and about 270 MB on 26.15.1.
 - **`npm run check`** (Vite+'s `vp check`: format, lint and types in one pass), whole, on the floor. So are the e2e shards and the build: every job but the
   legs runs this repository's code on the one version it claims to run on, and `pinDrift` refuses a pin that is not the floor wherever
   it is, so a job a later card adds is held the day it is written.
@@ -180,7 +184,7 @@ The tests need no live harness, and nothing a clean `ubuntu-latest` lacks: the a
 **Prose is not what holds the workflow to the repository.** `tools/guards/test/ci-workflow.test.ts` refuses, each by its
 own sentence naming the fix: a workspace with a suite and no leg, a leg that does not filter to its own workspace, a node floor adrift
 from `engines.node`, a job that pins its node by hand and pins it off that floor — or pins none at all — a hidden path uploaded
-without `include-hidden-files`, a node version left unquoted (YAML reads `24.16` as a number and setup-node installs another
+without `include-hidden-files`, a node version left unquoted (YAML reads `26.15` as a number and setup-node installs another
 release), a timezone
 the legs do not run their suites under — `UTC` unconditioned, and `America/New_York` conditioned on the web and no other leg — a third
 zone nothing here accounts for, a run of a suite that drops `--force`, an `include` entry that would be merged into an existing leg

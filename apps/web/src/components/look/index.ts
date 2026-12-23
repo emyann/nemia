@@ -45,7 +45,7 @@ export { Reading, ReadingLines } from './Reading';
 export { RollingCount } from './RollingCount';
 export { SectionHead } from './SectionHead';
 export { noteColumnWidth, nowColumnWidth, Run, type RunProps } from './Run';
-export { RunClock, RunCost } from './RunFigures';
+export { RunClock, RunCost, RunMemory } from './RunFigures';
 export { QuietLabels, RunMeta } from './RunMeta';
 export { HoldLine } from './RunHold';
 export { AssigneeLine } from './RunAssignee';

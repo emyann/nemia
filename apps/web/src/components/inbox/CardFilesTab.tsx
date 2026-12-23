@@ -123,8 +123,8 @@ function NotKept({ name, remove }: { name: string; remove: React.ReactNode }) {
 
 /**
  * An attached file in the reader: a picture previewed from the api; a file kept and small enough read as text, whose bytes decide whether
- * it is read as markdown, as source highlighted by its extension, or said by name, size and type with a download, and why where it
- * could not be read; a file too large said so; and a file no longer kept said so, with nothing to show.
+ * it is read as markdown, as source highlighted by its extension, or said by name, size and type with a download; one that could
+ * not be read said so in its place; a file too large said so; and a file no longer kept said so, with nothing to show.
  */
 function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileStatus; remove: React.ReactNode }) {
   const href = cardFileUrl(card, file.file);
@@ -149,14 +149,10 @@ function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileS
         </Body>
       </Reading>
     );
+  if (readable && text === undefined && error !== null)
+    return <FileView {...header} about={about} content={{ form: 'unread', trouble: <ReadTrouble what={file.name} error={error} /> }} />;
   const { content, said } = contentOf(file, href, readable ? text : null);
-  const note =
-    readable && text === undefined && error !== null ? (
-      <ReadTrouble what={file.name} error={error} size="small" />
-    ) : said ? (
-      `Stored as ${mediaType}; shown as text.`
-    ) : undefined;
-  return <FileView {...header} about={about} content={content} note={note} />;
+  return <FileView {...header} about={about} content={content} note={said ? `Stored as ${mediaType}; shown as text.` : undefined} />;
 }
 
 /**

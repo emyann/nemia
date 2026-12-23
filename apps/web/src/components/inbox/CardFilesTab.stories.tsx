@@ -1,9 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent } from 'storybook/test';
+import { http, HttpResponse } from 'msw';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { settled } from '../../../.storybook/play';
 import { CardFilesTab } from './CardFilesTab';
@@ -78,4 +80,22 @@ export const Reading: Story = {
     </Unread>
   ),
   play: saysReading('Reading page.css…'),
+};
+
+/** An attached file whose read is refused: said under its name, and never as a file that is not shown. */
+export const Refused: Story = {
+  args: { open: 'page.css' },
+  parameters: { msw: { handlers: [http.get('/api/*', () => HttpResponse.json(refusal(404, 'no such file'), { status: 404 }))] } },
+  render: (args) => (
+    <QueryClientProvider client={seeded([])}>
+      <div className="@container/page" style={{ width: 1040 }}>
+        <CardFilesTab {...args} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-file-view] [data-read-trouble]')).toHaveTextContent('page.css'));
+    await expect(within(canvasElement).queryByText(/not shown here/)).toBeNull();
+    await settled(canvasElement);
+  },
 };

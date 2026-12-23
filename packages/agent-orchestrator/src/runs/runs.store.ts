@@ -18,10 +18,13 @@
  */
 import { keptRecords, type RecordMemo } from '../rest/index.ts';
 import { Context, Effect, Layer } from 'effect';
+import { LIST_PAGE } from 'objects';
 import { checked, rootedDoor, type DoorOf } from '../door/door.store.ts';
+import { walked } from '../door/repository.store.ts';
 import { Run as RunModel, RunId } from '../record/record.model.ts';
 import type { Run, RunStore } from '../record/record.ts';
 import { markedKeyspace, markedKeyspaceHeld, runRecords } from './records.store.ts';
+import type { RunWhere } from './run-asked.ts';
 
 export { cardStartedTwice, childStartedTwice, runTaken } from './records.store.ts';
 
@@ -94,25 +97,60 @@ export const RunDoor = Context.Reference<RunDoorShape>('agent-orchestrator/RunDo
 export const runDoorKeyspace = (home: string) => Layer.succeed(RunDoor)(keyspaceDoor(home));
 
 /**
+ * What `each` keeps of the runs `where` takes, in the order of their ids, a page of whole runs in memory at a time (`walked`): how work
+ * that goes through many runs reads them. It keeps what `each` answers and no run besides.
+ * @param where What the runs are narrowed by; every run where it is empty.
+ * @param each What is kept of a page's runs.
+ * @param how Where a record left out is said, stderr unless given, and whether what is kept so far answers already.
+ */
+export const walkRuns = <P, E, R>(
+  where: RunWhere,
+  each: (runs: readonly Run[]) => Effect.Effect<readonly P[], E, R>,
+  how: { readonly said?: (line: string) => void; readonly enough?: (kept: readonly P[]) => boolean } = {},
+) => Effect.flatMap(RunDoor, (door) => walked((asked) => door.runs.page({ where, ...asked }, how.said), each, how));
+
+/**
+ * `walkRuns` for what is read off each run alone.
+ * @param where What the runs are narrowed by.
+ * @param keep What is kept of one run, none where nothing is.
+ * @param said Where a record left out is said, stderr unless given.
+ */
+export const runsKept = <P>(where: RunWhere, keep: (run: Run) => readonly P[], said?: (line: string) => void) =>
+  walkRuns(where, (runs) => Effect.sync(() => runs.flatMap(keep)), said === undefined ? {} : { said });
+
+/**
+ * The runs `where` takes by reference (`RunRef`), read off their rows' columns a page at a time, no record read.
+ * @param where What the runs are narrowed by.
+ */
+export const runRefs = (where: RunWhere) =>
+  Effect.flatMap(RunDoor, (door) =>
+    walked(
+      (asked) => door.runs.refs({ where, ...asked }),
+      (refs) => Effect.succeed(refs),
+      { size: LIST_PAGE.most },
+    ),
+  );
+
+/**
  * Every run of the store as `project` reads it, off `memo` where one is handed in (`keptRecords`): the store stamped through the door
- * before any record is read (`runs.stamps`), each run whose stamp stands answered from memory, and each other read through the door. With
- * no memo — the command line's reads, and a test's cold read — every record is read in one listing, and nothing is kept. `verify` says
- * whether each kept projection is judged afresh too (`WF_VERIFY_REST`, the program's `StoreConfig`).
+ * before any record is read (`runs.stamps`), each run whose stamp stands answered from memory, and each other read through the door a
+ * page at a time, its projection kept and its record not. With no memo — the command line's reads, and a test's cold read — every
+ * record is read so, and nothing is kept past the answer. `verify` says whether each kept projection is judged afresh too
+ * (`WF_VERIFY_REST`, the program's `StoreConfig`).
  * @param memo The projections kept from the reads before; undefined where nothing is kept.
  * @param project What each run is read as.
  * @param verify Whether each kept projection is judged afresh too.
  */
 export const keptRuns = <P>(memo: RecordMemo<P> | undefined, project: (run: Run) => P, verify: boolean) =>
   Effect.gen(function* () {
-    const door = (yield* RunDoor).runs;
-    const stamps = yield* door.stamps();
+    const stamps = yield* (yield* RunDoor).runs.stamps();
     const due = memo === undefined || verify ? undefined : [...stamps].filter(([id, stamp]) => memo.runs.get(id)?.stamp !== stamp);
-    const runs =
-      due === undefined || due.length === stamps.size
-        ? yield* door.list()
-        : (yield* Effect.forEach(due, ([id]) => door.find(RunId.read(id)))).filter((run) => run !== undefined);
-    const byId = new Map(runs.map((run) => [run.id, run]));
-    return keptRecords(memo, { stamps, find: (id) => byId.get(id), verify }, project);
+    const read =
+      due?.length === 0
+        ? []
+        : yield* runsKept(due === undefined ? {} : { among: due.map(([id]) => id) }, (run) => [[run.id, { of: project(run) }] as const]);
+    const byId = new Map(read);
+    return keptRecords(memo, { stamps, find: (id) => byId.get(id), verify });
   });
 
 /**

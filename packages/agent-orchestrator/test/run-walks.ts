@@ -288,19 +288,41 @@ const REWRITE: Walk[] = [
 
 const RUNS: Record<string, Walk[]> = {
   'runs.read': READ,
-  'runs.list': [
+  'runs.page': [
     {
-      name: 'every run made is listed by id',
+      name: 'the runs made are read by id a page at a time, each page saying where the next starts, and a limit of none is refused',
       walk: ({ door }) => {
-        made(door, 'w-list-a');
-        made(door, 'w-list-b');
-        const listed = act(door.runs.list()) as Run[];
-        return listed.filter((r) => r.id.startsWith('w-list-')).map((r) => [r.id, r.brief]);
+        const ids = ['w-page-a', 'w-page-b', 'w-page-c'];
+        for (const id of ids) made(door, id);
+        const first = act(door.runs.page({ where: { among: ids }, limit: 2 }));
+        const rest = act(door.runs.page({ where: { among: ids }, after: 'w-page-b' }));
+        return [first, rest]
+          .map((page) => ('refused' in page ? page : [page.items.map((r) => r.id), page.next ?? null]))
+          .concat([act(door.runs.page({ limit: 0 })) as { refused: string }]);
       },
-      says: [
-        ['w-list-a', 'add a flag'],
-        ['w-list-b', 'add a flag'],
-      ],
+      says: [[['w-page-a', 'w-page-b'], 'w-page-b'], [['w-page-c'], null], { refused: 'Invalid' }],
+    },
+  ],
+  'runs.refs': [
+    {
+      name: 'a run is read by its columns alone, narrowed by the run that started it',
+      walk: ({ door }) => {
+        made(door, 'w-refs-a');
+        act(door.runs.create({ ...aRun('w-refs-b'), startedBy: { run: 'w-refs-a', node: 'ship' } }));
+        const page = act(door.runs.refs({ where: { parent: 'w-refs-a' } }));
+        return 'refused' in page ? page : page.items.map((r) => [r.id, r.startedBy ?? null]);
+      },
+      says: [['w-refs-b', { run: 'w-refs-a', node: 'ship' }]],
+    },
+  ],
+  'runs.count': [
+    {
+      name: 'the runs a filter keeps are counted',
+      walk: ({ door }) => {
+        made(door, 'w-count-a');
+        return act(door.runs.count({ among: ['w-count-a', 'w-count-none'] }));
+      },
+      says: 1,
     },
   ],
   'runs.find': [

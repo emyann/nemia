@@ -9,7 +9,7 @@ import { realReleasesDir } from '../release/release.store.ts';
 import { Cause, Clock, Effect, Exit } from 'effect';
 import { EngineService, asked, over, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
 import type { RunSlot } from '../cap/cap.ts';
-import { runSlots } from '../cap/cap.verb.ts';
+import { runSlots, storeRuns } from '../cap/cap.verb.ts';
 import { isRepositoryRun, runTasks, unjudgedWords, unloadedWords, type Run, type TaskPhase } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { gatesAsking } from '../step-asks/served.verb.ts';
@@ -19,7 +19,7 @@ import { listing, type Listing, type RunsListed, type Unjudged } from './list.ts
 import { assess, type Assessment } from '../tick/assess.ts';
 import { runSpend, type BranchStanding, type Spend, type SpendOf } from '../status/status.ts';
 import type { RetryAsk } from '../retry/index.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { RunDoor, runsKept } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { selectedRuns } from '../labels/labels.ts';
 import type { Selectors } from '../watch/selector.ts';
@@ -230,8 +230,8 @@ export const runsListed = Effect.fn('runsListed')(function* (runId?: string, sel
   const releases = realReleasesDir(home);
   const e = yield* EngineService;
   const door = yield* RunDoor;
-  const all = runId ? [yield* door.runs.read(RunId.read(runId))] : yield* door.runs.list();
-  const store = runId ? yield* door.runs.list() : all;
+  const all = runId ? [yield* door.runs.read(RunId.read(runId))] : yield* runsKept({}, (run) => [run]);
+  const store = runId ? yield* storeRuns() : all;
   const runs = selectedRuns(all, selectors);
   const listed: RunsListed['runs'] = [];
   const reads: Read[] = [];
@@ -314,7 +314,7 @@ export const pausedRead = Effect.fn('pausedRead')(function* () {
   const e = yield* EngineService;
   const pause = readPause(home);
   if (!pause) return { pause: null, finishing: [], parked: [], held: [] } satisfies Paused;
-  const runs = yield* (yield* RunDoor).runs.list();
+  const runs = yield* storeRuns();
   const viewed = viewedOnce(e);
   return yield* pausedOf(viewed, pause, runs, yield* holdingReads(viewed, runs, standingReader(yield* standingSnapshot())));
 });

@@ -6,7 +6,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, PubSub } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { RunDoor, runDoorKeyspace } from './runs.store.ts';
+import { RunDoor, runDoorKeyspace, runsKept } from './runs.store.ts';
 import { doorFrom, done } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { RunId } from '../record/record.model.ts';
@@ -28,17 +28,22 @@ const stored = () => {
   const root = scratch('wf-records-');
   const door = doorFrom(RunDoor, runDoorKeyspace(root));
   for (const id of IDS) done(door.runs.create(aRun(id)));
+  const every = Effect.provideService(
+    runsKept({}, (run) => [run]),
+    RunDoor,
+    door,
+  );
   const all = (n: number) =>
     Effect.runPromise(
       Effect.all(
-        Array.from({ length: n }, () => door.runs.list()),
+        Array.from({ length: n }, () => every),
         { concurrency: 'unbounded' },
       ),
     );
-  return { door, all };
+  return { door, all, every };
 };
 
-test('lists that overlap each answer what a lone list does, in the order of the ids', async () => {
+test('walks of every run that overlap each answer what a lone one does, in the order of the ids', async () => {
   const s = stored();
   const lone = await s.all(1);
   const answers = await s.all(4);
@@ -49,10 +54,10 @@ test('lists that overlap each answer what a lone list does, in the order of the 
   );
 });
 
-test('a list after a write answers it, whatever list was under way', async () => {
+test('a walk after a write answers it, whatever walk was under way', async () => {
   const s = stored();
   const [, after] = await Effect.runPromise(
-    Effect.all([s.door.runs.list(), Effect.andThen(Effect.yieldNow, Effect.andThen(s.door.runs.create(aRun('r-x')), s.door.runs.list()))], {
+    Effect.all([s.every, Effect.andThen(Effect.yieldNow, Effect.andThen(s.door.runs.create(aRun('r-x')), s.every))], {
       concurrency: 'unbounded',
     }),
   );
@@ -103,23 +108,23 @@ const keptStore = () => {
 };
 
 describe('a run kept at its row stamp is handed back with no record parsed, whichever read asks', () => {
-  test('find, read and list of an unchanged run parse nothing and hand back the very run; a write that moves the stamp is read again', async () => {
+  test('find and read of an unchanged run parse nothing and hand back the very run, and so does a page, which keeps none it reads', async () => {
     const { door, records } = keptStore();
     const id = RunId.read('k-a');
     const first = done(door.runs.find(id));
     assert.ok(first);
     assert.equal(await records(async () => assert.equal(done(door.runs.find(id)), first)), 0, 'find');
     assert.equal(await records(async () => assert.equal(done(door.runs.read(id)), first)), 0, 'read');
-    assert.equal(await records(async () => done(door.runs.list())), 2, 'the list reads the two runs not yet kept');
+    assert.equal(await records(async () => done(door.runs.page({}))), 2, 'the page reads the two runs not kept');
     assert.equal(
       await records(async () =>
         assert.equal(
-          done(door.runs.list()).find((r) => r.id === 'k-a'),
+          done(door.runs.page({})).items.find((r) => r.id === 'k-a'),
           first,
         ),
       ),
-      0,
-      'list',
+      2,
+      'and reads them again, since a page keeps no run',
     );
     done(door.labels.put(id, { team: 'core' }));
     assert.equal(
@@ -130,7 +135,7 @@ describe('a run kept at its row stamp is handed back with no record parsed, whic
       }),
       1,
     );
-    assert.equal(await records(async () => done(door.runs.list())), 0, 'the others stand, and the moved one is kept again');
+    assert.equal(await records(async () => done(door.runs.page({}))), 2, 'the moved one is kept again');
   });
 
   test('a kept run is frozen all through, so a reader that changes one in place is refused where it does', () => {
@@ -150,24 +155,21 @@ describe('a run kept at its row stamp is handed back with no record parsed, whic
     putPause(root, { why: 'testing' });
     assert.equal(done(door.runs.find(id))?.pause?.why, 'testing');
     assert.equal(
-      done(door.runs.list()).every((r) => r.pause?.why === 'testing'),
+      done(door.runs.page({})).items.every((r) => r.pause?.why === 'testing'),
       true,
     );
     fs.rmSync(pauseFile(root), { force: true });
     assert.equal(done(door.runs.find(id))?.pause, undefined);
   });
 
-  test('a run forgotten is let go of the memo by the next list, so the memo holds the runs there are', async () => {
+  test('a run forgotten is let go of the memo by the next read of the stamps, so the memo holds the runs there are', async () => {
     const { root, door } = keptStore();
     const ks = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
     const id = RunId.read('k-a');
-    done(door.runs.list());
+    for (const kept of ['k-a', 'k-b', 'k-c']) done(door.runs.find(RunId.read(kept)));
     assert.equal(keptCount(ks), 3);
     done(door.runs.forget(id));
-    assert.deepEqual(
-      done(door.runs.list()).map((r) => r.id),
-      ['k-b', 'k-c'],
-    );
+    assert.deepEqual([...done(door.runs.stamps()).keys()].sort(), ['k-b', 'k-c']);
     assert.equal(keptCount(ks), 2, 'the forgotten run is no longer held');
   });
 
@@ -178,7 +180,7 @@ describe('a run kept at its row stamp is handed back with no record parsed, whic
       Effect.runSync(Effect.provide(program, configGiven(root, { WF_VERIFY_REST: '1' })));
     verified(door.runs.find(id));
     assert.equal(await records(async () => verified(door.runs.find(id))), 1);
-    assert.equal(await records(async () => verified(door.runs.list())), 3);
+    assert.equal(await records(async () => verified(door.runs.page({}))), 3);
   });
 });
 

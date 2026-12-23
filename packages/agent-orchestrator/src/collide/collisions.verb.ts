@@ -9,10 +9,10 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import type { StepSpec } from '../workflow.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { BranchStanding } from '../status/status.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { walkRuns } from '../runs/runs.store.ts';
 import { standingsOf, type BranchReader } from '../branches/branches.store.ts';
 import { trialMerges, type Place } from '../place/place.store.ts';
-import { collisionsOf, othersInFlight, trialsOf, type Collisions, type Theirs } from './collide.ts';
+import { collisionsOf, othersInFlight, trialsOf, type Theirs } from './collide.ts';
 
 const ahead = (standings: readonly BranchStanding[]) => standings.filter((s) => s.where === 'ahead').map((s) => s.branch);
 
@@ -31,22 +31,18 @@ export const collisionsAt = (run: Run, standings: readonly BranchStanding[], git
   Effect.gen(function* () {
     const ours = ahead(standings);
     if (!isRepositoryRun(run) || !run.isolate || !ours.length) return undefined;
-    const others = othersInFlight(run, yield* (yield* RunDoor).runs.list());
-    const steps = new Map(yield* Effect.forEach(others, (other) => Effect.map(stepsOf(other), (s) => [other.id, s] as const)));
-    return yield* tried(() => collisionsRead(run, ours, git, place, others, steps));
+    const theirs = yield* walkRuns({ uncancelled: true, unpruned: true }, (page) =>
+      Effect.gen(function* () {
+        const others = othersInFlight(run, page);
+        const steps = new Map(yield* Effect.forEach(others, (other) => Effect.map(stepsOf(other), (s) => [other.id, s] as const)));
+        return yield* tried(() => theirsAhead(git, others, steps));
+      }),
+    );
+    return yield* tried(() => collisionsOf(run, ours, theirs, trialMerges(run.repo, trialsOf(run.branch, ours, theirs), place)));
   });
 
-/** The collisions of `ours`, `run`'s branches ahead, with the branches ahead of `others`, whose `steps` were read. */
-function collisionsRead(
-  run: RepositoryRun,
-  ours: readonly string[],
-  git: BranchReader,
-  place: Place,
-  others: readonly RepositoryRun[],
-  steps: ReadonlyMap<string, readonly StepSpec[]>,
-) {
-  const theirs: Theirs[] = others.flatMap((other) =>
-    ahead(standingsOf(other, steps.get(other.id) ?? [], git)).map((branch) => ({ run: other.id, branch })),
+/** The branches ahead of `others`, whose `steps` were read. */
+const theirsAhead = (git: BranchReader, others: readonly RepositoryRun[], steps: ReadonlyMap<string, readonly StepSpec[]>) =>
+  others.flatMap((other) =>
+    ahead(standingsOf(other, steps.get(other.id) ?? [], git)).map((branch) => ({ run: other.id, branch }) satisfies Theirs),
   );
-  return collisionsOf(run, ours, theirs, trialMerges(run.repo, trialsOf(run.branch, ours, theirs), place)) satisfies Collisions;
-}

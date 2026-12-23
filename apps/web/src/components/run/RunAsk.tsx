@@ -10,7 +10,7 @@ import { askingStepsOf, runAsksOf } from '@/lib/runAsks';
 import { useStepsRead, type RunDetail } from '@/lib/runView';
 import { useBar } from '@/lib/useBar';
 import { Body, Label, Pressable } from '@/components/ui/ds';
-import { CutFrame } from '../look';
+import { CutFrame, useArrivals } from '../look';
 import { Decide } from '../gate/Decide';
 import { StepPart } from '../step/part/StepPart';
 import { Gate } from '../gate/Gate';
@@ -39,7 +39,7 @@ function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeo
   return (
     <>
       <div className="space-y-1">
-        <Label size="large" component="h2">
+        <Label size="large" component="h2" data-wait-ring className="w-fit">
           Waits on you
         </Label>
         <Body size="medium" className="break-words">
@@ -51,18 +51,28 @@ function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeo
   );
 }
 
-/** The run `run`'s ask, framed. */
+/** What tells one ask of a run from another, from a read to the next. */
+const keyOf = (ask: ReturnType<typeof runAsksOf>[number]) => `${ask.kind}:${ask.step ?? ''}`;
+
+/** The run `run`'s ask, framed, its edge drawn down where it comes while the page is open (`useArrivals`). */
 export function RunAsk({ run }: { run: RunDetail }) {
   const { show, open } = useBar();
   const read = useStepsRead(run.id, run, askingStepsOf(run));
   const asks = read.view ? runAsksOf(read.view) : [];
+  const arrives = useArrivals(read.view ? asks.map(keyOf) : null, run.id);
   const [first, ...more] = asks;
   if (!first || !read.view) return null;
   const own = read.view.steps.find((s) => s.name === first.step);
   const gated = own && gateOfStep(read.view, own) ? own : null;
   const elsewhere = open?.kind === 'step' && open.run === run.id && open.step === first.step;
   return (
-    <section aria-label="Waits on you" data-run-ask={first.kind} data-step={first.step ?? undefined} className="space-y-2">
+    <section
+      aria-label="Waits on you"
+      data-run-ask={first.kind}
+      data-step={first.step ?? undefined}
+      data-arrives={arrives(keyOf(first)) ? '' : undefined}
+      className="space-y-2"
+    >
       <CutFrame hue="yours" size={24} className="w-full">
         <div className="space-y-3 p-4">
           {gated && !elsewhere ? (
@@ -77,7 +87,7 @@ export function RunAsk({ run }: { run: RunDetail }) {
       {more.length > 0 && (
         <ul className="space-y-1">
           {more.map((ask) => (
-            <Body key={`${ask.kind}:${ask.step ?? ''}`} size="medium" component="li" data-ask={ask.kind} className="min-w-0 break-words">
+            <Body key={keyOf(ask)} size="medium" component="li" data-ask={ask.kind} className="min-w-0 break-words">
               {ask.step === null ? (
                 ask.line
               ) : (

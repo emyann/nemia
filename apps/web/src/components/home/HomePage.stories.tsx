@@ -1,17 +1,18 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { type OpenRuns, openRunsQuery } from '@/lib/api/runs';
 import { storeQuery } from '@/lib/api/store';
 import { yourStore } from '../../../.storybook/fixtures/agents';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
+import { oneWaits } from '../../../.storybook/fixtures/runs';
 import { DRAWN_RUNS, waits } from '../../../.storybook/fixtures/sidebar';
 import { HomePage } from './HomePage';
 
 /** What a story of Home draws: the factories the api lists, the runs not finished, and the default factory's own light answer. */
-type Args = { factories: Factory[]; open: OpenRuns; held: OpenRuns; width: number };
+type Args = { factories: Factory[]; open: OpenRuns | null; held: OpenRuns; width: number };
 
 /** A factory made from the builtin template, working on a repository of its own name. */
 const made = (name: string, extra: Partial<Factory> = {}) =>
@@ -25,21 +26,26 @@ const made = (name: string, extra: Partial<Factory> = {}) =>
 /** The four factories of the owner's drawing. */
 const DRAWN = ['nemia', 'tsverify', 'harbour', 'design-system'].map((name) => made(name));
 
-/** Home over the reads the sidebar makes, seeded under the keys it asks them by, so a story draws them and asks the network nothing. */
-const drawn = ({ factories, open, held, width }: Args) => (
-  <QueryClientProvider
-    client={seeded([
-      [factoriesQuery.queryKey, factories],
-      [openRunsQuery().queryKey, open],
-      [openRunsQuery(DEFAULT_NAMESPACE).queryKey, held],
-      [storeQuery.queryKey, yourStore],
-    ])}
-  >
-    <div style={{ width }} className="text-on-surface">
-      <HomePage />
-    </div>
-  </QueryClientProvider>
-);
+/**
+ * Home over the reads the sidebar makes, the runs not finished asked of the api where `open` is null, else every one seeded under the
+ * keys it asks them by, so a story draws them and asks the network nothing.
+ */
+const drawn = ({ factories, open, held, width }: Args) => {
+  const client = seeded([
+    [factoriesQuery.queryKey, factories],
+    ...(open ? [[openRunsQuery().queryKey, open] as const] : []),
+    [openRunsQuery(DEFAULT_NAMESPACE).queryKey, held],
+    [storeQuery.queryKey, yourStore],
+  ]);
+  if (open === null) client.setQueryDefaults(openRunsQuery().queryKey, { enabled: true });
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ width }} className="text-on-surface">
+        <HomePage />
+      </div>
+    </QueryClientProvider>
+  );
+};
 
 /**
  * Home, one story a state: busy, with runs waiting in two factories and sessions at work in two; nothing waiting; no factory, which
@@ -91,6 +97,15 @@ export const Busy: Story = {
     await expect(rowOf(canvasElement, 'nemia').getByText('1 in flight')).toBeVisible();
     await expect(rowOf(canvasElement, 'harbour').getByText('at rest')).toBeVisible();
     await expect(rowOf(canvasElement, 'nemia').getByText('builtin:sdlc 3.11.0', { exact: false })).toBeVisible();
+  },
+};
+
+/** Home as it is opened, its runs still to read: they are drawn as they come, and no count rolls up from nothing (`motion.test.ts`). */
+export const FirstRead: Story = {
+  args: { open: null },
+  parameters: { msw: oneWaits },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-home-waiting]')).not.toBeNull());
   },
 };
 

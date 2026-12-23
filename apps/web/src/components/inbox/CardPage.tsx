@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Button, Tab, TabList, TabPanel, Tabs, Title } from '@/components/ui/ds';
-import { CopyId, Glyph } from '@/components/look';
+import { CopyId, Glyph, RollingCount } from '@/components/look';
 import { Labels, LabelTags } from '../field/Labels';
 import { Instant } from '../time/Instant';
 import { cardQuery, type InboxCardPage } from '@/lib/api/inbox';
@@ -57,7 +57,7 @@ function CardLabels({ card }: { card: InboxCardPage }) {
 function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refusal: Omit<CardRefusal, 'entry'> | null) => void }) {
   const title = card.title ?? card.name;
   return (
-    <header className="space-y-3">
+    <header data-travels={card.name} className="space-y-3">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <Title size="large" component="h1" className="flex min-w-0 flex-1 items-start gap-3">
           <span aria-hidden className="inline-flex h-[1lh] shrink-0 items-center text-on-surface-variant">
@@ -139,7 +139,11 @@ export function CardPage({ name, tab, file }: { name: string; tab?: 'files' | un
           <Tab id="about">About</Tab>
           <Tab id="files">
             Files
-            {card.files.length > 0 && <span className="ml-1.5 tabular-nums">{card.files.length}</span>}
+            {card.files.length > 0 && (
+              <span className="ml-1.5">
+                <RollingCount value={card.files.length} />
+              </span>
+            )}
           </Tab>
         </TabList>
         <TabPanel id="about">

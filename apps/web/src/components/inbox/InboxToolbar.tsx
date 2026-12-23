@@ -2,6 +2,7 @@ import { ArrowUpDown, LayoutGrid, List } from 'lucide-react';
 import { Chip, ChipGroup, Segment, SegmentedButton } from '@/components/ui/ds';
 import { CLOSED_PHASES, OPEN_PHASES, PHASE_WORDS, type InboxView } from '@/lib/inbox';
 import type { InboxPage } from '@/lib/api/inbox';
+import { RollingCount } from '@/components/look';
 import { InboxSearch } from './InboxSearch';
 
 /** How the page lays its cards out: as a grid of frames or a list of rows. */
@@ -103,13 +104,13 @@ export function InboxSides({
         <Segment id="open">
           Open{' '}
           <span data-cards-count="open" className="font-mono">
-            {open}
+            <RollingCount value={open} />
           </span>
         </Segment>
         <Segment id="closed">
           Closed{' '}
           <span data-cards-count="closed" className="font-mono">
-            {over}
+            <RollingCount value={over} />
           </span>
         </Segment>
       </SegmentedButton>
@@ -124,11 +125,17 @@ export function InboxSides({
         }}
       >
         <Chip id="all" variant="filter">
-          All <span className="font-mono">{side}</span>
+          All{' '}
+          <span className="font-mono">
+            <RollingCount value={side} />
+          </span>
         </Chip>
         {phases.map((phase) => (
           <Chip key={phase} id={phase} variant="filter">
-            {PHASE_WORDS[phase]} <span className="font-mono">{counts[phase]}</span>
+            {PHASE_WORDS[phase]}{' '}
+            <span className="font-mono">
+              <RollingCount value={counts[phase]} />
+            </span>
           </Chip>
         ))}
       </ChipGroup>

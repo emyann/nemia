@@ -27,7 +27,8 @@ export const isDecidable = (decision: RunDecision | undefined): decision is Deci
  * now, and a decision kept from an earlier state of the run is marked as being read again.
  * @param read Whether the run was asked about, whether the read failed, and the answer held, null while none has come.
  */
-export const decideShown: DecideShownOf = ({ asked, failed, answer }) => {
+export const decideShown: DecideShownOf = (read) => {
+  const { asked, failed, answer } = read;
   if (!asked) return 'nothing';
   if (failed) return 'trouble';
   if (answer === null) return 'reading';

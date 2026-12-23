@@ -163,7 +163,7 @@ export const AnsweredNothing: StoryObj = {
   render: () => <Moves />,
   play: async (context) => {
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(NOTHING)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(NOTHING)).toBeVisible());
     await context.userEvent.click(canvas.getByRole('button', { name: 'Move on' }));
     await saysReading('Reading decision…')(context);
     await waitFor(() => expect(canvas.queryByText(NOTHING)).toBeNull());

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { atRest, tabStops, tabTo } from '../../../.storybook/play';
 import { TextField } from '@/components/ui/ds';
@@ -107,12 +107,12 @@ export const DisabledPress: StoryObj = {
   },
 };
 
-/** A press whose first press starts a wait that never ends, counted on its ground (`data-presses`). */
-function StaysOut() {
+/** A press whose first press starts a wait that never ends, counted on its ground (`data-presses`), and given `isDisabled` from then on. */
+function StaysOut({ isDisabled = false }: { isDisabled?: boolean }) {
   const [presses, setPresses] = useState(0);
   return (
     <div data-presses={presses} style={ON_CARD}>
-      <CutPress pending={presses > 0} isDisabled={presses > 0} onPress={() => setPresses((n) => n + 1)}>
+      <CutPress pending={presses > 0} isDisabled={isDisabled && presses > 0} onPress={() => setPresses((n) => n + 1)}>
         {presses > 0 ? 'Approving…' : 'Approve'}
       </CutPress>
     </div>
@@ -123,8 +123,9 @@ function StaysOut() {
  * A press still out: the look's wait before its words, which stay its name. It takes no second press, by a click, Enter or Space, and
  * keeps its ground and the focus, whatever `isDisabled` says; its wait is said once.
  */
-export const PendingPress: StoryObj = {
-  render: () => <StaysOut />,
+export const PendingPress: StoryObj<typeof CutPress> = {
+  args: { isDisabled: true },
+  render: ({ isDisabled }) => <StaysOut isDisabled={isDisabled} />,
   play: async ({ canvasElement, userEvent }) => {
     await tabTo(userEvent, 'cutButton');
     const ground = () => getComputedStyle(canvasElement.querySelector('[data-cut-shape]')!).backgroundColor;
@@ -148,7 +149,7 @@ export const PendingPress: StoryObj = {
 };
 
 /** A form of one field whose submit starts a wait that never ends, counted on its ground (`data-presses`). */
-function OneField() {
+function OneField({ children }: { children: ReactNode }) {
   const [sent, setSent] = useState(0);
   return (
     <form
@@ -161,15 +162,16 @@ function OneField() {
     >
       <TextField label="Name" defaultValue="my-app" />
       <CutPress type="submit" pending={sent > 0}>
-        Make
+        {children}
       </CutPress>
     </form>
   );
 }
 
 /** A submit still out in a form of one field: Enter in the field, which the browser answers by clicking the submit, sends nothing more. */
-export const PendingSubmit: StoryObj = {
-  render: () => <OneField />,
+export const PendingSubmit: StoryObj<typeof CutPress> = {
+  args: { children: 'Make' },
+  render: ({ children }) => <OneField>{children}</OneField>,
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.type(within(canvasElement).getByRole('textbox', { name: 'Name' }), '{Enter}');
     await expect(pressesIn(canvasElement), 'Enter sends the form').toBe('1');

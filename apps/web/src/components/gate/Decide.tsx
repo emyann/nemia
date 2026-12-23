@@ -59,7 +59,9 @@ export function Decide({ run }: { run: RunDetail }) {
   if (decision === null)
     return (
       <Reading label="Reading decision…">
-        <ReadingLines widths={['w-3/4', 'w-1/2', 'w-2/3']} className="gap-2 text-body-medium" />
+        <Body size="medium" component="div">
+          <ReadingLines widths={['w-3/4', 'w-1/2', 'w-2/3']} className="gap-2" />
+        </Body>
       </Reading>
     );
   return (

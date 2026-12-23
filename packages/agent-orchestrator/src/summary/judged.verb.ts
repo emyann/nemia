@@ -14,7 +14,7 @@ import { type Engine, nameFor } from '../runtime-client.ts';
 import { answerIn, onYouWords, queuedForOf } from '../list/list.ts';
 import { listReading } from '../list/list.verb.ts';
 import { type BranchReader, branchStandings, mergedOf } from '../branches/branches.store.ts';
-import { askedOf, branchesAsked, resultSteps } from '../branches/index.ts';
+import { askedOf, branchesAsked } from '../branches/index.ts';
 import { type BranchStanding, sendBackTo, type Spend, type SpendOf, spendKnown, spentWord } from '../status/status.ts';
 import { closeoutOf, deniedOf, unreadOf, type Parents } from '../views/views.verb.ts';
 import { wordOfView } from '../views/views-words.ts';
@@ -492,12 +492,13 @@ type Judged = {
 const onTheBase = new Map<string, { filed: string; merged: Merged }>();
 
 /**
- * The work a run has filed, for the memo above: each result step's current task and how many tries are behind it. A try a person asked for,
- * or a round, files a task of its own, so this changes exactly when the work that could grow a result branch has been done again.
+ * The work a run has filed, for the memo above: each step's current task and how many tries are behind it, since a result branch may be
+ * an earlier step's (`resultBranchesOf`). A try a person asked for, or a round, files a task of its own, so this changes whenever the
+ * work that could grow a result branch has been done again.
  */
-const workFiled = (run: Run, steps: readonly StepSpec[]) =>
-  resultSteps(steps)
-    .map((s) => `${s.name}:${run.steps[s.name]?.taskId ?? ''}:${run.steps[s.name]?.tries?.length ?? 0}`)
+const workFiled = (run: Run) =>
+  Object.entries(run.steps)
+    .map(([name, s]) => `${name}:${s.taskId ?? ''}:${s.tries?.length ?? 0}`)
     .join(' ');
 
 /**
@@ -523,7 +524,7 @@ const workFiled = (run: Run, steps: readonly StepSpec[]) =>
  */
 export function standingsOf(run: Run, steps: readonly StepSpec[], status: RunStatus, git: BranchReader, asked?: GitAsked) {
   if (!isRepositoryRun(run)) return [] satisfies BranchStanding[];
-  const filed = workFiled(run, steps);
+  const filed = workFiled(run);
   const branches = branchesAsked(askedOf(run, steps, status));
   if (!branches.length) return [] satisfies BranchStanding[];
   const known = (branch: string) => onTheBase.get(`${run.id}/${branch}`)?.filed === filed;
@@ -556,7 +557,7 @@ export function standingsOf(run: Run, steps: readonly StepSpec[], status: RunSta
  */
 const mergedThrough = (run: Run, steps: readonly StepSpec[], git: BranchReader) => (branch: string) => {
   const kept = onTheBase.get(`${run.id}/${branch}`);
-  return kept && kept.filed === workFiled(run, steps) ? kept.merged : mergedOf(run, git)(branch);
+  return kept && kept.filed === workFiled(run) ? kept.merged : mergedOf(run, git)(branch);
 };
 
 /**

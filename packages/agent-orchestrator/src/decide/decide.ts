@@ -21,7 +21,7 @@ import { readWords, type Consumed } from '../usage/usage.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { StepMeaning } from '../../contracts/step-meaning.contract.ts';
-import { resultSteps } from '../branches/index.ts';
+import { resultBranchesOf } from '../branches/index.ts';
 import { runWords } from '../route/routed/index.ts';
 import type { DecideLabel, RunStatusWord } from 'objects';
 import { checksPhase } from '../check/index.ts';
@@ -171,9 +171,7 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
     } satisfies Decision;
   }
 
-  const branches = resultSteps(steps)
-    .map((s) => run.steps[s.name]?.branch)
-    .filter((b): b is string => Boolean(b));
+  const branches = resultBranchesOf(run, steps);
 
   const direct = run.branch !== undefined && branches.includes(run.branch);
 

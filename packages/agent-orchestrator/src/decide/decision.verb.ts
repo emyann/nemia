@@ -15,7 +15,7 @@ import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, namesInOrder, type Run } from '../record/record.ts';
 import { branchWord } from '../status/status.ts';
 import { stepsReading, type StepsReading } from '../object/read.verb.ts';
-import { branchesToRead, countsLine, NO_RADIUS, lessonOf, resultSteps } from '../branches/index.ts';
+import { branchesToRead, countsLine, NO_RADIUS, lessonOf, resultBranchesOf } from '../branches/index.ts';
 import { branchStandings, type BranchReader } from '../branches/branches.store.ts';
 import { changesOf, type BranchChanges } from '../branches/changes.store.ts';
 import { mergesRead } from '../branches/merges.verb.ts';
@@ -265,7 +265,7 @@ function changeOf(changes: readonly BranchChanges[], branch: string) {
 const branchesOf = Effect.fnUntraced(function* (
   run: Run,
   git: BranchReader,
-  steps: Parameters<typeof resultSteps>[0],
+  steps: Parameters<typeof resultBranchesOf>[1],
   decided: Decided,
   awaiting: string[] | undefined,
   collisions: Collisions | null,
@@ -275,13 +275,7 @@ const branchesOf = Effect.fnUntraced(function* (
   const place = yield* PlaceService;
   const filed = yield* factoryOrNone(run.factory).pipe(Effect.orElseSucceed(() => undefined));
   const radiusOf = filed?.radius ?? NO_RADIUS;
-  const results = [
-    ...new Set(
-      resultSteps(steps)
-        .map((s) => run.steps[s.name]?.branch)
-        .filter((b): b is string => Boolean(b)),
-    ),
-  ];
+  const results = resultBranchesOf(run, steps);
   const branches = awaiting ?? results;
   const toRead = branchesToRead(
     branches,

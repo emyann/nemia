@@ -14,7 +14,7 @@
  *
  * And the daemon's other sweep, of the store's disk (`disk`): that `up` forks it once its first pass answered and hands its reading on.
  */
-import { markerText, plantMarker, plantRun, runRecord, runsNow, runText, taskIdsOf } from '../testing.ts';
+import { markerText, plantMarker, plantRun, rewriteRun, runRecord, runsNow, runText, taskIdsOf } from '../testing.ts';
 import { configGiven } from './config-given.ts';
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -28,7 +28,7 @@ import { staged, story } from './story.ts';
 import { clockAt, steeredClock } from './steered.ts';
 import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
-import { approveRun, cancelRun, decideRun, startRun, runWith as runEngine } from '../src/runner.ts';
+import { approveRun, cancelRun, CONDITION, decideRun, OWNER, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
@@ -107,6 +107,12 @@ const ENDING = fs.mkdtempSync(path.join(ROOT, 'wf-ending-'));
 fs.writeFileSync(path.join(ENDING, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(ENDING, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nwork it\n');
 fs.writeFileSync(path.join(ENDING, 'ship.md'), '---\nkind: step\nafter: work\nplace: git\ngate: true\nharness: codex\n---\nShip it.\n');
+
+/** `work → land`: a landing a program makes, a wait on the conditions `turn` and `landed` with no session of its own. */
+const LANDING = fs.mkdtempSync(path.join(ROOT, 'wf-landing-'));
+fs.writeFileSync(path.join(LANDING, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+fs.writeFileSync(path.join(LANDING, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nwork it\n');
+fs.writeFileSync(path.join(LANDING, 'land.md'), '---\nkind: wait\nafter: work\nwaitsFor: [turn, landed]\n---\n');
 
 /** `work`, gated once it has run: its session signs off, and the step waits at its gate on a person, as a design's does. */
 const GATED = fs.mkdtempSync(path.join(ROOT, 'wf-gated-'));
@@ -290,6 +296,54 @@ describe(
           [],
           'freed, it is no candidate: nothing is asked again',
         );
+      },
+    );
+    s.test(
+      'a run that ends on a wait with no branch on its record, and whose refused try left a check unfiled, rests and is freed once merged',
+      async () => {
+        const { id, repo } = await started(LANDING);
+        await ticked((pass) => {
+          if (atWork(id)) sign(id);
+          return Boolean(answerOf(pass, id)?.run.steps.land?.check);
+        }, `${id}'s landing waiting`);
+        const at = lane(id);
+        fs.writeFileSync(path.join(at, `${id}.txt`), 'work\n');
+        world().commit(at, `work of ${id}`);
+        const write = (condition: string, status: 'True' | 'False', n: number) =>
+          stage.runWith(
+            engine(),
+            CONDITION.handler({ runId: id, step: 'land', condition, status, try: n, message: 'said', caller: OWNER }),
+          );
+        const checked = (status: string) =>
+          ticked((pass) => {
+            for (const [taskId, task] of tasksOf(id)) {
+              if (task.phase === 'succeeded' || task.phase === 'failed') continue;
+              stage.board().settle(taskId, status === 'failed' ? 'failed' : 'succeeded', { exitCode: status === 'failed' ? 1 : 0 });
+            }
+            return answerOf(pass, id)?.status === status;
+          }, `${id} ${status}`);
+        await write('turn', 'False', 1);
+        await checked('failed');
+        await stage.runWith(engine(), retryRun(id, 'land', { mode: 'recheck' }));
+        await tick();
+        await write('turn', 'True', 2);
+        await write('landed', 'True', 2);
+        await checked('succeeded');
+        const run = runRecord(ROOT, id);
+        const unfiled = run.steps.land?.tries?.[0]?.check?.tasks?.landed;
+        assert.ok(unfiled && !stage.board().tasks.has(unfiled), 'the check behind the refused one was never filed');
+        const { branch: _none, ...land } = run.steps.land;
+        run.steps.land = land;
+        rewriteRun(ROOT, run);
+        assert.deepEqual((await sweep(await tick(), [id], freshFreeMemory())).freed, [], 'not merged yet, so it is left');
+        assert.ok(whole(id));
+
+        mergedIn(repo, run.steps.work.branch!, `land ${id}`);
+        const pass = await tick();
+        assert.ok(rests(pass, id, 'succeeded'), 'a check never filed keeps no finished run from rest');
+        const done = await sweep(pass, [id], freshFreeMemory());
+        assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true]);
+        assert.equal((await stage.runWith(engine(), decideRun(id))).decision.kind, 'merged');
       },
     );
     s.test(

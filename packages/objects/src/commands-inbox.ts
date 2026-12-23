@@ -250,7 +250,9 @@ export const INBOX_FILES_WORDS = {
   usage: '<name> [--get <file> [--out <path>]]',
   help: [
     'list the files a card carries; --get writes one of them out,',
-    'to --out or to a file of its own name where the command is typed',
+    'to --out or to a file of its own name where the command is typed.',
+    'Over MCP, get of the card lists each file and its id in status.files, and',
+    'inbox_files answers a link to the one whose id it is given, never its bytes',
   ],
   spec: {
     positionals: [

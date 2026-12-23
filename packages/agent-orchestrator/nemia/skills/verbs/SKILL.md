@@ -298,7 +298,9 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                on the port: workflows_keys
   nemia inbox files <name> [--get <file> [--out <path>]]
                                list the files a card carries; --get writes one of them out,
-                               to --out or to a file of its own name where the command is typed
+                               to --out or to a file of its own name where the command is typed.
+                               Over MCP, get of the card lists each file and its id in status.files, and
+                               inbox_files answers a link to the one whose id it is given, never its bytes
                                each tool's words: tools.md#inbox_files
                                on the port: inbox_files
   nemia channel [-l <selector>]... [-n <namespace>] [--cursor-file <path>]

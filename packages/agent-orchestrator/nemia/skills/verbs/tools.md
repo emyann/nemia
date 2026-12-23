@@ -2105,7 +2105,7 @@ Its arguments:
     then upload_link and factory_import on the server it goes to
 ```
 
-Files a factory exported from another store under the name in the path, from the export sent to the namespace default first as a File, its repositories and volumes given as this machine's folders or git URLs. All of it is checked before anything is written; where it is refused or fails, nothing is left here, the other store is as it was, and the File can be named again. Answers FactoryImported, with the places a harness does not trust yet.
+Files a factory exported from another store under the name in the path, from the export sent to the namespace default first as a File, its repositories and volumes given as this machine's folders or git URLs. All of it is checked before anything is written; where it is refused or fails, no factory, folder or card is left here, the other store is as it was, and the File can be named again. A repository already cloned stays, and the next call uses it. Answers FactoryImported, with the places a harness does not trust yet.
 
 Calls `POST /api/factories/:name/import`.
 
@@ -2133,7 +2133,9 @@ Calls `GET /api/workflow-keys`.
 ```text
   nemia inbox files <name> [--get <file> [--out <path>]]
     list the files a card carries; --get writes one of them out,
-    to --out or to a file of its own name where the command is typed
+    to --out or to a file of its own name where the command is typed.
+    Over MCP, get of the card lists each file and its id in status.files, and
+    inbox_files answers a link to the one whose id it is given, never its bytes
 ```
 
 Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run.

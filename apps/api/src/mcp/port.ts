@@ -156,7 +156,7 @@ const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOptio
  * encoded, the query's keys as its query (each value of a list once), every other key as its JSON body on any method but a GET (`{}`
  * where there is none, `content-type: application/json` always, so the write guard takes it, and `Prefer: return=minimal`, so an object
  * of a kind is answered without its files' content, as a list serves it), and the caller's `Authorization`, with the address a proxy in
- * front says the caller reached (`FORWARDED`), which an upload link is made under.
+ * front says the caller reached (`FORWARDED`), which an upload link or an export link is made under.
  * @param tool The tool called: its endpoint's path, method and keys.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call, whose address, forwarded headers and Authorization are taken.

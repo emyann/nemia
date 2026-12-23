@@ -247,7 +247,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Files a factory exported from another store under the name in the path, from the export sent to the namespace default first as a File, its repositories and volumes given as this machine's folders or git URLs. All of it is checked before anything is written; where it is refused or fails, nothing is left here, the other store is as it was, and the File can be named again. Answers FactoryImported, with the places a harness does not trust yet.",
+    "Files a factory exported from another store under the name in the path, from the export sent to the namespace default first as a File, its repositories and volumes given as this machine's folders or git URLs. All of it is checked before anything is written; where it is refused or fails, no factory, folder or card is left here, the other store is as it was, and the File can be named again. A repository already cloned stays, and the next call uses it. Answers FactoryImported, with the places a harness does not trust yet.",
   ),
   HttpApiEndpoint.post('adopt', '/api/factories/:factory/adopt', {
     params: factoryOwnParams,

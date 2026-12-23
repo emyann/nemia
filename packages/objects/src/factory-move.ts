@@ -92,8 +92,8 @@ export type FactoryExportLink = typeof FactoryExportLink.Type;
  * A factory filed on this store from another's export (`POST /api/factories/<name>/import`): the `file` the export was sent here as, by
  * its id among the files of `default`, the value given for each volume by its name, or by its path on the source where it has no name
  * (`volumes`: a git URL to clone or a folder of this machine by its whole path, writable or read-only as the volume's record says), and
- * `from`, the store it came from, as the moved cards' line names it. All of it is decided before anything is written, and nothing is left
- * of a filing that fails.
+ * `from`, the store it came from, as the moved cards' line names it. All of it is decided before anything is written, and a filing
+ * that fails leaves no factory, folder or card; a repository it cloned stays, and the next import of it uses that clone.
  */
 export const FactoryImportWrite = Schema.Struct({
   file: Schema.String.annotate({

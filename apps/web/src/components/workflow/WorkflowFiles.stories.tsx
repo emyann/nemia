@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { agentQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import { HIRED, PAPER } from '../../../.storybook/fixtures/files';
@@ -87,7 +87,7 @@ export const AgentUnread: Story = {
     );
   },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(/could not be listed/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/could not be listed/)).toBeVisible());
     await expect(within(canvasElement).queryByText(/^Reading/)).toBeNull();
   },
 };

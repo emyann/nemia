@@ -54,7 +54,7 @@ import { toolsBinDir } from './config/root.store.ts';
 import { pauseStands } from './pause/pause.store.ts';
 import { readBare } from './wall/bare.store.ts';
 import { ALLOW_LINE } from './wall/wall.ts';
-import { ASKED_PRIORITY } from './status/status.ts';
+import { ASKED_PRIORITY, MOMENTUM, RAISED_AFTER_MS } from './status/status.ts';
 import { servesOnStore } from './daemon/daemon.store.ts';
 import { reservedFor } from './service/index.ts';
 import { PROGRAM_HARNESS } from './program/program.ts';
@@ -493,8 +493,8 @@ export const awaited = <A>(read: () => Promise<A>) => Effect.tryPromise({ try: r
  * What the store's engine admits under, as `engine()` hands it to the runtime: its ceiling (`ceilingOf`), `unschedulable`, asked by the
  * runtime's pass before it admits, true of every pool but the server's own jobs' (`MACHINE_HARNESS`) while the store's pause's file is
  * there (`pauseStands`), whatever it holds, as `readPause` reads a file that is there as a pause, the floor of the machine's memory no
- * session is admitted into (`reserved`, `floorOf`), which turns the runtime's admission by memory on, and the room kept for a person's
- * turn (`keptRoom`, `keptOf`).
+ * session is admitted into (`reserved`, `floorOf`), which turns the runtime's admission by memory on, the room kept for a person's
+ * turn (`keptRoom`, `keptOf`), and the priority a run's first step takes once it has waited long (`raiseWaiting`, `RAISED_AFTER_MS`).
  *
  * @param root The store's root folder, where its pause's file is.
  * @param config The store's settings: its ceiling, its memory floor, the turns kept and the default ask.
@@ -505,6 +505,7 @@ export const storeAdmission = (root: string, config: Settings, totalBytes: () =>
   ...ceilingOf(config),
   ...floorOf(config, totalBytes),
   ...keptOf(config),
+  raiseWaiting: { priority: MOMENTUM, afterMs: RAISED_AFTER_MS },
 });
 
 /**

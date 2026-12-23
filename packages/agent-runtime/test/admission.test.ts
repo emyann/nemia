@@ -20,7 +20,7 @@ import {
   holdsSlot,
   ownPool,
   roomOf,
-  toAdmit,
+  toAdmit as toAdmitAt,
   type AdmissionPass,
   type AdmissionRule,
   type AdmissionView,
@@ -615,6 +615,8 @@ const queued = (id: string, filed: number, harness = 'a', priority?: number) =>
   }) satisfies AdmissionView;
 const live = (id: string, phase: TaskPhase, harness = 'a') => ({ id, phase, state: { harness, filedAt: at(0) } }) satisfies AdmissionView;
 const under = (ceiling: number, poolOf = ownPool) => ({ ceiling, poolOf });
+/** `toAdmit` at `sec` seconds after `T0`, `T0` itself where not given. */
+const toAdmit = (views: readonly AdmissionView[], rule: AdmissionRule, sec = 0) => toAdmitAt(views, rule, T0 + sec * 1000);
 /** The ids `toAdmit` admits, in turn. */
 const admittedIds = (views: readonly AdmissionView[], rule: AdmissionRule) => toAdmit(views, rule).admit;
 const sharing = (harness: string | undefined) => (harness === 'b' ? 'a' : ownPool(harness));
@@ -1328,6 +1330,71 @@ describe("toAdmit with room kept for a person's turn: places beyond the ceiling 
     assert.deepEqual(toAdmit(views, { ...under(2), kept: () => undefined }), plain);
     assert.deepEqual(toAdmit(views, keeping(2, 0)), plain);
     assert.deepEqual(plain.admit, []);
+  });
+});
+
+describe('toAdmit with a long wait raised: a task of a low priority is never kept waiting for good by higher ones that keep coming', () => {
+  const HALF_HOUR = 1800;
+  const PERSON = 1000;
+  const raising = { ...under(1), raised: { priority: 1, afterMs: HALF_HOUR * 1000 } };
+  const first = queued('first', 0, 'a', 0);
+  test('a second short of the wait, a later step filed after it still goes before it', () => {
+    const later = queued('later', HALF_HOUR - 2, 'a', 1);
+    assert.deepEqual(toAdmit([first, later], raising, HALF_HOUR - 1).admit, ['later']);
+  });
+  test('at the wait it goes at their priority, and before them, filed first; with no raise given it never does', () => {
+    const later = queued('later', 1, 'a', 1);
+    assert.deepEqual(toAdmit([first, later], raising, HALF_HOUR).admit, ['first']);
+    assert.deepEqual(toAdmit([first, later], under(1), HALF_HOUR * 100).admit, ['later']);
+  });
+  test("by memory: 4Gi of room goes to the raised task, not to the later step's 4Gi, whose need is held against it no more", () => {
+    const ask = (id: string, filed: number, priority: number) => {
+      const view = queued(id, filed, 'a', priority);
+      return { ...view, state: { ...view.state, resources: { requests: { memory: '4Gi' } } } } satisfies AdmissionView;
+    };
+    const machine = () => ({ totalBytes: 4 * GI, availableBytes: 4 * GI, reservedBytes: 0 });
+    const views = [ask('later', 1, 1), ask('first', 0, 0)];
+    const rule = { ...raising, ceiling: 5, machine };
+    assert.deepEqual(toAdmit(views, rule, HALF_HOUR - 1).admit, ['later']);
+    assert.deepEqual(toAdmit(views, rule, HALF_HOUR).admit, ['first']);
+  });
+  test("a check's and a person's turn still go before it, and it takes no room kept for a person", () => {
+    const check = queued('check', 9, 'a', 2);
+    assert.deepEqual(toAdmit([first, check], raising, HALF_HOUR).admit, ['check']);
+    const kept = { ...raising, kept: () => ({ priority: PERSON, slots: 1, bytes: 0 }) };
+    assert.deepEqual(toAdmit([live('w', 'working'), first], kept, HALF_HOUR).admit, []);
+  });
+  test('a turn answered counts from its answer, not from the filing', () => {
+    const answered = { ...first, state: { ...first.state, inputs: [{ at: at(HALF_HOUR) }] } } satisfies AdmissionView;
+    const later = queued('later', HALF_HOUR, 'a', 1);
+    assert.deepEqual(toAdmit([answered, later], raising, HALF_HOUR + 1).admit, ['later']);
+    assert.deepEqual(toAdmit([answered, later], raising, HALF_HOUR * 2).admit, ['first']);
+  });
+});
+
+describe('raiseWaiting: an engine raises a long wait only as given, and refuses what it cannot hold', () => {
+  const builds = (raiseWaiting: unknown) => () =>
+    builtEngine(
+      Engine.layer({
+        root: scratch('ae-admission-root-'),
+        journal: asyncStore(memoryJournal()),
+        raiseWaiting: raiseWaiting as EngineOptions['raiseWaiting'],
+      }),
+    );
+  for (const [name, given] of [
+    ['a priority beyond int32', { priority: 2 ** 31, afterMs: 1 }],
+    ['a priority not whole', { priority: 1.5, afterMs: 1 }],
+    ['a time below nothing', { priority: 1, afterMs: -1 }],
+    ['a time left out', { priority: 1 }],
+    ['a key it does not take', { priority: 1, afterMs: 1, slots: 1 }],
+  ] as const) {
+    test(`REFUSED: ${name}`, () => assert.throws(builds(given)));
+  }
+  test('held: the rule carries it as given', () => {
+    const raiseWaiting = { priority: 1, afterMs: 5 };
+    const rule = Effect.runSync(Effect.provide(Effect.service(Admission), admissionOf({ root: '/r', raiseWaiting }, {})));
+    assert.deepEqual(rule.raised, raiseWaiting);
+    builds(raiseWaiting)();
   });
 });
 

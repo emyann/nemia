@@ -447,8 +447,7 @@
     },
     {
       "term": "In use",
-      "meaning": "what a step's session at work holds of the machine now, memory and CPU time, as its step says it (`RunStepStatus.inUse`): laid on a run and on the runs' lists as a request is answered (`runInUse`, `packages/agent-orchestrator/src/object/in-use.verb.ts`), never written in the run's recorded status, so it wakes no pass and a watch carries none. Absent where no session is at work or it runs without isolation. Its highest is the in-use peak.",
-      "type": "StepInUse"
+      "meaning": "what a step's session at work holds of the machine now, memory and CPU time, as its step says it (`RunStepStatus.inUse`): laid on a run and on the runs' lists as a request is answered (`runInUse`, `packages/agent-orchestrator/src/object/in-use.verb.ts`), never written in the run's recorded status, so it wakes no pass and a watch carries none. Absent where no session is at work or it runs without isolation. Its highest is the in-use peak."
     },
     {
       "term": "Pass phase",

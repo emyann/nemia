@@ -36,12 +36,12 @@ export const Adding: StoryObj<{ edit: (edits: readonly string[]) => Promise<unkn
   ),
   play: async ({ args, canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Add a label' }), 'risk=low{Enter}');
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Add a label' }), 'team-{Enter}');
     await onlyWaits(canvasElement, 'Add', ['Remove team', 'Remove size']);
     await userEvent.click(canvas.getByRole('button', { name: 'Add' }));
     await userEvent.type(canvas.getByRole('textbox', { name: 'Add a label' }), '{Enter}');
     await expect(args.edit).toHaveBeenCalledOnce();
-    await expect(args.edit).toHaveBeenCalledWith(['risk=low']);
+    await expect(args.edit).toHaveBeenCalledWith(['team-']);
   },
 };
 

@@ -120,7 +120,7 @@ function Recap({ ask, picks, out, onBack, onSubmit }: { ask: Ask; picks: Picks; 
         <PendingButton pending={out} data-chat-submit variant="outlined" size="xsmall" isDisabled={open > 0} onPress={onSubmit}>
           Submit answers
         </PendingButton>
-        <Button size="xsmall" variant="outlined" onPress={onBack}>
+        <Button size="xsmall" variant="outlined" isDisabled={out} onPress={onBack}>
           Back
         </Button>
         <span data-chat-left className="ml-auto text-body-small text-on-surface-variant">

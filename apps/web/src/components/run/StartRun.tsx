@@ -121,7 +121,7 @@ export function StartRun({
   );
 }
 
-/** The form's Start: disabled while its press is out (`pending`, the kit's small ProgressIndicator drawn in it) or while `held`. */
+/** The form's Start: it waits while its press is out (`pending`), and is disabled while `held`. */
 function StartPress({ pending, held, children }: { pending: boolean; held: boolean; children: string }) {
   return (
     <PendingButton pending={pending} variant="outlined" type="submit" size="xsmall" isDisabled={held}>

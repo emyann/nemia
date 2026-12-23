@@ -228,8 +228,8 @@ export function CardFilesTab({
                 <PendingButton
                   variant="outlined"
                   size="xsmall"
-                  pending={detach.isPending}
-                  isDisabled={attach.isPending}
+                  pending={detach.isPending && detach.variables === opened.name}
+                  isDisabled={attach.isPending || detach.isPending}
                   onPress={() => detach.mutate(opened.name)}
                 >
                   Remove

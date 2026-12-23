@@ -179,7 +179,7 @@ export function SignInView({
     <div data-server-sign-in={shown.at} className="flex flex-col gap-2">
       {shown.at === 'connected' ? (
         <div className="flex flex-wrap items-center gap-3">
-          <PendingButton pending={out === 'sign-out'} variant="outlined" size="xsmall" onPress={onSignOut}>
+          <PendingButton pending={out === 'sign-out'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignOut}>
             Sign out
           </PendingButton>
         </div>
@@ -187,7 +187,7 @@ export function SignInView({
         <Waiting started={shown.started} out={out} pasting={pasting} onCancel={onSignOut} />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <PendingButton pending={out === 'sign-in'} variant="outlined" size="xsmall" onPress={onSignIn}>
+          <PendingButton pending={out === 'sign-in'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignIn}>
             {shown.at === 'ended' ? 'Sign in again' : 'Sign in'}
           </PendingButton>
           {shown.at === 'ended' && <span className="text-body-small text-on-surface-variant">{shown.why}</span>}

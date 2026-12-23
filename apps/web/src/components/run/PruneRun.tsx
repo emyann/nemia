@@ -151,7 +151,7 @@ function PruneForm({ id, offer, onClose }: { id: string; offer: PruneOffer; onCl
   );
 }
 
-/** The Prune that answers the question: `Pruning…` while its press is out, the kit's small ProgressIndicator in it, and disabled then. */
+/** The Prune that answers the question: `Pruning…` while its press is out, which takes no second one. */
 function PrunePress({ pending, onPress }: { pending: boolean; onPress: () => void }) {
   return (
     <PendingButton pending={pending} variant="tonal" color="error" size="xsmall" onPress={onPress}>

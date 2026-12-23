@@ -33,6 +33,9 @@ export function LabelTags({ labels }: { labels: Readonly<LabelMap> }) {
   );
 }
 
+/** The edit a press sends: what was typed, by Add, whatever its words (`key-` is a removal typed), or the key whose Remove was pressed. */
+type Sent = { by: 'add'; label: string } | { by: 'remove'; key: string };
+
 /**
  * A card's or a run's labels, edited: each a tag, a person's own with a Remove beside it (`factory` and `workflow`, the store's, shown
  * and never removed), and a field that adds `key=value`. `edit` sends the edits (`key=value`, `key-`) and resolves once the api has
@@ -42,9 +45,9 @@ export function LabelTags({ labels }: { labels: Readonly<LabelMap> }) {
 export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (edits: readonly string[]) => Promise<unknown> }) {
   const [text, setText] = useState('');
   const send = useMutation({
-    mutationFn: (label: string) => edit([label]),
-    onSuccess: (_, label) => {
-      if (!label.endsWith('-')) setText('');
+    mutationFn: (sent: Sent) => edit([sent.by === 'add' ? sent.label : `${sent.key}-`]),
+    onSuccess: (_, sent) => {
+      if (sent.by === 'add') setText('');
     },
   });
   const out = send.isPending ? send.variables : null;
@@ -59,9 +62,9 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
                 size="xsmall"
                 variant="outlined"
                 aria-label={`Remove ${key}`}
-                pending={out === `${key}-`}
+                pending={out?.by === 'remove' && out.key === key}
                 isDisabled={out !== null}
-                onPress={() => send.mutate(`${key}-`)}
+                onPress={() => send.mutate({ by: 'remove', key })}
               >
                 Remove
               </PendingButton>
@@ -74,18 +77,12 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
         onSubmit={(event) => {
           event.preventDefault();
           const typed = text.trim();
-          if (typed !== '') send.mutate(typed);
+          if (typed !== '') send.mutate({ by: 'add', label: typed });
         }}
       >
         <CutField
           end={
-            <PendingButton
-              type="submit"
-              size="xsmall"
-              variant="tonal"
-              pending={out !== null && !out.endsWith('-')}
-              isDisabled={out !== null}
-            >
+            <PendingButton type="submit" size="xsmall" variant="tonal" pending={out?.by === 'add'} isDisabled={out !== null}>
               Add
             </PendingButton>
           }

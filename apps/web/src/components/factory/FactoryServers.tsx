@@ -381,12 +381,13 @@ function ServersReading() {
 export function FactoryServers({ name }: { name: string }) {
   const queryClient = useQueryClient();
   const query = factoryServersQuery(name);
-  const { data, error, isLoading, isRefetching, refetch } = useQuery(query);
+  const { data, error, isFetching, refetch } = useQuery(query);
   const change = useMutation({
     mutationFn: (asked: Change) =>
       asked.kind === 'record' ? recordServer(name, asked.server, asked.body) : removeServer(name, asked.server),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
   });
+  const check = useMutation({ mutationFn: () => refetch() });
   const ask = (asked: Change) => {
     change.reset();
     change.mutate(asked);
@@ -401,9 +402,9 @@ export function FactoryServers({ name }: { name: string }) {
           <PendingButton
             variant="outlined"
             size="xsmall"
-            pending={isRefetching && !change.isPending}
-            isDisabled={isLoading || change.isPending}
-            onPress={() => void refetch()}
+            pending={check.isPending}
+            isDisabled={isFetching || change.isPending}
+            onPress={() => check.mutate()}
           >
             Check again
           </PendingButton>

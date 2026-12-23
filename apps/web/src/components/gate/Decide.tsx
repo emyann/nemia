@@ -613,7 +613,7 @@ export function Commands({ commands, moving }: { commands: readonly DecideComman
   );
 }
 
-/** An ask's submit: `Asking…` while its press is out, the kit's small ProgressIndicator in it, else its words; disabled then or `held`. */
+/** An ask's submit: `Asking…` while its press is out, which takes no second one, else its words; disabled while `held`. */
 function AskPress({ pending, held, children }: { pending: boolean; held: boolean; children: string }) {
   return (
     <PendingButton pending={pending} variant="outlined" type="submit" isDisabled={held}>

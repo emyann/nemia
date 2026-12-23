@@ -131,22 +131,29 @@ async function press(part: Locator, what: string) {
 }
 
 /**
- * Presses `trigger` unless what it opens is open, read once the trigger is at rest. The press is of the trigger while it says closed
- * alone, so one that opened since is never closed by it.
+ * Presses `trigger` unless what it opens is open, read once the trigger is at rest. The press is aimed at the trigger only while it says
+ * closed: one that opened between the read and the press is left open, and is no failure. What is not held is a trigger that opens by
+ * itself while Playwright, having found it closed, puts the pointer down.
  * @param trigger The button that says by `aria-expanded` whether what it opens is open.
  * @param what What it is, for the refusal.
  */
 async function pressOpen(trigger: Locator, what: string) {
   await atRest(trigger, `${what} comes to rest before it is pressed`);
-  if ((await trigger.getAttribute('aria-expanded')) === 'true') return;
-  await trigger.and(trigger.page().locator(':not([aria-expanded="true"])')).click();
+  const isOpen = async () => (await trigger.getAttribute('aria-expanded')) === 'true';
+  if (await isOpen()) return;
+  try {
+    await trigger.and(trigger.page().locator(':not([aria-expanded="true"])')).click({ timeout: WAIT_MS });
+  } catch (err) {
+    if (!(await isOpen())) throw err;
+  }
 }
 
-/** Opens the machine's gauges in the frame's side sheet, unless they are open, and returns the bar. */
+/** Opens the machine's gauges in the frame's side sheet, unless they are open, and returns the bar at rest. */
 export async function gaugesOf(page: Page) {
   const bar = page.locator('aside[data-bar="gauges"]');
   await pressOpen(gaugesButtonOf(page), "the machine bar's line");
   await expectVisible(bar, 'the machine bar opens the gauges in the side sheet');
+  await atRest(bar, 'the gauges come to rest in the side sheet');
   return bar;
 }
 
@@ -236,7 +243,9 @@ export const cancelledAt = () => (storedMarker(DIAMOND.cancelled.id, 'cancelled'
 export const stepBar = (page: Page, run: string, step: string) => page.locator(`aside[data-bar="step:${run}/${step}"]`) satisfies Locator;
 
 /**
- * The step's conversation in its bar, opened by its card's Its session, in place of the card.
+ * The step's conversation in its bar, opened by its card's Its session, in place of the card. It is handed over as it is drawn, with no
+ * wait for rest after the press: it takes the card's place in a bar that stood at rest for the press, and a page may hold its read out
+ * on purpose (`066-run-bar.ts`), while which nothing on the page is at rest.
  * @param bar The step's bar (`stepBar`).
  */
 export async function openConversation(bar: Locator) {
@@ -736,7 +745,7 @@ export async function closeReceipt(page: Page) {
 
 /**
  * The first fold `name` in `scope`, opened if it is closed once its trigger is at rest (`pressOpen`; a fold draws what it holds only
- * once open), and returned.
+ * once open), and returned once it is open whole and at rest, so what it holds can be pressed.
  * @param scope The part that holds the fold.
  * @param name The fold's name (`data-fold`).
  */
@@ -745,6 +754,7 @@ export async function openFold(scope: Locator, name: string) {
   const trigger = fold.locator(':scope > [data-slot="disclosure-trigger"]');
   await pressOpen(trigger, `the fold ${name}`);
   await expectVisible(trigger.and(scope.page().locator('[aria-expanded="true"]')), `the fold ${name} opens`);
+  await atRest(fold, `the fold ${name} opens whole`);
   return fold;
 }
 
@@ -1269,11 +1279,15 @@ export async function expectUncovered(element: Locator, assertion: string) {
   if (seen !== null) throw new Refused(`${assertion} — ${seen}`);
 }
 
-/** Opens her side sheet from her face, and waits for the panel in it and for the sheet to have come in whole. */
+/**
+ * Opens her side sheet from her face, and waits for the panel in it to be at rest; then holds the sheet to where it must stand
+ * (`expectSheetIn`), which rest does not say.
+ */
 export async function openChat(page: Page) {
   await press(herFaceOf(page), 'her face');
   const panel = chatPanelOf(page);
   await expectVisible(panel, "her face in the sidebar opens Nemia's chat");
+  await atRest(panel, "Nemia's chat comes to rest");
   await expectSheetIn(page);
   return panel;
 }

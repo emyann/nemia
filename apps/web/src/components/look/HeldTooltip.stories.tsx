@@ -203,7 +203,7 @@ export const FaceArrivesLate: StoryObj<{ short: string }> = {
         await new Promise<void>((arrived) => {
           late.arrive = arrived;
         });
-        return HttpResponse.arrayBuffer(await (await fetch(michroma)).arrayBuffer());
+        return HttpResponse.redirect(new URL(michroma, window.location.href).href);
       }),
     ],
   },

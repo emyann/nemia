@@ -330,7 +330,7 @@ here.
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by
   `contracts/mount-read.contract.ts`), on the factories, the open runs and the readiness. Home waits on readiness through `homeEntry`
   alone (`lib/welcome.ts`, `lib/useHomeEntry.ts`): it is drawn at once, and inert only while the welcome may still be asked.
-- A read the board polls (`polled`, `lib/feed.ts`) hands its `queryFn`'s `signal` to its call (`call`, `runs.listAll`, `runs.list`, `runs.show`), so a read a newer one replaces is aborted, and an aborted call rejects with the signal's reason, no refusal (`test/replaced-read.test.ts`). A loader that waits on such a read reads it again once where it was cancelled (`ensured`, `lib/ensured.ts`). `transcriptQuery` keeps no signal, on purpose, and nor do the reads the feed invalidates but does not poll (the inbox, a step's tries, the pause, the factories). The e2e's watch lets an aborted fetch through (`test/e2e/checks.ts`).
+- A read the board polls (`polled`, `lib/feed.ts`) hands its `queryFn`'s `signal` to its call (`call`, `runs.listAll`, `runs.list`, `runs.show`), so a read a newer one replaces is aborted, and an aborted call rejects with the signal's reason, no refusal (`test/replaced-read.test.ts`). A loader that waits on such a read reads it again once where it was cancelled (`ensured`, `lib/ensured.ts`). `transcriptQuery` keeps no signal, on purpose, and nor do the reads the feed invalidates but does not poll (the inbox, a step's tries, the pause). The factories are read every 2 s only while one of them is applying a change (`apply`, `lib/factoryApply.ts`), since no line of the feed says a clean merge is done. The e2e's watch lets an aborted fetch through (`test/e2e/checks.ts`).
 - The feed's status has one copy and one writer, `moveFeed` in `lib/feed.ts`, which asks `feedMove` (`lib/feedMove.ts`, proved by
   `contracts/feed-move.contract.ts`); `useFeed` reads it by `useSyncExternalStore`, and the polls and the footer's words read tables over
   it (`FEED_READS`, `FEED_WORDS`). What each pause state offers is `PAUSE_OFFERS` (`lib/pause.ts`), read by `PauseButton`.
@@ -436,7 +436,9 @@ here.
   mark under the prefix its caller names (`mark`), never a `data-chat-` of its own and never a prefix quoted at the call — hers names
   `chat`, a step's session `session`, and `test/conversation.test.ts` reads both forms off every `.tsx` of the folder — and what is one
   conversation's alone stays in that conversation's folder: hers is `components/nemia/chat/` (her kept message, her asks), a step's session's
-  is `components/step/session/` (its brief, its told turns, its closeout, its bands, its composer).
+  is `components/step/session/` (its brief, its told turns, its closeout, its bands, its composer). A `Composer` whose `onSend` returns
+  a promise holds the words, read-only, until it settles, and keeps them where it is refused; hers returns none, so Enter sends on, and
+  the words on their way are drawn in the talk (`lib/chatSending.ts`).
 - The frame is a row over the machine bar (`components/frame/MachineBar.tsx`, `--frame-foot` tall: the gauges, the version, the
   pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory under a + that opens the
   New factory page, `/new-factory`, the open factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the

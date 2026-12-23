@@ -12,37 +12,49 @@ type WrittenLink =
   | { readonly to: '/factories/$factory/inbox/$name'; readonly params: { readonly factory: string; readonly name: string } }
   | { readonly to: '/factories/$factory/proposals/$name'; readonly params: { readonly factory: string; readonly name: string } }
   | { readonly to: '/factories/$factory/roles'; readonly params: { readonly factory: string } }
+  | { readonly to: '/factories/$factory/agents/$agent'; readonly params: { readonly factory: string; readonly agent: string } }
+  | { readonly to: '/factories/$factory/settings'; readonly params: { readonly factory: string } }
   | { readonly to: '/tokens'; readonly params?: undefined }
   | { readonly to: '/roles'; readonly params?: undefined };
 
+/** What a write names: its factory, its object, and the step of it, undefined where it names none. */
+type Named = { readonly factory: string; readonly name: string; readonly step: string | undefined };
+
+/** The page of each kind of object that has one of its own: a run, or a run's step; a card, in the default factory's inbox or its own's. */
+const PAGE_OF: Readonly<Record<string, (named: Named) => WrittenLink>> = {
+  runs: ({ name, step }) =>
+    step === undefined
+      ? { to: '/runs/$runId', params: { runId: name } }
+      : { to: '/runs/$runId/steps/$step', params: { runId: name, step } },
+  cards: ({ factory, name }) =>
+    factory === DEFAULT_NAMESPACE
+      ? { to: '/inbox/$name', params: { name } }
+      : { to: '/factories/$factory/inbox/$name', params: { factory, name } },
+  proposals: ({ factory, name }) => ({ to: '/factories/$factory/proposals/$name', params: { factory, name } }),
+  factories: ({ name }) => ({ to: '/factories/$factory/settings', params: { factory: name } }),
+};
+
+/** The page that lists each kind of object with none of its own, by the factory it is in. */
+const LIST_OF: Readonly<Record<string, (factory: string) => WrittenLink>> = {
+  tokens: () => ({ to: '/tokens' }),
+  roles: (factory) => ({ to: '/factories/$factory/roles', params: { factory } }),
+  rolebindings: (factory) => ({ to: '/factories/$factory/roles', params: { factory } }),
+  clusterroles: () => ({ to: '/roles' }),
+  clusterrolebindings: () => ({ to: '/roles' }),
+};
+
 /**
- * The page of what a write was aimed at, or none where the board has no page for it or the write deleted it: a run, or a run's step; a
- * card, in the default factory's inbox or its own factory's; a proposal; the Tokens page; a factory's roles and their bindings, or the
- * store-wide Roles.
+ * The page of what a write was aimed at (`PAGE_OF`), else the page that lists it (`LIST_OF`), or none where the board has neither or the
+ * write deleted it whole. An agent has a page in the factory it was written in, and none is led to for the library's.
  * @param ref What the write was aimed at.
- * @param verb The write's verb: a delete leaves nothing to open.
+ * @param verb The write's verb: a delete leaves nothing to open, but one of a part (`subresource`: a run's hold) leaves its whole.
  */
 export function writtenHref(ref: AuditObjectRef | undefined, verb: string) {
-  if (ref === undefined || verb === 'delete') return null;
-  const { resource, name, step } = ref;
-  const factory = namespaceOf(ref.namespace);
-  if (resource === 'runs' && name !== undefined)
-    return (
-      step === undefined
-        ? { to: '/runs/$runId', params: { runId: name } }
-        : { to: '/runs/$runId/steps/$step', params: { runId: name, step } }
-    ) satisfies WrittenLink;
-  if (resource === 'cards' && name !== undefined)
-    return (
-      factory === DEFAULT_NAMESPACE
-        ? { to: '/inbox/$name', params: { name } }
-        : { to: '/factories/$factory/inbox/$name', params: { factory, name } }
-    ) satisfies WrittenLink;
-  if (resource === 'proposals' && name !== undefined)
-    return { to: '/factories/$factory/proposals/$name', params: { factory, name } } satisfies WrittenLink;
-  if (resource === 'tokens') return { to: '/tokens' } satisfies WrittenLink;
-  if (resource === 'roles' || resource === 'rolebindings')
-    return { to: '/factories/$factory/roles', params: { factory } } satisfies WrittenLink;
-  if (resource === 'clusterroles' || resource === 'clusterrolebindings') return { to: '/roles' } satisfies WrittenLink;
-  return null;
+  if (ref === undefined || (verb === 'delete' && ref.subresource === undefined)) return null;
+  const { resource, name, step, namespace } = ref;
+  const factory = namespaceOf(namespace);
+  if (resource === 'agents' && name !== undefined && namespace !== undefined)
+    return { to: '/factories/$factory/agents/$agent', params: { factory, agent: name } } satisfies WrittenLink;
+  if (name !== undefined && PAGE_OF[resource] !== undefined) return PAGE_OF[resource]({ factory, name, step });
+  return LIST_OF[resource]?.(factory) ?? null;
 }

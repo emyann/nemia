@@ -503,7 +503,7 @@
     },
     {
       "term": "Audit event",
-      "meaning": "one request that wrote, recorded once at the api's door in the shape of Kubernetes' audit Event: who made it (a user, or an agent's session, and the token it used), when, the endpoint and verb, the object's resource, name and factory, and how it was answered; read by user and since when (`AuditEvent`, `packages/objects/src/audit.ts`).",
+      "meaning": "one request that wrote, recorded once at the api's door in the shape of Kubernetes' audit Event: who made it (a user, or an agent's session, and the token it used), when, the endpoint and verb, the object's resource, name and factory, the words given with it, and how it was answered; read by user and since when (`AuditEvent`, `packages/objects/src/audit.ts`).",
       "type": "AuditEvent"
     },
     {

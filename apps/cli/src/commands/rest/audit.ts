@@ -1,7 +1,7 @@
 /**
  * The record of writes: `nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]` (`audit.list`), the writes
- * the api recorded, newest first, a line each — when, who, the endpoint, what it was aimed at, how it was answered and its take-back —
- * the pages followed until `--limit` lines (50 where none is asked). The api takes it from the owner's token alone.
+ * the api recorded, newest first, a line each — when, who, the endpoint, what it was aimed at, how it was answered, its take-back and the
+ * words given with it — the pages followed until `--limit` lines (50 where none is asked). The api takes it from the owner's token alone.
  */
 import { actorWords, AUDIT_WORDS, type Args, type AuditEvent, LIST_PAGE, sinceOf } from 'objects';
 import { asked } from '../../objects.ts';
@@ -19,7 +19,8 @@ const objectWords = (e: AuditEvent) => {
 };
 
 /**
- * One entry as a line: when, who, verb and endpoint, the object, the status and its outcome, and the take-back command or `none`.
+ * One entry as a line: when, who, verb and endpoint, the object, the status and its outcome, the take-back command or `none`, and the
+ * words given with it where some were.
  * @param e The recorded write.
  */
 const lineOf = (e: AuditEvent) =>
@@ -30,6 +31,7 @@ const lineOf = (e: AuditEvent) =>
     objectWords(e),
     `${e.responseStatus.code} ${e.responseStatus.status}`,
     e.takeBack?.command ?? 'none',
+    ...(e.words === undefined ? [] : [JSON.stringify(e.words)]),
   ].join('  ');
 
 /**

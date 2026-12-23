@@ -508,11 +508,12 @@ kept saying a harness's word for good (`HARNESS_KEPT`, rule 4) are no debt and d
 
 Nothing here moves until its own card; a change elsewhere does not move it on the side.
 
-**The record of writes.** The api records every write it takes, once, at its door past the caller gate (`apps/api/src/audit`), and hands it
+**The record of writes.** The api records every write it takes, a preview left out, once, at its door past the caller gate (`apps/api/src/audit`), and hands it
 to the orchestrator's audit door (`packages/agent-orchestrator/src/audit`), the one writer of the rows of the `audit_events` table, kept in a keyspace file of their own (`db/audit.db`) so that no write moves the revision the store's objects are served at: a day-keyed,
 append-only record, plain rows with no revision and no change log (nothing compacts that file and nothing watches it) in the shape of Kubernetes' audit Event, swept after 30 days by the tick. `GET /api/auditevents` filters it by user and
 time; `nemia audit` and the board's Audit log read it. Each entry carries the command that takes the write back where one exists
-(`writeTakeBack`); no new take-back is built for it.
+(`writeTakeBack`); no new take-back is built for it. Of a request's body it keeps only the words given with the write (`words`), for the endpoints
+`apps/api/src/audit` names.
 
 ## The controllers
 

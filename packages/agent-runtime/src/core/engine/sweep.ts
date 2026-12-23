@@ -12,7 +12,8 @@ type Referrers = Map<BodyRef, string>;
 /** Every body a task's journal names, with the first task whose journal names it, in words, put into `named`. */
 const journalsNaming = Effect.fn('journalsNaming')(function* (ops: BodiedJournalOps, named: Referrers) {
   for (const taskId of yield* ops.list) {
-    for (const ref of (yield* ops.read(taskId)).flatMap(refsOf)) if (!named.has(ref)) named.set(ref, `task ${taskId}'s journal`);
+    for (const ref of (yield* (ops.readOnce ?? ops.read)(taskId)).flatMap(refsOf))
+      if (!named.has(ref)) named.set(ref, `task ${taskId}'s journal`);
   }
 });
 

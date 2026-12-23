@@ -18,6 +18,7 @@ export {
   settleTask,
   tick,
   tickRefusalOf,
+  unfinishedViews,
   view,
   viewOfState,
   viewsOf,

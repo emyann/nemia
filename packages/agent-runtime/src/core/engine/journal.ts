@@ -100,6 +100,11 @@ export type PlainJournalOps = {
    */
   readonly append: (taskId: string, event: Event) => Effect.Effect<void, JournalError>;
   readonly read: (taskId: string) => Effect.Effect<Event[], JournalError>;
+  /**
+   * Optional: as `read`, keeping nothing in memory of what it read: what a walk of every task reads each through, where `read` keeps a
+   * journal a while for the pass that reads it again. A store that keeps none omits it, and a walk reads by `read`.
+   */
+  readonly readOnce?: (taskId: string) => Effect.Effect<Event[], JournalError>;
   readonly list: Effect.Effect<string[], JournalError>;
   /**
    * Everything that has happened in this store since `after`, and where to resume.
@@ -160,7 +165,7 @@ export type PlainJournalOps = {
  * the entry that names it, so `append` is handed the entry as the store holds it, and `read` and `feed` give back what the store
  * holds, parsed, for the layer to read back.
  */
-export type BodiedJournalOps = Omit<PlainJournalOps, 'append' | 'read' | 'feed' | 'bodies'> & {
+export type BodiedJournalOps = Omit<PlainJournalOps, 'append' | 'read' | 'readOnce' | 'feed' | 'bodies'> & {
   readonly bodies: BodyOps;
   /**
    * Write `entry` to the task's record, and to the feed, as `PlainJournalOps.append` does an event: an event with each body it
@@ -168,6 +173,8 @@ export type BodiedJournalOps = Omit<PlainJournalOps, 'append' | 'read' | 'feed' 
    */
   readonly append: (taskId: string, entry: Event | StoredEvent) => Effect.Effect<void, JournalError>;
   readonly read: (taskId: string) => Effect.Effect<readonly unknown[], JournalError>;
+  /** Optional: as `PlainJournalOps.readOnce`. */
+  readonly readOnce?: (taskId: string) => Effect.Effect<readonly unknown[], JournalError>;
   readonly feed: (
     after: Cursor,
   ) => Effect.Effect<{ entries: readonly unknown[]; cursor: Cursor; forgotten?: number; expired?: Cursor }, JournalError>;
@@ -193,7 +200,7 @@ export type SweepReport = { removable: number; bytes: number; kept: number; remo
  * written under any id still reads (decision Q22), and holds a new filing's id to `taskIdRefusal`.
  * Exported only for the tests that import it.
  */
-export type JournalShape = Omit<PlainJournalOps, 'append' | 'read' | 'list' | 'feed' | 'forget' | 'feedLines' | 'bodies'> & {
+export type JournalShape = Omit<PlainJournalOps, 'append' | 'read' | 'readOnce' | 'list' | 'feed' | 'forget' | 'feedLines' | 'bodies'> & {
   /**
    * Write `event` to the task's record and the feed; a store that keeps bodies keeps a brief's text cut at `briefParts`. Refused,
    * with nothing written, where `appendRefusal` says (`JournalError.reason`).

@@ -866,6 +866,30 @@ const WALL: readonly Walk[] = [
   },
 ];
 
+const UNFINISHED: readonly Walk[] = [
+  {
+    name: 'an engine nothing was filed on has no task unfinished',
+    walk: ({ engine }) => asked(engine.unfinished()),
+    says: { views: [], unreadable: [] },
+  },
+  {
+    name: 'a task queued and one at work are unfinished, each as it is viewed, and one settled is not',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      await asked(engine.file(task('b')));
+      await asked(engine.file({ ...task('c'), queued: true }));
+      await settle('a', 'succeeded', { exitCode: 0, closeout: { ok: 1 } });
+      await settle('b', 'working');
+      const { views, unreadable } = await Effect.runPromise(engine.unfinished());
+      const viewed: boolean[] = [];
+      for (const view of views)
+        viewed.push(JSON.stringify(told(view)) === JSON.stringify(told(await Effect.runPromise(engine.view(view.id)))));
+      return { views: views.map((view) => `${view.id} ${view.phase}`).sort(), unreadable, asViewed: viewed };
+    },
+    says: { views: ['b working', 'c pending'], unreadable: [], asViewed: [true, true] },
+  },
+];
+
 /** The contract: every kept verb's walks. */
 export const WALKS = {
   file: FILE,
@@ -876,6 +900,7 @@ export const WALKS = {
   output: OUTPUT,
   inUse: IN_USE,
   list: LIST,
+  unfinished: UNFINISHED,
   say: SAY,
   interrupt: INTERRUPT,
   answerAsk: ANSWER,

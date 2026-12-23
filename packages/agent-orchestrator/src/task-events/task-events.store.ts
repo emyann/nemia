@@ -124,6 +124,12 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
       return [...entries];
     }),
   /**
+   * The task's entries in order, all read from its rows and none kept: what a walk of every task reads each through, so that it leaves
+   * no store of finished tasks in memory.
+   * @param taskId The task.
+   */
+  readOnce: (taskId: string) => entriesAfter(open, taskId, 0),
+  /**
    * The tasks the engine's last pass left unsettled, which it reads again: kept in memory from now on, with those read within the last
    * `HELD_CALLS` calls; every other dropped.
    * @param taskIds The tasks to keep.

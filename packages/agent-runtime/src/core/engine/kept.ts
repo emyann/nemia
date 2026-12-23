@@ -68,7 +68,7 @@ const idInto = (attempts: KeptAttempt[], e: Stored) => {
  * Every task `ops` lists, in its order, with what the store keeps of it (`JournalKept`). A body is counted once, for the first
  * task whose journal names it, by its file's bytes on disk where the store says where it keeps it, else by the size it lists;
  * a journal by its file's, and 0 from a store that says no place. A journal that does not read is named with its bytes and
- * `unread`, and stops no other. Yields between tasks.
+ * `unread`, and stops no other. Each is read once and kept nowhere (`readOnce`). Yields between tasks.
  */
 export const journalsKept = Effect.fn('journalsKept')(function* (ops: StoreOps) {
   const listed = ops.bodies ? yield* ops.bodies.list.pipe(Effect.catch(() => Effect.succeed([]))) : [];
@@ -84,7 +84,7 @@ export const journalsKept = Effect.fn('journalsKept')(function* (ops: StoreOps) 
   for (const taskId of yield* ops.list) {
     const file = ops.located?.journal(taskId);
     const journal = (file ? diskBytesOf(file) : undefined) ?? 0;
-    const read = yield* Effect.result(ops.read(taskId));
+    const read = yield* Effect.result((ops.readOnce ?? ops.read)(taskId));
     if (read._tag === 'Failure') kept.push({ taskId, journal, bodies: 0, attempts: [], unread: read.failure.message });
     else {
       const bodies = read.success.flatMap(refsOf).reduce((sum, ref) => sum + bodyBytes(ref), 0);

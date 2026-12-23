@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Browser, BrowserContext, Locator, Page } from 'playwright';
 import {
+  atRest,
   expectCount,
   expectNone,
   expectTexts,
@@ -119,11 +120,40 @@ export const startOf = (page: Page) => topBarOf(page).getByRole('button', { name
 /** The machine bar's line, which opens the machine's gauges in the frame's side sheet. */
 export const gaugesButtonOf = (page: Page) => machineBarOf(page).locator('button[data-gauges-button]') satisfies Locator;
 
-/** Opens the machine's gauges in the frame's side sheet, unless they are open, and returns the bar. */
+/**
+ * Presses `part` once it is at rest (`atRest`): how every helper here that presses does it.
+ * @param part The one part to press.
+ * @param what What it is, for the refusal.
+ */
+async function press(part: Locator, what: string) {
+  await atRest(part, `${what} comes to rest before it is pressed`);
+  await part.click();
+}
+
+/**
+ * Presses `trigger` unless what it opens is open, read once the trigger is at rest. The press is aimed at the trigger only while it says
+ * closed: one that opened between the read and the press is left open, and is no failure. What is not held is a trigger that opens by
+ * itself while Playwright, having found it closed, puts the pointer down.
+ * @param trigger The button that says by `aria-expanded` whether what it opens is open.
+ * @param what What it is, for the refusal.
+ */
+async function pressOpen(trigger: Locator, what: string) {
+  await atRest(trigger, `${what} comes to rest before it is pressed`);
+  const isOpen = async () => (await trigger.getAttribute('aria-expanded')) === 'true';
+  if (await isOpen()) return;
+  try {
+    await trigger.and(trigger.page().locator(':not([aria-expanded="true"])')).click({ timeout: WAIT_MS });
+  } catch (err) {
+    if (!(await isOpen())) throw err;
+  }
+}
+
+/** Opens the machine's gauges in the frame's side sheet, unless they are open, and returns the bar at rest. */
 export async function gaugesOf(page: Page) {
   const bar = page.locator('aside[data-bar="gauges"]');
-  if (!(await bar.isVisible())) await gaugesButtonOf(page).click();
+  await pressOpen(gaugesButtonOf(page), "the machine bar's line");
   await expectVisible(bar, 'the machine bar opens the gauges in the side sheet');
+  await atRest(bar, 'the gauges come to rest in the side sheet');
   return bar;
 }
 
@@ -135,9 +165,9 @@ export async function gaugesOf(page: Page) {
  * @param word The option's words.
  */
 export async function pickIn(page: Page, select: Locator, word: string) {
-  await select.locator('[data-slot="select-trigger"]').click();
+  await press(select.locator('[data-slot="select-trigger"]'), 'the Select');
   const menu = page.locator('[data-slot="select-popover"]');
-  await menu.getByRole('option', { name: word, exact: true }).click();
+  await press(menu.getByRole('option', { name: word, exact: true }), `the option ${word}`);
   await menu.waitFor({ state: 'detached' });
 }
 
@@ -213,11 +243,13 @@ export const cancelledAt = () => (storedMarker(DIAMOND.cancelled.id, 'cancelled'
 export const stepBar = (page: Page, run: string, step: string) => page.locator(`aside[data-bar="step:${run}/${step}"]`) satisfies Locator;
 
 /**
- * The step's conversation in its bar, opened by its card's Its session, in place of the card.
+ * The step's conversation in its bar, opened by its card's Its session, in place of the card. It is handed over as it is drawn, with no
+ * wait for rest after the press: it takes the card's place in a bar that stood at rest for the press, and a page may hold its read out
+ * on purpose (`066-run-bar.ts`), while which nothing on the page is at rest.
  * @param bar The step's bar (`stepBar`).
  */
 export async function openConversation(bar: Locator) {
-  await bar.getByRole('button', { name: 'Its session', exact: true }).click();
+  await press(bar.getByRole('button', { name: 'Its session', exact: true }), 'Its session');
   const talk = bar.locator('section[aria-label="Its conversation"]');
   await expectVisible(talk, "Its session opens the step's conversation in place of its card");
   await expectCount(bar.locator('[data-step-side]'), 0, "and the step's card is no longer drawn");
@@ -229,13 +261,14 @@ export async function openConversation(bar: Locator) {
  * @param bar The bar.
  */
 export async function openFromBar(bar: Locator) {
-  await bar.getByRole('link', { name: 'Open', exact: true }).click();
+  await press(bar.getByRole('link', { name: 'Open', exact: true }), "the bar's Open");
 }
 
 /**
  * The Clock cell's button of `row` — or the Cost cell's, by `cell` — reached by the table's own arrow keys from the row: the keyboard
  * alone, which is what makes the focus a visible one and so opens the preview — React Aria opens a tooltip on focus only where the focus
- * came from the keyboard. `where` names the table the row is in, for the refusal.
+ * came from the keyboard. It waits for no rest: a key reaches what holds the focus wherever it stands. `where` names the table the row
+ * is in, for the refusal.
  */
 export async function reachClock(page: Page, row: Locator, where: string, cell: 'clock' | 'cost' = 'clock') {
   const button = row.locator(`[data-${cell}] button`);
@@ -537,7 +570,7 @@ export async function expectFileKeys(file: Locator, set: Readonly<Record<string,
  */
 export async function expectSource(file: Locator, body: Locator, held: string, written: string) {
   const toggle = file.getByRole('button', { name: 'Source' });
-  await toggle.click();
+  await press(toggle, 'Source');
   const source = file.locator('[data-source]');
   await expectVisible(source, 'Source shows the file as written');
   const shown = (await source.locator('[data-line]').allTextContents()).join('\n');
@@ -549,7 +582,7 @@ export async function expectSource(file: Locator, body: Locator, held: string, w
   await expectCount(file.locator('section[aria-label="Keys"]'), 0, 'in place of the rendered body and the keys');
   const read = file.getByRole('button', { name: 'Read' });
   await expectVisible(read, 'with the button now reading Read');
-  await read.click();
+  await press(read, 'Read');
   await expectCount(source, 0, 'pressed again, Source gives the rendered page back');
   await expectVisible(body, 'the body rendered again');
 }
@@ -636,21 +669,23 @@ export async function backToRun(page: Page) {
  * A step's part at L on the step's own page, reached by pressing the step's closed row in the run page's ledger where its bar is not
  * open for that step (the run page reads a step only when it is opened), then the bar's Open the step. The page is then the step's: a
  * caller that goes on reading the run page returns to it first (`backToRun`). Opened from another step's page, the run page comes
- * first. On the step's own page, that part.
+ * first. On the step's own page, that part. Reached from the run's page, it is handed over at rest: the sheet that held the bar gone, and
+ * the step's conversation, which moves the part as it comes in, read.
  * @param page The run's page.
  * @param step The step's name.
  */
 export async function openedPart(page: Page, step: string) {
   const at = new URL(page.url());
   const onStep = /^(?:\/factories\/[^/]+)?\/runs\/[^/]+\/steps\/([^/]+)/.exec(at.pathname);
-  if (onStep?.[1] === encodeURIComponent(step)) return partOf(page, step);
+  const part = partOf(page, step);
+  if (onStep?.[1] === encodeURIComponent(step)) return part;
   if (onStep) await backToRun(page);
   const bar = page.locator(`aside[data-bar$="/${step}"]`);
-  if ((await bar.count()) === 0) await page.locator(`#step-${step} [data-step-open]`).click();
+  if ((await bar.count()) === 0) await press(page.locator(`#step-${step} [data-step-open]`), `the row of ${step}`);
   await expectVisible(bar, `the bar of ${step} opens from its row`);
-  await bar.getByRole('link', { name: 'Open the step', exact: true }).click();
-  const part = partOf(page, step);
+  await press(bar.getByRole('link', { name: 'Open the step', exact: true }), 'Open the step');
   await expectVisible(part, `Open the step shows ${step}'s part whole on its page`);
+  await atRest(part, `${step}'s part comes to rest on its page`);
   return part;
 }
 
@@ -664,80 +699,86 @@ export async function openedPart(page: Page, step: string) {
  */
 export async function readCloseout(part: Locator, field: string | null, read: (sheet: Locator) => Promise<void>) {
   const page = part.page();
-  await part.locator('[data-closeout-read]').first().click();
+  await press(part.locator('[data-closeout-read]').first(), "the closeout's Read");
   const sheet = page.locator('[data-closeout-reader]');
-  await sheet.waitFor();
+  await expectVisible(sheet, 'Read opens the closeout in its sheet');
+  await atRest(sheet, "the closeout's sheet comes to rest");
   if (field !== null) {
     const title = partTitle(field);
     const tab = sheet.getByRole('tab', { name: new RegExp(`^${title}\\b`) });
-    if (await tab.isVisible()) await tab.click();
+    if (await tab.isVisible()) await press(tab, `the tab ${title}`);
     else {
-      await sheet.getByRole('button', { name: /^Part/ }).click();
-      await page.getByRole('option', { name: new RegExp(`^${title}\\b`) }).click();
+      await press(sheet.getByRole('button', { name: /^Part/ }), "the sheet's Part");
+      await press(page.getByRole('option', { name: new RegExp(`^${title}\\b`) }), `the option ${title}`);
     }
   }
   try {
     await read(field === null ? sheet : sheet.locator(`[data-reader-part="${field}"]`));
   } finally {
-    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+    await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }), "the sheet's Close");
     await page.locator('[data-closeout-reader]').waitFor({ state: 'detached' });
   }
 }
 
 /**
  * The run page's receipt `name` (`ask`, `timeline`, `checks`, `specs`, `tokens`, `skills`, `where`), opened: its link pressed and the
- * sheet that holds it, which the address `?receipt=` names, returned.
+ * sheet that holds it, which the address `?receipt=` names, returned at rest.
  * @param page The run's page.
  * @param name The receipt's name.
  */
 export async function openReceipt(page: Page, name: string) {
-  await page.locator(`section[aria-label="Receipts"] [data-receipt-link="${name}"]`).click();
+  await press(page.locator(`section[aria-label="Receipts"] [data-receipt-link="${name}"]`), `the receipt ${name}`);
   const sheet = page.locator(`[data-receipt-sheet="${name}"]`);
   await expectVisible(sheet, `the receipt ${name} opens in its sheet`);
+  await atRest(sheet, `the sheet of the receipt ${name} comes to rest`);
   return sheet;
 }
 
-/** The run page's open receipt closed, by the key a person closes a sheet with, and the page it held free again. */
+/**
+ * The run page's open receipt closed, by the key a person closes a sheet with, and the page it held free again. It waits for no rest: a key
+ * reaches the sheet that holds the focus wherever it stands.
+ */
 export async function closeReceipt(page: Page) {
   await page.keyboard.press('Escape');
   await expectCount(page.locator('[data-receipt-sheet]'), 0, 'Escape closes the receipt');
 }
 
-/** The first fold `name` in `scope`, opened if it is closed (a fold draws what it holds only once open), and returned. */
+/**
+ * The first fold `name` in `scope`, opened if it is closed once its trigger is at rest (`pressOpen`; a fold draws what it holds only
+ * once open), and returned once it is open whole and at rest, so what it holds can be pressed.
+ * @param scope The part that holds the fold.
+ * @param name The fold's name (`data-fold`).
+ */
 export async function openFold(scope: Locator, name: string) {
   const fold = scope.locator(`[data-fold="${name}"]`).first();
   const trigger = fold.locator(':scope > [data-slot="disclosure-trigger"]');
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  await pressOpen(trigger, `the fold ${name}`);
   await expectVisible(trigger.and(scope.page().locator('[aria-expanded="true"]')), `the fold ${name} opens`);
+  await atRest(fold, `the fold ${name} opens whole`);
   return fold;
 }
 
 /**
- * The gate's Send back pressed, and its panel waited for until it is open whole: until it has a height and no transition of it runs. The
- * panel opens by growing, and Playwright scrolls a button under its edge into view inside it; each frame it then grows takes that scroll
- * back and moves the button, so a press made meanwhile can be let go beside the button, which sends nothing.
+ * The gate's Send back pressed, and its panel waited for until it is open whole and at rest. The panel opens by growing, and Playwright
+ * scrolls a button under its edge into view inside it; each frame it then grows takes that scroll back and moves the button.
  * @param gate The gate whose send-back is closed.
  */
 export async function openSendBack(gate: Locator) {
-  await gate.getByRole('button', { name: 'Send back', exact: true }).click();
+  await press(gate.getByRole('button', { name: 'Send back', exact: true }), 'Send back');
   const panel = gate.locator('[data-fold="send-back"] [data-slot="disclosure-panel"]');
   await expectVisible(panel, 'Send back opens its panel in place');
-  try {
-    await gate
-      .page()
-      .waitForFunction((box) => box !== null && box.clientHeight > 0 && box.getAnimations().length === 0, await panel.elementHandle(), {
-        timeout: WAIT_MS,
-      });
-  } catch {
-    throw new Refused(`the send-back's panel opens whole — it was still opening after ${WAIT_MS} ms`);
-  }
+  await atRest(panel, "the send-back's panel opens whole");
 }
 
-/** The run page's menu of actions on `page`, opened: its button pressed and the kit's menu that holds Remove, Hold or Lift, and Prune. */
+/**
+ * The run page's menu of actions on `page`, opened and at rest: its button pressed and the kit's menu that holds Remove, Hold or Lift,
+ * and Prune.
+ */
 export async function openRunMenu(page: Page) {
   const menu = page.getByRole('menu', { name: /^Actions on / });
-  if (!(await menu.isVisible())) await page.locator('button[data-run-menu]').click();
+  await pressOpen(page.locator('button[data-run-menu]'), "the run's menu button");
   await expectVisible(menu, "the run's menu opens on its actions");
+  await atRest(menu, "the run's menu comes to rest");
   return menu;
 }
 
@@ -749,9 +790,10 @@ export async function openRunMenu(page: Page) {
  * @param asked The name the question's dialog is given (`Hold <run>`, `Lift the hold on <run>`).
  */
 export async function askRunAction(page: Page, label: string, asked: string) {
-  await (await openRunMenu(page)).getByRole('menuitem', { name: label, exact: true }).click();
+  await press((await openRunMenu(page)).getByRole('menuitem', { name: label, exact: true }), label);
   const dialog = page.getByRole('dialog', { name: asked });
   await expectVisible(dialog, `${label} asks its question once the menu closes`);
+  await atRest(dialog, `the question of ${label} comes to rest`);
   return dialog;
 }
 
@@ -767,13 +809,13 @@ export async function runMenuActions(page: Page) {
 }
 
 /**
- * The Debug panel of the step part `part`, opened: its Detail fold opened, its trigger pressed and the path of `taskId` drawn, with the
- * lifecycle it is drawn on.
+ * The Debug panel of the step part `part`, opened: its Detail fold opened, its trigger pressed (`pressOpen`) and the path of
+ * `taskId` drawn, with the lifecycle it is drawn on.
  */
 export async function openDebug(part: Locator, taskId: string) {
   const detail = await openFold(part, 'detail');
   const panel = detail.getByRole('region', { name: 'Debug' });
-  await panel.getByRole('button', { name: /Debug$/ }).click();
+  await pressOpen(panel.getByRole('button', { name: /Debug$/ }), 'the Debug panel');
   await expectVisible(panel.locator(`[data-path="${taskId}"]`), `opened, the Debug panel draws the path of ${taskId}`);
   return { panel, lifecycle: panel.locator('[data-machine="lifecycle"]') } satisfies { panel: Locator; lifecycle: Locator };
 }
@@ -799,8 +841,9 @@ const drewWith = () => {
  * Aria opens a tooltip on hover only once a pointer has moved over the page since the last key, then rests on each in turn, two pixels
  * in from its left edge, where no target beside it reaches (the copy control's reaches over the short id's right, `finger` in
  * `pages/050-runs.ts`), and the tooltip that describes it (`role="tooltip"`, named by its `aria-describedby`) is read once it opens;
- * then the pointer leaves, and the last tooltip is waited out, so nothing after this reads or pictures one. Refuses a trigger no
- * tooltip describes within `WAIT_MS`.
+ * then the pointer leaves, and the last tooltip is waited out, so nothing after this reads or pictures one. It waits for no rest: nothing
+ * is pressed, and a tooltip is read by the mark it describes, wherever the two stand. Refuses a trigger no tooltip describes within
+ * `WAIT_MS`.
  * @param triggers The marks, links or buttons the tooltips hang off.
  * @param what What the triggers are, named in the refusal.
  */
@@ -1194,7 +1237,7 @@ export const chatPanelOf = (page: Page) => page.locator('[data-chat-panel]') sat
 
 /**
  * The words of every cue her face says now, in its order: none where her face counts none (`data-nemia-cues`), else read off the tooltip
- * a fresh hover of her face opens.
+ * a fresh hover of her face opens; it waits for no rest, since nothing is pressed.
  */
 async function herCues(page: Page) {
   const face = herFaceOf(page);
@@ -1236,11 +1279,15 @@ export async function expectUncovered(element: Locator, assertion: string) {
   if (seen !== null) throw new Refused(`${assertion} — ${seen}`);
 }
 
-/** Opens her side sheet from her face, and waits for the panel in it and for the sheet to have come in whole. */
+/**
+ * Opens her side sheet from her face, and waits for the panel in it to be at rest; then holds the sheet to where it must stand
+ * (`expectSheetIn`), which rest does not say.
+ */
 export async function openChat(page: Page) {
-  await herFaceOf(page).click();
+  await press(herFaceOf(page), 'her face');
   const panel = chatPanelOf(page);
   await expectVisible(panel, "her face in the sidebar opens Nemia's chat");
+  await atRest(panel, "Nemia's chat comes to rest");
   await expectSheetIn(page);
   return panel;
 }

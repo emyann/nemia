@@ -625,9 +625,10 @@ e2e page*.
 - `hasText` reads `textContent`, which puts no space between elements: put `{' '}` between a label and what follows it.
 - A React Aria switch, checkbox or radio is clicked through its `<label>`; a sheet is closed with its
   Close button, not Escape.
-- A kit `DisclosurePanel` opens by growing for 300 ms, and a button Playwright scrolls into view inside it moves at each frame it grows: a
-  press then can be let go beside the button and do nothing. Wait until the panel is open whole first (`openSendBack`,
-  `apps/web/test/e2e/board.ts`).
+- Playwright presses what has kept its box for two frames, and a part does between two moves (a panel that grows, a sheet that slides out,
+  a read that comes in above or beside it): the press is then let go beside the button and does nothing. A helper that presses, or opens
+  what is pressed next, waits for the part to be at rest first (`atRest`, `apps/web/test/e2e/checks.ts`; the helpers of
+  `apps/web/test/e2e/board.ts` do, or say in their doc why not).
 - A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: watch a
   frame's size on both axes (`useFrameSize`) before aiming a view at it.
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove

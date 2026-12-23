@@ -10,6 +10,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { chromium, type Browser, type Page } from 'playwright';
 import {
+  atRest,
   CHAT_STREAM,
   expectApart,
   expectBeneath,
@@ -35,6 +36,7 @@ import {
   WAIT_MS,
   watch,
 } from './checks.ts';
+import { openFold } from './board.ts';
 import { until, WAITED } from '../waits.ts';
 
 /** Whether a rejection is the `Refused` of `assertion` that found `finding`: the facts a check carries, never its words. */
@@ -177,6 +179,56 @@ test('an element that is not on the page, or is there and hidden, is refused, na
     refusedWith('the sidebar has Runs', { kind: 'NotVisible', timeout: 300 }),
   );
   await assert.rejects(expectVisible(page.locator('.card'), 'the card', 300), Refused);
+});
+
+/**
+ * A closed fold under what the page reads, whose press works as the board's does: a click counts where the pointer went down and came up
+ * on the trigger. What is read comes in as the pointer goes down, or half a second after the load, whichever is first, and moves the fold
+ * down: a press made while it was out comes up beside the trigger. `opens` for a fold that is open already and says so only then, which
+ * what is read leaves where it was: a press made while it was out closes it.
+ */
+const foldUnderARead = (opens: boolean) => `<main><div id="read"><div data-slot="skeleton-group" style="height:20px">Reading</div></div>
+  <div data-fold="detail"><button data-slot="disclosure-trigger" aria-expanded="false" style="height:24px">Detail</button></div></main>
+  <script>
+    const trigger = document.querySelector('button');
+    let open = ${opens};
+    const say = () => trigger.setAttribute('aria-expanded', String(open));
+    const answered = () => { read.innerHTML = '<div style="height:${opens ? 20 : 200}px">what was read</div>'; say(); };
+    trigger.addEventListener('pointerdown', () => { if (read.querySelector('[data-slot]')) answered(); });
+    trigger.addEventListener('click', () => { open = !open; say(); });
+    setTimeout(() => { if (read.querySelector('[data-slot]')) answered(); }, 500);
+  </script>`;
+
+test('openFold presses a fold once what the page reads has moved it, so its press is not lost, and never closes one that was opening', async () => {
+  for (const opens of [false, true]) {
+    const { page } = await pageWith(foldUnderARead(opens));
+    const fold = await openFold(page.locator('main'), 'detail');
+    assert.equal(await fold.locator('button').getAttribute('aria-expanded'), 'true', opens ? 'one opening stays open' : 'one closed opens');
+  }
+});
+
+test('REFUSED by atRest: a part that is not there, one a read may still move, one that moves and one held by what moves; one with a loop in it is at rest', async () => {
+  const slides = (loops: string) => `<style>@keyframes slide { to { opacity: 0.5 } }</style>
+    <div style="animation: slide 60s ${loops}"><p id="part">a part</p></div>`;
+  const why = async (html: string, found: 'gone' | 'reading' | 'moving') => {
+    const { page } = await pageWith(html);
+    await assert.rejects(
+      atRest(page.locator('#part'), 'the part rests', 300),
+      refusedWith('the part rests', { kind: 'NotAtRest', why: found }),
+    );
+  };
+  await why('<p>another</p>', 'gone');
+  await why('<p id="part">a part</p><div data-slot="skeleton-group">Reading</div>', 'reading');
+  await why(
+    `<p id="part">a part</p><script>
+      const step = (at) => { part.style.translate = '0 ' + at % 50 + 'px'; requestAnimationFrame(() => step(at + 1)); };
+      step(0);
+    </script>`,
+    'moving',
+  );
+  await why(slides('1'), 'moving');
+  const { page } = await pageWith(slides('infinite'));
+  await atRest(page.locator('#part'), 'a part in a loop rests');
 });
 
 test('a count that is not the count is refused, naming both', async () => {

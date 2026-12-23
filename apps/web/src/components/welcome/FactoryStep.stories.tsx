@@ -59,14 +59,17 @@ export const Choose: Story = {
   },
 };
 
-/** Talk to Nemia chosen and pressed: her sheet opens beside the step, which stays on its panel. */
+/** Talk to Nemia chosen and pressed: her sheet opens beside the step, which stays on its panel and waits for the factory. */
 export const NemiaChosen: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
     await choose(page, 'nemia', userEvent);
     await expect(canvasElement.querySelector('[data-her-open]')).toHaveAttribute('data-her-open', 'false');
+    await expect(page.querySelector('[data-pending]')).toBeNull();
     await userEvent.click(within(page).getByRole('button', { name: 'Talk to Nemia' }));
     await expect(canvasElement.querySelector('[data-her-open]')).toHaveAttribute('data-her-open', 'true');
+    await expect(within(page).getByRole('status')).toHaveTextContent('Waiting for your factory…');
+    await expect(page.querySelector('[data-pending]')).not.toBeNull();
     await expect(page).toHaveAttribute('data-factory-step', 'nemia');
     await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },

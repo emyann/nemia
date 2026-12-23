@@ -60,6 +60,7 @@ export const Waiting: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair browser' }));
     await waitFor(() => expect(within(canvasElement).getByText('K7QM-3XRP')).toBeVisible());
     await waitFor(() => expect(within(canvasElement).getByText('Waiting for approval…')).toBeVisible());
+    await expect(canvasElement.querySelector('[data-pair-said] [data-pending]')).not.toBeNull();
   },
 };
 

@@ -7,7 +7,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { pace } from '../feed.ts';
 import { retryUnlessGone, readGone } from './gone.ts';
-import { RunRecordRead, type StepTold, type StepTry } from 'objects';
+import { RunRecordRead, type Run, type StepTold, type StepTry } from 'objects';
+import { followed } from './followed.ts';
 import { call, partOf, read, runs, steps } from './objects.ts';
 
 /** A step's lines beside its controls: its approval at its gate, a try in its session, and words said to it. */
@@ -23,7 +24,11 @@ export { readGone } from './gone.ts';
 export const runObjectQuery = (id: string) =>
   queryOptions({
     queryKey: ['runs', id],
-    queryFn: ({ signal }) => runs.show(id, signal),
+    queryFn: ({ signal, client, queryKey }) =>
+      runs.show(id, signal).then((run) => {
+        const was = client.getQueryData<Run>(queryKey);
+        return { ...run, status: { ...run.status, steps: followed(run.status.steps, was?.status.steps) } } satisfies Run;
+      }),
     refetchInterval: () => pace(5_000),
     retry: retryUnlessGone,
   });

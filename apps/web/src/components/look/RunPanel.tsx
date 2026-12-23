@@ -15,6 +15,9 @@ import { CutButton } from './CutButton';
 import { RunMark, type NamedRun } from './RunMarks';
 import { GraphMark, type GraphWrap } from './GraphMark';
 import { Body, Label } from '@/components/ui/ds';
+import { coresSaid, runMemoryOf } from '@/lib/inUse';
+import { memoryWord } from '@/lib/queued';
+import { ink } from '@/lib/meaning';
 
 /**
  * What the panel reads of its run alone, once read (`runObjectQuery`): each step's attempts, filing, cost and its session's last line,
@@ -53,9 +56,9 @@ function namedSteps(run: PanelRun, read: PanelRead | null, now: number) {
 }
 
 /** A fact of the panel: its key in small caps, its value, and a line under it. */
-function Fact({ name, value, under }: { name: string; value: ReactNode; under?: string | null }) {
+function Fact({ name, value, under, wide = false }: { name: string; value: ReactNode; under?: string | null; wide?: boolean }) {
   return (
-    <span data-fact={name.toLowerCase()} className="flex min-w-0 flex-col gap-0.5">
+    <span data-fact={name.toLowerCase()} className={cn('flex min-w-0 flex-col gap-0.5', wide && 'col-span-2')}>
       <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
         {name}
       </Label>
@@ -121,6 +124,9 @@ export function Facts({
   className?: string;
 }) {
   const gates = gatesUnder(run);
+  const memory = runMemoryOf(run.steps);
+  const one = memory?.held.length === 1 ? memory.held[0] : null;
+  const holds = one ? one.step : `${memory?.held.length} sessions`;
   const started = run.startedAt ? `since ${instantWords(new Date(run.startedAt), asOf)}` : 'not started';
   const step = now?.budget ? `step ${dollars(now.budget.spent)} of ${now.budget.capSaid}` : null;
   return (
@@ -129,6 +135,15 @@ export function Facts({
       <Fact name="Cost" value={<span className="text-on-surface">{run.cost?.said ?? '—'}</span>} under={step} />
       <Fact name="Tokens" value={run.tokens?.said ?? '—'} under={run.read ? `${run.read.said} context` : null} />
       <Fact name="Gates" value={gates.value} under={gates.under} />
+      {memory && (
+        <Fact
+          wide
+          name="Memory"
+          value={<span className={memory.near ? ink.failure : undefined}>{memory.said}</span>}
+          under={one ? (one.asked === null ? null : `asked ${memoryWord(one.asked)}`) : holds}
+        />
+      )}
+      {memory && memory.cores !== null && <Fact wide name="CPU" value={coresSaid(memory.cores)} under={holds} />}
       <WorksIn run={run} />
     </span>
   );

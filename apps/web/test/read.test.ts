@@ -6,6 +6,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { QueryClient } from '@tanstack/react-query';
 import { Schema } from 'effect';
 import { BUILT_APART, decoded, failureOf, ReadRefusal, troubleLine, troubleOf, UnreadAnswer, WriteRefusal } from '../src/lib/api/read.ts';
 import { openRunsQuery, rowsOf, runsSelectedQuery, type OpenRuns } from '../src/lib/api/runs.ts';
@@ -83,11 +84,8 @@ const readRuns = () =>
     signal: new AbortController().signal,
   });
 
-/** The frame read for `factory`, or for every factory, with no context of a query's. */
-const readOpen = (factory?: string) =>
-  (openRunsQuery(factory).queryFn as unknown as (context: { signal: AbortSignal }) => Promise<OpenRuns>)({
-    signal: new AbortController().signal,
-  });
+/** The frame read for `factory`, or for every factory, by a client that held none before. */
+const readOpen = (factory?: string) => new QueryClient().fetchQuery(openRunsQuery(factory)) as Promise<OpenRuns>;
 
 describe("runViewOf: the one view of a run off its object — its factory from its namespace, each step's agent (agentOf) and since (sinceOf)", () => {
   test("a step's since is the earliest start of its session or check that has not ended", () => {

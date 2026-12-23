@@ -5,6 +5,9 @@ import { runClock } from '@/lib/factory';
 import { whenWords } from '@/lib/runWords';
 import { cn, focusRing } from '@/components/ui/ds/utils';
 import { Body } from '@/components/ui/ds';
+import { MemoryStick } from 'lucide-react';
+import { memoryBreakdown, runMemoryOf, type Holding } from '@/lib/inUse';
+import { ink } from '@/lib/meaning';
 import { BreakdownPreview } from './Breakdown';
 
 /** What a Clock cell reads of a row: what its clock is written from, and where that wall time went. */
@@ -79,5 +82,30 @@ export function RunCost({ run, size = 'medium' }: { run: Pick<ListedRun, 'cost' 
         </Body>
       </Button>
     </BreakdownPreview>
+  );
+}
+
+/**
+ * The memory a run's sessions at work hold now, its glyph before it and its breakdown over it, as the cost's is; plain ink, failure's
+ * once a session is close to its limit, which the figure then names. Nothing where no session is at work or none is measured.
+ */
+export function RunMemory({ run, size = 'medium' }: { run: { readonly steps: readonly Holding[] }; size?: 'small' | 'medium' }) {
+  const memory = runMemoryOf(run.steps);
+  if (!memory) return null;
+  return (
+    <span
+      data-run-says="memory"
+      data-memory={memory.near ? 'near' : 'within'}
+      className={cn('inline-flex shrink-0 items-center gap-1.5', memory.near && ink.failure)}
+    >
+      <MemoryStick aria-hidden="true" size={14} className={cn('shrink-0', !memory.near && 'text-on-surface-variant')} />
+      <BreakdownPreview breakdown={memoryBreakdown(memory)}>
+        <Button aria-label={`Memory ${memory.said}`} className={cn(WORDS, 'cursor-default', focusRing())}>
+          <Body size={size} component="span">
+            {memory.said}
+          </Body>
+        </Button>
+      </BreakdownPreview>
+    </span>
   );
 }

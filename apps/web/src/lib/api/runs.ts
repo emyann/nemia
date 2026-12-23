@@ -12,7 +12,8 @@ import { askOnMount } from './mounted.ts';
 import { selectorKey } from './selector.ts';
 import { call, partOf, read, runs, type RunListQuery } from './objects.ts';
 import { factoryIn } from './namespace.ts';
-import { runViewOf, type RunView, type UnjudgedRun } from './judged.ts';
+import { judged, runViewOf, type RunView, type UnjudgedRun } from './judged.ts';
+import { followed } from './followed.ts';
 
 export type { RunClock, RunOutcome, StepCost } from 'objects';
 
@@ -115,6 +116,18 @@ export function openOf(list: RunList) {
   };
 }
 
+/**
+ * The frame just read with each run's sessions followed from the frame read before it (`followed`), so a row can say a CPU rate.
+ * @param open The frame just read.
+ * @param was The frame the board held; undefined on the first read.
+ */
+export function openAfter(open: OpenRuns, was: OpenRuns | undefined) {
+  const before = new Map([...(was?.waiting ?? []), ...(was?.inFlight ?? [])].filter(judged).map((run) => [run.id, run.steps]));
+  const follow = <R extends ListedRun>(run: R | UnjudgedRun) =>
+    judged(run) ? { ...run, steps: followed(run.steps, before.get(run.id)) } : run;
+  return { ...open, waiting: open.waiting.map(follow), inFlight: open.inFlight.map(follow) } satisfies OpenRuns;
+}
+
 /** The field selector of the frame: every run not finished. */
 export const OPEN_SELECTOR = 'status.state!=finished';
 
@@ -140,7 +153,10 @@ const labelled = (query: RunListQuery, selector: string | undefined) =>
 export const openRunsQuery = (factory?: string, selector?: string) =>
   queryOptions({
     queryKey: [...(factory === undefined ? ['runs-open'] : ['runs-open', factory]), ...selectorKey(selector)],
-    queryFn: ({ signal }) => listOf(factory, labelled({ fieldSelector: OPEN_SELECTOR }, selector), signal).then(openOf),
+    queryFn: ({ signal, client, queryKey }) =>
+      listOf(factory, labelled({ fieldSelector: OPEN_SELECTOR }, selector), signal).then((list) =>
+        openAfter(openOf(list), client.getQueryData<OpenRuns>(queryKey)),
+      ),
     refetchInterval: () => pace(5_000),
     refetchOnMount: askOnMount,
   });

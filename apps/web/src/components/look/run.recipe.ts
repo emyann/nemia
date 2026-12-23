@@ -28,7 +28,7 @@ export const runRecipe = tv({
     clock: 'font-mono whitespace-nowrap text-on-surface',
     words: '',
     steps: 'flex min-w-0',
-    facts: 'grid grid-cols-4 gap-x-4 gap-y-1 border-t border-outline-variant pt-4',
+    facts: 'grid grid-cols-4 gap-x-4 gap-y-3 border-t border-outline-variant pt-4',
     runs: 'flex flex-col gap-2.5 border-t border-outline-variant pt-4',
     foot: 'flex min-w-0 items-center gap-x-4 gap-y-2',
   },

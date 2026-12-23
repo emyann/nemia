@@ -43,7 +43,7 @@ import { closeWaitingTasks } from '../tick/held.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { engineForgetting, forgetTasks } from './forgetting/forgetting.verb.ts';
 import { forgettingOf, uncountedWords, type EngineForgetting } from './forgetting/forgetting.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { RunDoor, runsKept } from '../runs/runs.store.ts';
 import { UngrantedDoor } from '../role/ungranted.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -227,7 +227,7 @@ export const runsForgetting = Effect.fn('runsForgetting')(function* (runIds: rea
 const refusalOf = Effect.fnUntraced(function* (id: string, f: Forgetting) {
   const { run, steps } = f;
   const offOf = (a: AskName) => askOffLine(id, a);
-  const others = (yield* (yield* RunDoor).runs.list()).filter((o) => o.id !== id);
+  const others = yield* runsKept({ naming: id }, (o) => (o.id === id ? [] : [o]));
   const { phaseOf, reader, asked, verdictOf, checkKillOf, asks, rounds, spendOf } = f;
   return forgetRefusal(
     steps,

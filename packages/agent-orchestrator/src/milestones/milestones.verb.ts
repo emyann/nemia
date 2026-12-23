@@ -13,7 +13,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import { factoryVolumesNamed, volumeRefusal } from '../factory/volume/index.ts';
 import { isDirectory } from '../record/record.store.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { walkRuns } from '../runs/runs.store.ts';
 import type { Run } from '../record/record.ts';
 import { EngineService, over } from '../runtime-client.ts';
 import { keptParent, passParents } from '../views/views.verb.ts';
@@ -71,8 +71,9 @@ export const milestonesNow = Effect.fn('milestonesNow')(function* () {
   const trusted = (w: { factory: string; at: string }) => !untrusted.some((u) => u.factory === w.factory && path.resolve(u.place) === w.at);
   const volume = writable.some(trusted);
   const waiting = writable.find((w) => !trusted(w));
-  const runs = yield* (yield* RunDoor).runs.list();
-  const succeeded = yield* someSucceeded(runs);
+  const succeeded =
+    (yield* walkRuns({}, (runs) => Effect.map(someSucceeded(runs), (yes) => (yes ? [true] : [])), { enough: (kept) => kept.length > 0 }))
+      .length > 0;
   const states = milestonesOf({ harness: yield* harnessReady(home), factory: factories.length > 0, volume, succeeded });
   return {
     milestones: MILESTONES.map((name) => ({

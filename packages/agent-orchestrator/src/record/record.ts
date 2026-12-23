@@ -18,6 +18,8 @@ import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.con
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
 import { MARK_MEANS, runMarkOf } from '../run-marks/run-marks.ts';
+import type { Answered, Asked } from '../door/asked.ts';
+import type { RunRef, RunWhere } from '../runs/index.ts';
 
 /**
  * A folder a step may reach beyond its workspace, as the runtime takes it (`config.mounts`): an absolute path, and whether the step may
@@ -750,10 +752,16 @@ export type RunStore = {
      */
     readonly read: (id: string) => Run;
     /**
-     * Every run in the store; a record that does not read as a run is left out and said once on `said`, stderr unless given. A run whose
-     * row's stamp is the one it was kept at is handed back as kept, its record not read, unless the program verifies (`WF_VERIFY_REST`).
+     * A page of runs, each whole, in the order of their ids: those `where` keeps, after the id `after`, at most `limit` of them and the
+     * list's default where none is asked. `next` is the id the next page starts after, absent on the last. A record that does not read
+     * as a run is left out and said once on `said`, stderr unless given. There is no read of every run at once: work that goes through
+     * them all walks the pages (`walkRuns`).
      */
-    readonly list: (said?: (line: string) => void) => Run[];
+    readonly page: (asked: Asked<RunWhere>, said?: (line: string) => void) => Answered<Run>;
+    /** A page of runs by their rows' columns alone (`RunRef`), asked as `page` is: no record is read. */
+    readonly refs: (asked: Asked<RunWhere>) => Answered<RunRef>;
+    /** How many runs `where` keeps, every run where none is given: no record is read. */
+    readonly count: (where?: RunWhere) => number;
     /**
      * One run by id, found among the ids the store lists, never read by a path made of the id, with the person's files composed onto it
      * as `read` composes them. Undefined for an id the store does not list — one climbing out of the store's own directory among them —

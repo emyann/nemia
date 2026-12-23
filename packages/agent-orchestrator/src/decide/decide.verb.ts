@@ -49,7 +49,7 @@ import {
   type CheckReport,
 } from '../views/views.verb.ts';
 import { mergeOffers } from '../merge/merge.verb.ts';
-import { slotsOf } from '../cap/cap.verb.ts';
+import { slotsOf, storeRuns } from '../cap/cap.verb.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import type { Collisions } from '../collide/collide.ts';
 import { collisionsAt } from '../collide/collisions.verb.ts';
@@ -344,7 +344,7 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
   const collisions = decide ? yield* collisionsAt(run, standings, git, place) : undefined;
   const answers = yield* answersOf(e, run, views, judged.answers);
   const used = consumption(views, run);
-  const runs = !hasStarted(run) && !run.cancelledAt ? yield* (yield* RunDoor).runs.list() : [];
+  const runs = !hasStarted(run) && !run.cancelledAt ? yield* storeRuns() : [];
   const held = runs.length ? (yield* slotsOf(e, runs, config, passParents())).held.get(run.id) : undefined;
   const judgedItems = yield* proposalsJudged(run, steps, reader);
   const offers = [

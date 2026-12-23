@@ -22,7 +22,7 @@ import { factoryFills } from '../factory/rules/rules.store.ts';
 import type { Factory } from '../factory/factory.ts';
 import { readInbox } from '../inbox/inbox.store.ts';
 import { inboxDir } from '../record/files.store.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { runsKept } from '../runs/runs.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -242,9 +242,11 @@ export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, Wor
 const usersOf = Effect.fn('usersOf')(function* (dir: string) {
   const home = yield* StoreRoot;
   const name = path.basename(dir);
-  const runs = (yield* (yield* RunDoor).runs.list(() => {}))
-    .filter((run) => run.stepsFiles === undefined && path.resolve(run.workflowDir) === dir)
-    .map((run) => stillNeeded.run(run.id, dir));
+  const runs = yield* runsKept(
+    {},
+    (run) => (run.stepsFiles === undefined && path.resolve(run.workflowDir) === dir ? [stillNeeded.run(run.id, dir)] : []),
+    () => {},
+  );
   const cards = (yield* readInbox())
     .filter(
       (card) =>

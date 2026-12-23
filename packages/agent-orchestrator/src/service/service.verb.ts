@@ -99,16 +99,20 @@ export type ListedTask = Pick<TaskView, 'id' | 'calling'> & {
 };
 
 /**
- * The calls in flight of the sessions living in the daemon (`restartPolicy: 'Always'`), each read off `list`: the whole store once, for
- * the live sessions among it, then those sessions alone on each read after. A job is never among them: it runs on through a restart.
- * Each call is named by its task's run and step labels, or its id where it carries none.
- * @param list The runtime's list of tasks: the whole store where given no ids, else the tasks of those ids alone.
+ * The calls in flight of the sessions living in the daemon (`restartPolicy: 'Always'`): the tasks not over read once (`unfinished`), for
+ * the live sessions among them, then those sessions alone on each read after (`list`). A job is never among them: it runs on through a
+ * restart. Each call is named by its task's run and step labels, or its id where it carries none.
+ * @param unfinished The runtime's tasks not over.
+ * @param list The runtime's list of the tasks named.
  */
-export const attachedCalls = <E, R>(list: (ids?: readonly string[]) => Effect.Effect<{ views: readonly ListedTask[] }, E, R>) => {
+export const attachedCalls = <E, R>(
+  unfinished: () => Effect.Effect<{ views: readonly ListedTask[] }, E, R>,
+  list: (ids: readonly string[]) => Effect.Effect<{ views: readonly ListedTask[] }, E, R>,
+) => {
   let ids: readonly string[] | undefined;
   return () =>
     Effect.map(
-      Effect.suspend(() => (ids === undefined ? list() : ids.length ? list(ids) : Effect.succeed({ views: [] }))),
+      Effect.suspend(() => (ids === undefined ? unfinished() : ids.length ? list(ids) : Effect.succeed({ views: [] }))),
       ({ views }) => {
         const live = views.filter((v) => v.state.restartPolicy === 'Always' && v.state.settled === null);
         ids ??= live.map((v) => v.id);
@@ -121,8 +125,11 @@ export const attachedCalls = <E, R>(list: (ids?: readonly string[]) => Effect.Ef
     );
 };
 
-/** The engine's list, as the live host reads the attached calls through it (`attachedCalls`). */
-const engineList = (ids?: readonly string[]) => Effect.flatMap(EngineService, (e) => asked('list', e.list(ids)));
+/** The engine's tasks not over, which the live host's first look at the attached calls is among (`attachedCalls`). */
+const engineUnfinished = () => Effect.flatMap(EngineService, (e) => asked('unfinished', e.unfinished()));
+
+/** The engine's list of the tasks named, as each later look reads them. */
+const engineList = (ids: readonly string[]) => Effect.flatMap(EngineService, (e) => asked('list', e.list(ids)));
 
 /** An `Invalid` about one flag or variable, its cause on `field`. */
 const flagged = (
@@ -180,7 +187,7 @@ export const liveHost = (root: string, timeoutMs: number = DEFAULT_TIMEOUT_MS) =
     signal: (pid) => process.kill(pid, 'SIGTERM'),
     pause: (said) => putPause(root, said, new Date(), undefined, thisProcess()),
     resume: () => resumePause(root),
-    calls: attachedCalls(engineList),
+    calls: attachedCalls(engineUnfinished, engineList),
     drain: drained,
     say: (line) => console.error(line),
     pollMs: 2_000,

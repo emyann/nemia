@@ -17,7 +17,7 @@ import { parentRead } from '../views/views.verb.ts';
 import { readRun } from '../tick/told.verb.ts';
 import { EngineService } from '../runtime-client.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { RunDoor, runsKept } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { holdOf, holdWait } from '../wait-point/wait-point.ts';
 import { WaitPoint } from '../wait-point/wait-point.store.ts';
@@ -92,7 +92,7 @@ export const hold = Effect.fn('hold')(function* (id: string, until: readonly str
     const { read: runRead } = yield* readRun(yield* EngineService, run);
     succeeded = assess(runRead).status === 'succeeded';
   }
-  const others = yield* (yield* RunDoor).runs.list();
+  const others = yield* runsKept({}, (r) => (r.after?.length || holdOf(r) ? [r] : []));
   const refused = holdRefusal(
     run,
     until,

@@ -35,7 +35,9 @@ import {
   SKILLS_INSTALL,
   SKILLS_UPDATE,
   SKILLS_WRITE,
+  folderSkillsOf,
   skillCopyCommand,
+  skillNamers,
   skillTable,
   skillTextRead,
   volumeSkillsOf,
@@ -110,14 +112,22 @@ export async function treeSkillsHeld(s: Served, origin: Origin) {
   return dirs.map((dir, i) => ({ name: names[i] ?? '', origin, item: { dir, ...readAt(reads, dir) } }));
 }
 
+/** The skills the steps and the agents of the request's factory name; none in the default factory. */
+const namesGiven = async (s: Served) =>
+  s.factory === undefined ? [] : (await s.inRequest(skillNamers(s.home, s.factory.name))).flatMap(({ skills }) => skills);
+
 /**
  * Every skill the namespace holds, at each origin: the factory's home's and its tree's (`treeSkillsHeld`), each volume's own skills and
  * those its dependencies ship (`volumeSkillsOf`, held at `repo`), then yours and Nemia's builtin as the picker lists them
  * (`listSkills`: where an agent of yours finds each name, a link or a SKILL.md that does not read listed with why). A bare name two
  * volumes hold is held once for each, as `<name>@<volume>`, the spelling a step writes for it. The default factory with a `?repo=` reads
- * that repository as its one volume.
+ * that repository as its one volume. Of the skills kept in a folder of a repository, it holds those `named` with it (`<folder>:<name>`),
+ * under that name.
+ * @param s The request's services, its caller and the place it is answered in.
+ * @param named The names whose skills named with their folder are held: those the factory's steps and agents give by default, which a
+ * list shows; a page asks for its own.
  */
-async function heldIn(s: Served) {
+async function heldIn(s: Served, named?: readonly string[]) {
   const tree = s.factory?.tree;
   const repo = repoLayer(s);
   const volumes =
@@ -126,9 +136,13 @@ async function heldIn(s: Served) {
       : repo === undefined
         ? []
         : [{ name: path.basename(path.resolve(repo)), path: repo, readOnly: false, switchedOn: true }];
-  const kept = volumeSkillsOf(tree === undefined ? undefined : path.join(tree, 'home'), volumes).filter(
-    (one, at, all) => all.findIndex((other) => other.name === one.name && other.volume === one.volume) === at,
-  );
+  const isWorked = (volume: { readonly path: string }) => repo !== undefined && path.resolve(volume.path) === path.resolve(repo);
+  const kept = [
+    ...volumeSkillsOf(tree === undefined ? undefined : path.join(tree, 'home'), volumes).filter(
+      (one, at, all) => all.findIndex((other) => other.name === one.name && other.volume === one.volume) === at,
+    ),
+    ...folderSkillsOf(named ?? (await namesGiven(s)), [...volumes.filter(isWorked), ...volumes.filter((one) => !isWorked(one))]),
+  ];
   const rootsOf = (name: string) => new Set(kept.filter((one) => one.name === name && one.volume !== null).map((one) => one.volume));
   const homed = kept.filter((one) => one.heldIn === 'home');
   const treed = (await treeSkillsHeld(s, 'factory')).filter(({ name }) => !homed.some((one) => one.name === name));
@@ -179,12 +193,16 @@ const installedStatus = (home: string, dir: string, catalogs: readonly CatalogHe
  * @param namespace The namespace the objects are in, which each revision is read in; none for a template's documents.
  */
 export async function skillObjectsOf(s: Served, served: ReturnType<typeof servedOf<Row>>, namespace?: string) {
-  const read = served.filter(({ item }) => item.error === null).map(({ item }) => item.dir);
+  const read = served.filter(({ item }) => item.error === null);
+  const indexedAs = (name: string, dir: string) => (name.includes(':') ? name : path.basename(dir));
   const revisions = await s.inRequest(definitionRevisionsNow());
   const catalogs = await s.inRequest(catalogsHeld);
   const shown = new Map(
     await Promise.all(
-      read.map(async (dir) => [dir, await skillShownAt(s, dir, revisions.of('Skill', namespace, path.basename(dir)), namespace)] as const),
+      read.map(
+        async ({ name, item: { dir } }) =>
+          [dir, await skillShownAt(s, dir, revisions.of('Skill', namespace, indexedAs(name, dir)), namespace)] as const,
+      ),
     ),
   );
   const repo = repoLayer(s);
@@ -244,10 +262,11 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
  * and Nemia's own (`heldIn`), the first place holding a name winning. Not gated by the factory's list: a library skill is found whether
  * added or not, which a row's put is judged by.
  * @param s The request's services, its caller and the place it is answered in.
+ * @param named The names the factory's steps and agents give, whose skills named with their folder are found too.
  */
-export async function skillsFoundIn(s: Served) {
+export async function skillsFoundIn(s: Served, named: readonly string[]) {
   const found = new Map<string, SkillHeld>();
-  for (const { name, origin, item } of await heldIn(s)) {
+  for (const { name, origin, item } of await heldIn(s, named)) {
     const bare = name.split('@')[0] ?? name;
     if (!found.has(bare)) found.set(bare, item.held ?? heldOf(origin));
   }
@@ -268,7 +287,8 @@ const LIBRARY = 'default';
  */
 const pathsOf = async (s: Served, namespace: string, name: string, origin: string | undefined) =>
   filesUnder(
-    servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s)), name, originIn(s, origin), listPath(namespace), 'Skill').item.dir,
+    servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s, [name])), name, originIn(s, origin), listPath(namespace), 'Skill')
+      .item.dir,
   );
 
 /** The library's list, as a refusal names it. */
@@ -276,7 +296,7 @@ const LIBRARY_PATH = 'GET /api/skills';
 
 /** The skills the library holds: the person's and the builtins, at each origin. */
 const libraryHeld = async (s: Served) =>
-  (await heldIn(s)).filter((h) => h.origin === 'user' || h.origin === 'builtin') satisfies Held<Row>[];
+  (await heldIn(s, [])).filter((h) => h.origin === 'user' || h.origin === 'builtin') satisfies Held<Row>[];
 
 /**
  * The library's objects of the skills `served`, in no namespace, each with the factories that use it and, on the person's copy of a
@@ -339,7 +359,7 @@ async function copied(s: Served, name: string) {
 async function skillAt(s: Served, namespace: string, name: string, asked?: Origin) {
   const [one] = await skillObjectsOf(
     s,
-    [servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s)), name, asked, listPath(namespace), 'Skill')],
+    [servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s, [name])), name, asked, listPath(namespace), 'Skill')],
     namespace,
   );
   if (one === undefined) throw new Error(`${name} was served and then not read.`);

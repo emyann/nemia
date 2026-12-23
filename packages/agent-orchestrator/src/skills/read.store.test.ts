@@ -20,6 +20,7 @@ import { writeSkillList } from './skill-list.store.ts';
 import {
   BUILTIN_SKILLS,
   copySkillFiles,
+  folderSkillsOf,
   lookupRoots,
   oneFolder,
   skillFiles,
@@ -311,6 +312,16 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     const out = refusalOf(found(repo, 'app:y'));
     assert.deepEqual(out, { reason: 'FieldValueInvalid', field: 'skills' });
     assert.deepEqual(out, { reason: 'FieldValueInvalid', field: 'skills' });
+  });
+  test('a named folder that is a link out of the repository holds no skill of a factory’s list, and one of its own does', () => {
+    const [repo, out] = [nestedCheckout(), scratch('wf-skill-out-')];
+    written(out, { '.claude/skills/y/SKILL.md': SKILL });
+    linked(out, path.join(repo, 'away'));
+    const volume = { name: 'web', path: repo, readOnly: false, switchedOn: true };
+    const held = (volumes: Parameters<typeof folderSkillsOf>[1]) =>
+      folderSkillsOf(['away:y', 'app:y', 'app:none', 'y', 'app:y'], volumes).map(({ name, dir, volume: at }) => [name, dir, at]);
+    assert.deepEqual(held([volume]), [['app:y', path.join(repo, 'app', '.claude', 'skills', 'y'), 'web']]);
+    assert.deepEqual(held([{ ...volume, readOnly: true }]), [], 'a shared folder is no repository a run works on');
   });
   test('a nested skill’s link into a sibling folder, naming the folder that bounds it', () => {
     const repo = nestedCheckout();

@@ -16,6 +16,7 @@ import {
   skillGetsOf,
   skillListStamp,
   skillNamers,
+  skillsFolderNamed,
   skillUseRefusal,
   skillUseStateOf,
   skillUseTable,
@@ -42,8 +43,14 @@ const outside = (storedIn: SkillHeldIn | null) => storedIn === 'library' || stor
 /** Where a skill a built-in workflow holds is stored: beside its agents, where its steps look before the library. */
 const WITH_WORKFLOW = { heldIn: 'builtin', volume: null, switchedOn: true } as const;
 
+/** The repository's folder of skills a row's skill named with its folder (`<folder>:<name>`) is read from, or null for any other name. */
+const folderOf = (name: string) => skillsFolderNamed(name) ?? null;
+
 /** The words a missing skill says, naming the fix. */
 const missingFix = (namespace: string, name: string, { remembered, workflowOnly }: { remembered: boolean; workflowOnly: boolean }) => {
+  const folder = folderOf(name);
+  if (folder !== null)
+    return `No repository of ${namespace} holds ${name}: write the skill in the repository's folder ${folder}, or take ${name} off what names it.`;
   if (workflowOnly)
     return `Only the steps of Nemia's built-in workflows find ${name}: copy it into your library with nemia copy skills/${name} and use it with nemia skills use ${name} --gets named --factory ${namespace}, or take it off what names it and forget any row with nemia skills drop ${name} --factory ${namespace}.`;
   return remembered
@@ -53,15 +60,18 @@ const missingFix = (namespace: string, name: string, { remembered, workflowOnly 
 
 /**
  * Every row of the factory `namespace`'s list, as objects: the skills its folders hold, those its list holds a row of, and those an
- * agent or a step names, each by name. A name a built-in workflow holds is found there while its own steps alone name it and the list
- * holds no row of it.
+ * agent or a step names, each by name — one named with its folder (`<folder>:<name>`) as itself, got only where it is named. A name a
+ * built-in workflow holds is found there while its own steps alone name it and the list holds no row of it.
  * @param s The request's services, placed in the factory.
  * @param namespace The factory's name, `default` among them.
  * @param list The list the rows are read over, the factory's own as it is where none is given.
  */
 async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillList(s.home, namespace)) {
-  const found = await skillsFoundIn(s);
   const namers = await s.inRequest(skillNamers(s.home, namespace));
+  const found = await skillsFoundIn(
+    s,
+    namers.flatMap(({ skills }) => skills),
+  );
   const home = s.factory?.tree === undefined ? undefined : path.join(s.factory.tree, 'home');
   const off = homeSkillsOff(home);
   const names = [
@@ -78,10 +88,12 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
     return held !== undefined && outside(held.heldIn) && list[name] === undefined && byWorkflow(name) ? WITH_WORKFLOW : held;
   };
   const born = skillListStamp(s.home, namespace);
-  const startOf = (held: ReturnType<typeof found.get>) =>
-    held === undefined ? 'named' : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: null, homeOff: false });
+  const startOf = (held: ReturnType<typeof found.get>, name: string) =>
+    held === undefined || folderOf(name) !== null
+      ? 'named'
+      : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: null, homeOff: false });
   const getsOf = (held: ReturnType<typeof found.get>, chosen: SkillGets | null, name: string) =>
-    held === undefined
+    held === undefined || folderOf(name) !== null
       ? (chosen ?? 'named')
       : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen, homeOff: off.has(name) });
   return names.flatMap((name) => {
@@ -102,11 +114,12 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
         apiVersion: API_VERSION,
         kind: 'SkillUse',
         metadata: { name, namespace, creationTimestamp: born, resourceVersion: '' },
-        spec: { gets: row?.gets ?? startOf(held), ...(row?.repository !== undefined && { repository: row.repository }) },
+        spec: { gets: row?.gets ?? startOf(held, name), ...(row?.repository !== undefined && { repository: row.repository }) },
         status: {
           state: state === 'missing' ? 'missing' : 'listed',
           storedIn: held?.heldIn ?? null,
           volume: held?.volume ?? null,
+          folder: folderOf(name),
           gets: getsOf(held, row?.gets ?? null, name),
           chosen: row !== undefined,
           workflowOnly,
@@ -127,7 +140,13 @@ async function judged(
   name: string,
   write: { does: 'put'; spec: SkillUseSpec } | { does: 'delete' },
 ) {
-  const found = (await skillsFoundIn(s)).get(name) ?? null;
+  const folder = folderOf(name);
+  if (write.does === 'put' && folder !== null)
+    throw new Invalid({
+      message: `${route}: ${name} is read from the repository's folder ${folder}, and only a step or an agent that names it gets it: write ${name} on its skills line.`,
+      details: { kind: 'SkillUse', name },
+    });
+  const found = (await skillsFoundIn(s, [])).get(name) ?? null;
   const list: SkillList = readSkillList(s.home, namespace);
   const repository = write.does === 'put' ? (write.spec.repository ?? null) : null;
   const known = repository !== null && libraryVolumesOf(s.factory ?? { volumes: [] }).some((v) => v.name === repository && !v.readOnly);

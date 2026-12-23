@@ -5,6 +5,9 @@
  * it began with. A skill no run would find reads Missing, with the fix in the board's words. A skill the factory's home turns off in its
  * own settings is shown with its choice held: the home changes by a proposal, not from here.
  *
+ * A skill a step or an agent names with its folder (`<folder>:<name>`) is a row by that name, the repository's, with the folder under
+ * it; it has no choice, since only what names it gets it.
+ *
  * A skill is added from the library by the Add box (`AddSkill`), which asks who gets it, and an added row is removed by its Remove; each
  * found skill is given to the factory's agents and steps, or taken back, in the sheet its *Give to…* opens (`GiveSkill`). A skill of the
  * factory's folders appears by itself, has no Remove, and is set to Only where named instead.
@@ -67,11 +70,18 @@ const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
 };
 
 /**
- * What to do about a missing skill, by why no run finds it: held nowhere, held by a built-in workflow for its own steps alone, or held but
- * not added here; and by whether something names it or it is only on the list.
+ * What to do about a missing skill, by why no run finds it: not in the folder it is named with, held nowhere, held by a built-in
+ * workflow for its own steps alone, or held but not added here; and by whether something names it or it is only on the list.
  */
-const fixWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'namedBy' | 'workflowOnly'>) => {
-  const found = skill.workflowOnly ? 'Copy it to the Library' : skill.storedIn === null ? 'Add it in the Library' : 'Add it here';
+const fixWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'namedBy' | 'workflowOnly' | 'folder'>) => {
+  const found =
+    skill.folder !== null
+      ? `Write it in ${skill.folder}`
+      : skill.workflowOnly
+        ? 'Copy it to the Library'
+        : skill.storedIn === null
+          ? 'Add it in the Library'
+          : 'Add it here';
   if (skill.namedBy.length === 0) return `${found}, or remove it.`;
   return `${found}, or take it off ${skill.namedBy.length === 1 ? skill.namedBy[0] : 'what names it'}.`;
 };
@@ -133,7 +143,10 @@ function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string 
   );
 }
 
-/** Where a skill is stored, and where it was installed from and what it is pinned to, where it was installed from a source. */
+/**
+ * Where a skill is stored, the repository's folder it is in where it is named with one, and where it was installed from and what it is
+ * pinned to, where it was installed from a source.
+ */
 function StoredCell({ skill }: { skill: FactorySkillRow }) {
   return (
     <div data-skill-stored className="flex min-w-0 flex-col gap-0.5">
@@ -143,6 +156,11 @@ function StoredCell({ skill }: { skill: FactorySkillRow }) {
       <Body size="medium" component="span">
         {skill.storedIn === 'builtin' ? <BuiltinTag kind="skill" name={skill.name.split('@')[0] ?? skill.name} /> : storedWords(skill)}
       </Body>
+      {skill.folder !== null && (
+        <Body size="small" component="span" colorRole="on-surface-variant" data-skill-folder className="font-mono break-words">
+          {skill.folder}
+        </Body>
+      )}
       {skill.installed !== null && (
         <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
           {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
@@ -195,7 +213,8 @@ function NamedCell({ skill }: { skill: FactorySkillRow }) {
 
 /**
  * The choice of who gets a skill, and the repository's choice under it where the skill is given to one repository and none stores it. Held
- * while a change is out (`pending`) and always where the home turns the skill off.
+ * while a change is out (`pending`) and always where the home turns the skill off. A skill named with its folder has no choice: only what
+ * names it gets it, which is said.
  */
 function GetsCell({
   skill,
@@ -216,20 +235,26 @@ function GetsCell({
       <Label size="small" component="span" className="uppercase @3xl:hidden">
         Who gets it
       </Label>
-      <CutSelect
-        label={`Who gets ${bare}`}
-        isLabelHidden
-        choices={GETS.map((one) => ({ id: one, label: getsWords(one) }))}
-        value={skill.gets}
-        isDisabled={held}
-        className="w-fit max-w-full"
-        onChange={(key) => {
-          const picked = GETS.find((one) => one === key);
-          if (picked === undefined) return;
-          const asks = picked === 'one-repository' && !storedByRepository(skill);
-          onChange(skill.name, picked, asks ? (skill.repository ?? repositories[0]) : undefined);
-        }}
-      />
+      {skill.folder !== null ? (
+        <Body size="medium" component="span">
+          {getsWords(skill.gets)}
+        </Body>
+      ) : (
+        <CutSelect
+          label={`Who gets ${bare}`}
+          isLabelHidden
+          choices={GETS.map((one) => ({ id: one, label: getsWords(one) }))}
+          value={skill.gets}
+          isDisabled={held}
+          className="w-fit max-w-full"
+          onChange={(key) => {
+            const picked = GETS.find((one) => one === key);
+            if (picked === undefined) return;
+            const asks = picked === 'one-repository' && !storedByRepository(skill);
+            onChange(skill.name, picked, asks ? (skill.repository ?? repositories[0]) : undefined);
+          }}
+        />
+      )}
       {needsRepository && (
         <div data-skill-repository={skill.name} className="min-w-0">
           <CutSelect

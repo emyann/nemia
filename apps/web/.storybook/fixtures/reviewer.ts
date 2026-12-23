@@ -66,7 +66,7 @@ const ROOT_SKILLS = [
 export const ROOT_FOLDER = '.claude/skills';
 export const APP_FOLDER = 'apps/web/.claude/skills';
 
-/** The board's skills, named with their folder, its review step adds, each with what it is for; the factory lists none of them. */
+/** The board's skills, named with their folder, its review step adds, each with what it is for. */
 const NESTED_SKILLS = [
   ['ds-build', 'Build or review any UI of the design system: its role utilities, type primitives and state layers.'],
   ['ds-theme', 'Change the look of the design system: a colour, a font, corners, motion or dark mode.'],
@@ -247,7 +247,7 @@ export const reviewStep = (workflow: 'build' | 'quick') => ({
         ...ROOT_SKILLS.map(([name, description]) => ({ name, from: 'repo' as const, foundIn: `${ROOT_FOLDER}/${name}`, description })),
         ...NESTED_SKILLS.map(([name, description]) => ({
           name: `apps/web:${name}`,
-          from: null,
+          from: 'repo' as const,
           foundIn: `${APP_FOLDER}/${name}`,
           description,
         })),

@@ -631,13 +631,13 @@ function runWrites(home: string, open: Opened, held: Held) {
         racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
-              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null }>(
-                "SELECT cancelled FROM runs WHERE namespace = '' AND name = ?",
+              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null; readonly doc: string; readonly open: number }>(
+                "SELECT cancelled, doc, open FROM runs WHERE namespace = '' AND name = ?",
                 [run.id],
               );
               if (row === undefined) return false;
-              if (spent.write) {
-                const made = pointing({ doc: bareValue(run, row.cancelled !== null) }, run);
+              const made = spent.write ? pointing({ doc: bareValue(run, row.cancelled !== null) }, run) : undefined;
+              if (made !== undefined && !(row.open === 1 && row.doc === made.doc)) {
                 yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
                 yield* triesFiled(tx, run);
               }

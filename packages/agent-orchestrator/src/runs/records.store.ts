@@ -16,7 +16,7 @@ import path from 'node:path';
 import { Actor } from 'objects';
 import { Effect, Option, Schema } from 'effect';
 import { StoreConfig } from '../config/config.store.ts';
-import { keepRun, keptRun, sweepKept } from './kept-runs.store.ts';
+import { keepRun, keptRun } from './kept-runs.store.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
@@ -64,6 +64,7 @@ import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, ru
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
 import { runListsOf } from './run-lists.store.ts';
+import { RUNS, runPagesOf } from './run-pages.store.ts';
 import { pointing } from '../frozen/index.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
 import { keptDeclared, owesFrozenSteps } from '../pinned/pinned.ts';
@@ -333,28 +334,20 @@ const stampOf = (ks: Keyspace, id: string) =>
     (rows) => rows[0]?.stamp,
   );
 
-/** The rows of the runs `ids` (every run's where none are given): each with its asks and its words, by the run's name. */
-const rowsOfRuns = (ks: Keyspace, ids: readonly string[] | undefined) =>
+/** The rows of the runs `ids`: each with its asks and its words, by the run's name. */
+const rowsOfRuns = (ks: Keyspace, ids: readonly string[]) =>
   Effect.gen(function* () {
     const runs: RunRead[] = [];
     const asks = new Map<string, AskRow[]>();
     const said = new Map<string, string[]>();
-    for (const part of ids === undefined ? [undefined] : chunked(ids)) {
-      const marks = part === undefined ? '' : `(${part.map(() => '?').join(', ')})`;
-      const params = part ?? [];
-      runs.push(
-        ...(yield* ks.rows.all<RunRead>(
-          `SELECT ${RUN_COLUMNS} FROM runs${part === undefined ? '' : ` WHERE name IN ${marks}`} ORDER BY name`,
-          params,
-        )),
-      );
-      for (const r of yield* ks.rows.all<AskRow>(
-        `SELECT run, name, spent, doc FROM run_asks${part === undefined ? '' : ` WHERE run IN ${marks}`}`,
-        params,
-      ))
+    for (const part of chunked(ids)) {
+      const marks = `(${part.map(() => '?').join(', ')})`;
+      const params = part;
+      runs.push(...(yield* ks.rows.all<RunRead>(`SELECT ${RUN_COLUMNS} FROM runs WHERE name IN ${marks} ORDER BY name`, params)));
+      for (const r of yield* ks.rows.all<AskRow>(`SELECT run, name, spent, doc FROM run_asks WHERE run IN ${marks}`, params))
         asks.set(r.run, [...(asks.get(r.run) ?? []), r]);
       for (const r of yield* ks.rows.all<{ readonly run: string; readonly text: string }>(
-        `SELECT run, text FROM run_said${part === undefined ? '' : ` WHERE run IN ${marks}`} ORDER BY run, n`,
+        `SELECT run, text FROM run_said WHERE run IN ${marks} ORDER BY run, n`,
         params,
       ))
         said.set(r.run, [...(said.get(r.run) ?? []), r.text]);
@@ -363,36 +356,31 @@ const rowsOfRuns = (ks: Keyspace, ids: readonly string[] | undefined) =>
   });
 
 /**
- * Every run of the store `home`, one kept at its row's stamp handed back with no record read, one whose record cannot be read said and
- * left out.
+ * A page of the runs of the store `home`, each whole: one kept at its row's stamp handed back with no record read, one whose record
+ * cannot be read said and left out. A run read for a page is not kept, so a walk of the store leaves none in memory.
  */
-function listedRuns(home: string, held: Held) {
-  const method: Shape['runs']['list'] = (said = sayOnce) =>
+function pagedRuns(home: string, held: Held) {
+  const method: Shape['runs']['page'] = (asked, said = sayOnce) =>
     Effect.gen(function* () {
       const ks = yield* held;
-      if (ks === undefined) return [];
+      if (ks === undefined) return { items: [] };
       const pause = yield* fromThrow(() => readPause(home));
       const verify = yield* verifies;
-      const stamps = yield* ks.rows.all<{ readonly name: string; readonly stamp: number }>(
-        'SELECT name, stamp_revision AS stamp FROM runs ORDER BY name',
-      );
-      sweepKept(
+      const page = yield* RUNS.page<{ readonly name: string; readonly stamp: number }>(ks, 'name, stamp_revision AS stamp', asked);
+      const there = new Map(page.items.map(({ name, stamp }) => [name, keptRun(ks, name, stamp, verify)]));
+      const read = yield* rowsOfRuns(
         ks,
-        stamps.map((row) => row.name),
+        page.items.map(({ name }) => name).filter((name) => there.get(name) === undefined),
       );
-      const out: Run[] = [];
-      const due: string[] = [];
-      for (const { name, stamp } of stamps) {
-        const kept = keptRun(ks, name, stamp, verify);
-        if (kept === undefined) due.push(name);
-        else out.push(paused(home, kept, pause));
-      }
-      const read = yield* rowsOfRuns(ks, due.length === stamps.length ? undefined : due);
       for (const row of read.runs) {
-        const run = yield* composedOf(ks, home, row, read.asks.get(row.name) ?? [], read.said.get(row.name) ?? [], said);
-        if (run !== undefined) out.push(paused(home, run, pause));
+        const run = yield* composedBare(row, read.asks.get(row.name) ?? [], read.said.get(row.name) ?? [], said);
+        if (run !== undefined) there.set(row.name, yield* fromThrow(() => keptSteps(home, run)));
       }
-      return out.sort((x, y) => x.id.localeCompare(y.id));
+      const items = page.items.flatMap(({ name }) => {
+        const run = there.get(name);
+        return run === undefined ? [] : [paused(home, run, pause)];
+      });
+      return { items, ...(page.next === undefined ? {} : { next: page.next }) };
     });
   return method;
 }
@@ -428,7 +416,7 @@ function runReads(home: string, held: Held) {
       const run = one === undefined ? undefined : yield* composedOf(ks, home, one.row, one.asks, one.said, said);
       return run === undefined ? undefined : paused(home, run, pause);
     });
-  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'fromCards' | 'claims'> = {
+  const reads: Pick<Shape['runs'], 'read' | 'find' | 'page' | 'exists' | 'taken' | 'fromCards' | 'claims'> = {
     read: (id) =>
       Effect.gen(function* () {
         const ks = yield* held;
@@ -464,7 +452,7 @@ function runReads(home: string, held: Held) {
         }
         return found;
       }),
-    list: listedRuns(home, held),
+    page: pagedRuns(home, held),
     claims: claimsHeld(held),
     exists: (id) =>
       Effect.flatMap(held, (ks) =>
@@ -486,7 +474,7 @@ function runReads(home: string, held: Held) {
         return yield* fromThrow(() => ownKey(id) && fs.existsSync(path.join(runsDir(home), id)));
       }),
   };
-  return { ...reads, ...runListsOf(held) };
+  return { ...reads, ...runListsOf(held), ...runPagesOf(held) };
 }
 
 /**

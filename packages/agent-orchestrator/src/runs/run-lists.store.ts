@@ -4,6 +4,7 @@
  */
 import { Effect } from 'effect';
 import type { RunDoorShape } from './runs.store.ts';
+import { sweepKept } from './kept-runs.store.ts';
 import type { Held } from './marks.store.ts';
 
 /**
@@ -27,7 +28,13 @@ export function runListsOf(held: Held) {
           ? Effect.succeed(new Map<string, string>())
           : Effect.map(
               ks.rows.all<{ readonly name: string; readonly stamp: number }>('SELECT name, stamp_revision AS stamp FROM runs'),
-              (rows) => new Map(rows.map((row) => [row.name, String(row.stamp)])),
+              (rows) => {
+                sweepKept(
+                  ks,
+                  rows.map((row) => row.name),
+                );
+                return new Map(rows.map((row) => [row.name, String(row.stamp)]));
+              },
             ),
       ),
     opened: () =>

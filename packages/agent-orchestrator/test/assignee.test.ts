@@ -212,11 +212,11 @@ test('a pass that ends an assignee of a run waiting on another judges it against
       quiet(b),
       Effect.gen(function* () {
         const real = yield* RunDoor;
-        const list: typeof real.runs.list = (...args) => {
-          listed.push('list');
-          return real.runs.list(...args);
+        const page: typeof real.runs.page = (...args) => {
+          listed.push('page');
+          return real.runs.page(...args);
         };
-        return yield* tickRun().pipe(Effect.provideService(RunDoor, { ...real, runs: { ...real.runs, list } }));
+        return yield* tickRun().pipe(Effect.provideService(RunDoor, { ...real, runs: { ...real.runs, page } }));
       }),
     );
   } finally {

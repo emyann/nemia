@@ -4,7 +4,18 @@
  * of the runs not finished (`useFactoryLines`), and asks nothing of its own.
  */
 import { useQuery } from '@tanstack/react-query';
-import { AtWorkSign, CutFrame, FactoryMark, MeaningTag, Moving, MovingGroup, SectionHead, TextLink, useEmptied } from '@/components/look';
+import {
+  AtWorkSign,
+  CutFrame,
+  FactoryMark,
+  MeaningTag,
+  Moving,
+  MovingGroup,
+  SectionHead,
+  TextLink,
+  useArrivals,
+  useEmptied,
+} from '@/components/look';
 import { Body, Label, Tag, Title } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
@@ -12,14 +23,28 @@ import { storeQuery } from '@/lib/api/store';
 import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { repoName } from '@/lib/factory';
 import { useFactoryLines } from '@/lib/useFactoryLines';
+import { cn } from '@/lib/utils';
 
 /** The hairline between a frame's rows. */
 const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-3 last:border-b-0';
 
-/** One run waiting on you: its factory's mark, its title as a link to its run at its gate, its factory and what it waits for. */
-function WaitingRow({ row, names }: { row: BellRow; names: readonly string[] }) {
+/** How far above its foot the last row's yellow edge ends: where the frame's corner, cut 28 pixels, begins. */
+const EDGE_END = 'last:[--wait-edge-end:27px]';
+
+/**
+ * One run waiting on you: its factory's mark, its title as a link to its run at its gate, its factory and what it waits for, its yellow
+ * edge at its left, drawn down where it newly `arrives`.
+ */
+function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly string[]; arrives: boolean }) {
   return (
-    <Moving as="li" moved="row" data-home-waiting={row.run} className={ROW}>
+    <Moving
+      as="li"
+      moved="row"
+      data-home-waiting={row.run}
+      data-wait-edge
+      data-arrives={arrives ? '' : undefined}
+      className={cn(ROW, EDGE_END)}
+    >
       <FactoryMark name={row.factory} among={names} />
       <Body size="large" component="span" className="min-w-0 flex-1">
         <TextLink to="/runs/$runId" params={{ runId: row.run }} search={{}} hash={bellHash(row)} title={row.title}>
@@ -29,8 +54,8 @@ function WaitingRow({ row, names }: { row: BellRow; names: readonly string[] }) 
       <Body size="medium" component="span" colorRole="on-surface-variant" className="font-mono">
         {row.factory}
       </Body>
-      {row.waitsFor.map((word) => (
-        <MeaningTag key={word} hue="yours">
+      {row.waitsFor.map((word, at) => (
+        <MeaningTag key={word} hue="yours" data-wait-ring={at === 0 ? '' : undefined}>
           {word}
         </MeaningTag>
       ))}
@@ -43,15 +68,16 @@ function WaitingFrame({ names }: { names: readonly string[] }) {
   const runs = useQuery(openRunsQuery());
   const rows = runs.data ? bellRows(runs.data.waiting) : [];
   const emptied = useEmptied(rows.length);
+  const arrives = useArrivals(runs.data ? rows.map((row) => row.run) : null);
   return (
     <section aria-label="Waiting on you" className="flex flex-col gap-3">
-      <SectionHead count={rows.length} word="Waiting on you" tone="yours" />
+      <SectionHead key={runs.data ? 'read' : 'reading'} count={rows.length} word="Waiting on you" tone="yours" />
       {!emptied.drawn ? (
         <CutFrame hue="yours">
           <ul data-home-waiting-list className="m-0 list-none p-0">
             <MovingGroup onExited={emptied.onExited}>
               {rows.map((row) => (
-                <WaitingRow key={row.run} row={row} names={names} />
+                <WaitingRow key={row.run} row={row} names={names} arrives={arrives(row.run)} />
               ))}
             </MovingGroup>
           </ul>
@@ -84,10 +110,11 @@ function FactoryLine({ factory }: { factory: Pick<Factory, 'error' | 'worksOn' |
 /** Each factory the sidebar lists, in the api's order: its mark, its name, what it holds, its runs in flight, and its two places. */
 function FactoriesFrame() {
   const { lines } = useFactoryLines(undefined);
-  const factories = useQuery(factoriesQuery).data ?? [];
+  const { data: read } = useQuery(factoriesQuery);
+  const factories = read ?? [];
   return (
     <section aria-label="Factories" className="flex flex-col gap-3">
-      <SectionHead count={lines.length} word="Factories" tone="rest" />
+      <SectionHead key={read ? 'read' : 'reading'} count={lines.length} word="Factories" tone="rest" />
       <CutFrame>
         <ul data-home-factories className="m-0 list-none p-0">
           {lines.map(({ factory, signs, names }) => {

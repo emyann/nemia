@@ -14,7 +14,7 @@ import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { kindHead, kindReplay } from '../src/list-watch/kind-watch.verb.ts';
-import { runList } from '../src/run-list/run-list.verb.ts';
+import { runList, runsWaiting } from '../src/run-list/run-list.verb.ts';
 import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import type { StatusDoc } from '../src/run-status/run-status.ts';
 import { plantRun } from '../testing.ts';
@@ -102,6 +102,8 @@ test('a runs list is answered by queries of the runs table, and the page alone i
   assert.deepEqual(namesOf(unfinished), ['bbbb', 'cccc']);
   assert.equal(unfinished.metadata.counts?.finished, 1, 'the counts are those of the runs the namespace and labels keep, by state');
   assert.equal(unfinished.metadata.counts?.inFlight, 1);
+  assert.equal(unfinished.metadata.counts?.waiting, 2);
+  assert.equal(await runtime.runPromise(runsWaiting), 2, 'the runs that wait are counted by the same column, no status decoded');
   const finished = await runtime.runPromise(runList({ fieldSelector: 'status.state=finished' }));
   assert.deepEqual(namesOf(finished), ['aaaa']);
   assert.equal(plain.metadata.resourceVersion, String(await runtime.runPromise(keyspace.head)), "a list stands at the store's head");

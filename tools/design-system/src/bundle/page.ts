@@ -155,7 +155,10 @@ export const noJava: Plugin = {
   },
 };
 
-/** The options every bundle shares: one minified browser script, the board's `@/` alias, its CSS imports left to the stylesheet. */
+/**
+ * The options every bundle shares: one minified browser script, the board's `@/` alias, its CSS imports left to the stylesheet, and the
+ * file of a font it imports written into it.
+ */
 export const esbuildBase = {
   bundle: true,
   minify: true,
@@ -173,7 +176,7 @@ export const esbuildBase = {
   write: false,
   logLevel: 'warning',
   legalComments: 'none',
-  loader: { '.css': 'empty' },
+  loader: { '.css': 'empty', '.woff2': 'dataurl' },
 } satisfies BuildOptions;
 
 /** A regular expression's literal for `text`, every character it reads as syntax escaped. */

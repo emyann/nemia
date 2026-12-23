@@ -5,7 +5,7 @@ import { Button, Title } from '@/components/ui/ds';
 import { atRest } from '../../../.storybook/play';
 import { RollingCount } from '@/components/look';
 
-/** A count a person's press moves, in the words around it. */
+/** A count that changes, by a press here, in the words around it. */
 function Counted({ from }: { from: number }) {
   const [count, setCount] = useState(from);
   return (
@@ -20,7 +20,7 @@ function Counted({ from }: { from: number }) {
   );
 }
 
-/** A count that rolls once where a press changes it: down where it falls, up where it rises; under reduced motion it changes at once. */
+/** A count that rolls once where it changes: down where it falls, up where it rises; under reduced motion it changes at once. */
 const meta: Meta<typeof Counted> = {
   title: 'Look/RollingCount',
   component: Counted,
@@ -30,7 +30,7 @@ export default meta;
 
 type Story = StoryObj<typeof Counted>;
 
-/** At rest, one figure drawn: nothing moves until a press changes it. */
+/** At rest, one figure drawn: nothing moves until it changes. */
 export const Still: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-rolling-count]')).toHaveAttribute('data-rolling-count', 'still');

@@ -16,7 +16,7 @@ import { whenWords } from '@/lib/runWords';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { ENDED, STANDING } from '@/lib/words';
-import { AssigneeLine, RunMeta, StatTile, TextLink } from '../look';
+import { AssigneeLine, RunMeta, StatTile, TextLink, Travelled } from '../look';
 import { KindsBehind } from './KindsBehind';
 import { RunLine } from './RunLine';
 import { RunMenu } from './RunMenu';
@@ -89,12 +89,12 @@ function StartedBy({ run }: { run: RunDetail }) {
   );
 }
 
-/** The head of the run `run`'s page. */
+/** The head of the run `run`'s page, which the card that started it becomes where its start opened the page (`Travelled`). */
 export function RunHeader({ run }: { run: RunDetail }) {
   const standing = standingOf(run);
   const asked = askedOf(run.brief);
   return (
-    <header data-run-header className="space-y-3">
+    <Travelled as="header" run={run.id} data-run-header className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Title size="large" component="h1" data-run-title className="m-0 min-w-0 font-title-large break-words">
@@ -125,6 +125,6 @@ export function RunHeader({ run }: { run: RunDetail }) {
       {run.holding && <RunWait label="Held" wait={run.holding} actor={run.holding.actor} />}
       {run.assignee && <AssigneeLine assignee={run.assignee} />}
       <StartedBy run={run} />
-    </header>
+    </Travelled>
   );
 }

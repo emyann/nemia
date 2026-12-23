@@ -20,7 +20,7 @@ import { Factory as FactoryModel, FactoryName, isDefaultFactory } from '../facto
 import { workedOn, type Factory } from '../factory.ts';
 import { volumesFromRepos, type FileVolume } from '../from-repos/from-repos.ts';
 import { CardDoor } from '../../cards/cards.store.ts';
-import { RunDoor } from '../../runs/runs.store.ts';
+import { RunDoor, runRefs } from '../../runs/runs.store.ts';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { CardName } from '../../inbox/inbox.model.ts';
 import { cardsListed, parseInboxCard } from '../../inbox/index.ts';
@@ -111,10 +111,9 @@ const instructionCarried = Effect.fn('instructionCarried')(function* (factory: F
 /** The cards of the factory `name` in play that follow it, each by its name and text, and those a run was started from, with why. */
 const cardsOf = Effect.fn('cardsOf')(function* (name: string) {
   const entries = yield* (yield* CardDoor).cards.entries();
-  const door = (yield* RunDoor).runs;
-  const runs = yield* door.list(() => {});
+  const runs = yield* runRefs({ inWork: true });
   const texts = new Map(entries.map((e) => [e.file, e.text] as const));
-  const mine = cardsListed(entries, runs, new Map(), new Map(), undefined, undefined, yield* door.claims()).filter(
+  const mine = cardsListed(entries, runs, new Map(), new Map(), undefined, undefined, yield* (yield* RunDoor).runs.claims()).filter(
     (card) => card.error === null && card.factory === name,
   );
   return {

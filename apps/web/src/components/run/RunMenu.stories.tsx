@@ -70,7 +70,7 @@ export const ByKeyboard: StoryObj<typeof meta> = {
     await expect(items[3]).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(within(canvasElement.ownerDocument.body).queryByRole('menu')).toBeNull());
-    await expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
   },
 };
 

@@ -188,7 +188,7 @@ export function Words({
 }) {
   if (words.length === 0) return null;
   return (
-    <Body size={size} component="span" data-now-words title={title} className={cn('min-w-0', WORDS_INK[tone], className)}>
+    <Body size={size} component="span" data-now-words title={title} className={cn('min-w-0 break-words', WORDS_INK[tone], className)}>
       {words.map((part, i) => (
         <span key={i}>
           {i > 0 && ' '}

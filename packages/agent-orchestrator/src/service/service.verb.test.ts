@@ -639,7 +639,7 @@ const listOver = (views: Listed[]) => {
 
 /** `host` with its calls read off `list` as the live host reads them (`attachedCalls`), each read logged as the fake's are. */
 const callsOver = (host: ServiceHost, events: string[], list: (ids?: readonly string[]) => Effect.Effect<{ views: Listed[] }>) => {
-  const read = attachedCalls(list);
+  const read = attachedCalls(() => list(), list);
   return {
     ...host,
     calls: () => Effect.tap(read(), (found) => Effect.sync(() => void events.push(`calls ${found.length}`))),
@@ -660,7 +660,7 @@ test('a take-over leaves the jobs running: a job in a call is not waited for, an
   const from = events.indexOf(`drain ${OLD}`);
   assert.deepEqual(events.slice(from, from + 3), [`drain ${OLD}`, 'calls 0', `signal ${OLD}`]);
   assert.ok(!events.some((e) => e.startsWith('say Pausing')), events.join('\n'));
-  assert.deepEqual(asked, [undefined], 'the whole store is listed once, for the sessions living in the daemon');
+  assert.deepEqual(asked, [undefined], 'the tasks not over are read once, for the sessions living in the daemon');
 });
 
 test(

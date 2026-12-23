@@ -51,10 +51,10 @@ const stage = staged({ runWith, main: typed, engineOf, env: ENV });
 const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
 
 /**
- * The door's key-only listings: they read one row of the keyspace for each run (`claims`: for each card claim), and no record, which bar 7
- * counts apart as `keys`.
+ * The door's key-only listings: they read one row of the keyspace for each run (`claims`: for each card claim; `refs`: a run's columns),
+ * and no record, which bar 7 counts apart as `keys`.
  */
-const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims']);
+const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims', 'refs']);
 
 /**
  * The other calls that name no run: the controller's `opened` and `settle` (open flags, which finished runs have closed), and
@@ -63,7 +63,7 @@ const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims']);
 const BOUNDED: ReadonlySet<string> = new Set(['opened', 'settle', 'fromCards']);
 
 /** The door's methods that read every run the store holds, and so name no run. */
-const LISTINGS: ReadonlySet<string> = new Set(['list', 'stamps', 'ids']);
+const LISTINGS: ReadonlySet<string> = new Set(['page', 'refs', 'stamps', 'ids']);
 
 /** What one call of the Run door was: its method, and the run it named where its first argument is an id. */
 type Call = { method: string; id: string | undefined };
@@ -208,7 +208,7 @@ test(
       }),
     );
     assert.deepEqual(
-      calls.filter((c) => c.method === 'list').map((c) => c.method),
+      calls.filter((c) => c.method === 'page').map((c) => c.method),
       [],
       'no read lists every run whole',
     );
@@ -249,7 +249,7 @@ test('the count sees a listing read and a read of a finished run', async () => {
     stage.board().e,
     Effect.gen(function* () {
       const door = counted(yield* RunDoor, calls) as typeof RunDoor.Service;
-      yield* door.runs.list();
+      yield* door.runs.page({});
       yield* door.runs.find(RunId.read(finished[0] ?? ''));
     }),
   );

@@ -77,6 +77,26 @@ export const InFlight: Story = {
   },
 };
 
+/** What the api says of a step whose pull request's checks run: a sentence that ends on an address longer than the note's column. */
+const CI_WAIT = '`ci` at 749dcf915183 is still queued: https://github.com/emyann/nemia/actions/runs/51340245618/job/158616247222';
+
+/** A run whose wait ends on a long address: the address breaks inside its column and never runs over the graph beside it. */
+export const LongAddress: Story = {
+  args: {
+    runs: AMONG.filter((run) => run.id === TARGET_RUNS.lgll.metadata.name).map((run) => ({
+      ...run,
+      steps: run.steps.map((step) => (step.name === 'land' ? { ...step, now: CI_WAIT } : step)),
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    const words = rowOf(canvasElement, TARGET_RUNS.lgll.metadata.name).querySelector<HTMLElement>('[data-now-words]')!;
+    await expect(words).toHaveTextContent(CI_WAIT);
+    const column = words.closest('[data-run-note]')!.getBoundingClientRect();
+    const drawn = Math.max(...[...words.querySelectorAll('span')].flatMap((part) => [...part.getClientRects()].map((line) => line.right)));
+    await expect(drawn, 'no word runs past the column').toBeLessThanOrEqual(column.right + 1);
+  },
+};
+
 /** The graph of the row of `id`, its box, and its title's. */
 const partsOf = (canvas: HTMLElement, id: string) => {
   const row = rowOf(canvas, id);

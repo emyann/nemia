@@ -17,6 +17,7 @@
  * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
 import { Effect } from 'effect';
+import { RunDoor } from '../runs/runs.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, type Cell } from '../keyspace/keyspace.store.ts';
 import { labelsWhere } from '../keyspace/labels.store.ts';
@@ -254,6 +255,12 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
     ...(unjudged.length ? { unjudged } : {}),
   } satisfies RunList;
 });
+
+/**
+ * How many runs wait on the person across every factory, as the board's list counts them (`metadata.counts.waiting`): one count of the
+ * `runs` table by its state, no run read or judged, so it is asked as often as a run moves.
+ */
+export const runsWaiting = Effect.flatMap(RunDoor, (door) => door.runs.count({ waiting: true }));
 
 /**
  * Whether `run` is in `namespace`: `NotFound` where it is not, in the words of a run no name matches, since a run is in exactly one

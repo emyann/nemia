@@ -480,6 +480,20 @@ const tipOfTitle = (trigger: Element) =>
     return one;
   });
 
+/** How long React Aria opens the next tooltip at once after one closes, in ms: the kit's `closeDelay`, and a tenth of a second over it. */
+const COOLDOWN = 1600;
+
+/**
+ * Waits until React Aria is cold again after the tooltip of `trigger` closes, so the next one waits its delay. A story that ended with a
+ * tooltip open leaves it warm for good, for every story after it on the page, until one closes; and nothing on the page says when its
+ * cooldown has run, so the time since the close is read.
+ */
+const cooled = async (trigger: Element) => {
+  await waitFor(() => expect(trigger).not.toHaveAttribute('aria-describedby'));
+  const closed = performance.now();
+  await waitFor(() => expect(performance.now() - closed).toBeGreaterThan(COOLDOWN), { timeout: 2 * COOLDOWN });
+};
+
 /**
  * Refuses a tooltip whose box does not touch `title`'s words: just over them, and across them.
  * @param tip The tooltip.
@@ -534,8 +548,8 @@ const atCorner = (box: DOMRect) => box.left < 16 && box.top < 16;
  * A run's title in the kit's tooltip only where it is cut, beside its words, and never at the window's corner: a title that reads whole
  * opens none; one cut to its line opens the whole title, its box touching the title's words; one unmounted while its delay runs draws
  * none, and one moved then opens beside its words where it went; one moved down the page while its tooltip is open closes it; and an
- * end on a short title stands at its row's end. The delays are played first, while React Aria's warm-up is cold. A press on a heading
- * first puts React Aria in the pointer's mode, as a person's pointer does: a hover alone does not.
+ * end on a short title stands at its row's end. The delays are played first, once React Aria's warm-up is cold (`cooled`). A press on
+ * a heading first puts React Aria in the pointer's mode, as a person's pointer does: a hover alone does not.
  */
 export const TitleTips: Story = {
   render: (args) => (
@@ -580,6 +594,12 @@ export const TitleTips: Story = {
   ),
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByText('whole'));
+    const warmed = titleIn(canvasElement, 'cut');
+    await userEvent.hover(warmed);
+    await tipOfTitle(warmed);
+    await userEvent.keyboard('{Escape}');
+    await cooled(warmed);
+    await userEvent.unhover(warmed);
     const tips = watching();
     await userEvent.hover(titleIn(canvasElement, 'unmounted'));
     move('unmounted');

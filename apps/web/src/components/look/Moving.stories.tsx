@@ -3,12 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
 import { Body, Button } from '@/components/ui/ds';
+import type { PageWay } from '@/lib/motion';
 import { CutFrame } from './CutFrame';
 import { Moving, MovingGroup, PageFade } from './Moving';
 
 /**
- * What moves on the board, by its motion rule: a card that comes or goes while the others close the gap, a row that fades and folds, and
- * a page that fades in under a frame that stays. A story's pictures are drawn under reduced motion, so each shows the part at rest; the
+ * What moves on the board, by its motion rule: a card that comes or goes while the others close the gap, a row that rises in and folds, and
+ * a page that comes in under a frame that stays. A story's pictures are drawn under reduced motion, so each shows the part at rest; the
  * look's browser tests (`test/e2e/motion.test.ts`) press each moving, and still.
  */
 const meta: Meta = { title: 'Look/Moving' };
@@ -34,7 +35,7 @@ function Controls({ count, onCount }: { count: number; onCount: (next: number) =
 /** The items a story holds, counted by what is drawn and not leaving. */
 const standing = (root: HTMLElement) => root.querySelectorAll('[data-moving]:not([data-leaving])').length;
 
-/** Cards in a grid: one removed, the others close the gap; one added, it fades in. */
+/** Cards in a grid: one removed, the others close the gap; one added, it rises in. */
 export const Cards: StoryObj<{ count: number }> = {
   args: { count: 4 },
   render: ({ count }) => {
@@ -110,22 +111,29 @@ export const Rows: StoryObj<{ count: number }> = {
   },
 };
 
-/** A page's content, which fades in as the page changes, under a head that stays. */
+/** A page's content, which comes in as the page changes, rising or along its tabs, under a head that stays. */
 export const Page: StoryObj<{ page: number }> = {
   args: { page: 1 },
   render: ({ page }) => {
-    const [at, setAt] = useState(page);
+    const [{ at, way }, setAt] = useState<{ at: number; way: PageWay }>({ at: page, way: 'rise' });
+    const go = (to: number, by: PageWay) => () => setAt({ at: to, way: by });
     return (
       <div className="flex flex-col gap-4">
         <div data-page-head className="flex items-center gap-4">
           <Body size="large" component="span">
             The head
           </Body>
-          <Button variant="outlined" size="xsmall" onPress={() => setAt(at + 1)}>
+          <Button variant="outlined" size="xsmall" onPress={go(at + 1, 'rise')}>
             Next page
           </Button>
+          <Button variant="outlined" size="xsmall" onPress={go(at + 1, 'forward')}>
+            Tab after
+          </Button>
+          <Button variant="outlined" size="xsmall" onPress={go(at - 1, 'back')}>
+            Tab before
+          </Button>
         </div>
-        <PageFade key={at} className="flex flex-col gap-2">
+        <PageFade key={at} way={way} className="flex flex-col gap-2">
           <Body size="medium" className="m-0" data-page-name>
             Page {at}
           </Body>

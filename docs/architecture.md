@@ -604,6 +604,17 @@ baseline. A store's run files of before the keyspace (`runs/<id>.json`, `runs/<i
 `Conflict` (`cardStartedTwice`). Forgetting a run (`runs.forget`, `nemia delete runs`) removes the claim that names it. The memory stand-in refuses
 the same off its map. It is the Run door's to hold, not the Card door's: only this door can tell whether a claim's run still has a record.
 
+**The repository layer.** A door asks the tables it owns through one shared layer, `repositoryOf` (`packages/agent-orchestrator/src/door/repository.store.ts`),
+which names no aggregate: the door declares its table and the filters it answers by, and is answered a page (`page`) or a count (`count`).
+There is no read of a table whole. A page asked with no limit holds the list's default (`LIST_PAGE`, 20) and never more than its most, so a caller
+that forgets a limit costs a page and not the store. Work that must go through every object walks the pages (`walked`), one page in memory at a
+time, and keeps only what it makes of each. The Run door is the first on it (`src/runs/run-pages.store.ts`): `runs.page` answers runs whole,
+`runs.refs` their columns alone (the card, the run that started each, its phase), `runs.count` how many, and `walkRuns`, `runsKept` and
+`runRefs` (`runs.store.ts`) walk them; `runs.list`, which answered every run at once, is gone, since each of its callers held the store's
+records in the daemon's memory. A run read for a page is not kept in the door's memo. `test/repository.test.ts` refuses a query of a run's,
+a card's or a proposal's table outside its door's folder, but for the files it counts in `NOT_YET`, which only shrinks, and a list of tasks
+that names none. A door after it takes the same three steps: declare the table, answer `page` and `count`, and add its tables to that test's `OWNERS`.
+
 **The wait point.** A step's gate, a person's hold on a run and a person's release of a run's waiters are read and completed through one seam,
 the wait point (`packages/agent-orchestrator/src/wait-point/`), shaped as Effect's `DurableDeferred`: a named wait, a token that names one wait
 of one run (`WaitToken`), and a result that code outside the run completes. Its read is pure, `waitState` (done or waiting, proved by

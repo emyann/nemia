@@ -27,6 +27,8 @@ const boundBreaks = (config: string) => {
   const breaks: string[] = [];
   if (!/\bmaxWorkers: bound\.workers\b/.test(project))
     breaks.push('the storybook project runs other than maxWorkers: bound.workers: set it from storiesWorkersOf (vitest.config.ts)');
+  if (!/\bisolate: false\b/.test(project))
+    breaks.push('the storybook project gives each story file a frame of its own, which nearly doubles its memory: set isolate: false');
   if (!/const bound = storiesWorkersOf\(/.test(config)) breaks.push('vitest.config.ts reads no bound from storiesWorkersOf');
   if (!/if \(bound\.kind === 'refused'\) throw new Error\(bound\.message\);/.test(config))
     breaks.push('vitest.config.ts does not throw a refused ask as it loads');
@@ -37,16 +39,18 @@ test("the storybook project's bound is storiesWorkersOf's, read as the config lo
   assert.deepEqual(boundBreaks(fs.readFileSync(path.join(WEB, 'vitest.config.ts'), 'utf8')), []);
 });
 
-test('REFUSED: a storybook project bound by a number written in the config, and a refusal not thrown', () => {
+test('REFUSED: a storybook project bound by a number written in the config, one that isolates its files, and a refusal not thrown', () => {
   const config = fs.readFileSync(path.join(WEB, 'vitest.config.ts'), 'utf8');
   assert.equal(boundBreaks(config.replace('maxWorkers: bound.workers', 'maxWorkers: 1')).length, 1);
+  assert.equal(boundBreaks(config.replace('isolate: false', 'isolate: true')).length, 1);
   assert.equal(boundBreaks(config.replace("if (bound.kind === 'refused') throw new Error(bound.message);", '')).length, 1);
 });
 
-test('REFUSED: an ask no whole number is refused with a message to throw; one asked is the bound', () => {
+test('REFUSED: an ask no whole number is refused with a message to throw; one asked is the bound, two at most off CI', () => {
   const refused = storiesWorkersOf({ ci: true, asked: 'many', cores: 4 });
   assert.equal(refused.kind, 'refused');
-  assert.deepEqual(storiesWorkersOf({ ci: false, asked: '3', cores: 4 }), { kind: 'workers', workers: 3 });
+  assert.deepEqual(storiesWorkersOf({ ci: true, asked: '3', cores: 4 }), { kind: 'workers', workers: 3 });
+  assert.deepEqual(storiesWorkersOf({ ci: false, asked: '8', cores: 8 }), { kind: 'workers', workers: 2 });
 });
 
 test("what the contract assumes of an ask's spelling holds of the real one, which reads whole numbers of one or more alone", () => {

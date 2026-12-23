@@ -33,6 +33,29 @@ export function resultSteps(steps: readonly StepSpec[], run?: Run) {
 }
 
 /**
+ * The branches of a run's result, each once, in the order of its steps: each result step's own (`resultSteps`), or, for one that runs no
+ * session and has none on the record (a wait, a condition, a card, a workflow node, a command), those its work came from: the branches of
+ * the nearest steps before it that have one. So a run that ends on a node past its work still names that work, and is read merged once it
+ * is on the base. A session step with no branch yet names none. Pure.
+ * @param run The run.
+ * @param steps Its steps.
+ */
+export function resultBranchesOf(run: Run, steps: readonly StepSpec[]) {
+  const branches = new Set<string>();
+  const seen = new Set<StepSpec>();
+  const left = [...resultSteps(steps)];
+  for (let step = left.shift(); step; step = left.shift()) {
+    if (seen.has(step)) continue;
+    seen.add(step);
+    const { after, kind } = step;
+    const own = run.steps[step.name]?.branch;
+    if (own) branches.add(own);
+    else if (kind !== 'step') left.unshift(...steps.filter((s) => after.includes(s.name)));
+  }
+  return [...branches];
+}
+
+/**
  * The result of a run that routed on to another workflow: for each workflow node that started its run or filed its card
  * (`StepRecord.sent`), what its condition read — the producers of what it consumes, or the steps it waits on where it consumes
  * none. What the routed run is
@@ -60,10 +83,8 @@ function routedResult(steps: readonly StepSpec[], run: Run) {
  */
 export function tipBranches(run: Run, steps: readonly StepSpec[], status: Assessment['status']) {
   if (!run.isolate || status === 'running' || status === 'cancelled') return [];
-  const branches = resultSteps(steps)
-    .map((s) => run.steps[s.name]?.branch)
-    .filter((b): b is string => Boolean(b));
-  return branches.includes(run.branch) ? [] : [...new Set(branches)];
+  const branches = resultBranchesOf(run, steps);
+  return branches.includes(run.branch) ? [] : branches;
 }
 
 /**
@@ -416,7 +437,5 @@ export const askedOf = (run: Run, steps: readonly StepSpec[], status: Assessment
   isolate: isRepositoryRun(run) && Boolean(run.isolate),
   cancelled: Boolean(run.cancelledAt) || status === 'cancelled',
   running: status === 'running',
-  results: resultSteps(steps)
-    .map((s) => run.steps[s.name]?.branch)
-    .filter((b): b is string => Boolean(b)),
+  results: resultBranchesOf(run, steps),
 });

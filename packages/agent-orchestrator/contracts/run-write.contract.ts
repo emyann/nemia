@@ -9,6 +9,11 @@
  *   writes, which the pass made of those inputs and would otherwise send it round again.
  * - `open` is set again by every write that moves the stamp, so a run the run controller closed comes back by any write that names it,
  *   from any process; the controller closes it only while the stamp is the one it read (`runs.close(id, stamp)`).
+ * - `active_ms` is when the run was last active, what its teardown's delay is counted from (`run-teardown.contract.ts`): it moves with
+ *   what the run does or a person asks of it, and never with what tears it down (`pruned`, `teardown`), what is observed of it (`status`)
+ *   or how it is filed (`labels`), or a run would never come due.
+ *
+ * What the teardown sweep found of the run (`teardown`) is an observation too: it moves no stamp and opens nothing.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -20,31 +25,40 @@ const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'refresh', 'released'] 
 
 /**
  * The part of a run one write changes: its record, one of its asks, a word said before a step was filed, the claim a node holds on a run it
- * started (`child`), one of its markers, or the observed status the run controller writes (`status`).
+ * started (`child`), one of its markers, the observed status the run controller writes (`status`), or what the
+ * teardown sweep found of it (`teardown`).
  */
-export type RunPart = 'record' | 'ask' | 'said' | 'child' | 'status' | (typeof PERSON_MARKS)[number] | (typeof RUN_COURSE_MARKS)[number];
+export type RunPart = 'record' | 'ask' | 'said' | 'child' | 'status' | 'teardown' | (typeof PERSON_MARKS)[number] | (typeof RUN_COURSE_MARKS)[number];
 
-/** What a write moves of the run's row besides its revision: its stamp, and whether it opens the run again. */
-export type RunWriteMovesOf = { readonly stamp: boolean; readonly opens: boolean };
+/** What a write moves of the run's row besides its revision: its stamp, whether it opens the run again, and its last activity. */
+export type RunWriteMovesOf = { readonly stamp: boolean; readonly opens: boolean; readonly activity: boolean };
 
-/** Whether `part` is the observed status the run controller writes. */
-const isStatus = (part: RunPart) => part === 'status';
+/** Whether `part` is what the daemon observed of the run: its status, or where its teardown stands. */
+const isObserved = (part: RunPart) => part === 'status' || part === 'teardown';
+
+/** Whether `part` says nothing the run did or was asked: what was observed of it, its worktrees removed, or its labels. */
+const isNoActivity = (part: RunPart) => isObserved(part) || part === 'pruned' || part === 'labels';
 
 const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
   ensures: {
-    statusMovesNoStamp: {
+    whatIsObservedMovesNoStamp: {
       description:
-        "The observed status the run controller writes leaves the run's stamp where it was, so its own write never sends the run round again",
-      condition: ({ input: [part], output }) => !isStatus(part) || !output.stamp,
+        "What the daemon observed of a run, its status or its teardown, leaves the run's stamp where it was, so its own write never sends the run round again",
+      condition: ({ input: [part], output }) => !isObserved(part) || !output.stamp,
     },
     everyInputMovesTheStamp: {
       description:
         "Every write of an input a pass reads of the run — its record, an ask, a word said, a child's claim, any marker — moves its stamp",
-      condition: ({ input: [part], output }) => isStatus(part) || output.stamp,
+      condition: ({ input: [part], output }) => isObserved(part) || output.stamp,
     },
     opensExactlyWithTheStamp: {
       description: 'A write opens the run again exactly when it moves its stamp, so a run closed comes back by any write a pass would read',
       condition: ({ output }) => output.opens === output.stamp,
+    },
+    tearingDownIsNoActivity: {
+      description:
+        "A run's last activity moves with every write but what tears it down, what is observed of it and its labels, so its delay runs out",
+      condition: ({ input: [part], output }) => output.activity === !isNoActivity(part),
     },
   },
 });

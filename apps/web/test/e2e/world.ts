@@ -87,7 +87,7 @@ const STATS_PASS =
 
 /** A pass's read of where the store's branches stand, as the tick's pass reads it and writes it down (`passStanding`). */
 const PASS =
-  "import { engine, passStanding, RunDoor, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; await runWith(engine(process.env), builtin(Effect.provide(Effect.flatMap(Effect.flatMap(RunDoor, (door) => door.runs.list()), (runs) => passStanding(runs)), storeConfigLayer(process.env))));";
+  "import { engine, passStanding, RunDoor, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; await runWith(engine(process.env), builtin(Effect.provide(Effect.flatMap(Effect.flatMap(RunDoor, (door) => door.runs.page({ limit: 500 })), ({ items }) => passStanding(items)), storeConfigLayer(process.env))));";
 
 /**
  * The script a worker's helper runs, in a process of the api's package on the api's environment: each line on its stdin a request, a

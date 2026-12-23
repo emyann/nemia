@@ -30,7 +30,7 @@ const STANDS: Record<Why, { words: string; hue: Hue }> = {
 };
 
 /** A sentence, each address in it a link. */
-function Sentence({ text }: { text: string }) {
+export function Sentence({ text }: { text: string }) {
   return linkedWords(text).map((piece, i) =>
     piece.kind === 'link' ? (
       <a key={i} href={piece.text} target="_blank" rel="noreferrer" className="underline underline-offset-2 break-all">

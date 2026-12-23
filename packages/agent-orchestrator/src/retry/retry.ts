@@ -6,6 +6,7 @@
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import {
   DENIED_SHOWN,
+  firstSentence,
   oneLine,
   prunedWords,
   refusedCheck,
@@ -36,6 +37,7 @@ import {
   spentWord,
   standing,
   type Raise,
+  type RoundAsk,
   type SpendOf,
 } from '../status/status.ts';
 import { approvalOf, holdOf } from '../wait-point/wait-point.ts';
@@ -53,6 +55,8 @@ import type { CheckUnblock, RaiseBy } from 'objects';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
 import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-recheck.ts';
 import { waitFiled } from '../wait-node/index.ts';
+import { rejudgedConditions } from '../condition/condition.ts';
+import { mergeMoves } from '../merge/merge.ts';
 
 /**
  * What the kernel's OOM killer did to each step's current check, and whose memory ran out (`outOfMemory`, read by `checkKills` in
@@ -409,6 +413,10 @@ export const pauseAsksVoid = (
     return step !== undefined && pauseAskVoid(step, run, a, phaseOf, spendOf);
   });
 
+/** What a person's try of a step still at work stops first: its session, or a task that runs on past one. Nothing where it has ended. */
+const stopped = (unsettled: boolean, via: ReturnType<typeof retryable>['via']) =>
+  unsettled ? { stopFirst: true as const, ...(via === 'session' ? {} : { runsOn: true as const }) } : {};
+
 /**
  * The tries due now. Pure, and blind to cancellation on purpose: `assess` answers for a cancelled run, and
  * `advance` looks for a try a pass filed and never wrote down whatever became of the run after.
@@ -441,6 +449,10 @@ export const pauseAsksVoid = (
  * ask a round (`signoffDue`): its session continued, told each file, why, and to write it or take the name off. One that names a file
  * the run does not have again stays `unsigned`, on a person; so is one whose envelope or questions the run refused (`closeoutRefusals`).
  *
+ * A step whose check's condition was written again after its verdict (`rejudgedConditions`) has its checks judged again, once, with no
+ * `retries:` spent: the new try's checks wait on the condition afresh, so the next pass finds nothing rewritten. An ask of a person for
+ * that try, or a merge that moves the step behind, goes first.
+ *
  * An ask names one try, by number, so it is honoured once: an ask for a try the record already holds is
  * spent (`spentAsks`) and files nothing, whichever pass reads it.
  *
@@ -466,6 +478,8 @@ export const pauseAsksVoid = (
  * @param checkKillOf What the kernel's OOM killer did to each step's current check (`checkKills`): a machine's kill is rechecked.
  * @param tipOf Where each branch of the run is now (`AssessRead.tipOf`): a person's recheck of a blocked step is due only where its branch
  *   is still at the commit its failed check was filed on (`blockedRecheck`). `retries:` never rechecks a blocked step on its own.
+ * @param roundAsks The rounds and merges asked of the run, waiting: a step a merge moves behind is not checked again for its condition,
+ *   since its next try is the merge's. Left out, none.
  */
 export function retriesDue(
   steps: readonly StepSpec[],
@@ -479,6 +493,7 @@ export function retriesDue(
   spendOf: SpendOf = () => undefined,
   checkKillOf: CheckKillOf = () => undefined,
   tipOf: TipOf = () => undefined,
+  roundAsks: readonly RoundAsk[] = [],
 ) {
   const due: Retry[] = [];
   const open = asks.filter((a) => pauseAskDue(run, a, phaseOf));
@@ -500,7 +515,8 @@ export function retriesDue(
     const phase = record.taskId ? phaseOf(record.taskId) : 'unknown';
     const unsettled = phase === 'pending' || phase === 'running';
     const ways = unsettled ? STOPPED_FIRST : modes;
-    if (!ways.length) continue;
+    const again = mergeMoves(steps, run, step, roundAsks) ? [] : rejudgedConditions(run, step, phaseOf);
+    if (!ways.length && !again.length) continue;
     const next = tryOf(run, step.name) + 1;
     const ask = open.find(
       (a) =>
@@ -511,14 +527,9 @@ export function retriesDue(
         heard(a, sendsBack),
     );
     if (ask) {
-      due.push({
-        step: step.name,
-        try: next,
-        ...askedHow(ask),
-        ...raisedBy(ask, raise),
-        by: askedBy(ask),
-        ...(unsettled ? { stopFirst: true as const, ...(via === 'session' ? {} : { runsOn: true as const }) } : {}),
-      });
+      due.push({ step: step.name, try: next, ...askedHow(ask), ...raisedBy(ask, raise), by: askedBy(ask), ...stopped(unsettled, via) });
+    } else if (again.length) {
+      due.push({ step: step.name, try: next, mode: 'recheck', by: 'condition', again });
     } else {
       const own = ownRetry({ step, record, status, modes, steps }, { phaseOf, verdictOf, checkKillOf, askedCloseout, closeoutOf });
       if (own) due.push({ step: step.name, try: next, ...own });
@@ -616,8 +627,8 @@ export function tryNote(step: StepSpec, record: StepRecord | undefined, steps: r
 }
 
 /**
- * How a try was asked for, as `tryNote` says it: by `retries:`, the run's sign-off ask, the pause, or a person's word — its mode, or a
- * merge of the base.
+ * How a try was asked for, as `tryNote` says it: by `retries:`, the run's sign-off ask, the pause, a condition written again, or a
+ * person's word — its mode, or a merge of the base, with what it was sent back for where the asker said it.
  */
 function howOf(step: StepSpec, last: EarlierTry) {
   if (last.cause === 'retries') return `by retries: ${step.retries ?? 0}`;
@@ -625,7 +636,9 @@ function howOf(step: StepSpec, last: EarlierTry) {
   if (last.cause === 'signoff') return 'asked to sign off by the run';
   if (last.paused) return `${last.cause === 'recheck' ? 'rechecked' : 'continued'} after nemia pause --now`;
   if (last.cause === 'recheck') return 'rechecked on your word';
+  if (last.cause === 'condition') return 'checked again, its condition was written again';
   if (last.cause === 'fresh') return `fresh${last.model ? ` on ${last.model}` : ''}, on your word`;
+  if (last.sentBack?.message !== undefined) return `sent back: ${firstSentence(last.sentBack.message)}`;
   if (last.cause === 'merge') return 'merged the base (nemia refresh --base), the round unchanged';
   return 'continued on your word';
 }

@@ -261,8 +261,8 @@ export const refreshLines = (
         ];
 
 /**
- * `nemia refresh <runId> [<step>] [--base [--off]]`: the run pinned to the new revisions, or its loop sent to merge its base, or that
- * merge taken back.
+ * `nemia refresh <runId> [<step>] [--base [--message <text>] [--off]]`: the run pinned to the new revisions, or its loop sent to
+ * merge its base, with what to fix there, or that merge taken back.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function refresh(args: Args) {
@@ -271,7 +271,13 @@ export async function refresh(args: Args) {
   const step = textArg(args, 'step');
   const namespace = await namespaceOfRun(REFRESH_WORDS.name, name);
   const off = switchArg(args, 'off');
-  const payload = { ...(base ? { base } : {}), ...(off ? { off } : {}), ...(step !== undefined ? { step } : {}) };
+  const message = textArg(args, 'message');
+  const payload = {
+    ...(base ? { base } : {}),
+    ...(off ? { off } : {}),
+    ...(message !== undefined ? { message } : {}),
+    ...(step !== undefined ? { step } : {}),
+  };
   said(refreshLines(await asked(REFRESH_WORDS.name, (c) => c.runs.refresh({ params: { namespace, name }, payload })), name, base));
   return 0;
 }

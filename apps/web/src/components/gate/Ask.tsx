@@ -4,7 +4,7 @@
  */
 import { createContext, useContext } from 'react';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { askRound, askTry, type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
+import { askRound, askSendBack, askTry, type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
 import { Body } from '@/components/ui/ds';
@@ -87,6 +87,25 @@ export const roundAsk = (queryClient: QueryClient, runId: string, namespaceNow: 
     void runsMoved(queryClient, runId);
   },
 });
+
+/**
+ * The work of a run sent back to a loop through the api (`askSendBack`), and the run read again once the api has it.
+ *
+ * @param runId the run whose work is sent back
+ * @param loop the step that closes the loop it goes back to
+ */
+export function useSendBack(runId: string, loop: string) {
+  const queryClient = useQueryClient();
+  const namespaceNow = useRunNamespace(runId);
+  const answered = useContext(Answered);
+  return useMutation({
+    mutationFn: (message: string) => namespaceNow().then((ns) => askSendBack(ns, runId, loop, message)),
+    onSuccess: () => {
+      answered?.();
+      void runsMoved(queryClient, runId);
+    },
+  });
+}
 
 /**
  * The api's refusal of an ask, beside what made it, verbatim: the package's sentence, or the api's own about the request. `not` says what

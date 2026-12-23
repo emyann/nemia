@@ -33,6 +33,7 @@ import { viewServed, withHeld } from '../view/index.ts';
 import type { StepCost } from '../costs/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
+import { checkAlone } from '../record/record.ts';
 import type { SpendOf } from '../status/status.ts';
 import { filedOwed } from '../pinned/pinned.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -153,6 +154,8 @@ export type StepTry = {
   try: number;
   round: number;
   cause: EarlierTry['cause'] | null;
+  /** On a try the loop's work was sent back over: who sent it back and what for, each where the ask said it. */
+  sentBack?: { by?: Actor; message?: string };
   current: boolean;
   taskId: string | null;
   note: string | null;
@@ -405,7 +408,18 @@ function replyOf(item: unknown) {
  * @param at The earlier try.
  */
 export const turnOfTry = (before: readonly EarlierTry[], at: EarlierTry) =>
-  before.filter((t) => t.taskId === at.taskId && t.cause !== 'recheck').length;
+  before.filter((t) => t.taskId === at.taskId && !checkAlone(t.cause)).length;
+
+/**
+ * What a try the loop's work was sent back over says of it, as the api serves it: who sent it back and what for, each where the record
+ * holds it; nothing for any other try, or one recorded before a send-back was kept.
+ * @param t The earlier try.
+ */
+const sentBackIn = ({ sentBack }: EarlierTry) => {
+  if (sentBack === undefined) return {};
+  const { actor: by, message } = sentBack;
+  return { sentBack: { ...(by ? { by } : {}), ...(message === undefined ? {} : { message }) } } satisfies Pick<StepTry, 'sentBack'>;
+};
 
 /**
  * A step's tries, earliest first: each one its record keeps behind the current (`StepRecord.tries`), then the current, whose codes, word,
@@ -473,6 +487,7 @@ export function triesOf(
           try: i + 1,
           round: roundIn({ taskId: null, tries: earlier.slice(0, i) }),
           cause: t.cause,
+          ...sentBackIn(t),
           current: false,
           taskId: t.taskId,
           note: noteOf(i + 1),

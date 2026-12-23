@@ -4,6 +4,7 @@
  * and its bridge, and the memory its session asked and peaked at, off the engine's record of its task.
  */
 import { handedParts, type HandedPart, type Run, type StepRecord, type ToldLayers, toldLayers } from '../run.ts';
+import { checkAlone } from '../record/record.ts';
 import { remoteNameOf, type StepSpec } from '../workflow.ts';
 import { briefNow } from '../tick/told.verb.ts';
 import type { Views } from '../summary/reads.verb.ts';
@@ -190,7 +191,7 @@ export function memoryFiledOf(state: {
  */
 function askedModelOf(record: StepRecord | undefined) {
   const tries = record?.tries ?? [];
-  return [...tries].reverse().find((t) => t.cause !== 'recheck')?.model ?? null;
+  return [...tries].reverse().find((t) => !checkAlone(t.cause))?.model ?? null;
 }
 
 /**

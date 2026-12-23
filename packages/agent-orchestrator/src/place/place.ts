@@ -330,6 +330,7 @@ export const PLACE_SAYS = [
   'merge',
   'showMerge',
   'lastMerge',
+  'showSince',
 ] as const;
 
 /** A key of a place's `say`. */
@@ -340,7 +341,8 @@ const SAY_LISTS = ['look', 'results'] as const;
 
 /**
  * The holes the code fills in each `say` template: `look` the commit a step's work started from, `results` each result branch and the
- * base it lands on, `merge` the commit a round merges in, `showMerge` and `lastMerge` none.
+ * base it lands on, `merge` the commit a round merges in, `showMerge` and `lastMerge` none, `showSince` the
+ * commit a step had read, whose later commits it is shown.
  */
 const SAY_HOLES: Readonly<Record<SayKey, readonly string[]>> = {
   look: ['baseRef'],
@@ -357,6 +359,7 @@ const SAY_HOLES: Readonly<Record<SayKey, readonly string[]>> = {
   merge: ['sha'],
   showMerge: [],
   lastMerge: [],
+  showSince: ['from'],
 };
 
 /** What a place's `say` holds: each list key a list of templates, each other key one template. */

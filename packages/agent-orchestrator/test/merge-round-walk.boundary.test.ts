@@ -18,8 +18,10 @@ import { TEAM } from './team.ts';
 import { promised } from './promised.ts';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
-import { advanceRun, list, mergeRun, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
+import { advanceRun, CONDITION, decideRun, list, mergeRun, OWNER, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { roundOf } from '../src/run.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
+import { RunId } from '../src/record/record.model.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-merge-');
@@ -244,4 +246,58 @@ test('a merge asked once the steps past the loop were filed moves them behind: l
   );
   assert.equal(roundOf(runRecord(ROOT, id), 'review'), before, 'no round is spent');
   assert.ok(sha);
+});
+
+test('a step past the loop that failed has the work sent back with words on a base that merges cleanly: the target is continued with them, the review is shown the commits since the head it read, and land runs again, no round spent', async () => {
+  const { id, e, tasks, settle, branch, repo } = await stoppedOnBase(loopingFolder(3, true));
+  const advance = () => runWith(e, advanceRun(runRecord(ROOT, id)));
+  const reviewed = git(repo, 'rev-parse', branch);
+  const before = roundOf(runRecord(ROOT, id), 'review');
+  const said = { status: 'False' as const, message: 'ci failed at abc of #1: api. See the log.', try: 1, caller: OWNER };
+  await runWith(e, CONDITION.handler({ runId: id, step: 'land', condition: 'turn', ...said }));
+  await advance();
+  settle(runRecord(ROOT, id).steps.land.check!.taskId, 'failed', undefined, 1);
+  await advance();
+  const { commands } = await runWith(e, decideRun(id));
+  assert.ok(
+    commands.some((c) => c.label === 'send back' && c.command.startsWith(`nemia refresh ${id} review --base --message `)),
+    JSON.stringify(commands),
+  );
+
+  const actor = { kind: 'agent' as const, agent: 'ci-watch' };
+  await runWith(e, mergeRun(id, 'review', { message: said.message, actor }));
+  assert.deepEqual((await advance()).looped, ['review']);
+  const moved = runRecord(ROOT, id).steps;
+  assert.deepEqual(
+    moved.land.tries?.map((t) => [t.cause, t.sentBack]),
+    [['merge', { actor, message: said.message, head: reviewed }]],
+  );
+  assert.equal(moved.implement.taskId, `${id}-implement-try2`);
+  const brief = tasks.get(`${id}-implement-try2`)!.spec.brief;
+  assert.match(brief, /^## Sent back\n/);
+  assert.ok(brief.includes(said.message), brief);
+  const listed = await runWith(e, list(e, runRecord(ROOT, id)));
+  assert.match(listed.steps.find((s) => s.name === 'implement')!.note ?? '', /sent back: ci failed at abc of #1: api$/);
+
+  settle(`${id}-implement-try2`, 'succeeded', SIGNED);
+  await advance();
+  const review = tasks.get(`${id}-review-try2`)!.spec.brief;
+  assert.ok(review.includes(`git log -p --first-parent --remerge-diff ${reviewed}..HEAD`), review);
+  settle(`${id}-review-try2`, 'succeeded', { ...SIGNED, again: false });
+  await advance();
+  const land = runRecord(ROOT, id).steps.land;
+  assert.deepEqual([land.tries?.length, Boolean(land.check)], [1, true]);
+  assert.equal(roundOf(runRecord(ROOT, id), 'review'), before);
+});
+
+test('an ask written before a send-back carried words, a head or who asked still sends the work back', async () => {
+  const { repo, id, e } = await stoppedOnBase();
+  const merge = { target: 'implement', try: 2, onto: 'main', sha: mainMoves(repo) };
+  const ask = { step: 'review', round: 1, at: '2026-01-01T00:00:00Z', merge };
+  await runWith(
+    e,
+    Effect.flatMap(RunDoor, (door) => door.asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask })),
+  );
+  assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, id)))).looped, ['review']);
+  assert.deepEqual(runRecord(ROOT, id).steps.implement.tries, [{ taskId: `${id}-implement`, cause: 'merge' }]);
 });

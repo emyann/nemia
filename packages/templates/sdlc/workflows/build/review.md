@@ -20,6 +20,10 @@ asking again, and any gate on you is approved, the run files `land`, which the l
 `again: true` is the only way back — it files implement again, on the same branch, with your findings — and you name no
 step: what comes after you is the workflow's, never yours.
 
+**After work sent back, read only what changed since you read it.** Where your brief says `## A merge of <base>` and names the head you
+had read, read the commits its command shows and no more of the change: what the work was sent back for is answered, and nothing else
+moved. Where implement says the failure was a flake and committed empty, judge that by the failed job's log, not by its word.
+
 **Say whether the branch holds the base** as it is when you review. The base is the branch the repository's own checkout is on, and
 from your workspace git names its tip `main-worktree/HEAD`, whatever that branch is called:
 `git merge-base --is-ancestor main-worktree/HEAD HEAD` answers by its exit code alone, and

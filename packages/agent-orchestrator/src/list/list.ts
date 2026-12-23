@@ -9,11 +9,11 @@ import { slotWord, type RunSlot } from '../cap/cap.ts';
 import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
-import { conditionWaitWords, overdueConditions } from '../condition/condition.ts';
+import { conditionWaitWords, overdueConditions, standingOfCondition, writtenFor } from '../condition/condition.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
-import { DENIED_CAP, DENIED_SHOWN, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
+import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { checkVerdictOf, checksPhase, verdictWord, type CheckVerdict } from '../check/index.ts';
@@ -340,11 +340,31 @@ const admissionNoted = ({ read, admissionWaitOf }: ListingInput, listed: Listing
   };
 };
 
+/** What a check whose condition is written False comes to: refused, as its task exits once it runs. */
+const CONDITION_REFUSED: CheckVerdict = { result: 'failed', exit: 1 };
+
+/**
+ * A `checking` row whose check waits on a condition written False for this try: the check's task only prints that verdict, so the row says
+ * it now, failed as the check will be, and its note names the condition and the first sentence of what was written.
+ */
+const conditionRefused = (run: Run, s: Listing['steps'][number], names: readonly string[]) => {
+  const refused = names.filter((name) => standingOfCondition(run, s.name, name) === 'refused');
+  if (!refused.length) return undefined;
+  const { reason: _reason, phase: _phase, on: _on, via: _via, ...rest } = s;
+  const said = refused.map((name) => {
+    const words = firstSentence(writtenFor(run, s.name, name)?.message ?? '');
+    return `condition ${name} is False${words === '' ? '' : `: ${words}`}`;
+  });
+  const row = { message: `failed ✗ check (${verdictWord(1)})`, ...coded({ reason: 'CheckFailed' }), verdict: CONDITION_REFUSED };
+  return { ...rest, ...row, note: [s.note, ...said].filter(Boolean).join(' · ') };
+};
+
 /**
  * Each step's note with what a `checking` row waits on (`conditionWaitWords`), after the note's own words: for a step whose check waits
  * on a condition that is not decided, which of its factory's programs writes it and whether that task runs (`writerOf`), and what to
  * type. A condition Unknown past the patience
- * (`overdueConditions`, with `now`) makes the row `awaiting condition`, a wait on a person.
+ * (`overdueConditions`, with `now`) makes the row `awaiting condition`, a wait on a person; one written False for
+ * this try makes it failed at once (`conditionRefused`).
  */
 const conditionNoted = ({ steps, read, writerOf, now }: ListingInput, listed: Listing) => ({
   ...listed,
@@ -352,6 +372,8 @@ const conditionNoted = ({ steps, read, writerOf, now }: ListingInput, listed: Li
     const spec = steps.find((one) => one.name === s.name);
     if (spec === undefined || s.message !== 'checking') return s;
     const names = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
+    const refused = conditionRefused(read.run, s, names);
+    if (refused) return refused;
     const words = conditionWaitWords(read.run, read.run.id, s.name, names, writerOf);
     const overdue = now !== undefined && overdueConditions(read.run, s.name, names, now).length > 0;
     const { reason: _reason, phase: _phase, on: _on, via: _via, ...rest } = s;

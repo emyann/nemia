@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
-import type { NemiaStatus } from '@/lib/api/nemia';
-import { unreadChat } from '@/lib/chatFollowing';
 import { UP } from '@/lib/presence';
 import type { NemiaChat } from '@/lib/useNemiaChat';
+import { CHAT, RESTING } from '../../../../.storybook/fixtures/chat';
 import { ChatPanel } from './ChatPanel';
 
 /** Her chat's panel in her side sheet: her header, a band where she is not there to talk to, her greeting or her talk, and the composer. */
@@ -15,40 +14,6 @@ export default meta;
 
 /** Where the panel stands in its story: her side sheet's size, on its ground. */
 const SHEET = { width: 400, height: 640, padding: 16, background: 'var(--md-sys-color-background)' };
-
-/** Her chat read, nothing said yet, every press doing nothing. */
-const CHAT: NemiaChat = {
-  state: unreadChat(false),
-  kept: null,
-  resending: false,
-  answers: new Map(),
-  stopping: null,
-  draft: null,
-  ask: () => undefined,
-  send: () => undefined,
-  answer: () => undefined,
-  stop: () => undefined,
-  sendKept: () => undefined,
-  editKept: () => undefined,
-  discardKept: () => undefined,
-  markRead: () => undefined,
-};
-
-/** Where she is: no binding names her, no task of hers open, a message to wake her. */
-const RESTING: NemiaStatus = {
-  task: null,
-  phase: null,
-  sessionId: null,
-  reach: [],
-  bridge: null,
-  state: 'resting',
-  outdated: false,
-  spend: null,
-  allows: [],
-  bindings: [],
-  untrusted: null,
-  unkept: null,
-};
 
 /** The panel drawn in her sheet. */
 const render: StoryObj<typeof ChatPanel>['render'] = (args) => (

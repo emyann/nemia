@@ -11,7 +11,8 @@
  * Every data mark is written under the prefix `marks` names (`mark`), so each conversation keeps the names its own pages read.
  */
 import type { ReactNode } from 'react';
-import { CutBubble, CutButton, Marker } from '@/components/look';
+import { CutBubble, CutButton, Marker, Pending } from '@/components/look';
+import { Body } from '@/components/ui/ds';
 import { mark, type ConversationItem } from '@/lib/conversation';
 import { routeOfHref } from '@/lib/routeHref';
 import { timeOfDay } from '@/lib/timeOfDay';
@@ -73,11 +74,23 @@ export function Writing({ text, marks }: { text: string; marks: string }) {
   );
 }
 
-/** The person's own words, at the right, in a ringed bubble: only what they wrote is drawn as theirs. */
+/**
+ * The person's own words, at the right, in a ringed bubble: only what they wrote is drawn as theirs. While they are being sent, the
+ * wait's glyph and its word stand beside who said them.
+ */
 function Yours({ said, marks }: { said: Spoken; marks: string }) {
   return (
     <div {...mark(marks, 'message', 'person')} className="flex max-w-[94%] flex-col items-end gap-1.5 self-end">
-      <Who who={said.who} at={said.at} />
+      <Who who={said.who} at={said.at}>
+        {said.sending && (
+          <span {...mark(marks, 'sending')} className="inline-flex items-center gap-1.5 text-on-surface-variant">
+            <Pending size={14} />
+            <Body size="small" component="span">
+              Sending…
+            </Body>
+          </span>
+        )}
+      </Who>
       <div
         {...mark(marks, 'bubble', 'person')}
         className="px-3.5 py-2.5 text-body-medium text-on-surface ring-1 ring-outline-variant ring-inset"

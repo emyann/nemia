@@ -22,6 +22,7 @@ import {
   type ChatSent,
 } from './api/chat.ts';
 import { changedChat, followChat, mergeChatEvents, unreadChat, type ChatFollowed } from './chatFollowing.ts';
+import { personIds, stillSending, type Sending } from './chatSending.ts';
 import { forgetKept, keepUnsent, keptAfter, readKept, retryKept, sendingOnce, editKept as writeKept, type ChatKept } from './chatOutbox.ts';
 import { animationFrames } from './follow.ts';
 import { browserSharing, sharedStream, type Sharing } from './sharedStream.ts';
@@ -29,11 +30,14 @@ import { browserSharing, sharedStream, type Sharing } from './sharedStream.ts';
 /** How long the board waits before it reads her chat again, or tries a kept message again, after one that did not work. */
 const CHAT_RETRY_MS = 3_000;
 
-/** The person's words, drawn as their own at once, under the id her chat gives the outbox entry, which the stream replaces by. */
+/** The id her chat gives the message an outbox entry is. */
+const personId = (entry: ChatSent) => `p:${entry.id}`;
+
+/** The person's words once the api took them, under the id her chat gives the outbox entry, which the stream replaces by. */
 const personEvent = (entry: ChatSent) =>
   ({
     kind: 'message',
-    id: `p:${entry.id}`,
+    id: personId(entry),
     at: entry.at,
     from: 'person',
     text: entry.text,
@@ -56,6 +60,8 @@ const errorOf = (failure: unknown) => (failure instanceof Error ? failure : new 
  */
 export type NemiaChat = {
   state: ChatFollowed;
+  /** Words sent that the api has not answered yet, oldest first: her talk shows them from the press. */
+  sending: readonly Sending[];
   kept: ChatKept | null;
   /** Whether the kept message is out because the person sent it again; the try that runs by itself does not say so. */
   resending: boolean;
@@ -183,6 +189,46 @@ function useResending(
 }
 
 /**
+ * The person's sends while each is out: `send` holds the words at once, and they leave in the same update as what follows them, the
+ * event her chat holds once the api took them or the kept message where it did not. A taken message's id is then known to the sends
+ * still out, so it settles none of them that say the same words.
+ * @param events Her chat's events, oldest first.
+ * @param took Puts what the api took among her chat's events.
+ * @param failed Keeps the words where the api refused them or did not answer.
+ */
+function useSending(
+  events: readonly ChatEvent[],
+  took: (entry: ChatSent) => void,
+  failed: (text: string, at: string, failure: unknown) => void,
+) {
+  const [sending, setSending] = useState<readonly Sending[]>([]);
+  const count = useRef(0);
+  const send = useCallback(
+    (text: string) => {
+      const words = text.trim();
+      if (!words) return;
+      count.current += 1;
+      const one: Sending = { id: `sending:${count.current}`, text: words, at: new Date().toISOString(), known: personIds(events) };
+      setSending((now) => [...now, one]);
+      sendChat(words).then(
+        (entry) => {
+          setSending((now) =>
+            now.filter((each) => each.id !== one.id).map((each) => ({ ...each, known: new Set([...each.known, personId(entry)]) })),
+          );
+          took(entry);
+        },
+        (failure: unknown) => {
+          setSending((now) => now.filter((each) => each.id !== one.id));
+          failed(words, one.at, failure);
+        },
+      );
+    },
+    [events, took, failed],
+  );
+  return { sending: stillSending(sending, events), send };
+}
+
+/**
  * Nemia's chat, read once and then followed for as long as the page is open: held by `NemiaChatProvider` over the frame, not by a
  * route, so navigating keeps the one stream, and her docked face and the chat page read the same state from it.
  *
@@ -191,8 +237,9 @@ function useResending(
  * it was sent. A read that did not work is said and made again after `CHAT_RETRY_MS`, so a daemon that comes back is followed without a
  * reload.
  *
- * What the person writes goes to her outbox (`sendChat`), and is drawn as their own bubble at once under the id her chat gives it, which
- * the stream replaces by (`mergeChatEvents`). One the api did not take is kept in this browser (`lib/chatOutbox.ts`) and survives a
+ * What the person writes goes to her outbox (`sendChat`), and is held in `sending` from the press until the api answers (`useSending`), so
+ * her talk never loses it. Taken, it is one of her chat's events under the id her chat gives it, which the stream replaces by
+ * (`mergeChatEvents`). One the api did not take is kept in this browser (`lib/chatOutbox.ts`) and survives a
  * reload. One the api refused (a 4xx) keeps the api's words of why and is never sent again on its own: the person sends it again, changes
  * it or throws it away. One the board lost (nothing answered, or a 5xx) is tried again every `CHAT_RETRY_MS` through `sendingOnce`, so
  * the api coming back takes it once and no more.
@@ -243,14 +290,14 @@ function useHeldChat() {
     );
   }, [kept, tryKept, failed]);
 
+  const { sending, send: sendWords } = useSending(state.events, took, failed);
+
   const send = useCallback(
     (text: string) => {
-      const words = text.trim();
-      if (!words) return;
-      setDraft(null);
-      sendChat(words).then(took, (failure: unknown) => failed(words, new Date().toISOString(), failure));
+      if (text.trim()) setDraft(null);
+      sendWords(text);
     },
-    [took, failed],
+    [sendWords],
   );
 
   const ask = useCallback((words: string) => {
@@ -285,6 +332,7 @@ function useHeldChat() {
 
   return {
     state,
+    sending,
     kept,
     resending,
     answers,

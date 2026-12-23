@@ -8,7 +8,8 @@
  *
  * A chat the board cannot read at all says so, and draws no greeting: a level, a count of factories and runs at work read from nothing
  * would be facts the board does not have. A chat the api cannot stream and is reading again on a beat says so quietly, apart from that
- * failure, and draws no greeting either, for the same reason (`ChatRetryingBand`).
+ * failure, and draws no greeting either, for the same reason (`ChatRetryingBand`). Before the first read is in it draws the talk's shape
+ * (`TalkReading`), and neither her header nor the composer says where she is; words sent meanwhile stand in her talk at once.
  *
  * Her talk, her empty shell and her composer are the family's (`components/conversation/`), under the `chat` prefix every page of hers
  * reads; the panel is where her presence becomes the composer's words (`composerWords`), its label and its button (`composerButton`),
@@ -34,6 +35,7 @@ import type { NemiaChat } from '@/lib/useNemiaChat';
 import { cn } from '@/lib/utils';
 import { Composer } from '@/components/conversation/Composer';
 import { TalkEmpty } from '@/components/conversation/Talk';
+import { TalkReading } from '@/components/conversation/TalkReading';
 import { ChatCannotStartBand, ChatLostBand, ChatRetryingBand, ChatUnreadableBand } from './ChatBand';
 import { ChatEmpty } from './ChatEmpty';
 import { ChatHeader, type ChatMode } from './ChatHeader';
@@ -117,21 +119,23 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
       data-chat-panel={mode}
       className={cn('flex h-full min-w-0 min-h-0 flex-col gap-3.5', mode === 'page' && 'px-4.5 pt-4 pb-4.5')}
     >
-      <ChatHeader nemia={nemia} presence={presence} mode={mode} onClose={onClose} />
+      <ChatHeader nemia={nemia} presence={presence} reading={state.loading} mode={mode} onClose={onClose} />
       <hr className="shrink-0 border-outline-variant" />
       {presence.down && presence.cannotStart !== null && !unreadable && <ChatCannotStartBand words={presence.cannotStart} />}
       {retrying !== null && <ChatRetryingBand why={retrying} />}
       {unreadable && <ChatUnreadableBand why={state.error ?? ''} />}
-      {state.events.length > 0 ? (
+      {state.events.length > 0 || chat.sending.length > 0 ? (
         <ChatTalk
           events={state.events}
-          unread={state.presence.unread}
+          sending={chat.sending}
+          presence={state.presence}
           onRead={chat.markRead}
           answers={chat.answers}
           onAnswer={chat.answer}
         />
+      ) : state.loading ? (
+        <TalkReading marks="chat" label="Reading chat…" />
       ) : (
-        !state.loading &&
         !unreadable &&
         retrying === null && (
           <TalkEmpty marks="chat">
@@ -156,7 +160,7 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
           {...startOf(chat.draft, back)}
           marks="chat"
           label="Message to Nemia"
-          placeholder={composerWords(presence, inWords !== undefined, kept?.refused !== undefined)}
+          placeholder={composerWords(presence, inWords !== undefined, kept?.refused !== undefined, state.loading)}
           off={presence.notSent}
           sendLabel="Send"
           onSend={sendOf(chat, inWords)}

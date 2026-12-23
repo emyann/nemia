@@ -16,17 +16,19 @@ const RouterIconButton = routeLink(IconButton);
 export type ChatMode = 'sheet' | 'page';
 
 /**
- * Her name over the line `chatHeaderLine` says, her face at 34 beside it, and in her sheet the open-as-a-page and close controls, the
- * first closing the sheet as it leads to `/chat`.
+ * Her name over the line `chatHeaderLine` says, told whether her chat is still `reading` for the first time, her face at 34 beside it,
+ * and in her sheet the open-as-a-page and close controls, the first closing the sheet as it leads to `/chat`.
  */
 export function ChatHeader({
   nemia,
   presence,
+  reading,
   mode,
   onClose,
 }: {
   nemia: NemiaStatus | undefined;
   presence: Presence;
+  reading: boolean;
   mode: ChatMode;
   onClose: () => void;
 }) {
@@ -40,7 +42,7 @@ export function ChatHeader({
           className="text-body-small text-on-surface-variant"
           title={presence.cannotStart ?? (nemia?.spend ? spendWords(nemia.spend) : undefined)}
         >
-          {chatHeaderLine(nemia, presence)}
+          {chatHeaderLine(nemia, presence, reading)}
         </span>
       </div>
       {mode !== 'page' && (

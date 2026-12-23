@@ -21,6 +21,7 @@ import {
   chatItems,
   foldChat,
   followChat,
+  herWaitRead,
   linksOf,
   mergeChatEvents,
   newFrom,
@@ -47,6 +48,7 @@ import {
   sendingOnce,
 } from '../src/lib/chatOutbox.ts';
 import { sendChat } from '../src/lib/api/chat.ts';
+import { personIds, stillSending } from '../src/lib/chatSending.ts';
 import { chatHeaderLine, composerButton, composerWords } from '../src/lib/nemia.ts';
 import { cuesOf, faceOf, UP, type Presence } from '../src/lib/presence.ts';
 import type { StreamLike } from '../src/lib/follow.ts';
@@ -635,6 +637,9 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     assert.equal(chatHeaderLine(undefined, { ...UP, resting: true }), 'Resting', 'her header says she rests, never down');
     assert.equal(chatHeaderLine(undefined, { ...UP, down: true, cannotStart: 'x' }), 'Stuck', 'her header says she is stuck');
     assert.equal(chatHeaderLine(undefined, { ...UP, down: true }), 'Down', 'down with no reason given is not stuck');
+    const unread = { ...UP, down: true };
+    assert.equal(chatHeaderLine(undefined, unread, true), 'Reading…', 'before the first read nothing says she is down');
+    assert.equal(composerWords(unread, false, false, true), 'Ask Nemia', 'nor that she reads it later');
     assert.equal(composerWords({ ...UP, notSent: true }), 'Waiting for the daemon');
     assert.equal(composerWords({ ...UP, notSent: true, down: true, answering: true }), 'Waiting for the daemon', 'nowhere to send it');
     assert.equal(
@@ -656,6 +661,39 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
       'send',
       'a message this browser kept means the api is not there to be asked for a stop either',
     );
+  });
+});
+
+describe('stillSending and herWaitRead: the words sent and not answered, and what of her chat says something is under way', () => {
+  const at = '2026-10-15T17:40:00.000Z';
+  const mine = (id: string, text: string, delivered: string | null = at) =>
+    ({ kind: 'message', id, at, from: 'person', text, delivered }) satisfies ChatEvent;
+  const sent = (id: string, text: string, known: readonly ChatEvent[] = []) => ({ id, text, at, known: personIds(known) });
+  const left = (sending: Parameters<typeof stillSending>[0], events: readonly ChatEvent[]) =>
+    stillSending(sending, events).map((one) => one.id);
+
+  test('words sent stand until a message of the person’s with those words comes, whichever of the stream and the answer is first', () => {
+    assert.deepEqual(left([sent('a', 'go')], []), ['a']);
+    assert.deepEqual(left([sent('a', 'go')], [mine('p:1', 'go on')]), ['a'], 'other words settle nothing');
+    assert.deepEqual(left([sent('a', 'go')], [mine('p:1', 'go')]), []);
+  });
+  test('REFUSED: the same words said before do not settle a send, and one message settles one send', () => {
+    const before = mine('p:0', 'go');
+    assert.deepEqual(left([sent('a', 'go', [before])], [before]), ['a']);
+    assert.deepEqual(left([sent('a', 'go', [before]), sent('b', 'go', [before])], [before, mine('p:1', 'go')]), ['b']);
+  });
+  test('words wait to be handed to her where a message of the person’s was not delivered, never another agent’s', () => {
+    const read = (events: readonly ChatEvent[]) => herWaitRead({ ...CHAT_DOWN, up: true }, events, chatItems(events));
+    assert.equal(read([mine('p:1', 'go', null)]).undelivered, true);
+    assert.equal(read([mine('p:1', 'go')]).undelivered, false);
+    assert.equal(read([{ ...mine('p:1', 'go', null), from: 'peer', name: 'grace' }]).undelivered, false);
+  });
+  test('a call at work is hers to show only where the talk ends on it', () => {
+    const call = { kind: 'call', id: 'c:1', at, tool: 'Read', sentence: 'Read a file', state: 'running' } satisfies ChatEvent;
+    const read = (events: readonly ChatEvent[]) => herWaitRead({ ...CHAT_DOWN, answering: true }, events, chatItems(events));
+    assert.equal(read([call]).working, true);
+    assert.equal(read([{ ...call, state: 'done' }]).working, false);
+    assert.equal(read([call, mine('p:1', 'and then?')]).working, false);
   });
 });
 

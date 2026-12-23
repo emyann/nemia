@@ -222,14 +222,14 @@ export const RuleEditing: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.get('*/api/factories/:name/words', () =>
+        http.get('/api/factories/:name/words', () =>
           HttpResponse.json({
             name: FACTORY,
             rules: rulesAnswer((sent.at(-1) as { rules: string } | undefined)?.rules ?? RULES_WORDS),
             instruction: instructionAnswer(null),
           }),
         ),
-        http.put('*/api/factories/:name/words', async ({ request }) => {
+        http.put('/api/factories/:name/words', async ({ request }) => {
           const body = (await request.json()) as { rules: string };
           sent.push(body);
           return HttpResponse.json({ name: FACTORY, rules: rulesAnswer(body.rules), instruction: instructionAnswer(null) });

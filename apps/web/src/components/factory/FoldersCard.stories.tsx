@@ -59,11 +59,11 @@ export const Switched: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.put('*/api/namespaces/:namespace/volumes/:name', async ({ request }) => {
+        http.put('/api/namespaces/:namespace/volumes/:name', async ({ request }) => {
           taken.push(await request.json());
           return HttpResponse.json({});
         }),
-        http.get('*/api/*', () => HttpResponse.json({ items: [] })),
+        http.get('/api/*', () => HttpResponse.json({ items: [] })),
       ],
     },
   },

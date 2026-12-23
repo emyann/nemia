@@ -43,7 +43,7 @@ export const Refused: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.post('*/api/factories/:name/upgrade', () =>
+        http.post('/api/factories/:name/upgrade', () =>
           HttpResponse.json(
             { kind: 'Status', status: 'Failure', message: 'inspect goes into the template mill.', code: 409 },
             { status: 409 },

@@ -42,7 +42,7 @@ export const filesGoneWords = (run: Pick<Run, 'pruned'>) =>
 /**
  * Why a verb that would file work of a run is refused since `nemia prune --artifacts` removed its files, which the steps after it read and
  * nothing makes again — or null, for every other run. Pure. A run whose worktrees alone were removed is refused nothing: the ask brings
- * them back from their branches (`broughtBack`, `src/setup/setup.verb.ts`).
+ * them back from their branches (`broughtBack`, `src/setup/brought-back.store.ts`).
  * @param run The run the verb would file work of.
  * @param what The verb, as the refusal names it.
  */

@@ -11,7 +11,8 @@ export type { BranchFound, WorktreeFound } from '../../contracts/worktree-make.c
  * branch moved to where the cut starts, or refuses. It never answers a move that drops a commit. Pure.
  * @param ask What stands at the path, what the branch is, and whether the workspace is made again rather than cut for the first time.
  */
-export const worktreeMake: WorktreeMake = ({ at, branch, again }) => {
+export const worktreeMake: WorktreeMake = (ask) => {
+  const { at, branch, again } = ask;
   if (at === 'ours') return { kind: 'take-up' };
   if (at === 'other') return { kind: 'refused', as: 'elsewhere' };
   if (again) return branch === 'none' ? { kind: 'refused', as: 'branch-gone' } : { kind: 'on-branch' };

@@ -29,7 +29,7 @@ import {
 } from '../views/views.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { broughtBack } from '../setup/setup.verb.ts';
+import { broughtBack } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { headsNow } from '../standing/standing.verb.ts';

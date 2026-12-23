@@ -152,7 +152,11 @@
     {
       "term": "Setup state",
       "meaning": "where a duty of a run's setup stands: still to be done (`pending`), `done`, or `failed` and tried again by itself (`SETUP_STATES`, `packages/objects/src/words.ts`).",
-      "type": "SetupState"
+      "type": "SetupState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out at each read from what is on disk and the last failure, never written down"
+      }
     },
     {
       "term": "Setup reason",

@@ -58,7 +58,7 @@ export type WaitOn = (typeof WAIT_ON)[number];
 /** Where a duty of a run's setup stands: still to be done, done, or failed and tried again by itself. */
 export const SETUP_STATES = ['pending', 'done', 'failed'] as const;
 
-/** One of `SETUP_STATES`. */
+/** One of `SETUP_STATES`. @public */
 export type SetupState = (typeof SETUP_STATES)[number];
 
 /**
@@ -67,7 +67,7 @@ export type SetupState = (typeof SETUP_STATES)[number];
  */
 export const SETUP_REASONS = ['NotMade', 'Removed', 'SourceGone', 'MakeFailed'] as const;
 
-/** One of `SETUP_REASONS`. */
+/** One of `SETUP_REASONS`. @public */
 export type SetupReason = (typeof SETUP_REASONS)[number];
 
 /** Where a person is asked for an answer (reason `AwaitingAnswer`): by the session itself (`session`), or by the closeout (`closeout`). */

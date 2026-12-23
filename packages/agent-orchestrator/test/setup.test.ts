@@ -113,7 +113,8 @@ const refusing = (words: string) => placeOver(stage.place().place, { make: () =>
 
 /** The date moved `ms` on from now, by hand: no wait. */
 const later = (ms: number) => {
-  const at = Date.now() + ms;
+  const now = Date.now();
+  const at = now + ms;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(at);
 };

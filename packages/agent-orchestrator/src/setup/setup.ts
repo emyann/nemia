@@ -15,10 +15,10 @@ import { retryDelay } from '../workqueue/workqueue.ts';
  * Where a duty stands, and why: failed while its last failure stands, else done once what it makes is there. Pure.
  * @param facts What is there of what the duty makes, and its last failure.
  */
-export const dutyStanding: DutyStanding = ({ found, failed }) => {
-  if (failed !== null) return { state: 'failed', reason: failed };
-  if (found === 'ready') return { state: 'done', reason: null };
-  return { state: 'pending', reason: found === 'removed' ? 'Removed' : 'NotMade' };
+export const dutyStanding: DutyStanding = (facts) => {
+  if (facts.failed !== null) return { state: 'failed', reason: facts.failed };
+  if (facts.found === 'ready') return { state: 'done', reason: null };
+  return { state: 'pending', reason: facts.found === 'removed' ? 'Removed' : 'NotMade' };
 };
 
 /**
@@ -31,10 +31,10 @@ export const setupHolds: SetupHolds = (duties) => duties.some((duty) => duty.req
  * What the pass does for a workspace a filing needs. Pure.
  * @param need Whether the record names the workspace, whether it stands on disk, and whether the wait after its last failure still runs.
  */
-export const workspaceMove: WorkspaceMoved = ({ recorded, stands, waiting }) => {
-  if (recorded && stands) return 'use';
-  if (waiting) return 'wait';
-  return recorded ? 'remake' : 'cut';
+export const workspaceMove: WorkspaceMoved = (need) => {
+  if (need.recorded && need.stands) return 'use';
+  if (need.waiting) return 'wait';
+  return need.recorded ? 'remake' : 'cut';
 };
 
 /** The duties of a run that cuts worktrees, in the order they are done: who holds each, and whether the run needs it before it files. */

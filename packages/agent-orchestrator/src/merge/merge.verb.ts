@@ -23,7 +23,7 @@ import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import { mergeAsk, mergeOffer, sendBackOf, sendBackOffer, stepWorking, type MergeAsk, type MergeSaid } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
-import { broughtBack } from '../setup/setup.verb.ts';
+import { broughtBack } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 

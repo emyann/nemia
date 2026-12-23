@@ -1,9 +1,8 @@
 /**
- * What is done for a run's setup (`setup.ts`): a verb that takes a person's ask of a torn-down run takes its pruned mark back
- * (`broughtBack`); the pass makes each worktree a filing needs and is missing, before it files (`setUp`), cuts a ready step's
- * (`cutFor`) and brings a worktree's dependencies to its lockfile (`depsBefore`), writing each failure on the run and taking it off on a
- * success. Level-triggered: each works from the record and the disk alone, so a pass that died half way leaves the next one to finish. A
- * verb: it asks the run's place, and writes the run handed to it, which the pass writes down.
+ * What the pass does for a run's setup (`setup.ts`): it makes each worktree a filing needs and is missing, before it files (`setUp`), cuts
+ * a ready step's (`cutFor`) and brings a worktree's dependencies to its lockfile (`depsBefore`), writing each failure on the run and
+ * taking it off on a success. Level-triggered: each works from the record and the disk alone, so a pass that died half way leaves the next
+ * one to finish. A verb: it asks the run's place, and writes the run handed to it, which the pass writes down.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,15 +11,12 @@ import { isCommandNode } from '../command-node/index.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
-import { RunId } from '../record/record.model.ts';
-import { Conflict } from '../refusal/refusal.ts';
 import type { Retry } from '../retry/index.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import type { Refusal } from '../refusal/refusal.ts';
 import { isScript } from '../script/script.store.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { Round } from '../status/status.ts';
-import type { Filing } from '../tick/file.verb.ts';
-import { stepNamed } from '../tick/told.verb.ts';
+import { stepNamed, type RunRead } from '../tick/told.verb.ts';
 import { isWaitNode } from '../wait-node/index.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import { ranShape, workspacePlan, type Provisioned } from '../workspace/workspace.ts';
@@ -35,30 +31,17 @@ import {
 } from '../workspace/worktree.store.ts';
 import { heldBySetup, nextAttempt, setupDone, setupFailed, workspaceMove } from './setup.ts';
 
-/** How long after a prune began its removal may still be at work on a worktree that stands. */
-const REMOVING_MS = 2 * 60_000;
-
-/**
- * The pruned mark of a run taken back, for an ask judged good and about to be written: the next pass then makes its worktree again. Nothing
- * for a run nobody pruned. Refused as `Raced` while the removal that marked it may still be at work.
- * @param run The run the ask is of, as the verb read it.
- */
-export const broughtBack = Effect.fn('broughtBack')(function* (run: Run) {
-  if (!run.pruned) return;
-  const since = (yield* Clock.currentTimeMillis) - (Date.parse(run.pruned.at) || 0);
-  const standing = Object.values(run.steps).some((step) => step.workspace !== undefined && fs.existsSync(step.workspace));
-  if (since < REMOVING_MS && isRepositoryRun(run) && run.isolate && standing)
-    return yield* Effect.fail(
-      new Conflict({
-        message: `${run.id} is being pruned now: its worktrees are still being removed. Ask again in a moment.`,
-        details: { kind: 'Run', name: run.id, causes: [{ reason: 'Raced' }] },
-      }),
-    );
-  yield* (yield* RunDoor).runs.prune(RunId.read(run.id), undefined);
-});
-
 /** What of the pass's filing the setup reads and writes. */
-type Setting = Pick<Filing, 'run' | 'reads' | 'home' | 'notes' | 'mayFile'>;
+type Setting = {
+  readonly run: Run;
+  readonly reads: RunRead;
+  /** The store's root. */
+  readonly home: string;
+  /** The pass's notes, which the setup adds to. */
+  readonly notes: string[];
+  /** Whether the pass may still file work of the run, read afresh. */
+  readonly mayFile: Effect.Effect<boolean, Refusal>;
+};
 
 /** What a pass is due to file: the tries, the rounds, the steps whose checks are due, and the ready steps. */
 type Filed = {
@@ -143,7 +126,7 @@ const remade = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, name
 });
 
 /** Whether `name` may be filed on the workspace `named` for it: a worktree of the run's own that is gone is made again first. */
-const readyOn = Effect.fnUntraced(function* (f: Filing, run: RepositoryRun, name: string, named: string | undefined, now: number) {
+const readyOn = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, name: string, named: string | undefined, now: number) {
   const workspace = named !== undefined && ownWorktree(f.home, run, named) ? named : undefined;
   const stands = workspace !== undefined && fs.existsSync(workspace);
   const move = workspaceMove({ recorded: workspace !== undefined, stands, waiting: now < nextAttempt(run, name) });
@@ -159,7 +142,7 @@ const readyOn = Effect.fnUntraced(function* (f: Filing, run: RepositoryRun, name
  * @param f The pass's filing, whose run is written.
  * @param due What the pass is due to file.
  */
-export const setUp = Effect.fn('setUp')(function* (f: Filing, due: Filed) {
+export const setUp = Effect.fn('setUp')(function* (f: Setting, due: Filed) {
   const { run } = f;
   if (!isRepositoryRun(run) || !run.isolate) return due;
   const now = yield* Clock.currentTimeMillis;
@@ -187,7 +170,7 @@ export const setUp = Effect.fn('setUp')(function* (f: Filing, due: Filed) {
  * @param f The pass's filing, whose run is written.
  * @param step The ready step.
  */
-export const cutFor = Effect.fnUntraced(function* (home: string, f: Filing, step: StepSpec) {
+export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, step: StepSpec) {
   const made = yield* withinEffect('act', workspaceFor(home, f.run, f.reads.steps, step, yield* PlaceService));
   f.notes.push(...cutNotes(step.name, made));
   if (!('cut' in made)) {

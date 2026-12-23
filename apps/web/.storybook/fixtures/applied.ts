@@ -243,7 +243,7 @@ export const filed: { body: unknown } = { body: null };
  * @param refusal The api's words refusing the filing; none files it.
  */
 export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string) =>
-  http.post('*/api/factories/:name/upgrade', async ({ request }) => {
+  http.post('/api/factories/:name/upgrade', async ({ request }) => {
     if (new URL(request.url).searchParams.get('dryRun') === 'All') return HttpResponse.json(plan);
     filed.body = await request.json();
     if (refusal !== undefined) return HttpResponse.json({ kind: 'Status', status: 'Failure', message: refusal, code: 409 }, { status: 409 });

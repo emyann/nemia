@@ -46,7 +46,7 @@ export const ChoosingEnforce: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.put('*/api/factories/:name/access', () => HttpResponse.json({ factory: FACTORY, mode: 'refuse', dryRun: true, refused: [] })),
+        http.put('/api/factories/:name/access', () => HttpResponse.json({ factory: FACTORY, mode: 'refuse', dryRun: true, refused: [] })),
         http.get('/api/*', () => HttpResponse.json({ items: [] })),
       ],
     },

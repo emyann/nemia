@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - run: npm ci
         timeout-minutes: 10
       - name: Build the site and check what it wrote

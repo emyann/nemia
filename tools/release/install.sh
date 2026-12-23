@@ -148,7 +148,7 @@ case $platform in
   linux-x64 | linux-arm64 | darwin-x64 | darwin-arm64) ;;
   *) fail "no release is built for $platform: the archives are linux-x64, linux-arm64, darwin-x64 and darwin-arm64" ;;
 esac
-# macOS 13.5 or later: the release's own Node (24) starts on nothing older (Node's BUILDING.md), so an older Mac is refused here,
+# macOS 13.5 or later: the release's own Node (26) starts on nothing older (Node's BUILDING.md), so an older Mac is refused here,
 # before anything is downloaded, rather than left with a release that does not start.
 if [ "$os" = darwin ]; then
   macos=$(sw_vers -productVersion 2>/dev/null) || macos=
@@ -254,6 +254,16 @@ else
   tar -xzf "$work/$asset" -C "$work/tree"
   [ -f "$work/tree/release.json" ] || fail "$asset holds no release.json: it is no Nemia release; report it"
   mv "$work/tree" "$releases/$tag"
+fi
+
+# The release's own Node starts on this machine, or nothing points at the release: Node 26 for Linux needs libatomic, which a small server
+# may not have.
+if ! node_said=$("$releases/$tag/node/bin/node" --version 2>&1); then
+  case $node_said in
+    *libatomic*)
+      fail "Nemia's Node needs the libatomic library, which this machine lacks: install it (sudo apt-get install libatomic1, or sudo dnf install libatomic), then run this again" ;;
+    *) fail "$tag's own Node does not start on this machine: $node_said" ;;
+  esac
 fi
 
 # releases/current names the tag by a relative link, made hidden and renamed over the old one.

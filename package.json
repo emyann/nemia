@@ -17,7 +17,7 @@
     "tools/test-kit"
   ],
   "engines": {
-    "node": ">=24.16.0"
+    "node": ">=26.15.1"
   },
   "overrides": {
     "recharts": {
@@ -57,7 +57,7 @@
     "@interfere/landmines": "0.1.1",
     "@playwright/mcp": "0.0.80",
     "@types/js-yaml": "^4.0.9",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "eslint-plugin-sonarjs": "4.2.2",
     "husky": "9.1.7",

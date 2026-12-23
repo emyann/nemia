@@ -1,6 +1,8 @@
 /**
  * The look finds what a lost message would have said. A listener killed with its socket file left is a second process, so it is one: a
  * child node process subscribes (`endedOf`) and is killed. The harness is `sh`.
+ * The killed listener's test leaves the first task's word out of what the new subscription hears: a worker writes its run file before it
+ * wakes a listener, so that word can come late.
  */
 import { test } from 'vitest';
 import { spawn } from 'node:child_process';
@@ -59,7 +61,13 @@ test('a killed listener loses nothing the look does not find', WAITED, async (t)
   await Effect.runPromise(engine.tick());
   assert.deepEqual((await Effect.runPromise(engine.look())).ended, []);
   assert.ok(fs.existsSync(socketOf(root)), 'the killed listener left its socket file');
-  const heard = Effect.runPromise(Stream.runCollect(Stream.take(engine.ended(), 1)));
+  const heard = Effect.runPromise(
+    engine.ended().pipe(
+      Stream.filter((ended) => ended !== id),
+      Stream.take(1),
+      Stream.runCollect,
+    ),
+  );
   await until(t, () => reachable(socketOf(root)), 'a new subscription listens', { everyMs: 20 });
   const second = await Effect.runPromise(engine.file({ brief: 'y', cwd: cwd(), harness: 'sh' }));
   await Effect.runPromise(engine.tick());

@@ -405,8 +405,8 @@ test('REFUSED: a missing release-label job, its runs in a concurrency group, the
     all(
       planted(
         LABEL_CHECK,
-        "          node-version: '24.16.0'\n",
-        "          node-version: '24.16.0'\n      - run: echo '${{ github.event.pull_request.title }}'\n",
+        "          node-version: '26.15.1'\n",
+        "          node-version: '26.15.1'\n      - run: echo '${{ github.event.pull_request.title }}'\n",
       ),
     ),
     'interpolates',

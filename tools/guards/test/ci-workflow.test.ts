@@ -275,7 +275,7 @@ function nodeDrift(workflow: Workflow, engine: string) {
  * their bound and the build run it no less — so a pin that is not the floor is refused wherever it is, and a job a later card adds is
  * held the day it is written. The legs' own `${{ matrix.node }}` is `nodeDrift`'s, and skipped here.
  *
- * Unheld, the file could claim `>=24.16.0` in `engines.node` and still run five jobs on 22.18.0, where `npm ci` refuses them with
+ * Unheld, the file could claim `>=26.15.1` in `engines.node` and still run five jobs on 22.18.0, where `npm ci` refuses them with
  * `EBADENGINE` — which is what CI did on run 39349841691.
  */
 function pinDrift(workflow: Workflow, engine: string) {
@@ -353,16 +353,8 @@ const ZONE_LOCAL = 'America/New_York';
 /** The one workspace whose code reads local time, and so the one leg that runs its suite a second time. */
 const LOCAL_LEG = 'web';
 
-/**
- * What a leg's suite is conditioned on: a leg the change reaches (`due.ts`), but the floor's on a pull request, whose suites main's push
- * runs. The one condition a suite run may carry, written off the floor `engines.node` claims, so no other leg can be left out by it.
- */
-const floorIf = (floor: string) =>
-  `matrix.node != '${floor}' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')`;
-const dueIf = (floor: string) => `${DUE_IF} && (${floorIf(floor)})`;
-
 /** What the second zone's run step must be conditioned on, so it runs for that leg and no other, where the leg's suite is due. */
-const localIf = (floor: string) => `${DUE_IF} && (matrix.workspace == '${LOCAL_LEG}' && (${floorIf(floor)}))`;
+const LOCAL_IF = `${DUE_IF} && (matrix.workspace == '${LOCAL_LEG}')`;
 
 /** The environment variable the orchestrator's `test` script reads its shard out of. */
 const SHARD_ENV = 'WF_TEST_SHARD';
@@ -397,23 +389,20 @@ const suiteRuns = (workflow: Workflow) =>
  * A run that does not pass `--force` is the invisible one: `turbo.json` hashes no environment, so it replays the run before it from the
  * cache and that timezone is never tested at all.
  */
-function zoneDrift(workflow: Workflow, engine: string) {
-  const floor = /^>=(\d+\.\d+\.\d+)$/.exec(engine)?.[1] ?? engine;
-  const DUE_LEG = dueIf(floor);
-  const LOCAL_IF = localIf(floor);
+function zoneDrift(workflow: Workflow) {
   const runs = suiteRuns(workflow);
   const sentences: string[] = [];
   const every = runs.filter((run) => run.zone === ZONE_EVERY);
   if (every.length === 0)
     sentences.push(
-      `the ${LEGS} job in ${FILE} does not run its suite under TZ=${ZONE_EVERY}: give it a run step of the suite with env TZ: ${ZONE_EVERY} and if: ${DUE_LEG}, or a leg reports green having run no suite at all`,
+      `the ${LEGS} job in ${FILE} does not run its suite under TZ=${ZONE_EVERY}: give it a run step of the suite with env TZ: ${ZONE_EVERY} and if: ${DUE_IF}, or a leg reports green having run no suite at all`,
     );
   sentences.push(
     ...every
-      .filter((run) => run.if !== DUE_LEG)
+      .filter((run) => run.if !== DUE_IF)
       .map(
         (run) =>
-          `the ${LEGS} job's suite run under TZ=${ZONE_EVERY} in ${FILE} is conditioned on ${run.if === undefined ? 'nothing' : `if: ${run.if}`}, not on if: ${DUE_LEG}: every leg runs its suite under ${ZONE_EVERY} but the floor's on a pull request, which main's push runs, so write that condition and no other, or the legs another leaves out report green having run nothing`,
+          `the ${LEGS} job's suite run under TZ=${ZONE_EVERY} in ${FILE} is conditioned on ${run.if === undefined ? 'nothing' : `if: ${run.if}`}, not on if: ${DUE_IF}: every leg runs its suite under ${ZONE_EVERY}, so write that condition and no other, or the legs another leaves out report green having run nothing`,
       ),
   );
   const local = runs.filter((run) => run.zone === ZONE_LOCAL);
@@ -535,7 +524,7 @@ function nameDrift(workflow: Workflow) {
 
 /**
  * A run of the suite that does not filter to the leg's own workspace. `legDrift` proves the matrix names every workspace; this proves the
- * leg runs the one it is named for, and without it twenty-two legs could run one package's suite while twenty-one of them report another's.
+ * leg runs the one it is named for, and without it eleven legs could run one package's suite while ten of them report another's.
  */
 function filterDrift(workflow: Workflow) {
   return (workflow.jobs[LEGS]?.steps ?? [])
@@ -1250,7 +1239,7 @@ const drift = (
     ...dueDrift(workflow, Object.keys(claimsOf(ROOT))),
     ...stallDrift(workflow),
     ...actionDrift(workflow),
-    ...zoneDrift(workflow, engine),
+    ...zoneDrift(workflow),
     ...filterDrift(workflow),
     ...verdictDrift(workflow),
     ...statusDrift(workflow, GATE, GATE, VERDICT),
@@ -1277,8 +1266,8 @@ test('the shipped CI workflow agrees with the repository it checks', () => {
   );
   assert.equal(
     legs(readWorkflow()).length,
-    22,
-    'the matrix expands to twenty-two legs today: nine workspaces on two nodes, and the orchestrator in two shards on each — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
+    11,
+    'the matrix expands to eleven legs today: nine workspaces on the one node a release ships, and the orchestrator in two shards — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
   );
   const pages = readPages();
   assert.ok(pages.length > 100, `${NAMES_PATH} names ${pages.length} pages: the shard clause reads a list that is not the e2e's`);
@@ -1331,8 +1320,8 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
 
   const renode = (workflow: Workflow, to: unknown) => {
     const matrix = matrixOf(workflow);
-    matrix.node = [to, '24'];
-    for (const entry of matrix.include as { node?: unknown }[]) if (entry.node === '24.16.0') entry.node = to;
+    matrix.node = [to];
+    for (const entry of matrix.include as { node?: unknown }[]) if (entry.node === '26.15.1') entry.node = to;
   };
 
   const dropped = structuredClone(shipped);
@@ -1344,7 +1333,7 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
   ]);
 
   const unincluded = structuredClone(shipped);
-  assert.equal((matrixOf(unincluded).include ?? []).length, 4, "the orchestrator's four shard legs arrive through include today");
+  assert.equal((matrixOf(unincluded).include ?? []).length, 2, "the orchestrator's two shard legs arrive through include today");
   matrixOf(unincluded).include = [];
   assert.deepEqual(
     legDrift(unincluded, workspaces),
@@ -1374,15 +1363,15 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
   renode(unquoted, 22.18);
   assert.deepEqual(nodeDrift(unquoted, engine), [
     "the test job's matrix.node in .github/workflows/ci.yml holds 22.18 unquoted: YAML reads it as a number and setup-node then installs another version, so write it '22.18'",
-    "the test job's matrix.node in .github/workflows/ci.yml does not test 24.16.0, the floor engines.node claims in package.json: add '24.16.0' to the matrix, or lower engines.node to a version the matrix tests",
+    "the test job's matrix.node in .github/workflows/ci.yml does not test 26.15.1, the floor engines.node claims in package.json: add '26.15.1' to the matrix, or lower engines.node to a version the matrix tests",
   ]);
 
   const halfnoded = structuredClone(shipped);
-  matrixOf(halfnoded).include = (matrixOf(halfnoded).include as { node?: unknown }[]).filter((entry) => entry.node !== '24');
+  matrixOf(halfnoded).node = ['26.15.1', '27'];
   assert.deepEqual(
     nodeDrift(halfnoded, engine),
     [
-      "agent-orchestrator's legs in .github/workflows/ci.yml do not run on node 24, which the test job's matrix.node names: give it a leg on every node the matrix names, or a workspace is tested on one version while the matrix claims two",
+      "agent-orchestrator's legs in .github/workflows/ci.yml do not run on node 27, which the test job's matrix.node names: give it a leg on every node the matrix names, or a workspace is tested on one version while the matrix claims two",
     ],
     'an include entry is written by hand, one per node, so a workspace that arrived through include can lose a node without a word',
   );
@@ -1395,18 +1384,18 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
 
   const lowered = structuredClone(shipped);
   setupOf(lowered, 'check').with!['node-version'] = '22.18.0';
-  assert.deepEqual(pinDrift(lowered, '>=24.16.0'), [
-    "the check job in .github/workflows/ci.yml runs on node 22.18.0, not 24.16.0, the floor engines.node claims in package.json: every job but the legs runs this repository's code on its floor, so write node-version: '24.16.0', or npm ci refuses the job with EBADENGINE",
+  assert.deepEqual(pinDrift(lowered, '>=26.15.1'), [
+    "the check job in .github/workflows/ci.yml runs on node 22.18.0, not 26.15.1, the floor engines.node claims in package.json: every job but the legs runs this repository's code on its floor, so write node-version: '26.15.1', or npm ci refuses the job with EBADENGINE",
   ]);
 
   const unpinned = structuredClone(shipped);
   delete setupOf(unpinned, BUILD).with!['node-version'];
-  assert.deepEqual(pinDrift(unpinned, '>=24.16.0'), [
-    "the build job in .github/workflows/ci.yml pins no node-version, so it runs on whatever node the runner happens to ship: give its actions/setup-node step node-version: '24.16.0', the floor engines.node claims in package.json",
+  assert.deepEqual(pinDrift(unpinned, '>=26.15.1'), [
+    "the build job in .github/workflows/ci.yml pins no node-version, so it runs on whatever node the runner happens to ship: give its actions/setup-node step node-version: '26.15.1', the floor engines.node claims in package.json",
   ]);
 
   assert.deepEqual(
-    pinDrift(shipped, '>=24.16.0'),
+    pinDrift(shipped, '>=26.15.1'),
     [],
     "the legs' node-version is an expression off the matrix, which pinDrift leaves to nodeDrift rather than reading as a pin",
   );
@@ -1465,49 +1454,43 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
 
   const onezone = structuredClone(shipped);
   onezone.jobs[LEGS].steps = stepsOf(onezone).filter((step) => step.env?.TZ !== 'America/New_York');
-  assert.equal(zoneDrift(onezone, engine).length, 1, "no second zone: the web's local-time code is tested in one zone alone");
+  assert.equal(zoneDrift(onezone).length, 1, "no second zone: the web's local-time code is tested in one zone alone");
 
-  const FLOOR_LEG = "matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')";
-  const DUE_LEG = `${DUE_IF} && (${FLOOR_LEG})`;
   const nozone = structuredClone(shipped);
   nozone.jobs[LEGS].steps = stepsOf(nozone).filter((step) => step.env?.TZ !== 'UTC');
-  assert.equal(zoneDrift(nozone, engine).length, 1, 'no run under UTC: a leg reports green having run no suite at all');
-  assert.ok(zoneDrift(nozone, engine)[0].includes(`if: ${DUE_LEG}`), 'and the fix names the one condition the run takes');
+  assert.equal(zoneDrift(nozone).length, 1, 'no run under UTC: a leg reports green having run no suite at all');
+  assert.ok(zoneDrift(nozone)[0].includes(`if: ${DUE_IF}`), 'and the fix names the one condition the run takes');
 
   const everyleg = structuredClone(shipped);
-  runOf(everyleg, 'America/New_York').if = DUE_LEG;
+  runOf(everyleg, 'America/New_York').if = DUE_IF;
   assert.equal(
-    zoneDrift(everyleg, engine).length,
+    zoneDrift(everyleg).length,
     1,
     'the second zone on every leg is the cost that card took off: four legs paying a second pass for a zone no code of theirs reads',
   );
 
   const otherleg = structuredClone(shipped);
-  runOf(otherleg, 'America/New_York').if = `${DUE_IF} && (matrix.workspace == 'api' && (${FLOOR_LEG}))`;
-  assert.equal(zoneDrift(otherleg, engine).length, 1, 'the second zone on a leg that is not the web');
+  runOf(otherleg, 'America/New_York').if = `${DUE_IF} && (matrix.workspace == 'api')`;
+  assert.equal(zoneDrift(otherleg).length, 1, 'the second zone on a leg that is not the web');
 
   const conditioned = structuredClone(shipped);
   runOf(conditioned, 'UTC').if = "matrix.workspace == 'web'";
-  assert.equal(zoneDrift(conditioned, engine).length, 1, 'a condition that leaves legs out: they report green having run nothing');
+  assert.equal(zoneDrift(conditioned).length, 1, 'a condition that leaves legs out: they report green having run nothing');
 
   const unconditioned = structuredClone(shipped);
   delete runOf(unconditioned, 'UTC').if;
-  assert.equal(zoneDrift(unconditioned, engine).length, 1, "the floor's legs back on every pull request, a third of a push's runner time");
+  assert.equal(zoneDrift(unconditioned).length, 1, 'every leg on every push, reached by the change or not');
 
-  const everyevent = structuredClone(shipped);
-  runOf(everyevent, 'UTC').if = `${DUE_IF} && (matrix.node != '24.16.0')`;
-  assert.equal(
-    zoneDrift(everyevent, engine).length,
-    1,
-    'the floor run by no event at all: engines.node would claim a version nothing tests',
-  );
+  const landed = structuredClone(shipped);
+  runOf(landed, 'UTC').if = `${DUE_IF} && (github.event_name != 'pull_request')`;
+  assert.equal(zoneDrift(landed).length, 1, 'a suite left to main alone: a pull request reads green having run nothing');
 
   const third = structuredClone(shipped);
   const tokyo = structuredClone(runOf(third, 'UTC'));
   tokyo.name = 'test under TZ=Asia/Tokyo';
   tokyo.env = { ...tokyo.env, TZ: 'Asia/Tokyo' };
   stepsOf(third).push(tokyo);
-  assert.deepEqual(zoneDrift(third, engine), [
+  assert.deepEqual(zoneDrift(third), [
     'the test job in .github/workflows/ci.yml runs its suite under TZ=Asia/Tokyo, a zone this file knows nothing about: the legs run ' +
       'under UTC, and web alone a second pass under America/New_York — take the step off, or say in docs/plan-github-ci.md why a third ' +
       'zone is tested and hold it here',
@@ -1517,7 +1500,7 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
   const twice = unforced.jobs[LEGS]?.steps?.filter((step) => step.run?.includes('turbo run test') === true) ?? [];
   assert.equal(twice.length, 2, 'the leg runs its suite twice today');
   twice[1].run = twice[1].run?.replace(' --force', '');
-  assert.deepEqual(zoneDrift(unforced, engine), [
+  assert.deepEqual(zoneDrift(unforced), [
     "the test job's suite run under TZ=America/New_York in .github/workflows/ci.yml does not pass --force: turbo hashes no environment, so it replays the run before it from the cache and that timezone is never tested",
   ]);
 
@@ -1565,12 +1548,12 @@ test('REFUSED: an include entry the axis already names, one with no node or no w
 
   const includeOf = (workflow: Workflow) => {
     const include = workflow.jobs[LEGS]?.strategy?.matrix?.include as Record<string, unknown>[] | undefined;
-    assert.equal(include?.length, 4, "the orchestrator's four shard legs arrive through include today");
+    assert.equal(include?.length, 2, "the orchestrator's two shard legs arrive through include today");
     return include satisfies Record<string, unknown>[];
   };
 
   const merged = structuredClone(shipped);
-  includeOf(merged).push({ workspace: 'web', node: '24.16.0', shard: '1/2' });
+  includeOf(merged).push({ workspace: 'web', node: '26.15.1', shard: '1/2' });
   assert.deepEqual(
     includeDrift(merged),
     [
@@ -1586,13 +1569,13 @@ test('REFUSED: an include entry the axis already names, one with no node or no w
   delete includeOf(nodeless)[0].node;
   assert.deepEqual(includeDrift(nodeless), [
     "the test job's matrix.include entry for agent-orchestrator in .github/workflows/ci.yml names no node: an entry that contradicts " +
-      "one axis and leaves another open is one leg, not one per node, so write node: '24.16.0' on it — one entry per node the matrix names",
+      "one axis and leaves another open is one leg, not one per node, so write node: '26.15.1' on it — one entry per node the matrix names",
   ]);
 
   const nameless = structuredClone(shipped);
   delete includeOf(nameless)[0].workspace;
   assert.deepEqual(includeDrift(nameless), [
-    "the test job's matrix.include in .github/workflows/ci.yml has an entry (1 of 4) that names no workspace: GitHub adds such an " +
+    "the test job's matrix.include in .github/workflows/ci.yml has an entry (1 of 2) that names no workspace: GitHub adds such an " +
       "entry's keys to every combination of the matrix instead of making a leg of its own, so give it workspace: <the workspace it is " +
       'a shard of>, or take it off include',
   ]);
@@ -1602,7 +1585,7 @@ test('REFUSED: an include entry the axis already names, one with no node or no w
   assert.deepEqual(
     legShardDrift(half, workspaces),
     [
-      'the legs for agent-orchestrator on node 24.16.0 in .github/workflows/ci.yml run shards ["1/2"], which do not tile 1/2 … 2/2 in ' +
+      'the legs for agent-orchestrator on node 26.15.1 in .github/workflows/ci.yml run shards ["1/2"], which do not tile 1/2 … 2/2 in ' +
         'order: a shard no leg names is a part of that suite run by nobody, so give it a leg for each of 1/2 … 2/2, or write no shard ' +
         'and run the suite whole',
     ],
@@ -1612,7 +1595,7 @@ test('REFUSED: an include entry the axis already names, one with no node or no w
   const untiled = structuredClone(shipped);
   includeOf(untiled)[1].shard = '3/2';
   assert.deepEqual(legShardDrift(untiled, workspaces), [
-    'the legs for agent-orchestrator on node 24.16.0 in .github/workflows/ci.yml run shards ["1/2","3/2"], which do not tile 1/2 … ' +
+    'the legs for agent-orchestrator on node 26.15.1 in .github/workflows/ci.yml run shards ["1/2","3/2"], which do not tile 1/2 … ' +
       '2/2 in order: a shard no leg names is a part of that suite run by nobody, so give it a leg for each of 1/2 … 2/2, or write no ' +
       'shard and run the suite whole',
   ]);
@@ -1621,18 +1604,18 @@ test('REFUSED: an include entry the axis already names, one with no node or no w
     const unreadable = structuredClone(shipped);
     includeOf(unreadable)[1].shard = value;
     assert.deepEqual(legShardDrift(unreadable, workspaces), [
-      `the leg for agent-orchestrator on node 24.16.0 in .github/workflows/ci.yml names shard ${JSON.stringify(value)}, which is not ` +
+      `the leg for agent-orchestrator on node 26.15.1 in .github/workflows/ci.yml names shard ${JSON.stringify(value)}, which is not ` +
         "<i>/<n>: Vitest's --shard takes the index of a count, both counting from one, so write it '1/2', or take the shard off the " +
         'leg and run its suite whole',
     ]);
   }
 
   const beside = structuredClone(shipped);
-  includeOf(beside).push({ workspace: 'agent-orchestrator', node: '24.16.0' });
+  includeOf(beside).push({ workspace: 'agent-orchestrator', node: '26.15.1' });
   assert.deepEqual(
     legShardDrift(beside, workspaces),
     [
-      'the legs for agent-orchestrator on node 24.16.0 in .github/workflows/ci.yml are 3, of which 2 name a shard: a leg beside the ' +
+      'the legs for agent-orchestrator on node 26.15.1 in .github/workflows/ci.yml are 3, of which 2 name a shard: a leg beside the ' +
         'shards runs the whole suite again, so give every leg of that workspace and node a shard of its own, or none of them one',
     ],
     'an entry whose shard was forgotten runs the whole suite beside its own halves, which is the slowest the job has ever been and ' +

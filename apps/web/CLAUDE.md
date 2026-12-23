@@ -568,6 +568,12 @@ e2e page*.
   or wraps by design `contain-inline-size`, so the item asks only for what must read whole.
 - Adding a component of `apps/web/src/components/ui` or `apps/web/src/components/ai-elements` again overwrites the edits that put it on
   React Aria (the sidebar's `ul` menu, `showCloseButton={false}`, shiki's fine-grained build), and brings back comments the guards refuse.
+- A kit dialog or modal sheet grows out of its press by a transform, so what it holds is drawn small as it opens and
+  `getBoundingClientRect` says no place of its own: what scrolls a body as it opens reads `laidOutIn` (`lib/laidOut.ts`).
+- A kit pop-up stays for the moment it takes to roll up: what it holds is kept until it has gone, never emptied as it closes
+  (`QuestionPopover`), and it hands the focus back a frame after, so an e2e waits for the focus on its button before it presses that again.
+- The Approve modal keeps its own growth (`GROWS_FROM_PRESS`, `lib/classes.ts`), which sets the kit dialog's aside on its panel by the
+  kit's own names (`--motion-from`, `data-morph`, `morph-layer`): a kit update that renames one is caught by `test/e2e/motion.test.ts`.
 - The kit has no adapter for TanStack Router: an `href` on one of its buttons, chips or menu items loads the page whole.
 - `npx shadcn@latest add <component>` installs no `react-aria-components`: the board already depends on it, and a registry whose
   components sit on it says so in no install the CLI runs, so a fresh dependency of a component you add is yours to add.

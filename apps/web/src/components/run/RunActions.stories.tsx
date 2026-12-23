@@ -121,9 +121,10 @@ export const OnARow: StoryObj<typeof meta> = {
     await expect(await entriesOf(), 'the held run offers the lift').toEqual(['Lift…', 'Edit labels…']);
     await userEvent.keyboard('{Enter}');
     const asked = await waitFor(() => within(document.body).getByRole('dialog', { name: `Lift the hold on ${HELD.id}` }));
-    await expect(within(asked).getByRole('button', { name: 'Lift' })).toBeVisible();
+    await waitFor(() => expect(within(asked).getByRole('button', { name: 'Lift' }), 'the question fades in').toBeVisible());
     await userEvent.click(within(asked).getByRole('button', { name: 'Keep it' }));
     await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement, 'the focus goes back to the row the menu was asked for on').toBe(rowAt(HELD)));
   },
 };
 
@@ -202,13 +203,13 @@ export const EveryAction: StoryObj<typeof meta> = {
 
     await press('Prune its files…');
     const prune = await waitFor(() => body.getByRole('dialog', { name: `Prune ${OVER.id}` }));
-    await expect(within(prune).getByRole('radiogroup', { name: 'Free' })).toBeVisible();
+    await waitFor(() => expect(within(prune).getByRole('radiogroup', { name: 'Free' })).toBeVisible());
     await userEvent.click(within(prune).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
 
     await press('Remove…');
     const asked = await waitFor(() => body.getByRole('dialog', { name: `Remove ${OVER.id}` }));
-    await expect(within(asked).getByText('Remove this try, its record and its folders?', { exact: false })).toBeVisible();
+    await waitFor(() => expect(within(asked).getByText('Remove this try, its record and its folders?', { exact: false })).toBeVisible());
     await userEvent.click(within(asked).getByRole('button', { name: 'Keep it' }));
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
 

@@ -59,6 +59,7 @@ import {
   everyView,
   tick,
   tickRefusalOf,
+  unfinishedViews,
   viewOfState,
   viewsOf,
   type Cursor,
@@ -295,6 +296,12 @@ export type EngineShape = {
    * ids, or more than one argument, it is refused with `ListRefused`, nothing read.
    */
   readonly list: (taskIds?: readonly string[]) => Effect.Effect<TaskList, ListRefused | JournalError | RunnerError>;
+  /**
+   * The tasks not over, in the store's order: each not settled, or whose last attempt has no end on record. Read as `list(taskIds)`
+   * reads them, a journal that does not read named in `unreadable`; what a caller that asks which sessions run reads in place of
+   * `list()`, since it opens no journal of a task the store marks settled (`SettledMark`), however many it keeps.
+   */
+  readonly unfinished: () => Effect.Effect<TaskList, JournalError | RunnerError>;
   /**
    * Ask a task to stop. Takes effect on the next tick, and confirms on the one after. Refused — `StopRefused`, and nothing
    * journalled — for a task this engine has no record of, one that has settled, and one asked to stop already.
@@ -1143,6 +1150,7 @@ const make = (options: EngineOptions) =>
       view: (taskId) => go(viewOf(taskId)),
       path: (taskId) => read(taskId).pipe(Effect.map((events) => pathOf(taskId, events))),
       list: listVerb,
+      unfinished: () => go(unfinishedViews()),
       stop: (taskId) => go(requestStop(TaskId.read(taskId))),
       logs: (taskId) => go(logsOf(viewOf(taskId), harnessOf)),
       transcript: transcriptVerb,

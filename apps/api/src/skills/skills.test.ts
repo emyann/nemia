@@ -385,7 +385,7 @@ const NOTES = {
   body: '# Tidy\n\nOne fact a line.',
 };
 
-test('a skill named with its folder is listed on its agent as written, found, with where the repository has it — and has no page and no pick', async () => {
+test('a skill named with its folder is listed on its agent as written, found, with where the repository has it — and has a page, and no pick', async () => {
   const SITE = path.join(repo, 'apps', 'site', '.claude', 'skills');
   skill(SITE, 'lay-out', '---\ndescription: Lays a page out.\n---\nLay it out.\n');
   fs.writeFileSync(
@@ -400,7 +400,7 @@ test('a skill named with its folder is listed on its agent as written, found, wi
       typer.given.map((g) => [g.name, g.from, g.foundIn, g.entry?.description ?? null]),
       [
         ['review', 'repo', '.claude/skills/review', 'Reviews a change.'],
-        ['apps/site:lay-out', null, 'apps/site/.claude/skills/lay-out', 'Lays a page out.'],
+        ['apps/site:lay-out', 'repo', 'apps/site/.claude/skills/lay-out', 'Lays a page out.'],
         ['apps/site:no-such', null, null, null],
       ],
     );
@@ -411,7 +411,9 @@ test('a skill named with its folder is listed on its agent as written, found, wi
       [],
       'the picker lists none of them',
     );
-    for (const name of ['apps%2Fsite:lay-out', 'site:lay-out']) {
+    const page = await pageOf('repo', 'apps%2Fsite:lay-out');
+    assert.equal(page.status, 200, JSON.stringify(await page.clone().json()));
+    for (const name of ['lay-out', 'site:lay-out', 'apps%2Fsite:no-such']) {
       const res = await pageOf('repo', name);
       assert.equal(res.status, 404, JSON.stringify(await res.json()));
     }

@@ -115,16 +115,13 @@ describe('a person reads and changes who gets each skill of a factory: folder sk
   });
 });
 
-test("a skill's row says which agent and which step name it, the step as <workflow>/<step>, a skill of a volume or a plugin named bare or left out", async () => {
+test("a skill's row says which agent and which step name it, the step as <workflow>/<step>, a skill of a volume named bare", async () => {
   const repo = scratch('nemia-api-uses-named-');
   const put = (file: string, text: string) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
   };
-  put(
-    path.join(repo, 'workflows', 'agents', 'writer.md'),
-    '---\nharness: claude\nskills: [by-agent, by-both@docs, other-plugin:skipped]\n---\nWrite.\n',
-  );
+  put(path.join(repo, 'workflows', 'agents', 'writer.md'), '---\nharness: claude\nskills: [by-agent, by-both@docs]\n---\nWrite.\n');
   put(
     path.join(repo, 'workflows', 'dev', 'draft.md'),
     '---\nkind: step\nplace: git\nagent: writer\nskills: [by-step, by-both]\n---\nDraft it.\n',
@@ -139,7 +136,52 @@ test("a skill's row says which agent and which step name it, the step as <workfl
     { by: 'agent', name: 'writer' },
     { by: 'step', name: 'dev/draft' },
   ]);
-  assert.equal(namedBy('skipped'), undefined, "a plugin's skill is no row of this list");
+});
+
+test('a skill a step or an agent names with its folder is a row with that folder and has a page, one nothing names is not listed, one its folder lacks is missing', async () => {
+  const repo = scratch('nemia-api-uses-folder-');
+  const put = (at: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(repo, at)), { recursive: true });
+    fs.writeFileSync(path.join(repo, at), text);
+  };
+  for (const name of ['lay-out', 'set-type', 'unnamed'])
+    put(`apps/site/.claude/skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: Does ${name}.\n---\nDo it.\n`);
+  put('workflows/agents/writer.md', '---\nharness: claude\nskills: apps/site:lay-out\n---\nWrite.\n');
+  put(
+    'workflows/dev/draft.md',
+    '---\nkind: step\nplace: git\nagent: writer\nskills: [apps/site:set-type, apps/site:gone]\n---\nDraft it.\n',
+  );
+  addFactory({ name: 'nested', volumes: [`${repo}:rw`] });
+  attachWorkflow({ factory: 'nested', workflow: 'dev' });
+  const uses = '/api/namespaces/nested/skilluses';
+  const skills = '/api/namespaces/nested/skills';
+  const rows = (await answered<SkillUseList>(app.request(uses))).items.filter((one) => one.metadata.name.includes(':'));
+  assert.deepEqual(
+    rows.map(({ metadata, status }) => [metadata.name, status.state, status.storedIn, status.folder, status.gets, status.namedBy]),
+    [
+      ['apps/site:gone', 'missing', null, 'apps/site', 'named', [{ by: 'step', name: 'dev/draft' }]],
+      ['apps/site:lay-out', 'listed', 'repository', 'apps/site', 'named', [{ by: 'agent', name: 'writer' }]],
+      ['apps/site:set-type', 'listed', 'repository', 'apps/site', 'named', [{ by: 'step', name: 'dev/draft' }]],
+    ],
+  );
+  const listed = (await answered<SkillList>(app.request(skills))).items.map((one) => one.metadata.name);
+  assert.deepEqual(
+    listed.filter((name) => name.includes(':') || name === 'unnamed'),
+    ['apps/site:lay-out', 'apps/site:set-type'],
+  );
+  const page = () => answered<Skill>(app.request(`${skills}/${encodeURIComponent('apps/site:lay-out')}?origin=repo`));
+  const read = await page();
+  assert.deepEqual(
+    [read.metadata.name, read.spec.description, read.status.origin, read.status.heldIn, read.status.usedBy],
+    ['apps/site:lay-out', 'Does lay-out.', 'repo', 'repository', [{ from: 'repo', name: 'writer' }]],
+  );
+  put('apps/site/.claude/skills/lay-out/SKILL.md', '---\nname: lay-out\ndescription: Lays it out again.\n---\nDo it.\n');
+  assert.equal((await page()).spec.description, 'Lays it out again.');
+  const row = `${uses}/${encodeURIComponent('apps/site:lay-out')}`;
+  assert.equal((await send('PUT', row, { gets: 'every-run' })).status, 422, 'only what names it gets it');
+  put('apps/site/.claude/skills/gone/SKILL.md', '---\nname: gone\ndescription: Back.\n---\nDo it.\n');
+  const found = await answered<SkillUse>(app.request(`${uses}/${encodeURIComponent('apps/site:gone')}`));
+  assert.equal(found.status.state, 'listed', 'the skill written where its name says is found');
 });
 
 test("a skill a built-in workflow holds, named by its agent, reads found and built in, even beside the library's copy of it", async () => {

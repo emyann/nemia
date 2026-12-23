@@ -334,15 +334,12 @@ export function runOfEnvironment(env: Readonly<Record<string, string>>, home: st
 
 /**
  * What the sweep does with the process `p`, read against the run `run`: nothing of the daemon's own process nor of a run not finished
- * and at rest; it ends one the run's sessions started (`runOf`), wherever it works; and another working in the run's worktree — the
- * folder or one inside it, never a folder named alike beside it (`<worktree>2`) — holds it. Pure.
+ * and at rest, nor of another's; it ends one the run's sessions started (`runOf`), wherever it works. Pure.
  * @param p The process, as the sweep reads it.
  * @param run The run, as the sweep reads it.
  */
 export const leftBehindOf: LeftBehindOf = (p, run) => {
-  if (p.own || !run.finished) return 'none';
-  if (p.runOf === run.id) return 'end';
-  return worksIn(p.cwd, run.worktree) ? 'holds' : 'none';
+  return !p.own && run.finished && p.runOf === run.id ? 'end' : 'none';
 };
 
 /**

@@ -82,7 +82,7 @@ export const endLeftBehind = Effect.fn('endLeftBehind')(function* (
   const toEnd = new Map<string, ProcessNow[]>();
   for (const { p, as } of seen) {
     if (as.runOf === undefined) continue;
-    const run = { id: as.runOf, finished: finished.has(as.runOf), worktree: path.join(worktrees, as.runOf) };
+    const run = { id: as.runOf, finished: finished.has(as.runOf) };
     if (leftBehindOf(as, run) === 'end') toEnd.set(as.runOf, [...(toEnd.get(as.runOf) ?? []), p]);
   }
   const ending = [...toEnd.values()].flat();

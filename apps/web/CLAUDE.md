@@ -560,8 +560,8 @@ here.
 - What a place draws of a read is `readShown` (`lib/readShown.ts`, proved by `contracts/read-shown.contract.ts`): nothing, trouble, reading,
   rereading or content, where an earlier answer is kept while the next is read (`placeholderData`) and "nothing" may be said. The words
   beside kept content come from the answer held, not from what was just asked: a stats body takes its range from `useStatsView`'s `held`
-  (`lib/useStatsView.ts`), and `CheckOutput` keeps the page and the search its lines were read with. A field that asks as it is typed asks
-  with its settled text (`lib/useSettled.ts`).
+  (`lib/useStatsView.ts`), and `CheckOutput` keeps the page and the search its lines were read with. The audit's Who and the welcome's
+  folder field ask once their text has settled (`lib/useSettled.ts`).
 
 ## Node tests of `src`
 

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 /** How long a value has to stay the same to be taken, in milliseconds. */
-const SETTLES_MS = 300;
+const SETTLES_MS = 200;
 
 /**
  * The last value of `value` that has not changed for `SETTLES_MS`; the first one at once.

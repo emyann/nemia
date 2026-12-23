@@ -1,22 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CutPress } from '@/components/look';
 import { Button, ComboBox, ComboBoxItem } from '@/components/ui/ds';
 import { folderNamesQuery } from '@/lib/api/folders';
 import { troubleOf } from '@/lib/api/read';
-
-/** How long the field waits after a key before it asks the api what is under the path. */
-const SETTLE_MS = 200;
-
-/** `typed`, once it has stood unchanged a moment, so the listing is asked once a pause and not once a key. */
-function useSettled(typed: string) {
-  const [settled, setSettled] = useState(typed);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(typed), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  return settled;
-}
+import { useSettled } from '@/lib/useSettled';
 
 /** The whole path of `name` in the folder `dir`. */
 const joined = (dir: string, name: string) => (dir.endsWith('/') ? `${dir}${name}` : `${dir}/${name}`);

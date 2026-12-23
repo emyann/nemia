@@ -86,15 +86,15 @@ export const Offered: StoryObj = { render: () => view({ at: 'offer' }) };
 /** A sign-in by the browser started: the address to open, when it stops waiting, the empty field to paste back into, and Cancel. */
 export const Waiting: StoryObj = { render: () => view({ at: 'waiting', started: BROWSER }) };
 
-/** A waiting sign-in with the address the browser was sent to pasted, Complete ready to press. */
+/** A waiting sign-in with the address the browser was sent to pasted and being completed: Complete alone draws the wait, Cancel is off. */
 export const Pasted: StoryObj = {
   render: () =>
-    view({ at: 'waiting', started: BROWSER }, null, 'http://localhost:8791/callback?code=3f1c9a0e2b7d4c6e8a10&state=pYk2v9Qm4sT7wX1z'),
-};
-
-/** The pasted address being completed: Complete alone draws the wait, and Cancel is off with none. */
-export const Completing: StoryObj = {
-  render: () => view({ at: 'waiting', started: BROWSER }, null, 'http://localhost:8791/callback?code=3f1c9a0e', 'complete'),
+    view(
+      { at: 'waiting', started: BROWSER },
+      null,
+      'http://localhost:8791/callback?code=3f1c9a0e2b7d4c6e8a10&state=pYk2v9Qm4sT7wX1z',
+      'complete',
+    ),
   play: async ({ canvasElement }) => {
     await onlyWaits(canvasElement, 'Complete', ['Cancel']);
   },

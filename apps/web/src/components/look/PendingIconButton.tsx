@@ -15,8 +15,8 @@ type PendingIconButtonProps = Omit<Exclude<ComponentProps<typeof IconButton>, { 
  * The kit's `IconButton` whose press may be still out, a `Menu`'s trigger included. While it is `pending` it draws the look's wait
  * (`Pending`) for its icon, keeps its look, its name and the focus, and takes no press and opens no menu, whatever `isDisabled` says.
  */
-export function PendingIconButton({ pending, ...props }: PendingIconButtonProps) {
+export function PendingIconButton({ pending, variant, ...props }: PendingIconButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
   const out = usePressOut(button, pending, WORKING);
-  return <IconButton {...props} {...(pending && { icon: Pending })} {...out} ref={button} />;
+  return <IconButton {...props} variant={variant} {...(pending && { icon: Pending })} {...out} ref={button} />;
 }

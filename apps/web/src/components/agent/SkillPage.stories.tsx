@@ -51,14 +51,22 @@ const over = (detail: SkillDetail, factories: string[] = ['forge']) =>
     ),
   }) satisfies Story;
 
-/** Yours, named: the switch off and free to press. */
+/** Yours, named: the switch off and free to press. Pressed and still out, it shows what was asked and waits, and Save draws no wait. */
 export const Named: Story = {
   ...over(skillDetail),
+  tags: ['network'],
+  parameters: { msw: [http.all('/api/*', () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await expect(canvasElement.querySelector('[data-skill-stats]')).toBeNull();
     await expect(await page.findByRole('switch', { name: /Load every turn/ })).not.toBeChecked();
-    await expect(page.getByRole('switch', { name: /Load every turn/ })).toBeEnabled();
+    const load = page.getByRole('switch', { name: /Load every turn/ });
+    await expect(load).toBeEnabled();
+    await userEvent.click(load.closest('label')!);
+    await waitFor(() => expect(load.closest('label')!.querySelector('[data-pending]')).not.toBeNull());
+    await expect(load).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Save' }).querySelector('[data-pending]')).toBeNull();
+    atRest();
   },
 };
 
@@ -223,22 +231,5 @@ export const InstalledEdited: Story = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(/^From /);
     await expect(canvasElement.querySelector('[data-skill-edited]')).not.toBeNull();
-  },
-};
-
-/** The switch still out: it shows what was asked and waits, and Save is off under its own word. */
-export const Switching: Story = {
-  ...over(skillDetail),
-  tags: ['network'],
-  parameters: { msw: [http.all('/api/*', () => delay('infinite'))] },
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
-    const load = await page.findByRole('switch', { name: /Load every turn/ });
-    await userEvent.click(load.closest('label')!);
-    await waitFor(() => expect(load.closest('label')!.querySelector('[data-pending]')).not.toBeNull());
-    await expect(load).toBeChecked();
-    const save = page.getByRole('button', { name: 'Save' });
-    await expect(save.querySelector('[data-pending]')).toBeNull();
-    atRest();
   },
 };

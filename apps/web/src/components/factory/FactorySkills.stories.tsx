@@ -154,6 +154,7 @@ export const Mixed: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
     await expect(canvasElement.querySelector('[data-factory-skill="old-habit"] [data-skill-note]')).not.toBeNull();
+    await expect(within(canvasElement).getByRole('button', { name: /Who gets old-habit/ })).toBeDisabled();
     await expect(canvasElement.querySelector('[data-factory-skill="lost-skill"] [data-skill-missing]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-missing]')).toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="judge-the-instructions"] [data-skill-missing]')).toBeNull();
@@ -258,13 +259,6 @@ export const Chosen: Story = {
     await userEvent.click(page.getByRole('button', { name: /Who gets review-a-change/ }));
     await userEvent.click(await within(document.body).findByRole('option', { name: 'Only where named' }));
     await expect(args.onChange).toHaveBeenCalledWith('review-a-change', 'named', undefined);
-  },
-};
-
-/** A skill the home turns off has its choice held. */
-export const Held: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: /Who gets old-habit/ })).toBeDisabled();
   },
 };
 

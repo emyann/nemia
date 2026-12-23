@@ -56,11 +56,8 @@ export const OfferedNarrow: Story = { decorators: PHONE };
 /** A sign-in waiting: the address, the empty field, Send and Cancel. */
 export const Waiting: Story = { args: { shown: WAITING }, decorators: WIDE };
 
-/** The same at a phone's width: the address wraps, the presses stack. */
-export const WaitingNarrow: Story = { args: { shown: WAITING }, decorators: PHONE };
-
-/** The code being sent: Send alone draws the wait, and Cancel is off with none. */
-export const Sending: Story = {
+/** The same at a phone's width, its code being sent: Send alone draws the wait, Cancel is off with none, the address wraps and the presses stack. */
+export const WaitingNarrow: Story = {
   args: { shown: WAITING, out: 'send', pasting: { pasted: 'CODE#STATE', onPasted: fn(), onSend: fn() } },
   decorators: PHONE,
   play: async ({ canvasElement }) => {

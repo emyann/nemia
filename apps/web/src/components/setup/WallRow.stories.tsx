@@ -134,25 +134,19 @@ export const Bare: Story = {
   },
 };
 
-/** A press on the switch sends nothing: it opens what is asked first, the focus on its field. */
+/**
+ * A press on the switch sends nothing: it opens what is asked first, the focus on its field. Allow still out waits alone: Cancel is off,
+ * the focus stays, and the switch still reads off, what the api last answered.
+ */
 export const Asking: Story = {
-  play: async ({ canvasElement }) => {
-    await userEvent.click(switchOf(canvasElement));
-    const ask = await askOf(canvasElement);
-    await expect(within(ask).getByRole('textbox', { name: 'Why (optional)' })).toHaveFocus();
-    await expect(switchOf(canvasElement)).not.toBeChecked();
-    await expect(sent).toEqual([]);
-    await settled(canvasElement);
-  },
-};
-
-/** Allow still out: it alone waits, Cancel is off, the focus stays, and the switch still reads off, what the api last answered. */
-export const Allowing: Story = {
   parameters: { msw: [http.put('/api/wall/bare', () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
     await userEvent.click(switchOf(canvasElement));
     const ask = await askOf(canvasElement);
     const why = within(ask).getByRole('textbox', { name: 'Why (optional)' });
+    await expect(why).toHaveFocus();
+    await expect(switchOf(canvasElement)).not.toBeChecked();
+    await expect(sent).toEqual([]);
     await userEvent.type(why, 'no root here{Enter}');
     await onlyWaits(ask, 'Allow', ['Cancel']);
     await expect(why).toHaveFocus();

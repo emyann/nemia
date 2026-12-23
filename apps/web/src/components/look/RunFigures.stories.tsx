@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { runViewOf } from '@/lib/api/judged';
 import { RunClock, RunCost, RunMemory } from './RunFigures';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
@@ -45,7 +45,10 @@ export const Small: StoryObj<typeof RunClock> = {
   ),
 };
 
-/** The memory the session at work holds, plain ink, its breakdown on focus: what it asked, its limit and its CPU. */
+/**
+ * The memory the session at work holds, plain ink, its breakdown on focus: what it asked, its limit and its CPU. Closed again before the
+ * picture, which would else race the pointer moved off the story, since that closes it too.
+ */
 export const Memory: StoryObj<typeof RunMemory> = {
   args: { run: { steps: [heldAt('within')] } },
   render: (args) => (
@@ -63,6 +66,8 @@ export const Memory: StoryObj<typeof RunMemory> = {
       'Limit7.6Gi',
       'CPU1.4 cores',
     ]);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(document.body).queryByRole('tooltip')).toBeNull());
   },
 };
 

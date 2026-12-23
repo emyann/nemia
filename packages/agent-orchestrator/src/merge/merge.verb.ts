@@ -21,7 +21,7 @@ import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRea
 import type { Verdict } from '../check/index.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
-import { mergeAsk, mergeOffer, stepWorking, type MergeAsk } from './merge.ts';
+import { mergeAsk, mergeOffer, sendBackOf, sendBackOffer, stepWorking, type MergeAsk, type MergeSaid } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -42,8 +42,15 @@ type MergeAsked = { run: Run; ask: MergeAsk; file: string };
 /**
  * What a merge decides on of a run's steps (`MergeReads`), off their tasks as `nemia get runs` reads them: the closeouts read with the
  * run's steps, and each check's verdict.
+ * @param steps The workflow's steps.
+ * @param run The run's record.
+ * @param phaseOf The phase of a task, by its id.
+ * @param closeoutOf How each step signed off.
+ * @param asked What the engine asked each task to sign off with.
+ * @param spendOf What each task's sessions cost.
+ * @param verdictOf What each step's current check exited with.
  */
-function mergeReads(
+export function mergeReads(
   steps: readonly StepSpec[],
   run: Run,
   phaseOf: (taskId: string) => TaskPhase,
@@ -62,19 +69,28 @@ function mergeReads(
 
 /**
  * A trial merge of a branch onto the run's base branch, by the place's trial merge (`trialMerges`), which touches no checkout, and the
- * commit the base branch was at as the place tried it.
+ * commits the base branch and the branch itself were at as the place tried it: the branch's own read by a trial of it onto itself, in the
+ * same ask.
  */
 const trialOf = (run: Run, place: Place) => (branch: string) => {
-  if (!isRepositoryRun(run)) return { trial: { error: 'no repository' }, base: null };
-  const { at, trials } = trialMerges(run.repo, [{ onto: run.branch, branch }], place);
+  if (!isRepositoryRun(run)) return { trial: { error: 'no repository' }, base: null, head: null };
+  const { at, trials } = trialMerges(
+    run.repo,
+    [
+      { onto: run.branch, branch },
+      { onto: branch, branch },
+    ],
+    place,
+  );
   const [trial = { unknown: `the place answered no trial of ${branch}` }] = trials;
-  return { trial: mergeWordOf(trial), base: at[run.branch] ?? null };
+  return { trial: mergeWordOf(trial), base: at[run.branch] ?? null, head: at[branch] ?? null };
 };
 
 /**
  * The merges `nemia decide` offers on a run awaiting a person (`Decision`): one for each loop whose merge the verb would take now
  * (`mergeAsk`, which asks the place last, once nothing else refuses it), on the commit its trial read the base at, in the words of
- * `mergeOffer`.
+ * `mergeOffer`; and one for each loop whose merge it would not take but a step past it failed, its work sent back with words
+ * (`sendBackOffer`).
  * None on any other run.
  * @param place The run's place, which makes the trial merge.
  * @param steps The workflow's steps.
@@ -105,7 +121,9 @@ export function mergeOffers(
     .filter((s) => s.loop)
     .flatMap((looping) => {
       const answer = mergeAsk(steps, run, looping.name, reads, rounds, trialOf(run, place), at);
-      return 'ask' in answer ? [mergeOffer(run, answer.ask)] : [];
+      if ('ask' in answer) return [mergeOffer(run, answer.ask)];
+      const failed = steps.find((s) => sendBackOf(steps, run, s, reads, rounds)?.step === looping.name);
+      return failed ? [sendBackOffer(run, looping, failed.name)] : [];
     });
 }
 
@@ -114,12 +132,15 @@ export function mergeOffers(
  * nothing else. The next tick honours it once, and moves the run's base to the commit merged.
  *
  * Refused before anything is written, with what to do instead (`mergeAsk`): among them a run whose result step closes no loop, pointed to
- * `nemia retry`, work whose trial merge onto the base is clean, and a base whose commit the trial
+ * `nemia retry`, work whose trial merge onto the base is clean where the asker said nothing, and a base whose commit the trial
  * did not read. The trial is the place's (`trialMerges`), which touches no checkout. An ask written by someone else between the look and
  * the write is refused as the look would have refused it, and a file at the ask's name that does not read as one is named (`strayAsk`).
  * Fails with a refusal, the verb's or one a read threw (`NotFound` for no such run); dies of anything else (`tried`).
+ * @param id The run.
+ * @param stepName The looping step or its target; left out where the run has one loop.
+ * @param said What the asker said the work is sent back for, and who asks; nothing where absent.
  */
-export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: string) {
+export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: string, said: MergeSaid = {}) {
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
@@ -141,7 +162,7 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
   );
   const at = new Date().toISOString();
   const place = yield* PlaceService;
-  const answer = (asks: readonly RoundAsk[]) => mergeAsk(steps, run, stepName, reads, asks, trialOf(run, place), at);
+  const answer = (asks: readonly RoundAsk[]) => mergeAsk(steps, run, stepName, reads, asks, trialOf(run, place), at, said);
 
   const first = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
   if ('refusal' in first) return yield* Effect.fail(mergeRefused(id, first));

@@ -27,8 +27,10 @@
  *   no result branch out is merged; under `--parallel true`, one that changes no derived path and does not conflict is merged whether it
  *   holds the base or not, as GitHub tested it merged with the base when ci ran, and `base-ci` judges main after it. A base that moved
  *   after the turn is merged into the head again, as at the turn, and pushed; `landed`
- *   then waits, Unknown, while GitHub has not shown the push or `ci` is still to come at the head, and is False only on a red `ci` there,
- *   a refresh that refuses, or what a person answers.
+ *   then waits, Unknown, while GitHub has not shown the push or `ci` is still to come at the head, waits, Unknown with the reason
+ *   `CiRed`, on a red `ci`
+ *   there, which `ci-watch.ts` judges again and sends back, and is False only on a `ci` there only cancelled, a refresh that refuses, or
+ *   what a person answers.
  * - **`landed`** with no remote (`localWrite`): the repository's own checkout, clean on the base, takes every result branch of the run in
  *   one `git merge --no-ff --no-commit`; the local check (`--local-check`) judges the merged tree and the merge is committed, or taken
  *   back and False written. The message: the subject is the first line of the run's brief, the body one line per commit of the result.
@@ -47,8 +49,8 @@
  * land step is a wait node no try of it mends. A content conflict with the base outside the paths the factory derives (a refresh that
  * leaves a path unmerged, a pull request GitHub calls conflicting under a queue, with no remote the result's merge into the base) goes back
  * to the implementer instead (`send-back.ts`, `nemia refresh <run> --base`): the condition is Unknown with the reason `SentBack` and the
- * slot is not held, the work merges the base, review reads the merge, and the land step runs again on a new try; its third conflict is
- * False for a person. A read that fails for
+ * slot is not held, the work merges the base, review reads the merge, and the land step runs again on a new try; once the run was sent
+ * back twice, conflicts and reds together, the next is False for a person. A read that fails for
  * a run is said on stderr and the pass goes on. Each False names what a person does, or the `nemia retry <run> land --recheck` that
  * makes the step's next try.
  */
@@ -520,7 +522,7 @@ function broughtUp<S extends 'True' | 'Unknown'>(
  */
 function sentBackOnGithub(r: ReturnType<typeof readGithub>, conflicts: readonly string[], refused: { message: string; reason: Reason }) {
   forwarded(r.repo, r.onto);
-  return sentBack(r.id, r.step, conflicts, refused);
+  return sentBack(r.id, r.step, { cause: 'conflict', conflicts }, refused);
 }
 
 /** The pull request merged with its title and description as the message, and the checkout fast-forwarded: the condition's word. */
@@ -555,13 +557,7 @@ function mergedOn(served: ServedRun, pr: Pr, onto: string) {
  * What `landed` refused, in words, the code that goes with them, and who unblocks it: a person answers the words before the retry, but
  * for a ci only cancelled, which a recheck reads again once CI ran it again.
  */
-function whyNot(
-  r: ReturnType<typeof readGithub>,
-  ci: { words: string; cancelled: boolean },
-  left: ReturnType<typeof leftOut>,
-  q: Queued,
-  enqueued: boolean,
-) {
+function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: ReturnType<typeof leftOut>, q: Queued, enqueued: boolean) {
   const person = (why: string, reason: Reason) => ({ why, reason, unblock: 'person' as Unblock });
   if (r.found.pull === 'other') return person('why' in r.found ? r.found.why : 'the run has several pull requests', 'SeveralPullRequests');
   if (r.found.pull === 'merged')
@@ -588,13 +584,11 @@ function whyNot(
       `#${r.pr.number} conflicts with \`${r.onto}\`: a person merges \`${r.onto}\` into \`${r.pr.headRefName}\`, resolves it and pushes`,
       'Conflicting',
     );
-  if (ci.cancelled)
-    return {
-      why: `${ci.words}, and only a green pull request lands: CI runs it again, at ${r.pr.url}/checks, and a recheck reads it`,
-      reason: 'CiCancelled' as Reason,
-      unblock: 'recheck' as Unblock,
-    };
-  return person(`${ci.words}, and only a green pull request lands: a person fixes what it names on \`${r.pr.headRefName}\``, 'CiRed');
+  return {
+    why: `${ci.words}, and only a green pull request lands: CI runs it again, at ${r.pr.url}/checks, and a recheck reads it`,
+    reason: 'CiCancelled' as Reason,
+    unblock: 'recheck' as Unblock,
+  };
 }
 
 /** The code of a place in the merge queue, from the state GitHub gives the entry; `Queued` where GitHub shows no entry yet. */
@@ -669,7 +663,7 @@ function readLanded(served: ServedRun, given: Given, waiting: ServedCheck) {
   const q = queueOfOpen(r);
   const enqueued = waiting.condition?.status === 'Unknown' && QUEUED_REASONS.includes(waiting.condition.reason ?? '');
   const current = !judge || landsAsIs(r, given, q.queue !== 'none');
-  const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge', cancelled: false };
+  const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge' };
   return { r, head, left, mergeable, pushing, ci, current, q, enqueued };
 }
 
@@ -748,6 +742,12 @@ function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: bo
         `\`${r.onto}\` moved past ${short(pr.headRefOid)} after the turn: it is merged into \`${pr.headRefName}\`${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}, ${short(pushed)} is pushed, and the landing waits for ci on it`,
     );
   }
+  if (act === 'rejudge')
+    return {
+      status: 'Unknown' as const,
+      reason: 'CiRed' as const,
+      message: `${ci.words}: nothing is merged, and ci is judged again there, which sends a red that stands back to the work`,
+    };
   if (act === 'merge') return mergedOn(served, r.pr!, r.onto);
   if (act === 'enqueue') return queuedOn(r.pr!, q, r.onto, r.id);
   const not = whyNot(r, ci, left, q, enqueued);
@@ -813,10 +813,15 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
   if (conflicts || staged.status !== 0) {
     taken(repo);
     if (conflicts)
-      return sentBack(id, landStepOf(served), conflicts.split('\n'), {
-        message: `merging the run's result into \`${onto}\` conflicts in ${conflicts.split('\n').join(', ')}: the base moved under the work. The merge is taken back.\n${retryLine(id)}`,
-        reason: 'Conflicting',
-      });
+      return sentBack(
+        id,
+        landStepOf(served),
+        { cause: 'conflict', conflicts: conflicts.split('\n') },
+        {
+          message: `merging the run's result into \`${onto}\` conflicts in ${conflicts.split('\n').join(', ')}: the base moved under the work. The merge is taken back.\n${retryLine(id)}`,
+          reason: 'Conflicting',
+        },
+      );
     return {
       status: 'False' as const,
       unblock: 'person' as const,

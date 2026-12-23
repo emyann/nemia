@@ -5,7 +5,7 @@
  */
 
 import { Schema } from 'effect';
-import { RunConditionWritten, type RetryMode, type RunApprove, type RunStepStatus } from 'objects';
+import { RunConditionWritten, RunRefreshed, type RetryMode, type RunApprove, type RunStepStatus } from 'objects';
 import { decoded } from './read.ts';
 import { call, runs, write } from './objects.ts';
 
@@ -82,6 +82,21 @@ export async function askRound(namespace: string, runId: string, step: string, h
   const asked = await runs.retry(namespace, runId, step, { mode: 'continue', round: true, ...how }, ROUND_MAY);
   return decoded(retryRoute(namespace, runId, step), AskedRoundSchema, asked, ROUND_MAY);
 }
+
+/**
+ * Send a run's work back to the loop `step` closes, as the CLI's `refresh --base --message` does: the loop's first step brings its base in
+ * and fixes what `message` says, on the same round, and every step after it goes again. Resolves with the ask, which the next tick files;
+ * rejects with the api's refusal in full, or, for an answer the board does not read, saying the ask may be written.
+ * @param namespace The namespace of the run: its factory's, `default` for a run of none.
+ * @param runId The run's id.
+ * @param step The step that closes the loop.
+ * @param message What the work is sent back for.
+ */
+export const askSendBack = (namespace: string, runId: string, step: string, message: string) =>
+  call(
+    (c) => c.runs.refresh({ params: { namespace, name: runId }, payload: { base: true, step, message } }),
+    write(RunRefreshed, ROUND_MAY),
+  );
 
 /**
  * Approve a step waiting at its gate, as the CLI's `approve` does — with `message`, `--message`, the words every step after the gate is

@@ -20,6 +20,7 @@ import type { Actor } from 'objects';
 export { budgetOf } from '../budget/budget.ts';
 import type { RetryHow } from '../retry/index.ts';
 import {
+  checkAlone,
   lackedOf,
   refusedAsksOf,
   refusedCheck,
@@ -458,7 +459,7 @@ const standsBlocked = (step: StepSpec, st: StepRecord, said: Closeout | undefine
 /** Whether the try just behind a step's current one is a recheck of that very task: its current task's check was run again. */
 const rechecked = (st: StepRecord) => {
   const last = st.tries?.at(-1);
-  return last !== undefined && last.taskId === st.taskId && last.cause === 'recheck';
+  return last !== undefined && last.taskId === st.taskId && checkAlone(last.cause);
 };
 
 /**
@@ -722,13 +723,25 @@ export type Round = {
   raise?: string[];
   /** On a merge (`by: 'merge'`): the base branch, and the commit of it the target merges, which the run's base moves to. */
   merge?: MergeOf;
+  /** On a merge: who asked it, kept on each try it moves behind (`EarlierTry.sentBack`). */
+  actor?: Actor;
 };
 
 /**
  * What `nemia refresh --base` asks, of any caller its role allows: the step that merges (the loop's target), its try that does, the base
  * branch, its commit, and the files the trial merge conflicts in.
  */
-export type MergeOf = { target: string; try: number; onto: string; sha: string; conflicts?: readonly string[] };
+export type MergeOf = {
+  target: string;
+  try: number;
+  onto: string;
+  sha: string;
+  conflicts?: readonly string[];
+  /** What the asker said the work is sent back for (`--message`): absent on a merge asked for its conflict alone. */
+  message?: string;
+  /** The commit the target's branch was at when it was sent back, which the looping step had read: absent where it was not read. */
+  head?: string;
+};
 
 /**
  * A person's `nemia retry --round`, as its ask file says it: the looping step, the round it asks for, the cap `--budget` raises, and when.

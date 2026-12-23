@@ -22,9 +22,12 @@ import type {
   PushedRead,
   PushedWrite,
   Red,
+  RejudgeAct,
+  RejudgeRead,
+  RejudgeWrite,
 } from '../../contracts/ci-write.contract.ts';
 
-export type { Act, Asked, Ci, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red };
+export type { Act, Asked, Ci, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red, RejudgeAct, RejudgeRead };
 
 /**
  * Whether the step has reached a condition: it is checking its try, a check of it waits on the condition, and every check listed before
@@ -80,4 +83,19 @@ export const mergeWrite: MergeWrite = (r) => {
   if (r.ci === 'failed') return r.red === 'rerun' ? 'rerun' : 'refuse';
   if (r.ci === 'superseded' && r.tip === 'failed') return 'refuse';
   return 'wait';
+};
+
+/**
+ * What is done with a `ci` already written on a land step: a red that names a head the run's branch moved past is judged again once the
+ * pull request shows the tip, which is pushed first where it was not; a pass is judged again where the landing then found the head red.
+ * @param r What was read of the condition, the pull request and the tip of the run's result branch.
+ */
+export const rejudgeWrite: RejudgeWrite = (r) => {
+  const open = r.pull === 'open' || r.pull === 'conflicting';
+  if (!r.stands) return 'nothing';
+  if (r.status === 'True') return r.redAtLanding && open && r.tip === 'head' ? 'rejudge' : 'nothing';
+  if (r.status !== 'False' || r.judged !== 'other') return 'nothing';
+  if (r.pull === 'merged') return 'rejudge';
+  if (!open || r.tip === 'apart') return 'nothing';
+  return r.tip === 'ahead' ? 'push' : 'rejudge';
 };

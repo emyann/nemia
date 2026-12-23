@@ -48,6 +48,7 @@ const DONE = {
   route: 'routed',
   send: 'sent',
   'send again': 'sent again',
+  'send back': 'sent back',
   sign: 'signed',
   start: 'started',
   stop: 'stopped',
@@ -254,11 +255,12 @@ const TAKEN_BACK: Readonly<Record<string, Deed>> = {
 
 /**
  * What a write did: its endpoint's, but where it takes an earlier one back, or is a refresh that merges the base, which its step or its
- * undo tells.
+ * undo tells, the work sent back where words went with it.
  */
-function deedOf({ endpoint, verb, objectRef: ref, takesBack, takeBack }: AuditEvent) {
+function deedOf({ endpoint, verb, objectRef: ref, takesBack, takeBack, words }: AuditEvent) {
   const back = takesBack === true ? TAKEN_BACK[endpoint] : undefined;
   if (back !== undefined) return back;
+  if (endpoint === 'runs.refresh' && words !== undefined) return ['send', 'send back', 'the run'] satisfies Deed;
   if (endpoint === 'runs.refresh' && (ref?.step !== undefined || takeBack !== undefined))
     return ['retry', 'merge the base into', 'the run'] satisfies Deed;
   return DEEDS[endpoint] ?? ([...(BY_VERB[verb] ?? BY_VERB.update), ref?.resource ?? endpoint] satisfies Deed);

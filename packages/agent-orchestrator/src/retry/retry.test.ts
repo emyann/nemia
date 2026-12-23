@@ -785,6 +785,32 @@ describe('retriesDue of a condition its writer said who unblocks (`nemia conditi
   });
 });
 
+describe('retriesDue of a condition written again after its verdict (`rejudgedConditions`)', () => {
+  const looped: StepSpec[] = [
+    step('implement'),
+    { ...step('review', ['implement']), loop: 'implement' },
+    { ...step('land', ['review']), checks: [{ name: 'ci', condition: 'ci', after: [] }] },
+  ];
+  const WHEN = '2026-01-01T00:00:00Z';
+  const CHECK = 'r-1-land-check-ci';
+  const ci = { step: 'land', name: 'ci', try: 1, status: 'Unknown' as const, message: '', at: WHEN, transitionedAt: WHEN, by: null };
+  const steps = {
+    implement: { taskId: 't1' },
+    review: { taskId: 't2' },
+    land: { taskId: 't3', check: { taskId: CHECK, tasks: { ci: CHECK } }, conditions: { ci } },
+  };
+  const at = phases({ t1: 'succeeded', t2: 'succeeded', t3: 'succeeded', [CHECK]: 'failed' });
+  const due = (rounds: Parameters<typeof retriesDue>[11] = []) =>
+    retriesDue(looped, onTry([], 'c1', { steps }), at, signedDone, asked, () => 1, [], undefined, undefined, undefined, undefined, rounds);
+  test('its checks are judged again on one new try, naming the one written again', () =>
+    assert.deepEqual(due(), [{ step: 'land', try: 2, mode: 'recheck', by: 'condition', again: ['ci'] }]));
+  test('a merge asked of the loop before it files its next try, so nothing is due here', () =>
+    assert.deepEqual(
+      due([{ step: 'review', round: 1, at: '2026-01-01T00:00:00Z', merge: { target: 'implement', try: 2, onto: 'main', sha: 'a' } }]),
+      [],
+    ));
+});
+
 describe('a recheck `retries:` filed: the same task, marked retried, counted by retriesSpent and by no turn', () => {
   let retried!: StepRecord;
   beforeAll(() => {

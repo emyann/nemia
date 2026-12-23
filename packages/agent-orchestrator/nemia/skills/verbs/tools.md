@@ -628,7 +628,7 @@ Its arguments:
 ## refresh
 
 ```text
-  nemia refresh <runId> [<step>] [--base [--off]]
+  nemia refresh <runId> [<step>] [--base [--message <text>] [--off]]
     take the new revisions: a run keeps the workflow, agents, skills and
     factory's rules it resolved when it started, and this pins it to the
     ones they hold now, so every filing after it — a new step, a retry,
@@ -642,6 +642,9 @@ Its arguments:
     cleanly goes back to merge it, once, on the next tick, on the round it
     is on, which the merge does not spend; the step is the one that closes
     the loop, left out where the run has one loop;
+    --base --message <text>: send the loop's work back for what you say, on
+    the round it is on: it takes its base in and fixes what the text names,
+    even where the base merges cleanly, and the steps past the loop run again;
     --base --off: take back that merge, asked and not yet filed: the ask
     is set aside, never deleted, and the loop waits on you again
 ```
@@ -657,6 +660,7 @@ Its arguments:
 - step (<step> at a shell): With base, the looping step whose loop's work merges its base.
 - base (--base at a shell): Whether the loop's work is sent to merge its base (--base), rather than the run pinned to the new revisions.
 - off (--off at a shell): With base, takes back the merge of the base asked of the loop and not yet filed (--off), setting the ask aside.
+- message (--message at a shell): With base, what the loop's work is sent back for (--message), handed to the step that does the work: it goes back even where the base merges cleanly. Refused with off.
 
 ## say
 

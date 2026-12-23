@@ -4,7 +4,7 @@
  * of them. Pure; what reads a step's standing to judge a try — `retryable` and `retriesDue` — is `retry.ts`'s, and `retryRefusal`
  * `retry-refusal.ts`'s.
  */
-import { lackedOf, refusedAsksOf, tryOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
+import { checkAlone, lackedOf, refusedAsksOf, tryOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { Actor, RetryMode, TryCause } from 'objects';
 import { isObjectOrArray } from 'effect/Predicate';
@@ -79,6 +79,7 @@ export const TRY_CAUSES = [
   'recheck',
   'round',
   'merge',
+  'condition',
   'back',
 ] as const satisfies readonly TryCause[];
 
@@ -119,7 +120,9 @@ const upgradeTry = (t: unknown) => {
  * model a `--model` named. A recheck replaces only the check, so the try after one has the same `taskId`, none for a wait node's, which
  * files no task. Or `round`: the step's loop went round again (`roundFiled`), and the try after it is the next round's. Or `merge`: the
  * loop was filed again on the round it is on, for its target to merge the base (`nemia refresh --base`), which no round counts
- * (`roundIn`). Or `back`: a try a run sent back with its work, which only a record written before the core stopped landing runs holds.
+ * (`roundIn`). Or `condition`: a check's condition was written again after its verdict was recorded, so the checks were judged again
+ * on the same task (`conditionRejudged`), which no `retries:` counts. Or `back`: a try a run sent back with its work, which only a record
+ * written before the core stopped landing runs holds.
  */
 export type EarlierTry = {
   taskId: string | null;
@@ -135,6 +138,11 @@ export type EarlierTry = {
   retried?: true;
   /** The cap a person raised the step's `budget:` to for the try after this one (`--budget`): in force from it on (`budgetOf`). */
   budget?: number;
+  /**
+   * On `cause: 'merge'`: who sent the loop's work back, what for, and the commit it was at, each where the ask said it. Absent on a try
+   * recorded before a send-back was kept.
+   */
+  sentBack?: { actor?: Actor; message?: string; head?: string };
 };
 
 /**
@@ -168,7 +176,8 @@ export type RetryHow = { mode: RetryMode; model?: string; message?: string; budg
 /**
  * A try to file on this pass: of which step, its number, how, on whose word — `retries:`, a person's `ask`, `signoff`, the run's one
  * continuation a round of a session that ended without its closeout, or `pause`, the ask `nemia pause --now` wrote for the task it stopped
- * — and, for a person's, what they said with it.
+ * — or `condition`, a check's condition written again after its verdict (`rejudgedConditions`) — and, for a person's, what they said
+ * with it.
  *
  * `stopFirst` on a person's try of a step whose task has not settled (`retriesDue`): the pass asks the engine to stop that session — once,
  * as the engine's `stopRequested` says — and files nothing. A later pass, once the task has settled, reads the try due as one of a stopped
@@ -186,7 +195,9 @@ export type Retry = {
   pastCap?: true;
   /** The one refused check a person's recheck runs again (`--check`), every other check's task kept. */
   check?: string;
-  by: 'retries' | 'signoff' | 'ask' | 'pause';
+  /** The checks whose condition was written again (`by: 'condition'`): judged again on this try, though one of them passed. */
+  again?: readonly string[];
+  by: 'retries' | 'signoff' | 'ask' | 'pause' | 'condition';
   stopFirst?: true;
   runsOn?: true;
 };
@@ -252,13 +263,17 @@ export const signoffDue = (record: StepRecord, asked: CloseoutAsked, refused = f
  */
 export const modeWord = (how: { mode: RetryMode; model?: string }) => (how.model ? `--model ${how.model}` : `--${how.mode}`);
 
+/** How a try filed because a condition was written again is said: the checks run again, and nothing else. */
+const REJUDGED = 'checked again, its condition was written again';
+
 /**
- * The note that says a try, and on whose word: `retries:`, an ask to sign off, or `nemia retry` and what it was typed with.
+ * The note that says a try, and on whose word: `retries:`, a condition written again, an ask to sign off, or `nemia retry` and what it
+ * was typed with.
  * @param r The try to file.
  * @param step The step's spec, whose `retries:` is said.
  */
 export const tryWord = (r: Retry, step: StepSpec) =>
-  `${r.step}: try ${r.try} — ${r.by === 'retries' ? `retries: ${step.retries}${r.mode === 'recheck' ? ', its check run again: the machine ran out of memory' : ''}` : r.by === 'signoff' ? 'an ask to sign off, once a round' : askedWord(r)}`;
+  `${r.step}: try ${r.try} — ${r.by === 'retries' ? `retries: ${step.retries}${r.mode === 'recheck' ? ', its check run again: the machine ran out of memory' : ''}` : r.by === 'signoff' ? 'an ask to sign off, once a round' : r.by === 'condition' ? REJUDGED : askedWord(r)}`;
 
 /**
  * A try asked for, as `tryWord` says it: by `nemia pause --now`, which stopped its session or check, or by `nemia retry` as it was typed.
@@ -267,6 +282,9 @@ const askedWord = (r: Retry) =>
   r.by === 'pause'
     ? `${r.mode === 'recheck' ? 'rechecked' : 'continued'} after nemia pause --now`
     : `nemia retry ${modeWord(r)}${r.budget !== undefined ? ` --budget ${r.budget}` : ''}${r.message !== undefined ? ', with your answer' : ''}`;
+
+/** Why the try `retry` replaces is moved behind: a person's or a pause's by its mode, a recheck so but a condition's. */
+const causeOf = ({ by, mode }: Retry) => (by !== 'condition' && (by === 'ask' || by === 'pause' || mode === 'recheck') ? mode : by);
 
 /**
  * A step's record once a try is filed: the current try moved behind, with what replaced it, and the new one in
@@ -287,7 +305,7 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
   const over: EarlierTry = {
     taskId: record.taskId,
     ...(check ? { check } : {}),
-    cause: retry.by === 'ask' || retry.by === 'pause' || retry.mode === 'recheck' ? retry.mode : retry.by,
+    cause: causeOf(retry),
     ...(retry.by === 'pause' ? { paused: true as const } : {}),
     ...(retry.by === 'retries' && retry.mode === 'recheck' ? { retried: true as const } : {}),
     ...(retry.model ? { model: retry.model } : {}),
@@ -312,7 +330,7 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
  */
 export function sessionModel(step: StepSpec, record: StepRecord | undefined) {
   for (const t of [...(record?.tries ?? [])].reverse()) {
-    if (t.cause === 'recheck') continue;
+    if (checkAlone(t.cause)) continue;
     if (t.cause === 'fresh') return t.model ?? step.model;
   }
   return step.model;
@@ -326,7 +344,7 @@ export function sessionModel(step: StepSpec, record: StepRecord | undefined) {
  * @param record The step's record, or undefined where the run has none of it.
  */
 export const turnsOf = (record: StepRecord | undefined) =>
-  (record?.tries ?? []).filter((t) => t.taskId === record?.taskId && t.cause !== 'recheck').length;
+  (record?.tries ?? []).filter((t) => t.taskId === record?.taskId && !checkAlone(t.cause)).length;
 
 /**
  * The asks a record already answers — each names a try its step has reached. The tick consumes these.
@@ -360,6 +378,7 @@ export const dueNote = (step: StepSpec, run: Run, r: Retry) => {
   if (r.by === 'signoff')
     return `try ${r.try} due — an ask to sign off, once a round: ${signoffWhy(run.steps[step.name], 'its session ended without its closeout')}`;
   if (r.by === 'pause') return pausedNote(r);
+  if (r.by === 'condition') return `try ${r.try} due — ${REJUDGED}`;
   if (r.mode === 'recheck')
     return `try ${r.try} due — retries: ${step.retries ?? 0}, ${retriesSpent(run.steps[step.name])} spent: the machine ran out of memory and killed a process of its check, and the next tick runs it again`;
   return `try ${r.try} due — retries: ${step.retries ?? 0}, ${retriesSpent(run.steps[step.name])} spent`;

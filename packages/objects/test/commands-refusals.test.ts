@@ -69,6 +69,14 @@ test('refresh --off goes with --base alone', () => {
   assert.equal(refusedBy('refresh', ['r-1', 'review', '--base', '--off']), null);
 });
 
+test('refresh --message goes with --base, not blank, and never with --off', () => {
+  names(refusedBy('refresh', ['r-1', '--message', 'fix it']), '--base', 'nemia refresh r-1');
+  names(refusedBy('refresh', ['r-1', '--base', '--message', ' ']), '--message');
+  names(refusedBy('refresh', ['r-1', '--base', '--off', '--message', 'fix it']), '--message', '--off');
+  assert.equal(refusedBy('refresh', ['r-1', '--base', '--message', 'fix it']), null);
+  assert.equal(refusedBy('refresh', ['r-1', 'review', '--base', '--message', 'fix it']), null);
+});
+
 test("retry's command line keeps today's refusals", () => {
   names(refusalOf(['r-1', 'impl', '--fresh', '--recheck'], RETRY.spec), 'nemia retry', '--continue, --fresh, --model <m>, --recheck');
   names(

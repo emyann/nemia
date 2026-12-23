@@ -13,7 +13,7 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, ProposalAct, StepStatusWord } from 'objects';
+import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, ProposalAct, StepStatusWord, TryCause } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
@@ -297,6 +297,14 @@ export const taskTryOf = (run: Run, step: string) => {
 };
 
 /**
+ * Whether what moved a try behind replaced its check alone, and kept its task and the session's turn: a recheck, or a condition written
+ * again (`condition`). Pure.
+ * @param cause Why the try was moved behind.
+ */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- inferred, it is a predicate, a cast tsverify does not take
+export const checkAlone = (cause: TryCause | undefined): boolean => cause === 'recheck' || cause === 'condition';
+
+/**
  * The try the current turn of a step's task was given, from 1: the try it is on, less each recheck behind it, since a recheck replaces the
  * check alone and the session's turn — and the closeout it gave — stays the try's before it. A try answered into the session the task
  * holds open is a turn of its own, and its own try. What a closeout read off the task's current turn belongs to (`closeoutsOf`). Pure.
@@ -306,7 +314,7 @@ export const taskTryOf = (run: Run, step: string) => {
 export const turnTryOf = (run: Run, step: string) => {
   const tries = run.steps[step]?.tries ?? [];
   let at = tries.length + 1;
-  while (at > 1 && tries[at - 2]?.cause === 'recheck') at--;
+  while (at > 1 && checkAlone(tries[at - 2]?.cause)) at--;
   return at;
 };
 
@@ -541,6 +549,12 @@ export function oneLine(text: string, cap: number) {
   const line = text.trim().replace(/\s+/g, ' ');
   return line.length <= cap ? line : `${line.slice(0, cap - 1).trimEnd()}…`;
 }
+
+/**
+ * The first sentence of free text, on one line: up to its first full stop before a space, or its first line's end.
+ * @param text The free text: a condition's message, or what an asker said.
+ */
+export const firstSentence = (text: string) => (text.trim().split(/(?<=\.)\s|\n/)[0] ?? '').replace(/\.$/, '').trim();
 
 /** The most denied calls a line names before it counts the rest: `denied: A, B, C, D, E and 3 more`. */
 export const DENIED_SHOWN = 5;

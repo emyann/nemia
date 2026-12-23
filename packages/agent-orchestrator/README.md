@@ -520,7 +520,7 @@ is set. What the check asks of the machine is the step's `checkMemory: 256Mi`, a
 load where the runtime reads no quantity off it and on a step with no `check:` (`checkMemoryOf`): the check is filed with it as its
 request alone, admitted by it, and run under the engine's default limit beside it, as a LimitRange's default limit lands on a container
 that names a request alone. One of several `checks:` asks its own `memoryRequest:` where it names one, in place of `checkMemory:`, so a script
-of a second is not counted at what the test suite beside it needs, and the task of a condition written asks `64Mi` whatever the step says. A check that only waits on another service asks little, and is admitted while sessions that ask more wait.
+of a second is not counted at what the test suite beside it needs, and the task of a condition written asks none, `'0'`, whatever the step says, so a verdict never waits for room. A check that only waits on another service asks little, and is admitted while sessions that ask more wait.
 Absent, the check asks the daemon's `WF_CHECK_MEMORY_REQUEST` (a Kubernetes quantity, refused above `WF_MEMORY_LIMIT`; `nemia service install --size auto` writes 3 GiB), else its `WF_MEMORY_REQUEST`. Every check is filed at `CHECK_PRIORITY`, above every session's filing and below a person's turn, so a check that waits for memory goes before a newer session and holds its memory against it, and its step's note says `check waits for memory`. What each session of the step asks is its `memoryRequest: 1Gi`, a container's `resources.requests.memory`, apart from its
 limit: refused at load where the runtime reads no quantity off it, above the step's own `memory:`, and on a remote agent
 (`memoryRequestOf`); each session is filed with it beside its limit, admitted by it, and given the engine's default limit where the step
@@ -2680,6 +2680,11 @@ written False. A False refuses it as any failed check does and the run waits on 
 It takes `kind:`, `after:`, `gate:` and `place:`; load refuses any other key, an instruction, an empty or repeated list, `check:`
 beside it, and the node inside a loop's span. A factory hires no agent into it.
 
+A condition written again after its check's verdict was recorded is judged again by the tick (`conditionRejudged`, proved by
+`contracts/condition-rejudged.contract.ts`): a step refused by a False that now reads Unknown or True gets its next try, cause
+`condition`, with no `retries:` spent and nothing asked of a person. A row still checking says a False as soon as it is written. The
+check of a condition only prints that verdict, so it asks no memory (`requests.memory: '0'`) and never waits for room.
+
 ## Files a person gives the run: `wf start --input`
 
 A brief is text, and a step can read a screenshot or a spec from disk, but nothing told it where one was. For one run the
@@ -2956,7 +2961,8 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   that holds the old key still reads: the record decodes with the key dropped.
 - **`wf decide <run>` says where the branch stands**: ahead of the base branch, merged, gone or unread, and the commands that merge it.
   Where the trial merge collides it says so, and `wf refresh <run> <step> --base` files the step again to merge the base in
-  (*A loop's rounds*, `docs/architecture.md`). The merge is askable after the steps past the loop were filed, by any caller its role
+  (*A loop's rounds*, `docs/architecture.md`). With `--message "<what to fix>"` the work goes back even where it merges cleanly: the
+  loop's target brings the base in and fixes what the words say, and the reviewer reads only the commits since. The merge is askable after the steps past the loop were filed, by any caller its role
   allows: they run again after it, and only a step past the loop that is at work holds it off until it ends.
 - **A run's result is the work its last steps made** (`resultBranchesOf`): the terminal steps' branches, never `main`, which would answer yes
   to everything. A terminal step that runs no session and has no branch (a wait a program lands, a card, a workflow node) gives those of the

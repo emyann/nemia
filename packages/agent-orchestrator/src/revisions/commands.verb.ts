@@ -13,7 +13,9 @@ import { refreshRun } from './pin.verb.ts';
 import { type Drift } from './revisions.ts';
 
 /**
- * What `nemia refresh` takes: the run, and the ask as the api is sent it (`objects`' `RunRefresh`): `base`, its looping step, and `off`;
+ * What `nemia refresh` takes: the run, and the ask as the api is sent it (`objects`' `RunRefresh`): `base`, its looping step, what its
+ * work is
+ * sent back for (`message`), and `off`;
  * and who asks (`actor`, objects' `Actor`), which the api hands of its caller and a take-back keeps — none from the command line.
  */
 export const RefreshInput = Schema.Struct({ runId: Schema.String, ...RunRefresh.fields, actor: Schema.optionalKey(Actor) });
@@ -21,7 +23,7 @@ export type RefreshInput = typeof RefreshInput.Type;
 
 /**
  * `nemia refresh`: a run asked to take the new revisions of the kinds it resolved, and the drift it was asked on; or, with `--base`, a
- * loop's work sent back to merge its base branch, on the round it is on (what `nemia merge` was, decision 7).
+ * loop's work sent back to merge its base branch, on the round it is on, with `--message` for what it says.
  *
  * With `--base --off`, the merge asked and not yet filed is taken back instead (`takeBackAsk`): set aside, never deleted, with when and
  * by whom, and the loop waits on the person again.
@@ -64,7 +66,10 @@ export const REFRESH: Served<
         ...(taken.stray ? { stray: true as const } : {}),
       };
     }
-    const { run, ask, file } = yield* mergeRun(runId, input.step);
+    const { run, ask, file } = yield* mergeRun(runId, input.step, {
+      ...(input.message === undefined ? {} : { message: input.message }),
+      ...(input.actor === undefined ? {} : { actor: input.actor }),
+    });
     const looping = (yield* stepsOf(run)).find((s) => s.name === ask.step);
     if (looping === undefined)
       throw new Error(`run ${run.id} has no step ${ask.step}, which its merge asks: report it as a defect of nemia refresh --base`);

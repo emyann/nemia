@@ -437,6 +437,8 @@ function runTriesItself(c: Judged) {
     const why = signoffWhy(run.steps[name], 'its session ended without the closeout it was asked for');
     return `the run continues ${name} itself: ${why}, once a round, told to sign off, before it waits on you — the next tick files try ${next}. Wait for it: nemia get runs ${run.id}.`;
   }
+  if (itself?.by === 'condition')
+    return `the run runs ${name}'s check again itself: its condition was written again, so the next tick judges it as try ${next}. Wait for it: nemia get runs ${run.id}.`;
   if (itself?.mode === 'recheck') {
     const left = (step.retries ?? 0) - retriesSpent(run.steps[name]);
     return `the run runs ${name}'s check again itself: the machine ran out of memory and killed a process of it, and \`retries: ${step.retries}\` has ${left} left, so the next tick runs it as try ${next}. Wait for it: nemia get runs ${run.id}.`;

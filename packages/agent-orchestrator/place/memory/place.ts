@@ -56,6 +56,7 @@ export const declared: PlaceDeclared = {
     merge: 'world.stage(workspace, {sha}), then world.commit',
     showMerge: 'world.read(repo, head)',
     lastMerge: 'world.read(repo, head)',
+    showSince: 'ask the test place what changed since {from} (report)',
   },
 };
 

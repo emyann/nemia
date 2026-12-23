@@ -32,10 +32,12 @@ export type Pull = 'none' | 'open' | 'conflicting' | 'merged' | 'other';
 export type Mergeable = 'yes' | 'no' | 'unknown';
 
 /**
- * The CI context the factory names (`ciCheck`) at the open pull request's head: `green`, every check of it passed there, or neither the
- * head nor its base declares a CI workflow; `pending`, none reported there yet or none over yet; `red`, one over and not passed.
+ * The CI context the factory names (`ciCheck`) at the open pull request's head: `green`, every check of it passed there, or neither
+ * the head nor its base declares a CI workflow; `pending`, none reported there yet or none over yet; `red`, one over and failed;
+ * `cancelled`, one over and not passed, and every one of those only cancelled: nothing judged the head, so nothing is there to
+ * mend.
  */
-export type HeadCi = 'green' | 'pending' | 'red';
+export type HeadCi = 'green' | 'pending' | 'red' | 'cancelled';
 
 /**
  * The repository's own checkout as the local landing reads it: `ready`, on the base branch, clean, with no merge in progress; `ours`, a
@@ -64,15 +66,17 @@ export type Queue = 'none' | 'merge' | 'other';
 export type TurnAct = 'nothing' | 'pass' | 'parallel' | 'wait' | 'refresh' | 'push' | 'refuse';
 
 /**
- * What the program does for the condition `landed` on GitHub: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why, and
- * where the pull request is in the queue the code of its entry's state and its position; `refresh`, bring the head up to the base that
- * moved past it after the turn, as `turn`'s `refresh` does, then write `Unknown` naming the head pushed for `ci` to judge, or `False`
- * where the merge or the refresh refuses; `merge`, merge the pull request with a merge commit at its head, its title and description the
- * message, then write `True`, or `False` where GitHub declines; `enqueue`, add the pull request at its head to the base's merge queue
- * (`enqueuePullRequest`, `expectedHeadOid`), then write `Unknown` with a code that says it is queued, or `False` where GitHub declines;
- * `refuse`, write `False`.
+ * What the program does for the condition `landed` on GitHub: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why,
+ * and where the pull request is in the queue the code of its entry's state and its position; `refresh`, bring the head up to the
+ * base that moved past it after the turn, as `turn`'s `refresh` does, then write `Unknown` naming the head pushed for `ci` to
+ * judge, or `False` where the merge or the refresh refuses; `merge`, merge the pull request with a merge commit at its head, its
+ * title and description the message, then write `True`, or `False` where GitHub declines; `enqueue`, add the pull request at its
+ * head to the base's merge queue (`enqueuePullRequest`, `expectedHeadOid`), then write `Unknown` with a code that says it is
+ * queued, or `False` where GitHub declines; `rejudge`, write `Unknown` with the code that says ci is red at the head that would
+ * land, so the watch on ci, which judged an earlier head or an earlier run of it, judges it again and sends it back where it stays
+ * red; `refuse`, write `False`.
  */
-export type LandAct = 'nothing' | 'pass' | 'wait' | 'refresh' | 'merge' | 'enqueue' | 'refuse';
+export type LandAct = 'nothing' | 'pass' | 'wait' | 'refresh' | 'merge' | 'enqueue' | 'rejudge' | 'refuse';
 
 /**
  * What the program does for the condition `landed` with no remote: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why;
@@ -175,6 +179,9 @@ const openOurs = (r: { pull: Pull; ours: boolean }) => (r.pull === 'open' || r.p
 /** The run's open pull request, whole, at its result branch's tip: a head the landing may bring up, wait on or merge. */
 const wholeOurs = (r: LandRead) => openOurs(r) && !r.leftOut;
 
+/** CI is over at the head and did not pass it: a job failed, or was only cancelled. */
+const notPassed = (r: { ci: HeadCi }) => r.ci === 'red' || r.ci === 'cancelled';
+
 /** The run's pull request is open, mergeable or conflicting, whoever's head it has. */
 const isOpen = (r: { pull: Pull }) => r.pull === 'open' || r.pull === 'conflicting';
 
@@ -185,11 +192,14 @@ const unserialized = (r: TurnRead) => r.queue && !r.derives;
 const queued = (r: LandRead) => r.entry || (r.enqueued && !r.removed);
 
 /**
- * The run's own whole pull request on a base with a queue, out of it, and removed after the program queued it, or red, conflicting or
- * behind a queue that does not merge.
+ * The run's own whole pull request on a base with a queue, out of it, and removed after the program queued it, or its
+ * ci only cancelled, conflicting, or behind a queue that does not merge.
  */
 const refusedByTheQueue = (r: LandRead) =>
-  r.queue !== 'none' && wholeOurs(r) && !queued(r) && (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'red');
+  r.queue !== 'none' &&
+  wholeOurs(r) &&
+  !queued(r) &&
+  (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'cancelled');
 
 /** The run's open pull request is behind the tip of its result branch here, which `origin` does not hold yet. */
 const unpushed = (r: TurnRead) => isOpen(r) && r.ahead && !r.pushing;
@@ -287,7 +297,7 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
     },
     waitsForGitHubOrTheQueue: {
       description:
-        "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request; or, with no queue, the run's own whole head holds the base and its ci is not red but is still to come or GitHub has not computed it mergeable; or, with a queue, the run's own whole pull request stands in it, or is not yet queued on this try and its ci is still to come or GitHub has not computed it mergeable: a head just pushed or queued is waited on, never refused",
+        "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request; or, with no queue, the run's own whole head holds the base and its ci is neither red nor cancelled but is still to come or GitHub has not computed it mergeable; or, with a queue, the run's own whole pull request stands in it, or is not yet queued on this try and its ci is still to come or GitHub has not computed it mergeable: a head just pushed or queued is waited on, never refused",
       condition: ({ input: [r], output }) =>
         (output === 'wait') ===
         (live(r) &&
@@ -295,7 +305,7 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
             (r.queue === 'none' &&
               wholeOurs(r) &&
               r.current &&
-              r.ci !== 'red' &&
+              !notPassed(r) &&
               (r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes')) ||
             (r.queue !== 'none' &&
               wholeOurs(r) &&
@@ -311,9 +321,19 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
       condition: ({ input: [r], output }) =>
         !(live(r) && r.queue !== 'none' && wholeOurs(r) && r.enqueued && r.removed && !r.entry) || output === 'refuse',
     },
+    judgesARedHeadAgainRatherThanCallAPerson: {
+      description:
+        "A red ci at the run's own whole head that would land is handed back to be judged again exactly where the program would otherwise merge or queue it on a green one: with no queue at a head that holds the base, with a queue before it was queued; it is never written False here, since a red goes back to the work",
+      condition: ({ input: [r], output }) =>
+        (output === 'rejudge') ===
+        (live(r) &&
+          wholeOurs(r) &&
+          r.ci === 'red' &&
+          ((r.queue === 'none' && r.current) || (r.queue === 'merge' && r.pull === 'open' && !queued(r) && !r.enqueued))),
+    },
     refusesOnlyWhatAPersonAnswers: {
       description:
-        "False is written exactly where the run has no pull request open nor merged, several or one merged other than by a merge commit, a pull request that is not its own and is no push GitHub has yet to show, or a result branch left out; or, with no queue, a red ci at a head that holds the base; or, with a queue, the run's own pull request out of the queue and either removed by GitHub after the program queued it on this try, or not yet queued and red, conflicting, or behind a queue that does not merge with a merge commit",
+        "False is written exactly where the run has no pull request open nor merged, several or one merged other than by a merge commit, a pull request that is not its own and is no push GitHub has yet to show, or a result branch left out; or, with no queue, a ci only cancelled at a head that holds the base; or, with a queue, the run's own pull request out of the queue and either removed by GitHub after the program queued it on this try, or not yet queued and its ci only cancelled, conflicting, or behind a queue that does not merge with a merge commit",
       condition: ({ input: [r], output }) =>
         (output === 'refuse') ===
         (live(r) &&
@@ -322,7 +342,7 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
             (r.pull === 'merged' && r.leftOut) ||
             (isOpen(r) && !r.ours && !r.pushing) ||
             (openOurs(r) && r.leftOut) ||
-            (r.queue === 'none' && wholeOurs(r) && r.current && r.ci === 'red') ||
+            (r.queue === 'none' && wholeOurs(r) && r.current && r.ci === 'cancelled') ||
             refusedByTheQueue(r))),
     },
     neverMergesOrQueuesTwice: {
@@ -368,39 +388,42 @@ export type LocalWrite = Implementation<typeof localWriteSpec>;
  */
 export type SendBackRead = {
   /**
-   * The refusal is a content conflict with the base outside the paths the factory derives: a path the refresh left unmerged (`Unmerged`),
-   * a pull request GitHub calls CONFLICTING, or the local merge of the result into the base that conflicts. Every other refusal is not.
+   * What the landing met. `conflict`: a content conflict with the base outside the paths the factory derives, a path the refresh
+   * left unmerged (`Unmerged`), a pull request GitHub calls CONFLICTING, or the local merge of the result into the base that
+   * conflicts. `red`: CI at the head that would land is red, a line of the change's failed it or its failed jobs were re-run once
+   * and it stayed red. `other`: every other refusal.
    */
-  readonly conflict: boolean;
+  readonly cause: 'conflict' | 'red' | 'other';
   /**
-   * How many times the run was sent back for a conflict at its landing already: the land step's tries moved behind by a merge of the
-   * base (`cause: 'merge'`), as `nemia step <run> <land step>` serves them.
+   * How many times the landing sent the run back already, conflicts and reds together: the land step's tries moved behind by a merge of
+   * the base (`cause: 'merge'`) no person asked for (`sentBack.by`), as `nemia step <run> <land step>` serves them.
    */
   readonly sent: number;
 };
 
 /**
- * What the landing does with the refusal: `send`, ask the merge of the base into the loop's work (`nemia refresh <run> --base`), which
- * files the implementer again with the conflicting paths named, and write the condition `Unknown` with the code that says it was sent
- * back; `refuse`, write `False` for a person, as before, its words saying how many merges were asked where it is the bound that stops it.
+ * What the landing does with the refusal: `send`, send the loop's work back (`nemia refresh <run> --base`, with `--message` for a
+ * red), which files the implementer again told the conflicting paths or the failing jobs, and write the condition `Unknown` with
+ * the code that says it was sent back; `refuse`, write `False` for a person, as before, its words saying how many times it was sent
+ * back where it is the bound that stops it.
  */
 export type SendBackAct = 'send' | 'refuse';
 
-/** The most times one run is sent back for a conflict at its landing before its next conflict waits on a person. */
+/** The most times the landing sends one run back, conflicts and reds together, before the next waits on a person. */
 const SEND_BACKS = 2;
 
 const sendBackWriteSpec = spec<(read: SendBackRead) => SendBackAct>({
   requires: ({ input: [r] }) => Number.isInteger(r.sent) && r.sent >= 0,
   ensures: {
-    sendsBackOnlyAConflict: {
+    sendsBackOnlyWhatTheWorkCanMend: {
       description:
-        'Only a content conflict with the base is sent back to the implementer: a red ci, a pull request that is not the run’s own, an entry the merge queue removed and every other refusal stay a person’s',
-      condition: ({ input: [r], output }) => (!r.conflict ? output === 'refuse' : true),
+        "Only a content conflict with the base or a red ci goes back to the implementer: a pull request that is not the run's own, an entry the merge queue removed and every other refusal stay a person's",
+      condition: ({ input: [r], output }) => (r.cause === 'other' ? output === 'refuse' : true),
     },
-    sendsBackAConflictTwiceAtMost: {
+    sendsBackTwiceAtMostConflictsAndRedsTogether: {
       description:
-        'A conflict is sent back exactly while the run was sent back fewer than twice: its third conflict waits on a person, however its landing is tried',
-      condition: ({ input: [r], output }) => (output === 'send') === (r.conflict && r.sent < SEND_BACKS),
+        'A conflict or a red is sent back exactly while the run was sent back fewer than twice, whichever each was for: the third waits on a person, however its landing is tried',
+      condition: ({ input: [r], output }) => (output === 'send') === (r.cause !== 'other' && r.sent < SEND_BACKS),
     },
   },
 });

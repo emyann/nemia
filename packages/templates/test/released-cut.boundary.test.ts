@@ -169,10 +169,42 @@ test('a patch over a base that took a minor since takes the patch above the base
   assert.equal(record(at.ws).sdlc?.version, `${major}.${minor + 1}.1`);
 });
 
+/**
+ * Gives the fixture `root` an orchestrator of its own, beside its templates, so the lint reads the add-ons the fixture holds rather than
+ * this repository's: an add-on here may need a minor of its major, which a major landed at `.0.0` never is.
+ */
+function ownOrchestrator(root: string) {
+  const repo = path.join(TEMPLATES, '..', '..');
+  const modules = path.join(root, 'node_modules');
+  fs.rmSync(modules);
+  fs.mkdirSync(modules);
+  for (const name of fs.readdirSync(path.join(repo, 'node_modules')))
+    if (name !== 'agent-orchestrator') fs.symlinkSync(path.join(repo, 'node_modules', name), path.join(modules, name));
+  const own = path.join(root, 'packages', 'agent-orchestrator');
+  const orchestrator = path.join(repo, 'packages', 'agent-orchestrator');
+  for (const name of ['package.json', 'bin', 'src', 'place', 'servers', 'skills', 'workflows', 'nemia'])
+    fs.cpSync(path.join(orchestrator, name), path.join(own, name), { recursive: true });
+  if (fs.existsSync(path.join(orchestrator, 'node_modules')))
+    fs.symlinkSync(path.join(orchestrator, 'node_modules'), path.join(own, 'node_modules'));
+  fs.symlinkSync(own, path.join(modules, 'agent-orchestrator'));
+  fs.cpSync(path.join(repo, 'package.json'), path.join(root, 'package.json'));
+  fs.appendFileSync(path.join(root, '.gitignore'), 'packages/agent-orchestrator\npackage.json\n');
+}
+
 test("a major whose starting add-ons need it lands over the last major's base, which they do not lint at", () => {
   const at = world();
+  ownOrchestrator(at.root);
   const [major] = at.at;
-  change(at, { 'sdlc/RULES.md': appended('The last major.') }, [major - 1, 3, 0]);
+  const addOn = 'add-ons/github-landing';
+  const needsTheMajor = {
+    [`${addOn}/nemia.yaml`]: (text: string) => text.replace(/version: ">=\S+ </, `version: ">=${major} <`),
+    [RELEASED]: (text: string) => {
+      const recorded = JSON.parse(text) as Record<string, { version: string; digest: string }>;
+      const digest = digestOf(at.ws, addOn, modesOf(at.ws));
+      return JSON.stringify({ ...recorded, [addOn]: { version: recorded[addOn]?.version, digest } });
+    },
+  };
+  change(at, { ...needsTheMajor, 'sdlc/RULES.md': appended('The last major.') }, [major - 1, 3, 0]);
   ok(at.root, 'branch', 'b');
   change(at, { 'sdlc/RULES.md': appended('A minor of the last major landed.') }, [major - 1, 4, 0]);
   ok(at.root, 'checkout', '-q', 'b');

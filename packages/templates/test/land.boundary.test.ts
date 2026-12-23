@@ -231,15 +231,13 @@ test('a base that moves after the turn is merged into the head by landed, which 
   assert.equal(merges[0].argv[5], pushed, 'merged at the head the landing pushed, which ci judged');
 });
 
-test('REFUSED: a red ci at a head that holds the base writes False with the retry, and nothing is merged', () => {
+test('a red ci at a head that holds the base writes landed Unknown, CiRed, for ci to be judged again there, never False, and nothing is merged', () => {
   const w = world('held');
   const tip = w.runs['r-1'].tip;
   const red = viewsWith([{ name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }]);
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...red, { when: 'pr list', out: JSON.stringify([listed('r-1', tip)]) }]);
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status], ['landed', 'False']);
-  assert.equal(landed.unblock, 'person', 'the land step is a wait node: no try of it mends the change');
-  assert.ok(landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
+  assert.deepEqual([landed.name, landed.status, landed.reason], ['landed', 'Unknown', 'CiRed']);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), tip, 'nothing is pushed');
 });
@@ -546,13 +544,13 @@ test('a conflict outside the derived paths at the turn is sent back to the imple
   assert.deepEqual([again.written, again.asked], [[], []], 'a turn sent back is not read again, nor the merge asked twice');
 });
 
-test('a run sent back twice already waits on a person at its third conflict: False, saying how many merges were asked', () => {
+test('a run sent back twice already waits on a person at its third conflict: False, saying how often it was sent back', () => {
   const w = world('other');
   const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, merges: 2 });
   const turn = only(r);
   assert.deepEqual([turn.status, turn.reason, turn.unblock], ['False', 'RefreshRefused', 'person']);
   assert.ok(
-    turn.message.includes('other.txt') && turn.message.includes('2 merges') && turn.message.includes('nemia refresh r-1 --base'),
+    turn.message.includes('other.txt') && turn.message.includes('2 times') && turn.message.includes('nemia refresh r-1 --base'),
     turn.message,
   );
   assert.deepEqual(

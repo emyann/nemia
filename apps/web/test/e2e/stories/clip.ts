@@ -7,7 +7,6 @@
  * nothing.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Page } from 'playwright';
@@ -96,7 +95,7 @@ const { story, press, theme, out } = values;
 if (!story || !press || !out || (theme !== 'dark' && theme !== 'light'))
   throw new Error('say what to record: --story <id> --press <selector> [--theme dark|light] --out <dir>');
 fs.mkdirSync(out, { recursive: true });
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-clip-storybook-'));
+const folder = path.join(out, 'storybook-static');
 const served = await serveBuilt(await storybookFor(folder));
 const browser = await chromium.launch();
 try {

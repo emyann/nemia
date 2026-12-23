@@ -103,10 +103,28 @@ export const Refused: Story = {
   },
 };
 
-/** Start pressed while its workflow's listing is still out: it waits, and files nothing before the gates are known. */
+/** What answers each workflow listing `GatesOut` holds. */
+const listings: (() => void)[] = [];
+
+/**
+ * Start pressed while its workflow's listing is still out: it waits, and files nothing before the gates are known. Answered, the card is
+ * filed and its start asked, which stays out: the story ends with nothing left to ask, since a request made after it is the next story's.
+ */
 export const GatesOut: Story = {
-  parameters: { msw: [http.get('/api/namespaces/:namespace/workflows', async () => delay('infinite')), ...firstCardStore()] },
+  parameters: {
+    msw: [
+      http.get('/api/namespaces/:namespace/workflows', async () => {
+        await new Promise<void>((resolve) => listings.push(resolve));
+      }),
+      http.post('/api/namespaces/:namespace/cards/:name/start', async () => {
+        filed.push({ route: 'POST start', body: {} });
+        await delay('infinite');
+      }),
+      ...firstCardStore(),
+    ],
+  },
   play: async ({ canvasElement, userEvent }) => {
+    listings.length = 0;
     const page = await loaded(canvasElement);
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Fix a typo"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
@@ -114,7 +132,11 @@ export const GatesOut: Story = {
     await userEvent.click(start);
     await expect(start).toHaveAttribute('aria-disabled', 'true');
     await expect(start.querySelector('[data-pending]')).not.toBeNull();
+    await waitFor(() => expect(listings).not.toHaveLength(0));
     await expect(filed).toEqual([]);
+    for (const answer of listings.splice(0)) answer();
+    await waitFor(() => expect(filed.map((w) => w.route)).toEqual(['POST cards', 'POST start']));
+    await expect(start.querySelector('[data-pending]')).not.toBeNull();
   },
 };
 

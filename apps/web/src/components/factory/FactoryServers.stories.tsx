@@ -7,7 +7,7 @@ import type { FactoryServer, BuiltinServer } from '@/lib/api/factories';
 import { FactoryServers, ServerForm, ServerRow, ServerState } from './FactoryServers';
 import { SignInView } from './ServerSignIn';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { saysReading, Unread } from '../../../.storybook/unread';
+import { saysPending, Unread } from '../../../.storybook/unread';
 import { onlyWaits } from '../../../.storybook/waits';
 
 /**
@@ -94,7 +94,7 @@ export const Writing: StoryObj = {
   ),
 };
 
-/** A factory's servers while they are read: the shape of their framed rows, beside the rows drawn above. */
+/** A factory's servers while they are read: the wait's glyph and its words. */
 export const Reading: StoryObj = {
   args: {},
   render: () => (
@@ -105,7 +105,7 @@ export const Reading: StoryObj = {
     </Unread>
   ),
   play: async (context) => {
-    await saysReading('Reading servers…')(context);
+    await saysPending('Reading servers…')(context);
     await expect(context.canvasElement.querySelector('[data-plate]'), 'its head counts nothing yet').toHaveTextContent(/^MCP servers$/);
   },
 };

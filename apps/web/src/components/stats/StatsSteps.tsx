@@ -1,15 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar, TableAtCut } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar, TableAtCut, Rereading } from '@/components/look';
 import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
-import { statsViewQuery } from '@/lib/api/stats';
 import { durationWords } from '@/lib/duration';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { memoryWord } from '@/lib/queued';
 import { statsSearch } from '@/lib/routeLoads';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { useStatsView } from '@/lib/useStatsView';
 import { selectedKeyOf, stepRowKeyOf } from '@/lib/statsSteps';
 import { type StepRow, StatsStepPanel } from './StatsStepPanel';
 
@@ -278,12 +277,10 @@ function Head({ span, before }: { span: StatsTabProps['span']; before: { from: s
  * step under it, and the selected step's panel beside it where the page has room and under it where it has not. The selected row is the
  * address's `row`. Reads only its own view for the range.
  */
-export function StatsSteps({ factory, range, span, row }: StatsTabProps) {
+export function StatsSteps({ factory, row, ...asked }: StatsTabProps) {
   const navigate = useNavigate();
-  const read = useQuery({
-    ...statsViewQuery('steps', factory, span),
-    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
-  });
+  const read = useStatsView('steps', factory, asked);
+  const { range, span } = read.held;
   if (read.isError) return <ReadTrouble what="this factory's step stats" error={read.error} />;
   if (read.data === undefined)
     return (
@@ -296,31 +293,33 @@ export function StatsSteps({ factory, range, span, row }: StatsTabProps) {
   const current = rows.find((one) => stepRowKeyOf(one) === selected);
   const days = `${dayWords(span.from)} to ${dayWords(span.to)}`;
   return (
-    <div data-stats-steps-tab className="grid grid-cols-1 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="@container/stats grid min-w-0 grid-cols-1 content-start gap-6">
-        <Head span={span} before={read.data.before} />
-        {current === undefined ? (
-          <Body size="small" className="m-0 text-on-surface-variant">
-            No step ran {RANGE_WORDS[range].now}.
-          </Body>
-        ) : (
-          <>
-            <StepsTable
-              rows={rows}
-              selected={selected}
-              onSelect={(key) =>
-                void navigate({
-                  to: '.',
-                  search: (search: Record<string, unknown>) => statsSearch({ ...search, row: key }),
-                  resetScroll: false,
-                })
-              }
-            />
-            <Charts rows={rows} range={range} days={days} />
-          </>
-        )}
+    <Rereading rereading={read.rereading} label="Reading steps…">
+      <div data-stats-steps-tab className="grid grid-cols-1 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="@container/stats grid min-w-0 grid-cols-1 content-start gap-6">
+          <Head span={span} before={read.data.before} />
+          {current === undefined ? (
+            <Body size="small" className="m-0 text-on-surface-variant">
+              No step ran {RANGE_WORDS[range].now}.
+            </Body>
+          ) : (
+            <>
+              <StepsTable
+                rows={rows}
+                selected={selected}
+                onSelect={(key) =>
+                  void navigate({
+                    to: '.',
+                    search: (search: Record<string, unknown>) => statsSearch({ ...search, row: key }),
+                    resetScroll: false,
+                  })
+                }
+              />
+              <Charts rows={rows} range={range} days={days} />
+            </>
+          )}
+        </div>
+        {current !== undefined && <StatsStepPanel factory={factory} row={current} range={range} span={span} />}
       </div>
-      {current !== undefined && <StatsStepPanel factory={factory} row={current} range={range} span={span} />}
-    </div>
+    </Rereading>
   );
 }

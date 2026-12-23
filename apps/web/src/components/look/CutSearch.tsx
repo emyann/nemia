@@ -160,7 +160,7 @@ function usePicks(sections: readonly CutSearchSection[], onPick: (id: string) =>
  * panel of groups under it, open as soon as it has the focus. `/`, pressed where nothing is typed, focuses it; Backspace on empty words
  * takes the last chip off; the clear button, drawn once there is a chip or text, is `onClear`. ↑ ↓ move in the panel and Enter picks a
  * line (`onPick`); Enter on words no line is highlighted for is `onSubmit`, which keeps them. The caller says what the panel holds for
- * `text` and what a chip stands for.
+ * `text`, whether that is still being read (`reading`), and what a chip stands for.
  */
 export function CutSearch({
   label,
@@ -169,6 +169,7 @@ export function CutSearch({
   text,
   onText,
   sections,
+  reading,
   onPick,
   onSubmit,
   onClear,
@@ -181,6 +182,7 @@ export function CutSearch({
   text: string;
   onText: (text: string) => void;
   sections: readonly CutSearchSection[];
+  reading?: boolean;
   onPick: (id: string) => void;
   onSubmit: (text: string) => void;
   onClear?: () => void;
@@ -226,7 +228,7 @@ export function CutSearch({
               onChoose={choose}
             />
             <Popover className={CHOICES} placement="bottom start" triggerRef={bar}>
-              <CutSearchPanel sections={sections} />
+              <CutSearchPanel sections={sections} reading={reading} />
             </Popover>
           </ComboBox>
           {onClear && (chips.length > 0 || text !== '') && <ClearKey open={open} onClear={onClear} />}

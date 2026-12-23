@@ -69,17 +69,20 @@ function Action({
 
 /**
  * What is worth a look in the range: one row for each finding the api worked out, filtered All, Access, Speed or Quality, each with its
- * kind on a tag and its action; Review access and Allow ask Nemia. The filter is the page's own state, not the address's.
+ * kind on a tag and its action; Review access and Allow ask Nemia. Its words are of `range`, whose figures these are, and its links keep
+ * the range `asked`. The filter is the page's own state, not the address's.
  */
 export function StatsInsights({
   insights,
   factory,
   range,
+  asked,
   span,
 }: {
   insights: readonly StatsInsight[];
   factory: string;
   range: StatsRange;
+  asked: StatsRange;
   span: StatsTabProps['span'];
 }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
@@ -132,7 +135,7 @@ export function StatsInsights({
                     {KIND_WORDS[insight.kind]}
                   </Label>
                 </CutTag>
-                <Action insight={insight} factory={factory} range={range} span={span} />
+                <Action insight={insight} factory={factory} range={asked} span={span} />
               </li>
             );
           })}

@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { CheckOutput as Printed, OutputStream } from 'objects';
 import { steps } from '@/lib/api/objects';
 import { PATH_POLL_MS } from '@/lib/lifecyclePath';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, Rereading } from '@/components/look';
 import { Body, Button, SearchBar, Segment, SegmentedButton } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 import { cn } from '@/lib/utils';
@@ -69,14 +69,17 @@ function Controls({
   );
 }
 
-/** The lines of a page, each after its number in the stream, the box scrolled to its last line where `atEnd`, else to its first. */
-function Lines({ lines, atEnd }: { lines: Printed['lines']; atEnd: boolean }) {
+/**
+ * The lines of a page, each after its number in the stream, the box scrolled to its last line where `atEnd`, else to its first: once for
+ * each answer to another ask (`of`), and again as the check prints more; a read that brings no new line leaves it where it is.
+ */
+function Lines({ lines, atEnd, of }: { lines: Printed['lines']; atEnd: boolean; of: string }) {
   const box = useRef<HTMLPreElement>(null);
   const last = lines.at(-1)?.n;
   useLayoutEffect(() => {
     const at = box.current;
     if (at) at.scrollTop = atEnd ? at.scrollHeight : 0;
-  }, [atEnd, last]);
+  }, [atEnd, last, of]);
   if (!lines.length) return null;
   return (
     <Body size="small" component="div" className="contents">
@@ -125,18 +128,25 @@ function Pages({ data, at, onAt }: { data: Printed; at: At; onAt: (at: At) => vo
   );
 }
 
-/** The reader of what the check of the try `read` names printed, opened on its stdout's last lines. */
+/** The try and check read, as one word: what is read again for another of them keeps nothing of this one's. */
+const keyOf = (read: CheckRead) => JSON.stringify([read.runId, read.step, read.try, read.check ?? null]);
+
+/**
+ * The reader of what the check of the try `read` names printed, opened on its stdout's last lines. While another page, stream or search
+ * of it is read the lines before stay, with the page and the words they were read for.
+ */
 export function CheckOutput({ read }: { read: CheckRead }) {
   const [stream, setStream] = useState<OutputStream>('stdout');
   const [at, setAt] = useState<At>({ last: true });
   const [match, setMatch] = useState('');
   const asked = { stream, ...pageOf(at), ...(match === '' ? {} : { match }), ...(read.check === undefined ? {} : { check: read.check }) };
   const output = useQuery({
-    queryKey: ['check-output', read.runId, read.step, read.try, asked],
-    queryFn: () => steps.checkOutput(read.runId, read.step, read.try, asked),
-    refetchInterval: (query) => (query.state.data?.running ? PATH_POLL_MS : false),
+    queryKey: ['check-output', keyOf(read), asked],
+    queryFn: async () => ({ printed: await steps.checkOutput(read.runId, read.step, read.try, asked), at, match }),
+    refetchInterval: (query) => (query.state.data?.printed.running ? PATH_POLL_MS : false),
+    placeholderData: (previous, query) => (query?.queryKey[1] === keyOf(read) ? previous : undefined),
   });
-  const data = output.data;
+  const held = output.data;
   return (
     <div data-check-output={read.try} data-stream={stream} className="space-y-2">
       <Controls
@@ -152,20 +162,20 @@ export function CheckOutput({ read }: { read: CheckRead }) {
       />
       {output.error ? (
         <ReadTrouble what="what the check printed" error={output.error} size="small" />
-      ) : data === undefined ? (
+      ) : held === undefined ? (
         <Reading label="Reading output…">
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-2/3', 'w-1/2', 'w-3/4']} className="gap-1" />
           </Body>
         </Reading>
       ) : (
-        <>
+        <Rereading rereading={output.isPlaceholderData} label="Reading output…" className="space-y-2">
           <Body size="small" colorRole="on-surface-variant" data-check-output-said>
-            {said(data, match)}
+            {said(held.printed, held.match)}
           </Body>
-          <Lines lines={data.lines} atEnd={!('from' in at)} />
-          <Pages data={data} at={at} onAt={setAt} />
-        </>
+          <Lines lines={held.printed.lines} atEnd={!('from' in held.at)} of={JSON.stringify([held.printed.stream, held.at, held.match])} />
+          <Pages data={held.printed} at={held.at} onAt={setAt} />
+        </Rereading>
       )}
     </div>
   );

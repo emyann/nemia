@@ -14,9 +14,10 @@ import {
 import { type RetryMode } from '../../lib/api/asks.ts';
 import type { RunDetail, StepView } from '../../lib/runView';
 import { askedSaid, checkNamed, modeAt, type Answer, type RowAnswer } from '../../lib/asks';
-import { barOf, changeOf, decidableRun, decideShown, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
+import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
 import { inFlight } from '../../lib/factory';
 import { markedRows, unifiedRows } from '../../lib/diffRows';
+import { readShown } from '../../lib/readShown';
 import { cn } from '../../lib/utils';
 import { MODES, Refusal, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
@@ -33,7 +34,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * What the command line's decide shows a person of the run `run`, under the run's asks (`AsksOfYou`): read once for the run's state
- * (`decisionQuery`), only while the run has something to decide, and drawn by where that read stands (`decideShown`): nothing to decide is
+ * (`decisionQuery`), only while the run has something to decide, and drawn by where that read stands (`readShown`): nothing to decide is
  * said once the api has said so of the run as it is now, and a decision of its state before stays, marked, while it is read again. An api
  * that refuses says why, here. The answers themselves are each in its step's part (`PartAsks`), never here.
  */
@@ -41,8 +42,8 @@ export function Decide({ run }: { run: RunDetail }) {
   const asked = decidableRun(run);
   const { data, error, isPlaceholderData } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: asked });
   const decision = isDecidable(data) ? data : null;
-  const answer = data ? { decision: decision !== null, current: !isPlaceholderData } : null;
-  const shown = decideShown({ asked, failed: error !== null, answer });
+  const answer = data ? { content: decision !== null, current: !isPlaceholderData } : null;
+  const shown = readShown({ asked, failed: error !== null, answer });
   if (shown === 'nothing') return <Body size="medium">Nothing to decide on it now.</Body>;
   if (shown === 'trouble')
     return (

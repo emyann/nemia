@@ -10,7 +10,9 @@ import { fileCard, inboxPageQuery, queueCard } from '@/lib/api/inbox';
 import { cardFiling, factoriesOffered, factoryPreset, labelsMissingSaid } from '@/lib/inbox';
 import { inputsAdded } from '@/lib/startInputs';
 import { sayWritten } from '@/lib/written';
+import { ReadTrouble } from '../frame/ReadTrouble';
 import { StartInputs } from '../run/StartInputs';
+import { useCardsFound } from './useCardsFound';
 
 /** What a card is filed with: its first line, the title, and below it the details. */
 const bodyOf = (title: string, details: string) => (details.trim() === '' ? title.trim() : `${title.trim()}\n\n${details.trim()}`);
@@ -38,13 +40,7 @@ function Added({ label, items, onRemove }: { label: string; items: readonly stri
  */
 function AfterField({ after, onChange }: { after: readonly string[]; onChange: (names: string[]) => void }) {
   const [text, setText] = useState('');
-  const found = useQuery({
-    ...inboxPageQuery({ fieldSelector: 'status.inPlay=true', search: text, limit: 8 }),
-    enabled: text.trim() !== '',
-  }).data;
-  const suggestions = (found?.entries ?? [])
-    .filter((e) => !after.includes(e.name))
-    .map((e) => ({ id: e.name, label: e.title ?? e.name, hint: e.name }));
+  const found = useCardsFound(text, after);
   const add = (name: string) => {
     setText('');
     onChange([...after, name]);
@@ -55,11 +51,13 @@ function AfterField({ after, onChange }: { after: readonly string[]; onChange: (
         label="Run it after"
         text={text}
         onText={setText}
-        suggestions={suggestions}
+        suggestions={found.suggestions}
+        reading={found.reading}
         onPick={add}
         onSubmit={add}
         placeholder="Find a card by its words"
       />
+      {found.error !== null && <ReadTrouble what="the cards" error={found.error} size="small" />}
       <Added label="Runs after" items={after} onRemove={(name) => onChange(after.filter((n) => n !== name))} />
     </div>
   );
@@ -71,7 +69,8 @@ function AfterField({ after, onChange }: { after: readonly string[]; onChange: (
  */
 function LabelsField({ labels, onChange }: { labels: readonly string[]; onChange: (labels: string[]) => void }) {
   const [text, setText] = useState('');
-  const inUse = useQuery(inboxPageQuery({ limit: 1 })).data?.labels ?? [];
+  const { data, error, isPending } = useQuery(inboxPageQuery({ limit: 1 }));
+  const inUse = data?.labels ?? [];
   const word = text.trim().toLowerCase();
   const suggestions = inUse
     .filter((l) => !labels.includes(`${l.key}=${l.value}`) && `${l.key}=${l.value}`.toLowerCase().includes(word))
@@ -88,10 +87,12 @@ function LabelsField({ labels, onChange }: { labels: readonly string[]; onChange
         text={text}
         onText={setText}
         suggestions={suggestions}
+        reading={isPending}
         onPick={add}
         onSubmit={add}
         placeholder="key=value"
       />
+      {data === undefined && error !== null && <ReadTrouble what="the labels in use" error={error} size="small" />}
       <Added label="Labels" items={labels} onRemove={(label) => onChange(labels.filter((l) => l !== label))} />
     </div>
   );
@@ -111,14 +112,19 @@ function NotFiled({ message }: { message: string }) {
   );
 }
 
-/** The factory and workflow a new card runs in: the factory picked among those offered, and the workflows it offers by name. */
+/**
+ * The factory and workflow a new card runs in: the factory picked among those offered, and the workflows it offers by name. While the
+ * factories are read the field says so and takes no press; a read that failed says why under it.
+ */
 function PlaceFields({
+  read,
   offered,
   factory,
   picked,
   onFactory,
   onWorkflow,
 }: {
+  read: { isPending: boolean; isError: boolean; error: unknown };
   offered: ReturnType<typeof factoriesOffered<Factory>>;
   factory: Factory | null;
   picked: string | null;
@@ -131,9 +137,13 @@ function PlaceFields({
         label="Factory"
         value={factory?.name ?? ''}
         onChange={onFactory}
-        choices={[{ id: '', label: 'No factory: chosen at start' }, ...offered.map((f) => ({ id: f.name, label: f.name }))]}
-        placeholder="No factory: chosen at start"
+        isDisabled={read.isPending}
+        choices={
+          read.isPending ? [] : [{ id: '', label: 'No factory: chosen at start' }, ...offered.map((f) => ({ id: f.name, label: f.name }))]
+        }
+        placeholder={read.isPending ? 'Reading factories…' : 'No factory: chosen at start'}
       />
+      {read.isError && offered.length === 0 && <ReadTrouble what="the factories" error={read.error} size="small" />}
       {factory && (
         <CutSelect
           label="Workflow"
@@ -158,7 +168,8 @@ function PlaceFields({
 export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDone: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const offered = factoriesOffered(useQuery(factoriesQuery).data ?? []);
+  const factories = useQuery(factoriesQuery);
+  const offered = factoriesOffered(factories.data ?? []);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -203,6 +214,7 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
       <CutTextField label="Title" value={title} onChange={setTitle} isRequired />
       <CutTextArea label="Details" value={details} onChange={setDetails} placeholder="What it is about." />
       <PlaceFields
+        read={factories}
         offered={offered}
         factory={factory}
         picked={picked}

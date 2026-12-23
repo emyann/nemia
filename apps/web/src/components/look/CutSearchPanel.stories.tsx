@@ -30,6 +30,7 @@ export const Groups: Story = {
           onPick={fn()}
           onSubmit={fn()}
           sections={args.sections}
+          reading={args.reading}
           text={text}
           onText={setText}
         />
@@ -42,5 +43,16 @@ export const Groups: Story = {
     await expect(within(document.body).getByText('Filter by')).toBeVisible();
     await expect(within(document.body).getByText('Esc to close')).toBeVisible();
     await userEvent.keyboard('{Escape}');
+  },
+};
+
+/** The groups for what is typed now are still read: the ones of before stay under the thin line. */
+export const ReadingAgain: Story = {
+  ...Groups,
+  args: { ...Groups.args, reading: true },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('combobox', { name: 'Search the cards' }));
+    await expect(await within(document.body).findByRole('progressbar', { name: 'Reading suggestions…' })).toBeInTheDocument();
+    await expect(within(document.body).getAllByRole('option')).toHaveLength(2);
   },
 };

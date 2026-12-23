@@ -4,6 +4,8 @@ import { Collection, ComboBoxStateContext, Header, ListBox, ListBoxItem, ListBox
 import { Body } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
 import { CHOICE } from './CutSelect';
+import { ProgressLine } from './ProgressLine';
+import { Reading, ReadingLines } from './Reading';
 
 /**
  * One line the search panel offers: the key it is picked by, its words, and what goes with them. `lead` is a mark before the words (a
@@ -141,12 +143,31 @@ function Foot() {
 }
 
 /**
- * The panel of the search bar: its groups, each with its title and lines, and the keys it answers to at its foot. It is the
- * ComboBox's list, so ↑ ↓ move between the lines and Enter picks one.
+ * What an open list of suggestions draws while the ones for what is typed are read: the thin line over the ones it still holds, or the
+ * shape of a few where it holds none.
  */
-export function CutSearchPanel({ sections }: { sections: readonly CutSearchSection[] }) {
+export function SuggestionsWait({ held }: { held: boolean }) {
+  const open = useContext(ComboBoxStateContext)?.isOpen ?? false;
+  if (!open) return null;
+  if (held) return <ProgressLine label="Reading suggestions…" />;
+  return (
+    <Reading label="Reading suggestions…">
+      <Body size="medium" component="div" className="px-3 py-2">
+        <ReadingLines widths={['w-2/3', 'w-1/2', 'w-3/5']} className="gap-3" />
+      </Body>
+    </Reading>
+  );
+}
+
+/**
+ * The panel of the search bar: its groups, each with its title and lines, and the keys it answers to at its foot. It is the
+ * ComboBox's list, so ↑ ↓ move between the lines and Enter picks one. `reading` says the groups are of what was typed before, the ones
+ * for what is typed now still being read.
+ */
+export function CutSearchPanel({ sections, reading = false }: { sections: readonly CutSearchSection[]; reading?: boolean }) {
   return (
     <div className="flex flex-col">
+      {reading && <SuggestionsWait held={sections.length > 0} />}
       <ListBox items={sections} aria-label="Suggestions" className="max-h-[28rem] overflow-auto outline-none">
         {(section: CutSearchSection) => (
           <ListBoxSection id={section.id} className="pb-1 not-first:border-t not-first:border-outline-variant">

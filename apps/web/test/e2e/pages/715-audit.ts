@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { photograph, runPath, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
+import { heldRead } from '../held.ts';
 import { FAKE, LANDED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredAsks, OUT } from '../world.ts';
@@ -16,6 +17,9 @@ async function writes(page: Page, tail: string, id: string, data: object, status
 /** What the try is told, which its row says again. */
 const WORDS = 'Try it once more';
 
+/** A name that wrote nothing. */
+const NOBODY = 'nobody-wrote-this';
+
 /** The row the record keeps of the endpoint `name`. */
 const rowOf = (page: Page, name: string) => page.locator(`[data-audit-page="loaded"] li[data-audit-endpoint="${name}"]`).first();
 
@@ -23,8 +27,9 @@ export default {
   /**
    * The audit log says what the owner wrote: a try asked of a seeded run's blocked step and a label put on another run are rows, each a
    * sentence that opens on `owner` and links to its run's page (the step's for the try), the try with the words given with it and the
-   * command that undoes it to copy, the label with neither. A Who that wrote nothing reads as no writes. The try is taken back at the end,
-   * and its ask file dropped; the record itself stays, which the leftover check lets through.
+   * command that undoes it to copy, the label with neither. A Who that wrote nothing reads as no writes, once it is read: while its
+   * read is held the earlier rows stay under a line, and typing the name asks fewer reads than it has letters. The try is taken back at
+   * the end, and its ask file dropped; the record itself stays, which the leftover check lets through.
    */
   name: 'audit',
   route: '/audit',
@@ -57,8 +62,16 @@ export default {
       await expectCount(label.locator('[data-audit-take-back], [data-audit-words]'), 0, 'a label has no take-back and no words');
       await settled(page);
       await photograph(page, path.join(OUT, `audit-list-${await themeOf(page)}.png`));
-      await page.getByRole('textbox', { name: 'Who' }).fill('nobody-wrote-this');
+      const asks: string[] = [];
+      const letGo = await heldRead(page, '/api/auditevents', (url) => asks.push(url.searchParams.get('user') ?? ''));
+      await page.getByRole('textbox', { name: 'Who' }).pressSequentially(NOBODY);
+      await expectVisible(page.locator('[data-audit-page] [data-progress-line]'), 'while another Who is read a line says so');
+      await expectVisible(retry, 'and the rows before it stay');
+      await expectCount(page.locator('[data-audit-none]'), 0, 'with no writes said of nobody yet');
+      letGo();
       await expectVisible(page.locator('[data-audit-none]'), 'a user who wrote nothing reads as no writes');
+      if (asks.length >= NOBODY.length)
+        throw new Refused(`the name typed is read once it stops: ${asks.length} reads were asked for ${NOBODY.length} letters`);
     } finally {
       await page.request.post(new URL(`${await runPath(page, FAKE.id)}/steps/${FAKE.blocked}/retry`, page.url()).href, {
         data: { off: true },

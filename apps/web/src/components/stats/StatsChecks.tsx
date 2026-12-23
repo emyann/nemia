@@ -1,14 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutPress, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, RangeBar, Reading, Sticker } from '@/components/look';
+import { CutFrame, CutPress, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, RangeBar, Reading, Sticker, Rereading } from '@/components/look';
 import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { statsViewQuery } from '@/lib/api/stats';
 import { durationWords } from '@/lib/duration';
 import { statsSearch } from '@/lib/routeLoads';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { useStatsView } from '@/lib/useStatsView';
 import { checkKeyOf, checksTableOf, type CheckRow } from '@/lib/statsChecks';
 
 /** The time axis of every row's bar, in ms: 30 minutes. */
@@ -268,11 +267,9 @@ function ChecksReading() {
  * beside it, where the page has room, and under it where it has not. The selected check is the address's `row` (`checkKeyOf`), the first
  * row where there is none or the view holds none such. Reads only its own view for the range.
  */
-export function StatsChecks({ factory, range, span, row }: StatsTabProps) {
-  const read = useQuery({
-    ...statsViewQuery('checks', factory, span),
-    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
-  });
+export function StatsChecks({ factory, row, ...asked }: StatsTabProps) {
+  const read = useStatsView('checks', factory, asked);
+  const { range, span } = read.held;
   if (read.isError) return <ReadTrouble what="this factory's checks" error={read.error} />;
   if (read.data === undefined)
     return (
@@ -284,27 +281,31 @@ export function StatsChecks({ factory, range, span, row }: StatsTabProps) {
   const chosen = rows.find((one) => keyOf(one) === row) ?? rows[0];
   if (chosen === undefined)
     return (
-      <div data-stats-checks className="min-w-0">
-        <Body size="small" className="m-0 text-on-surface-variant">
-          No check ran {RANGE_WORDS[range].now}.
-        </Body>
-      </div>
-    );
-  return (
-    <div data-stats-checks className="grid grid-cols-1 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="grid min-w-0 grid-cols-1 content-start gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <Label size="medium" component="h2" className="m-0 uppercase">
-            Checks
-          </Label>
+      <Rereading rereading={read.rereading} label="Reading checks…">
+        <div data-stats-checks className="min-w-0">
           <Body size="small" className="m-0 text-on-surface-variant">
-            {RANGE_WORDS[range].now} · axis 0–30 min
+            No check ran {RANGE_WORDS[range].now}.
           </Body>
         </div>
-        <ChecksTable rows={rows} selected={keyOf(chosen)} range={range} />
-        {quick.names.length > 0 && <QuickStrip names={quick.names} runs={quick.runs} />}
+      </Rereading>
+    );
+  return (
+    <Rereading rereading={read.rereading} label="Reading checks…">
+      <div data-stats-checks className="grid grid-cols-1 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid min-w-0 grid-cols-1 content-start gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <Label size="medium" component="h2" className="m-0 uppercase">
+              Checks
+            </Label>
+            <Body size="small" className="m-0 text-on-surface-variant">
+              {RANGE_WORDS[range].now} · axis 0–30 min
+            </Body>
+          </div>
+          <ChecksTable rows={rows} selected={keyOf(chosen)} range={range} />
+          {quick.names.length > 0 && <QuickStrip names={quick.names} runs={quick.runs} />}
+        </div>
+        <CheckPanel factory={factory} row={chosen} rows={read.data.checks} range={range} span={span} />
       </div>
-      <CheckPanel factory={factory} row={chosen} rows={read.data.checks} range={range} span={span} />
-    </div>
+    </Rereading>
   );
 }

@@ -294,7 +294,7 @@ function AfterPicker({ selected, onChange }: { selected: readonly string[]; onCh
           ))}
         </ul>
       )}
-      {!runs.error && runs.more && <ShowOlder onPress={runs.older} />}
+      {!runs.error && runs.more && <ShowOlder pending={runs.olderReading} onPress={runs.older} />}
     </fieldset>
   );
 }

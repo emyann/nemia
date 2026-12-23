@@ -2,7 +2,7 @@
  * The record of writes (`GET /api/auditevents`, the package's `audit`), read through the objects' client as `objects` says it
  * (`AuditEventList`): a page at a time, newest first, by who made the writes and since when.
  */
-import { infiniteQueryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, keepPreviousData } from '@tanstack/react-query';
 import { AuditEventList } from 'objects';
 import { call, read } from './objects.ts';
 
@@ -26,8 +26,8 @@ type AuditAsked = { readonly user: string; readonly window: AuditWindow };
 const PAGE = '50';
 
 /**
- * The record, a page after another: read on each visit and never polled. A caller that is not the owner is refused it (403), which the
- * page says.
+ * The record, a page after another: read on each visit and never polled, what was asked before kept while another ask is read. A caller
+ * that is not the owner is refused it (403), which the page says.
  * @param asked The user and the window asked.
  */
 export const auditQuery = (asked: AuditAsked) =>
@@ -47,5 +47,6 @@ export const auditQuery = (asked: AuditAsked) =>
       );
     },
     getNextPageParam: (last) => last.metadata.continue,
+    placeholderData: keepPreviousData,
     retry: false,
   });

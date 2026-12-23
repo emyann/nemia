@@ -25,6 +25,7 @@ import { STORY_FINISHED, type StoryFinishedPayload } from 'storybook/internal/co
 import { addons } from 'storybook/preview-api';
 import '../src/styles.css';
 import { setupWorker } from 'msw/browser';
+import { snackbarQueue } from '../src/components/ui/ds';
 import { undrawn } from './drawn';
 import { filledViews, overFilled } from './filled';
 import { strayHandler, straysSaid } from './network';
@@ -59,11 +60,22 @@ function markFinished() {
   addons.getChannel().on(STORY_FINISHED, ({ storyId }: StoryFinishedPayload) => document.body.setAttribute(FINISHED, storyId));
 }
 
+/**
+ * Takes away what a story leaves on the page or in the kit's modules for the next one to read: the story files a worker runs share its
+ * page (`vitest.config.ts`), as every story of Storybook does. The snackbars still queued, and the kit's announcer, which it makes again
+ * at its next call.
+ */
+function leftBehind() {
+  snackbarQueue.clear();
+  document.querySelector('[data-slot="announcer"]')?.remove();
+}
+
 const preview: Preview = {
   parameters: { layout: 'fullscreen', a11y: { test: 'error' } },
   loaders: [mswLoader(strayWorker)],
   beforeEach: () => {
     strays.length = 0;
+    leftBehind();
   },
   afterEach: ({ canvasElement, id }) => {
     const broken = canvasElement.querySelector('[data-broken]');

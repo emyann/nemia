@@ -79,8 +79,8 @@ holds what every change needs.
   <…>`, or `--look` alone) when the change touches a part of the look (`src/components/look`), a story, `test/e2e/stories/` or a runner
   file beside the pages; Storybook is built static once for them, and they run two files at a time. Every story runs through Vitest
   in Chromium by `npm run stories`, from `apps/web` (one file of it: `npx vitest run --project=storybook <file>.stories.tsx`), and
-  after the look's tests in a whole `npm run e2e`, never under `--look`: one story file at a time, as many as `STORIES_WORKERS=<n>`
-  asks, and one a core under CI (`storiesWorkersOf`, `apps/web/.storybook/workers.ts`).
+  after the look's tests in a whole `npm run e2e`, never under `--look`: one story file at a time, two at most where
+  `STORIES_WORKERS=<n>` asks more, and one a core under CI (`storiesWorkersOf`, `apps/web/.storybook/workers.ts`).
   `ci`'s `e2e-look` job runs the look's tests once, its `e2e-stories` job every story beside it, and its `e2e` shards every page, on
   the commit implement's round check pushed, which is the commit the landing merges; the landing's check runs no page.
 - `node tools/observe/render/render.ts --out <dir>` when you touch `tools/observe`: it renders the checkout's dashboards on a throwaway

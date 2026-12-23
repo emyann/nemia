@@ -14,7 +14,7 @@ import {
 import { type RetryMode } from '../../lib/api/asks.ts';
 import type { RunDetail, StepView } from '../../lib/runView';
 import { askedSaid, checkNamed, modeAt, type Answer, type RowAnswer } from '../../lib/asks';
-import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
+import { barOf, changeOf, decidableRun, decideShown, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
 import { inFlight } from '../../lib/factory';
 import { markedRows, unifiedRows } from '../../lib/diffRows';
 import { cn } from '../../lib/utils';
@@ -28,18 +28,23 @@ import { SendBackRow } from './SendBackRow';
 import { container, dashed, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, Button, Radio, RadioGroup, Tag, TextField } from '@/components/ui/ds';
-import { DiffBar, DiffCount, DiffLines, Pending } from '@/components/look';
+import { DiffBar, DiffCount, DiffLines, Pending, Reading, ReadingLines, Rereading } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * What the command line's decide shows a person of the run `run`, under the run's asks (`AsksOfYou`): read once for the run's state
- * (`decisionQuery`), only while the run has something to decide, and drawn when the api says there is. An api that refuses says why,
- * here. The answers themselves are each in its step's part (`PartAsks`), never here.
+ * (`decisionQuery`), only while the run has something to decide, and drawn by where that read stands (`decideShown`): nothing to decide is
+ * said once the api has said so of the run as it is now, and a decision of its state before stays, marked, while it is read again. An api
+ * that refuses says why, here. The answers themselves are each in its step's part (`PartAsks`), never here.
  */
 export function Decide({ run }: { run: RunDetail }) {
-  const decidable = decidableRun(run);
-  const { data, error } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: decidable });
-  if (decidable && error)
+  const asked = decidableRun(run);
+  const { data, error, isPlaceholderData } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: asked });
+  const decision = isDecidable(data) ? data : null;
+  const answer = data ? { decision: decision !== null, current: !isPlaceholderData } : null;
+  const shown = decideShown({ asked, failed: error !== null, answer });
+  if (shown === 'nothing') return <Body size="medium">Nothing to decide on it now.</Body>;
+  if (shown === 'trouble')
     return (
       <ReadTrouble
         what="what there is to decide"
@@ -51,11 +56,20 @@ export function Decide({ run }: { run: RunDetail }) {
         }
       />
     );
-  if (!decidable || !isDecidable(data)) return <Body size="medium">Nothing to decide on it now.</Body>;
+  if (decision === null)
+    return (
+      <Reading label="Reading decision…">
+        <Body size="medium" component="div">
+          <ReadingLines widths={['w-3/4', 'w-1/2', 'w-2/3']} className="gap-2" />
+        </Body>
+      </Reading>
+    );
   return (
-    <DecideFrame>
-      <DecisionParts runId={run.id} decision={data} run={run} />
-    </DecideFrame>
+    <Rereading rereading={shown === 'rereading'} label="Reading decision…">
+      <DecideFrame>
+        <DecisionParts runId={run.id} decision={decision} run={run} />
+      </DecideFrame>
+    </Rereading>
   );
 }
 

@@ -26,6 +26,6 @@ export default meta;
 export const Reading: StoryObj<typeof meta> = {
   play: async (context) => {
     await userEvent.click(within(context.canvasElement).getByRole('button', { name: /Debug/ }));
-    await saysReading('Reading the path…')(context);
+    await saysReading('Reading path…')(context);
   },
 };

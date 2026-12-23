@@ -19,7 +19,10 @@ function SectionReading({ label }: { label: string }) {
   );
 }
 
-/** A section of the page: its head, with its count, and what it draws, which is its read's trouble or its wait where it has either. */
+/**
+ * A section of the page: its head, with its count once its read is in, and what it draws, which is its read's trouble or its wait where
+ * it has either.
+ */
 function Section({
   name,
   word,
@@ -43,7 +46,7 @@ function Section({
 }) {
   return (
     <section data-section={name} id={anchor} aria-label={word} className="flex flex-col gap-4">
-      <SectionHead key={waiting ? 'reading' : 'read'} count={count} word={word} tone={tone} />
+      <SectionHead count={error || waiting ? undefined : count} word={word} tone={tone} />
       {error ? <ReadTrouble what={`the ${word.toLowerCase()}`} error={error} /> : waiting ? <SectionReading label={label} /> : children}
     </section>
   );

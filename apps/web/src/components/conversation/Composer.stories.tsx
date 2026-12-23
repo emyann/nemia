@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
+import { settled } from '../../../.storybook/play';
 import { Composer } from './Composer';
 
 /** The family's composer: open, off with nowhere to send to, offering the stop, and inviting the person's own words. */
@@ -48,17 +49,23 @@ export const Answering: StoryObj = {
   ),
 };
 
+/** The stop's press, heard. */
+const PRESSED = fn();
+
 /** The stop's write is out: the button shows the pending mark and takes no press. */
 export const StopPending: StoryObj<typeof Composer> = {
   args: {
     ...SAID,
     placeholder: 'She is answering',
     off: false,
-    stop: { label: 'Stop her answer', press: () => {}, pending: true },
+    stop: { label: 'Stop her answer', press: PRESSED, pending: true },
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
     const stop = canvasElement.querySelector<HTMLButtonElement>('[data-chat-button="stop"]')!;
-    await expect(stop).toBeDisabled();
+    await expect(stop).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(stop);
+    await expect(PRESSED).not.toHaveBeenCalled();
+    await settled(canvasElement);
     await expect(stop.querySelector('[data-pending]')).not.toBeNull();
   },
   render: (args) => (

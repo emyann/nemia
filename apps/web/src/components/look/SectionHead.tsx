@@ -19,17 +19,17 @@ function CountTag({
   tag,
   children,
 }: {
-  count: number;
+  count: number | undefined;
   drawn: string;
   tag: (typeof COUNT_TAG)[keyof typeof COUNT_TAG];
   children: ReactNode;
 }) {
   return tag.color === 'alive' ? (
-    <MeaningTag data-count-chip={count} data-count-tone={drawn} hue="alive" className="h-8 px-3">
+    <MeaningTag data-count-chip={count ?? ''} data-count-tone={drawn} hue="alive" className="h-8 px-3">
       {children}
     </MeaningTag>
   ) : (
-    <Tag data-count-chip={count} data-count-tone={drawn} variant={tag.variant} color={tag.color} className="h-8 px-3">
+    <Tag data-count-chip={count ?? ''} data-count-tone={drawn} variant={tag.variant} color={tag.color} className="h-8 px-3">
       {children}
     </Tag>
   );
@@ -37,19 +37,22 @@ function CountTag({
 
 /**
  * A section's head, the one the pages of the board share: its count, in the mono face, which rolls when it changes, and its word in small
- * caps, on a cut tag in the section's colour; quiet at zero.
+ * caps, on a cut tag in the section's colour; quiet at zero. With no `count`, its read not in, it is its word alone, quiet, since a
+ * figure would say what nobody knows yet; the first figure is then drawn, never rolled to.
  */
-export function SectionHead({ count, word, tone }: { count: number; word: string; tone: 'yours' | 'alive' | 'rest' }) {
-  const drawn = count === 0 ? 'quiet' : tone;
-  const tag = COUNT_TAG[drawn];
+export function SectionHead({ count, word, tone }: { count?: number; word: string; tone: 'yours' | 'alive' | 'rest' }) {
+  const quiet = count === undefined || count === 0;
+  const tag = COUNT_TAG[quiet ? 'quiet' : tone];
   return (
     <h2 className="m-0 flex">
-      <CutTag edge={drawn === 'quiet'}>
-        <CountTag count={count} drawn={drawn} tag={tag}>
+      <CutTag edge={quiet}>
+        <CountTag count={count} drawn={count === undefined ? 'unread' : quiet ? 'quiet' : tone} tag={tag}>
           <span className="inline-flex items-baseline gap-2.5">
-            <Body size="large" component="span" className="font-mono">
-              <RollingCount value={count} />
-            </Body>
+            {count !== undefined && (
+              <Body size="large" component="span" className="font-mono">
+                <RollingCount value={count} />
+              </Body>
+            )}
             <Label size="large" component="span" className="uppercase">
               {word}
             </Label>

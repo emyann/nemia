@@ -77,7 +77,7 @@ export const Running: Story = {
     ]),
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: /Running/ })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: /Running/ })).toHaveAttribute('aria-disabled', 'true');
   },
 };
 

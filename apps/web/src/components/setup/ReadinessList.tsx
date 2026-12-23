@@ -72,7 +72,7 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
             </label>
           ))}
           <div className="flex flex-wrap items-center gap-2">
-            <CutPress pending={pending} type="submit" isDisabled={pending || !answered(asks, answers)}>
+            <CutPress pending={pending} type="submit" isDisabled={!answered(asks, answers)}>
               {pending ? 'Starting…' : 'Start'}
             </CutPress>
             <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={() => setOpen(false)}>

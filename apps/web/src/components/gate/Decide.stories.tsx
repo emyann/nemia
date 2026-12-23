@@ -1,6 +1,14 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
-import { Chips, Commands, UnloadedSkills } from './Decide';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { delay, http, HttpResponse } from 'msw';
+import { expect, waitFor, within } from 'storybook/test';
+import { Button } from '@/components/ui/ds';
+import type { RunDetail } from '@/lib/runView';
+import { clientFor, FAILED } from '../../../.storybook/fixtures/runPage';
+import { settled } from '../../../.storybook/play';
+import { saysReading, Unread } from '../../../.storybook/unread';
+import { Chips, Commands, Decide, UnloadedSkills } from './Decide';
 
 /**
  * What Decide marks on a branch's files, a story a state: the files the next agent reads as instructions, each the kit's outlined `Tag`
@@ -96,3 +104,69 @@ export const NoCommandsFinishedNarrow: StoryObj = { render: () => noCommands(fal
 
 /** The same, wide. */
 export const NoCommandsFinishedWide: StoryObj = { render: () => noCommands(false, 960), play: saysFinished };
+
+/** What the section says once the api has answered that nothing is left to decide. */
+const NOTHING = 'Nothing to decide on it now.';
+
+/** The api's answer that nothing is left to decide on a run. */
+const answersNothing = () => HttpResponse.json({ nothing: 'its branch is already on its base' });
+
+/** The run's decision while it is read: the shape of what is coming, and no word that there is nothing to decide. */
+export const ReadingIt: StoryObj = {
+  render: () => (
+    <Unread>
+      <div style={{ width: 560, padding: 16 }}>
+        <Decide run={FAILED} />
+      </div>
+    </Unread>
+  ),
+  play: async (context) => {
+    await saysReading('Reading decision…')(context);
+    await expect(within(context.canvasElement).queryByText(NOTHING)).toBeNull();
+  },
+};
+
+/** The same run a moment after: its step waits on you, so its decision is another. */
+const MOVED = { ...FAILED, waitingOnYou: ['implement'] } satisfies RunDetail;
+
+/** The section of a run that moves to its next state at a press. */
+function Moves() {
+  const [run, setRun] = useState<RunDetail>(FAILED);
+  const [client] = useState(() => clientFor(FAILED));
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ width: 560, padding: 16 }} className="space-y-4">
+        <Button variant="outlined" size="xsmall" isDisabled={run === MOVED} onPress={() => setRun(MOVED)}>
+          Move on
+        </Button>
+        <Decide run={run} />
+      </div>
+    </QueryClientProvider>
+  );
+}
+
+/**
+ * Nothing to decide, said once the api has answered so; then the run moves, and while its new decision is read the old answer is not said
+ * of it.
+ */
+export const AnsweredNothing: StoryObj = {
+  tags: ['network'],
+  parameters: {
+    msw: [
+      http.get('/api/runs/:runId/decision', answersNothing, { once: true }),
+      http.get('/api/runs/:runId/decision', async () => {
+        await delay('infinite');
+        return answersNothing();
+      }),
+    ],
+  },
+  render: () => <Moves />,
+  play: async (context) => {
+    const canvas = within(context.canvasElement);
+    await waitFor(() => expect(canvas.getByText(NOTHING)).toBeVisible());
+    await context.userEvent.click(canvas.getByRole('button', { name: 'Move on' }));
+    await saysReading('Reading decision…')(context);
+    await waitFor(() => expect(canvas.queryByText(NOTHING)).toBeNull());
+    await settled(context.canvasElement);
+  },
+};

@@ -86,7 +86,7 @@ export function FolderPick({
         </p>
       )}
       <div>
-        <CutPress type="submit" data-folder-use isDisabled={!path.startsWith('/') || pending} pending={pending}>
+        <CutPress type="submit" data-folder-use isDisabled={!path.startsWith('/')} pending={pending}>
           Use this folder
         </CutPress>
       </div>
@@ -136,7 +136,7 @@ export function InitOffer({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <CutPress data-init-yes onPress={onYes} isDisabled={pending} pending={pending}>
+        <CutPress data-init-yes onPress={onYes} pending={pending}>
           Make repository
         </CutPress>
         {!declined && (

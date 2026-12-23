@@ -33,7 +33,7 @@ function ConfirmRetire({
         Retire {name}? Anything using it is refused, for good.
       </Body>
       <div className="flex flex-wrap items-center gap-2">
-        <CutPress pending={pending} data-token-confirm-press isDisabled={pending} onPress={onConfirm}>
+        <CutPress pending={pending} data-token-confirm-press onPress={onConfirm}>
           {pending ? 'Retiring…' : `Retire ${name}`}
         </CutPress>
         <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onCancel}>

@@ -10,10 +10,10 @@ type PendingProps = {
 };
 
 /**
- * A wait that is still out, drawn small: the kit's circular `ProgressIndicator`, indeterminate, its ring in the ink of what holds it
- * (the kit draws it in `primary`, which is a filled button's own ground). It has the kit's icon shape, so a kit `Button` whose press is
- * still out takes it as its `icon` beside its label, which stays the button's name: the ring is hidden from a screen reader, the words
- * beside it saying what waits.
+ * A wait that is still out, drawn small. The glyph of every wait on the board is set here and nowhere else: a button takes it through
+ * `CutPress`, `CutIconPress` or `PendingButton`, so another shape is an edit of this file alone. Today it is the kit's circular
+ * `ProgressIndicator`, indeterminate, its ring in the ink of what holds it (the kit draws it in `primary`, which is a filled button's own
+ * ground). It has the kit's icon shape, and it is hidden from a screen reader, the words beside it saying what waits.
  */
 export function Pending({ size = 20, className }: PendingProps) {
   return (

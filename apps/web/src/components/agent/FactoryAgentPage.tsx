@@ -405,13 +405,13 @@ function History({ reads }: { reads: ReturnType<typeof useAgentReads> }) {
 function Skills({ agent, factory, reads }: { agent: Listing; factory: string; reads: ReturnType<typeof useAgentReads> }) {
   const { gives, skills, stepsRead, stepsFailed } = reads;
   const waiting = !stepsRead || skills.isPending;
+  const trouble = stepsFailed ?? skills.error;
   const groups = skills.data ? skillGroupsOf(agent.given, gives, skills.data, factory) : [];
   return (
     <section aria-label="Skills" className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <SectionHead
-          key={waiting ? 'reading' : 'read'}
-          count={groups.reduce((n, group) => n + group.tiles.length, 0)}
+          count={waiting || trouble ? undefined : groups.reduce((n, group) => n + group.tiles.length, 0)}
           word="Skills"
           tone="rest"
         />
@@ -421,8 +421,8 @@ function Skills({ agent, factory, reads }: { agent: Listing; factory: string; re
       </div>
       {waiting ? (
         <Waiting label="Reading its skills…" />
-      ) : stepsFailed || skills.error ? (
-        <ReadTrouble what="its skills" error={stepsFailed ?? skills.error} size="small" />
+      ) : trouble ? (
+        <ReadTrouble what="its skills" error={trouble} size="small" />
       ) : (
         groups.map((group) => (
           <div key={group.title} data-tile-group={group.title} className="flex flex-col gap-2">
@@ -473,22 +473,24 @@ export function FactoryAgentPage({ name, factory, range }: { name: string; facto
           <WorkingSection activity={activity} />
           <AgentStatsSection agent={name} factory={factory} range={range} />
           <Skills agent={agent} factory={factory} reads={reads} />
-          <ServersSection mcp={agent.mcp} gives={reads.gives} read={reads.stepsRead} />
+          <ServersSection mcp={agent.mcp} gives={reads.gives} read={reads.stepsRead} failed={reads.stepsFailed != null} />
         </div>
       </div>
     </article>
   );
 }
 
-/** The MCP servers section: those its file names and its steps add, each a tile saying where it comes from; none drawn with none. */
-function ServersSection({ mcp, gives, read }: { mcp: string | null; gives: readonly StepGives[]; read: boolean }) {
+/**
+ * The MCP servers section: those its file names and its steps add, each a tile saying where it comes from; none drawn with none.
+ * Uncounted while its steps are read, or where a read of them failed.
+ */
+function ServersSection({ mcp, gives, read, failed }: { mcp: string | null; gives: readonly StepGives[]; read: boolean; failed: boolean }) {
   const servers = serversOf(mcp, gives);
   if (read && servers.length === 0) return null;
   return (
     <section aria-label="MCP servers" className="flex flex-col gap-3.5">
       <SectionHead
-        key={read ? 'read' : 'reading'}
-        count={servers.length}
+        count={read && !failed ? servers.length : undefined}
         word={servers.length === 1 ? 'MCP server' : 'MCP servers'}
         tone="rest"
       />

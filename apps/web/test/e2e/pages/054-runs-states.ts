@@ -38,6 +38,7 @@ async function loading(page: Page) {
       "under the page's name, in the top bar",
     );
     await expectCount(other.locator('[data-count-chip]'), 0, 'and draws no part yet');
+    await expectCount(other.locator('[data-progress-line]'), 0, 'with no line over it: the shape already says it is loading');
     await settled(other);
     await photographBothWidths(other, OUT, 'runs-states', 'loading');
     release();

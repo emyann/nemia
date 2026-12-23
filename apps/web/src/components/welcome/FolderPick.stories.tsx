@@ -45,7 +45,7 @@ export const Used: Story = {
 export const Adding: Story = {
   args: { pending: true },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Use this folder' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Use this folder' })).toHaveAttribute('aria-disabled', 'true');
   },
 };
 

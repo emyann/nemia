@@ -29,19 +29,33 @@ export type PlateHue = 'yours' | 'alive' | 'grey';
 
 /**
  * The look's plate, a section's heading: its `count` large, its `title` as an `h2`, its `hue`'s barcode, on its ground under a
- * label's grain. `quiet` is the plate of a section that holds nothing: in grey whatever its hue, and with no barcode.
+ * label's grain. `quiet` is the plate of a section that holds nothing: in grey whatever its hue, and with no barcode;
+ * so is one with no `count`, its read not in, which is its title alone, as tall, since a figure would say what nobody knows yet.
  */
-export function Plate({ count, title, hue = 'yours', quiet = false }: { count: number; title: string; hue?: PlateHue; quiet?: boolean }) {
+export function Plate({
+  count,
+  title,
+  hue = 'yours',
+  quiet: empty = false,
+}: {
+  count?: number;
+  title: string;
+  hue?: PlateHue;
+  quiet?: boolean;
+}) {
+  const quiet = empty || count === undefined;
   return (
     <div
       data-plate={quiet ? 'quiet' : 'loud'}
       data-plate-hue={quiet ? 'grey' : hue}
       data-grain="label"
-      className={cn('inline-flex items-center gap-3 rounded-sticker px-3.5 py-2', quiet ? filled.grey : filled[hue])}
+      className={cn('inline-flex min-h-12 items-center gap-3 rounded-sticker px-3.5 py-2', quiet ? filled.grey : filled[hue])}
     >
-      <span data-plate-count className="font-label text-[30px] leading-8 font-extrabold tracking-[-0.02em]" style={WIDE}>
-        {count}
-      </span>
+      {count !== undefined && (
+        <span data-plate-count className="font-label text-[30px] leading-8 font-extrabold tracking-[-0.02em]" style={WIDE}>
+          {count}
+        </span>
+      )}
       <Label size="large" component="h2" className="m-0 font-label font-extrabold uppercase" style={WIDE}>
         {title}
       </Label>

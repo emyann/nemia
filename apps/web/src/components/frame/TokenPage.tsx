@@ -90,7 +90,7 @@ function TokenField({ sent }: { sent: ReturnType<typeof useTokenSent> }) {
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <CutPress pending={send.isPending} type="submit" isDisabled={pending || token.trim() === ''}>
+        <CutPress pending={pending} type="submit" isDisabled={token.trim() === ''}>
           {send.isPending ? 'Sending…' : 'Sign in'}
         </CutPress>
       </div>

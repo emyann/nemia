@@ -117,6 +117,23 @@ test('a warm task reads the rows another writer appended since, and a task forgo
   );
 });
 
+test("a task's stamp moves with an append and with a task forgotten and filed again, and stands otherwise", () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('b', filed));
+  const first = done(s.rows.stamps);
+  assert.deepEqual([...first.keys()].sort(), ['a', 'b']);
+  assert.deepEqual(done(s.rows.stamps), first, 'nothing was written: every stamp stands');
+  done(s.another.append('a', event(1)));
+  const appended = done(s.rows.stamps);
+  assert.notEqual(appended.get('a'), first.get('a'));
+  assert.equal(appended.get('b'), first.get('b'));
+  done(s.another.forget(['b']));
+  assert.equal(done(s.rows.stamps).has('b'), false);
+  done(s.another.append('b', filed));
+  assert.notEqual(done(s.rows.stamps).get('b'), first.get('b'), 'as many entries as before, and another task');
+});
+
 test('a task read once is read from its rows each time, and is not kept for the read after', () => {
   const s = rows();
   done(s.rows.append('a', filed));

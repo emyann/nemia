@@ -19,6 +19,7 @@ import { type BranchStanding, sendBackTo, type Spend, type SpendOf, spendKnown, 
 import { closeoutOf, deniedOf, unreadOf, type Parents } from '../views/views.verb.ts';
 import { wordOfView } from '../views/views-words.ts';
 import { holdAdvice, holdNeedsYou, holdWord, type ParentRun, type Wait, waitAdvice, waitWord } from '../wait/wait.ts';
+import type { GateAsking } from '../step-asks/step-asks.ts';
 import { type ToDecide, toDecideWords } from '../ending/ending.ts';
 import type { Retry, RetryAsk } from '../retry/index.ts';
 import type { Assessment } from '../tick/assess.ts';
@@ -239,13 +240,17 @@ function holdingOf(run: Run, holds: readonly Wait[]) {
   if (!held || run.cancelledAt) return null;
   return {
     at: held.at,
-    runs: holds.map((w) => ({
-      run: w.run,
-      missing: Boolean(w.missing),
-      cancelledAt: w.cancelledAt ?? null,
-      failed: Boolean(w.failed),
-      released: Boolean(w.released),
-    })),
+    runs: holds
+      .filter((w) => held.until.includes(w.run))
+      .map((w) => ({
+        run: w.run,
+        missing: Boolean(w.missing),
+        cancelledAt: w.cancelledAt ?? null,
+        failed: Boolean(w.failed),
+        released: Boolean(w.released),
+      })),
+    ...(held.cards?.length ? { cards: [...held.cards] } : {}),
+    ...(held.gate ? { gate: { step: held.gate.step, try: held.gate.try } } : {}),
     word: holdWord(holds, held),
     advice: holdAdvice(run, holds),
     waitingOnYou: holdNeedsYou(holds),
@@ -411,6 +416,8 @@ type Judged = {
   waitingOnYou: string[];
   /** `waitingOnYou` in `nemia get runs`'s words (`onYouWords`), in the page's order: `approve plan` for a step at its gate. */
   waitingOnYouWords: string[];
+  /** What each step at its gate asks besides a yes, as the reading read it (`gatesAsking`), by step. */
+  asking: ReadonlyMap<string, GateAsking>;
   /**
    * What a person has to decide about the result (`toDecide`), as `listing` reads it off the branch standings it was given; null while
    * there is nothing.
@@ -579,6 +586,10 @@ export type JudgeHow = {
   writerOf?: ((condition: string) => ConditionWriter) | undefined;
 };
 
+/** Whether the tick may still lift the hold on its own: it names runs or cards, and none waits on a person. */
+const liftsItself = (holding: ReturnType<typeof holdingOf>) =>
+  holding !== null && holding.runs.length + (holding.cards?.length ?? 0) > 0 && !holding.waitingOnYou;
+
 /**
  * What `nemia get runs` says about each step, what `assess` says about the run, and whether the run still moves: the package's one
  * reading of the run (`listReading`), which `nemia get runs` answers from too, over the views the request already has.
@@ -630,17 +641,17 @@ export const judge = Effect.fn('judge')(function* (
   const waiting = runWaitingOf(run, read.waiting);
   const holding = holdingOf(run, read.holding ?? []);
   const unheld = unheldOf(run);
-  const lifts = holding !== null && holding.runs.length > 0 && !holding.waitingOnYou;
-  const due = lifts ? read.assessOf(unheld) : { ready, check, retry, round };
+  const due = liftsItself(holding) ? read.assessOf(unheld) : { ready, check, retry, round };
   const tickReads = Boolean(held);
   const waitingOnYou = names.filter((name) => read.waitingOnYou.includes(name));
-  const codes = runCodes(status, holding?.runs ?? null, read.steps);
+  const codes = runCodes(status, holding && [...holding.runs, ...(holding.cards ?? [])], read.steps);
   const assignee = yield* assigneeJudged(run, views, steps, { waitingOnYou, waiting, holding }, RUN_PHASE_IN_PLAY[codes.phase]);
   return {
     words: new Map(read.steps.map((s) => [s.name, s.message])),
     codes: new Map(read.steps.map((s) => [s.name, doorCodes(s)])),
     notes: new Map(read.steps.map((s) => [s.name, s.note ?? null])),
     roundDue: new Set(read.steps.filter((s) => s.roundDue).map((s) => s.name)),
+    asking: new Map(read.steps.flatMap((s) => (s.asking ? [[s.name, s.asking] as const] : []))),
     beside: new Map(read.steps.map(({ name, waits, denied, asks }) => [name, { waits, denied, asks }])),
     waitingOnYou,
     waitingOnYouWords: onYouWords({ steps: read.steps, waitingOnYou }),

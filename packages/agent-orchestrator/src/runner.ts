@@ -683,12 +683,19 @@ export { RunModel, RunObject };
 
 export { sessionCaller, SESSION_TOKEN, TokenDoor, tokenDigest, tokenDoorAt } from './token/caller.verb.ts';
 export type { CallerOf, StandingTokenFiled, StandingRecord, TokenNeed } from './token/caller.verb.ts';
-export { linkMinted, pairingApproved, pairingAsked, pairingsListed } from './pairing/pairing.store.ts';
-export { boardBase, linkClaimed, pairingClaimed } from './pairing/commands.verb.ts';
+export {
+  exportLinkClaimed,
+  linkMinted,
+  pairingApproved,
+  pairingAsked,
+  pairingsListed,
+  uploadLinkClaimed,
+} from './pairing/pairing.store.ts';
+export { boardBase, factoryExportLinked, linkClaimed, pairingClaimed, UPLOAD_LINK } from './pairing/commands.verb.ts';
 export { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from './token/commands.verb.ts';
 export { credentialKept } from './token/token.store.ts';
 export { reviewOf } from './token/index.ts';
-export { LINK_TTL_MS, PAIRING_TTL_MS, ticketState, type Ticket } from './pairing/ticket.ts';
+export { LINK_TTL_MS, PAIRING_TTL_MS, ticketState, type Ticket } from './pairing/index.ts';
 export {
   addressKind,
   addressParsed,
@@ -766,7 +773,7 @@ export { FACTORY_RESOLVE, FACTORY_UPGRADE } from './factory/upgrade/upgrade.verb
 export { withResolutionProposerAs } from './factory/upgrade/proposed.verb.ts';
 export { withUpgradeCaller } from './factory/upgrade/filer.verb.ts';
 export { sentTemplatesDir, templateGiven, withTemplateTaken, withTemplatesTaken } from './template/given.store.ts';
-export { factoryExported, factoryImported } from './factory/move/move.verb.ts';
+export { factoryExported, factoryExportSent, factoryImported } from './factory/move/move.verb.ts';
 export {
   libraryAddList,
   libraryAddNamed,

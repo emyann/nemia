@@ -1,16 +1,26 @@
 /**
  * The command line and the MCP port each have what the other has, or the table says why not (`objects`' `portBreaks`): the shipped table
- * breaks the rule only where `port-words.baseline.ts` says, and a verb, a flag, an option of a general verb, a tool or a key planted on
- * one seat alone is refused, as is a reason that says nothing or is no longer true.
+ * breaks the rule nowhere, and a verb, a flag, an option of a general verb, a tool or a key planted on
+ * one seat alone is refused, as is a reason that says nothing or is no longer true, and a verb said to be done by a general verb that does
+ * not do it.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Api, COMMAND_WORDS, type DescribedApi, GET_WORDS, HOLD_WORDS, portBreaks, type Spec } from 'objects';
+import {
+  Api,
+  APPLY_WORDS,
+  COMMAND_WORDS,
+  type DescribedApi,
+  GET_WORDS,
+  HOLD_WORDS,
+  LIBRARY_ADD_WORDS,
+  portBreaks,
+  type Spec,
+} from 'objects';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
-import { PORT_DEBT } from './port-words.baseline.ts';
 
 type Entries = Parameters<typeof portBreaks>[0];
 
@@ -18,17 +28,10 @@ type Entries = Parameters<typeof portBreaks>[0];
 const facts = (entries: Entries, api: DescribedApi = Api) =>
   portBreaks(entries, api).map(({ entry, word, seat, verdict }) => [entry, word, seat, verdict]);
 
-/** Each break, and each row of the debt, as one line, in one order. */
-const lines = (rows: readonly { readonly entry: string; readonly word: string | null }[]) =>
-  rows.map(({ entry, word }) => `${entry}: ${word ?? '(the verb)'}`).sort();
-
-test('the shipped table lacks on one seat only what the debt list names, and the list names nothing closed', () => {
-  const breaks = portBreaks([...TABLE, ...CLI_VERBS], Api);
-  assert.deepEqual(lines(breaks), lines(PORT_DEBT), breaks.map((b) => b.message).join('\n'));
+test('the shipped table lacks nothing on one seat that it does not say why', () => {
   assert.deepEqual(
-    breaks.filter((b) => b.verdict !== 'unsaid'),
+    portBreaks([...TABLE, ...CLI_VERBS], Api).map((b) => b.message),
     [],
-    'a reason that says nothing or is no longer true is no debt',
   );
 });
 
@@ -46,12 +49,9 @@ const holding = (flags: Spec['flags']) => ({ ...HOLD_WORDS, spec: { ...HOLD_WORD
 /** `GET_WORDS` with `flags` in place of its own. */
 const getting = (flags: Spec['flags']) => ({ ...GET_WORDS, spec: { ...GET_WORDS.spec, flags } });
 
-/** What `get` alone owes in the shipped table. */
-const GET_OWES = facts([GET_WORDS]);
-
-test('two shipped verbs the plants start from stand whole, `get` but for its debt', () => {
+test('two shipped verbs the plants start from stand whole', () => {
   assert.deepEqual(facts([HOLD_WORDS]), []);
-  assert.deepEqual(lines(portBreaks([GET_WORDS], Api)), lines(PORT_DEBT.filter(({ entry }) => entry === 'get')));
+  assert.deepEqual(facts([GET_WORDS]), []);
 });
 
 describe('REFUSED: planted on the command line alone', () => {
@@ -69,10 +69,7 @@ describe('REFUSED: planted on the command line alone', () => {
   });
   test('an option of a general verb', () => {
     const planted = getting([...GET_WORDS.spec.flags, { flag: '--planted', kind: 'text', key: 'planted' }]);
-    assert.deepEqual(
-      facts([planted]).filter(([, word]) => !GET_OWES.some(([, owed]) => owed === word)),
-      [['get', '--planted', 'cli', 'unsaid']],
-    );
+    assert.deepEqual(facts([planted]), [['get', '--planted', 'cli', 'unsaid']]);
   });
   test('a verb with a tool that says no spec', () => {
     const { spec: _spec, ...bare } = HOLD_WORDS;
@@ -129,10 +126,7 @@ describe('REFUSED: planted on the port alone', () => {
   });
   test('a key of a general tool no option gives', () => {
     const planted = getting(GET_WORDS.spec.flags.filter(({ flag }) => flag !== '--limit'));
-    assert.deepEqual(
-      facts([planted]).filter(([, word]) => !GET_OWES.some(([, owed]) => owed === word)),
-      [['get', 'get.limit', 'port', 'unsaid']],
-    );
+    assert.deepEqual(facts([planted]), [['get', 'get.limit', 'port', 'unsaid']]);
   });
   test('a verb the api alone serves that says no reason', () => {
     const planted = { name: 'planted', usage: '', help: ['a planted verb'], only: { side: 'api', why: ' ' } } as const;
@@ -161,5 +155,29 @@ describe('REFUSED: a reason that says nothing, or that is no longer true', () =>
     assert.deepEqual(facts([{ ...HOLD_WORDS, port: { own: { ...HOLD_WORDS.port.own, gone: 'a key there was' } } }]), [
       ['hold', 'gone', 'port', 'stale'],
     ]);
+  });
+});
+
+describe('REFUSED: a verb said to be done by a general verb that does not do it', () => {
+  test('the shipped one the plants start from stands whole beside that verb, and not without it', () => {
+    assert.deepEqual(facts([LIBRARY_ADD_WORDS, APPLY_WORDS]), []);
+    assert.deepEqual(facts([LIBRARY_ADD_WORDS]), [['library add', null, 'cli', 'unsaid']]);
+  });
+  test('one whose endpoint that verb does not reach', () => {
+    const planted = { ...LIBRARY_ADD_WORDS, served: [{ endpoint: 'libraryadds.delete', tool: false }] } as const;
+    assert.deepEqual(facts([planted, APPLY_WORDS]), [['library add', null, 'cli', 'unsaid']]);
+  });
+  test('one that links no endpoint', () => {
+    const { served: _served, ...planted } = LIBRARY_ADD_WORDS;
+    assert.deepEqual(facts([planted, APPLY_WORDS]), [['library add', null, 'cli', 'unsaid']]);
+  });
+  test('one that has a tool of its own besides', () => {
+    const planted = { ...LIBRARY_ADD_WORDS, served: [{ endpoint: 'libraryadds.put' }] } as const;
+    assert.deepEqual(facts([planted, APPLY_WORDS]), [['library add', null, 'cli', 'unsaid']]);
+  });
+  test('a flag of one that is no key of its endpoint and says no reason', () => {
+    const flags = [...LIBRARY_ADD_WORDS.spec.flags, { flag: '--planted', kind: 'switch', key: 'planted' }] as const;
+    const planted = { ...LIBRARY_ADD_WORDS, spec: { ...LIBRARY_ADD_WORDS.spec, flags } };
+    assert.deepEqual(facts([planted, APPLY_WORDS]), [['library add', '--planted', 'cli', 'unsaid']]);
   });
 });

@@ -16,23 +16,18 @@ import assert from 'node:assert/strict';
 import './tsx.ts';
 import {
   at,
-  atGate,
   commandsOf,
   cut,
-  needing,
   offersMarkup,
-  planCloseout,
   proposalIn,
   routedWith,
   textsOf,
   unescaped,
   UNMEASURED,
-  WAIT,
   where,
   withClient,
   withProposal,
   kitBoxes,
-  cutPresses,
   kitButtons,
   kitChoices,
   kitRadios,
@@ -46,14 +41,12 @@ const { instantWhole } = await import('../src/lib/instant.ts');
 type Decidable = import('../src/lib/api/decision.ts').Decidable;
 const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
 const facts = await import('../src/components/step/Facts.tsx');
-type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
 const { RecommendButton } = await import('../src/components/gate/Questions.tsx');
 type Question = import('../src/lib/api/tries.ts').Question;
 const Answering = await import('../src/components/gate/Decide.tsx');
 const { container, ringed } = await import('../src/lib/meaning.ts');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const Gates = await import('../src/components/gate/Gate.tsx');
-const { Gate } = await import('../src/components/gate/Gate.tsx');
 
 /** Each bar's added and removed widths, in the order the bars are drawn. */
 const barsOf = (html: string) =>
@@ -592,9 +585,6 @@ test('a loop out of rounds is approved as it stands from the Answer section, wit
   assert.doesNotMatch(commands, /<form|<textarea/);
 });
 
-/** What a piece of markup reads as, its tags gone: `textContent`, as the e2e's `hasText` reads it. */
-const textContentOf = (html: string) => unescaped(html.replace(/<[^>]+>/g, ''));
-
 test("Continue asks the tick for another try of a session the harness blocked: a box for anything to tell it, optional, and the step's retry line", () => {
   const html = withClient(createElement(Answering.Continue, { runId: 'r-1', step: 'review', line: 'nemia retry r-1 review' }));
   assert.match(html, /^<div data-continue="true"[^>]*><form aria-label="Continue review"/);
@@ -608,87 +598,9 @@ test("Continue asks the tick for another try of a session the harness blocked: a
   assert.doesNotMatch(html, /data-copy|ae stop/, 'no commands to copy');
 });
 
-test("an agent's question is drawn as its markdown after `asks:` in the inspector", async () => {
-  const needs = 'Which **database**?\n\n- one\n- two';
-  const run = needing('succeeded · BLOCKED', { needs }, { waitingOnYou: ['review'] });
-  const { Asked } = await import('../src/components/gate/GateBrief.tsx');
-  const asked = await routedWith(createElement(Asked, { run, step: run.steps[0] }));
-  assert.match(
-    asked,
-    /data-asked="asks"[^]*<strong>review<\/strong> asks: <div data-markdown="true"[^>]*><p[^>]*>Which <strong>database<\/strong>/,
-  );
-  assert.ok(textContentOf(asked).includes('review asks: Which database?'), asked);
-  assert.doesNotMatch(asked, /\*\*|whitespace-pre/);
-
-  const harness = needing('needs-human', { waitingFor: WAIT, lastLine: '**not markdown**' }, { waitingOnYou: [] });
-  const blocked = await routedWith(createElement(Asked, { run: harness, step: harness.steps[0] }));
-  assert.match(
-    blocked,
-    /data-asked="harness"[^]*<p class="[^"]*break-words[^"]*">review is blocked by the harness; [^<]*\*\*not markdown\*\*<\/p>/,
-  );
-  assert.doesNotMatch(blocked, /data-markdown/, "the harness's words and the session's last line are said as they are");
-});
-
-test("a result nobody decided is asked in the inspector, with the way to the run's Decide section; a run called off asks nothing", async () => {
-  const { Asked } = await import('../src/components/gate/GateBrief.tsx');
-  const toDecide = {
-    kind: 'result' as const,
-    branches: ['wf/r-1/ship'],
-    said: 'merge or drop wf/r-1/ship',
-    command: 'git merge wf/r-1/ship',
-  };
-  const run = { ...needing('succeeded', {}, { waitingOnYou: [] }), toDecide };
-  const asked = await routedWith(createElement(Asked, { run, step: run.steps[0] }));
-  assert.match(asked, /data-asked="result"/);
-  assert.ok(textContentOf(asked).includes("The run's result waits on you: merge or drop wf/r-1/ship."), asked);
-  assert.match(asked, /<a [^>]*data-answer-link="true"[^>]*href="\/runs\/r-1#decide"/);
-
-  const called = { ...needing('succeeded', {}, { waitingOnYou: [], cancelledAt: at }), toDecide };
-  assert.equal(await routedWith(createElement(Asked, { run: called, step: called.steps[0] })), '');
-});
-
-test('the gate: Approve with a box for the words, which may stay empty, and Send back — the answer box — with an objection it waits for, continuing the session or in a new one', () => {
-  const html = withClient(createElement(Gates.Gate, { runId: 'r-1', step: 'plan', approveLine: 'nemia approve r-1 plan' }));
-  assert.match(
-    html,
-    /^<div data-slot="typography" class="text-body-medium font-body-medium contents"><section aria-label="The gate of plan" data-gate="awaiting"/,
-  );
-  assert.match(
-    html,
-    /as <code>nemia approve r-1 plan<\/code> approves it: the next tick files what waits on it/,
-    'beside Approve, the line it answers',
-  );
-  const forms = new Map([...html.matchAll(/<form aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/form>/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual([...forms.keys()], ['Approve plan', 'Send plan back']);
-  const buttons = (form: string) => kitButtons(forms.get(form)!);
-  assert.deepEqual(
-    cutPresses(forms.get('Approve plan')!),
-    [['submit', false, 'Approve']],
-    'Approve is enabled with no words: an approval needs none',
-  );
-  assert.deepEqual(
-    buttons('Send plan back'),
-    [['submit', true, 'Send back']],
-    'Send back waits for an objection: the package refuses one with none',
-  );
-  assert.match(forms.get('Approve plan')!, /<textarea aria-label="Words to plan"[^>]*placeholder="Your words \(optional\)"/);
-  assert.ok(textsOf(forms.get('Approve plan')!).includes('nemia approve r-1 plan'), 'the line the api answers beside the button');
-  assert.deepEqual(kitBoxes(forms.get('Send plan back')!), [['What to change, sent back to plan', false]]);
-  const radios = kitRadios(forms.get('Send plan back')!);
-  assert.deepEqual(
-    radios,
-    [
-      ['continue', true],
-      ['fresh', false],
-    ],
-    'no recheck: a gate held nothing a check refused',
-  );
-  assert.doesNotMatch(html, /data-refused/);
-});
-
 test('the approval under a step: the try, when, and the words as they were written — or that there were none', () => {
   const words = 'Ship the second reading.\nKeep the flag <b>off</b> by default.';
-  const html = renderToStaticMarkup(createElement(Gates.Approved, { step: 'plan', approval: { try: 2, at, message: words } }));
+  const html = renderToStaticMarkup(createElement(Gates.Approved, { run: 'r-1', step: 'plan', approval: { try: 2, at, message: words } }));
   assert.match(
     html,
     /^<div data-slot="typography" class="text-body-medium font-body-medium contents"><section aria-label="The approval of plan" data-approval="2"/,
@@ -700,7 +612,7 @@ test('the approval under a step: the try, when, and the words as they were writt
     /<p data-words="true" class="whitespace-pre-wrap break-words">Ship the second reading\.\nKeep the flag &lt;b&gt;off&lt;\/b&gt; by default\.<\/p>/,
     'as text, never as markup',
   );
-  const none = renderToStaticMarkup(createElement(Gates.Approved, { step: 'plan', approval: { try: 1, at, message: null } }));
+  const none = renderToStaticMarkup(createElement(Gates.Approved, { run: 'r-1', step: 'plan', approval: { try: 1, at, message: null } }));
   assert.match(none, /<p data-words="none"[^>]*>with no words<\/p>/);
   assert.ok(textsOf(html).join(' ').includes('handed your words'), `a gate lets what follows through\n${html}`);
   assert.ok(textsOf(none).join(' ').includes('handed the approval'), none);
@@ -714,9 +626,7 @@ test('the approval under a step: the try, when, and the words as they were writt
   );
 });
 
-test("the gate's own words: the approval's box says every step after the gate is handed them, and the word taken names the step it was about", () => {
-  const held = withClient(createElement(Gates.Gate, { runId: 'r-1', step: 'plan', approveLine: 'nemia approve r-1 plan' }));
-  assert.match(held, /placeholder="Your words \(optional\)"/);
+test('the word a gate took names the step it was about, and what the api answered', () => {
   assert.deepEqual(Gates.takenOf({ approved: 2 }, 'plan'), {
     named: 'plan',
     said: 'approved try 2',
@@ -725,19 +635,6 @@ test("the gate's own words: the approval's box says every step after the gate is
     named: 'plan',
     said: 'try 3 asked — the next tick files it',
   });
-});
-
-test('REFUSED: a gate with nothing to send back is offered the approval alone', () => {
-  const alone = withClient(createElement(Gates.Gate, { runId: 'r-1', step: 'plan', approveLine: 'nemia approve r-1 plan', back: [] }));
-  const forms = [...alone.matchAll(/<form aria-label="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(forms, ['Approve plan'], 'the approval alone');
-  assert.doesNotMatch(alone, /Send back|What to change/);
-  const withWork = withClient(createElement(Gates.Gate, { runId: 'r-1', step: 'plan', approveLine: 'nemia approve r-1 plan' }));
-  assert.deepEqual(
-    [...withWork.matchAll(/<form aria-label="([^"]+)"/g)].map((m) => m[1]),
-    ['Approve plan', 'Send plan back'],
-    'with work to send back to, both are offered',
-  );
 });
 
 test("the Decide section says why a step past its budget is held — `wf decide`'s OVER BUDGET line — and what every try of the run cost", () => {
@@ -908,76 +805,6 @@ test('what sessions read, by price: beside the cost, the peak marked at a cap or
     html,
     /data-fact="cost"[^>]*>[\s\S]*?\$3\.01<\/dd><\/div><div data-fact="read"[\s\S]*?<span data-read="true"[\s\S]*?read 7\.3M</,
     "on the Decide section, beside the total's cost",
-  );
-});
-
-test("a gate draws no closeout of its own: what it approves is its step's part, above it", () => {
-  const html = withClient(createElement(Gate, { runId: 'r-1', step: 'plan', approveLine: 'nemia approve r-1 plan' }));
-  assert.ok(html.indexOf('aria-label="Approve plan"') >= 0, html);
-  assert.doesNotMatch(html, /What plan handed on|data-handed-on|data-field=|lg:grid-cols-2/);
-});
-
-/** A design's closeout at its gate, asking two questions as data in its `open` field. */
-const askingCloseout: StepCloseout = {
-  ...planCloseout,
-  output: { approach: 'Cut it.', open: [cut, where] },
-  schema: { approach: { type: 'string' }, open: { type: 'array' } },
-  questions: [{ field: 'open', questions: [cut, where] }],
-};
-
-test('a gate whose step asks questions draws them before its answer, with the recommended answers offered — and Approve and Send back wait until each is answered', () => {
-  const html = withClient(
-    createElement(Gate, {
-      runId: 'r-1',
-      step: 'design',
-      approveLine: 'nemia approve r-1 design',
-      questions: [cut, where],
-    }),
-  );
-  const asked = html.indexOf('aria-label="What design asks"');
-  const approve = html.indexOf('aria-label="Approve design"');
-  assert.ok(asked >= 0 && asked < approve, html);
-  assert.doesNotMatch(html, /data-questions=/, 'the questions are drawn once, as fields, not read-only beside');
-  assert.match(html, /<fieldset data-question="How is the card cut\?"/);
-  assert.match(html, /<fieldset data-question="Where do the answers go\?"/);
-  assert.match(html, /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</);
-  assert.match(
-    html,
-    /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-cut-button="press"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Approve</,
-  );
-  assert.match(html, /placeholder="Note \(optional\)"/);
-  assert.ok(
-    kitButtons(html).some(([type, disabled, words]) => type === 'submit' && disabled && words === 'Send back'),
-    'nothing to send back yet: no words, no answers',
-  );
-  const plain = withClient(createElement(Gate, { runId: 'r-1', step: 'plan', approveLine: 'nemia approve r-1 plan' }));
-  assert.doesNotMatch(plain, /data-gate-questions|Not answered|data-recommend-all/);
-  assert.ok(
-    cutPresses(plain).some(([type, disabled, words]) => type === 'submit' && !disabled && words === 'Approve'),
-    'Approve, enabled',
-  );
-});
-
-test("the inspector's gate of a step that asks questions draws them too, its Approve waiting until each is answered — and a step that asks none, no fields", async () => {
-  const { Asked } = await import('../src/components/gate/GateBrief.tsx');
-  const run = atGate({ closeout: askingCloseout });
-  const html = await routedWith(createElement(Asked, { run, step: run.steps[0] }));
-  const asked = /<section aria-label="What review asks of you"[^]*$/.exec(html)?.[0] ?? '';
-  assert.match(asked, /<section [^>]*aria-label="What review asks"/, html);
-  assert.match(asked, /<fieldset data-question="How is the card cut\?"/);
-  assert.match(asked, /<fieldset data-question="Where do the answers go\?"/);
-  assert.match(asked, /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</);
-  assert.match(
-    asked,
-    /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-cut-button="press"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Approve</,
-  );
-  const plain = atGate({ closeout: planCloseout });
-  const none = await routedWith(createElement(Asked, { run: plain, step: plain.steps[0] }));
-  assert.match(none, /aria-label="What review asks of you"/);
-  assert.doesNotMatch(none, /data-question=|Not answered|data-recommend-all/);
-  assert.ok(
-    cutPresses(none).some(([type, disabled, words]) => type === 'submit' && !disabled && words === 'Approve'),
-    'Approve, enabled',
   );
 });
 

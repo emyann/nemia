@@ -135,6 +135,8 @@ export type Filing = {
   reads: RunRead;
   closer: Closer;
   mayFile: Effect.Effect<boolean, Refusal>;
+  /** Whether it may carry out the changes an approval accepted: as `mayFile`, but past the hold that approval put. */
+  maySend: Effect.Effect<boolean, Refusal>;
   notes: string[];
   heads?: Heads;
   /** The store's root, as the pass was given it (`StoreRoot`): where a filing reads the run's factory's MCP server record. */
@@ -823,6 +825,12 @@ const cutFor = Effect.fnUntraced(function* (home: string, f: Filing, step: StepS
   return beside && { place: made.cut, beside };
 });
 
+/** The card nodes of `send` carried out, where the pass may still send (`maySend`): the names of those done. */
+const sentNow = Effect.fnUntraced(function* (f: Filing, send: Due['send']) {
+  if (!send.length || !(yield* f.maySend)) return [];
+  return yield* sendCards(f, send);
+});
+
 /**
  * File the ready steps (`due.ready`), in order, until the pass may file no more, each in the workspace cut for it: answers with the
  * steps filed. A run that waited on runs, on the pass that files its roots, moves its base to its branch as the pass read it
@@ -843,7 +851,7 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
     return !isScript(step) && !isCommandNode(step) && !isWaitNode(step);
   };
   const scripts: string[] = [...(yield* fileScripts(f, ready)), ...(yield* fileCommands(f, ready)), ...(yield* fileWaits(f, ready))];
-  const filed: string[] = [...(yield* sendCards(f, due.send)), ...scripts];
+  const filed: string[] = [...(yield* sentNow(f, due.send)), ...scripts];
   const placed = yield* PlaceService;
   const servers = yield* serversFiling(run.factory ?? DEFAULT_NAMESPACE, f.home, ready, f.notes);
   for (const name of ready.filter(session)) {

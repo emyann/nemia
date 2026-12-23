@@ -1,6 +1,6 @@
 /**
- * The rest of the store's plain reads, each one endpoint asked and its answer printed: `nemia logs <runId> <step>` (`steps.log`), the
- * step's session output, as
+ * The rest of the store's plain reads, each one endpoint asked and its answer printed: `nemia logs <runId> <step> [--tail <n>]`
+ * (`steps.log`), the step's session output, as
  * many of its last lines as the api answers; and `nemia memory [<fact>]` (`nemia.memory`), the facts Nemia keeps or one
  * fact's words.
  */
@@ -12,17 +12,21 @@ import { said, textArg } from '../requests.ts';
 const required = (args: Args, key: string) => textArg(args, key) ?? '';
 
 /**
- * `nemia logs <runId> <step>`'s runner: the step's session output, its last `LOG_TAIL.most` lines, or that it has not run yet where it
+ * `nemia logs <runId> <step> [--tail <n>]`'s runner: the step's session output, its last `--tail` lines, `LOG_TAIL.most` where none is
+ * given, or that it has not run yet where it
  * has none; where the api left lines out, stderr says so.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function logs(args: Args) {
   const runId = required(args, 'runId');
   const step = required(args, 'step');
-  const log = await asked(LOGS_WORDS.name, (c) => c.steps.log({ params: { runId, step }, query: { tail: String(LOG_TAIL.most) } }));
+  const tail = textArg(args, 'tail');
+  const log = await asked(LOGS_WORDS.name, (c) => c.steps.log({ params: { runId, step }, query: { tail: tail ?? String(LOG_TAIL.most) } }));
   said(log.lines.length ? log.lines : [`${step} has not run yet`]);
   if (log.truncated)
-    process.stderr.write(`nemia logs: its first lines are left out, past the last ${LOG_TAIL.most} the api answers of a step's output\n`);
+    process.stderr.write(
+      `nemia logs: its first lines are left out, past the last ${log.lines.length} (at most ${LOG_TAIL.most} are answered)\n`,
+    );
   return 0;
 }
 

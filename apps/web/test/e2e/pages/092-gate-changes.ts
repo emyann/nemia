@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { CHANGING, changingRecord, writeChanging } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,9 +22,9 @@ export default {
   /**
    * A gate whose step proposes changes for the card node behind it: each drawn as a row with a checkbox, every one a yes, beside Approve.
    * One unchecked, Approve sends it as declined (`declined: [{ node, name }]`) and the api writes it into the approval; the approval, in
-   * its
-   * Detail, shows the same rows read only, the declined one said so. A node that has carried out the yeses says what it did — the cards it
-   * filed and the one declined at the gate — on the run's page. Nothing moves when a row is unchecked. Taken back, and the run with it.
+   * the step's part, shows the same rows read only, the declined one said so. A node that has carried out the yeses says what it did —
+   * the cards it filed and the one declined at the gate — on the run's page. The count in the press rolls when a row is unchecked.
+   * Taken back, and the run with it.
    */
   name: 'gate-changes',
   route: '/runs',
@@ -37,7 +37,7 @@ export default {
       const theme = await themeOf(page);
       await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
-      const proposed = gate.locator('section[data-gate-changes="proposed"]');
+      const proposed = gate.locator('[data-gate-changes="proposed"]');
       await expectVisible(proposed, `${gated}'s gate draws the changes behind it`);
       await expectCount(proposed.locator('[data-change]'), cards.length, 'a row for each change');
       await expectCount(proposed.getByRole('checkbox', { checked: true }), cards.length, 'each starts as a yes');
@@ -46,7 +46,9 @@ export default {
 
       await proposed.locator(`[data-change="${keyOf(declined)}"] label`).click();
       await expectCount(proposed.getByRole('checkbox', { checked: false }), 1, 'one row, unchecked, is a no');
-      const approve = gate.getByRole('button', { name: 'Approve', exact: true });
+      const approve = gate.getByRole('button', { name: new RegExp(`^Approve and .*\\b${cards.length - 1} `) });
+      await expectVisible(approve, 'the press counts the changes left');
+      await expectVisible(gate.locator('[data-gate-declined]'), 'and what is declined is named beside it');
       const [approved] = await Promise.all([page.waitForResponse(approving, { timeout: WAIT_MS }), approve.click()]);
       const sent = approved.request().postDataJSON() as { declined?: unknown };
       if (JSON.stringify(sent.declined) !== JSON.stringify([{ node, name: declined }]))
@@ -58,7 +60,6 @@ export default {
         throw new Refused(`the approval holds the decline — it holds ${JSON.stringify(file)}`);
 
       const part = await openedPart(page, gated);
-      await openFold(part, 'detail');
       const past = part.locator(`section[aria-label="The approval of ${gated}"] section[data-gate-changes="approved"]`);
       await expectVisible(past, `read again, ${gated}'s approval shows the changes it left`);
       await expectCount(past.locator('[data-change]:not([data-yes])'), 1, 'the declined one is said so');

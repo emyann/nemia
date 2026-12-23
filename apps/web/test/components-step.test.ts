@@ -44,7 +44,7 @@ const { StatusChip, StepNote } = await import('../src/components/step/StatusChip
 const { LOOP_SOURCE, LOOP_TARGET } = await import('../src/lib/canvas.ts');
 const { ReactFlowProvider } = await import('@xyflow/react');
 const { PERSON } = await import('../src/lib/words.ts');
-const { StepBody, StepPolicy, Told } = await import('../src/components/step/Told.tsx');
+const { StepBody, Told } = await import('../src/components/step/Told.tsx');
 type RunDetail = import('../src/lib/runView.ts').RunDetail;
 type StepAttempts = import('../src/lib/api/tries.ts').StepAttempts;
 type GraphEdge = import('../src/lib/api/graph.ts').GraphEdge;
@@ -613,6 +613,7 @@ const unset: WorkflowStepSpec = {
   gate: null,
   output: null,
   view: null,
+  gateView: null,
   tally: [],
   loop: null,
   rounds: null,
@@ -958,6 +959,31 @@ test("the part says how its try ended and who said it, then gives each declared 
     ],
     'replies read `finding → answer · why`',
   );
+});
+
+test('what a step asks around its gate is drawn as the api serves it by the default reader, never as its written value', async () => {
+  const written = [{ kind: 'do', name: 'secret', what: 'Set the secret', why: 'The build reads it.' }];
+  const closeout = {
+    ...closeoutSaying('Asked.', { output: { asks: written }, schema: { asks: { type: 'array' } } }),
+    shapes: { asks: 'asks' as const },
+  };
+  const run = runWith(null);
+  const served = { metAt: null, metBy: null, on: null, before: [], holds: false, command: null };
+  const stepAsks = [
+    {
+      name: 'secret',
+      field: 'asks',
+      kind: 'do' as const,
+      words: 'Set the secret',
+      why: 'The build reads it.',
+      state: 'met' as const,
+      ...served,
+    },
+  ];
+  const step = { ...run.steps[0], closeout, stepAsks, tries: [{ ...run.steps[0].tries[0], closeout }] };
+  const reader = await routedWith(createElement(ReaderBody, { step, gave: gaveBy(withStep(run, step)) }));
+  assert.match(reader, /data-ask="secret" data-ask-stands="done"/);
+  assert.doesNotMatch(reader, /<pre/);
 });
 
 test("a plan's approach is prose, its files a table, its steps a list; the files it named are thumbnails, each opening the viewer by the address", async () => {
@@ -2200,9 +2226,6 @@ test("an agent's custom instructions say a run keeps the words it froze; the sto
   assert.doesNotMatch(hers, /data-custom-frozen|Started runs keep|Told to every/, 'no run freezes her words');
 });
 
-/** `StepPolicy` drawn as a server draws it. */
-const policyMarkup = (layers: StepLayers) => renderToStaticMarkup(createElement(StepPolicy, { layers }));
-
 /** The layers of `LAYERS`, its step tightening the agent's fence with a deny of its own. */
 const FENCED: StepLayers = { ...LAYERS, fence: [{ key: 'disallowedTools', value: 'Bash(git push:*)' }] };
 
@@ -2228,33 +2251,6 @@ test("each layer is drawn as the markdown it is: its source's line breaks joined
   assert.match(layer('task'), /<div data-markdown="true"[^>]*><p[^>]*>A line\nwrapped\.<\/p><\/div>/, 'one paragraph, its break a space');
   assert.match(layer('instructions'), /<h5[^>]*>Role<\/h5>/, "a text's `#` sits under the layer's h4");
   assert.doesNotMatch(html, /<pre|whitespace-pre/, 'no layer keeps its source lines');
-  assert.match(policyMarkup(layers), /data-layer="policy"[^]*<strong>this<\/strong>[^]*<li[^>]*>two<\/li>/, 'at the gate, the same');
-});
-
-test("at a gate, the step's policy is drawn open: its words, the skills it adds, its fence lines, and what was told before it — never the agent's words", () => {
-  const html = policyMarkup(FENCED);
-  assert.match(html, /data-gate-policy[^]*data-layer="policy"[^]*5\. Policy[^]*Write the note\./);
-  assert.match(html, /data-skill="gamma"/);
-  assert.doesNotMatch(html, /data-skill="alpha"/, "the agent's own skill is the agent's layer");
-  assert.match(html, /data-fence="disallowedTools"/);
-  assert.match(html, /Told after writer&#x27;s instructions and your custom instructions; wins where they conflict\./);
-  assert.doesNotMatch(html, /You are the writer\.|Be terse\./, "the agent's words and the person's are in the fold, not here");
-  assert.match(policyMarkup({ ...LAYERS, custom: null }), /Told after writer&#x27;s instructions; wins where they conflict/);
-  assert.match(
-    policyMarkup({ ...LAYERS, factory: 'Never push.' }),
-    /Told after writer&#x27;s instructions, your custom instructions and the factory&#x27;s rules; wins where they conflict\./,
-  );
-  assert.match(
-    policyMarkup({ ...LAYERS, custom: null, factory: 'Never push.' }),
-    /Told after writer&#x27;s instructions and the factory&#x27;s rules; wins where they conflict/,
-  );
-  assert.doesNotMatch(policyMarkup({ ...LAYERS, factory: 'Never push.' }), /Never push\./, 'the rules are in the fold, not here');
-  assert.match(policyMarkup({ ...LAYERS, policy: '', addedSkills: [], fence: [] }), /None: only writer&#x27;s instructions\./);
-  assert.equal(
-    policyMarkup({ ...LAYERS, agent: null, instructions: null, custom: null }),
-    '',
-    'a step with no agent has no policy over one',
-  );
 });
 
 /** `StepBody` drawn as a server draws it. */

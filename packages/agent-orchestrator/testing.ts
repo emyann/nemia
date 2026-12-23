@@ -102,6 +102,7 @@ import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
 import { TOKEN_FILES } from './src/token/token.store.ts';
 import { workflowsOf } from './src/summary/reads.verb.ts';
 export { credentialKeptNow, mintStandingToken } from './src/token/token.store.ts';
+export { uploadLinkMinted } from './src/pairing/pairing.store.ts';
 import { CardName } from './src/inbox/inbox.model.ts';
 import { thawed } from './src/runs/kept-runs.store.ts';
 import { taskEntriesInserted, taskEventRows } from './src/task-events/task-events.store.ts';

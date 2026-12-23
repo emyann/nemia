@@ -40,7 +40,7 @@ import {
 import { cardsRead, type CardReads } from './card-reads.ts';
 import { Informer } from '../rest/informer.verb.ts';
 import type { RunPhase } from '../phase/phase.ts';
-import { resentCardName } from './resend.ts';
+import { cardLooked, inboxNamesOf, onwardCards, releasedThrough, type RunReleased, type WaitedRuns } from './card-look.verb.ts';
 import type { CardLook } from './waits.ts';
 import { gateRefusal } from '../ending/ending.ts';
 import type { Run } from '../record/record.ts';
@@ -62,8 +62,8 @@ import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { defaultStartRefusal, type Factory } from '../factory/factory.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { isDeepStrictEqual } from 'node:util';
-import { keptParent, passParents, type Parents } from '../views/views.verb.ts';
-import { over, type Engine } from '../runtime-client.ts';
+import { passParents } from '../views/views.verb.ts';
+import type { Engine } from '../runtime-client.ts';
 
 /** How to start an inbox card (`startFromInbox`): the card, and what its start says over it or beside it. */
 export type InboxStart = {
@@ -403,26 +403,6 @@ const triggeredStart = (card: Pick<InboxListing, 'workflow' | 'queued'>) => {
 };
 
 /**
- * Whether a run has released its waiters — it succeeded, or a person released them (`keptParent` over a pass's `Parents`, so each run is
- * read once): what the cards' waits read through. A read that fails releases nothing: the card waits, and the next pass reads it again.
- */
-export type RunReleased = (run: string) => Effect.Effect<boolean>;
-
-/**
- * Whether each run has released its waiters, read through `parents` with the engine `e`, each run once for as long as `parents` stands
- * (`keptParent`): a run whose read fails has released none.
- * @param e The engine, which a run's tasks are read through.
- * @param parents The pass's runs read so far.
- */
-export const releasedThrough = (e: Engine, parents: Parents) =>
-  ((id: string) =>
-    keptParent(id, parents).pipe(
-      Effect.map((p) => p.standing.kind === 'released'),
-      over(e),
-      Effect.orElseSucceed(() => false),
-    )) satisfies RunReleased;
-
-/**
  * The inbox folder's entries, each with its parse as the informer keeps it (`cardsRead`): a card is parsed once per change of its text,
  * across passes and requests; with no informer, entries as read, parsed afresh by whoever lists them.
  * @param memo The informer's card parses, none where the caller keeps none.
@@ -484,34 +464,6 @@ const namedAfter = (files: readonly ReadFile[], started: (name: string) => boole
   });
   return [...new Set(named)];
 };
-
-/** What the waits read of a run: its id, its card, the run that started it, when it was made and its steps. */
-type WaitedRuns = Pick<Run, 'id' | 'from' | 'steps'> & Worked;
-
-/**
- * Whether a run passed its work on to another card (`StepRecord.sent` of a card node that filed a copy): its own success then releases no
- * waiter; the card it filed is judged instead. A run whose node started runs is not: those runs are its work (`cardWork`), judged beside
- * it. A card node that sent the run's own card back passed nothing on: the card is judged by the runs that hold it.
- */
-const sentCard = (run: Pick<Run, 'steps' | 'from'>) =>
-  Object.values(run.steps).some((s) => s.sent !== undefined && 'card' in s.sent && s.sent.card !== run.from?.inbox);
-
-/** The names of the cards the inbox folder holds, from its entries. */
-const inboxNamesOf = (files: readonly ReadFile[]) =>
-  new Set(files.filter((f) => f.file.endsWith('.md')).map((f) => f.file.slice(0, -'.md'.length)));
-
-/**
- * The cards a run passed its work on to: the card each workflow node of its steps filed (`StepRecord.sent`) and the card it was sent on as
- * (`resentCardName`), where the inbox has it.
- * @param inInbox The names of the cards the inbox holds.
- * @param run The run.
- */
-const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<Run, 'id' | 'steps' | 'from'>) => [
-  ...Object.values(run.steps).flatMap((s) =>
-    s.sent === undefined || !('card' in s.sent) || s.sent.card === run.from?.inbox ? [] : [s.sent.card],
-  ),
-  ...(inInbox.has(resentCardName(run.id)) ? [resentCardName(run.id)] : []),
-];
 
 /**
  * The runs the waits read (`waitingOf`), read by id and no others: those of the work of each card named in an `after:` of a card not yet
@@ -580,18 +532,14 @@ export const waitingOf = Effect.fnUntraced(function* (
   const roots = namedAfter(files, (name) => (byCard.get(name)?.length ?? 0) > 0 || started.has(name));
   if (!roots.length) return undefined;
   const inInbox = inboxNamesOf(files);
-  const onwardOf = (run: Pick<Run, 'id' | 'steps'>) => onwardCards(inInbox, run);
   const looks = new Map<string, CardLook>();
   const queue = [...roots];
   for (let i = 0; i < queue.length; i++) {
     const name = queue[i];
     if (name === undefined || looks.has(name)) continue;
-    const own = byCard.get(name) ?? [];
-    const onward = [...new Set(own.flatMap(onwardOf))];
-    const ran: { id: string; released: boolean }[] = [];
-    for (const run of own) ran.push({ id: run.id, released: !sentCard(run) && (yield* released(run.id)) });
-    looks.set(name, { known: inInbox.has(name) || own.length > 0, runs: ran, onward });
-    queue.push(...onward);
+    const look = yield* cardLooked(name, byCard.get(name) ?? [], inInbox, released);
+    looks.set(name, look);
+    queue.push(...look.onward);
   }
   const waiting: Waiting = {
     look: (name) => looks.get(name) ?? { known: inInbox.has(name) || byCard.has(name), runs: [], onward: [] },

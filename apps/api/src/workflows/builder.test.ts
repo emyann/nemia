@@ -241,6 +241,7 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     gate: null,
     output: null,
     view: null,
+    gateView: null,
     tally: [],
     loop: null,
     rounds: null,
@@ -373,6 +374,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           'remote',
           'output',
           'view',
+          'gateView',
         ],
         'the role keys, what the builder may set on the node, are written out: a key added to AGENT_KEYS is decided here, not inherited',
       );

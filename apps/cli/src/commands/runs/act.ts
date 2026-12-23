@@ -9,6 +9,7 @@ import {
   CHECK_UNBLOCKS,
   isConditionReason,
   DEFAULT_NAMESPACE,
+  DRY_RUN_ALL,
   type RunConditionWritten,
   type Event,
   type FeedWait,
@@ -24,6 +25,7 @@ import {
   type RunRefreshed,
   type RunRouted,
   WAIT_WORDS,
+  wholeOf,
 } from 'objects';
 import { asked } from '../../objects.ts';
 import { factoryLine, workflowNamed } from '../inbox/card-lines.ts';
@@ -87,15 +89,26 @@ export async function resend(args: Args) {
   return 0;
 }
 
-/** Runs named in a sentence: `a`, `a and b`, `a, b and c`. */
-const runList = (ids: readonly string[]) => (ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}` : (ids[0] ?? ''));
+/**
+ * Runs named in a sentence: `a`, `a and b`, `a, b and c`.
+ * @param ids The names, in the order said.
+ */
+export const runList = (ids: readonly string[]) => (ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}` : (ids[0] ?? ''));
+
+/**
+ * What a hold waits on, each as a sentence names it: a run by its id, a card said to be one.
+ * @param runs The ids of the runs it waits on.
+ * @param cards The names of the cards it waits on.
+ */
+export const awaitedNames = (runs: readonly string[], cards: readonly string[] = []) => [...runs, ...cards.map((c) => `card ${c}`)];
 
 /** A hold as `nemia hold` says it: the runs it waits on to succeed, or a person's lift, and why and by whom where it says. */
-const holdWords = ({ until, why, by }: RunHeld['hold']) => {
+const holdWords = ({ until, cards, why, by }: RunHeld['hold']) => {
   const parts = [...(why ? [`why: ${why}`] : []), ...(by ? [`by ${by}`] : [])];
   const words = parts.length ? ` (${parts.join('; ')})` : '';
-  return until.length
-    ? `held until ${runList(until)} ${until.length === 1 ? 'succeeds' : 'succeed'}${words}`
+  const awaited = awaitedNames(until, cards);
+  return awaited.length
+    ? `held until ${runList(awaited)} ${awaited.length === 1 ? 'succeeds' : 'succeed'}${words}`
     : `held until a person lifts it${words}`;
 };
 
@@ -103,7 +116,7 @@ const holdWords = ({ until, why, by }: RunHeld['hold']) => {
 export const holdLines = ({ id, lifted, hold }: RunHeld) => [
   lifted
     ? `${id}  hold lifted — the next tick goes on, and what its steps ask is asked`
-    : `${id}  ${holdWords(hold)} — nothing more of it is filed, and nothing is asked of you, until then; ${hold.until.length ? 'the next tick lifts the hold' : `no tick lifts it: nemia hold ${id} --off`}`,
+    : `${id}  ${holdWords(hold)} — nothing more of it is filed, and nothing is asked of you, until then; ${awaitedNames(hold.until, hold.cards).length ? 'the next tick lifts the hold' : `no tick lifts it: nemia hold ${id} --off`}`,
 ];
 
 /**
@@ -172,11 +185,19 @@ export async function route(args: Args) {
  * What `nemia condition` prints of the condition written.
  * @param runId The run's id.
  * @param step The step's name.
+ * @param byHand Whether it is a thing to do the step asks of a person, which no check waits on.
  */
-const conditionLines = ({ condition: c }: RunConditionWritten, runId: string, step: string) => [
-  `${runId}  ${step} ${c.name}: ${c.status ?? 'not written'}${c.reason === null ? '' : ` (${c.reason})`} for try ${c.try}${c.message ? ` — ${c.message}` : ''}`,
-  `   the next tick ${c.status === 'True' ? `goes on past ${step}'s check` : c.status === 'False' ? `refuses ${step}'s check, as a failed check is` : `leaves ${step} waiting`}`,
-];
+export const conditionLines = ({ condition: c }: RunConditionWritten, runId: string, step: string, byHand: boolean) =>
+  byHand
+    ? [
+        c.status === 'True'
+          ? `${runId}  ${step} ${c.name}: done, for try ${c.try} — nemia condition ${runId} ${step} ${c.name} --status Unknown opens it again`
+          : `${runId}  ${step} ${c.name}: open, for try ${c.try} — nemia condition ${runId} ${step} ${c.name} --status True says it is done`,
+      ]
+    : [
+        `${runId}  ${step} ${c.name}: ${c.status ?? 'not written'}${c.reason === null ? '' : ` (${c.reason})`} for try ${c.try}${c.message ? ` — ${c.message}` : ''}`,
+        `   the next tick ${c.status === 'True' ? `goes on past ${step}'s check` : c.status === 'False' ? `refuses ${step}'s check, as a failed check is` : `leaves ${step} waiting`}`,
+      ];
 
 /**
  * `nemia condition <runId> <step> <name> --status …`: the condition written for the try the step is on, or the one `--try` names (the api
@@ -186,7 +207,7 @@ const conditionLines = ({ condition: c }: RunConditionWritten, runId: string, st
 export async function condition(args: Args) {
   const name = runOf(args);
   const step = textArg(args, 'step') ?? '';
-  const run = await asked('condition', (c) => c.runs.show({ params: { name } }));
+  const run = wholeOf(await asked('condition', (c) => c.runs.show({ params: { name }, query: {} })));
   const namespace = run.metadata.namespace ?? DEFAULT_NAMESPACE;
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
@@ -194,9 +215,10 @@ export async function condition(args: Args) {
   const saidReason = textArg(args, 'reason');
   const reason = saidReason !== undefined && isConditionReason(saidReason) ? saidReason : undefined;
   const unblock = CHECK_UNBLOCKS.find((u) => u === textArg(args, 'unblock'));
+  const named = textArg(args, 'condition') ?? '';
   const written = await asked('condition', (c) =>
     c.runs.condition({
-      params: { namespace, name, step, condition: textArg(args, 'condition') ?? '' },
+      params: { namespace, name, step, condition: named },
       payload: {
         status,
         try: tried,
@@ -206,7 +228,8 @@ export async function condition(args: Args) {
       },
     }),
   );
-  said(conditionLines(written, name, step));
+  const byHand = run.status.steps.find((s) => s.name === step)?.stepAsks?.some((a) => a.kind === 'do' && a.name === named) ?? false;
+  said(conditionLines(written, name, step, byHand));
   return 0;
 }
 
@@ -279,13 +302,19 @@ export const waitLines = ({ ended, lines, cursor }: FeedWait) => [
 ];
 
 /**
- * `nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]`: the feed's next lines `-l` takes, and the cursor after.
+ * `nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]`: the feed's next lines `-l` takes, and the cursor
+ * after; under `--dry-run` the wait is checked alone, and the cursor it would start from printed at once.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function wait(args: Args) {
   const from = textArg(args, 'from');
   const bound = textArg(args, 'for');
-  const query = { ...selectorQuery(args), ...(from !== undefined ? { from } : {}), ...(bound !== undefined ? { for: bound } : {}) };
+  const query = {
+    ...selectorQuery(args),
+    ...(from !== undefined ? { from } : {}),
+    ...(bound !== undefined ? { for: bound } : {}),
+    ...(args.dryRun === DRY_RUN_ALL ? ({ dryRun: DRY_RUN_ALL } as const) : {}),
+  };
   said(waitLines(await asked(WAIT_WORDS.name, (c) => c.server.wait({ query }), process.env, WAIT_BOUND_MS)));
   return 0;
 }

@@ -41,6 +41,7 @@ export { Pending } from './Pending';
 export { CheckTile, CheckTileGroup } from './CheckTile';
 export { RadioTile, RadioTileGroup } from './RadioTile';
 export { Reading, ReadingLines } from './Reading';
+export { RollingCount } from './RollingCount';
 export { SectionHead } from './SectionHead';
 export { noteColumnWidth, nowColumnWidth, Run, type RunProps } from './Run';
 export { RunClock, RunCost } from './RunFigures';

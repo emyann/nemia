@@ -1,7 +1,9 @@
 /**
- * The general tools of the port (`get`, `apply`, `delete`, `label`, `copy`), one test for each wiring of a call into the endpoint found for
- * its kind at call time: the request the app's own fetch received, by method and path, through a watching spy that hands each on to the
- * app. The rule that finds the endpoint is proved by `objects`' contract (`kind-route.contract.ts`), not restated here.
+ * The general tools of the port that make one request (`get`, `delete`, `label`, `copy`; `apply` is apply.test.ts's), one test for each
+ * wiring of a call into the endpoint found for its kind at call time: the request the app's own fetch received, by method and path,
+ * through a watching spy that hands each on to the app. The rule that finds the endpoint is proved by `objects`' contract
+ * (`kind-route.contract.ts`), not restated here. And the installs, each a tool of its own, one call each on an app that only answers:
+ * the endpoint it reaches, with the keys it was given in the path and the body.
  */
 import { root } from '../../test/harness.ts';
 import { test } from 'vitest';
@@ -11,8 +13,10 @@ import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { Api } from 'objects';
+import { askedOver, textOf } from '../../test/general-call.ts';
 import { appOver, eachTest } from '../../test/placed.ts';
 import { called } from './port.ts';
+import { ANSWER_BOUND, ANSWER_PART_KEY } from './bound.ts';
 import { portTools } from './tools.ts';
 
 const stand = eachTest(testPlace);
@@ -26,35 +30,8 @@ const personToken = Effect.runSync(
   }).pipe(Effect.provide(tokenDoorAt(root))),
 );
 
-/** The tool of a general verb, as the port lists it. */
-const general = (name: string) => {
-  const found = portTools(TABLE, CLI_VERBS, Api).find((t) => t.kind === 'general' && t.name === name);
-  assert.ok(found, `the port lists ${name}`);
-  return found;
-};
-
-/** A call of the general tool `name` with `args`, and each request the app's fetch received for it, by method, path and body. */
-async function asked(name: string, args: Record<string, unknown>) {
-  const seen: { method: string; path: string; body: string }[] = [];
-  const watching = {
-    fetch: async (request: Request) => {
-      const url = new URL(request.url);
-      seen.push({
-        method: request.method,
-        path: url.pathname + url.search,
-        body: request.method === 'GET' ? '' : await request.clone().text(),
-      });
-      return app().fetch(request);
-    },
-  };
-  const from = new Request('http://127.0.0.1/mcp', { headers: { authorization: `Bearer ${personToken}` } });
-  const result = await called(general(name), args, from, watching);
-  return { result, seen };
-}
-
-/** The text a result carries. */
-const textOf = (result: Awaited<ReturnType<typeof asked>>['result']) =>
-  result.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n');
+/** A call of a general tool with that token, and the requests it made of the app. */
+const asked = askedOver(app, personToken);
 
 test('get of runs with a name and no namespace reads the run by its store-wide name', async () => {
   const { seen } = await asked('get', { resource: 'runs', name: 'r-1' });
@@ -62,6 +39,23 @@ test('get of runs with a name and no namespace reads the run by its store-wide n
     seen.map((r) => [r.method, r.path]),
     [['GET', '/api/runs/r-1']],
   );
+});
+
+test("get of one run by its name sends the `keys` it is narrowed by to the run's own read", async () => {
+  const { seen } = await asked('get', { resource: 'runs', name: 'r-1', keys: 'status.phase' });
+  assert.deepEqual(
+    seen.map((r) => [r.method, r.path]),
+    [['GET', '/api/runs/r-1?keys=status.phase']],
+  );
+});
+
+test('REFUSED: `keys` on a list, and on a kind whose read takes none, answer an error, and ask the app nothing', async () => {
+  for (const args of [{ resource: 'runs' }, { resource: 'cards', name: 'c-1' }]) {
+    const { result, seen } = await asked('get', { ...args, keys: 'status.phase' });
+    assert.equal(result.isError, true, args.resource);
+    assert.ok(textOf(result).includes('keys'), 'it names the key');
+    assert.deepEqual(seen, []);
+  }
 });
 
 test('get of runs in a namespace with no name lists that namespace, a page of twenty, as a Table', async () => {
@@ -116,14 +110,6 @@ test("get of a factory's library adds, of the factories, and of a namespace's ag
   assert.ok(agents.seen[0]?.path.includes('repo=%2Fsome%2Frepo'));
 });
 
-test("apply of cards by a name writes the namespace's card with the call's other keys as the body", async () => {
-  const { seen } = await asked('apply', { resource: 'cards', name: 'idea', spec: { title: 'A card' } });
-  assert.deepEqual(
-    seen.map((r) => [r.method, r.path, JSON.parse(r.body)]),
-    [['PUT', '/api/namespaces/default/cards/idea', { spec: { title: 'A card' } }]],
-  );
-});
-
 test('delete of cards by a name, and label of runs, ask the routes of their kinds in default where no namespace is given', async () => {
   const dropped = await asked('delete', { resource: 'cards', name: 'idea' });
   assert.deepEqual(
@@ -145,47 +131,6 @@ test('copy of skills by a name copies the library skill, outside a namespace', a
   );
 });
 
-test('apply of factories, volumes and subscriptions asks the PUT of the kind, the one that makes or rewrites it', async () => {
-  const factory = await asked('apply', { resource: 'factories', name: 'acme', spec: {} });
-  const volume = await asked('apply', { resource: 'volumes', name: 'notes', namespace: 'acme', spec: { path: '/srv/notes' } });
-  const subscription = await asked('apply', { resource: 'subscriptions', name: 'mine', spec: {} });
-  assert.deepEqual(
-    [factory, volume, subscription].map((a) => a.seen.map((r) => [r.method, r.path])),
-    [[['PUT', '/api/factories/acme']], [['PUT', '/api/namespaces/acme/volumes/notes']], [['PUT', '/api/subscriptions/mine']]],
-  );
-});
-
-test('apply with dryRun: true sends the endpoint its dryRun=All and keeps the key out of the body', async () => {
-  const { seen } = await asked('apply', { resource: 'hires', namespace: 'a', name: 'step', agent: 'x', dryRun: true });
-  assert.deepEqual(
-    seen.map((r) => [r.method, new URL(r.path, 'http://x').pathname, new URL(r.path, 'http://x').searchParams.get('dryRun')]),
-    [['PUT', '/api/namespaces/a/hires/step', 'All']],
-  );
-  assert.ok(seen.every((r) => !r.body.includes('dryRun')));
-});
-
-test('REFUSED: apply with dryRun on an endpoint that takes none, or that is no boolean, is answered an error and asks the app nothing', async () => {
-  const none = await asked('apply', { resource: 'catalogs', name: 'c', dryRun: true });
-  assert.equal(none.result.isError, true);
-  assert.deepEqual(none.seen, []);
-  const text = await asked('apply', { resource: 'hires', namespace: 'a', name: 'step', agent: 'x', dryRun: 'yes' });
-  assert.equal(text.result.isError, true);
-  assert.deepEqual(text.seen, []);
-});
-
-test("apply of a workflow in a factory's namespace asks the PUT of the namespace's workflow, which saves a factory's own", async () => {
-  const { seen } = await asked('apply', {
-    resource: 'workflows',
-    name: 'dev',
-    namespace: 'acme',
-    spec: { nodes: [{ name: 'plan', file: '---\nkind: step\n---\nPlan.\n' }] },
-  });
-  assert.deepEqual(
-    seen.map((r) => [r.method, r.path]),
-    [['PUT', '/api/namespaces/acme/workflows/dev']],
-  );
-});
-
 test('copy of agents copies the library agent at its item route, outside a namespace', async () => {
   const { seen } = await asked('copy', { resource: 'agents', name: 'scribe' });
   assert.deepEqual(
@@ -194,12 +139,52 @@ test('copy of agents copies the library agent at its item route, outside a names
   );
 });
 
-test('delete of runs passes whole and deleteBranches through to the run', async () => {
-  const { seen } = await asked('delete', { resource: 'runs', name: 'r-1', namespace: 'default', whole: true, deleteBranches: true });
-  const [request] = seen;
-  assert.equal(request?.method, 'DELETE');
-  assert.ok(request?.path.startsWith('/api/namespaces/default/runs/r-1'), request?.path);
-  assert.ok(request?.path.includes('whole=true') && request.path.includes('deleteBranches=true'), request?.path);
+test('delete of a run sends whole, and each branch switch where it is given true', async () => {
+  const query = async (args: Record<string, unknown>) => {
+    const { seen } = await asked('delete', { resource: 'runs', name: 'r-1', namespace: 'default', ...args });
+    return seen.map((r) => [r.method, r.path.split('?')[0], new URL(r.path, 'http://x').search]);
+  };
+  const run = '/api/namespaces/default/runs/r-1';
+  assert.deepEqual(await query({}), [['DELETE', run, '?whole=true']]);
+  assert.deepEqual(await query({ deleteBranches: true, forceUnmerged: false }), [['DELETE', run, '?whole=true&deleteBranches=true']]);
+  assert.deepEqual(await query({ deleteBranches: true, forceUnmerged: true }), [
+    ['DELETE', run, '?whole=true&deleteBranches=true&forceUnmerged=true'],
+  ]);
+});
+
+test('REFUSED: a branch switch on a card, forceUnmerged alone, and one that is no boolean ask the app nothing', async () => {
+  for (const args of [
+    { resource: 'cards', name: 'idea', deleteBranches: true },
+    { resource: 'runs', name: 'r-1', forceUnmerged: true },
+    { resource: 'runs', name: 'r-1', deleteBranches: 'true' },
+  ]) {
+    const { result, seen } = await asked('delete', args);
+    assert.equal(result.isError, true, JSON.stringify(args));
+    assert.deepEqual(seen, []);
+  }
+});
+
+test('get of cards sends search and orderBy; of runs, and of one card, either is refused and the app is asked nothing', async () => {
+  const cards = await asked('get', { resource: 'cards', search: 'cache', orderBy: 'metadata.creationTimestamp' });
+  const query = new URL(cards.seen[0]?.path ?? '', 'http://x').searchParams;
+  assert.deepEqual([query.get('search'), query.get('orderBy'), cards.result.isError], ['cache', 'metadata.creationTimestamp', undefined]);
+  for (const args of [
+    { resource: 'runs', search: 'cache' },
+    { resource: 'runs', orderBy: 'metadata.creationTimestamp' },
+    { resource: 'cards', name: 'idea', search: 'cache' },
+  ]) {
+    const { result, seen } = await asked('get', args);
+    assert.equal(result.isError, true, JSON.stringify(args));
+    assert.deepEqual(seen, []);
+  }
+});
+
+test('copy of an agent sends its file and keep in the body', async () => {
+  const { seen } = await asked('copy', { resource: 'agents', name: 'scribe', file: '/srv/agents/scribe.md', keep: true });
+  assert.deepEqual(
+    seen.map((r) => [r.method, r.path, JSON.parse(r.body)]),
+    [['POST', '/api/agents/scribe/copy', { file: '/srv/agents/scribe.md', keep: true }]],
+  );
 });
 
 test('REFUSED: an unknown resource, a verb the kind lacks and a call with no name answer an error, and ask the app nothing', async () => {
@@ -214,4 +199,47 @@ test('REFUSED: an unknown resource, a verb the kind lacks and a call with no nam
   assert.equal(nameless.result.isError, true);
   assert.ok(textOf(nameless.result).includes('name'), 'it names the missing key');
   assert.deepEqual(nameless.seen, []);
+});
+
+/** Each install's tool, a call of it, and the request that call makes: its path and its body. */
+const INSTALLS = [
+  [
+    'skills_add',
+    { source: 'acme/skills', skill: 'tidy', dryRun: true },
+    '/api/skills/install',
+    { source: 'acme/skills', skill: 'tidy', dryRun: true },
+  ],
+  ['skills_update', { name: 'tidy', discardEdits: true }, '/api/skills/tidy/update', { discardEdits: true }],
+  ['catalogs_add', { source: 'acme/market', trust: 'trusted' }, '/api/catalogs', { source: 'acme/market', trust: 'trusted' }],
+  ['catalogs_update', { name: 'market' }, '/api/catalogs/market/update', {}],
+  ['plugins_add', { name: 'market', plugin: 'alpha' }, '/api/catalogs/market/install', { plugin: 'alpha' }],
+  ['plugins_update', { name: 'market', plugin: 'alpha', dryRun: true }, '/api/catalogs/market/plugins/alpha/update', { dryRun: true }],
+] as const;
+
+test('each install is a POST of its own endpoint, the catalog and the name in its path and the rest in its body', async () => {
+  for (const [name, args, url, body] of INSTALLS) {
+    const tool = portTools(TABLE, CLI_VERBS, Api).find((t) => t.name === name);
+    assert.ok(tool, `the port lists ${name}`);
+    const seen: unknown[] = [];
+    const answers = {
+      fetch: async (request: Request) => {
+        const text = await request.text();
+        seen.push([request.method, new URL(request.url).pathname, text === '' ? {} : JSON.parse(text)]);
+        return Response.json({});
+      },
+    };
+    await called(tool, args, new Request('http://127.0.0.1/mcp'), answers);
+    assert.deepEqual(seen, [['POST', url, body]], name);
+  }
+});
+
+test("an install's dry run, said in its body, answers a long plan in parts, and the install itself does not", async () => {
+  const tool = portTools(TABLE, CLI_VERBS, Api).find((t) => t.name === 'skills_add');
+  assert.ok(tool);
+  const answers = { fetch: async () => Response.json({ kept: Array.from({ length: ANSWER_BOUND }, (_, i) => `file-${i}`) }) };
+  const inParts = async (args: Record<string, unknown>) => {
+    const result = await called(tool, { source: 'acme/skills', ...args }, new Request('http://127.0.0.1/mcp'), answers);
+    return textOf(result).includes(ANSWER_PART_KEY);
+  };
+  assert.deepEqual([await inParts({ dryRun: true }), await inParts({ dryRun: false }), await inParts({})], [true, false, false]);
 });

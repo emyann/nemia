@@ -2,7 +2,8 @@
  * What `nemia get runs` shows of a run and each of its steps (`listing`), and the words it and the board say of a wait: a harness's
  * (`waitingWords`, `harnessWaitLine`), a denial's (`deniedWords`), a person's (`onYouWords`). Pure.
  */
-import { gated, hasStarted, waitWord, type Wait } from '../wait/wait.ts';
+import { askLine, type GateAsking } from '../step-asks/step-asks.ts';
+import { gated, hasStarted, heldOn, waitWord, type Wait } from '../wait/wait.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { slotWord, type RunSlot } from '../cap/cap.ts';
 import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
@@ -76,6 +77,7 @@ export type Listing = {
       ranOn?: string;
       roundDue?: true;
       asks?: number;
+      asking?: GateAsking;
     }
   >;
   /**
@@ -223,6 +225,10 @@ export interface ListingInput {
    * the runs the hold names, each taken as one that may still succeed.
    */
   readonly holds?: readonly Wait[];
+  /**
+   * What each step at its gate asks besides a yes (`gatesAsking`), by step: said in its row's note, and counted. Left out, none is said.
+   */
+  readonly asking?: ReadonlyMap<string, GateAsking>;
   /**
    * The memory record of each task's current turn in which the kernel killed a process at its limit (`killedMemoryOf` in
    * views-words.ts): a step whose session or check it says so of carries the words in its note (`memoryNoted`). Left out, or undefined
@@ -455,6 +461,7 @@ function listedSteps(
   {
     steps,
     read,
+    asking: gatesAsk,
     phaseOf,
     closeoutOf,
     answers = [],
@@ -474,8 +481,7 @@ function listedSteps(
   const { run, spendOf, sessionBlocked } = read;
   const waiting = gated(run) ? [...waits] : [];
   const held = slot && !waiting.length && !hasStarted(run) && !run.cancelledAt ? slot : undefined;
-  const due = assessed.due.retry;
-  const rounds = assessed.due.round;
+  const { retry: due, round: rounds } = assessed.due;
   const refiled = roundSpans(steps, rounds);
   const waitingOnYou: string[] = [];
   const exhausted = new Set<string>();
@@ -542,10 +548,10 @@ function listedSteps(
   const total = runSpend(run, spendOf);
   const decide = assessed.toDecide;
   return {
-    steps: asking(rows, steps, run, waitingOnYou, closeoutOf),
+    steps: asking(rows, steps, run, waitingOnYou, closeoutOf, gatesAsk),
     waitingOnYou: honoursAsks(run) ? waitingOnYou : [],
     waiting,
-    ...(holdOf(run) && !run.cancelledAt ? { holding: holds ? [...holds] : (holdOf(run)?.until ?? []).map((id) => ({ run: id })) } : {}),
+    ...(holdOf(run) && !run.cancelledAt ? { holding: holds ? [...holds] : heldOn(holdOf(run) ?? { until: [] }) } : {}),
     ...(held ? { slot: held } : {}),
     ...(spendKnown(total) ? { cost: spentWord(total) } : {}),
     ...(decide ? { toDecide: decide } : {}),
@@ -814,7 +820,8 @@ export const shownStatus = (s: Pick<Listing['steps'][number], 'message' | 'waits
 const NEEDS_HUMAN = 'needs-human';
 
 /**
- * Each row of a step waiting on a person (`waitingOnYou`) whose closeout asks questions, with how many (`asks`); every other as it is. None
+ * Each row of a step waiting on a person (`waitingOnYou`) whose closeout asks questions, with how many (`asks`), and each at its gate with
+ * what it asks besides a yes (`asking`), said in its note; every other as it is. None
  * on a run cancelled, pruned or held, which waits on no one.
  */
 function asking(
@@ -823,12 +830,15 @@ function asking(
   run: Pick<Run, 'cancelledAt' | 'pruned' | 'hold'>,
   waitingOnYou: readonly string[],
   closeoutOf: (step: string) => Closeout | { error: string } | undefined,
+  gatesAsk: ReadonlyMap<string, GateAsking> = new Map(),
 ) {
   const waits = honoursAsks(run);
   return rows.map((row) => {
     const step = waits && waitingOnYou.includes(row.name) ? steps.find((s) => s.name === row.name) : undefined;
     const asks = step ? askedQuestions(step, closeoutOf(row.name)).flatMap((a) => a.questions).length : 0;
-    return asks ? { ...row, asks } : row;
+    const gate = step ? gatesAsk.get(row.name) : undefined;
+    const note = [row.note, ...(gate?.asks ?? []).map(askLine)].filter(Boolean).join(' · ');
+    return { ...row, ...(asks ? { asks } : {}), ...(gate ? { asking: gate } : {}), ...(note ? { note } : {}) };
   });
 }
 
@@ -859,10 +869,16 @@ const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step
 
 /**
  * What `nemia get runs` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name —
- * and for a step at its gate, what is asked of them, `approve plan`. Pure.
+ * and for a step at its gate, what is asked of them, `approve plan`, with what it asks besides (`GateAsking.words`): `approve plan · 1
+ * wait, 2 to file`. Pure.
  * @param l The run's rows of steps, each by its name and reason, and the names of the steps a person has to act on.
  */
 export const onYouWords = (l: {
-  steps: ReadonlyArray<Pick<Listing['steps'][number], 'name' | 'reason'>>;
+  steps: ReadonlyArray<Pick<Listing['steps'][number], 'name' | 'reason' | 'asking'>>;
   waitingOnYou: readonly string[];
-}) => l.waitingOnYou.map((name) => (l.steps.find((s) => s.name === name)?.reason === 'AwaitingApproval' ? `approve ${name}` : name));
+}) =>
+  l.waitingOnYou.map((name) => {
+    const row = l.steps.find((s) => s.name === name);
+    if (row?.reason !== 'AwaitingApproval') return name;
+    return `approve ${name}${row.asking?.words ? ` · ${row.asking.words}` : ''}`;
+  });

@@ -43,6 +43,10 @@
  * trustworthy (a store exposed over plain http at a network's address), nor does an old one, and that store's board would upload
  * nothing. Not the file's bytes in JSON: a third more bytes, held whole in the api's memory.
  *
+ * A write the gate let through by an upload link (`link`: a file's upload sent the link's secret with no bearer) passes the host and the
+ * site and sends a form of files, as a bearer's does and for the same reason: no page on another site knows the secret, and behind a proxy
+ * the `Host` is the store's public name. The link was judged and spent by the gate, so one refused never reaches here.
+ *
  * A write that presents no token at all reaches the guard on an open route alone (a pairing asked or claimed, a first-visit link claimed:
  * `needOf`, src/caller/caller.ts), which judges its own secret: every other route under `/api/` needs a token on every store, loopback
  * included, and the gate refuses one with none 401 `TokenRequired` before the guard reads it (`needOf`, `callerGate`). No write is the
@@ -85,19 +89,20 @@ export const cookieTokenOf = (c: Context) => {
 };
 
 /**
- * Why a write is refused before its body is read, or null: its host first, neither where it presents a bearer token or the board's
- * cookie; then its site, not where it presents a bearer token; then its body's type, JSON, or a form of files with a bearer token or by
- * the board's cookie with the header a script sets; a read never.
- * @param request The request's method, host, site, content type and whether it presents a bearer token or the board's cookie, and sends
- * the header a script sets.
+ * Why a write is refused before its body is read, or null: its host first, neither where it presents a bearer token, the board's cookie or
+ * an upload link; then its site, not where it presents a bearer token or an upload link; then its body's type, JSON, or a form of files
+ * with a bearer token, by an upload link, or by the board's cookie with the header a script sets; a read never.
+ * @param request The request's method, host, site, content type and whether it presents a bearer token, the board's cookie or an upload
+ * link, and sends the header a script sets.
  */
 export const writeRefused: WriteRefused = (request) => {
   if (request.method === 'GET' || request.method === 'HEAD') return null;
-  if (!request.bearer && !request.cookie && request.host !== undefined && !loopback(request.host) && !request.served) return 'host';
-  if (!request.bearer && request.site !== undefined && request.site !== 'same-origin') return 'site';
+  const secret = request.bearer || request.link;
+  if (!secret && !request.cookie && request.host !== undefined && !loopback(request.host) && !request.served) return 'host';
+  if (!secret && request.site !== undefined && request.site !== 'same-origin') return 'site';
   if (request.contentType === undefined) return 'media';
   if (saysJson(request.contentType)) return null;
-  if (saysForm(request.contentType) && (request.bearer || (request.cookie && request.scripted))) return null;
+  if (saysForm(request.contentType) && (secret || (request.cookie && request.scripted))) return null;
   return 'media';
 };
 
@@ -165,10 +170,11 @@ export const writeGuard: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const path = new URL(c.req.url).pathname;
   if (!path.startsWith('/api/')) return next();
   const bearer = typeof bearerOf(c.req.header('authorization')) === 'string';
-  const cookie = !bearer && cookieTokenOf(c) !== undefined;
+  const link = c.var.presented === 'link';
+  const cookie = !bearer && !link && cookieTokenOf(c) !== undefined;
   const host = c.req.header('host');
   const method = c.req.method;
-  const asks = method !== 'GET' && method !== 'HEAD' && !bearer && !cookie && host !== undefined && !loopback(host);
+  const asks = method !== 'GET' && method !== 'HEAD' && !bearer && !link && !cookie && host !== undefined && !loopback(host);
   const serving = asks ? await c.var.runtime.runPromise(servingOf) : { exposed: false, names: [] };
   const request: WriteRequest = {
     method,
@@ -179,6 +185,7 @@ export const writeGuard: MiddlewareHandler<ApiEnv> = async (c, next) => {
     cookie,
     served: host !== undefined && servedAt(host, serving.names),
     scripted: (c.req.header(SCRIPTED_HEADER) ?? '').trim() !== '',
+    link,
   };
   const refusal = writeRefused(request);
   if (refusal === null) return next();

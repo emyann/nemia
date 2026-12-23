@@ -92,13 +92,17 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   A tool answers as an MCP task (`src/mcp/tasks.ts`) only where its link says one (`LinkTask`, `objects`), on 2026-07-28 alone, to a
   request that declares the extension: a followed task (`upgrade`) keeps nothing in the port and reads its thing again on each
   `tasks/get`, with the reader's token; a held one (`wait`) lives in the api's memory, lost at a restart, and a test waits for
-  `liveTasks()` to fall with `until`. The 2026 era asks a raw request for its `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
+  `liveTasks()` to fall with `until`. A held call is asked once with its link's `check` (`wait`'s `dryRun`) before it is held, so what the
+  api refuses is the call's own error and leaves no task; a call that gives the check's key itself is answered plainly. The 2026 era asks a raw request for its `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
   headers (a task's id is its name), and the SDK lifts `inputResponses` off a request before its handler reads it.
   It says what Nemia is on `initialize` and `server/discover`, and which tools come first, for a host that defers its tools (`PORT_INSTRUCTIONS`,
   `src/mcp/instructions.ts`, each paragraph's port form of `objects`' `GUIDANCE`), every tool it names one the port lists. Every store, marked exposed (`WF_EXPOSED=1`) or not, loopback
   included, refuses a request with no token on every route of the api (`/api`, `/openapi`) but its three open routes (a pairing asked
   or claimed, a first-visit link claimed, each by method and path); `/mcp` takes a standing token, the person's or an agent's, never a
-  session's; a page of the board needs none (`needOf`, `src/caller/caller.ts`).
+  session's; a page of the board needs none (`needOf`, `src/caller/caller.ts`). A file given to a tool goes inline up to
+  `MAX_INLINE_BYTES` (`src/mcp/files.ts`), and a larger one by the link `upload_link` answers, then named by its File's id;
+  a factory's export leaves by the link `factory_export` answers and comes in as a File `factory_import` names, never in a call's text. A
+  dry run is a write's key `dryRun`, in its query or its body (`readsText`, `writes`). `requestOf` copies the two `X-Forwarded-*` headers a link's address is read from (`reachedAt`), and no other header of the caller's.
 - **The board's built pages are host content, served after the mount** (`src/board/board.ts`, `GET /*`): `NEMIA_BOARD_DIR`, else the
   running code's `apps/web/dist`, `index.html` for a route of the board's, never a path under `/api`, `/openapi` or `/mcp`. The build's `.br` and `.gz` copies of a file answer a request that accepts one (`copyOf`, proved by `contracts/board-copy.contract.ts`), never under their own names; `compress` skips them for their `Content-Encoding`. The board's
   token is an HttpOnly cookie (`TOKEN_COOKIE`) the api sets and clears (`POST` and `DELETE /api/session`, `src/server/session.ts`);
@@ -110,7 +114,10 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   and a form of files only with `SCRIPTED_HEADER`, which holds while the api answers no CORS (`test/no-cors.test.ts`).
 - **Who a request is from is resolved before any router** (`callerGate`, `src/caller/caller.ts`): a handler reads `caller` off `Served`,
   never the `Authorization` header, and hands it to the package's program, which judges it (`src/proposals/`). A token refused is a 401
-  on every route, not the proposals' alone. A test that presents a live token mints it through the package's `TokenDoor`, its run
+  on every route, not the proposals' alone. Two requests are judged by no token, each sent `?link=<secret>` and no bearer: a file's upload and
+  a factory's export (`needOf`, proved by `contracts/token-need.contract.ts`). The gate claims the link by its route
+  (`uploadLinkClaimed`, `exportLinkClaimed`) and the caller is whoever asked for it, `presented` as `link`, which the write guard
+  lets past its host, its site and its refusal of a form (`contracts/write-guard.contract.ts`). A test that presents a live token mints it through the package's `TokenDoor`, its run
   planted and its task filed on the stand-in (`src/proposals/proposals.test.ts`). No request is the person for presenting none, so the
   test seat (`test/harness.ts`) presents the person's token (`PERSON_TOKEN`) on every in-process request that presents none of its own:
   a test whose app reads a store of its own calls `seatPerson(home)`, one that means no token sends `NO_TOKEN`, and one that starts a
@@ -144,11 +151,16 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   `src/discovery/discovery.ts`) is read off the `Api` by `objects`' `resourcesOf`. The feed and a step's stream are `StreamSse`
   endpoints. The MCP port's general tools (`get`, `apply`, `delete`, `label`, `copy`, `propose`: `src/mcp/general.ts`) find a kind's
   route at call time (`kindRouteOf` over `kindRoutesOf(Api)`, the same reading discovery lists) and call it through the app's own fetch.
+  `apply` is `src/mcp/apply.ts`: it reads the object served, plans by the rule the CLI shares (`objects`' `applyReadOf` and `applyPlanOf`),
+  and sends the write planned as its endpoint's own tool; a kind's body is written in that rule, never here.
 - **No read answers past the app's bound** (`AnswerBound`, `ANSWER_MOST`): every group is built with `readsBounded`
   (`src/objects/answer-bound.ts`), never `HttpApiBuilder.group`, which gives each GET handler through `readHandled`: its success measured
   (`jsonLengthPast`) before HttpApi encodes it, inside the endpoint's effect where no middleware reaches, and past the bound a 422 naming
   the read's narrowing keys (`objects`' `READS`). `test/bounded.test.ts` reads every GET of the `Api` at a bound of 1 and names one that
   answers; `test/paged.test.ts` holds every `page` read to `LIST_PAGE`.
+- **`keys` narrows a run's and a step's read** (`src/objects/keys.ts`, over `objects`' `keysPicked`): a key the answer's Schema lacks is a
+  422 at `query.keys` naming the keys beside it. The port's `get` refuses it, asking the app nothing, on a list or a kind whose read
+  takes none (`src/mcp/general.ts`).
 - **A 500 says its cause beside its request line** (`causesKept` and `causesSaid`, `src/objects/serve.ts`): the `Api`'s handler is
   built with an Effect `ErrorReporter` that keeps what each request failed or died of, and the mount logs it at Error, its stack whole,
   where the answer is a 500. Effect reports a refusal too, so a 4xx says nothing more. The handler's own logger stays off

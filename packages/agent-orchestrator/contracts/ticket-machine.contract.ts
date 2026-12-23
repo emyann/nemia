@@ -1,15 +1,15 @@
 /**
  * A ticket as a machine (agent-orchestrator, src/pairing/ticket.ts): what an event does to a ticket in each state (`ticketMove`). A
- * ticket is a pairing a new client asked for, or a board's first-visit link. Its state is read afresh from its files at every verb
- * (`ticketState`, contracts/ticket.contract.ts), never carried, and the store that writes those files asks this function before each
- * write (`pairing/pairing.store.ts`): the laws below say every answer it gives, so the result is open nowhere, and the store's own test
- * walks each pair of a state and an event against the files.
+ * ticket is a pairing a new client asked for, a board's first-visit link, a file's upload link, or a factory's export link. Its state is
+ * read afresh from its files at every verb (`ticketState`, contracts/ticket.contract.ts), never carried, and the store that writes those
+ * files asks this function before each write (`pairing/pairing.store.ts`): the laws below say every answer it gives, so the result is
+ * open nowhere, and the store's own test walks each pair of a state and an event against the files.
  *
  * The machine's words are declared here and taken by the code, so this file reads nothing of `src` and stands before the code does. The
  * states are objects' (`TicketState`), which the api serves.
  *
  * The laws are a person's: a ticket is claimed once and stays claimed, an approval is never taken back, a ticket past its time is spent
- * whether or not it was approved, and only a claim mints the ticket's token.
+ * whether or not it was approved, and only a claim does what the ticket is for: mints its token, or lets its one file through.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { TicketState } from 'objects';
@@ -60,7 +60,7 @@ const ticketMoveSpec = spec<(from: TicketState, event: TicketEvent) => TicketMov
       condition: ({ input: [from, event], output }) => event !== 'claim' || from !== 'waiting' || output.kind === 'stays',
     },
     aClaimSpendsAClaimableTicket: {
-      description: 'A claim of a ticket that can be claimed marks it claimed, and its token is minted then',
+      description: 'A claim of a ticket that can be claimed marks it claimed, and what it is for is done then, once',
       condition: ({ input: [from, event], output }) => event !== 'claim' || from !== 'claimable' || goesTo(output, 'claimed'),
     },
     anUnclaimedTicketLapses: {
@@ -80,7 +80,7 @@ const ticketMoveSpec = spec<(from: TicketState, event: TicketEvent) => TicketMov
       condition: ({ output }) => !goesTo(output, 'waiting'),
     },
     onlyAClaimClaims: {
-      description: 'Only a claim moves a ticket to claimed: an approval or the clock never mints a token',
+      description: 'Only a claim moves a ticket to claimed: an approval or the clock never does what it is for',
       condition: ({ input: [, event], output }) => event === 'claim' || !goesTo(output, 'claimed'),
     },
   },

@@ -8,7 +8,7 @@ import { format, formatDistanceStrict, isSameDay, isSameYear } from 'date-fns';
 import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
-import { actorWords, type CheckUnblock, type WaitOn } from 'objects';
+import { actorWords, askingWords, type CheckUnblock, type WaitOn } from 'objects';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
@@ -182,6 +182,7 @@ export type Now = {
 /** A row as NOW reads it: its wait, and of each step its codes, its frozen spec, its current try, its budget and what it spent. */
 type NowRow = Omit<WaitingRow, 'steps'> & {
   assignee?: RunView['assignee'];
+  asking?: RunView['asking'];
   steps: ReadonlyArray<CodedStep & Partial<Pick<RunView['steps'][number], 'spec' | 'current' | 'budget' | 'spent'>>>;
 };
 
@@ -219,6 +220,8 @@ const neverWord = (run: HeldRun) => {
 function heldWords(holding: RunView['holding']) {
   const open = holding?.runs.filter((run) => !run.released) ?? [];
   const until = open.find((run) => neverWord(run).length > 0) ?? open[0];
+  const [card] = holding?.cards ?? [];
+  if (!until && card !== undefined) return [PERSON.held.rail, NOW_WORDS.until, `card ${card}`, NOW_WORDS.succeeds];
   return until ? [PERSON.held.rail, NOW_WORDS.until, { run: until.run }, ...neverWord(until), NOW_WORDS.succeeds] : [PERSON.held.rail];
 }
 
@@ -240,8 +243,23 @@ function waitWords(row: NowRow, stands: NowStands, state: StepState, step: Coded
 }
 
 /**
+ * What the step a row waits on for its approval asks besides, by its counts: `1 wait, 2 to file`; empty where it asks nothing more or the
+ * row waits on anything else.
+ * @param row The run: what it waits on, and the counts of each step at its gate.
+ */
+export const asksBesides = (row: Pick<NowRow, 'asking'> & WaitingRow) => {
+  const wait = waitOf(row);
+  const asking = wait?.kind === 'approve' ? row.asking?.find((at) => at.step === wait.step) : undefined;
+  return asking ? askingWords(asking) : '';
+};
+
+/** An approval's tag, with what the step asks besides where it asks more: `approve design · 1 wait, 2 to file`. */
+const approveWords = (row: NowRow) => [waitTag(row), asksBesides(row)].filter(Boolean).join(' · ');
+
+/**
  * The words of a row that waits on a person: a hold's held words (`heldWords`), a wait on a run that will not finish without a person
- * the run it names (`runWaitWords`), another wait's tag (`waitTag`), or the rail word of the step it draws where the row names no wait.
+ * the run it names (`runWaitWords`), an approval's with its counts (`approveWords`), another wait's tag (`waitTag`), or
+ * the rail word of the step it draws where the row names no wait.
  * @param row The run's row.
  * @param wait What it waits on a person for (`waitOf`), null where its step alone waits on one.
  * @param drawn The step drawn now: its state and what it waits on.
@@ -249,6 +267,7 @@ function waitWords(row: NowRow, stands: NowStands, state: StepState, step: Coded
 function yoursWords(row: NowRow, wait: Wait | null, drawn: { state: StepState; on: WaitOn | null }) {
   if (wait?.kind === 'hold') return heldWords(row.holding);
   if (wait?.kind === 'after') return runWaitWords(row);
+  if (wait?.kind === 'approve') return [approveWords(row)];
   return [wait ? waitTag(row) : stateWordsOf(drawn.state, drawn.on, row.holding != null).rail];
 }
 

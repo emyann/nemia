@@ -1,11 +1,11 @@
 /**
- * Where a ticket stands (`ticketState`, `contracts/ticket.contract.ts`) — a pairing a new client asked for, or a board's first-visit
- * link — how long each lasts (`PAIRING_TTL_MS`, `LINK_TTL_MS`), and the short code a pairing is approved by: eight characters of an
- * alphabet with no 0, O, 1, I or L, shown as `XXXX-XXXX` (`shortCode`, `codeShown`), matched with or without its dash, in either case
- * (`codeRead`). What an event does to a ticket in each state is `ticketMove`, proved law by law
- * (`contracts/ticket-machine.contract.ts`), which the pairing store asks before each write; what each state and event means is a
- * table over its words (`TICKET_STANDS`, `TICKET_EVENTS`), and `ticketDiagram` prints the machine for the package's README. Pure but
- * for `shortCode`'s random bytes.
+ * Where a ticket stands (`ticketState`, `contracts/ticket.contract.ts`) — a pairing a new client asked for, a board's first-visit
+ * link, a file's upload link or a factory's export link (`upload-link.ts`) — how long the first two last (`PAIRING_TTL_MS`,
+ * `LINK_TTL_MS`), and the short code a pairing is approved by: eight characters of an alphabet with no 0, O, 1, I or L, shown as
+ * `XXXX-XXXX` (`shortCode`, `codeShown`), matched with or without its dash, in either case (`codeRead`). What an event does to a ticket in
+ * each state is `ticketMove`, proved law by law (`contracts/ticket-machine.contract.ts`), which the pairing store asks before each write;
+ * what each state and event means is a table over its words (`TICKET_STANDS`, `TICKET_EVENTS`), and `ticketDiagram` prints the machine for
+ * the package's README. Pure but for `shortCode`'s random bytes.
  */
 import crypto from 'node:crypto';
 import type { TicketState } from 'objects';
@@ -78,6 +78,8 @@ export const ticketDiagram = () =>
     'stateDiagram-v2',
     `  [*] --> ${ticketState({ createdAtMs: 0, ttlMs: 1, needsApproval: true }, 0)}: a pairing asked`,
     `  [*] --> ${ticketState({ createdAtMs: 0, ttlMs: 1, needsApproval: false }, 0)}: a first-visit link minted`,
+    `  [*] --> ${ticketState({ createdAtMs: 0, ttlMs: 1, needsApproval: false }, 0)}: an upload link asked`,
+    `  [*] --> ${ticketState({ createdAtMs: 0, ttlMs: 1, needsApproval: false }, 0)}: an export link asked`,
     ...ticketEdges().map((e) => `  ${e.from} --> ${e.to}: ${TICKET_EVENTS[e.event]}`),
   ].join('\n');
 

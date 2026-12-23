@@ -14,6 +14,7 @@ import { Actor } from './token.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Forbidden, InternalError, Invalid, NotFound } from './api-errors.ts';
+import { DRY_RUN_ALL } from './commands-flags.ts';
 import { HarnessModels } from './models.ts';
 import { Milestones } from './milestones.ts';
 import { UpgradesRead } from './upgrade.ts';
@@ -507,7 +508,7 @@ export type FeedWaitEnd = (typeof FEED_WAIT_ENDS)[number];
 export const FeedWait = Schema.Struct({
   ended: Schema.Literals(FEED_WAIT_ENDS).annotate({
     description:
-      'Why the wait ended: matched, a line its label queries take was read; bound, its bound came with none; expired, its cursor was of a feed that is gone: wait again from the cursor answered.',
+      'Why the wait ended: matched, a line its label queries take was read; bound, its bound came with none, or it was only checked (?dryRun=All); expired, its cursor was of a feed that is gone: wait again from the cursor answered.',
   }),
   lines: Schema.Array(Event).annotate({
     description: 'The lines its label queries took, each an Event; empty at its bound or when the cursor expired.',
@@ -521,7 +522,8 @@ export type FeedWait = typeof FeedWait.Type;
 
 /**
  * `GET /api/feed/wait`'s query: `labelSelector`, a label query given once or again (`-l`), each kept as `nemia watch -l` takes it;
- * `from`, the cursor to read from (the feed's end when none); `for`, the bound as `nemia wait --for` takes it (`30s`, `4m`).
+ * `from`, the cursor to read from (the feed's end when none); `for`, the bound as `nemia wait --for` takes it (`30s`, `4m`); `dryRun`, the
+ * wait checked and not waited.
  */
 const FeedWaitQuery = {
   labelSelector: Schema.optionalKey(
@@ -531,6 +533,12 @@ const FeedWaitQuery = {
   ),
   from: Schema.optionalKey(Schema.String.annotate({ description: "The cursor to read from; the feed's end when none." })),
   for: Schema.optionalKey(Schema.String.annotate({ description: 'The bound, as `nemia wait --for` takes it (30s, 4m).' })),
+  dryRun: Schema.optionalKey(
+    Schema.Literal(DRY_RUN_ALL).annotate({
+      description:
+        'All checks the wait without waiting: every refusal of a wait is answered, else at once bound, no lines, and the cursor the wait would start from.',
+    }),
+  ),
 };
 
 /**
@@ -682,7 +690,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   ),
   HttpApiEndpoint.get('wait', '/api/feed/wait', { query: FeedWaitQuery, success: FeedWait, error: [BadRequest, Invalid] }).annotate(
     OpenApi.Description,
-    "Waits on the feed for lines the label queries take, from a cursor, up to a bound. Answers FeedWait: why it ended, the lines as Events, and the cursor the next wait starts from. It is the fallback for a client that can only call tools, and it polls: the MCP port's instructions name the two ways that need no polling, a channel and a subscriptions/listen stream of the feed's resources.",
+    "Waits on the feed for lines the label queries take, from a cursor, up to a bound. Answers FeedWait: why it ended, the lines as Events, and the cursor the next wait starts from; with ?dryRun=All it checks the wait and answers at once. It is the fallback for a client that can only call tools, and it polls: the MCP port's instructions name the two ways that need no polling, a channel and a subscriptions/listen stream of the feed's resources.",
   ),
   HttpApiEndpoint.get('feed', '/api/feed/stream', {
     query: FeedQuery,

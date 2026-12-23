@@ -5,12 +5,12 @@ import type { FactoryWay } from '@/lib/factoryStep';
 import { FactoryWays } from './FactoryWays';
 
 /** What each tile is titled. */
-const TITLES: Record<FactoryWay, string> = { nemia: 'Talk to Nemia', template: 'From a template', scratch: 'From scratch' };
+const TITLES: Record<FactoryWay, string> = { nemia: 'Talk to Nemia', form: 'Use a form' };
 
 /** What a story of the tiles draws: the way chosen at first, none for none, and what is told of each choice. */
 type Args = { chosen: FactoryWay | null; onChange: (way: FactoryWay) => void };
 
-/** The three ways to make a first factory, one tile each, Talk to Nemia first and marked Recommended. */
+/** The two ways to make a first factory, one tile each, Talk to Nemia first and marked Recommended. */
 const meta: Meta<Args> = {
   title: 'Pages/Factory ways',
   args: { chosen: null, onChange: fn() },
@@ -33,14 +33,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** None chosen: three tiles in order, Talk to Nemia first and Recommended, each with its title; the arrow keys move the choice. */
+/** None chosen: two tiles in order, Talk to Nemia first and Recommended, each with its title; the arrow keys move the choice. */
 export const NoneChosen: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const radios = within(canvasElement).getAllByRole('radio');
-    await expect(radios.map((r) => r.getAttribute('value'))).toEqual(['nemia', 'template', 'scratch']);
-    await expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([false, false, false]);
+    await expect(radios.map((r) => r.getAttribute('value'))).toEqual(['nemia', 'form']);
+    await expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([false, false]);
     const tiles = [...canvasElement.querySelectorAll<HTMLElement>('[data-factory-way]')];
-    await expect(tiles.map((t) => t.dataset.factoryWay)).toEqual(['nemia', 'template', 'scratch']);
+    await expect(tiles.map((t) => t.dataset.factoryWay)).toEqual(['nemia', 'form']);
     await expect(within(tiles[0]).getByText('Recommended')).toBeVisible();
     await expect(within(tiles[1]).queryByText('Recommended')).toBeNull();
     for (const tile of tiles) await expect(within(tile).getByText(TITLES[tile.dataset.factoryWay as FactoryWay])).toBeVisible();
@@ -48,7 +48,7 @@ export const NoneChosen: Story = {
     await expect(radios[0]).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     await expect(radios[1]).toBeChecked();
-    await expect(args.onChange).toHaveBeenLastCalledWith('template');
+    await expect(args.onChange).toHaveBeenLastCalledWith('form');
   },
 };
 
@@ -60,19 +60,11 @@ export const NemiaChosen: Story = {
   },
 };
 
-/** From a template chosen. */
-export const TemplateChosen: Story = {
-  args: { chosen: 'template' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-factory-way="template"]')).toHaveAttribute('data-selected', 'true');
-  },
-};
-
-/** From scratch chosen, by a press on its tile. */
-export const ScratchChosen: Story = {
+/** Use a form chosen, by a press on its tile. */
+export const FormChosen: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-factory-way="scratch"]')!);
-    await expect(canvasElement.querySelector('[data-factory-way="scratch"]')).toHaveAttribute('data-selected', 'true');
-    await expect(args.onChange).toHaveBeenCalledWith('scratch');
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-factory-way="form"]')!);
+    await expect(canvasElement.querySelector('[data-factory-way="form"]')).toHaveAttribute('data-selected', 'true');
+    await expect(args.onChange).toHaveBeenCalledWith('form');
   },
 };

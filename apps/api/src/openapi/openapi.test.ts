@@ -54,6 +54,11 @@ beforeEachTest(() => {
   });
 });
 
+/** The schema of a read that answers the component `name`, or a `PartialAnswer` where `keys` are asked. */
+const narrowable = (name: string) => ({
+  anyOf: [{ $ref: '#/components/schemas/PartialAnswer' }, { $ref: `#/components/schemas/${name}` }],
+});
+
 test('the OpenAPI document is 3.1.0, defines `Run`, and imports back into a Schema that decodes a run object', async () => {
   const res = await app().request('/openapi/v3/nemia/v1');
   assert.equal(res.status, 200);
@@ -68,8 +73,8 @@ test('the OpenAPI document is 3.1.0, defines `Run`, and imports back into a Sche
   assert.deepEqual(
     (doc.paths['/api/runs/{name}'] as { get?: { responses: Record<string, { content: unknown }> } } | undefined)?.get?.responses['200']
       ?.content,
-    { 'application/json': { schema: { $ref: '#/components/schemas/Run' } } },
-    "the run's own path answers the run object",
+    { 'application/json': { schema: narrowable('Run') } },
+    "the run's own path answers the run object, or the keys of it asked alone",
   );
   const back = SchemaRepresentation.fromJsonSchemaDocument(
     JsonSchema.fromSchemaOpenApi3_1({ $ref: '#/components/schemas/Run', $defs: doc.components.schemas }),
@@ -200,6 +205,10 @@ test('each operation is named by its id, says what it does in its own words, and
   assert.ok(!section('runs.hold').includes('`unhold`'), 'and only on its own endpoint');
   assert.ok(section('factories.export').includes('`nemia factory move'), 'a command whose link is no tool is named all the same');
   assert.ok(section('factories.export').includes(`**MCP tool** ${NO_TOOL}`), 'with no tool in its place');
+  assert.ok(
+    section('catalogs.put').includes('**MCP tool** `apply`'),
+    'an endpoint a command reaches through a general tool names that tool',
+  );
   assert.equal(section('runs.list').trim(), NO_EQUIVALENT, 'an endpoint no command links says so, in one line');
 });
 
@@ -264,7 +273,7 @@ test("the document holds the RunList, a run in its namespace, and each of the ru
     assert.deepEqual(listed?.anyOf?.[1]?.properties?.kind?.enum, ['Table'], `${path} answers a Table where one is asked`);
   }
   const inNamespace = doc.paths['/api/namespaces/{namespace}/runs/{name}']?.get?.responses['200']?.content?.['application/json'].schema;
-  assert.deepEqual(inNamespace, { $ref: '#/components/schemas/Run' }, 'the same component as /api/runs/{name} answers');
+  assert.deepEqual(inNamespace, narrowable('Run'), 'the same components as /api/runs/{name} answers');
   for (const [method, path, status, body] of RUN_ACTIONS) {
     const op = doc.paths[path]?.[method];
     assert.ok(op, `${method.toUpperCase()} ${path} is in the document`);
@@ -278,6 +287,9 @@ test("the document holds the RunList, a run in its namespace, and each of the ru
     }
   }
 });
+
+/** The components a read answers whole, or narrowed by its `keys`. */
+const NARROWED: ReadonlySet<string> = new Set(['Run', 'StepRead']);
 
 /** The component each read of a run and of its steps answers with, by its endpoint's group and name. */
 const ANSWERS = {
@@ -299,7 +311,7 @@ test("each read of a run's path names its answer's component, which imports back
     const [path, { get }] = found;
     assert.deepEqual(
       get?.responses['200']?.content,
-      { 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } },
+      { 'application/json': { schema: NARROWED.has(name) ? narrowable(name) : { $ref: `#/components/schemas/${name}` } } },
       `${path} answers ${name}`,
     );
     const back = SchemaRepresentation.fromJsonSchemaDocument(

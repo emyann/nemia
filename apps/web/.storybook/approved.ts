@@ -11,8 +11,8 @@
  * Light is held by the design system rather than a picture of every story: the palette guard (`test/palette.test.ts`), the theme's
  * contrast pairs in both schemes (`test/theme-contrast.test.ts`) and the rendered contrast measure (`test/e2e/contrast.ts`). The canaries
  * are the stories that draw what the board writes for one scheme outside the theme's roles: the run's `dark:` grounds
- * (`look/run.recipe.ts`), the grain's own media rule, the sticker's breakdown and the agent's plate (`agent/AgentParts.tsx`), and one
- * dense page.
+ * (`look/run.recipe.ts`), the grain's own media rule, the sticker's breakdown and the agent's plate (`agent/AgentParts.tsx`), one
+ * dense page, and the gate, where a person decides.
  */
 import type { ApprovalOf } from '../contracts/approve-candidates.contract.ts';
 import type { UnapprovedOf } from '../contracts/approved-pictures.contract.ts';
@@ -46,6 +46,14 @@ export const LIGHT_CANARIES: readonly string[] = [
   'look-graphmark--at-work-m',
   'pages-workflows--in-a-factory',
   'pages-workflow--shaped',
+  'run-gate--cards',
+  'run-gate--questions',
+  'run-gatehandson--gate-view',
+  'run-gatehandson--gate-view-narrow',
+  'run-gatehandson--empty-field',
+  'run-gatehandson--empty-field-narrow',
+  'run-counted--wide',
+  'run-counted--narrow',
 ];
 
 /**

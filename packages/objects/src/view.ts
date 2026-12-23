@@ -21,8 +21,9 @@ type ListedChange = { name: string; action: string; title: string; labels: reado
 
 /**
  * The props each part takes. A stack holds nodes and takes none, a group holds them under a title; `Changes` takes the step's own list
- * where it reads as one, null where it does not; `Questions` names the field they were asked under; `Budgets` takes none: the gate
- * holds them.
+ * where it reads as one, null where it does not; `Count` takes the list it counts and the words for one item and for any other number;
+ * `First` takes the list's title, the list whole and the most items it shows; `Questions` and `Asks` name the field they were asked
+ * under; `Budgets` takes none: the gate holds them.
  */
 export type ViewPartProps = {
   Stack: Record<string, never>;
@@ -32,6 +33,8 @@ export type ViewPartProps = {
   Figure: { value: string };
   YesNo: { value: boolean; note: string | null };
   List: { items: readonly unknown[] };
+  Count: { items: readonly unknown[]; one: string; many: string };
+  First: { title: string; items: readonly unknown[]; most: number };
   Table: { rows: readonly unknown[] };
   Rows: { value: Record<string, unknown> };
   Link: { href: string };
@@ -40,6 +43,7 @@ export type ViewPartProps = {
   Changes: { items: readonly ListedChange[] | null };
   Questions: { field: string };
   Budgets: Record<string, never>;
+  Asks: { field: string };
   Json: { value: unknown };
 };
 
@@ -105,6 +109,10 @@ const READS: { [K in ViewPart]: (given: Readonly<Record<string, unknown>>) => Vi
   Figure: ({ value }) => when(held(value), () => ({ value: textOf(value) })),
   YesNo: ({ value, note }) => when(held(value), () => ({ value: Boolean(value), note: typeof note === 'string' ? note : null })),
   List: ({ items }) => (Array.isArray(items) ? { items } : null),
+  Count: ({ items, one, many }) =>
+    Array.isArray(items) && typeof one === 'string' && typeof many === 'string' ? { items, one, many } : null,
+  First: ({ title, items, most }) =>
+    Array.isArray(items) && typeof title === 'string' && typeof most === 'number' ? { title, items, most } : null,
   Table: ({ rows }) => (Array.isArray(rows) ? { rows } : null),
   Rows: ({ value }) => (isObject(value) ? { value: { ...value } } : null),
   Link: ({ href }) => (typeof href === 'string' ? { href } : null),
@@ -116,6 +124,7 @@ const READS: { [K in ViewPart]: (given: Readonly<Record<string, unknown>>) => Vi
   Changes: ({ items }) => ({ items: each(items, listedOf) }),
   Questions: ({ field }) => (typeof field === 'string' ? { field } : null),
   Budgets: () => ({}),
+  Asks: ({ field }) => (typeof field === 'string' ? { field } : null),
   Json: ({ value }) => ({ value }),
 };
 
@@ -130,6 +139,29 @@ const readAt = (path: string, output: Readonly<Record<string, unknown>>) =>
         typeof at === 'object' && at !== null && Object.hasOwn(at, token) ? (at as Record<string, unknown>)[token] : undefined,
       { output },
     );
+
+/**
+ * Whether a value a closeout gave holds nothing: null, not given, a blank text, an empty list, an object with no keys. A zero and a no
+ * hold something.
+ * @param value The value, as the closeout's output holds it.
+ */
+export const holdsNothing = (value: unknown) =>
+  value === null ||
+  value === undefined ||
+  (typeof value === 'string' && value.trim() === '') ||
+  (Array.isArray(value) && value.length === 0) ||
+  (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
+
+/**
+ * What each bound prop of a node finds in the closeout's output, in the props' order; empty for a node whose props are all written out.
+ * @param props The node's props, each written out or bound.
+ * @param output The closeout's output, by field.
+ */
+export const boundValuesOf = (props: object, output: Readonly<Record<string, unknown>>) =>
+  Object.values(props).flatMap((prop: unknown) => {
+    const path = pathOf(prop);
+    return path === undefined ? [] : [readAt(path, output)];
+  });
 
 /** The path a prop is bound to; undefined for a prop written out. */
 const pathOf = (prop: unknown) =>
@@ -149,7 +181,7 @@ export function partPropsOf(node: { type: ViewPart; props: object }, output: Rea
   return READS[node.type](Object.fromEntries(given) as Record<string, unknown>);
 }
 
-/** Each widget's part and the prop its field fills; `questions` and `budgets` are read where the machinery serves them. */
+/** Each widget's part and the prop its field fills; `questions`, `budgets` and `asks` are read where the machinery serves them. */
 const PICKS = {
   prose: ['Prose', 'text'],
   words: ['Tag', 'word'],
@@ -163,12 +195,13 @@ const PICKS = {
   parts: ['Parts', 'parts'],
   changes: ['Changes', 'items'],
   json: ['Json', 'value'],
-} as const satisfies Record<Exclude<FieldWidget, 'questions' | 'budgets'>, readonly [ViewPart, string]>;
+} as const satisfies Record<Exclude<FieldWidget, 'questions' | 'budgets' | 'asks'>, readonly [ViewPart, string]>;
 
 /** The node of the part `widget` picks for `field`, the field's value bound and never copied. */
 const pickedNode = (widget: FieldWidget, { name, schema }: ViewField) => {
   if (widget === 'questions') return { type: 'Questions', props: { field: name }, children: [] } satisfies ViewElement;
   if (widget === 'budgets') return { type: 'Budgets', props: {}, children: [] } satisfies ViewElement;
+  if (widget === 'asks') return { type: 'Asks', props: { field: name }, children: [] } satisfies ViewElement;
   const [type, prop] = PICKS[widget];
   const bound = { [prop]: { $state: `/output/${escapeToken(name)}` } };
   return { type, props: type === 'YesNo' ? { ...bound, note: noteOf(schema) } : bound, children: [] } as unknown as ViewElement;

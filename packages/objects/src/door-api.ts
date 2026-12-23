@@ -37,8 +37,24 @@ export {
   resourcesOf,
   routeOf,
 } from './discovery.ts';
+export {
+  APPLY_RULES,
+  applyPlanOf,
+  applyReadOf,
+  type ApplyEndpoint,
+  type ApplyObject,
+  type ApplyRequests,
+  type ApplyServed,
+  type ApplyUnplanned,
+  type ApplyUnread,
+  type ApplyWrite,
+  type MadeBy,
+} from './apply.ts';
+export { deleteSwitchesOf, runDeleteQuery } from './delete-switches.ts';
+export { type FieldRow, fieldRowsOf } from './explain.ts';
 export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
-export { METADATA_ACCEPT, PartialObjectMetadata } from './partial.ts';
+export { METADATA_ACCEPT, PartialAnswer, PartialObjectMetadata, wholeOf } from './partial.ts';
+export { keysPicked, keysWith, keyUnknown } from './keys-asked.ts';
 export { Table, TABLE_ACCEPT, TableColumnDefinition, TableRow, tableLines, type TableAsked, pagesWithoutTable } from './table.ts';
 export {
   Gone,
@@ -51,6 +67,7 @@ export {
   UnsupportedMediaType,
 } from './api-errors.ts';
 export { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, PICTURE_TYPES, type PictureMediaType } from './file.ts';
+export { UploadLink, UploadLinkRequest } from './file-api.ts';
 export { FILE_DIGEST, FILE_ID_PREFIX, FILE_KEPT_FOR, FILE_LIMIT, FileObject, FilePointer } from './file.ts';
 export { ANSWER_MOST, BODY_PAGE, CHECK_OUTPUT_PAGE, LIST_PAGE, LOG_TAIL, type PageBounds } from './reads.ts';
 export { READS, type ReadBound, type ReadShape, readsUnbounded, SHORT_FIELD, TRANSCRIPT_PAGE } from './reads.ts';

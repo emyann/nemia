@@ -2,9 +2,9 @@
  * Every write the api takes is recorded once at its door, past the caller gate, and read back by who made it and since when (`GET
  * /api/auditevents`): two users and one step's session write, and a read of one user's writes since a time answers theirs alone, newest
  * first, with the take-back of a retry and none for a label; a write the roles refuse is recorded as a failure; a request with no token
- * on an open route is the anonymous user; the words given with a write are kept on one line and cut, and nothing else of a body is; a
- * preview is not recorded; a take-back is said as one; a read is never recorded; and the read is the owner's, a user bound to view
- * refused it.
+ * on an open route is the anonymous user; a file sent to an upload link is recorded as whoever asked for the link, its secret nowhere;
+ * the words given with a write are kept on one line and cut, and nothing else of a body is; a preview is not recorded; a take-back is
+ * said as one; a read is never recorded; and the read is the owner's, a user bound to view refused it.
  *
  * On the stand-ins: the runtime's test engine, its task `t-audit` at work so the session's token is live, and the test place, under the
  * run record this file seeds.
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
-import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import type { AuditEvent, AuditEventList } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -189,6 +189,45 @@ test('a request with no token on an open route is recorded as the anonymous user
   assert.ok(kept.length >= 1);
   assert.equal(kept[0]?.actor, undefined);
   assert.deepEqual(kept[0]?.user.groups, ['system:unauthenticated']);
+});
+
+/** A file sent with no token to the upload link `bearer` is answered: the link's secret. */
+const uploadedByLink = async (bearer: string) => {
+  const asked = await send('POST', '/api/namespaces/default/files/link', bearer, {});
+  assert.equal(asked.status, 200, await asked.clone().text());
+  const { pathname, search, searchParams } = new URL(((await asked.json()) as { url: string }).url);
+  const form = new FormData();
+  form.append('file', new Blob(['a']), 'a.txt');
+  const encoded = new Response(form);
+  const sent = await app().request(`${pathname}${search}`, {
+    method: 'POST',
+    headers: { ...NO_TOKEN, 'content-type': encoded.headers.get('content-type') ?? '' },
+    body: new Uint8Array(await encoded.arrayBuffer()),
+  });
+  assert.equal(sent.status, 201, await sent.clone().text());
+  return searchParams.get('link') ?? '';
+};
+
+test('a file sent to an upload link is recorded once, as the user or the agent who asked for the link, and no entry holds its secret', async () => {
+  Effect.runSync(
+    Effect.gen(function* () {
+      yield* (yield* RoleDoor).bindings.write({
+        namespace: 'default',
+        name: 'implementer',
+        since: '2026-09-14T06:00:00.000Z',
+        spec: { roleRef: { kind: 'ClusterRole', name: 'edit' }, subjects: [{ kind: 'Agent', name: 'implementer' }] },
+      });
+    }).pipe(Effect.provideService(StoreRoot, root)),
+  );
+  const since = encodeURIComponent(new Date().toISOString());
+  const secrets = [await uploadedByLink(BOB), await uploadedByLink(STEP)];
+  const entries = await read(`since=${since}`);
+  const uploads = entries.filter((e) => e.endpoint === 'files.upload');
+  assert.equal(uploads.length, 2);
+  const [byAgent, byUser] = uploads;
+  assert.deepEqual([byUser?.user.username, byUser?.actor?.token], ['bob', 'audit-bob']);
+  assert.deepEqual([byAgent?.actor?.kind, byAgent?.actor?.run, byAgent?.actor?.step], ['agent', R, 'implement']);
+  for (const secret of secrets) assert.ok(secret !== '' && !JSON.stringify(entries).includes(secret));
 });
 
 test('the draft of a file’s spec, a POST that writes nothing, is not recorded; the chat’s read mark, a write, is', async () => {

@@ -21,7 +21,7 @@ export const Dash = () => (
 );
 
 /** A cell's value: a string as the markdown it may be, anything else as its JSON. */
-const Cell = ({ value }: { value: unknown }) =>
+export const Cell = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? (
     <Markdown>{value}</Markdown>
   ) : (
@@ -30,14 +30,24 @@ const Cell = ({ value }: { value: unknown }) =>
     </Body>
   );
 
-/** A list of scalars, a line each, a string as its markdown. */
-export function List({ items }: { items: readonly unknown[] }) {
+/**
+ * A list of scalars, a line each, a string as its markdown.
+ * @param props.items The list.
+ * @param props.clamped Whether each item is cut at three lines, as at a gate.
+ */
+export function List({ items, clamped = false }: { items: readonly unknown[]; clamped?: boolean }) {
   if (items.length === 0) return <Dash />;
   return (
     <ul className="list-disc space-y-1 pl-4 marker:text-on-surface-variant">
       {items.map((item, i) => (
         <li key={i}>
-          <Cell value={item} />
+          {clamped ? (
+            <div className="line-clamp-3 wrap-anywhere">
+              <Cell value={item} />
+            </div>
+          ) : (
+            <Cell value={item} />
+          )}
         </li>
       ))}
     </ul>

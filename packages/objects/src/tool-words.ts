@@ -15,6 +15,7 @@ import { OpenApi } from 'effect/http-api';
 import type { ApiEndpointName } from './api.ts';
 import { type AskedAgainTask, CLI, type CommandWords, type FollowedTask, type LinkTask } from './command.ts';
 import { type EndpointShape, keysOfEndpoint, streamsOf } from './endpoint-keys.ts';
+import { INBOX_SORTS } from './commands-reads.ts';
 import type { KindVerb } from './kind-route.ts';
 import { READS } from './reads.ts';
 import { Table } from './table.ts';
@@ -118,16 +119,16 @@ export type LinkedTool = {
 };
 
 /**
- * The tools of `entry`'s links (`served`), in order: the first named by the verb, each space `_` (`inbox add` is the tool
- * inbox_add), every other by its `as`; a later link with no `as` gives no tool, which the orchestrator's `commandBreaks` refuses. A link
- * that says `tool: false` gives none, and the first of the others takes the verb's name.
+ * The tools of `entry`'s links (`served`), in order: each named by its `as`, and the first, where it says none, by the verb, each space
+ * `_` (`inbox add` is the tool inbox_add); a later link with no `as` gives no tool, which the orchestrator's `commandBreaks` refuses. A
+ * link that says `tool: false` gives none, and the first of the others takes the verb's name.
  * @param entry The entry: its name and its links.
  */
 export const toolsOf = (entry: Pick<CommandWords, 'name' | 'served'>) =>
   (entry.served ?? [])
     .filter((link) => link.tool !== false)
     .flatMap((link, i) => {
-      const tool = i === 0 ? entry.name.replaceAll(' ', '_') : link.as;
+      const tool = link.as ?? (i === 0 ? entry.name.replaceAll(' ', '_') : undefined);
       return tool === undefined
         ? []
         : [{ endpoint: link.endpoint, tool, entry: entry.name, query: link.query ?? {}, task: link.task ?? null } satisfies LinkedTool];
@@ -305,8 +306,8 @@ type Endpoints = ReadonlyMap<string, DescribedEndpoint>;
 
 /**
  * How `link`'s tool answers as a task, thrown where the port could not answer it: a followed task whose read is no GET of the `Api`, one
- * that streams, or one whose path takes other than one key; a task asked again of a tool that is no GET, or whose `from` its query does
- * not take.
+ * that streams, or one whose path takes other than one key; a task asked again of a tool that is no GET, or whose `from` or
+ * `check` its query does not take.
  */
 const taskOf = (link: LinkedTool, method: ToolMethod, queryKeys: readonly string[], endpoints: Endpoints) => {
   const task = link.task;
@@ -316,6 +317,10 @@ const taskOf = (link: LinkedTool, method: ToolMethod, queryKeys: readonly string
       throw new Error(`${link.tool}'s link asks its task again, which the port does on a GET alone: drop the task from the link`);
     if (!queryKeys.includes(task.from))
       throw new Error(`${link.tool}'s task reads on from ${task.from}, which its endpoint's query does not take: name a key it takes`);
+    if (!queryKeys.includes(task.check.key))
+      throw new Error(
+        `${link.tool}'s task is checked first by ${task.check.key}, which its endpoint's query does not take: name a key it takes`,
+      );
     return task satisfies ToolTask as ToolTask;
   }
   const read = endpoints.get(task.read);
@@ -370,7 +375,10 @@ const WHERE_KEYS = {
   },
 } satisfies Record<string, JsonSchema>;
 
-/** The fixed input of each general tool: its keys, which are required, and that any other key is the call's body or query. */
+/**
+ * The fixed input of each general tool: its keys, which are required, and whether any other key is the call's body or query; `apply`'s is
+ * closed, since what it writes is under `object` alone.
+ */
 const GENERAL_INPUTS = {
   get: {
     type: 'object',
@@ -382,8 +390,16 @@ const GENERAL_INPUTS = {
       labelSelector: { type: 'string', description: 'The labels the items must hold, comma-joined: team=core,tier!=gold.' },
       fieldSelector: {
         type: 'string',
-        description: "The fields the items must hold, in the kind's own terms, as `explain <resource>` says.",
+        description:
+          "The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.",
       },
+      keys: {
+        type: 'string',
+        description:
+          'Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.',
+      },
+      search: { type: 'string', description: "Cards only: the words a card's title or name must hold." },
+      orderBy: { type: 'string', description: `Cards only: the order of the list: ${Object.values(INBOX_SORTS).join(', ')}.` },
     },
     required: ['resource'],
     additionalProperties: true,
@@ -391,19 +407,38 @@ const GENERAL_INPUTS = {
   apply: {
     type: 'object',
     properties: {
-      ...WHERE_KEYS,
+      object: {
+        type: 'object',
+        description:
+          'The object whole, as get answers one: apiVersion, kind, metadata (its name, and its namespace where its kind has one) and spec.',
+      },
+      namespace: {
+        type: 'string',
+        description: 'The namespace of an object whose metadata names none: the name of its factory. default where neither does.',
+      },
       dryRun: {
         type: 'boolean',
         description:
           'Check the write without making it: every check runs, nothing is written, and the answer is the object as it would be, or the refusal the write would get.',
       },
+      noTrust: {
+        type: 'boolean',
+        description: 'Leave a writable Volume it makes untrusted, as the harness asks; it can be trusted later.',
+      },
     },
-    required: ['resource', 'name'],
-    additionalProperties: true,
+    required: ['object'],
+    additionalProperties: false,
   },
   delete: {
     type: 'object',
-    properties: WHERE_KEYS,
+    properties: {
+      ...WHERE_KEYS,
+      deleteBranches: { type: 'boolean', description: "Runs only: delete the run's branches merged into its base too." },
+      forceUnmerged: {
+        type: 'boolean',
+        description: 'Runs only, beside deleteBranches: delete the unmerged ones too, with their work.',
+      },
+    },
     required: ['resource', 'name'],
     additionalProperties: true,
   },
@@ -422,7 +457,18 @@ const GENERAL_INPUTS = {
   },
   copy: {
     type: 'object',
-    properties: WHERE_KEYS,
+    properties: {
+      ...WHERE_KEYS,
+      file: {
+        type: 'string',
+        description: "Agents only, and needed there: the agent file to copy, a path on the daemon's machine as `agents_sources` lists it.",
+      },
+      keep: {
+        type: 'array',
+        items: { type: 'string' },
+        description: "Agents only: each skill or schema of the copy whose library's version stays, by name.",
+      },
+    },
     required: ['resource', 'name'],
     additionalProperties: true,
   },
@@ -431,9 +477,14 @@ const GENERAL_INPUTS = {
 /** What each general tool does, as the port says it after its verb's help. */
 const GENERAL_SAID: Readonly<Record<GeneralVerb, string>> = {
   get: "Reads the objects of a kind, or one by its name: the kind's own list or read, found through discovery and called as its endpoint, so a list is a page and a line an item.",
-  apply:
-    "Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is, and dryRun, is the object's body. With dryRun: true every check runs and nothing is written: the answer is the object as it would be, or the same refusal.",
-  delete: "Removes one object of a kind, by its name: the kind's own delete, found through discovery.",
+  apply: [
+    'Writes one object whole, given under object as get answers it: made where it is missing and its kind allows it, written where it changes what is served, left alone where it does not. To change one, get it, edit it and send it back whole, a card for instance as',
+    '{ "object": { "apiVersion": "nemia/v1", "kind": "Card", "metadata": { "name": "my-card", "namespace": "default" }, "spec": { "body": "The idea.", "from": ["a-run"] } }, "dryRun": true }.',
+    "The spec replaces the one served, so send every field you mean to keep. status may stay in and is ignored. metadata.resourceVersion, where it is there, refuses the write if another changed the object since. An object of a list, or a write's answer, lacks its files' content and is refused: get it by its name. A kind's fields are read with explain (resource: \"card.spec\").",
+    'The last line of the answer says what was done, <plural>/<name> created, configured or unchanged, ending (dry run) where nothing was written.',
+  ].join(' '),
+  delete:
+    "Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.",
   label: "Edits the labels of a run or a card, in kubectl's words: the kind's own labels route, found through discovery.",
   copy: "Copies a library item of a kind, by its name: the kind's own copy route, found through discovery.",
 };
@@ -542,7 +593,9 @@ export function toolLinesOf(verb: Pick<ToolVerb, 'name' | 'usage' | 'help'>, too
     usage: `${CLI} ${[verb.name, verb.usage].filter(Boolean).join(' ')}`,
     call:
       tool.kind === 'general'
-        ? "the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources)"
+        ? tool.verb === 'apply'
+          ? "the endpoint that makes or writes the object's kind, found by its kind when it is called (`explain` lists the kinds)"
+          : "the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources)"
         : `${tool.method} ${tool.path}`,
     keys: tool.keys.map(({ key, words }) => `${key}: ${words}`),
     answers:

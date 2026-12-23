@@ -43,15 +43,8 @@ const Asked = Schema.Struct({
 /** A JSON object whose keys a step's workflow decides (a closeout's `output`, the schema it was read by). */
 const Fields = Schema.Record(Schema.String, Schema.Unknown);
 
-/**
- * A closeout's view, resolved (`CloseoutView`, the orchestrator's view.ts): what a surface draws of the closeout, as a flat map of
- * nodes under a root, each a part of the catalog (`VIEW_PARTS`) with its props and the keys of the nodes it holds. A field of
- * the output is the node `field:<name>`, which names the field and repeats none of its value: a prop the field fills is bound to it,
- * `{ "$state": "/output/<field>" }`, and read from the closeout's `output` by whoever draws it. The props once held the values
- * themselves, a break of `nemia/v1` made at once.
- */
-export const CloseoutView = Schema.Struct({
-  source: Schema.Literals(VIEW_SOURCES).annotate({ description: "Who wrote the view: Nemia's default, or the step's author." }),
+/** A view's root and its nodes, as a closeout's and its gate's are both served. */
+const VIEW_NODES = {
   root: Schema.String.annotate({ description: 'The key of the node the view starts from.' }),
   elements: Schema.Record(
     Schema.String,
@@ -64,7 +57,25 @@ export const CloseoutView = Schema.Struct({
       children: Strings.annotate({ description: 'The keys of the nodes it holds, in order.' }),
     }),
   ).annotate({ description: 'The nodes, by key; a field of the output is the node `field:<name>`.' }),
+};
+
+/**
+ * A closeout's view, resolved (`CloseoutView`, the orchestrator's view.ts): what a surface draws of the closeout, as a flat map of
+ * nodes under a root, each a part of the catalog (`VIEW_PARTS`) with its props and the keys of the nodes it holds. A field of
+ * the output is the node `field:<name>`, which names the field and repeats none of its value: a prop the field fills is bound to it,
+ * `{ "$state": "/output/<field>" }`, and read from the closeout's `output` by whoever draws it. The props once held the values
+ * themselves, a break of `nemia/v1` made at once.
+ */
+export const CloseoutView = Schema.Struct({
+  source: Schema.Literals(VIEW_SOURCES).annotate({ description: "Who wrote the view: Nemia's default, or the step's author." }),
+  ...VIEW_NODES,
 });
+
+/**
+ * A gate's view, resolved (`GateView`, the orchestrator's view.ts): what a surface draws of the closeout where a person decides at its
+ * gate, as its step's author wrote it (`gateView:`), in the same nodes as `CloseoutView`, read from the same `output`.
+ */
+export const GateView = Schema.Struct(VIEW_NODES);
 
 /**
  * What a try signed off with, as the page reads it (`StepCloseout`, tries.verb.ts): its outcome, summary, body and needs, the files and
@@ -129,6 +140,13 @@ export const StepCloseout = Schema.Struct({
         'What a surface draws of the closeout: each given field as a part of the catalog with its props, on a read that names every field (?fields=*); absent otherwise.',
     }),
   ),
+  /** What a surface draws of the closeout at its gate (`GateView`), on a read that names every field; absent from any other. */
+  gateView: Schema.optionalKey(
+    GateView.annotate({
+      description:
+        "What a surface draws of the closeout at the step's gate, as the step's author wrote it, on a read that names every field (?fields=*); absent otherwise, where the author wrote none, and where every field it reads is empty.",
+    }),
+  ),
   /**
    * The names of the fields of `output` a narrowed read left out (`closeoutNarrowed`, asked with `?fields=`), each to be asked for by
    * name; absent from a whole read.
@@ -136,6 +154,13 @@ export const StepCloseout = Schema.Struct({
   outputLeftOut: Schema.optionalKey(
     Strings.annotate({
       description: 'The fields of output a narrowed read left out, each to be asked for by name (?fields=); absent from a whole read.',
+    }),
+  ),
+  /** How many files a read that did not ask for them left out of `artifacts` (`closeoutNarrowed`); absent where they were asked. */
+  artifactsLeftOut: Schema.optionalKey(
+    Schema.Finite.annotate({
+      description:
+        'How many files it handed on, where a read left them out of artifacts: ask for them with ?include=artifacts. Absent where they were asked.',
     }),
   ),
   /** The character of `body` to read on from (`?bodyFrom=`), where a read answered one page of it and more is left; absent otherwise. */
@@ -161,33 +186,42 @@ export const fieldsNamed = (fields: string) =>
     .filter((name) => name !== '');
 
 /**
- * A closeout as it came (`raw`), its `body` cut to the characters `[from, to)` a read answers of the closeout's own, so the page bounds
- * both: a `raw` that is no object, or whose `body` is no string, as it is.
+ * A closeout as it came (`raw`), narrowed as the closeout's own keys are, so what a read leaves out of one it leaves out of both: its
+ * `body` cut to the characters `[from, to)`, where it is a string, and its `artifacts` left out where they are not asked. A `raw` that is
+ * no object as it is.
  */
-const rawPaged = (raw: unknown, from: number, to: number) =>
-  typeof raw === 'object' && raw !== null && !Array.isArray(raw) && typeof (raw as { body?: unknown }).body === 'string'
-    ? { ...raw, body: (raw as { body: string }).body.slice(from, to) }
-    : raw;
+const rawNarrowed = (raw: unknown, from: number, to: number, artifacts: boolean) => {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  const { artifacts: files, ...rest } = raw as { readonly artifacts?: unknown; readonly body?: unknown };
+  return {
+    ...rest,
+    ...(artifacts && files !== undefined ? { artifacts: files } : {}),
+    ...(typeof rest.body === 'string' ? { body: rest.body.slice(from, to) } : {}),
+  };
+};
 
 /** The page of a closeout's `body` a read asks for: the character it starts at, and how many it holds at most. */
 export type BodyPage = { readonly from: number; readonly limit: number };
 
 /**
- * `closeout` read narrowly, as every read of it is: what a person decides on — its outcome, summary, needs, files and values, its
+ * `closeout` read narrowly, as every read of it is: what a person decides on — its outcome, summary, needs and values, its
  * questions, replies, what it left out and was refused — whole; its `body` cut to the page `body` asks (`BODY_PAGE` by default, never
  * past its most), `bodyNext` the character to read on from where more is left; of its `output` (and the `schema` it was read by) the
  * fields `fields` names — every one where it names `*`, and where it is not given those whose JSON is at most `SHORT_FIELD` characters —
- * those it left out named in `outputLeftOut`; the closeout as it came (`raw`) kept where `fields` names `*`, its `body` cut to the same
- * page (`rawPaged`), else left out, as null. Pure.
+ * those it left out named in `outputLeftOut`; the closeout as it came (`raw`) kept where `fields` names `*`, narrowed the
+ * same way (`rawNarrowed`), else left out, as null; and the files it handed on (`artifacts`) where they are asked, else none, counted in
+ * `artifactsLeftOut`. Pure.
  *
  * @param closeout The closeout read whole.
  * @param fields The names `?fields=` lists (`fieldsNamed`), or undefined where it was not given.
  * @param body The page of its `body` asked for: the character it starts at, and how many it holds at most.
+ * @param artifacts Whether the files it handed on are asked.
  */
 export const closeoutNarrowed = (
   closeout: StepCloseout,
   fields: readonly string[] | undefined,
   body: BodyPage = { from: 0, limit: BODY_PAGE.byDefault },
+  artifacts = false,
 ) => {
   const keeps = (name: string) =>
     fields === undefined
@@ -197,16 +231,18 @@ export const closeoutNarrowed = (
   const from = Math.max(0, body.from);
   const to = from + Math.min(Math.max(1, body.limit), BODY_PAGE.most);
   const whole = closeout.body;
-  const { bodyNext: _bodyNext, view, ...rest } = closeout;
+  const { bodyNext: _bodyNext, view, gateView, ...rest } = closeout;
   return {
     ...rest,
+    ...(artifacts ? {} : { artifacts: [], artifactsLeftOut: closeout.artifacts.length }),
     body: whole === null ? null : whole.slice(from, to),
     ...(whole !== null && to < whole.length ? { bodyNext: to } : {}),
     output: kept(closeout.output),
     schema: kept(closeout.schema),
     ...(closeout.shapes === undefined ? {} : { shapes: kept(closeout.shapes) }),
-    raw: fields?.includes('*') === true ? rawPaged(closeout.raw, from, to) : null,
+    raw: fields?.includes('*') === true ? rawNarrowed(closeout.raw, from, to, artifacts) : null,
     ...(fields?.includes('*') === true && view !== undefined ? { view } : {}),
+    ...(fields?.includes('*') === true && gateView !== undefined ? { gateView } : {}),
     outputLeftOut: Object.keys(closeout.output).filter((name) => !keeps(name)),
   };
 };

@@ -1,8 +1,8 @@
 /**
- * A step's `view:` as the loader reads it (`parseWorkflow`): read beside the step or its agent, kept on the step's output and its own
- * file on the step, the step's replacing its agent's whole, refused where it places no field of the step's output, where the step declares
- * none, where the agent does not let the step write an `output:`, and where a literal prop is not what its part takes. The refusals of a
- * view's nodes are proved (`contracts/view-refusals.contract.ts`); here is the wiring.
+ * A step's `view:` and its `gateView:` as the loader reads them (`parseWorkflow`): each read beside the step or its agent, kept on the
+ * step's output and its own file on the step, the step's replacing its agent's whole, refused where it places no field of the step's
+ * output, where the step declares none, where the agent does not let the step write an `output:`, and where a literal prop is not what
+ * its part takes. The refusals of a view's nodes are proved (`contracts/view-refusals.contract.ts`); here is the wiring.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -114,6 +114,120 @@ describe("an agent's view and its step's", () => {
     refusesView(() => parseWorkflow('a', stepText(false), reading(held), agent));
   });
   test("REFUSED: a step's view where its agent does not let it write an output", () =>
+    assert.throws(
+      () => parseWorkflow('a', stepText(true), reading(files), agents('fence')),
+      refusedFor('Invalid', 'FieldValueInvalid', {}),
+    ));
+});
+
+/** A schema with a field of every kind a gate's view tells apart: plain, a list, and each shape. */
+const GATE_SCHEMA = JSON.stringify({
+  type: 'object',
+  properties: {
+    report: { type: 'string' },
+    risks: { type: 'array', items: { type: 'string' } },
+    maybe: { anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }] },
+    open: { 'x-shape': 'questions' },
+    changes: { 'x-shape': 'changes' },
+    asks: { 'x-shape': 'asks' },
+    caps: { 'x-shape': 'budgets' },
+    cut: { 'x-shape': 'parts' },
+  },
+  required: ['report', 'risks', 'maybe', 'open', 'changes', 'asks', 'caps', 'cut'],
+  additionalProperties: false,
+});
+
+/** Step `a` with the view `text` under `key`, its schema `GATE_SCHEMA`. */
+const withKey = (key: 'view' | 'gateView', text: string, gated = true) =>
+  parseWorkflow(
+    'a',
+    `---\nkind: step\nplace: git\n${gated ? 'gate: true\n' : ''}output: x.schema.json\n${key}: x.json\n---\nDo it.\n`,
+    reading({ 'x.schema.json': GATE_SCHEMA, 'x.json': text }),
+  );
+
+const count = (field: string) => ({
+  type: 'Count',
+  props: { items: { $state: `/output/${field}` }, one: 'one', many: 'many' },
+  children: [],
+});
+const first = (field: string, most: unknown = 3) => ({
+  type: 'First',
+  props: { title: 'Risks', items: { $state: `/output/${field}` }, most },
+  children: [],
+});
+
+/** That loading refuses with a cause on `gateView`. */
+const refusesGateView = (load: () => unknown) => assert.throws(load, refusedFor('Invalid', 'FieldValueInvalid', { field: 'gateView' }));
+
+describe("a step's gate view", () => {
+  test('is read beside the step and kept on its output apart from its closeout view, and may leave fields out', () => {
+    const step = withKey('gateView', viewOf(['field:report', 'n', 'r'], { n: count('maybe'), r: first('risks') }));
+    assert.equal(step.gateView, 'x.json');
+    assert.equal(step.output?.gateView?.file, 'x.json');
+    assert.equal(step.output?.view, undefined);
+  });
+  test('is accepted on a step with no gate, which a start may give one, and may place the parts a step cuts', () =>
+    assert.equal(withKey('gateView', viewOf(['field:cut']), false).output?.gateView?.file, 'x.json'));
+  const REFUSED: Record<string, string> = {
+    'the questions, which the gate asks under Decide': viewOf(['field:open']),
+    'the changes, which the gate lists under For you to do': viewOf(['field:changes']),
+    'the asks, which the gate lists under For you to do': viewOf(['field:asks']),
+    'the budgets, which the gate draws under Budgets': viewOf(['field:caps']),
+    'a count of the changes': viewOf(['n'], { n: count('changes') }),
+    'a count of a text': viewOf(['n'], { n: count('report') }),
+    'the first none of a list': viewOf(['r'], { r: first('risks', 0) }),
+    'the first few by a part of one': viewOf(['r'], { r: first('risks', 1.5) }),
+    'a field the step does not declare': viewOf(['field:nope']),
+    'a count of a field the step does not declare': viewOf(['n'], { n: count('nope') }),
+  };
+  for (const [row, text] of Object.entries(REFUSED)) test(`REFUSED: ${row}`, () => refusesGateView(() => withKey('gateView', text)));
+  test('REFUSED: on a step that declares no output', () =>
+    refusesGateView(() =>
+      parseWorkflow('a', '---\nkind: step\nplace: git\ngateView: x.json\n---\nDo it.\n', reading({ 'x.json': viewOf([]) })),
+    ));
+  test('REFUSED: a file that is not there', () =>
+    assert.throws(
+      () => parseWorkflow('a', STEP.replace('view: x.view.json', 'gateView: gone.json'), reading({ 'x.schema.json': SCHEMA })),
+      refusedFor('Invalid', 'FieldValueNotFound', { field: 'gateView' }),
+    ));
+});
+
+describe("the parts that show some of a list, in a closeout's view", () => {
+  test('may count and cut a list under keys of their own, a shaped one too', () =>
+    assert.notEqual(withKey('view', viewOf(['n', 'r'], { n: count('changes'), r: first('risks') })).output?.view, undefined));
+  test('REFUSED: the first few in place of a field, which would hide the rest', () =>
+    refusesView(() => withKey('view', viewOf(['field:risks'], { 'field:risks': first('risks') }))));
+});
+
+describe("an agent's gate view and its step's", () => {
+  const files = {
+    'x.schema.json': SCHEMA,
+    'agent.view.json': viewOf(['field:extra']),
+    'agent.gate.json': viewOf(['field:extra']),
+    'step.gate.json': viewOf(['field:report']),
+  };
+  const agents = (overridable: string) =>
+    new Map([
+      [
+        'rev',
+        parseAgent(
+          'rev',
+          `---\nrole: R\ndescription: D\noverridable: ${overridable}\noutput: x.schema.json\nview: agent.view.json\ngateView: agent.gate.json\n---\nBe it.\n`,
+          reading(files),
+        ),
+      ],
+    ]);
+  const stepText = (own: boolean) => `---\nkind: step\nplace: git\nagent: rev\n${own ? 'gateView: step.gate.json\n' : ''}---\n`;
+
+  test("the agent's is the step's where the step writes none; the step's own replaces it, and leaves the agent's closeout view alone", () => {
+    const hired = parseWorkflow('a', stepText(false), reading(files), agents('output'));
+    assert.equal(hired.output?.gateView?.file, 'agent.gate.json');
+    assert.equal(hired.gateView, undefined);
+    const replaced = parseWorkflow('a', stepText(true), reading(files), agents('output'));
+    assert.equal(replaced.output?.gateView?.file, 'step.gate.json');
+    assert.equal(replaced.output?.view?.file, 'agent.view.json');
+  });
+  test("REFUSED: a step's own where its agent does not let it write an output", () =>
     assert.throws(
       () => parseWorkflow('a', stepText(true), reading(files), agents('fence')),
       refusedFor('Invalid', 'FieldValueInvalid', {}),

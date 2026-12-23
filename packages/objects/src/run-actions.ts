@@ -55,6 +55,12 @@ const Answers = Schema.Array(
 });
 
 /**
+ * The identifier of a start's input in a JSON Schema's definitions (`$defs`), by which a reader of a tool's input finds each key that hands
+ * files: the MCP port, which takes a file's bytes inline there besides an id.
+ */
+export const RUN_INPUT_REF = 'RunInput';
+
+/**
  * A file handed to a run's steps (`nemia start --input <file>`), read where the start is typed and sent by its name, never its path: the
  * `file` it was uploaded as (`POST /api/namespaces/<namespace>/files`, file.ts), uploaded before the start, each file its own request; or,
  * for a small one inside the start's body, its `text` where its bytes are UTF-8 text, else its bytes in `base64`. One of the three. Its
@@ -69,7 +75,7 @@ export const RunInput = Schema.Struct({
   file: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "The id of a file uploaded to the same namespace (POST /api/namespaces/:namespace/files, file_…), whose bytes the run's steps are handed; else left out, and text or base64 given.",
+        "The id of a file uploaded to the same namespace (POST /api/namespaces/:namespace/files, or an upload link, file_…), whose bytes the run's steps are handed; else left out, and text or base64 given.",
     }),
   ),
   text: Schema.optionalKey(
@@ -78,7 +84,7 @@ export const RunInput = Schema.Struct({
   base64: Schema.optionalKey(
     Schema.String.annotate({ description: 'Its bytes in base64, where they are no text and no file is given; else left out.' }),
   ),
-}).annotate({ identifier: 'RunInput' });
+}).annotate({ identifier: RUN_INPUT_REF });
 export type RunInput = typeof RunInput.Type;
 
 /**
@@ -454,6 +460,15 @@ export const RunApproved = Schema.Struct({
         'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.',
     }),
   ),
+  hold: Schema.optionalKey(
+    Schema.Struct({
+      runs: Strings.annotate({ description: 'The runs it waits for, each until it succeeds.' }),
+      cards: Strings.annotate({ description: 'The cards it waits for, each until its work succeeds.' }),
+    }).annotate({
+      description:
+        'The hold the approval put on the run, until every wait the step asks is met: nemia hold <run> --off lifts it by hand; absent where it put none.',
+    }),
+  ),
   takenBack: Schema.optionalKey(
     TakenBack.annotate({
       description: "When and by whom the approval, or a loop's acceptance, was taken back (--off); absent for one given.",
@@ -575,6 +590,15 @@ export type RunHold = typeof RunHold.Type;
 const RunHoldWritten = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the hold was put.' }),
   until: Strings.annotate({ description: 'The runs it waits on to succeed, in the order they were named.' }),
+  cards: Schema.optionalKey(
+    Strings.annotate({ description: 'The cards it waits on, each until its work succeeds; absent where it names none.' }),
+  ),
+  gate: Schema.optionalKey(
+    Schema.Struct({
+      step: Schema.String.annotate({ description: 'The step whose approval put the hold.' }),
+      try: Schema.Finite.annotate({ description: 'The try that was approved.' }),
+    }).annotate({ description: 'The approval that put it; absent on one a person put themselves.' }),
+  ),
   why: Schema.optionalKey(Schema.String.annotate({ description: "The person's words for why; absent where none were given." })),
   by: Schema.optionalKey(Schema.String.annotate({ description: 'Who put it; absent on a file older code wrote.' })),
   actor: Schema.optionalKey(Actor),

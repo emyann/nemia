@@ -5,7 +5,7 @@
  * sheet takes the width of the part it shows: each part has a most of its own on Tailwind's scale (`WIDE`). A field left empty is not
  * drawn and a note names it; so is a field the closeout did not give.
  */
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { digestFieldOf, outlineOf, partTitle, type ReaderOutline, type ReaderPart } from '@/lib/closeoutDigest';
 import { reasonWords } from '@/lib/waitLine';
 import { whenWords } from '@/lib/runWords';
@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { CutTag } from '@/components/look';
 import type { View } from '@/lib/viewParts';
 import { FieldWidgetView } from '../field/widgets/FieldWidgetView';
+import { madeOf } from './made';
 import { ViewNode } from './ViewNode';
 import { Replies } from '../step/Outcome';
 import { Values } from '../run/Artifacts';
@@ -66,8 +67,27 @@ function ReaderTitle({ step, gave }: { step: StepView; gave: Gave }) {
   );
 }
 
-/** The reader of the step `step`'s closeout, `gave` being what its part's model says it gave; open while `isOpen`, closed by `onClose`. */
-export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView; gave: Gave; isOpen: boolean; onClose: () => void }) {
+/**
+ * The reader of a step's closeout.
+ * @param props.step The step whose closeout is read.
+ * @param props.gave What the step gave, as its part's model has it.
+ * @param props.at The field it opens at; none, and it opens at its start.
+ * @param props.isOpen Whether it is open.
+ * @param props.onClose Closes it.
+ */
+export function CloseoutReader({
+  step,
+  gave,
+  at = null,
+  isOpen,
+  onClose,
+}: {
+  step: StepView;
+  gave: Gave;
+  at?: string | null;
+  isOpen: boolean;
+  onClose: () => void;
+}) {
   return (
     <SideSheet
       variant="modal"
@@ -76,7 +96,7 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
       title={<ReaderTitle step={step} gave={gave} />}
       className="sm:w-fit sm:max-w-[calc(100vw-56px)] sm:min-w-[min(48rem,calc(100vw-56px))]"
     >
-      <ReaderBody step={step} gave={gave} />
+      <ReaderBody key={at} step={step} gave={gave} at={at} />
     </SideSheet>
   );
 }
@@ -85,20 +105,21 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
  * What the sheet holds: the outline of the closeout's parts and the one part picked, then the note of what is left undrawn.
  * @param props.step The step whose closeout is read.
  * @param props.gave What the step gave, as its part's model has it.
+ * @param props.at The field it opens at; none, and it opens at its start.
  */
-export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
+export function ReaderBody({ step, gave, at = null }: { step: StepView; gave: Gave; at?: string | null }) {
   const closeout = step.closeout;
-  if (closeout?.view?.source === 'authored') return <AuthoredBody step={step} gave={gave} replies={closeout.replies ?? []} />;
-  return <TabbedBody step={step} gave={gave} />;
+  if (closeout?.view?.source === 'authored') return <AuthoredBody step={step} gave={gave} at={at} replies={closeout.replies ?? []} />;
+  return <TabbedBody step={step} gave={gave} at={at} />;
 }
 
-/** A closeout drawn as its outline of parts and the one part picked, as the default view has it. */
-function TabbedBody({ step, gave }: { step: StepView; gave: Gave }) {
+/** A closeout drawn as its outline of parts and the one part picked, first the field `at`'s, as the default view has it. */
+function TabbedBody({ step, gave, at }: { step: StepView; gave: Gave; at: string | null }) {
   const closeout = step.closeout;
   const replies = closeout?.replies ?? [];
   const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
   const parts = partsOf(outline);
-  const [picked, pick] = useState<string | null>(null);
+  const [picked, pick] = useState(at === null ? null : `field:${at}`);
   const shown = parts.find((p) => keyOf(p) === picked) ?? parts[0];
   const key = shown ? keyOf(shown) : null;
   const choose = (next: unknown) => pick(String(next));
@@ -138,28 +159,45 @@ function TabbedBody({ step, gave }: { step: StepView; gave: Gave }) {
 }
 
 /**
+ * Scrolls the box that holds `body` to the field `field` drawn in it, that box alone and at once: `scrollIntoView` would move what is
+ * around the sheet too, which is still coming in.
+ */
+function scrollToField(body: HTMLElement, field: string) {
+  const drawn = [...body.querySelectorAll<HTMLElement>('[data-view-field]')].find((node) => node.dataset.viewField === field);
+  let box = body.parentElement;
+  while (box !== null && getComputedStyle(box).overflowY !== 'auto') box = box.parentElement;
+  if (drawn === undefined || box === null) return;
+  box.scrollTop += drawn.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop);
+}
+
+/**
  * A closeout whose step's author wrote its view, drawn whole: the view's nodes in the author's order, each field headed by its title,
  * then the replies and the values, then the note of what is left undrawn. It fills the sheet's width: a wide part takes it and scrolls
  * inside its own box, and any other keeps a reading column (`ViewNode`). It takes the
- * focus, so the keyboard scrolls the sheet, which has no tabs here.
+ * focus, so the keyboard scrolls the sheet, which has no tabs here. Opened at a field (`at`), it starts scrolled to that field.
  */
-function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; replies: ReadonlyArray<Record<string, unknown>> }) {
+function AuthoredBody({
+  step,
+  gave,
+  at,
+  replies,
+}: {
+  step: StepView;
+  gave: Gave;
+  at: string | null;
+  replies: ReadonlyArray<Record<string, unknown>>;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (body.current !== null && at !== null) scrollToField(body.current, at);
+  }, [at]);
   const closeout = step.closeout;
   const view = closeout?.view as View | undefined;
   const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
   if (view === undefined) return null;
-  const made = {
-    step: step.name,
-    awaiting: step.gate?.awaiting ?? false,
-    questions: (field: string) => closeout?.questions.find((q) => q.field === field)?.questions ?? null,
-    budgets: step.gate?.budgets ?? null,
-    changes: step.gate?.changes ?? null,
-    output: closeout?.output ?? {},
-    headed: false,
-    titled: true,
-  };
   return (
     <div
+      ref={body}
       role="group"
       aria-label="Closeout"
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the sheet that scrolls it is reached by the keyboard
@@ -168,7 +206,7 @@ function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; rep
       data-closeout-view="authored"
       className={cn('flex w-full min-w-0 max-w-6xl flex-col gap-6', focusRing())}
     >
-      <ViewNode view={view} at={view.root} made={made} />
+      <ViewNode view={view} at={view.root} made={madeOf(step, 'whole')} />
       {replies.length > 0 && (
         <div className="space-y-2">
           <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
@@ -249,6 +287,7 @@ function Part({
         questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
         budgets={step.gate?.budgets ?? null}
         changes={step.gate?.changes ?? null}
+        asks={step.stepAsks ?? null}
         awaiting={step.gate?.awaiting ?? false}
       />
     </div>

@@ -59,6 +59,26 @@ A list, a line each. It holds no other node.
 | --- | --- | --- |
 | `items` | list of any | yes |
 
+## Count
+
+How many items a list holds, with the word for one and for more. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `items` | list of any | yes |
+| `one` | string | yes |
+| `many` | string | yes |
+
+## First
+
+The first few items of a list, under a title, with how many there are in all. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `title` | string | yes |
+| `items` | list of any | yes |
+| `most` | integer | yes |
+
 ## Table
 
 A table of objects. It holds no other node.
@@ -120,6 +140,14 @@ The questions a step asks, each with its options. It holds no other node.
 The budgets a step proposes for the steps after it. It holds no other node.
 
 It takes no props.
+
+## Asks
+
+What a step asks a person for around its gate. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `field` | string | yes |
 
 ## Json
 

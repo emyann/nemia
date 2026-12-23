@@ -538,9 +538,14 @@ Its arguments:
     decide lists them), by the node that applies it and its name; once for
     each. Every change not declined stands as a yes; declining all of them
     still approves the step.
+    A step may ask you to wait on other work: approving it while a wait is
+    open holds the run until that work succeeds, as nemia hold --until
+    does; the changes you accepted are filed at once. nemia hold <runId>
+    --off lets it go on now.
     --off: take back the approval of a step that stands approved while
     nothing it approved has been filed — an ending waiting on the base
-    branch, held, or not yet ticked. The step waits at its gate again.
+    branch, held, or not yet ticked. The step waits at its gate again, and
+    the hold that approval put is lifted with it.
     Of a loop ended as it stands, while nothing waiting on its step is
     filed: that acceptance taken back, and the loop waits on you again
 ```
@@ -599,9 +604,12 @@ Its arguments:
     machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
     message) or person (the step waits on you at once, no retry spent). Left out, the check is
     judged as a command's refusal is.
+    <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
+    says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
+    writes it, at the gate or once the step is approved; a wait is met by the work it names.
 ```
 
-Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.
+Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Named as a thing to do the step asks around its gate, True says it is done and any other status that it is not, and only a person writes it. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.
 
 Calls `PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition`.
 
@@ -610,7 +618,7 @@ Its arguments:
 - namespace: The namespace, a run's factory (default for one that names none).
 - name (<runId> at a shell): The run's name.
 - step (<step> at a shell): The step's name.
-- condition (<condition> at a shell): The condition's name, one a check of the step waits on in its condition:.
+- condition (<condition> at a shell): The condition's name, one a check of the step waits on in its condition:, or the name of a thing to do the step asks.
 - status (--status at a shell): True: it holds, the step goes on. False: it does not, the step is refused as a failed check is. Unknown: not decided yet.
 - try (--try at a shell): The try of the step the status speaks of, from 1; it must be the one the step is on.
 - message (--message at a shell): The writer's words with the status: what it saw, and what to do where it is False.
@@ -710,8 +718,8 @@ Its arguments:
 ## logs
 
 ```text
-  nemia logs <runId> <step>
-    that step's session output
+  nemia logs <runId> <step> [--tail <n>]
+    that step's session output, its last <n> lines with --tail
 ```
 
 Reads the end of a run's step's session output, its last lines as tail asks. Answers StepLog, with whether there were more.
@@ -722,7 +730,7 @@ Its arguments:
 
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
-- tail: How many of its last lines to answer.
+- tail (--tail at a shell): How many of its last lines to answer.
 
 ## stats
 
@@ -898,6 +906,130 @@ Its arguments:
 - repo (--repo at a shell): The path on the api's machine of a repository a factory works on, whose agents the name is looked for in; absent, the person's library and the builtins alone.
 - words (--file, --clear at a shell): What the agent is told after its own instructions; the last write wins. null removes them.
 
+## skills_add
+
+```text
+  nemia skills add <source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]
+    a skill installed from its source into your library: its whole folder at
+    one commit, scripts and pictures too, with its license, pinned. The source
+    is owner/repo on GitHub, a GitHub folder URL, a page of skills.sh
+    (https://www.skills.sh/<owner>/<repo>/<skill>), a git URL, or the absolute
+    path of a git repository on this machine. With --dry-run it prints the
+    commit and license an install would pin and writes nothing; --commit
+    refuses the install where the ref names another commit now. Use it in a factory with
+    nemia skills use <name> --gets named --factory <factory>
+```
+
+Installs a skill from its source into the person's library: its whole folder at one commit, pinned, with its license beside it. Refused with a 409 where the library holds that name already, or where a commit is given that the ref no longer names. With dryRun it writes nothing and answers the SkillInstallPlan: the commit, license and digest an install would pin.
+
+Calls `POST /api/skills/install`.
+
+Its arguments:
+
+- source (<source> at a shell): Where the skill is: owner/repo on GitHub, a GitHub folder URL, a page of skills.sh, a git URL, or the absolute path of a git repository on the machine Nemia runs on.
+- skill (--skill at a shell): The skill to install where the source holds several.
+- ref (--ref at a shell): The branch or tag to install from; the source's default branch where left out.
+- dryRun (--dry-run at a shell): Whether to say what the install would pin, and write nothing: the answer is a SkillInstallPlan.
+- commit (--commit at a shell): The commit the person was shown: the install is refused with a 409 where the ref names another commit now.
+
+## skills_update
+
+```text
+  nemia skills update [<name>] [--discard-edits]
+    an installed skill updated to the commit its ref names now, listing the
+    files it changed. A skill you edited is kept, and the update refused,
+    unless you add --discard-edits. With no name, lists each installed skill
+    and what an update would change, and writes nothing
+```
+
+Updates an installed skill to the commit its ref names now, and answers the files it changed; with dryRun it writes nothing. Refused with a 409 naming the edited files where the person's library holds an edit, unless discardEdits is set.
+
+Calls `POST /api/skills/:name/update`.
+
+Its arguments:
+
+- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
+- discardEdits (--discard-edits at a shell): Whether an edit made in the library may be written over; an edited skill is refused otherwise.
+- dryRun: Whether to say what an update would do, and write nothing.
+
+## catalogs_add
+
+```text
+  nemia catalogs add <source> [--ref <ref>] [--name <name>] [--trust <trust>]
+    a catalog added: a repository read for its items, a Claude Code plugin
+    marketplace or a repository of skills. The source is owner/repo on GitHub,
+    a git URL, or the absolute path of a git repository on this machine.
+    It starts unreviewed unless you say --trust official, trusted or unreviewed
+```
+
+Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held. Answers 201 with the Catalog.
+
+Calls `POST /api/catalogs`.
+
+Its arguments:
+
+- source (<source> at a shell): owner/repo on GitHub, a git URL, or the absolute path of a git repository on the machine Nemia runs on.
+- ref (--ref at a shell): The branch or tag to follow, the default branch where none is given.
+- name (--name at a shell): The name to keep it under, else the marketplace's own name, else the repository's last segment.
+- trust (--trust at a shell): The trust label to give it, unreviewed where none is given.
+
+## catalogs_update
+
+```text
+  nemia catalogs update <name>
+    a catalog's repository read again at the tip of its ref: its items are
+    listed again and its trust label kept
+```
+
+Reads the catalog's repository again at the tip of its ref, by the person alone, keeping its trust label. Answers the Catalog.
+
+Calls `POST /api/catalogs/:name/update`.
+
+Its arguments:
+
+- name (<name> at a shell): The catalog's name, unique store-wide.
+
+## plugins_add
+
+```text
+  nemia plugins add <plugin>@<catalog>
+    a plugin of a marketplace catalog installed into your library: its skills and
+    the remote MCP servers the library takes, each pinned at one commit with its
+    origin. Its hooks, commands, agents, language servers and the rest are not
+    installed, and each is named with its reason. Add the catalog first with
+    nemia catalogs add <source>
+```
+
+Installs a plugin of a marketplace catalog into the library, by the person alone: its skills and the remote MCP servers the library takes, each pinned with its origin. Its hooks, commands, agents, language servers and every other part are left out, each named with its reason. Refused where a name is held, and nothing is written. Answers 201 with what was installed and what was left out.
+
+Calls `POST /api/catalogs/:name/install`.
+
+Its arguments:
+
+- name (<plugin> at a shell): The catalog's name, unique store-wide.
+- plugin (<plugin> at a shell): The plugin's name, as the catalog's marketplace lists it.
+
+## plugins_update
+
+```text
+  nemia plugins update [<plugin>@<catalog>] [--dry-run] [--discard-edits]
+    an installed plugin updated to what its catalog holds now (move the catalog
+    with nemia catalogs update), part by part. A part you edited is kept, and the
+    update refused, unless you add --discard-edits. --dry-run says what each part
+    would do and writes nothing, as does an update with no id, for every plugin
+```
+
+Updates an installed plugin to the commit its catalog holds now, by the person alone, and answers each part's change; with dryRun it writes nothing. Refused with a 409 where a part was edited in the library, unless discardEdits is set, or a name the plugin now brings is held.
+
+Calls `POST /api/catalogs/:name/plugins/:plugin/update`.
+
+Its arguments:
+
+- name (<plugin> at a shell): The catalog's name, unique store-wide.
+- plugin (<plugin> at a shell): The plugin's name in the catalog.
+- dryRun (--dry-run at a shell): Whether to say what an update would do, and write nothing.
+- discardEdits (--discard-edits at a shell): Whether an edit made in the library may be written over; an edited part is refused otherwise.
+
 ## agents_run
 
 ```text
@@ -1070,17 +1202,18 @@ Its arguments:
 ## wait
 
 ```text
-  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]
+  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]
     wait for the feed's next line -l takes, and print it with the
     cursor after it: from --from (a cursor a wait or nemia watch printed),
     else from the feed's end now. It ends on the first lines -l takes, or
     after --for (4m by default, at most 270s) with none, and prints the
     cursor either way: wait again from it and no line is lost.
     -l: as nemia watch -l takes it, given again for another; none takes
-    every line.
+    every line. --dry-run: check these and wait for nothing: a bad one is
+    refused, else the cursor the wait would start from is printed at once.
 ```
 
-Waits on the feed for lines the label queries take, from a cursor, up to a bound. Answers FeedWait: why it ended, the lines as Events, and the cursor the next wait starts from. It is the fallback for a client that can only call tools, and it polls: the MCP port's instructions name the two ways that need no polling, a channel and a subscriptions/listen stream of the feed's resources.
+Waits on the feed for lines the label queries take, from a cursor, up to a bound. Answers FeedWait: why it ended, the lines as Events, and the cursor the next wait starts from; with ?dryRun=All it checks the wait and answers at once. It is the fallback for a client that can only call tools, and it polls: the MCP port's instructions name the two ways that need no polling, a channel and a subscriptions/listen stream of the feed's resources.
 
 Calls `GET /api/feed/wait`.
 
@@ -1089,6 +1222,7 @@ Its arguments:
 - labelSelector (-l at a shell): A label query, given once or again, each as `nemia watch -l` takes it.
 - from (--from at a shell): The cursor to read from; the feed's end when none.
 - for (--for at a shell): The bound, as `nemia wait --for` takes it (30s, 4m).
+- dryRun (--dry-run at a shell): All checks the wait without waiting: every refusal of a wait is answered, else at once bound, no lines, and the cursor the wait would start from.
 
 ## prune
 
@@ -1420,6 +1554,41 @@ Its arguments:
 
 - name (<name> at a shell): The name of the token to retire.
 
+## auth_whoami
+
+```text
+  nemia auth whoami
+    the user you are, as the api knows you: your name and groups
+```
+
+Answers who the api takes the caller to be: its name and groups, as Kubernetes' SelfSubjectReview does. A GET where Kubernetes creates one, since it writes nothing. Answers SelfSubjectReview.
+
+Calls `GET /api/selfsubjectreview`.
+
+## audit
+
+```text
+  nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]
+    the writes the api recorded, newest first: who made each, when, the
+    endpoint, what it was aimed at, how it was answered and its take-back
+    where one exists. --user keeps one user's writes, --since 12h (s, m,
+    h or d) or --since-time <ISO time> keeps the writes after a time.
+    Reads are not recorded, and nor are the writes of nemia --local
+```
+
+Lists the writes the api recorded, newest first, a page at a time, by who made them and since when. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.
+
+Calls `GET /api/auditevents`.
+
+Its arguments:
+
+- limit (--limit at a shell): The most entries a page holds, a whole number from 1.
+- continue: The token the page before answered, to read the page after it; absent, the first page.
+- user (--user at a shell): Keeps one user's writes, by the username; absent, every caller's.
+- since (--since, --since-time at a shell): Keeps the writes made at or after this ISO 8601 time; absent, every write kept.
+
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+
 ## pairings_ls
 
 ```text
@@ -1469,6 +1638,25 @@ Calls `POST /api/links`.
 Its arguments:
 
 - base (--base at a shell): The base the link is printed under; the board's own address where left out.
+
+## upload_link
+
+```text
+  nemia upload link
+    a one-use link that sends one file, of 64 MiB at most, to a namespace,
+    for a card (inbox_add, inbox_attach) or a start (start, inbox_start) to
+    name by the id the upload answers
+    the port's alone: no `nemia` verb runs it at a shell
+```
+
+Makes a link that uploads one file of up to 64 MiB to the namespace, with no token, as whoever asks for it here: used once, within ten minutes, for this namespace alone. Answers UploadLink, once: its url, when it lapses, and the command line that sends a file to it, which prints the File. Name that File by its id, as file, on a card or among the inputs of a start in the same namespace.
+
+Calls `POST /api/namespaces/:namespace/files/link`.
+
+Its arguments:
+
+- namespace: The namespace, a factory (default for none), whose starts may name the file.
+- base: The http or https address you reach this api at, https://nemia.example.org, which the link is made under. Left out, the address this request came by; give it where a proxy in front hides its public name and the link answered is one you cannot reach.
 
 ## upgrade
 
@@ -1568,7 +1756,7 @@ Its arguments:
 ## get
 
 ```text
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]
     the objects of a resource the api serves, or one by its name; runs prints
     the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
 ```
@@ -1586,7 +1774,10 @@ Its arguments:
 - limit (--limit at a shell): The most items a list page holds, a whole number from 1.
 - continue (--continue at a shell): The token of the next page, as the last page named it.
 - labelSelector (-l, --selector at a shell): The labels the items must hold, comma-joined: team=core,tier!=gold.
-- fieldSelector (--field-selector at a shell): The fields the items must hold, in the kind's own terms, as `explain <resource>` says.
+- fieldSelector (--field-selector, --phase at a shell): The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.
+- keys (--keys at a shell): Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.
+- search (--search at a shell): Cards only: the words a card's title or name must hold.
+- orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 
 - On the port: Answers a line per item, as `get -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
@@ -1599,26 +1790,26 @@ Its arguments:
     --dry-run checks the file and writes nothing (nemia apply --help)
 ```
 
-Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is, and dryRun, is the object's body. With dryRun: true every check runs and nothing is written: the answer is the object as it would be, or the same refusal.
+Writes one object whole, given under object as get answers it: made where it is missing and its kind allows it, written where it changes what is served, left alone where it does not. To change one, get it, edit it and send it back whole, a card for instance as { "object": { "apiVersion": "nemia/v1", "kind": "Card", "metadata": { "name": "my-card", "namespace": "default" }, "spec": { "body": "The idea.", "from": ["a-run"] } }, "dryRun": true }. The spec replaces the one served, so send every field you mean to keep. status may stay in and is ignored. metadata.resourceVersion, where it is there, refuses the write if another changed the object since. An object of a list, or a write's answer, lacks its files' content and is refused: get it by its name. A kind's fields are read with explain (resource: "card.spec"). The last line of the answer says what was done, <plural>/<name> created, configured or unchanged, ending (dry run) where nothing was written.
 
-Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
+Calls the endpoint that makes or writes the object's kind, found by its kind when it is called (`explain` lists the kinds).
 
 Its arguments:
 
-- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
-- name: The object's name.
-- namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- object (-f, --filename at a shell): The object whole, as get answers one: apiVersion, kind, metadata (its name, and its namespace where its kind has one) and spec.
+- namespace (-n, --namespace at a shell): The namespace of an object whose metadata names none: the name of its factory. default where neither does.
 - dryRun (--dry-run at a shell): Check the write without making it: every check runs, nothing is written, and the answer is the object as it would be, or the refusal the write would get.
+- noTrust (--no-trust at a shell): Leave a writable Volume it makes untrusted, as the harness asks; it can be trusted later.
 
 ## delete
 
 ```text
   nemia delete <resource>[/<name>] [<name>] [-n <namespace>]
-    remove one object of a resource the api serves, by its name (nemia delete --help)
+    remove one object of a resource the api serves, by its name; a run is
+    forgotten whole, with every step's tries (nemia delete --help)
 ```
 
-Removes one object of a kind, by its name: the kind's own delete, found through discovery.
+Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.
 
 Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
 
@@ -1628,6 +1819,8 @@ Its arguments:
 - name (<names> at a shell): The object's name.
 - namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- deleteBranches (--delete-branches at a shell): Runs only: delete the run's branches merged into its base too.
+- forceUnmerged (--force-unmerged at a shell): Runs only, beside deleteBranches: delete the unmerged ones too, with their work.
 
 ## label
 
@@ -1666,11 +1859,13 @@ Its arguments:
 - name (<name> at a shell): The object's name.
 - namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- file (--file at a shell): Agents only, and needed there: the agent file to copy, a path on the daemon's machine as `agents_sources` lists it.
+- keep (--keep at a shell): Agents only: each skill or schema of the copy whose library's version stays, by name.
 
 ## propose
 
 ```text
-  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
@@ -1681,7 +1876,7 @@ Calls `POST /api/namespaces/:namespace/proposals`.
 Its arguments:
 
 - namespace (-n, --namespace at a shell): The factory's namespace.
-- dryRun: All previews the call: nothing is written, and the answer is the plan.
+- dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - objects (-f, --filename, --objects at a shell): The objects the proposal applies, each as apply takes it.
 - applyAt (--at at a shell): When the proposal applies; absent: at approval.
 - title (--title at a shell): The title: one line that says what the proposal changes.
@@ -1690,7 +1885,7 @@ Its arguments:
 ## propose_undo
 
 ```text
-  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
@@ -1747,9 +1942,13 @@ Its arguments:
     what a resource the api serves is, and each of its fields (nemia explain --help)
 ```
 
-Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them. Answers APIResourceList.
+Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them; with ?resource=, that one alone and its fields, each with its type and what it means. Answers APIResourceList.
 
 Calls `GET /api`.
+
+Its arguments:
+
+- resource (<resource> at a shell): One resource to answer alone with its fields, by its plural or singular, and a field of it to answer that field and those under it: skilluses, skilluses.spec. Left out, every resource is listed, without its fields.
 
 ## record
 
@@ -1774,16 +1973,20 @@ Its arguments:
 ## step
 
 ```text
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]
     what a step's try signed off with: its latest, or --try <n>; --include <parts>,
-    comma-separated: tries (the default), told (what the step was told, its brief
+    comma-separated: tries (the default), artifacts (the tries, with the files
+    each handed on, counted alone otherwise), told (what the step was told, its brief
     by layer and its task by part) and path (the path its task walked through the
     runtime's lifecycle); the other parts as YAML, --json: all as JSON;
     with either, --fields <names>, comma-separated: the closeout fields to answer,
-    * for all, where a long one is left out otherwise
+    * for all, where a long one is left out otherwise; --body-from <n> and
+    --body-limit <n>: the characters of its body to answer;
+    --keys <names>, comma-separated: those keys of the answer alone, as
+    tries.check or tries.closeout.summary, as YAML, or JSON with --json
 ```
 
-Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked and its body a page at a time) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead.
+Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.
 
 Calls `GET /api/runs/:runId/steps/:step`.
 
@@ -1792,10 +1995,11 @@ Its arguments:
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
 - try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
-- include (--include at a shell): The parts the read answers, comma-separated: tries, told, path; tries where none is named.
+- include (--include at a shell): The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), told, path; tries where none is named, each closeout saying how many files it left out.
+- keys (--keys at a shell): The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers its number beside them. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.
 - fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
+- bodyFrom (--body-from at a shell): The character the closeout body starts at; 0 where not given.
+- bodyLimit (--body-limit at a shell): How many characters of the closeout body to answer.
 
 - On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
 
@@ -1869,6 +2073,49 @@ Its arguments:
 - namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
 - name (<server> at a shell): The object's name, unique in its namespace for its kind.
 
+## factory_export
+
+```text
+  nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
+    move a factory to the store another context names: its file, its tree's
+    edits and its unstarted cards; its volumes given there, left
+    untrusted; the source kept until nemia delete factories/<name>. Over MCP it is
+    two tools: factory_export on the server it leaves, whose link gives the file,
+    then upload_link and factory_import on the server it goes to
+```
+
+Makes a link that reads this factory's export with no token, as whoever asks for it here: used once, within ten minutes. The export is made first, so a factory no move takes is refused here and no link is made. Answers FactoryExportLink, once: its url, when it lapses, the command line that saves the export as a file, and what stays on this store. To move the factory, save the export, send that file to the namespace default of the other store (upload_link there), then import it there by the File's id. Nothing of this store is changed: remove the factory here once it runs there, and delete the saved file, which holds its whole folder.
+
+Calls `POST /api/factories/:name/export/link`.
+
+Its arguments:
+
+- name (<name> at a shell): The factory's name.
+- cards (--cards at a shell): Whether the factory's cards follow it to another store (follow, the default) or stay on the source (stay).
+- base: The http or https address you reach this api at, https://nemia.example.org, which the link is made under. Left out, the address this request came by; give it where a proxy in front hides its public name and the link answered is one you cannot reach.
+
+## factory_import
+
+```text
+  nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
+    move a factory to the store another context names: its file, its tree's
+    edits and its unstarted cards; its volumes given there, left
+    untrusted; the source kept until nemia delete factories/<name>. Over MCP it is
+    two tools: factory_export on the server it leaves, whose link gives the file,
+    then upload_link and factory_import on the server it goes to
+```
+
+Files a factory exported from another store under the name in the path, from the export sent to the namespace default first as a File, its repositories and volumes given as this machine's folders or git URLs. All of it is checked before anything is written; where it is refused or fails, no factory, folder or card is left here, the other store is as it was, and the File can be named again. A repository already cloned stays, and the next call uses it. Answers FactoryImported, with the places a harness does not trust yet.
+
+Calls `POST /api/factories/:name/import`.
+
+Its arguments:
+
+- name (<name> at a shell): The factory's name.
+- file: The id, file_…, of the File that holds the export as the source answered it, sent first to this store's namespace default: the factory's own namespace is not there yet.
+- volumes (--volume at a shell): The value for each volume by its name, or by its path on the source where it has no name: a git URL to clone or a folder of this machine by its whole path, writable or read-only as the volume says.
+- from (--from at a shell): The store the factory came from, as the moved cards' line names it.
+
 ## workflows_keys
 
 ```text
@@ -1880,3 +2127,22 @@ Its arguments:
 The builder's form: every key a step takes, with its kind and what it means.
 
 Calls `GET /api/workflow-keys`.
+
+## inbox_files
+
+```text
+  nemia inbox files <name> [--get <file> [--out <path>]]
+    list the files a card carries; --get writes one of them out,
+    to --out or to a file of its own name where the command is typed.
+    Over MCP, get of the card lists each file and its id in status.files, and
+    inbox_files answers a link to the one whose id it is given, never its bytes
+```
+
+Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run.
+
+Calls `GET /api/namespaces/:namespace/files/:id/content`.
+
+Its arguments:
+
+- namespace: The namespace, a factory (default for none), whose starts may name the file.
+- id (--get at a shell): The file's id, file_….

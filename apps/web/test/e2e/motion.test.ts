@@ -346,3 +346,91 @@ test(
     }
   },
 );
+
+/** The Approve sheet once pressed open: what its panel moves by and from where, in the window, and the middle of its press. */
+const sheetOf = async (page: Page) => {
+  const press = (await page.locator('[data-approve]').boundingBox())!;
+  await page.locator('[data-approve]').click();
+  const panel = page.locator('[data-slot="modal"]');
+  await panel.waitFor();
+  const moves = await panel.evaluate((element) =>
+    element.getAnimations().map((animation) => Number(animation.effect?.getComputedTiming().duration ?? 0)),
+  );
+  await panel.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+  const box = (await panel.boundingBox())!;
+  const [x, y] = (await panel.evaluate((element) => getComputedStyle(element).transformOrigin)).split(' ').map(parseFloat);
+  return { moves, from: [box.x + x, box.y + y], press: [press.x + press.width / 2, press.y + press.height / 2] };
+};
+
+test('REFUSED: the Approve sheet grows once from the middle of its press, and is drawn at once under reduced motion', WAITED, async () => {
+  const id = ids.find((one) => one === 'run-approvemodal--button');
+  assert.ok(id, 'the story of the button that opens the sheet is built');
+  for (const still of [false, true]) {
+    const page = await openStory(browser, served.at, 'dark', id, { still });
+    try {
+      const { moves, from, press } = await sheetOf(page);
+      if (still) {
+        assert.deepEqual(moves, [], 'nothing moves for a person who asked for that');
+        continue;
+      }
+      assert.ok(moves.length > 0 && moves.every((ms) => ms <= 350), `it grows, in 350 ms at most: ${moves}`);
+      for (const axis of [0, 1]) assert.ok(Math.abs(from[axis] - press[axis]) <= 1, `it grows from ${from}, its press is at ${press}`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+test('REFUSED: the count in a press rolls once when a press changes it, and changes at once under reduced motion', WAITED, async () => {
+  const id = ids.find((one) => one === 'look-rollingcount--still');
+  assert.ok(id, 'the story of the count is built');
+  for (const still of [false, true]) {
+    const page = await openStory(browser, served.at, 'dark', id, { still });
+    try {
+      const count = page.locator('[data-rolling-count]');
+      const moves = () =>
+        count.evaluate((element) =>
+          element.getAnimations({ subtree: true }).map((one) => Number(one.effect?.getComputedTiming().duration ?? 0)),
+        );
+      assert.deepEqual(await moves(), [], 'at rest it does not move');
+      await page.getByRole('button', { name: 'One less' }).click();
+      const rolled = await moves();
+      if (still) assert.deepEqual(rolled, [], 'nothing moves for a person who asked for that');
+      else assert.ok(rolled.length === 2 && rolled.every((ms) => ms <= 350), `the figure that leaves and the one that comes: ${rolled}`);
+      await count.and(page.locator('[data-rolling-count="still"]')).waitFor();
+      assert.equal(await count.textContent(), '9');
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+/** The line that comes with a tick. The tick itself is the kit's checkbox, which fades its own colours whatever a person asked for. */
+const DONE_LINE = '[data-ask="protect"] :has(> [data-ask-done])';
+
+test('REFUSED: a thing to do says it is done by one line that comes with its tick, and at once under reduced motion', WAITED, async () => {
+  const id = ids.find((one) => one === 'run-approved--every-ask');
+  assert.ok(id, 'the story of an approval with everything asked is built');
+  for (const still of [false, true]) {
+    const page = await openStory(browser, served.at, 'dark', id, { still });
+    try {
+      const moves = (at: string) =>
+        page
+          .locator(at)
+          .first()
+          .evaluate((element) =>
+            element.getAnimations({ subtree: true }).map((one) => Number(one.effect?.getComputedTiming().duration ?? 0)),
+          );
+      assert.deepEqual(await moves('[data-approval]'), [], 'at rest nothing of the approval moves');
+      await page.locator('[data-ask="protect"] label').click();
+      await page.locator('[data-ask="protect"] [data-ask-done]').waitFor({ state: 'attached' });
+      const came = await moves(DONE_LINE);
+      if (still) assert.deepEqual(came, [], 'nothing moves for a person who asked for that');
+      else assert.ok(came.length > 0 && came.every((ms) => ms <= 350), `the line comes in, in 350 ms at most: ${came}`);
+      for (const wait of ['waits', 'met', 'never'])
+        assert.deepEqual(await moves(`[data-ask-stands="${wait}"]`), [], `a wait that ${wait} does not move with it`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});

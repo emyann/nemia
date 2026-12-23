@@ -1,8 +1,8 @@
 /**
  * The detail of a step, folded, of the try its part shows: that try — its round and how it was reached, its task, its sessions, its
- * check's verdict and how it ended — then the step's facts (its sessions, what it used and cost, where it worked), its check, its gate's
- * approval, its spec, how it was told, its time on the clock, and its Debug (the lifecycle path), which opens the full-width sheet. Machine
- * detail one fold down, never gone.
+ * check's verdict and how it ended — then the step's facts (its sessions, what it used and cost, where it worked), its check, its spec,
+ * how it was told, its time on the clock, and its Debug (the lifecycle path), which opens the full-width sheet. Machine detail one fold
+ * down, never gone.
  */
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -17,7 +17,7 @@ import { runsNoSession, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
 import { loadedSkillWord } from '@/lib/words';
 import type { StepPartModel } from '@/lib/stepPart';
-import { Approved, gateWord } from '../../gate/Gate';
+import { gateWord } from '../../gate/Gate';
 import { AsItCame, attemptsWord, CheckVerdictWords, tryLabel } from '../Closeout';
 import { DebugPanel } from '../DebugPanel';
 import { Checks, code, Facts, pathRow, readRows, specRows, spentRows, unreadRows, when } from '../Facts';
@@ -234,9 +234,6 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
         <StepFacts run={run} step={step} />
         {run.place === 'folder' && step.taskId !== null && <FolderFiles step={step} />}
         {step.check && <Checks check={step.check} checks={step.checks} read={checkRead(run, step)} />}
-        {step.gate?.approval && (
-          <Approved step={step.name} approval={step.gate.approval} budgets={step.gate.budgets} changes={step.gate.changes} />
-        )}
         <Fold name="spec" title="Its spec" open={open}>
           {detail.spec ? (
             <Facts rows={specRows(detail.spec, step.filed)} />

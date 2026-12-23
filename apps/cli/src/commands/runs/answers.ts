@@ -5,7 +5,7 @@
  * what is left to refuse — a question answered twice or not at all, several labels where one is taken, a step that asks none — is the
  * api's, in its words.
  */
-import type { StepTries } from 'objects';
+import { type StepTries, wholeOf } from 'objects';
 import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
 
@@ -85,7 +85,7 @@ export function numberedAnswers(questions: readonly Question[], typed: readonly 
  * @param step The step's name.
  */
 async function askedNow(command: string, runId: string, step: string) {
-  const { tries = [] } = await asked(command, (c) => c.steps.step({ params: { runId, step }, query: {} }));
+  const { tries = [] } = wholeOf(await asked(command, (c) => c.steps.step({ params: { runId, step }, query: {} })));
   const current = tries.find((t) => t.current) ?? tries.at(-1);
   return (current?.closeout?.questions ?? []).flatMap((asked) => asked.questions);
 }

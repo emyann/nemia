@@ -164,7 +164,7 @@ with `consumes`, as data. Once a step signs off, the run saves its whole closeou
 directory, where later steps read it. Claude Code returns the answer through its `StructuredOutput` tool, and Codex through its
 output schema. When a step signs off `blocked`, everything waiting on it stops, and the person is told.
 
-To arrange the fields yourself, write a view: see [Closeout views](/docs/closeout-views/).
+To arrange the fields yourself, or to say what the step's gate shows, write a view: see [Closeout views](/docs/closeout-views/).
 
 The board displays each field of `output` according to its schema: text, a list, a table, a yes or no, or a number. A field can name a
 shape instead of a schema, `{ "x-shape": "<shape>", "description": "…" }`. The run expands the shape to its schema before the harness
@@ -245,6 +245,15 @@ person accepts.
 `budget` is in dollars: the most all of a step's tries may cost together, across every try and every round. Past it, the step shows
 `over budget`, and the run starts nothing more for it on its own. A person raises the cap with `--budget` on `nemia retry`, adding
 `--round` for a round. The cost is the price the harness reports for each attempt, read by the runtime once the attempt ends.
+
+A gated step can also say what it needs of you besides a yes, with the asks shape (`"x-shape": "asks"`). An ask is one of two kinds:
+
+- `wait`: a run or a card that must succeed first, and why.
+- `do`: something only you can do outside Nemia, and why.
+
+An ask never stops you from approving. If a wait is still open when you approve, the cards you accepted are filed at once and the run holds
+until the wait is met. `nemia hold <run> --off` goes on without it. When you have done a thing it asks, say so with
+`nemia condition <run> <step> <ask> --status True`.
 
 A gated step can propose budgets for the steps after it, as data: an output field with the budgets shape (`"x-shape": "budgets"`),
 with one item per step, giving its name, its amount in dollars, and why. Approving the gate turns them into those steps' caps,

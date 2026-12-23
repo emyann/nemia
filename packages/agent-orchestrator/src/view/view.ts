@@ -7,9 +7,10 @@
  * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
-import type { ViewElement, ViewPart, ViewPartProps } from 'objects';
+import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
 import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
+import type { ViewUse } from '../../contracts/view-refusals.contract.ts';
 import { viewRefusals } from './refusals.ts';
 
 /** What a view is, to json-render: a flat map of elements under a root, each a part of the catalog with its props and children. */
@@ -49,6 +50,8 @@ const PROPS = {
   Figure: z.object({ value: z.string() }),
   YesNo: z.object({ value: z.boolean(), note: z.string().nullable() }),
   List: z.object({ items: z.array(z.unknown()) }),
+  Count: z.object({ items: z.array(z.unknown()), one: z.string(), many: z.string() }),
+  First: z.object({ title: z.string(), items: z.array(z.unknown()), most: z.number().int().min(1) }),
   Table: z.object({ rows: z.array(z.unknown()) }),
   Rows: z.object({ value: z.record(z.string(), z.unknown()) }),
   Link: z.object({ href: z.string() }),
@@ -57,6 +60,7 @@ const PROPS = {
   Changes: z.object({ items: z.array(LISTED).nullable() }),
   Questions: z.object({ field: z.string() }),
   Budgets: NONE,
+  Asks: z.object({ field: z.string() }),
   Json: z.object({ value: z.unknown() }),
 } satisfies { [K in ViewPart]: z.ZodType<ViewPartProps[K]> };
 
@@ -69,6 +73,8 @@ const SAID: Record<ViewPart, string> = {
   Figure: 'A number, alone.',
   YesNo: 'A yes or a no, and what it means.',
   List: 'A list, a line each.',
+  Count: 'How many items a list holds, with the word for one and for more.',
+  First: 'The first few items of a list, under a title, with how many there are in all.',
   Table: 'A table of objects.',
   Rows: 'Each key of an object and its value.',
   Link: 'A link out.',
@@ -77,6 +83,7 @@ const SAID: Record<ViewPart, string> = {
   Changes: 'The changes a step lists, as its gate judged them.',
   Questions: 'The questions a step asks, each with its options.',
   Budgets: 'The budgets a step proposes for the steps after it.',
+  Asks: 'What a step asks a person for around its gate.',
   Json: 'A value as the JSON it came as.',
 };
 
@@ -139,6 +146,9 @@ const shapeFaults = (element: unknown) => {
   ];
 };
 
+/** The parts that count a list or cut it, which bind it to `items`. */
+const COUNTING = ['Count', 'First'];
+
 /** One node of a view's file as the refusals' contract reads it, of an element whose shape is a node's (`shapeFaults`). */
 const writtenNodeOf = (key: string, element: unknown) => {
   const node = element as { type: string; props: Record<string, unknown>; children: string[]; on?: unknown; watch?: unknown };
@@ -148,6 +158,7 @@ const writtenNodeOf = (key: string, element: unknown) => {
     children: node.children,
     acts: node.on !== undefined || node.watch !== undefined,
     bound: Object.values(node.props).flatMap((value) => pathOf(value) ?? []),
+    listed: COUNTING.includes(node.type) ? [pathOf(node.props.items) ?? []].flat() : [],
     props: node.props,
   };
 };
@@ -187,9 +198,35 @@ const propFaults = (node: ReturnType<typeof writtenNodeOf>) => {
   return [...missing, ...written];
 };
 
-/** Throws a `WorkflowError` with a cause on `view` for each of `messages`; nothing for none. */
-const refuseEach = (messages: readonly string[]) => {
-  const [first, ...rest] = messages.map((message) => ({ reason: 'FieldValueInvalid', field: 'view', message }) satisfies FileCause);
+/** The key that names the view of each use. */
+const VIEW_KEY = { closeout: 'view', gate: 'gateView' } as const satisfies Record<ViewUse, string>;
+
+/**
+ * The heading of the gate's own section that draws a field of each shape, null for one no section draws: a gate's view leaves such a field
+ * out, since the person reads it, and answers it, there.
+ */
+const GATE_SECTIONS: Record<FieldShape, string | null> = {
+  questions: 'Decide',
+  changes: 'For you to do',
+  asks: 'For you to do',
+  budgets: 'Budgets',
+  parts: null,
+  link: null,
+  commit: null,
+};
+
+/** Whether a field's schema may hold a list: it says `array`, itself or in a branch, or says no type at all. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
+const mayList = (schema: unknown): boolean => {
+  if (!isRecord(schema)) return true;
+  const branches = [schema.anyOf, schema.oneOf].flatMap((held) => (Array.isArray(held) ? (held as unknown[]) : []));
+  if (branches.length > 0) return branches.some(mayList);
+  return schema.type === undefined || [schema.type].flat().includes('array');
+};
+
+/** Throws a `WorkflowError` with a cause on `field` for each of `messages`; nothing for none. */
+const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => {
+  const [first, ...rest] = messages.map((message) => ({ reason: 'FieldValueInvalid', field, message }) satisfies FileCause);
   if (first !== undefined) throw new WorkflowError([first, ...rest]);
 };
 
@@ -201,20 +238,28 @@ const refuseEach = (messages: readonly string[]) => {
  * @param step The step's name, which a refusal starts with.
  * @param view The view and its file.
  * @param output The step's joined output: the fields the view places.
+ * @param use What the view is drawn for: the closeout read whole (`view:`), or its gate (`gateView:`), which decides two of the rules.
  */
-export function viewChecked(step: string, view: StepView, output: StepOutput) {
-  const where = `${step}: \`view: ${view.file}\``;
+export function viewChecked(step: string, view: StepView, output: StepOutput, use: ViewUse) {
+  const key = VIEW_KEY[use];
+  const where = `${step}: \`${key}: ${view.file}\``;
   const elements = Object.entries(view.spec.elements);
-  refuseEach(elements.flatMap(([key, element]) => shapeFaults(element).map((fault) => `${where}: node \`${key}\` ${fault}`)));
-  const nodes = elements.map(([key, element]) => writtenNodeOf(key, element));
-  const fields = Object.keys(output.schema.properties).map((name) => ({ name, shaped: output.shapes?.[name] !== undefined }));
+  refuseEach(
+    key,
+    elements.flatMap(([node, element]) => shapeFaults(element).map((fault) => `${where}: node \`${node}\` ${fault}`)),
+  );
+  const nodes = elements.map(([node, element]) => writtenNodeOf(node, element));
+  const fields = Object.entries(output.schema.properties).map(([name, schema]) => {
+    const shape = output.shapes?.[name];
+    return { name, list: mayList(schema), section: shape === undefined ? null : GATE_SECTIONS[shape] };
+  });
   const circle = circling(nodes);
-  refuseEach([
-    ...viewRefusals({ root: view.spec.root, nodes }, fields).map((refusal) => `${where}: ${refusal.message}`),
+  refuseEach(key, [
+    ...viewRefusals({ use, root: view.spec.root, nodes }, fields).map((refusal) => `${where}: ${refusal.message}`),
     ...(circle.length === 0
       ? []
       : [
-          `${where}: nodes ${circle.map((key) => `\`${key}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
+          `${where}: nodes ${circle.map((node) => `\`${node}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
         ]),
     ...nodes.flatMap((node) => propFaults(node).map((fault) => `${where}: node \`${node.key}\` ${fault}`)),
   ]);

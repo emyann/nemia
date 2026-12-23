@@ -13,7 +13,7 @@ import path from 'node:path';
 import { holdOf } from '../../wait-point/wait-point.ts';
 import { firstPiece } from '../../piece/piece.ts';
 import { andList, isRepositoryRun, prunedWords, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
-import { holdWord } from '../../wait/wait.ts';
+import { heldOn, holdWord } from '../../wait/wait.ts';
 import { sizeOf } from '../../artifacts/artifacts.ts';
 import type { Decision } from '../../decide/decide.ts';
 import { engineWords, type EngineForgetting } from '../forgetting/forgetting.ts';
@@ -66,7 +66,7 @@ export function prunedRefusal(run: Run, what: string) {
 export function heldRefusal(run: Run, what: string) {
   const held = holdOf(run);
   if (!held) return null;
-  return `${run.id} is ${holdWord(held.until.map((id) => ({ run: id })))} (nemia hold, at ${held.at || 'a time its file no longer says'}), and ${what} would release work the hold keeps back. What the step asks stays on its record, and is asked again once the hold lifts; to answer it now, lift the hold first: nemia hold ${run.id} --off.`;
+  return `${run.id} is ${holdWord(heldOn(held))} (nemia hold, at ${held.at || 'a time its file no longer says'}), and ${what} would release work the hold keeps back. What the step asks stays on its record, and is asked again once the hold lifts; to answer it now, lift the hold first: nemia hold ${run.id} --off.`;
 }
 
 /**
@@ -352,10 +352,7 @@ export const untakenOf = (a: Answered) =>
 export function untakenWords(run: Run, why: UntakenWhy) {
   const held = holdOf(run);
   if (why === 'held' && held) {
-    return `it is ${holdWord(
-      held.until.map((id) => ({ run: id })),
-      held,
-    )}, and a held run is not at rest, so no sweep frees it: lift the hold (nemia hold ${run.id} --off), and a later sweep frees it`;
+    return `it is ${holdWord(heldOn(held), held)}, and a held run is not at rest, so no sweep frees it: lift the hold (nemia hold ${run.id} --off), and a later sweep frees it`;
   }
   return `its record froze no workflow, so no pass finds it at rest and no sweep frees it: free it by hand, nemia prune ${run.id}`;
 }

@@ -46,3 +46,17 @@ test('a node whose field the output does not hold, or holds as something its par
   const deep = { type: 'Prose' as const, props: { text: { $state: '/output/text/deeper' } } };
   assert.equal(partPropsOf(deep, OUTPUT), null, 'a path under a text');
 });
+
+test('a count and the first few read their list beside the words they were given, an empty list too, and null where it is no list', () => {
+  const items = { $state: '/output/risks' };
+  const count = { type: 'Count' as const, props: { items, one: 'risk', many: 'risks' } };
+  const first = { type: 'First' as const, props: { title: 'Risks', items, most: 3 } };
+  for (const risks of [['a', { b: 1 }], []]) {
+    assert.deepEqual(partPropsOf(count, { risks }), { items: risks, one: 'risk', many: 'risks' });
+    assert.deepEqual(partPropsOf(first, { risks }), { title: 'Risks', items: risks, most: 3 });
+  }
+  for (const risks of ['a', 3, null, { length: 2 }]) {
+    assert.equal(partPropsOf(count, { risks }), null);
+    assert.equal(partPropsOf(first, { risks }), null);
+  }
+});

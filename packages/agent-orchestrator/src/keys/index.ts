@@ -17,7 +17,7 @@ export {
   gateOf,
   harnessOf,
   outputOf,
-  viewFileOf,
+  viewsNamed,
   remoteOf,
   codeModeOf,
   tracingOf,
@@ -43,4 +43,4 @@ export { ALLOW_EXAMPLE, allowRuleOf, DISALLOW_EXAMPLE, disallowedBy, EDITING_TOO
 export type { DeniedAt } from './tools.ts';
 export { filedRefusal, lineOf } from './filed-as.ts';
 export type { FiledFlags, FiledStep } from './filed-as.ts';
-export { mergedOutput, withView } from './merged-output.ts';
+export { mergedOutput, withViews } from './merged-output.ts';

@@ -50,9 +50,9 @@ export function stepOf(run: RunAnswer, name: string) {
 export const specOf = (run: RunAnswer, name: string) =>
   run.spec.steps.find((s) => s.name === name) satisfies RunAnswer['spec']['steps'][number] | undefined;
 
-/** The step's tries, earliest first, the current one last (`…/steps/:step`, its tries part). */
+/** The step's tries, earliest first, the current one last, each closeout with its files (`…/steps/:step?include=tries,artifacts`). */
 export const triesOf = async (app: Asked, id: string, step: string) =>
-  [...((await ok(app, at(id, step))) as StepReadAnswer).tries!] satisfies RunObject.StepTry[];
+  [...((await ok(app, `${at(id, step)}?include=tries,artifacts`)) as StepReadAnswer).tries!] satisfies RunObject.StepTry[];
 
 /**
  * What the step's try `n` signed off with, or why it does not read (`…/steps/:step?try=n`); with no `n`, its current try's, as the
@@ -61,7 +61,7 @@ export const triesOf = async (app: Asked, id: string, step: string) =>
 export async function closeoutOf(app: Asked, id: string, step: string, n?: number) {
   const which = n ?? (await triesOf(app, id, step)).find((t) => t.current)?.try;
   if (which === undefined) return null satisfies TryCloseout | null;
-  const [one] = ((await ok(app, `${at(id, step)}?try=${which}`)) as StepReadAnswer).tries!;
+  const [one] = ((await ok(app, `${at(id, step)}?include=tries,artifacts&try=${which}`)) as StepReadAnswer).tries!;
   return { try: one.try, closeout: one.closeout, unreadable: one.unreadable } satisfies TryCloseout;
 }
 

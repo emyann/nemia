@@ -56,8 +56,9 @@ orchestrator counts; it imports nothing, as the rest does.
   those of the verbs the client alone runs (`commands-client.ts`): neither is in `COMMAND_WORDS`, whose names the client's route runs.
 - **A new verb, flag or key declares its counterpart on the MCP port** (`port`, `VerbPort` and `WordPort` in `src/command.ts`): nothing where
   the flag's key is the tool's, else the tool's key or the tool it picks, else why there is none (`off`); a tool or a key no flag gives
-  says why in the verb's `port.own`. `portBreaks` (`src/port-words.ts`) judges it, and
-  `agent-orchestrator/test/port-words.test.ts` refuses a gap on either seat; its baseline takes no new row. The rule pairs names, not
+  says why in the verb's `port.own`. A verb whose endpoint `apply` or `delete` already calls gets no tool: it says so, `port: { through:
+  'apply' }`, and is refused where that general tool does not reach the endpoint. `portBreaks` (`src/port-words.ts`) judges it, and
+  `agent-orchestrator/test/port-words.test.ts` refuses a gap on either seat, with no exception. The rule pairs names, not
   meanings: read what the key takes before you name it.
 - **One entry.** Every name another layer needs is listed by name in the door file of its concept (`src/door-runs.ts` and its neighbours), which `src/index.ts` re-exports whole and alone (`test/layout.test.ts`); a name is added to its concept's door, never to `index.ts`; `objects/src/...` is refused by the
   `exports` map, by the web's and the client's lint blocks, and by `agent-orchestrator/test/contract.test.ts`.

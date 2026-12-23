@@ -255,7 +255,7 @@ type Reconciled = {
 };
 
 /** The blockers of rest that only another run's status lifts: what a reconcile wakes the runs held by when a status changes. */
-const WAITS_ON_A_RUN = new Set(['hold', 'waiting']);
+const WAITS_ON_A_RUN = new Set(['hold', 'waiting', 'ask']);
 
 /**
  * Each of `ids` read from the store, its stamp first, so a write between the two is read as changed next time: the runs found, and

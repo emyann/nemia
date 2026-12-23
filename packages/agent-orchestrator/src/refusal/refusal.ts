@@ -48,7 +48,8 @@ export class Invalid extends TaggedError('Invalid')<{ readonly message: string; 
  * Who asks may not do what it asks of a proposal: a session proposing in another factory, a caller approving what the
  * machinery does not let it (`proposalApproval`'s reason, `Escalates` where it would grant past what the caller holds), a credential of
  * `owner` minted or retired by another (`OwnerCredential`), a call that needs a user made by a session (`NoUser`), or a
- * step's own session writing a condition its step waits on (`OwnStep`). Its first cause, `details.causes[0].reason`, is the one `objects`'
+ * step's own session writing a condition its step waits on (`OwnStep`), or an upload link or an export link used for another factory
+ * than the one it was made for (`OtherFactory`). Its first cause, `details.causes[0].reason`, is the one `objects`'
  * `Forbidden` answers with, so `details` is required.
  */
 export class Forbidden extends TaggedError('Forbidden')<{

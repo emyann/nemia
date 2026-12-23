@@ -7,7 +7,7 @@ import { PRINTS } from './commands-flags.ts';
 import { dashedRefusal, generalUnknown, manyFlag, namespaceFlags, onceFlag, RESOURCE_WORD } from './commands-general-flags.ts';
 
 /** `nemia get --help`. */
-const GET_MANUAL = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [-w [--output-watch-events]]
+const GET_MANUAL = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>] [-w [--output-watch-events]]
 
 Read the objects of a resource the api serves, or one by its name. The resources are those \`nemia explain\` names.
 
@@ -24,7 +24,9 @@ Read the objects of a resource the api serves, or one by its name. The resources
   -L, --label-columns <key>    a table with a column of that label, given again for another
 
   nemia get runs [<run>] prints the pause, the runs with the steps and what waits on you, the schedules and the daemon's line;
-  nemia get runs <run> prints the run a step a line.
+  nemia get runs <run> prints the run a step a line. One run by its name only:
+      --keys <names>           those keys of the run alone, comma-separated, a list read through to each item, as YAML or
+                               with -o json: status.phase,status.steps.check
   nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards only:
       --all                    every card, those whose run ended too
       --search <words>         the cards whose idea holds the words
@@ -52,6 +54,7 @@ const GET_SPEC: Spec = {
     manyFlag('get', '-l', 'labelSelector'),
     manyFlag('get', '--selector', 'labelSelector'),
     once('--field-selector', 'fieldSelector'),
+    once('--keys', 'keys'),
     { ...once('-o', 'output'), port: PRINTS },
     { ...once('--output', 'output'), port: PRINTS },
     { ...switchOf('--show-labels', 'showLabels'), port: PRINTS },
@@ -60,10 +63,10 @@ const GET_SPEC: Spec = {
     { ...switchOf('-w', 'watch'), port: WATCHES },
     { ...switchOf('--watch', 'watch'), port: WATCHES },
     { ...switchOf('--output-watch-events', 'outputWatchEvents'), port: WATCHES },
-    switchOf('--all', 'all'),
+    { ...switchOf('--all', 'all'), port: { off: 'the port lists every card, ended or not, unless fieldSelector narrows it' } },
     once('--search', 'search'),
-    once('--phase', 'phase'),
-    once('--sort', 'sort'),
+    { ...once('--phase', 'phase'), port: { keys: ['fieldSelector'] } },
+    { ...once('--sort', 'sort'), port: { keys: ['orderBy'] } },
     once('--limit', 'limit'),
     once('--continue', 'continue'),
   ],
@@ -73,7 +76,8 @@ const GET_SPEC: Spec = {
 /** `nemia get`: the objects of a resource, or one by its name. */
 export const GET_WORDS = {
   name: 'get',
-  usage: '<resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...',
+  usage:
+    '<resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]',
   help: [
     'the objects of a resource the api serves, or one by its name; runs prints',
     "the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)",

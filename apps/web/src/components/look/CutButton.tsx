@@ -43,19 +43,22 @@ const DISABLED = 'bg-on-surface/12 text-on-surface/38';
  * one's height and shape, since two buttons side by side are one size and only fill against hairline sets them apart (Material's
  * button groups: "all buttons in a standard group should be the same size", m3.material.io/components/button-groups/guidelines);
  * `disabled` draws the shape in the disabled ground and ink, with no state
- * layer and no ring; `pending` draws the kit's small ProgressIndicator (`Pending`) before its words, which stay its name.
+ * layer and no ring; `pending` draws the kit's small ProgressIndicator (`Pending`) before its words, which stay its name; `wraps`
+ * lets words too long for a narrow place take a second line, the shape growing with them.
  */
 function Body({
   disabled = false,
   quiet = false,
   beside = false,
   pending = false,
+  wraps = false,
   children,
 }: {
   disabled?: boolean;
   quiet?: boolean;
   beside?: boolean;
   pending?: boolean;
+  wraps?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -73,8 +76,8 @@ function Body({
         component="span"
         data-cut-shape
         className={cn(
-          'relative inline-flex items-center gap-2 whitespace-nowrap uppercase',
-          quiet && !beside ? 'h-8 px-4' : 'h-10 px-6',
+          'relative inline-flex items-center gap-2 uppercase',
+          wraps ? 'min-h-10 px-6 py-2 text-left' : cn('whitespace-nowrap', quiet && !beside ? 'h-8 px-4' : 'h-10 px-6'),
           disabled ? DISABLED : quiet ? QUIET : filled.yours,
         )}
         style={{ clipPath: cutShape(CUT) }}
@@ -138,8 +141,14 @@ export function CutPress({
   children,
   isDisabled = false,
   pending = false,
+  wraps = false,
   ...props
-}: Omit<ButtonProps, 'className' | 'children' | 'style' | 'isPending'> & { className?: string; pending?: boolean; children: ReactNode }) {
+}: Omit<ButtonProps, 'className' | 'children' | 'style' | 'isPending'> & {
+  className?: string;
+  pending?: boolean;
+  wraps?: boolean;
+  children: ReactNode;
+}) {
   return (
     <AriaButton
       {...props}
@@ -147,7 +156,7 @@ export function CutPress({
       data-cut-button="press"
       className={cn(HOLDER, 'cursor-pointer disabled:cursor-default', className)}
     >
-      <Body disabled={isDisabled} pending={pending}>
+      <Body disabled={isDisabled} pending={pending} wraps={wraps}>
         {children}
       </Body>
     </AriaButton>

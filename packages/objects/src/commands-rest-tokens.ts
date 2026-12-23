@@ -103,9 +103,9 @@ export const AUTH_WHOAMI_WORDS = {
   class: 'read',
   only: {
     side: 'cli',
-    why: 'it answers who the caller of the api is, which the command line prints; a session has no use for the words',
+    why: "the api serves it as the caller's own review, `GET /api/selfsubjectreview`, with a handler of its own",
   },
-  served: [{ endpoint: 'auth.whoami', tool: false }],
+  served: [{ endpoint: 'auth.whoami' }],
 } as const satisfies CommandWords;
 
 /** The token words, and who-am-I beside them, in the order the help lists them. */

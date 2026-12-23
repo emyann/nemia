@@ -106,6 +106,7 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
   produces: null,
   output: null,
   view: null,
+  gateView: null,
   tally: [],
   loop: null,
   rounds: null,

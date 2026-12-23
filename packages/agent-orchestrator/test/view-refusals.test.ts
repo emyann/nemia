@@ -22,15 +22,16 @@ const node = (key: string, type: string, extra: Partial<WrittenNode> = {}) =>
     children: [],
     acts: false,
     bound: [],
+    listed: [],
     ...extra,
   }) satisfies WrittenNode;
 
 const FIELDS: DeclaredField[][] = [
   [],
-  [{ name: 'a', shaped: false }],
+  [{ name: 'a', list: false, section: null }],
   [
-    { name: 'a', shaped: false },
-    { name: 'changes', shaped: true },
+    { name: 'a', list: true, section: null },
+    { name: 'changes', list: true, section: 'To do' },
   ],
 ];
 
@@ -51,11 +52,18 @@ const OTHERS: (WrittenNode | null)[] = [
   node('x', 'Prose', { bound: ['/output/a/0', '/output/zzz'] }),
   node('field:zzz', 'Prose'),
   node('field:a', 'Tag', { acts: true }),
+  node('field:a', 'Count', { bound: ['/output/a'], listed: ['/output/a'] }),
+  node('x', 'First', { bound: ['/output/a'], listed: ['/output/a'] }),
+  node('x', 'Count', { bound: ['/output/changes'], listed: ['/output/changes'] }),
+  node('x', 'Group', { children: ['field:changes'] }),
 ];
 
-const VIEWS: WrittenView[] = ROOTS.flatMap((root) =>
-  OTHERS.map((other) => ({ root: root.key === 'field:a' ? 'field:a' : 'root', nodes: other === null ? [root] : [root, other] })),
-).concat([{ root: 'missing', nodes: [node('root', 'Stack')] }]);
+const VIEWS: WrittenView[] = (['closeout', 'gate'] as const).flatMap((use) => [
+  ...ROOTS.flatMap((root) =>
+    OTHERS.map((other) => ({ use, root: root.key === 'field:a' ? 'field:a' : 'root', nodes: other === null ? [root] : [root, other] })),
+  ),
+  { use, root: 'missing', nodes: [node('root', 'Stack')] },
+]);
 
 test('the nodes together give each law, for every small view and field list', () => {
   for (const view of VIEWS)
@@ -68,8 +76,8 @@ test('the nodes together give each law, for every small view and field list', ()
 
 test('a view that breaks several rules is refused for each, naming its node', () => {
   const refusals = viewRefusals(
-    { root: 'root', nodes: [node('root', 'Stack', { children: ['x', 'gone'] }), node('x', 'Chart', { acts: true })] },
-    [{ name: 'a', shaped: false }],
+    { use: 'closeout', root: 'root', nodes: [node('root', 'Stack', { children: ['x', 'gone'] }), node('x', 'Chart', { acts: true })] },
+    [{ name: 'a', list: false, section: null }],
   );
   assert.deepEqual(
     refusals.map((r) => [r.key, r.reason]),
@@ -88,7 +96,7 @@ test("the parts the proofs read are the catalog's: a part added to the catalog i
   );
   for (const part of VIEW_PARTS)
     assert.deepEqual(
-      viewRefusals({ root: 'r', nodes: [node('r', 'Stack', { children: ['x'] }), node('x', part)] }, []).filter(
+      viewRefusals({ use: 'closeout', root: 'r', nodes: [node('r', 'Stack', { children: ['x'] }), node('x', part)] }, []).filter(
         (r) => r.reason === 'PartUnknown',
       ),
       [],

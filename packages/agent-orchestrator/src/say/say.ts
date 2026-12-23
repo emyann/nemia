@@ -5,7 +5,7 @@
  */
 import { holdOf } from '../wait-point/wait-point.ts';
 import { fenced, prunedWords, tryOf, type Run } from '../record/record.ts';
-import { holdWord } from '../wait/wait.ts';
+import { heldOn, holdWord } from '../wait/wait.ts';
 import type { SaidAfter } from 'objects';
 import type { SaidBy } from '../../contracts/step-speaker.contract.ts';
 import type { SayRefusal } from '../../contracts/say-refusal.contract.ts';
@@ -47,16 +47,17 @@ export const saidAhead = (run: Run, name: string) => {
  *
  * The package's own refusals, before the engine is asked: a step the run does not have; a cancelled run, whose sessions are being stopped;
  * a step with no task filed whose tries are behind it (sent back, or a round to be filed again), where no session is there to hear and no
- * first try is left to carry them; and a step whose current try's task has settled, where no session is running to hear anything — words
+ * first try is left to carry them; a step filed whose session has not begun, waiting for a slot for instance, whose brief is written and
+ * whose session is not there yet; and a step whose current try's task has settled, where no session is running to hear anything — words
  * for such a step go into its next try's brief, with `nemia retry --message`. A step nothing of which is filed yet is no refusal, nor is it
  * the engine's: its words are kept for its first try (`saidAhead`), unless the run was pruned, which files nothing more. Everything else
- * about the session — words that are empty, an attempt not started, a harness with no way in, a session its harness does not list — is the
+ * about the session — words that are empty, a harness with no way in, a session its harness does not list — is the
  * engine's to refuse, in its own words (`Engine.say`). A settled step of a pruned or a held run is told that the try that would carry the
  * words is refused (`prunedRefusal`, `heldRefusal`).
  * @param steps The workflow the run is judged by: the steps it has.
  * @param run The run whose step is said to.
  * @param name The step the words are said to.
- * @param phase The phase of the step's current try's task (`unknown` where none is filed): whether it has settled.
+ * @param phase The phase of the step's current try's task (`unknown` where none is filed): whether its session has begun, and settled.
  */
 export const sayRefusal: SayRefusal = (steps, run, name, phase) => {
   const step = Object.hasOwn(run.steps, name) ? run.steps[name] : undefined;
@@ -78,6 +79,10 @@ export const sayRefusal: SayRefusal = (steps, run, name, phase) => {
     const message = `${name} has no session to hear anything: try ${tryOf(run, name) - 1} is behind it and its next try is not filed yet, which is handed no words said before. Say them once that try runs: nemia get runs ${run.id}.`;
     return { kind: 'Conflict', cause: 'NoSession', message };
   }
+  if (phase === 'pending') {
+    const message = `${name} has no session to hear anything yet: try ${tryOf(run, name)} is filed and its session has not begun. Say it again once \`nemia get runs ${run.id}\` shows ${name} running.`;
+    return { kind: 'Conflict', cause: 'NoSession', message };
+  }
   if (phase === 'succeeded' || phase === 'failed' || phase === 'stopped') {
     const settled = `${name} is not running: try ${tryOf(run, name)}'s task settled \`${phase}\`, so no session of it is there to hear anything.`;
     if (run.pruned)
@@ -88,7 +93,7 @@ export const sayRefusal: SayRefusal = (steps, run, name, phase) => {
       };
     const held = holdOf(run);
     if (held) {
-      const message = `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(held.until.map((id) => ({ run: id })))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
+      const message = `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(heldOn(held))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
       return { kind: 'Conflict', cause: 'SessionEnded', message };
     }
     const message = `${settled} Words for the step go into its next try's brief, where it may be tried again (nemia decide ${run.id} says): nemia retry ${run.id} ${name} --message "<words>".`;

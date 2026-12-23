@@ -1,11 +1,11 @@
 /**
  * A step's part: the one model every size of a step is drawn from — the graph's node (S), the waiting card's modal (M), and the
  * ledger, the bar
- * and the step's page (L) — six slots in an order that never changes (`PART_SLOTS`), a size leaving slots out and never reordering
+ * and the step's page (L) — seven slots in an order that never changes (`PART_SLOTS`), a size leaving slots out and never reordering
  * them (`slotsOf`). The head says who, what and where the step stands (the words the step's card said, written here once:
- * `headOf`, which the glance draws too); then what it asks of a person, what it got, by source, what it said, what it gave — the
- * thing it makes and its takers, its declared fields, its files, its values and how many files it left unnamed, which the digest says in
- * a few lines and the reader opens whole — and the detail of the try shown.
+ * `headOf`, which the glance draws too); then what it asks of a person, the approval a person gave it, what it got, by
+ * source, what it said, what it gave — the thing it makes and its takers, its declared fields, its files, its values and how many files
+ * it left unnamed, which the digest says in a few lines and the reader opens whole — and the detail of the try shown.
  * A slot that does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
 import type { HandedHow, StepPhase, TaskSource } from 'objects';
@@ -25,7 +25,7 @@ import { stateWordsOf } from './words.ts';
 import { stepQueuedSaid } from './queued.ts';
 
 /** The slots of a step's part, in the one order every size draws them in. */
-export const PART_SLOTS = ['head', 'asks', 'got', 'said', 'gave', 'detail'] as const;
+export const PART_SLOTS = ['head', 'asks', 'approved', 'got', 'said', 'gave', 'detail'] as const;
 
 /** One of `PART_SLOTS`. */
 type PartSlot = (typeof PART_SLOTS)[number];
@@ -672,6 +672,8 @@ const detailOf = (step: StepView) => ({
 export type StepPartModel = {
   head: PartHead;
   asks: PartAsks | None;
+  /** The approval a person gave the try the step is on; its asks, caps and changes are drawn with it. */
+  approved: NonNullable<NonNullable<StepView['gate']>['approval']> | None;
   got: readonly GotLine[] | None;
   said: PartSaid | None;
   gave: PartGave | None;
@@ -714,13 +716,15 @@ export function stepPartOf(
 ) {
   const head = headOf({ run: view, step, detail: view, agents, unchecked, now });
   const own = view.steps.find((s) => s.name === step);
-  if (!own) return { head, asks: 'none', got: 'none', said: 'none', gave: 'none', detail: 'none' } satisfies StepPartModel;
+  if (!own)
+    return { head, asks: 'none', approved: 'none', got: 'none', said: 'none', gave: 'none', detail: 'none' } satisfies StepPartModel;
   const packets = packetsOfView(view);
   const got = gotOf(own, packets);
   const asks = asksOf(own, head.state, view.waitingOnYou.includes(step));
   return {
     head,
     asks,
+    approved: own.gate?.approval ?? 'none',
     got: got.length > 0 ? got : 'none',
     said: saidOf(own),
     gave: gaveOf(own, view.steps),

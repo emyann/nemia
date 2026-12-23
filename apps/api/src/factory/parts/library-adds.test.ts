@@ -3,7 +3,7 @@
  * agent of the library added, listed, shown `missing` once the library loses it, and taken off — in a scratch store whose factory is filed
  * with the package's own verb. A skill is no add: it is a row of the factory's skill list (`skill-uses.test.ts`).
  */
-import { root } from '../../../test/harness.ts';
+import { PERSON_TOKEN, root } from '../../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,6 +11,7 @@ import path from 'node:path';
 import { addFactory } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
+import { askedOver } from '../../../test/general-call.ts';
 import { app } from '../../app.ts';
 
 type LibraryAdd = import('objects').LibraryAdd;
@@ -55,6 +56,21 @@ describe('a person adds an agent of the library to a factory: recorded and resol
     await answered<LibraryAdd>(send('DELETE', `${ADDS}/Agent.scribe`));
     assert.equal((await app.request(`${ADDS}/Agent.scribe`)).status, 404, 'no add of that name now');
   });
+});
+
+test("the same agent is added through the port's apply and taken off through its delete", async () => {
+  fs.mkdirSync(path.dirname(AGENT), { recursive: true });
+  fs.writeFileSync(AGENT, '---\nrole: Writer\ndescription: Writes.\n---\nWrite.\n');
+  const asked = askedOver(() => app, PERSON_TOKEN);
+  const metadata = { name: 'Agent.scribe', namespace: 'shop' };
+  const made = await asked('apply', {
+    object: { apiVersion: 'nemia/v1', kind: 'LibraryAdd', metadata, spec: { kind: 'Agent', name: 'scribe' } },
+  });
+  assert.notEqual(made.result.isError, true, JSON.stringify(made.result.content));
+  assert.equal((await app.request(`${ADDS}/Agent.scribe`)).status, 200);
+  const gone = await asked('delete', { resource: 'libraryadds', ...metadata });
+  assert.notEqual(gone.result.isError, true, JSON.stringify(gone.result.content));
+  assert.equal((await app.request(`${ADDS}/Agent.scribe`)).status, 404);
 });
 
 test('REFUSED: an add of a name the library does not hold, and of a name that is no add', async () => {

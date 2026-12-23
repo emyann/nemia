@@ -23,6 +23,8 @@ nemia apply -f hire.yaml -n pipao                    # a Hire named build.implem
 nemia start "add a flag" --workflows build --factory pipao
 ```
 
+On the board, the + beside _Factories_ in the sidebar opens the form that creates one, at any time.
+
 You can also create a factory from a template, which gives it workflows, agents, and hires all at once. Nemia has one built in:
 [sdlc](/docs/sdlc/), the team that builds Nemia. `nemia factory add --template` finds it by name. A factory, made from a template or
 not, can take add-ons that insert steps into its workflows or add to the steps they have
@@ -324,6 +326,20 @@ source's runs and callers.
 Both daemons must run the same release as your client: upgrade an older one first.
 
 A factory with add-ons is refused: detach them, move it, and attach them again on the target ([attach an add-on](/docs/attach-an-add-on/#detach-it)).
+
+### From an agent
+
+An agent connected to both stores' [MCP ports](/docs/install/#connect-a-coding-agent) moves a factory in four steps. It needs a shell:
+
+1. On the source, `factory_export` answers a link and the `curl` command that saves the export to a file. The link works once, for ten
+   minutes.
+2. The agent runs the command.
+3. On the target, `upload_link` for the namespace `default` answers a second command. The agent runs it to send the file, and gets the
+   file's id.
+4. On the target, `factory_import` creates the factory from that id, with a value for each volume that needs one.
+
+The rules above apply here too. If the import is rejected, fix the cause and call `factory_import` again with the same id. Delete the saved
+export when you are done: it holds the factory's whole folder.
 
 ## Open its home yourself
 

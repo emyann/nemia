@@ -9,4 +9,6 @@ export { GateChangeRows as Changes } from '../gate/GateChanges';
 export { QuestionsRead as Questions } from '../gate/QuestionsRead';
 export { Markdown as Prose } from '../markdown/Markdown';
 export { Json } from '../step/Outcome';
+export { Asks } from './Asks';
+export { Count, First } from './Counted';
 export { ChangeList, Dash, Figure, Link, List, Parts, Rows, Table, YesNo } from './Values';

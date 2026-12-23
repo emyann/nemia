@@ -1,7 +1,8 @@
 /**
  * Discovery served (`GET /api`, src/discovery/discovery.ts): an APIResourceList of nemia/v1 naming every kind once under its plural, with
  * its scope and its verbs as its routes serve them, each sub-resource beside it, and no resource of a plural no kind has; and every
- * resource said to list answering a GET of its collection.
+ * resource said to list answering a GET of its collection. With `?resource=`, the one it names alone with its fields, at and under the
+ * field named; a resource and a field there is none of are 404.
  */
 import '../../test/harness.ts';
 import { test } from 'vitest';
@@ -49,6 +50,33 @@ test('each resource says its scope and the verbs its routes serve, sub-resources
     false,
     'a plural no kind has is listed by none',
   );
+});
+
+test('GET /api?resource= answers one resource alone with its fields, a field of it with those under it; unasked, none carries fields', async () => {
+  const asked = async (resource: string) => {
+    const res = await app.request(`/api?resource=${resource}`);
+    assert.equal(res.status, 200, resource);
+    return Schema.decodeUnknownSync(APIResourceList)(await res.json()).resources;
+  };
+  const spec = await asked('skilluses.spec');
+  assert.deepEqual(
+    spec.map((r) => r.name),
+    ['skilluses'],
+  );
+  const paths = spec[0]?.fields?.map((f) => f.path) ?? [];
+  assert.ok(paths.includes('spec.gets') && paths.includes('spec.repository'), paths.join(', '));
+  assert.ok(
+    paths.every((p) => p === 'spec' || p.startsWith('spec.')),
+    paths.join(', '),
+  );
+  const whole = (await asked('SkillUse'))[0]?.fields?.map((f) => f.path) ?? [];
+  assert.ok(whole.includes('metadata.name') && whole.includes('spec.gets'), 'a singular names it, with every field');
+  assert.ok((await discovered()).resources.every((r) => !('fields' in r)));
+});
+
+test('REFUSED: a resource the api serves none of, and a field a resource has not, are 404', async () => {
+  for (const resource of ['widgets', 'runs/hold', 'skilluses.spec.nothing'])
+    assert.equal((await app.request(`/api?resource=${resource}`)).status, 404, resource);
 });
 
 test('every resource said to list answers a GET of its collection', async () => {

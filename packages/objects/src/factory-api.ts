@@ -30,7 +30,14 @@ import {
 } from './factory.ts';
 import { FactoryHome } from './factory-home.ts';
 import { FactoryPermissions } from './factory-permissions.ts';
-import { FactoryExport, FactoryImported, FactoryImportWrite, MOVE_CARDS } from './factory-move.ts';
+import {
+  FactoryExport,
+  FactoryExportLink,
+  FactoryExportLinkRequest,
+  FactoryImported,
+  FactoryImportWrite,
+  MOVE_CARDS,
+} from './factory-move.ts';
 import { Hire, HireList, HireWrite } from './hire.ts';
 import { LibraryAdd, LibraryAddList } from './library.ts';
 import { SkillUse, SkillUseList, SkillUseSpec } from './skill-use.ts';
@@ -48,7 +55,7 @@ import {
   libraryAddParams,
   skillUseParams,
 } from './api-params.ts';
-import { dryRunQuery, Forbidden, listQuery, objectErrors } from './api-errors.ts';
+import { dryRunQuery, Forbidden, InternalError, listQuery, objectErrors } from './api-errors.ts';
 import { UngrantedRow } from './ungranted.ts';
 import { ACCESS_MODES } from './words.ts';
 
@@ -198,12 +205,24 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
           description: "Whether the factory's cards follow it to another store (follow, the default) or stay on the source (stay).",
         }),
       ),
+      link: Schema.optionalKey(
+        Schema.String.annotate({ description: 'The secret of an export link, in its url already, which stands in for a token once.' }),
+      ),
     },
     success: FactoryExport,
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Reads a factory whole for another store to file, its cards following it unless ?cards=stay; nothing of the source is written. Answers FactoryExport.',
+    "Reads a factory whole for another store to file, its cards following it unless ?cards=stay; nothing of the source is written. Answers FactoryExport. Read at an export link's url it needs no token: a link the store does not keep is NotFound, one of another factory Forbidden, one used or lapsed Conflict, and whatever is answered for its own factory spends it.",
+  ),
+  HttpApiEndpoint.post('exportLink', '/api/factories/:name/export/link', {
+    params: factoryParams,
+    payload: FactoryExportLinkRequest,
+    success: FactoryExportLink,
+    error: [...objectErrors, Forbidden, InternalError],
+  }).annotate(
+    OpenApi.Description,
+    "Makes a link that reads this factory's export with no token, as whoever asks for it here: used once, within ten minutes. The export is made first, so a factory no move takes is refused here and no link is made. Answers FactoryExportLink, once: its url, when it lapses, the command line that saves the export as a file, and what stays on this store. To move the factory, save the export, send that file to the namespace default of the other store (upload_link there), then import it there by the File's id. Nothing of this store is changed: remove the factory here once it runs there, and delete the saved file, which holds its whole folder.",
   ),
   HttpApiEndpoint.get('home', '/api/factories/:name/home', {
     params: factoryParams,
@@ -228,7 +247,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Files a factory exported from another store under the name in the path, its repositories and volumes given as this machine's folders or git URLs. Answers FactoryImported, with the places a harness does not trust yet.",
+    "Files a factory exported from another store under the name in the path, from the export sent to the namespace default first as a File, its repositories and volumes given as this machine's folders or git URLs. All of it is checked before anything is written; where it is refused or fails, no factory, folder or card is left here, the other store is as it was, and the File can be named again. A repository already cloned stays, and the next call uses it. Answers FactoryImported, with the places a harness does not trust yet.",
   ),
   HttpApiEndpoint.post('adopt', '/api/factories/:factory/adopt', {
     params: factoryOwnParams,

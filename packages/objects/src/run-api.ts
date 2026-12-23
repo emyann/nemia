@@ -7,6 +7,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Forbidden, Invalid, listQuery, NotFound, Unjudged, WriteFailed } from './api-errors.ts';
+import { PartialAnswer } from './partial.ts';
 import { Table } from './table.ts';
 import { RunRecordRead } from './run-reads.ts';
 import { LabelEdit, Labelled } from './labels.ts';
@@ -69,6 +70,19 @@ const namespaceParams = {
   namespace: Schema.String.annotate({ description: "The namespace, a run's factory (default for one that names none)." }),
 };
 
+/** The query of a read of one run: `keys`, the keys of the run to answer alone (`keysPicked`), as a `PartialAnswer`. */
+const runKeysQuery = {
+  keys: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The keys of the run to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check. Each step answers its name beside them. The whole run where not given.',
+    }),
+  ),
+};
+
+/** What a read of one run answers: the part asked by its keys, or the run whole. */
+const runRead = [PartialAnswer, Run] as const;
+
 /** What a run's reads refuse with: none by that name, a query the package refuses, a run not judged. */
 const runReadErrors = [NotFound, Invalid, Unjudged];
 
@@ -106,7 +120,9 @@ const runStepParams = { ...runParams, step: Schema.String.annotate({ description
 /** A condition of a step, by its name. */
 const runConditionParams = {
   ...runStepParams,
-  condition: Schema.String.annotate({ description: "The condition's name, one a check of the step waits on in its condition:." }),
+  condition: Schema.String.annotate({
+    description: "The condition's name, one a check of the step waits on in its condition:, or the name of a thing to do the step asks.",
+  }),
 };
 
 /** An action's answer, taken and not yet done: a 202. */
@@ -135,9 +151,14 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     OpenApi.Description,
     'Lists the runs of one namespace (a factory, default for runs that name none), a page at a time, each judged into its run object; ?labelSelector= and ?fieldSelector= keep those that match. Answers a RunList, or the same page as a Table where the request asks for one.',
   ),
-  HttpApiEndpoint.get('get', '/api/namespaces/:namespace/runs/:name', { params: runParams, success: Run, error: runReadErrors }).annotate(
+  HttpApiEndpoint.get('get', '/api/namespaces/:namespace/runs/:name', {
+    params: runParams,
+    query: runKeysQuery,
+    success: runRead,
+    error: runReadErrors,
+  }).annotate(
     OpenApi.Description,
-    'Reads one run by its name in its namespace, judged into the run object, with its wall time and where it went as the runs list serves them. Answers the Run; a run in another namespace is NotFound, and one whose tasks do not all read is Unjudged.',
+    'Reads one run by its name in its namespace, judged into the run object, with its wall time and where it went as the runs list serves them. Answers the Run, or the keys of it ?keys= names alone as a PartialAnswer; a run in another namespace is NotFound, and one whose tasks do not all read is Unjudged.',
   ),
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/runs', {
     params: namespaceParams,
@@ -278,7 +299,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.",
+    "Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Named as a thing to do the step asks around its gate, True says it is done and any other status that it is not, and only a person writes it. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.",
   ),
   HttpApiEndpoint.post('say', '/api/namespaces/:namespace/runs/:name/steps/:step/say', {
     params: runStepParams,
@@ -289,9 +310,14 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     OpenApi.Description,
     "Says words to the step's session, from the caller and who the body says they are from; words for a step not filed yet are kept for it. Answers RunSaid with a 202: when they were taken, by which attempt, and what follows them.",
   ),
-  HttpApiEndpoint.get('show', '/api/runs/:name', { params: nameParams, success: Run, error: runReadErrors }).annotate(
+  HttpApiEndpoint.get('show', '/api/runs/:name', {
+    params: nameParams,
+    query: runKeysQuery,
+    success: runRead,
+    error: runReadErrors,
+  }).annotate(
     OpenApi.Description,
-    'Reads one run by its name in any namespace, judged into the run object, with its wall time and where it went as the runs list serves them. Answers the Run; one whose tasks do not all read is Unjudged.',
+    'Reads one run by its name in any namespace, judged into the run object, with its wall time and where it went as the runs list serves them. Answers the Run, or the keys of it ?keys= names alone as a PartialAnswer; one whose tasks do not all read is Unjudged.',
   ),
   HttpApiEndpoint.get('record', '/api/runs/:name/record', {
     params: nameParams,

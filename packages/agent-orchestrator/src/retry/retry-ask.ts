@@ -4,7 +4,7 @@
  * of them. Pure; what reads a step's standing to judge a try — `retryable` and `retriesDue` — is `retry.ts`'s, and `retryRefusal`
  * `retry-refusal.ts`'s.
  */
-import { lackedOf, tryOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
+import { lackedOf, refusedAsksOf, tryOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { Actor, RetryMode, TryCause } from 'objects';
 import { isObjectOrArray } from 'effect/Predicate';
@@ -243,7 +243,7 @@ export const signoffsSpent = (record: StepRecord | undefined) => {
  * @param refused Whether the closeout's envelope was refused, false where absent.
  */
 export const signoffDue = (record: StepRecord, asked: CloseoutAsked, refused = false) =>
-  (asked === 'unsigned' || lackedOf(record).length > 0 || refused) && signoffsSpent(record) < 1;
+  (asked === 'unsigned' || lackedOf(record).length > 0 || refusedAsksOf(record).length > 0 || refused) && signoffsSpent(record) < 1;
 
 /**
  * How a try was asked for, as a person types it: `--continue`, `--fresh`, `--model <m>`,
@@ -277,7 +277,7 @@ const askedWord = (r: Retry) =>
  * @param taskId The new task's id; absent for a recheck, which keeps the same task.
  */
 export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
-  const { check, tries = [], handedOff: _, filesRead, ...rest } = record;
+  const { check, tries = [], handedOff: _, filesRead, asksRead, ...rest } = record;
   if (record.taskId === null && !record.check)
     throw new Error(`try ${retry.try} of ${retry.step} is filed over a record with no task: file a try of a step that has one`);
   const same = retry.mode === 'recheck';
@@ -293,7 +293,13 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
     ...(retry.model ? { model: retry.model } : {}),
     ...(retry.budget !== undefined ? { budget: retry.budget } : {}),
   };
-  return { ...rest, ...(same && filesRead ? { filesRead } : {}), taskId: next, tries: [...tries, over] } satisfies StepRecord as StepRecord;
+  return {
+    ...rest,
+    ...(same && filesRead ? { filesRead } : {}),
+    ...(same && asksRead ? { asksRead } : {}),
+    taskId: next,
+    tries: [...tries, over],
+  } satisfies StepRecord as StepRecord;
 }
 
 /**
@@ -330,6 +336,19 @@ export const turnsOf = (record: StepRecord | undefined) =>
 export const spentAsks = (run: Run, asks: readonly RetryAsk[]) => asks.filter((a) => a.try <= tryOf(run, a.step));
 
 /**
+ * Why the run continues a step to sign off, in words: a file its closeout named that the run does not have, a wait it asks that is refused,
+ * or `ended`, its session over without its closeout.
+ * @param record The step's record.
+ * @param ended What is said where the closeout was not given.
+ */
+export const signoffWhy = (record: StepRecord | undefined, ended: string) =>
+  lackedOf(record).length
+    ? 'its closeout named a file the run does not have'
+    : refusedAsksOf(record).length
+      ? 'its closeout asks a wait the run refuses'
+      : ended;
+
+/**
  * A try due now, as `nemia get runs` and `nemia decide` say it — and, for a step whose session the tick stops first, that it does:
  * `its blocked session` while its harness says so, and `its session` once it works again (`runsOn`).
  * @param step The step's spec.
@@ -339,7 +358,7 @@ export const spentAsks = (run: Run, asks: readonly RetryAsk[]) => asks.filter((a
 export const dueNote = (step: StepSpec, run: Run, r: Retry) => {
   if (r.by === 'ask') return askedNote(r);
   if (r.by === 'signoff')
-    return `try ${r.try} due — an ask to sign off, once a round: ${lackedOf(run.steps[step.name]).length ? 'its closeout named a file the run does not have' : 'its session ended without its closeout'}`;
+    return `try ${r.try} due — an ask to sign off, once a round: ${signoffWhy(run.steps[step.name], 'its session ended without its closeout')}`;
   if (r.by === 'pause') return pausedNote(r);
   if (r.mode === 'recheck')
     return `try ${r.try} due — retries: ${step.retries ?? 0}, ${retriesSpent(run.steps[step.name])} spent: the machine ran out of memory and killed a process of its check, and the next tick runs it again`;

@@ -1220,7 +1220,8 @@ reaches the runs started after it. At each gate that sets budgets, the most the 
 step at the larger of its cap and its cost — is read against the line (`pastTheLine`); past it, the gate says so beside the caps, in
 one sentence the board and `nemia decide` show as it is (`GateBudgets.line`), and no rule of auto approves that gate unasked
 (`withinBudget`). The line cuts nothing: a step's cap still ends its session, and a rule's `under` keeps its own amount of what the run
-has spent.
+has spent. While a gate's proposed budgets wait, the Run also says beside each cap the median and p90 of what recent finished runs of
+the workflow cost that step (`GateBudget.measured`, `costsRead`): null where none measured it, in a list, and once the gate is approved.
 
 **A resumed session is charged its own spend.** A try, a round or a gate's answer that continues a session is a new task filed with
 `resumeFrom` — a resumed job on the Agent SDK — and handed what is left of the cap. A resume's cap bounds its own spend, not its
@@ -1374,6 +1375,24 @@ output, frozen with the step as `output.view`, and served with its `source`: `au
 field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
 whoever draws the node reads (`partPropsOf`, objects).
 
+#### What its gate shows: `gateView:`
+
+`gateView: <file>.json`, beside `view:` (on a step as `<step>.gate-view.json`, on its agent as `<agent>.gate-view.json`; in a template
+`agents/<name>/gate-view.json`), names a second view of the same format: what "It hands on" shows a person at the step's gate, in place of the
+closeout's lead and counts. It is read, merged, carried, checked and frozen (`output.gateView`) as `view:` is, and each merges on its own, so a
+step may replace its agent's gate view and keep its closeout view. It is served as the closeout's `gateView`, absent where the step wrote none.
+Three things differ:
+
+- A gate view is short. A field it leaves out is no error and is not added (`gateViewOf`, objects); a node whose every field is empty is not
+  drawn, nor a group left with nothing, and where nothing is left none is served and the plain form shows.
+- It may not read a field the gate has a section for: questions (`Decide`), changes and asks (`For you to do`), budgets (`Budgets`). A field of
+  parts, a link or a commit has none, so it may.
+- A closeout's view must show each field whole, so it may not draw `field:<name>` by `Count` or `First`, which show some of it. It may use them
+  under a key of their own, and the field is then added whole. A gate view may use them anywhere.
+
+`Count` and `First` read a list: bound to a field whose schema says it is something else, they are refused. A gate view on a step with no gate is
+accepted, and drawn once a start gates it.
+
 ### What a run takes and hands back: `takes:`, `handsBack:` and a workflow node's `consumes:`
 
 A workflow's page, `WORKFLOW.md`, says what a run of it takes and what it hands back, in its frontmatter:
@@ -1503,7 +1522,7 @@ The rule is git's, and `assess` decides it as a pure function:
 | one of several siblings that can run beside it | **fork** — its own worktree, branched from where it starts |
 | waiting on several steps | **merge** — its own worktree with all of their branches merged in |
 
-Followers that a condition routes apart are not siblings: when two steps wait on one condition and are started by routes of it with none in common, a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`).
+Followers that a condition routes apart are not siblings: when two steps wait on one condition and are started by routes of it with none in common, a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`). A card, workflow or wait node has no workspace, so it is no sibling either: a step beside one inherits as if it were alone, whether the node is on a route or on none. A command node has one, and a step beside it forks.
 
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
 the thing the author asked for is the thing they get.
@@ -2075,8 +2094,8 @@ its own, and everything below reads the words back off the engine's view of the 
   who said each is read back off the journalled words (`saidBy`): the step's detail carries `from` and the words without
   the frame (`words`) where an agent spoke, and the board draws them under `<name> · agent`, apart from the person's.
 - **Refused**, exit code 2 and nothing said, in the package's words first: a step the run does not have, a cancelled run,
-  a step not filed yet, and one whose task has settled — words for it go into its next try's brief, with
-  `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, an attempt not started, a harness with no
+  a step whose session has not begun or is between tries, and one whose task has settled — words for it go into its next try's brief, with
+  `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, a harness with no
   way in (`codex`), a task in `bypassPermissions`, a session its harness does not list running. Words
   its harness did not take reject with no exit code: nothing was journalled, so say them again.
 - **`wf get runs`** notes a step whose current try was told something, after the try it is on: `said to 2×`.
@@ -2375,6 +2394,23 @@ node's `sent` is `{ cards: [{ card, act }], at }`, written once every card is do
 refuses (a label value its factory does not take) writes `refused` and is tried again on each pass. A delete does not compare the revision at the
 door, so a write landing between the read and the removal within one pass is lost.
 
+**A step says what it asks around its gate** as a field declared `"x-shape": "asks"` (`ASKS_SCHEMA`, `src/step-asks/step-asks.ts`), a list of
+`{ kind: "wait", name, on: { kind: "Run" | "Card", name }, why }`, met when the run, or the card's work, succeeds or is released, and
+`{ kind: "do", name, what, why }`, a thing only a person can do outside Nemia. Sign-off refuses a list that cannot hold, back in the step's own
+session: a name or an awaited thing given twice, a name a check of the step waits on, a run or a card that is not there, the run itself or its
+own card, a cancelled run, and one that already waits on this run (`contracts/step-asks.contract.ts`). An ask never blocks the approval.
+Approving puts the run's one hold on every open wait, in the transaction that writes the approval, so no pass falls between the two; the hold
+names its gate and its cards, and while it stands the card nodes behind that gate still carry out the changes the approval accepted, and
+nothing else is filed. It is lifted as any hold is: by the pass once every wait is met, by `nemia release` of an awaited run, by
+`nemia hold --off`, and by taking the approval back. A wait that can never be met keeps the hold and waits on a person. A person says that a
+thing to do is done with `nemia condition <run> <step> <ask> --status True` (`Unknown` opens it again), at the gate or after, for that try;
+the board ticks it at the gate and on the step's page. Nemia never says it, and an agent is refused. Each ask is served on its step
+(`stepAsks`) and by `nemia decide`, with its state and the command that meets it, the steps an approval holds for a wait first (`before`: the
+first work behind the gate, leaving out a way the closeout already routes past; `heldFirst`), and whether a wait's work can never succeed
+without a person (`on.never`). The run serves the counts of the open ones (`asking`), which the runs list, the feed and the board say on the
+gate's line (`askingWords`, in `objects`). A step with no gate may declare asks: they are served, and
+hold nothing.
+
 **A gate lists the changes behind it.** The gate of a step whose list is signed off lists the items of every card node behind it
 (`gateChanges`, `src/gate-changes/gate-changes.ts`, found as the budgets are, by what is downstream of the gate), each starting as a yes. The person's
 choices travel in the approval, beside its budgets: `declined: [{ node, name }]` (`nemia approve --decline <node>/<name>`, the board's unchecked
@@ -2495,8 +2531,8 @@ spec:
     build/review: { consumes: [risks], instructions: { path: review.md } }
 ```
 
-- **`insert`** puts the step `steps/<node>.md`, with its `steps/<node>.schema.json` and `steps/<node>.view.json` where its file names them as `output:` and `view:`, into each
-  workflow named. `after: <step>` takes over that step's followers; `before: <step>` goes in front of that step alone, and waits on what it
+- **`insert`** puts the step `steps/<node>.md`, with its `steps/<node>.schema.json` and `steps/<node>.view.json` and
+  `steps/<node>.gate-view.json` where its file names them as `output:`, `view:` and `gateView:`, into each workflow named. `after: <step>` takes over that step's followers; `before: <step>` goes in front of that step alone, and waits on what it
   waited on. The step's own file says no `after:`. Two add-ons at one place run in the order the factory lists them.
 - **`extend`** adds to a step of the template: closeout fields (`output: { path }`), a section at the end of its instructions, named checks,
   skills, things it consumes and denied tools (`deny`). It changes and removes nothing, and a name the step has already is refused.
@@ -2559,7 +2595,8 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   instruction it read from a file of its repository is copied there, and no longer follows that file. Refused, nothing written: an
   add-on that inserts into or extends a template this factory is not made from, and a workflow under a name the factory has attached.
   Taking the last add-on off leaves the factory on `blank`.
-- `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them there.
+- `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them there. So does the MCP port's
+  `factory_export`, before it makes a link.
 
 Nemia's own add-ons are served read only as the kind `AddOn`, cluster-scoped as a `Template` is (`GET /api/addons`, `GET
 /api/addons/<name>`, `nemia get addons`; `src/template/object/add-on.verb.ts`): its manifest's spec, each key kept where it reads, and the
@@ -3483,7 +3520,7 @@ stateDiagram-v2
 ```
 <!-- diagram:run-marks:end -->
 
-A pairing a new client asked for, and a board's first-visit link, are tickets. A ticket's state is read afresh from its files
+A pairing a new client asked for, a board's first-visit link, a file's upload link and a factory's export link are tickets. A ticket's state is read afresh from its files
 (`ticketState`), and `pairing.store.ts`, which alone writes them, asks `ticketMove` (`src/pairing/ticket.ts`, proved by
 `contracts/ticket-machine.contract.ts`) before each write:
 
@@ -3492,6 +3529,8 @@ A pairing a new client asked for, and a board's first-visit link, are tickets. A
 stateDiagram-v2
   [*] --> waiting: a pairing asked
   [*] --> claimable: a first-visit link minted
+  [*] --> claimable: an upload link asked
+  [*] --> claimable: an export link asked
   waiting --> claimable: approved by its code
   waiting --> expired: its time passed unclaimed
   claimable --> claimed: claimed with its secret
@@ -3637,7 +3676,8 @@ run 'wf tick' (or 'wf up') to start it
   is uploaded first to the card's namespace (`POST /api/namespaces/<namespace>/files`) and named to the card by its id:
   `nemia inbox add "<idea>" --file <path>`, every file beside an idea file that its text names as a markdown image or link outside
   code (a link quoted in a code span or a fenced block is an example, carried by none, and named by none in `namedInText`), and
-  `nemia inbox attach <name> <path>...`; `nemia inbox add` says each file the card carries. A card is filed in its factory's
+  `nemia inbox attach <name> <path>...`; `nemia inbox add` says each file the card carries. Through the MCP port, a file past what a
+  call carries is sent to the one-use link `upload_link` answers (`src/pairing/upload-link.ts`), then named by its id. A card is filed in its factory's
   namespace, where its files were uploaded: `nemia inbox add` and the board file an idea whose own `factory:` line names a factory
   in that one, and the filing refuses an idea whose `factory:` is not the namespace it is sent to, nothing filed (the `INBOX_ADD`
   handler, `ideaFactory`). A file attached under the name of one the card holds whose File is gone replaces it

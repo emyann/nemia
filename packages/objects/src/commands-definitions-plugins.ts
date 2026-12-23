@@ -3,8 +3,11 @@
  * (`nemia plugins add`), and an installed plugin updated on the person's word (`nemia plugins update`). The id is Claude Code's,
  * `<plugin>@<catalog>`. Listed by `commands-definitions.ts`. Pure.
  */
-import { CLI, type Args, type CommandWords } from './command.ts';
+import { CLI, type Args, type CommandWords, type WordPort } from './command.ts';
 import { writerSpec } from './commands-writers.ts';
+
+/** `<plugin>@<catalog>` on the port: the catalog by its `name`, and the `plugin` of it. */
+const ID_PORT = { keys: ['name', 'plugin'] } as const satisfies WordPort;
 
 /** The refusal of an id that is not `<plugin>@<catalog>`, or null where it is one or none was given. */
 const idWrong = (args: Args, command: string) => {
@@ -19,7 +22,7 @@ const idWrong = (args: Args, command: string) => {
 /** `nemia plugins add <plugin>@<catalog>`: a plugin's skills and servers installed into your library, pinned. */
 export const PLUGINS_ADD_WORDS = {
   name: 'plugins add',
-  served: [{ endpoint: 'catalogs.install', tool: false }],
+  served: [{ endpoint: 'catalogs.install' }],
   usage: '<plugin>@<catalog>',
   help: [
     'a plugin of a marketplace catalog installed into your library: its skills and',
@@ -28,7 +31,7 @@ export const PLUGINS_ADD_WORDS = {
     'installed, and each is named with its reason. Add the catalog first with',
     'nemia catalogs add <source>',
   ],
-  spec: writerSpec('plugins add', '<plugin>@<catalog>', [{ key: 'plugin', takes: 'required', kind: 'text' }], []),
+  spec: writerSpec('plugins add', '<plugin>@<catalog>', [{ key: 'plugin', takes: 'required', kind: 'text', port: ID_PORT }], []),
   check: (args) => idWrong(args, 'plugins add'),
   writes: true,
   class: 'act',
@@ -41,7 +44,7 @@ export const PLUGINS_ADD_WORDS = {
 /** `nemia plugins update [<plugin>@<catalog>]`: an installed plugin updated part by part; with no id, what each would change. */
 export const PLUGINS_UPDATE_WORDS = {
   name: 'plugins update',
-  served: [{ endpoint: 'catalogs.updatePlugin', tool: false }],
+  served: [{ endpoint: 'catalogs.updatePlugin' }],
   usage: '[<plugin>@<catalog>] [--dry-run] [--discard-edits]',
   help: [
     'an installed plugin updated to what its catalog holds now (move the catalog',
@@ -52,7 +55,7 @@ export const PLUGINS_UPDATE_WORDS = {
   spec: writerSpec(
     'plugins update',
     '[<plugin>@<catalog>] [--dry-run] [--discard-edits]',
-    [{ key: 'plugin', takes: 'optional', kind: 'text' }],
+    [{ key: 'plugin', takes: 'optional', kind: 'text', port: ID_PORT }],
     [
       { flag: '--dry-run', kind: 'switch', key: 'dryRun' },
       { flag: '--discard-edits', kind: 'switch', key: 'discardEdits' },

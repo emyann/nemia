@@ -62,7 +62,7 @@ inbox, factories, stats, agent definitions.
 holds a run is a meaning, decided in `assess` beside a person's hold (`needsHolding`), its checks run by a sweep beside the passes
 (`src/needs/needs.verb.ts`, `src/needs/sweep.verb.ts`) and handed to the pass level-triggered; a fix is filed on the runtime as a
 `machine` task, whose output is the runtime's; a pairing or a first-visit link mints a person token at its claim through the token
-store. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
+store; a file's upload link and a factory's export link, tickets too, mint none, and their claim answers who asked for them. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
 door) and read above it only through `HARNESS_DECLARATIONS` (`harnessNeedsOf`, `src/needs/harness.ts`): the orchestrator, the api, the
 client and the board name no harness. Where a harness's program is run from is the runtime's, by the Kubernetes test (a container's
 command): `EngineOptions.harnessBin`, the tools folder's `bin`, looked in first at every spawn. The runtime adds one read, Codex's
@@ -446,9 +446,11 @@ newest first by their own `continue` token. **Known limit:** a finished run's st
 that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
 sees because of it: a finished run shows its old `to decide` in a list until something names it, for example after its branch is merged
 by hand or deleted outside Nemia, and a run's own page, which is judged when read, may say otherwise for that time. The board
-reads the object, each step's tries and told at `…/steps/:step?include=tries` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
+reads the object, each step's tries, their files with them, and told at `…/steps/:step?include=tries,artifacts` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
 reads again only when it moved, and the lines once at `GET /api/runs/:runId/record?include=lines`; the api's tests
-read the same. The run's named actions — its start (`POST /api/namespaces/<factory>/runs`), removal, refresh, prune, labels, hold and
+read the same. A run's and a step's read narrow by `?keys=`, dotted keys of the answer (`tries.checks`), answered as a
+`PartialAnswer` with those alone; a step's read counts the files its closeouts handed on (`artifactsLeftOut`) and lists them only where
+they are asked. The run's named actions — its start (`POST /api/namespaces/<factory>/runs`), removal, refresh, prune, labels, hold and
 cancel, and a step's retry, approval and words — are endpoints of the same `Api` on the namespaced path alone, each handler calling the
 orchestrator's entry by its exported name with its typed `input` (`apps/api/src/objects/runs.ts`). The api serves the object, its list, its
 sub-resources and its actions through the `Api` of `objects` (`apps/api/src/objects/`, off the command table's entries and the app's one
@@ -462,11 +464,14 @@ entry of the command table names the endpoints that serve it (`served`, an `Endp
 `commandBreaks`), and each link is a tool, its input the
 endpoint's Schema and its call that endpoint, made in-process with the caller's own `Authorization`. The table says what each seat has of
 the other: a verb with no tool says why (`port.off`), each flag and positional is the tool's key of its own name, the key its `port` names,
-or none for a reason, and a tool or key no word gives has its reason in the verb's `port.own`. `objects`' `portBreaks` refuses a gap either
-way, on the whole table (`packages/agent-orchestrator/test/port-words.test.ts`), but for the debt its baseline names, which only shrinks. The general tools (`get`, `apply`,
+or none for a reason, and a tool or key no word gives has its reason in the verb's `port.own`. A verb a general tool already serves has no
+tool of its own and names that one (`port.through`), which holds only while that tool reaches the verb's endpoint. `objects`' `portBreaks` refuses a gap either
+way, on the whole table (`packages/agent-orchestrator/test/port-words.test.ts`), with no exception. The general tools (`get`, `apply`,
 `delete`, `label`, `copy`, `propose`) link none: each finds, at the call, the endpoint of the kind it is given among the routes discovery
 reads off the `Api` (`objects`' `kindRouteOf`, proved by its contract), and calls it as that endpoint's own tool, so the floor and every
-bound judge it as they do the endpoint's. What it answers fits what a host
+bound judge it as they do the endpoint's. `apply` takes an object whole, as `get` answers it: it reads the one served first, then follows the
+one rule of each kind that `nemia apply` follows too (`objects`' `applyPlanOf`, `packages/objects/src/apply.ts`), so both seats make, write or
+leave alone the same objects, each sending the write its own way. What it answers fits what a host
 reads: a list that prints a `Table` is answered as its lines (`objects`' `tableLines`, the client's printer), every list pages (a link's
 `query` gives a key's default, `limit` the port's page), and no answer passes the port's bound (`answerFit`): a longer one is sent in parts (`answerPartOf`). It serves Nemia's skills
 too, by MCP's Skills extension through the SDK's own catalog: her skills folder (`NEMIA_SKILLS`, read once by the entry, `app.ts`),
@@ -479,7 +484,13 @@ which need no token: the board's page asks for one where a read is refused for i
 HttpOnly cookie (`POST /api/session`, `TOKEN_COOKIE`), read after a bearer and let past the write guard's host but not its site. A
 form of files by that cookie (a file the board uploads for a start) passes the guard only with the header a script sets
 (`SCRIPTED_HEADER`, `X-Requested-With`), which no form sends and a page of another origin cannot set without a CORS preflight: the api
-answers none, and `apps/api/test/no-cors.test.ts` holds that it never does, since the rule rests on it.
+answers none, and `apps/api/test/no-cors.test.ts` holds that it never does, since the rule rests on it. Two routes take a credential
+that is no token, a one-use link's secret (`?link=`) sent with no bearer: a file's upload (`POST /api/namespaces/<namespace>/files`) and
+a factory's export (`GET /api/factories/<name>/export`), each by a link of its own kind. The
+gate claims the link before anything else of the request is read, and the request is then whoever asked for the link, so the roles, the
+limit and the record apply as to any such request; the guard lets an upload's form pass from any host and site, since no page of another site knows the
+secret. A client asks for one by the MCP port's `upload_link`, for a file no call can carry, and by `factory_export`, for an export no
+answer can. A factory moves between two ports so: neither store is asked to reach the other, and neither is given a credential of it.
 
 **What a harness can do is the runtime's**: each harness declares it once (`HarnessDeclaration`, agent-runtime's
 `src/harness/declaration.ts`), and every check above that used to name a harness reads the declaration — the orchestrator through
@@ -595,10 +606,11 @@ of one run (`WaitToken`), and a result that code outside the run completes. Its 
 `contracts/wait-point.contract.ts`) with the readers built on it (`approvalOf`, `holdOf`, `releasedOf`), so the reconcile's judgement (`assess`,
 `stepStatus`) stays pure and the board's reads and `nemia decide` share it. Its completions are an Effect service, `WaitPoint`, whose default
 reads `RunDoor` as the Run door does: `nemia approve`, its take-back, `nemia hold --off`, the pass lifting a hold and `nemia release` each
-write the record they wrote before, under the same key. It departs from `DurableDeferred` in two places: a token is a typed object, not a
+write the record they wrote before, under the same key. An approval and the hold it puts on its step's open waits are one write, in one
+transaction, and so are its take-back and that hold's lift. It departs from `DurableDeferred` in two places: a token is a typed object, not a
 string, since no client outside the process holds one; and a gate can be taken back and a hold put again, where a deferred is completed once.
 `test/wait-point.test.ts` refuses any other read of a run's `approvals`, `hold` or `released`, and any other call of the Run door's
-`holds.lift`, `holds.stands`, `released.put` or a gate's ask, outside the record and this folder. Putting a hold stays on the
+`holds.lift`, `holds.stands`, `released.put` or a gate's ask, outside the record and this folder. A hold a person puts stays on the
 Run door. Moving onto Effect's own `workflow` and `cluster`, tagged unstable in 4.1.5, is weighed again at the gate redesign.
 
 **The Factory door.** A factory — its file, and the rules and servers the store keeps beside it — is read and written through

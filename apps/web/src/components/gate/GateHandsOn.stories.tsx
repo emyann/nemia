@@ -1,0 +1,110 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { page } from 'vitest/browser';
+import { NAMED_VIEW, gateRun, viewedCloseout } from '../../../.storybook/fixtures/gate';
+import { NOW } from '../../../.storybook/fixtures/steps';
+import type { StepCloseout } from '@/lib/api/tries';
+import { stepPartOf } from '@/lib/stepPart';
+import { GateHandsOn } from './GateHandsOn';
+
+/** What the step hands on, at a width; `named`, the thing it makes has a name; `closeout`, what it signed off with. */
+const HandsOn = ({ named, width, closeout }: { named: boolean; width: number; closeout?: StepCloseout }) => {
+  const run = gateRun(closeout === undefined ? {} : { closeout });
+  const { gave } = stepPartOf(run, 'design', NOW, undefined, () => true);
+  if (gave === 'none') return null;
+  return (
+    <div style={{ width, maxWidth: '100%' }}>
+      <GateHandsOn step={run.steps[0]} gave={named ? gave : { ...gave, thing: null, consumers: [] }} next={['build', 'check']} />
+    </div>
+  );
+};
+
+/** What a gated step hands on: what its author wrote for the gate, or else the plain form, its first text and a count for each list. */
+const meta: Meta<typeof HandsOn> = { title: 'Run/GateHandsOn', component: HandsOn, args: { named: true, width: 360 } };
+export default meta;
+
+type Story = StoryObj<typeof HandsOn>;
+
+/** In a 360 px column, its text is cut at four lines. */
+export const Clamped: Story = {
+  play: async ({ canvasElement }) => {
+    const lead = canvasElement.querySelector('[data-gate-lead]')!;
+    await expect(lead.scrollHeight).toBeGreaterThan(lead.clientHeight);
+  },
+};
+
+/** A step that names nothing it makes: the steps that wait on it are said alone. */
+export const NothingNamed: Story = {
+  args: { named: false, width: 640 },
+  play: async ({ canvasElement, canvas }) => {
+    await expect(canvasElement.querySelector('[data-gate-next]')).toHaveTextContent('build · check');
+    await expect(canvas.getByRole('button', { name: 'Read it all' })).toBeEnabled();
+  },
+};
+
+/** A phone's window for the story, put back after it. */
+const narrow = async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(360, 800);
+  return async () => {
+    await page.viewport(innerWidth, innerHeight);
+  };
+};
+
+/** The gate view as drawn: its nodes by what they show, in place of the plain form, nothing wider than the column. */
+async function viewed(canvasElement: HTMLElement, counts: readonly string[]) {
+  const view = canvasElement.querySelector<HTMLElement>('[data-gate-view]')!;
+  await expect(canvasElement.querySelector('[data-gate-lead]'), 'not the plain form').toBeNull();
+  await expect([...view.querySelectorAll('[data-count]')].map((one) => one.textContent)).toEqual(counts);
+  await expect(view.scrollWidth, 'nothing scrolls sideways').toBeLessThanOrEqual(view.clientWidth);
+  const text = view.querySelector('[data-gate-text]')!;
+  await expect(text.scrollHeight, 'its text is cut').toBeGreaterThan(text.clientHeight);
+  return view;
+}
+
+/** Presses the button `name`, reads the part the sheet opens at, and closes the sheet. */
+async function opensAt(name: string, part: string) {
+  await userEvent.click(screen.getByRole('button', { name }));
+  const sheet = await screen.findByRole('dialog');
+  await expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', part);
+  await userEvent.click(within(sheet).getByRole('button', { name: /close/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+/**
+ * What the step's author wrote for its gate: the approach cut at four lines, two counts, the first three of nine risks, each cut at three
+ * lines, and the way to all nine under them. That press opens the closeout at the risks, though their title is bound to another field
+ * before the list is, and the section's own at its start.
+ */
+export const GateView: Story = {
+  args: { width: 640, closeout: viewedCloseout() },
+  play: async ({ canvasElement }) => {
+    const view = await viewed(canvasElement, ['25 files', '7 checks']);
+    await expect(view.querySelectorAll('[data-first] li').length).toBe(3);
+    await opensAt('All 9, Risks', 'risks');
+    await opensAt('Read the spec', 'approach');
+  },
+};
+
+/** The same in a phone's window. */
+export const GateViewNarrow: Story = {
+  args: { width: 360, closeout: viewedCloseout() },
+  beforeEach: narrow,
+  play: async ({ canvasElement }) => {
+    const view = await viewed(canvasElement, ['25 files', '7 checks']);
+    await expect(view.querySelectorAll('[data-first] li').length).toBe(3);
+  },
+};
+
+/** The step gave no checks and no risks: neither the count nor the group is said, and the rest is, its text headed by its field's name. */
+export const EmptyField: Story = {
+  args: { width: 640, closeout: viewedCloseout(['checks', 'risks'], NAMED_VIEW) },
+  play: async ({ canvasElement }) => {
+    const view = await viewed(canvasElement, ['25 files']);
+    await expect(view.querySelector('[data-first], [data-view-group]')).toBeNull();
+    await expect(view.querySelector('h4')).toHaveTextContent(/approach/i);
+  },
+};
+
+/** The same in a phone's window. */
+export const EmptyFieldNarrow: Story = { ...EmptyField, args: { ...EmptyField.args, width: 360 }, beforeEach: narrow };

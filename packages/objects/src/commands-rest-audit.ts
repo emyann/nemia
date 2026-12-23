@@ -37,7 +37,13 @@ export const AUDIT_WORDS = {
     flags: [
       { flag: '--user', kind: 'name', key: 'user', takes: `--user takes the username whose writes to keep: ${SHAPE}.` },
       { flag: '--since', kind: 'name', key: 'since', takes: `--since takes how far back to look, as 30m, 12h or 2d: ${SHAPE}.` },
-      { flag: '--since-time', kind: 'name', key: 'sinceTime', takes: `--since-time takes an ISO 8601 time: ${SHAPE}.` },
+      {
+        flag: '--since-time',
+        kind: 'name',
+        key: 'sinceTime',
+        port: { keys: ['since'] },
+        takes: `--since-time takes an ISO 8601 time: ${SHAPE}.`,
+      },
       { flag: '--limit', kind: 'name', key: 'limit', takes: `--limit takes the most entries to print, a whole number from 1: ${SHAPE}.` },
     ],
     unknown: (arg) => `nemia audit takes no ${arg}: ${SHAPE}.`,
@@ -56,9 +62,10 @@ export const AUDIT_WORDS = {
   class: 'read',
   only: {
     side: 'cli',
-    why: "the api serves its endpoint with a handler of its own, which the roles take from the owner's token alone; no session has use for the record of every caller's writes",
+    why: 'the api serves its endpoint with a handler of its own, which the roles answer to a caller they grant the record, the owner by default',
   },
-  served: [{ endpoint: 'audit.list', tool: false }],
+  served: [{ endpoint: 'audit.list' }],
+  port: { own: { continue: 'the shell reads as many pages as --limit asks' } },
 } as const satisfies CommandWords;
 
 /** The audit words, in the order the help lists them. */

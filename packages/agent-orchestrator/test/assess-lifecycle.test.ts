@@ -657,6 +657,17 @@ describe('composeBrief: what a step is told of the request, the work before it a
     );
     assert.doesNotMatch(side, /already been worked in/, 'here is its own folder, and the rest are not');
 
+    const cards = { ...step('cards', ['write']), kind: 'card' as const, forEach: 'write.cards' };
+    const beside = composeBrief(
+      review,
+      folder({ write: 't1', review: null, cards: null }),
+      [write, review, cards],
+      undefined,
+      '/store/runs/n-1/artifacts/review',
+    );
+    assert.match(beside, /This folder has already been worked in by: write\./, 'beside a card node, a step continues the folder before it');
+    assert.doesNotMatch(beside, /given\/from/, 'and is told of no copy, since none was made');
+
     const solo = f('solo');
     const alone = composeBrief(solo, folder({ write: 't1', solo: null }), [write, solo], undefined, '/store/runs/n-1/artifacts/solo');
     assert.doesNotMatch(

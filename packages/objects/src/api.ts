@@ -18,6 +18,7 @@
  * The runs, the cards, the factories, a factory's MCP servers, the agents and the skills are each listed as their `<Kind>List`, or as
  * the same page's `Table` where the request asks for one (`TABLE_ACCEPT`): two successes of one status. A watch answers no Table.
  */
+import { Schema } from 'effect';
 import { Table } from './table.ts';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { TemplateList } from './template.ts';
@@ -247,9 +248,20 @@ class EventsGroup extends HttpApiGroup.make('events').add(
 
 /** The api's discovery: every resource it serves, read off this definition (Kubernetes' `/api`, for Nemia's one group version). */
 export class DiscoveryGroup extends HttpApiGroup.make('discovery').add(
-  HttpApiEndpoint.get('resources', '/api', { success: APIResourceList.annotate({ identifier: 'APIResourceList' }) }).annotate(
+  HttpApiEndpoint.get('resources', '/api', {
+    query: {
+      resource: Schema.optionalKey(
+        Schema.String.annotate({
+          description:
+            'One resource to answer alone with its fields, by its plural or singular, and a field of it to answer that field and those under it: skilluses, skilluses.spec. Left out, every resource is listed, without its fields.',
+        }),
+      ),
+    },
+    success: APIResourceList.annotate({ identifier: 'APIResourceList' }),
+    error: NotFound,
+  }).annotate(
     OpenApi.Description,
-    "Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them. Answers APIResourceList.",
+    "Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them; with ?resource=, that one alone and its fields, each with its type and what it means. Answers APIResourceList.",
   ),
 ) {}
 

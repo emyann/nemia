@@ -1234,8 +1234,9 @@ at work at once; with it, each pass ends by admitting the queued tasks its pools
 them (`toAdmit`, `src/core/admission.ts`, pure, called by the pass off the views it built from its one observation). A
 session holds a slot while it works, starts, or is admitted and not yet started; one blocked on a person, held for an
 answer or between attempts holds none. A free slot goes to the waiting task of the highest `priority` (a whole number in
-int32, 0 when not given, as a Pod's), then to the earliest filed, then to the lower id. Nothing running is stopped for a
-waiting task. A harness counts in a pool named as it is; one given as an object may name a `pool` (`Pooled`), so two
+int32, 0 when not given, as a Pod's), then to the earliest filed, then to the lower id. `raiseWaiting: { priority, afterMs }` raises a
+task of a lower priority to `priority` once it has waited `afterMs`, so higher ones that keep coming never hold it for good.
+Nothing running is stopped for a waiting task. A harness counts in a pool named as it is; one given as an object may name a `pool` (`Pooled`), so two
 harnesses under one rate limit share one ceiling. `poolCeilings: { <pool>: <n> | null }` gives a pool its own ceiling in place
 of `maxConcurrent`, or `null` for none: a pool with none never waits for a slot, and only the machine's memory and `unschedulable`
 hold its tasks back. With no `maxConcurrent` the pass admits nothing: a queued task waits for

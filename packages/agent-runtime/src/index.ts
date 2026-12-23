@@ -81,6 +81,7 @@ export type {
   EngineOptions,
   HarnessConfig,
   KeptRoomOption,
+  RaiseWaitingOption,
   Pooled,
   Resources,
   TaskSpec,

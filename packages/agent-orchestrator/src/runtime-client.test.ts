@@ -65,6 +65,8 @@ describe("`storeAdmission`: the floor the engine admits above is WF_MEMORY_RESER
     assert.deepEqual(storeAdmission(root, settingsOf({}), totalOf(16 * GI)).reserved, { memory: '2048Mi' }));
   test('unset on a small machine: 1 GiB at least', () =>
     assert.deepEqual(storeAdmission(root, settingsOf({}), totalOf(4 * GI)).reserved, { memory: '1024Mi' }));
+  test("a first step that has waited half an hour goes at a later step's priority", () =>
+    assert.deepEqual(storeAdmission(root, settingsOf({}), totalOf(4 * GI)).raiseWaiting, { priority: MOMENTUM, afterMs: 1_800_000 }));
   test('refused: no floor, and the ceiling and the pause kept', () => {
     const admission = storeAdmission(root, settingsOf({ WF_MEMORY_RESERVED: 'half', WF_MAX_CONCURRENT: '3' }), totalOf(16 * GI));
     assert.equal('reserved' in admission, false);

@@ -234,7 +234,7 @@ export type AdmissionView = {
     filedAt?: string;
     priority?: number;
     restartPolicy?: 'Always';
-    inputs?: readonly { priority?: number }[];
+    inputs?: readonly { at?: string; priority?: number }[];
     resources?: TaskResources;
     attempts?: readonly { ended: unknown; resources?: TaskResources }[];
   };
@@ -266,6 +266,11 @@ export type AdmissionRule = {
    * `undefined`, none is kept.
    */
   kept?: () => { readonly priority: number; readonly slots: number; readonly bytes: number } | undefined;
+  /**
+   * What a long wait raises a queued task to: one that has waited `afterMs` or more takes its turn at `priority`, where its own is lower,
+   * so a stream of higher ones never keeps it waiting for good. Absent: a task waits at its own priority however long.
+   */
+  raised?: { readonly priority: number; readonly afterMs: number };
 };
 
 /**
@@ -354,10 +359,26 @@ const filedMs = (view: AdmissionView) => {
  */
 const turnPriority = (view: Pick<AdmissionView, 'state'>) => view.state.inputs?.at(-1)?.priority ?? view.state.priority ?? 0;
 
-/** Two waiting tasks in the order a free slot goes to them: the higher turn's priority, then the earlier filing, then the lower id. */
-const byTurn = (a: AdmissionView, b: AdmissionView) => {
-  const pa = turnPriority(a);
-  const pb = turnPriority(b);
+/**
+ * The priority a queued task waits at now: its turn's (`turnPriority`), or `rule.raised`'s where that is higher and the turn has waited
+ * long enough, counted from its last answer, else from its filing. A time that does not parse raises nothing.
+ * @param view The queued task.
+ * @param rule What the engine admits under.
+ * @param nowMs The time of the pass, in milliseconds.
+ */
+const waitingPriority = (view: AdmissionView, rule: Pick<AdmissionRule, 'raised'>, nowMs: number) => {
+  const own = turnPriority(view);
+  const raised = rule.raised;
+  if (raised === undefined || own >= raised.priority) return own;
+  const since = Date.parse(view.state.inputs?.at(-1)?.at ?? view.state.filedAt ?? '');
+  return nowMs - since >= raised.afterMs ? raised.priority : own;
+};
+
+/** A queued task with the priority it waits at in this pass. */
+type Turn = { readonly view: AdmissionView; readonly priority: number };
+
+/** Two waiting tasks in the order a free slot goes to them: the higher priority, then the earlier filing, then the lower id. */
+const byTurn = ({ view: a, priority: pa }: Turn, { view: b, priority: pb }: Turn) => {
   if (pa !== pb) return pb - pa;
   const ta = filedMs(a);
   const tb = filedMs(b);
@@ -374,13 +395,16 @@ const NONE_KEPT = { priority: Infinity, slots: 0, bytes: 0 };
  * (`working`, `quiescent`, or `stopping`, whose stop starts no process, so its memory is already in what the kernel reports
  * available), whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), its turn's priority and whether it ends
  * (a long-lived task's does not), and the waiting tasks
- * in turn (`byTurn`), handed to `admitting` with the machine as `rule.machine` reads it once and the room `rule.kept` keeps. Nothing
+ * in turn (`byTurn`), each at the priority it waits at now (`waitingPriority`), handed to `admitting` with the machine as
+ * `rule.machine` reads it once and the room `rule.kept` keeps. Nothing
  * running is stopped for a waiting task. No ceiling admits nothing and says no wait. A queued task in a pool `rule.unschedulable` says
  * true of, asked once a pass of each, is not judged: it is said to wait for that (`unschedulable`), and holds no memory for its turn.
  * @param views Every task's view off the pass's one observation.
- * @param rule What the engine admits under: the ceiling, the pools, the machine's memory, the defaults and the room kept.
+ * @param rule What the engine admits under: the ceiling, the pools, the machine's memory, the defaults, the room kept and what a long
+ * wait raises a task to.
+ * @param nowMs The time of the pass, in milliseconds, which a wait is measured to.
  */
-export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
+export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule, nowMs: number) {
   const { ceiling, poolOf } = rule;
   if (ceiling === undefined) return { admit: [], waits: [] };
   const queued = views.filter((w) => w.admission === 'queued');
@@ -399,12 +423,13 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
     ends: v.state.restartPolicy !== 'Always',
   }));
   const open = queued.filter((v) => !isClosed(v));
-  const waiting = open.sort(byTurn).map((v) => ({
-    id: v.id,
-    pool: poolOf(v.state.harness),
-    needBytes: needOf(v, rule),
-    kept: turnPriority(v) >= kept.priority,
-    priority: turnPriority(v),
+  const turns = open.map((view) => ({ view, priority: waitingPriority(view, rule, nowMs) }));
+  const waiting = turns.sort(byTurn).map(({ view, priority }) => ({
+    id: view.id,
+    pool: poolOf(view.state.harness),
+    needBytes: needOf(view, rule),
+    kept: turnPriority(view) >= kept.priority,
+    priority,
   }));
   const judged = admitting({
     ceiling,

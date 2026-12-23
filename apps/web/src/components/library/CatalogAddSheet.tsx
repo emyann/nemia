@@ -5,7 +5,7 @@ import { Refusal } from '@/components/gate/Ask';
 import { CutSelect, CutTextField, Pending, PendingLine } from '@/components/look';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from '@/components/ui/ds';
 import { APPLY_EVERY_MS, factoriesQuery, factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
-import { CATALOGS_KEY } from '@/lib/api/catalogs';
+import { factoryIn, rereadCatalogs } from '@/lib/catalogsReread';
 import { cronWords } from '@/lib/triggers';
 import { catalogAddAsk } from '@/lib/catalogAdd';
 import { PlanOffer } from '../factory/template/UpgradePreview';
@@ -225,6 +225,7 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
     mutationFn: (plan: FactoryUpgradePlan) => fileUpgrade(factory, { ...ask, plan: plan.next.digest }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['factories'], refetchType: 'all' });
+      rereadCatalogs(queryClient, factory);
       onFiled(factory);
     },
     onError: () => queryClient.invalidateQueries({ queryKey: ['upgrade-plan'] }),
@@ -275,26 +276,25 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
 }
 
 /**
- * The add filed and still out: the wait, in the form's place, until the daemon has applied it to the factory. Applied, the catalogs are
- * read again, a snackbar says so and the sheet closes; held, what the daemon says of it stands in the wait's place. A factory not in the
- * list, or a list that could not be read again, is still being waited for.
+ * The add filed and still out: the wait, in the form's place, until the daemon has applied it to the factory. Applied, a snackbar says so
+ * and the sheet closes; held, what the daemon says of it stands in the wait's place. A factory not in the list, or a list that could not
+ * be read again, is still being waited for (`factoryIn`). The catalogs are read again whether the sheet stays open or not
+ * (`rereadCatalogs`).
  * @param props.factory The factory it was filed to.
  * @param props.item The item's name.
  * @param props.onClose Closes the sheet.
  */
 function Adding({ factory, item, onClose }: { factory: string; item: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const said = useRef(false);
   const factories = useQuery({ ...factoriesQuery, refetchInterval: APPLY_EVERY_MS });
-  const read = factories.isError ? undefined : factories.data?.find((one) => one.name === factory);
+  const read = factoryIn(factories, factory);
   const apply = read?.apply ?? 'applying';
   useEffect(() => {
     if (apply !== 'applied' || said.current) return;
     said.current = true;
-    void queryClient.invalidateQueries({ queryKey: CATALOGS_KEY });
     snackbar(`${factory}: ${item} added`);
     onClose();
-  }, [apply, factory, item, onClose, queryClient]);
+  }, [apply, factory, item, onClose]);
   const why = read?.template?.conditions.find((one) => one.type === 'Applied')?.message;
   return (
     <>

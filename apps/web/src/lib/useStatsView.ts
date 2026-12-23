@@ -1,6 +1,7 @@
 /**
  * A stats read of the board with what its figures are of. While another range is read the figures of the one before stay, so the words
- * beside them (a range's name, its days) are taken from the days the answer holds, never from the range just asked.
+ * beside them (a range's name, its days) are taken from the days the answer holds, never from the range just asked. A link to another
+ * page keeps the range asked, which is the person's choice.
  */
 import { useQuery } from '@tanstack/react-query';
 import { statsFactoriesQuery, statsViewQuery } from './api/stats';

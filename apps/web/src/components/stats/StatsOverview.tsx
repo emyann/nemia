@@ -197,7 +197,7 @@ export function StatsOverview({ factory, ...asked }: StatsTabProps) {
             <Spend data={data} range={range} />
             <Blocked data={data} range={range} />
           </div>
-          <StatsInsights insights={data.insights} factory={factory} range={range} span={span} />
+          <StatsInsights insights={data.insights} factory={factory} range={range} asked={asked.range} span={span} />
         </div>
         <StatsFactoryPanel factory={factory} data={data} range={range} span={span} />
       </div>

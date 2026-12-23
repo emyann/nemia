@@ -37,17 +37,22 @@ function Figure({ label, figure, before, big, hover }: { label: string; figure: 
   );
 }
 
-/** A card of an agent: its name, the steps it fills, its four figures beside the window before, and when it was edited. */
+/**
+ * A card of an agent: its name, a link to its page at the range `asked`, the steps it fills, its four figures beside the window before,
+ * and when it was edited.
+ */
 function AgentCard({
   row,
   factory,
   range,
+  asked,
   edited,
   selected,
 }: {
   row: AgentRow;
   factory: string;
   range: StatsRange;
+  asked: StatsRange;
   edited: string | null;
   selected: boolean;
 }) {
@@ -63,7 +68,11 @@ function AgentCard({
         <div className="flex min-w-0 flex-col gap-3 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <Title size="medium" component="h3" className="m-0 break-words">
-              <TextLink to="/factories/$factory/agents/$agent" params={{ factory, agent: row.agent }} search={range === 7 ? {} : { range }}>
+              <TextLink
+                to="/factories/$factory/agents/$agent"
+                params={{ factory, agent: row.agent }}
+                search={asked === 7 ? {} : { range: asked }}
+              >
                 {row.agent}
               </TextLink>
             </Title>
@@ -138,12 +147,14 @@ function AgentGrid({
   marks,
   factory,
   range,
+  asked,
 }: {
   cards: AgentRow[];
   shown: string | null;
   marks: AgentsRead['marks'];
   factory: string;
   range: StatsRange;
+  asked: StatsRange;
 }) {
   const navigate = useNavigate();
   return (
@@ -169,6 +180,7 @@ function AgentGrid({
           row={one}
           factory={factory}
           range={range}
+          asked={asked}
           edited={editedOnOf(marks, one.agent)}
           selected={one.agent === shown}
         />
@@ -228,7 +240,9 @@ export function StatsAgents({ factory, row, ...asked }: StatsTabProps) {
               {cards.length} {cards.length === 1 ? 'agent' : 'agents'} ran {now}
             </Body>
           </div>
-          {cards.length > 0 && <AgentGrid cards={cards} shown={shown} marks={data.marks} factory={factory} range={range} />}
+          {cards.length > 0 && (
+            <AgentGrid cards={cards} shown={shown} marks={data.marks} factory={factory} range={range} asked={asked.range} />
+          )}
           {unnamed > 0 && (
             <Body size="small" className="m-0 text-on-surface-variant">
               {unnamed} {unnamed === 1 ? 'try' : 'tries'} with no agent not shown.

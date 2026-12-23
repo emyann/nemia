@@ -110,8 +110,9 @@ export const MonthPressed: Story = {
     msw: {
       handlers: [
         http.get('/api/stats', ({ request }) => {
-          asked.push(new URL(request.url).searchParams);
-          return HttpResponse.json(statsAgentsWeek);
+          const one = new URL(request.url).searchParams;
+          asked.push(one);
+          return HttpResponse.json({ ...statsAgentsWeek, from: one.get('from'), to: one.get('to') });
         }),
       ],
     },

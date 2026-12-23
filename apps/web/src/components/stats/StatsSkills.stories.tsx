@@ -8,6 +8,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { statsSkillPlaces, statsSkillsHandlers, statsSkillsNone, statsSkillsWeek } from '../../../.storybook/fixtures/stats-skills';
 import { factorySkillsQuery } from '@/lib/api/skills';
 import { statsSearch } from '@/lib/routeLoads';
+import { statsSpanOf } from '@/lib/stats';
 import { StatsSkills } from './StatsSkills';
 
 /** The tab in a column `width` wide, as the page frames it, its row read from the address the story's router stands on. */
@@ -19,9 +20,10 @@ function Routed({ width }: { width: number }) {
     client.setQueryDefaults(key, { staleTime: Infinity });
     client.setQueryData(key, statsSkillPlaces);
   });
+  const range = search.range ?? 7;
   return (
     <div className="@container/page" style={{ width } satisfies CSSProperties}>
-      <StatsSkills factory="nemia" range={search.range ?? 7} span={{ from: '2026-12-05', to: '2026-12-11' }} row={search.row} />
+      <StatsSkills factory="nemia" range={range} span={statsSpanOf(Date.parse('2026-12-11'), range)} row={search.row} />
     </div>
   );
 }

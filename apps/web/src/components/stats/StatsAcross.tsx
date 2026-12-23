@@ -197,7 +197,7 @@ export function StatsAcross({ range: asked }: { range: StatsRange }) {
                 <CutFrame size={16}>
                   <ul data-stats-factories className="m-0 list-none p-0">
                     {data.factories.map((row) => (
-                      <FactoryRow key={row.factory} row={row} range={range} />
+                      <FactoryRow key={row.factory} row={row} range={asked} />
                     ))}
                   </ul>
                 </CutFrame>

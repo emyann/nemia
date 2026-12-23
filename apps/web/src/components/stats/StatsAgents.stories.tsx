@@ -4,17 +4,19 @@ import { AsksHer } from '../../../.storybook/asksHer';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { statsAgentsEmpty, statsAgentsHandlers, statsAgentsWeek } from '../../../.storybook/fixtures/statsAgents';
 import { statsSearch } from '@/lib/routeLoads';
+import { statsSpanOf } from '@/lib/stats';
 import { StatsAgents } from './StatsAgents';
 
-/** The week the fixture holds. */
-const SPAN = { from: '2026-12-05', to: '2026-12-11' } as const;
+/** The last day of the week the fixture holds. */
+const TODAY = Date.parse('2026-12-11');
 
 /** The tab as the page draws it: the row read from the address the story's router stands on, in a column of `width` pixels. */
 function Routed({ width }: { width: number }) {
   const search = statsSearch(useRouterState({ select: (state) => state.location.search }));
+  const range = search.range ?? 7;
   return (
     <div className="@container/page" style={{ width }}>
-      <StatsAgents factory="acme" range={search.range ?? 7} span={SPAN} row={search.row} />
+      <StatsAgents factory="acme" range={range} span={statsSpanOf(TODAY, range)} row={search.row} />
     </div>
   );
 }
@@ -27,7 +29,7 @@ const meta: Meta<typeof StatsAgents> = {
   title: 'Pages/StatsAgents',
   component: StatsAgents,
   tags: ['network'],
-  args: { factory: 'acme', range: 7, span: SPAN, row: undefined },
+  args: { factory: 'acme', range: 7, span: statsSpanOf(TODAY, 7), row: undefined },
   decorators: [
     (Story) => (
       <AsksHer>

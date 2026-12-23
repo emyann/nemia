@@ -76,18 +76,20 @@ function SkillTableRow({ row, factory, from, range }: { row: SkillRow; factory: 
   );
 }
 
-/** The rows of the table: the skills that were loaded, each selectable, the name a link to its page. */
+/** The rows of the table: the skills that were loaded, each selectable, the name a link to its page at the range `asked`. */
 function SkillsTable({
   rows,
   selected,
   factory,
   range,
+  asked,
   froms,
 }: {
   rows: readonly SkillRow[];
   selected: string;
   factory: string;
   range: StatsRange;
+  asked: StatsRange;
   froms: Map<string, string>;
 }) {
   const navigate = useNavigate();
@@ -121,7 +123,7 @@ function SkillsTable({
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <SkillTableRow key={row.skill} row={row} factory={factory} from={froms.get(row.skill)} range={range} />
+              <SkillTableRow key={row.skill} row={row} factory={factory} from={froms.get(row.skill)} range={asked} />
             ))}
           </TableBody>
         </Table>
@@ -326,7 +328,7 @@ export function StatsSkills({ factory, row, ...asked }: StatsTabProps) {
                 None loaded {RANGE_WORDS[range].now}.
               </Body>
             ) : (
-              <SkillsTable rows={loaded} selected={selected.skill} factory={factory} range={range} froms={froms} />
+              <SkillsTable rows={loaded} selected={selected.skill} factory={factory} range={range} asked={asked.range} froms={froms} />
             )}
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @3xl/skills:grid-cols-2">

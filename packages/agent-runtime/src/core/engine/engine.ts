@@ -767,7 +767,7 @@ const unwaiting = ({ waits: _, ...view }: TaskView) => view;
  * after the pass.
  */
 const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskView[]) {
-  const { admit, waits } = toAdmit(views, yield* Admission);
+  const { admit, waits } = toAdmit(views, yield* Admission, instantNow().at);
   const ids = new Set(admit);
   const journal = yield* Journal;
   for (const id of ids) yield* journal.append(TaskId.read(id), { kind: 'admitted', at: new Date().toISOString() });

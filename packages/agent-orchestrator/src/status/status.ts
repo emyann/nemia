@@ -624,9 +624,16 @@ export function budgetUsdFor(cap: number | undefined, spent: Spend = NOTHING_SPE
  * with, which the runtime's admission reads to choose the waiting task a free slot goes to when a pool is at its ceiling, higher first and
  * filing order within. A run's next step is filed a check and a pass after its last ended, and in filing order alone any run's first step
  * filed in that gap would take the slot; above them, a run in flight keeps its momentum. Nothing running is stopped for it, and it is read
- * at admission and nowhere else: the cap on runs in flight and the queue are the tick's.
+ * at admission and nowhere else: the cap on runs in flight and the queue are the tick's. A first step that has waited `RAISED_AFTER_MS`
+ * takes it too, so the runs in flight never keep a new one waiting for good.
  */
 export const MOMENTUM = 1;
+
+/**
+ * How long a run's first step waits for a slot or for memory before it goes at `MOMENTUM`, the oldest first: well past the check and the
+ * pass between two steps of a run, which `MOMENTUM` is there to cover.
+ */
+export const RAISED_AFTER_MS = 30 * 60_000;
 
 /**
  * The priority every check of a step is filed at, a command check and a condition check: above every session's filing (`MOMENTUM` and

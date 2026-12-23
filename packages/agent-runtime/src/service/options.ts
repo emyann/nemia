@@ -63,6 +63,9 @@ export type Privileged = { privileged?: true };
 /** The room an engine keeps for the turns of a priority or higher (`EngineOptions.keptRoom`). */
 export type KeptRoomOption = { priority: number; sessions: number; memory?: string };
 
+/** What a long wait raises a queued task to (`EngineOptions.raiseWaiting`). */
+export type RaiseWaitingOption = { priority: number; afterMs: number };
+
 /** The largest priority the kept room names: a Pod's priority is an int32. */
 const KEPT_PRIORITY_MOST = 2 ** 31 - 1;
 
@@ -84,6 +87,23 @@ const keptRoomRefusalOf = (given: unknown) => {
   if (typeof memory !== 'string') return `\`keptRoom.memory: ${JSON.stringify(memory)}\` is not a quantity. ${fix}`;
   const words = memoryQuantityRefusal(memory);
   return words ? `\`keptRoom.memory\`: ${words}` : undefined;
+};
+
+/**
+ * Why `raiseWaiting` cannot be held, or `undefined`: anything but `{ priority, afterMs }`, a `priority` not a whole number in int32, or
+ * an `afterMs` not a number of milliseconds from 0.
+ */
+const raiseWaitingRefusalOf = (given: unknown) => {
+  if (given === undefined) return undefined;
+  const fix = 'Give `{ priority: 1, afterMs: 1800000 }`, or leave it out to raise none.';
+  if (!Predicate.isObject(given) || Object.keys(given).some((k) => k !== 'priority' && k !== 'afterMs'))
+    return `\`raiseWaiting: ${JSON.stringify(given) ?? typeof given}\` is not a raise. ${fix}`;
+  const { priority, afterMs } = given;
+  if (typeof priority !== 'number' || !Number.isInteger(priority) || Math.abs(priority) > KEPT_PRIORITY_MOST)
+    return `\`raiseWaiting.priority: ${JSON.stringify(priority) ?? typeof priority}\` is not a priority. ${fix}`;
+  if (typeof afterMs !== 'number' || !Number.isFinite(afterMs) || afterMs < 0)
+    return `\`raiseWaiting.afterMs: ${JSON.stringify(afterMs) ?? typeof afterMs}\` is not a time in milliseconds. ${fix}`;
+  return undefined;
 };
 
 /**
@@ -154,6 +174,13 @@ export type EngineOptions = {
    * 0, and a `memory` `memoryBytesOf` does not read. Absent: none is kept.
    */
   keptRoom?: KeptRoomOption;
+  /**
+   * What a long wait raises a queued task to: one that has waited `afterMs` milliseconds, from its filing or its last answer, takes its
+   * turn at `priority` where its own is lower, the earliest filed first among them. Without it a task of a low priority waits as long as
+   * higher ones keep coming. It never takes the room kept for a person's turn (`keptRoom`), which reads the priority filed. Refused at
+   * `Engine.layer` for a `priority` that is not a whole number in int32 and an `afterMs` below 0. Absent: none is raised.
+   */
+  raiseWaiting?: RaiseWaitingOption;
   /**
    * Asked on every pass before it admits, of each pool a queued task waits in: while it says true of a pool the pass admits no queued
    * task of it, as a node marked `unschedulable` takes no new Pod but those that tolerate it (a DaemonSet's); what is at work goes on,
@@ -663,7 +690,8 @@ const harnessConfigRefusalOf = (name: string, h: HarnessConfig) => {
 /**
  * Why an engine cannot be built from these options, in a sentence that says what to do instead — or `undefined`. Asked of the options as
  * handed in, untyped, and refuses, in this order: a `sayTimeoutMs`, which no harness reads now; a `maxConcurrent` that is not a whole
- * number from 1; a `keptRoom` it cannot hold (`keptRoomRefusalOf`); a harness named by a word other than `'claude'`, or brought as
+ * number from 1; a `keptRoom` or a `raiseWaiting` it cannot hold (`keptRoomRefusalOf`, `raiseWaitingRefusalOf`); a harness named by a
+ * word other than `'claude'`, or brought as
  * an object whose `pool` is not a name; a spec whose `can` cannot be read, or that carries a boolean `can` replaced (`specRefusalOf`);
  * a remote agent's entry `remoteConfigRefusal` refuses, its `pool` aside; a `holder` entry `holderRefusal` refuses; an
  * `unschedulable`, a `credentials` or a `missingCredential` that is not a function; and a `telemetry` that names no collector.
@@ -673,7 +701,11 @@ export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   if (Object.hasOwn(options, 'sayTimeoutMs')) {
     return "`sayTimeoutMs` bounded a `say` to a Claude Code `--bg` session's inbox, and this runtime runs no such session: a job and a held session take words on their own input. Leave `sayTimeoutMs` out.";
   }
-  const ceiling = ceilingRefusalOf(options.maxConcurrent) ?? poolCeilingsRefusalOf(options) ?? keptRoomRefusalOf(options.keptRoom);
+  const ceiling =
+    ceilingRefusalOf(options.maxConcurrent) ??
+    poolCeilingsRefusalOf(options) ??
+    keptRoomRefusalOf(options.keptRoom) ??
+    raiseWaitingRefusalOf(options.raiseWaiting);
   if (ceiling) return ceiling;
   const limits = limitsRefusalOf(options);
   if (limits) return limits;
@@ -738,7 +770,8 @@ const keptOf = (room: KeptRoomOption | undefined) =>
       };
 
 /**
- * What an engine over `options` admits under (`Admission`): its `maxConcurrent`, its `keptRoom` (`keptOf`), its `unschedulable`, the
+ * What an engine over `options` admits under (`Admission`): its `maxConcurrent`, its `keptRoom` (`keptOf`), its `raiseWaiting`, its
+ * `unschedulable`, the
  * machine it reads while
  * `reserved` is given (`machineOf`), the pool each of `harnesses` counts in — the `pool` it names, else its own name; a task with
  * no harness counts in `default` — and the defaults a task with no resources of its own runs under (`defaultsOf`): `defaultLimits`
@@ -764,6 +797,7 @@ export const admissionOf = (options: EngineOptions, harnesses: Record<string, Ha
     ...(options.unschedulable !== undefined ? { unschedulable: options.unschedulable } : {}),
     ...(machine !== undefined ? { machine } : {}),
     ...(kept !== undefined ? { kept: () => kept } : {}),
+    ...(options.raiseWaiting !== undefined ? { raised: options.raiseWaiting } : {}),
     poolOf: (harness) => {
       const h = harness !== undefined && Object.hasOwn(harnesses, harness) ? harnesses[harness] : undefined;
       return typeof h === 'object' && h !== null && typeof h.pool === 'string' ? h.pool : (harness ?? 'default');

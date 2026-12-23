@@ -839,6 +839,17 @@ export const RunStatus = Schema.Struct({
   .annotate({ identifier: 'RunStatus' });
 export type RunStatus = typeof RunStatus.Type;
 
+/**
+ * What waits on a person besides what `toDecide` already says: `waitingOnYouWords` without the step whose approval it names, so a printer
+ * that says both names that step once. The step is found by its name in `waitingOnYou`, whose order the words keep, never by its words,
+ * which say more where its gate asks more than a yes. Shared by the runs' table and the client's lines of one run.
+ * @param status The run's status: the steps that wait on a person, the words of each, and what is to be decided.
+ */
+export const waitingBesides = (status: Pick<RunStatus, 'waitingOnYou' | 'waitingOnYouWords' | 'toDecide'>) => {
+  const { waitingOnYou, waitingOnYouWords, toDecide } = status;
+  return toDecide?.kind === 'approve' ? waitingOnYouWords.filter((_, at) => waitingOnYou[at] !== toDecide.step) : waitingOnYouWords;
+};
+
 /** The run as one object: `nemia/v1`'s `Run`. */
 export const Run = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version of the objects this api serves.' }),

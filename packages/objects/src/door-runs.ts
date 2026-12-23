@@ -13,6 +13,7 @@ export {
   StepRaise,
   TryShort,
   RunUnjudged,
+  waitingBesides,
 } from './run.ts';
 export { CONDITION_REASON_FORM, ConditionReason, isConditionReason } from './run-step.ts';
 export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';

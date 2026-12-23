@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import type { Run } from 'objects';
 import { runLines } from '../src/reads/run-lines.ts';
 
-/** A run with one step, its codes and message as given. */
-const runWith = (step: Record<string, unknown>) =>
+/** A run with one step, its codes and message as given, and what waits on a person where given. */
+const runWith = (step: Record<string, unknown>, status: Record<string, unknown> = {}) =>
   ({
     metadata: { name: 'r-1', labels: {} },
     spec: { brief: 'Cache the views' },
@@ -27,6 +27,7 @@ const runWith = (step: Record<string, unknown>) =>
           ...step,
         },
       ],
+      ...status,
     },
   }) as unknown as Run;
 
@@ -63,4 +64,19 @@ test('a step whose current try signed off is followed by its sign-off line; one 
   for (const current of [null, { summary: null }]) {
     assert.equal(runLines(runWith({ message: 'done', current }), asked).length, 2, 'the head and the step, nothing more');
   }
+});
+
+test('a gate whose step asks more than a yes is named once: by what to decide, not again among what waits on you', () => {
+  const run = runWith(
+    { message: 'awaiting approval' },
+    {
+      waitingOnYou: ['build', 'tokens'],
+      waitingOnYouWords: ['approve build · 1 wait, 2 to file', 'tokens'],
+      toDecide: { kind: 'approve', step: 'build', said: 'nemia approve r-1 build' },
+    },
+  );
+  const asks = runLines(run, { showLabels: false, columns: [] } as never).filter((line) => line.includes('→'));
+  assert.equal(asks.length, 2);
+  assert.equal(asks.filter((line) => line.includes('build')).length, 1, asks.join('\n'));
+  assert.ok(asks[1]?.includes('tokens'), 'another step waiting on you is still named');
 });

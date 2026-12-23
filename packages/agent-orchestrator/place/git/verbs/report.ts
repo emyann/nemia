@@ -114,14 +114,41 @@ function* filesOf(repo: string, range: string) {
   return paired;
 }
 
-/** The whole diff of each path of `diffOf` that `files` changed, by that path; a rename's diff names both ends, as one. */
+/** The diff of `files` over `range`, as git prints it: every file named by both ends of its rename, else by its path. */
+const printedDiff = (repo: string, range: string, files: readonly ChangedFile[]) =>
+  read(repo, [
+    'diff',
+    '--no-color',
+    '--no-ext-diff',
+    '--find-renames',
+    range,
+    '--',
+    ...files.flatMap((f) => (f.from ? [f.from, f.path] : [f.path])),
+  ]);
+
+/**
+ * One printed diff cut into its files, in git's order: no line of a file's text starts with `diff --git`, since each has a sign or a space
+ * before it.
+ */
+const filesPrinted = (diff: string) => diff.split(/(?<=\n)(?=diff --git )/).filter(Boolean);
+
+/**
+ * The whole diff of each path of `diffOf` that `files` changed, by that path; a rename's diff names both ends, as one. Git is asked once
+ * for them all, since each start of git holds a process that asks at once, and a branch may name hundreds. Where what it printed is not
+ * one diff for each file in their order (a file that became a link prints two), each is asked by itself.
+ */
 function* diffsOf(repo: string, range: string, files: readonly ChangedFile[], diffOf: readonly string[]) {
+  const wanted = files.filter((f) => diffOf.includes(f.path) || (f.from !== undefined && diffOf.includes(f.from)));
+  if (!wanted.length) return {};
+  const printed = filesPrinted(yield* printedDiff(repo, range, wanted));
+  const paired = printed.length === wanted.length && wanted.every((f, i) => printed[i]?.split('\n', 1)[0]?.endsWith(f.path));
+  const byFile = new Map<ChangedFile, string>();
+  for (const [i, file] of wanted.entries()) byFile.set(file, paired ? (printed[i] ?? '') : yield* printedDiff(repo, range, [file]));
   const diffs: Record<string, string> = {};
-  for (const wanted of diffOf) {
-    const file = files.find((f) => f.path === wanted || f.from === wanted);
-    if (!file) continue;
-    const ends = file.from ? [file.from, file.path] : [file.path];
-    diffs[wanted] = yield* read(repo, ['diff', '--no-color', '--no-ext-diff', '--find-renames', range, '--', ...ends]);
+  for (const path of diffOf) {
+    const file = files.find((f) => f.path === path || f.from === path);
+    const diff = file && byFile.get(file);
+    if (diff !== undefined) diffs[path] = diff;
   }
   return diffs;
 }

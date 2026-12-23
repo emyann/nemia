@@ -217,6 +217,19 @@ test('a finished run whose recorded status was written before a run had a teardo
   }
 });
 
+test('a finished run recorded before a list was added to the Run, as every run finished before `setup`, is listed with that list empty', async () => {
+  const app = await appPassedOnce();
+  const recorded = JSON.parse(runStatusText(root, 'l-fourth') ?? 'null') as { status: Record<string, unknown> };
+  assert.ok(Array.isArray(recorded.status['setup']), 'this version records the list');
+  delete recorded.status['setup'];
+  plantRunStatus(root, 'l-fourth', JSON.stringify(recorded));
+  const res = await app.request('/api/runs?fieldSelector=status.state%3Dfinished&limit=9');
+  const list = (await res.json()) as RunList;
+  const fourth = list.items.find((item) => item.metadata.name === 'l-fourth');
+  assert.deepEqual(fourth?.status.setup, []);
+  assert.equal(list.unjudged, undefined, 'and no run is left unjudged');
+});
+
 test('a run whose recorded status does not fit the Run even so — a key of another type, or a key lacked that the Run takes no null for — is named under unjudged, with its state, and the page still answers 200', async () => {
   const unfitting: [string, (step: Record<string, unknown>) => void][] = [
     [

@@ -11,8 +11,8 @@ import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import { DEFAULT_NAMESPACE, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import { fromThrow } from '../door/door.store.ts';
-import { stepsFilled, stepsNaming, stepSkillsNamed } from '../roster/fills.store.ts';
-import { frontmatterKey } from '../former/former.ts';
+import { agentSkillsGiven, stepsFilled, stepsNaming, stepSkillsNamed } from '../roster/fills.store.ts';
+import { givenSkillOf } from '../keys/index.ts';
 import { REPOSITORY_HOLDER, volumeSkillsOf } from '../skills/read.store.ts';
 import { libraryVolumesOf } from '../factory/volume/index.ts';
 import { librarySkillOrigin, readSkillList, writeSkillList } from '../skills/skill-list.store.ts';
@@ -46,21 +46,6 @@ const factoryNamed = (listing: readonly FactoryListing[], name: string) => {
 /** Whether `file` is directly in the folder `dir`, by resolved path. */
 const inFolder = (file: string, dir: string) => path.dirname(path.resolve(file)) === path.resolve(dir);
 
-/** The skills the agent file `file` gives, as its `skills:` line lists them; none for a file that cannot be read. */
-const givenSkills = (file: string) => {
-  let text: string;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return [];
-  }
-  return (frontmatterKey(text, 'skills') ?? '')
-    .replace(/^\[|\]$/g, '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-};
-
 /** Every skill the agents of a factory's tree give (`<tree>/workflows/agents/*.md`); none where it has no such folder. */
 const treeAgentSkills = (tree: string) => {
   const agents = path.join(tree, 'workflows', AGENTS_FOLDER);
@@ -70,7 +55,7 @@ const treeAgentSkills = (tree: string) => {
   } catch {
     return [];
   }
-  return files.flatMap((file) => givenSkills(path.join(agents, file)));
+  return files.flatMap((file) => agentSkillsGiven(path.join(agents, file)));
 };
 
 /** Whether a factory's tree holds the skill `skill` itself (`<tree>/workflows/skills/<skill>/SKILL.md`). */
@@ -135,24 +120,26 @@ export function derivedSkillsIn(listing: readonly FactoryListing[], home: string
   const add = (skill: string) => {
     if (!skill.includes(':') && librarySkillOrigin(home, skill) !== undefined && !skills.includes(skill)) skills.push(skill);
   };
-  for (const file of [...filledFiles(listing, home, name)].sort()) for (const skill of givenSkills(file)) add(skill);
+  for (const file of [...filledFiles(listing, home, name)].sort()) for (const skill of agentSkillsGiven(file)) add(skill);
   for (const skill of overPlaces(listing, name, (repo, factory) => stepSkillsNamed(repo, home, factory))) add(skill);
   return skills;
 }
 
 /**
- * The agents and the steps of the factory `name` that name skills, each with the skills it names, bare: an agent that fills a step of it
- * (its `skills:` line), and a step (its own `skills:` line, as `<workflow>/<step>`). A name another plugin holds (`plugin:skill`) is left
- * out, and a `<skill>@<volume>` is the skill. `builtin` says every step it stands for is of a built-in workflow, whose own
- * skills they find.
+ * The agents and the steps of the factory `name` that name skills, each with the skills it names, as the factory's list has them: an
+ * agent that fills a step of it (its `skills:` line), and a step (its own `skills:` line, as `<workflow>/<step>`). A `<skill>@<volume>` is
+ * the skill, a skill named with its folder (`folder:name`) is itself, and any other name with a `:` is left out. `builtin` says every step
+ * it stands for is of a built-in workflow, whose own skills they find.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
  */
 export const skillNamers = (home: string, name: string) =>
   Effect.flatMap(listedAt(home), (listing) =>
     fromThrow(() => {
-      const bare = (skills: readonly string[]) =>
-        skills.filter((skill) => !skill.includes(':')).map((skill) => skill.split('@')[0] ?? skill);
+      const rowsNamed = (skills: readonly string[]) =>
+        skills
+          .filter((skill) => !skill.includes(':') || givenSkillOf(skill)?.folder !== undefined)
+          .map((skill) => skill.split('@')[0] ?? skill);
       const filled = overPlaces(listing, name, (repo, factory) => stepsFilled(repo, home, factory)).map(({ from, file }) => ({
         from,
         file: path.resolve(file),
@@ -161,13 +148,13 @@ export const skillNamers = (home: string, name: string) =>
         by: 'agent' as const,
         builtin: filled.every((one) => one.file !== file || one.from === 'builtin'),
         name: path.basename(file, '.md'),
-        skills: bare(givenSkills(file)),
+        skills: rowsNamed(agentSkillsGiven(file)),
       }));
       const steps = overPlaces(listing, name, (repo, factory) => stepsNaming(repo, home, factory)).map(({ from, step, skills }) => ({
         by: 'step' as const,
         builtin: from === 'builtin',
         name: step,
-        skills: bare(skills),
+        skills: rowsNamed(skills),
       }));
       return [...agents, ...steps].filter(({ skills }) => skills.length > 0);
     }),

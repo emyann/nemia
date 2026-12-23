@@ -360,6 +360,7 @@ test('a skill list as a table: who gets each skill, where it is stored, who name
         state: 'listed',
         storedIn: 'library',
         volume: null,
+        folder: null,
         gets: 'named',
         chosen: true,
         workflowOnly: false,

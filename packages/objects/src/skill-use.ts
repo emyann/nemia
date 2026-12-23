@@ -42,6 +42,10 @@ export const SkillUseStatus = Schema.Struct({
   volume: Schema.NullOr(Schema.String).annotate({
     description: 'The name of the volume that stores it; null where no volume does.',
   }),
+  folder: Schema.NullOr(Schema.String).annotate({
+    description:
+      "The repository's folder the skill is read from, for one a step or an agent names with it (`<folder>:<name>`), which only what names it gets; null for any other.",
+  }),
   gets: Schema.Literals(SKILL_GETS).annotate({
     description:
       "Who gets the skill now: the row's choice, else the starting value of where it is stored, and none where the home's settings turn it off.",

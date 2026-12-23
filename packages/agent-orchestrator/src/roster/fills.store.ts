@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
+import { givenSkillOf } from '../keys/index.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { fillsOf, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
 import { lookupRoots, type Places } from '../skills/read.store.ts';
@@ -106,6 +107,46 @@ function workflowsFilled(repo: string | undefined, home: string, factory: Factor
 }
 
 /**
+ * The skills the `skills:` line of the file `text` lists, as written, in its order; none where it has no such line.
+ * @param text The text of an agent's or a step's file.
+ */
+const skillsLineOf = (text: string) =>
+  (frontmatterKey(text, 'skills') ?? '')
+    .replace(/^\[|\]$/g, '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
+ * The skills the agent file `file` gives, as its `skills:` line lists them; none for a file that cannot be read.
+ * @param file The agent's file.
+ */
+export const agentSkillsGiven = (file: string) => {
+  try {
+    return skillsLineOf(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * The skills named with their folder (`folder:name`) that a step `factory` fills on `repo` names, or its agent gives, each once; none where
+ * a place's folder cannot be listed.
+ * @param repo The repository read, whose folders the names are of.
+ * @param home The store's root.
+ * @param factory The factory whose workflows are read.
+ */
+export function folderSkillsNamed(repo: string, home: string, factory: Factory) {
+  try {
+    const agents = new Set(stepsFilled(repo, home, factory).map(({ file }) => file));
+    const named = [...stepSkillsNamed(repo, home, factory), ...[...agents].flatMap(agentSkillsGiven)];
+    return [...new Set(named.filter((name) => givenSkillOf(name)?.folder !== undefined))];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The skills each step `factory` fills on `repo` names on its own `skills:` line, beside its agent's, in the order they are listed. Throws
  * where a place's folder cannot be listed, as `stepsFilled` does.
  * @param repo The repository read, or undefined for the store's workflows alone.
@@ -139,11 +180,7 @@ export function stepsNaming(repo: string | undefined, home: string, factory?: Fa
       } catch {
         return [];
       }
-      const skills = (frontmatterKey(text, 'skills') ?? '')
-        .replace(/^\[|\]$/g, '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const skills = skillsLineOf(text);
       return skills.length ? [{ from, step: `${path.basename(dir)}/${entry.replace(/\.md$/, '')}`, skills }] : [];
     });
   });

@@ -14,7 +14,7 @@ import { Cause, Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { FactoryDoor, listedAt } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
-import { workedOn } from '../factory/factory.ts';
+import { type Factory, workedOn } from '../factory/factory.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
@@ -28,7 +28,16 @@ import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
 import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
-import { BUILTIN_SKILLS, BUILTIN_WORKFLOW_SKILLS, entriesOf, homeSkillsOf, REPOSITORY_HOLDER } from '../skills/read.store.ts';
+import {
+  BUILTIN_SKILLS,
+  BUILTIN_WORKFLOW_SKILLS,
+  entriesOf,
+  folderSkillDir,
+  folderSkillsOf,
+  homeSkillsOf,
+  REPOSITORY_HOLDER,
+} from '../skills/read.store.ts';
+import { folderSkillsNamed } from '../roster/fills.store.ts';
 import { BuiltinTemplates, builtinTemplatesIn } from '../template/door/templates.store.ts';
 
 /** The kinds the index holds: the definitions, the builtin templates, and what a factory's rules and instruction hold. */
@@ -112,19 +121,26 @@ const heldVersion = (there: DefinitionThere) => (there.kind === 'held' ? there.v
  * @param skills The folder of skills.
  */
 const skillsIn = Effect.fn('skillsIn')(function* (scope: string, skills: string) {
-  const skillsDoor = (yield* SkillDoor).skills;
   const found: DefinitionFound[] = [];
-  for (const name of entriesOf(skills)) {
-    const dir = path.join(skills, name);
-    const digest = yield* digestOf(
-      Effect.map(
-        Effect.suspend(() => skillsDoor.there(SkillName.read(name), skills)),
-        heldVersion,
-      ),
-    );
-    if (digest !== null) found.push({ scope, kind: 'skill', name, path: dir, digest });
-  }
+  for (const name of entriesOf(skills)) found.push(...(yield* skillFoundAt(scope, name, path.join(skills, name))));
   return found;
+});
+
+/**
+ * The skill in the folder `dir`, digested as the Skill door versions it, found in `scope` under `name`; none where the folder holds none.
+ * @param scope Where it is held.
+ * @param name The name it is served under.
+ * @param dir The skill's folder.
+ */
+const skillFoundAt = Effect.fn('skillFoundAt')(function* (scope: string, name: string, dir: string) {
+  const skillsDoor = (yield* SkillDoor).skills;
+  const digest = yield* digestOf(
+    Effect.map(
+      Effect.suspend(() => skillsDoor.there(SkillName.read(path.basename(dir)), path.dirname(dir))),
+      heldVersion,
+    ),
+  );
+  return (digest === null ? [] : [{ scope, kind: 'skill', name, path: dir, digest }]) satisfies DefinitionFound[];
 });
 
 /**
@@ -215,12 +231,17 @@ const factoryWordsOf = Effect.fn('factoryWordsOf')(function* (factory: { readonl
  * Every definition of the store `home` and where it is held: each factory's tree and the repositories it works on, the person's library,
  * and what Nemia has built in (its skills and its builtin templates).
  * @param home The store's root.
- * @param factories Each factory with the folder of its tree, and the repositories it works on.
+ * @param factories Each factory with the folder of its tree, the repositories it works on, and the skills it names with their folder.
  * @param templates The folder of builtin templates.
  */
 const definitionsFound = Effect.fn('definitionsFound')(function* (
   home: string,
-  factories: readonly { readonly name: string; readonly tree?: string | undefined; readonly repos: readonly string[] }[],
+  factories: readonly {
+    readonly name: string;
+    readonly tree?: string | undefined;
+    readonly repos: readonly string[];
+    readonly named: readonly string[];
+  }[],
   templates: string,
 ) {
   const found: DefinitionFound[] = [];
@@ -232,6 +253,8 @@ const definitionsFound = Effect.fn('definitionsFound')(function* (
       found.push(...(yield* definitionsIn(scope, path.join(repo, 'workflows'), [repo])));
       found.push(...(yield* skillsIn(scope, path.join(repo, REPOSITORY_HOLDER, 'skills'))));
     }
+    const volumes = f.repos.map((repo) => ({ name: repo, path: repo, readOnly: false, switchedOn: true }));
+    for (const { name, dir } of folderSkillsOf(f.named, volumes)) found.push(...(yield* skillFoundAt(`${REPO_SCOPE}${f.name}`, name, dir)));
   }
   const everyRepo = [...new Set(factories.flatMap((f) => f.repos))];
   found.push(...(yield* definitionsIn(LIBRARY_SCOPE, path.join(path.resolve(home), 'workflows'), everyRepo)));
@@ -266,8 +289,20 @@ const rootsPrint = (roots: readonly string[]) => {
   return hash.digest('hex');
 };
 
-/** What a pass derived of each store, with the print of the files it read: the next pass reads the files again only where it moved. */
-const DERIVED = new Map<string, { readonly print: string; readonly wanted: ReadonlyMap<string, string> }>();
+/**
+ * What a pass derived of each store, with the print of the files it read: the next pass reads the files again only where it moved. The
+ * folders of the skills the factories name with their folder (`folders`) are read from the files a pass prints, so the print of the next
+ * takes them in, there or not.
+ */
+const DERIVED = new Map<
+  string,
+  { readonly print: string; readonly folders: readonly string[]; readonly wanted: ReadonlyMap<string, string> }
+>();
+
+/** The skills `factory` names with their folder, over the repositories it works on, each once. */
+const namedWithFolder = (home: string, factory: Factory) => [
+  ...new Set(workedOn(factory).flatMap((repo) => folderSkillsNamed(repo, home, factory))),
+];
 
 /**
  * The text of each definition the files of the store `StoreRoot` names hold now, by the key of its record: the files read again only
@@ -277,21 +312,32 @@ const definitionsWanted = Effect.fn('definitionsWanted')(function* (withFactoryW
   const home = yield* StoreRoot;
   const templates = yield* BuiltinTemplates;
   const listings = yield* listedAt(home);
-  const factories = listings.flatMap((f) => ('error' in f ? [] : [{ name: f.name, tree: f.tree, repos: workedOn(f) }]));
-  const print = rootsPrint([
+  const read = listings.flatMap((f) => ('error' in f ? [] : [f]));
+  const factories = read.map((f) => ({ name: f.name, tree: f.tree, repos: workedOn(f) }));
+  const roots = [
     path.join(path.resolve(home), 'workflows'),
     ...factories.flatMap((f) => [
       ...(f.tree === undefined ? [] : [f.tree]),
       ...f.repos.flatMap((repo) => [path.join(repo, 'workflows'), path.join(repo, REPOSITORY_HOLDER, 'skills')]),
     ]),
-  ]);
-  const derived = DERIVED.get(home);
-  const wanted: ReadonlyMap<string, string> =
-    derived?.print === print
-      ? derived.wanted
-      : new Map((yield* definitionsFound(home, factories, templates)).map((d) => [definitionKey(d.scope, d.kind, d.name), textOf(d)]));
-  DERIVED.set(home, { print, wanted });
-  const words = new Map(wanted);
+  ];
+  const rooted = rootsPrint(roots);
+  const printWith = (folders: readonly string[]) => `${rooted}/${rootsPrint(folders)}`;
+  let derived = DERIVED.get(home);
+  if (derived === undefined || derived.print !== printWith(derived.folders)) {
+    const naming = read.map((f, at) => ({
+      name: f.name,
+      tree: f.tree,
+      repos: factories[at]?.repos ?? [],
+      named: namedWithFolder(home, f),
+    }));
+    const folders = naming.flatMap((f) => f.repos.flatMap((repo) => f.named.flatMap((name) => folderSkillDir(repo, name) ?? [])));
+    const print = printWith(folders);
+    const found = yield* definitionsFound(home, naming, templates);
+    derived = { print, folders, wanted: new Map(found.map((d) => [definitionKey(d.scope, d.kind, d.name), textOf(d)])) };
+    DERIVED.set(home, derived);
+  }
+  const words = new Map(derived.wanted);
   if (withFactoryWords)
     for (const f of factories) for (const d of yield* factoryWordsOf(f)) words.set(definitionKey(d.scope, d.kind, d.name), textOf(d));
   return words;

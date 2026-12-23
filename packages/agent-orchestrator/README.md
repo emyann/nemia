@@ -935,6 +935,8 @@ the harness names a nested folder's skill (`apps/web:ds-build`). It is read from
 the line says so: no folder is walked, nothing declares it, and a bare name is always a skill of the places above, never a nested
 folder's. It is refused by name where that folder holds no such skill, where the folder is reached through a link that leaves the
 repository, and where nothing is read with a repository; its links follow the one rule for a link, bounded by the folder its line names.
+The factory's list of skills holds a row for each its agents and steps name so, by the name as written and always `named`, and none for a
+nested skill nothing names.
 The run freezes it as `skills/<name>` in the step's plugin and the session loads it as `nemia-<agent>:<name>`, while the frozen
 record, the versions, the rules, the stats' loaded skills and the brief of an unrendered step say it as its line writes it. A session
 loads a skill by its bare name, so one step holds one skill of a name, through its line, its agent's or both, and a second is refused at

@@ -87,6 +87,7 @@ export {
   DENIALS,
   disallowedBy,
   dollarsOf,
+  givenSkillOf,
   PLACES,
   sessionContext,
   SKILL_NAME,

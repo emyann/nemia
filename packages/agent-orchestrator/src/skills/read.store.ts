@@ -470,6 +470,41 @@ function realOf(at: string) {
   }
 }
 
+/** Whether `folder`, a folder of the repository `root`, is reached through a link whose target is outside it, by real path. */
+function leavesRepository(root: string, folder: string) {
+  const [inside, real] = [realOf(root), realOf(folder)];
+  return inside !== undefined && real !== undefined && !insideOf(inside, real);
+}
+
+/**
+ * The folder a skill named with its folder (`folder:name`) is read from in the repository `repo`, there or not; nothing for a name of
+ * another form.
+ * @param repo The repository's folder.
+ * @param written The name, as a `skills:` line writes it.
+ */
+export function folderSkillDir(repo: string, written: string) {
+  const given = givenSkillOf(written);
+  return given?.folder === undefined
+    ? undefined
+    : path.join(path.resolve(repo), given.folder, REPOSITORY_HOLDER, SKILLS_FOLDER, given.name);
+}
+
+/**
+ * The skills among `names` that are named with their folder and a repository of `volumes` holds there, each from the first that does: a
+ * folder reached through a link that leaves the repository holds none. No folder is walked; each name says where it is read.
+ * @param names The names the agents and the steps give, as their `skills:` lines write them.
+ * @param volumes The factory's volumes, in the order they are looked in; a read-only one is no repository a run works on.
+ */
+export const folderSkillsOf = (names: readonly string[], volumes: readonly LibraryVolume[]) =>
+  [...new Set(names)].flatMap((name) => {
+    for (const volume of volumes) {
+      const dir = volume.readOnly ? undefined : folderSkillDir(volume.path, name);
+      if (dir === undefined || leavesRepository(path.resolve(volume.path), path.dirname(path.dirname(path.dirname(dir))))) continue;
+      if (holdsSkill(dir)) return [{ name, dir, heldIn: 'repository' as const, volume: volume.name, switchedOn: volume.switchedOn }];
+    }
+    return [];
+  }) satisfies HeldSkill[];
+
 /**
  * The skill `written` (`folder:name`, read as `given`) of the repository `repo`: the folder it is, the skill `name` of the own skills
  * (`REPOSITORY_HOLDER`) of the repository's folder `folder`, holding a `SKILL.md`, or why it cannot be used, each naming the skill as
@@ -490,8 +525,7 @@ function folderSkill(written: string, given: { name: string; folder: string }, r
     ]);
   const root = path.resolve(repo);
   const folder = path.join(root, given.folder);
-  const [inside, real] = [realOf(root), realOf(folder)];
-  if (inside !== undefined && real !== undefined && !insideOf(inside, real))
+  if (leavesRepository(root, folder))
     return new WorkflowError([
       {
         reason: 'FieldValueInvalid',

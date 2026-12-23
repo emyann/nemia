@@ -30,6 +30,7 @@
     "Search": "SearchBar"
   },
   "SKIPPED": [
+    "ButtonShape",
     "Form"
   ],
   "PICK": {

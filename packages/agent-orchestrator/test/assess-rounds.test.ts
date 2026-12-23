@@ -1563,10 +1563,7 @@ describe('REFUSED once its files are gone: a loop out of rounds, or held on a bu
     const said = saidIn(1, true);
     const spent = loopSpends({ i1: 4.25, r1: 0.5 });
     const hl = listedInLoop(BUDGETED_LOOP, held, said, { spent });
-    assert.deepEqual(
-      [hl.steps[1].note, hl.waitingOnYou],
-      [`round 1 of 3, and it asked again, past a budget — ${since}`, []],
-    );
+    assert.deepEqual([hl.steps[1].note, hl.waitingOnYou], [`round 1 of 3, and it asked again, past a budget — ${since}`, []]);
     assert.doesNotMatch(JSON.stringify(hl), /nemia (approve|retry|round|accept) /);
     const hd = decidedInLoop(BUDGETED_LOOP, held, said, { spent });
     assert.ok(hd.kind === 'awaiting', hd.kind);

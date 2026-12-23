@@ -8,14 +8,12 @@ import { holdOf } from '../wait-point/wait-point.ts';
 import { DEFAULT_ROUNDS, type StepSpec } from '../step/step.ts';
 import {
   andList,
-  prunedWords,
   askedOf,
   takesAsks,
   tryOf,
   type Acceptance,
   type CloseoutAsked,
   type Hold,
-  type Pruned,
   type Run,
   type StepStatus,
   type TaskPhase,
@@ -696,10 +694,10 @@ const overWords = (over: ReadonlyArray<{ name: string; spent: Spend; cap: number
  * What `nemia decide` offers for each loop out of rounds, and each whose round waits on a step's budget: the `nemia retry --round` that
  * takes it once more, with `--budget` where a step of it is over its budget, and what that files. Pure. `spendOf` as `stepStatus` takes it.
  *
- * None on a run whose files are gone (`filesGoneRefusal`), nor on a held one (`heldRefusal`). A loop over budget and not held for it, its own try stopped,
- * is `retryLines`' to offer. `nemia approve` is offered only out of rounds: below the cap the run goes round itself, and on a round held
- * for a budget raising it is the way on (`acceptAsk`). Each offer is its sentence and the bare command it ends on (`Offer`), the sentence
- * written around the command.
+ * None on a run whose files are gone (`filesGoneRefusal`), nor on a held one (`heldRefusal`). A loop over budget and not held for it, its
+ * own try stopped, is `retryLines`' to offer. `nemia approve` is offered only out of rounds: below the cap the run goes round itself, and
+ * on a round held for a budget raising it is the way on (`acceptAsk`). Each offer is its sentence and the bare command it ends on
+ * (`Offer`), the sentence written around the command.
  * @param steps The workflow the run is judged by: its loops, their steps, and what waits on each.
  * @param run The run the offers are for.
  * @param d What the run waits on (`Decision`): only an awaiting one names loops out of rounds or held on a budget.

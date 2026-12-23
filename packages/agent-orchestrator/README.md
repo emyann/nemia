@@ -4985,12 +4985,14 @@ restart included. No pass waits on it: the place is asked off the daemon's loop.
   the sweep leaves that run, unjudged, and `nemia up` warns `<id>  not freed: pid … (…) works in …` once
   while the same processes hold it.
 
+A retry, a round, an approval or a merge of a freed run brings its worktree back (*A run's setup*, below).
+
 `wf prune` is then for what the rule leaves: a finished run nobody will merge (`--unmerged`), a run's files
 (`--artifacts`), a worktree a person has since seen to, and a store no daemon ticks.
 
 **What it removes, and how:** each worktree git lists inside `worktrees/<id>/`, by `git worktree remove`,
 never `--force`, then `git worktree prune`. What git ignores (`node_modules`, `.e2e/`) goes with it, and
-nothing a link inside it points at. Unlike `wf rm`, it commits nothing: a worktree with changes no commit
+nothing a link inside it points at: it is on no branch, so a worktree brought back later does not have it. Unlike `wf rm`, it commits nothing: a worktree with changes no commit
 has is refused, not handed off.
 
 **What it refuses**, naming each reason and its fix, with exit 2:
@@ -4999,8 +5001,7 @@ has is refused, not handed off.
   first, then `wf prune` once what was in flight has settled.
 - **a hand-off still owed**: a step settled and no pass since, whose uncommitted work and files the hand-off
   takes out of the worktree. Let a tick run first.
-- **a finished run not merged into its base**, unless `--unmerged`. Pruned, none of its steps can be tried
-  again, sent round, approved or accepted, and its branch is the one place its work is left. A cancelled
+- **a finished run not merged into its base**, unless `--unmerged`: its branch is the one place its work is left. A cancelled
   run needs no `--unmerged`: it could not be tried again anyway. It is not said beside what `wf rm` refuses
   (below), since `--unmerged` gets past none of that; once that is cleared, the next `wf prune` says it.
 - **a worktree that is dirty** (its files named), **locked** (with the `git worktree unlock`), or
@@ -5008,16 +5009,33 @@ has is refused, not handed off.
 - **a folder run** (`place: folder`): its steps' folders are its work, kept until `wf rm`.
 - whatever `wf rm` refuses, and for the same reasons: a step waiting at its gate, an ask no pass has spent.
 
-**A pruned run is marked, and read as over.** `wf prune` writes the `pruned` column of the run's row — when, and each worktree
+**A pruned run is marked, and set aside until a person asks something of it.** `wf prune` writes the `pruned` column of the run's row — when, and each worktree
 with its size — before it removes anything, so a pass that reads the run mid-prune files nothing into a
 worktree about to go. The mark is a person's fact beside the record, composed on read as a cancellation is.
 `wf get runs` prints `(pruned)` beside the run, `wf decide` says when and what it kept, and the board's run page
-has a `pruned` row. `wf retry` (with or without `--round`) and `wf approve` refuse a pruned run, and neither
-`wf decide`, `wf get runs`'s step notes nor the board offer any of them: a step over its budget reads
-`OVER BUDGET: … since the run was pruned at …` with no raise, a loop out of rounds `no round more`, a gate
-`not approved, and never can be`. The run waits on nobody, and the tick files nothing for it, whatever ask
-is written by hand. `wf rm` still forgets it, the mark with it. A run pruned again — a worktree git refused the
+has a `pruned` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
+without `--round`), `wf approve`, `--accept` and a merge are still offered and taken: the verb takes the mark back (`broughtBack`,
+`src/setup/setup.verb.ts`), then writes the ask, and the next pass makes the worktree again. An ask made while the removal still runs is
+refused, to be asked again in a moment. Pruned with `--artifacts`, the run refuses them all (`filesGoneRefusal`): the files its later
+steps read are gone, and nothing makes them again. `wf rm` still forgets it, the mark with it. A run pruned again — a worktree git refused the
 first time — is marked with the later time, and every worktree either prune removed.
+
+## A run's setup
+
+What must be ready before a run's steps are filed is a list of **duties**, worked out from the record and the disk on each pass and each
+read, and served as the run's `status.setup`. Each has a name, a holder, whether the run needs it (`required`), a state (`pending`,
+`done`, `failed`), a reason and a message. A run that works in worktrees has two: `worktree`, required, and `dependencies`, which is not:
+a failed install shows there and is tried again, and the step starts and is told to install. A run in a folder has none.
+
+- **A failed duty the run needs holds the steps that need it.** The run stays `running`, the step reads `waiting on setup: <why>` (reason
+  `Waiting`, `on` setup), and a pass tries again after 5 s, then longer each time up to 5 minutes, and files the step once it is done. A run
+  with nothing at work while its setup fails takes no place among the runs in flight.
+- **A worktree that is gone is made again** before anything is filed on it, on its branch and at the same path, so a resumed session finds
+  its folder: after a prune, once a person asks, and after a folder removed by hand. It holds what is committed on the branch, and not what
+  git ignores.
+- **With the branch gone too**, the duty is `failed` with `SourceGone` and says how to go on: put the branch back, or start a new run.
+- **Nothing of it is a state written down.** Only a duty's last failure is recorded (`Run.setup`), by the pass, so a daemon restarted in the
+  middle finishes the setup on its next pass (`src/setup/setup.ts`, proved by `contracts/run-setup.contract.ts`).
 
 ## Choosing the model per step
 
@@ -5178,7 +5196,7 @@ holding a concurrency slot forever.
 | `src/step-machine/step-machine.ts` | a step's lifecycle as a machine — pure: **`stepMove`**, whether two words read on two passes are a move it draws (`STEP_EDGES`), and its drawing (`stepMachineGraph`, `stepDiagram`); it decides nothing, held to `stepStatus` by its replay |
 | `src/wait/wait.ts` | what a run waits on before its steps are filed — pure: **`runReady`**, whether a run's roots may be filed yet (`--after`, `waitsOf`), where a wait on one run stands (`waitStanding`: succeeded, released by a person, or yours), the holds a person put on it (`holdsOf`), their words and advice, and what they refuse (`holdRefusal`, `afterRefusal`) |
 | `src/artifacts/artifacts.ts` | the files a step leaves — pure: what its brief says of them (`artifactsContract`), where one it names is found (`artifactPlace`), and the lines that list them (`artifactLines`); `artifacts/artifacts.store.ts` copies them |
-| `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a pruned or a held run refuses (`prunedRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the free sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), the runs it ends processes of (`finishedAtRest`), and its words (`leftLineNote`, `heldWords`) |
+| `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the free sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), the runs it ends processes of (`finishedAtRest`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
@@ -5189,6 +5207,7 @@ holding a concurrency slot forever.
 | `src/retry/retry-ask.ts` | trying again — pure: how a person asks for another try (`wf retry`'s modes, its ask, `messageRefusal`), the tries a step's record keeps and what they have spent (`retriesSpent`, `signoffsSpent`), a record once a try is filed (`nextTry`), the model a continued session keeps, and the words for a try due and an answered one; what reads a step's standing (`retryable`, `retriesDue`) is `retry/retry.ts`'s, and `retryRefusal` `retry/retry-refusal.ts`'s |
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |
 | `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`) |
+| `src/setup/setup.ts` | a run's setup — pure: its duties and where each stands (`setupOf`, `dutyStanding`), whether they hold the run (`setupHolds`), what a pass does about a missing workspace (`workspaceMove`), and the last failure and when to try again; `setup.verb.ts` beside it makes what is missing (`setUp`) and takes a pruned mark back (`broughtBack`) |
 | `src/cap/cap.ts` | which queued tasks a pass lets start, the only ceiling on sessions since the runtime retired its own — pure: the pool each harness counts against (`POOLS`, `poolOf`), what holds a slot (`holdsSlot`), each task's momentum off the run records (`momentumOf`), and the tasks to admit under the ceiling, per pool, in order (`toAdmit`); **`runAdmitted`**, whether the cap on runs in flight leaves a run a slot, and which runs it holds (`heldRuns`), one run's step in a repository's own checkout at a time (`heldCheckouts`), and what is still in flight when a run is called off (`inFlight`) |
 | `src/rest/rest.ts` | a finished run a pass may answer from memory — pure: what makes a run at rest (`atRest`), and which runs a task on the runtime's feed names (`evictedBy`) |
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |

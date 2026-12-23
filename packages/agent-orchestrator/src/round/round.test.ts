@@ -422,7 +422,9 @@ test('roundOffers: a loop out of rounds is offered its round, and never on a run
 describe('roundAsk and acceptAsk: each refusal carries its cause and the step it is about, beside its words', () => {
   const causeOf = (a: { refusal: string; cause: string; field?: string } | object) =>
     'cause' in a && typeof a.cause === 'string' ? { cause: a.cause, field: 'field' in a ? a.field : undefined } : assert.fail('taken');
-  const pruned = { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } } } satisfies Partial<RepositoryRun>;
+  const pruned = {
+    pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } },
+  } satisfies Partial<RepositoryRun>;
   const held = { hold: { at: '2026-09-17T01:00:00.000Z', until: ['r-0'] } } satisfies Partial<RepositoryRun>;
   const round = (r: Run, name?: string, budget?: number) =>
     roundAsk(LOOP, r, name, ALL_SUCCEEDED, saidIn(3, true), asked, [], () => undefined, budget);

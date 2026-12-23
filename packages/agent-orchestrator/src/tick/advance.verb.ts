@@ -249,7 +249,7 @@ export const advancePass = Effect.fn('advancePass')(
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
     const wrote =
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
-      Boolean(tips || heldFirst || handed.marked || [lacking, asksJudged].some((judged) => judged.read) || marked.length || timed) ||
+      [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, marked.length, timed].some(Boolean) ||
       Boolean(settled.marks.settlesCounted) ||
       ran.setup !== setupBefore;
     yield* pinsWritten(ran, pinned, wrote, {

@@ -54,7 +54,7 @@ describe('`slotNeed`: in flight while a task is filed and not settled, or a star
         need(
           run(
             { implement: 't1', review: null },
-            { setup: { worktree: { review: { reason: 'Failed', message: 'no room', at: '2026-01-01T00:00:00Z', count: 1 } } } },
+            { setup: { worktree: { review: { reason: 'MakeFailed', message: 'no room', at: '2026-01-01T00:00:00Z', count: 1 } } } },
           ),
           { t1: 'succeeded' },
         ),

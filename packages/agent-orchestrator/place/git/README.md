@@ -21,7 +21,9 @@ and no process between. What each takes and answers:
   the one already there on `name`, merges each branch of `also`, and copies in what `.worktreeinclude` lists and git ignores; asked
   with `"given": { "from", "to" }`, it writes the folder `from` whole at `to` under the worktree, anew on every ask, and keeps it out of
   git with a `.gitignore` of `*` at its top; it answers `{ "workspace", "branch", "conflicts", "notes", "given" }`, `conflicts` the
-  paths a merge left unmerged, `given` the `to` it copied to.
+  paths a merge left unmerged, `given` the `to` it copied to. With `"again": true` it brings back a worktree that is gone, on its branch as
+  it stands, without what git ignores; with the branch gone too it refuses with `"sourceGone": true`. A first cut takes up a branch left
+  with nothing of its own and refuses one with commits, which it would lose; a cut that died half way is cleared first.
 - `beside` — what a workspace's own programs need outside it, asked as a step's session is filed, so that a machine that walls its
   sessions gives it to them: `{ "workspace" }` answers `{ "beside": [{ "path", "access" }] }`. For a worktree, the folder git keeps the
   repository in (`write`: a commit writes there), whatever the layout, a bare repository or a submodule included; and each file git read

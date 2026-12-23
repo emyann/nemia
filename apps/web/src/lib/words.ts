@@ -223,8 +223,8 @@ export const HELD_TO_COME: Pick<PersonWords, 'rail' | 'meaning'> = {
 };
 
 /**
- * The rail word and meaning of a step by its state, by what it waits on where a state has a wait of its own (the pause's, the setup's), and by whether
- * a person holds the run (`runHeld`), which a step not started waits on. `runHeld` has no default, as `stepState`'s has none.
+ * The rail word and meaning of a step by its state, by what it waits on where a state has a wait of its own (the pause's, the setup's), and
+ * by whether a person holds the run (`runHeld`), which a step not started waits on. `runHeld` has no default, as `stepState`'s has none.
  * @param state The step's state.
  * @param on What the step waits on, or null where it waits on nothing.
  * @param runHeld Whether a person holds the run.

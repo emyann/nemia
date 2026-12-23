@@ -238,7 +238,8 @@ export function assess(read: AssessRead) {
 }
 
 /**
- * The steps whose worktree a pass needs for what it is due to file: each try's, each round's target, each check's and each ready step. Pure.
+ * The steps whose worktree a pass needs for what it is due to file: each try's, each round's target, each check's and each ready step.
+ * Pure.
  * @param a What the pass is due.
  */
 export const setupSteps = (a: Pick<Assessment, 'ready' | 'check' | 'retry' | 'round'>) => [

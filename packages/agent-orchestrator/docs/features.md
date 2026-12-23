@@ -2726,8 +2726,8 @@ What was built:
   run's worktrees itself, on a sweep beside its passes (`freeOnce`, README, *Freeing the space*).
 - **The pure part, in `prune/prune.ts`.** `pruneRefusal` names each reason with its fix: a folder run; a run not over (`wf cancel` first); a finished
   run not merged, unless `--unmerged`; a hand-off owed (`handOffDue`); a worktree locked, detached on a commit no branch holds, or holding
-  changes no commit has. It also refuses whatever `forgetRefusal` refuses, with `wf prune` in its fixes. `prunedRefusal` is the one wording of why
-  `wf retry` (and `--round`) and `wf approve` refuse a pruned run.
+  changes no commit has. It also refuses whatever `forgetRefusal` refuses, with `wf prune` in its fixes. A pruned run still
+  takes `wf retry` (and `--round`) and `wf approve`, which bring its worktree back (README, *A run's setup*).
 - **`prune` in prune.verb.ts** reads the run as `forget` does, finds the worktrees with `runWorktrees`, and removes them with
   `git worktree remove`, never `--force`, then `git worktree prune`. It commits nothing, since a dirty worktree is refused.
 - **The mark, `runs/<id>.pruned`**, is a person's fact beside the record, composed on read as `.cancelled` is (`readRun`), stripped by
@@ -2771,7 +2771,7 @@ What was built:
   person's own files. The rendered prompts say what each step was told, and cost a megabyte. The check logs say why a check refused. A
   folder run's `work/` is its work, and a folder run is refused.
 - **The mark** carries `artifacts: {at, bytes}` beside the worktrees; the worktrees' time moves only when a worktree goes. `prunedWords`,
-  `prunedRefusal` and `wf decide` say the files went; a file a closeout named in the directory reads `!! not kept: … — its files were
+  `filesGoneRefusal` and `wf decide` say the files went, and such a run takes no more asks; a file a closeout named in the directory reads `!! not kept: … — its files were
   removed at …`, not missing.
 - **The api** answers the artifacts route 410 for a pruned run's file, saying when and by what, where it answered 404 as if the file had
   never been made; a closeout's file there is `{path, pruned}`, and the detail's `pruned.artifacts` is `{at, bytes}` or null. **The board**

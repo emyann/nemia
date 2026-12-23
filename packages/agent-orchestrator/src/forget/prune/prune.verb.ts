@@ -321,8 +321,8 @@ const marked = Effect.fnUntraced(function* (ready: Sized, now: string) {
  * that mark lists is dropped. The worktrees `removed` are added, or every worktree this prune listed once none of them stands on disk,
  * whoever removed them and whatever the place answered; the time moves only when this prune removed one; the files' bytes `freed`
  * are added to those gone before. A prune that removed nothing, with a worktree it listed still standing or none listed, leaves the
- * mark as it reads without it (`takenBack`): gone on a run never pruned, as it was on one that was. A mark a person's ask took back while the removal ran
- * (`broughtBack`) is not written again: the pass that files the ask makes the worktree again.
+ * mark as it reads without it (`takenBack`): gone on a run never pruned, as it was on one that was. A mark a person's ask took back while
+ * the removal ran (`broughtBack`) is not written again: the pass that files the ask makes the worktree again.
  */
 const settle = Effect.fnUntraced(function* (r: Marked, removed: Pruning['worktrees'], freed: number | undefined) {
   const door = (yield* RunDoor).runs;

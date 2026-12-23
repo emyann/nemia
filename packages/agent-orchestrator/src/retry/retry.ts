@@ -9,7 +9,6 @@ import {
   DENIED_SHOWN,
   firstSentence,
   oneLine,
-  prunedWords,
   refusedCheck,
   askedOf,
   takesAsks,
@@ -680,12 +679,12 @@ const recheckWords = (status: StepStatus, modes: readonly RetryMode[]) =>
  * written around the command, `<step>: …:  nemia retry <run> <step>  (--fresh…`, so the two cannot say different things. The answer to a
  * blocked step is `answerLines`', beside its question.
  *
- * None on a run whose files are gone (`filesGoneRefusal`), nor on a held one (`heldRefusal`), whose decision is `running` and says so. A step at its gate
- * is offered its approval and its send-back (`gateLines`), never a try with nothing to change. A check that did not finish is offered
- * `--recheck` first, past a budget or not,
- * and so is a check whose refusal its step's `checkFailurePolicy:` names a person's (`personsRefusal`), its session continued beside it;
- * a step over budget, the raise, with why it stopped beside the cap, since a person pays for a broken session differently; and a remote
- * agent's try, a new Task, never its session continued, with no `--model` (`remoteRetryRefusal`).
+ * None on a run whose files are gone (`filesGoneRefusal`), nor on a held one (`heldRefusal`), whose decision is `running` and says so. A
+ * step at its gate is offered its approval and its send-back (`gateLines`), never a try with nothing to change. A check that did not finish
+ * is offered `--recheck` first, past a budget or not, and so is a check whose refusal its step's `checkFailurePolicy:` names a person's
+ * (`personsRefusal`), its session continued beside it; a step over budget, the raise, with why it stopped beside the cap, since a person
+ * pays for a broken session differently; and a remote agent's try, a new Task, never its session continued, with no `--model`
+ * (`remoteRetryRefusal`).
  *
  * @param steps The run's steps.
  * @param run The run's record.
@@ -936,9 +935,9 @@ function shownList(words: readonly string[]) {
  * `nemia decide`'s OVER BUDGET line, saying for each step why it is held. A step whose own tries cost its budget or more gives the amounts:
  * `implement ($4.25 of $3)`. A looping step held because its round would file such a step again names that step, as `nemia get runs` does:
  * `review (held: its round would file implement again, which has cost $4.25 of its $3 budget)`. Pure. Undefined with no step over budget.
- * How each ended on its own work is on its own line — FAILED, UNSIGNED, FAILED CHECK (`decision`). On a pruned run it waits on nobody, though
- * a raise is taken and brings its worktree back, as `listing` waits on nobody for it; one whose files are gone says so. On a held run it waits on nobody either: the raise is refused while the hold stands (`heldRefusal`), and asked
- * for once it lifts.
+ * How each ended on its own work is on its own line — FAILED, UNSIGNED, FAILED CHECK (`decision`). On a pruned run it waits on nobody,
+ * though a raise is taken and brings its worktree back, as `listing` waits on nobody for it; one whose files are gone says so. On a held
+ * run it waits on nobody either: the raise is refused while the hold stands (`heldRefusal`), and asked for once it lifts.
  * @param steps The run's steps.
  * @param run The run's record.
  * @param d The run's decision.
@@ -965,8 +964,9 @@ export function overBudgetLine(steps: readonly StepSpec[], run: Run, d: Decision
 /**
  * For each step that signed off blocked and may be tried again, the `nemia retry` that answers its `needs`, as `nemia decide` prints it
  * under the question. Pure. Not among `retryLines`' offers, whose shape the board reads. None for a blocked step whose session has not
- * settled, which a try would run beside, and none on a run that is not waiting on a person. None on a run whose files are gone (`filesGoneRefusal`), whose
- * question stays with nothing to answer it, nor on a held one (`heldRefusal`), whose question is asked again once the hold lifts.
+ * settled, which a try would run beside, and none on a run that is not waiting on a person. None on a run whose files are gone
+ * (`filesGoneRefusal`), whose question stays with nothing to answer it, nor on a held one (`heldRefusal`), whose question is asked again
+ * once the hold lifts.
  *
  * A closeout that asks questions is answered with an `--answer` for each (`answersOr`), one that asks none with `--message`.
  *

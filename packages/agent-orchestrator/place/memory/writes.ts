@@ -116,9 +116,9 @@ function givenCopy(found: NonNullable<ReturnType<typeof checkoutAt>>, at: string
 
 /**
  * `make`: the workspace at `at` on `name`, the branch of the run's leaf (`runBranch`), cut from `from`, brought back on its branch
- * (`again`) or taken up as it stands while its directory is one (`worktreeMake`), with each branch of `also` merged into it: one the repository lacks, or asked while a conflict stands, is a note,
- * dropped where a conflict is left. Asked with `given`, the folder is then copied in (`givenCopy`), and a copy it refuses refuses the
- * verb.
+ * (`again`) or taken up as it stands while its directory is one (`worktreeMake`), with each branch of `also` merged into it: one the
+ * repository lacks, or asked while a conflict stands, is a note, dropped where a conflict is left. Asked with `given`, the folder is then
+ * copied in (`givenCopy`), and a copy it refuses refuses the verb.
  */
 export function make(held: Held, request: PlaceRequests['make']) {
   const { repo: dir, at, run, leaf, from, also, given } = request;

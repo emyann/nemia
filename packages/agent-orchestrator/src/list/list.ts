@@ -512,7 +512,7 @@ function listedSteps(
   const atGates = new Set<string>();
   const priced = new Set<string>();
   const rows = steps.map((step) => {
-    const row: Listing['steps'][number] = lineOf(step);
+    const row: Listing['steps'][number] = setupRow(run, assessed, step.name) ?? lineOf(step);
     const spent = stepSpend(run, step.name, spendOf);
     const cost = spendKnown(spent) && !priced.has(step.name) ? { cost: spentWord(spent) } : {};
     const retry = due.find((r) => r.step === step.name);
@@ -539,8 +539,6 @@ function listedSteps(
     const { name } = step;
     const taskId = run.steps[name]?.taskId;
     const branch = run.steps[name]?.branch ?? null;
-    const setup = assessed.waitingOnSetup?.find((held) => held.step === name);
-    if (setup) return { name, message: `${SETUP_WAIT}: ${setup.message}`, ...coded({ reason: 'Waiting', on: 'setup' }), branch };
     const { status: stoodAs, own } = stoodOf(step);
     const stands: StepStatus = notFiled(run, step) && atGate(routed.get(name)) ? 'awaiting approval' : stoodAs;
     if (notFiled(run, step) && !atGate(stands)) {
@@ -601,6 +599,14 @@ function budgetStatus(step: StepSpec, status: StepStatus, read: { run: Run; step
     .map((o) => `${o.name} ${spentWord(o.spent)} of ${budgetWord(o.cap)}`)
     .join(', ')}`;
 }
+
+/** The row of a step its run's setup holds, `waiting on setup: <why>` (`waitingOnSetup`): undefined for any other. */
+const setupRow = (run: Pick<Run, 'steps'>, assessed: Assessment, name: string) => {
+  const held = assessed.waitingOnSetup?.find((one) => one.step === name);
+  if (held === undefined) return undefined;
+  const branch = run.steps[name]?.branch ?? null;
+  return { name, message: `${SETUP_WAIT}: ${held.message}`, ...coded({ reason: 'Waiting', on: 'setup' }), branch };
+};
 
 /** The row of a step whose task the engine has no record of: `lost`, with the task it names. */
 const lostRow = (name: string, taskId: string | null | undefined, branch: string | null) => ({
@@ -878,8 +884,8 @@ export const shownNote = (s: Pick<Listing['steps'][number], 'note' | 'denied' | 
 /**
  * A step at its gate, beside its line on `nemia get runs`: the two things a person can say, as the commands that say them. The send-back
  * goes to the step itself (`sendBackTo`).
- * Its files gone, neither word is left: `nemia approve` and `nemia retry` are each refused there (`filesGoneRefusal`). Cancelled, neither is either
- * (`approvalRefusal`): a cancelled run files nothing more, held or not. Held, neither is yet (`heldRefusal`).
+ * Its files gone, neither word is left: `nemia approve` and `nemia retry` are each refused there (`filesGoneRefusal`). Cancelled, neither
+ * is either (`approvalRefusal`): a cancelled run files nothing more, held or not. Held, neither is yet (`heldRefusal`).
  */
 const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step: string, back: readonly string[]) => {
   const held = holdOf(run);

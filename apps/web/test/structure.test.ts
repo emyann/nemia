@@ -56,7 +56,19 @@ import {
 import type { Node } from 'tsrs/ast';
 import { parsed } from 'test-kit/compiler';
 import { KINDS } from 'objects';
-import { ASKING, CARD_WORDS, ENDED, HELD_TO_COME, NOW_WORDS, OFFERS, PAUSED, PERSON, PROPOSAL_WORDS, SETTING_UP, STANDING } from '../src/lib/words.ts';
+import {
+  ASKING,
+  CARD_WORDS,
+  ENDED,
+  HELD_TO_COME,
+  NOW_WORDS,
+  OFFERS,
+  PAUSED,
+  PERSON,
+  PROPOSAL_WORDS,
+  SETTING_UP,
+  STANDING,
+} from '../src/lib/words.ts';
 
 const WEB = path.join(import.meta.dirname, '..');
 

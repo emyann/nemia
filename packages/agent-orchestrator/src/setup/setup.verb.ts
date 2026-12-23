@@ -75,7 +75,7 @@ const depsRecorded = Effect.fnUntraced(function* (run: Run, step: string, deps: 
   return setupFailed(run, 'dependencies', step, { reason: 'MakeFailed', message }, yield* Clock.currentTimeMillis);
 });
 
-/** Why a worktree was not made for `step`, written on the run over the last failure, with what to do where nothing is left to make it of. */
+/** Why a worktree was not made for `step`, written on the run over the last failure, with what to do where its branch is gone. */
 const failedFor = Effect.fnUntraced(function* (run: Run, step: string, made: Uncut) {
   const failed = made.gone
     ? {
@@ -142,6 +142,16 @@ const remade = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, name
   return true;
 });
 
+/** Whether `name` may be filed on the workspace `named` for it: a worktree of the run's own that is gone is made again first. */
+const readyOn = Effect.fnUntraced(function* (f: Filing, run: RepositoryRun, name: string, named: string | undefined, now: number) {
+  const workspace = named !== undefined && ownWorktree(f.home, run, named) ? named : undefined;
+  const stands = workspace !== undefined && fs.existsSync(workspace);
+  const move = workspaceMove({ recorded: workspace !== undefined, stands, waiting: now < nextAttempt(run, name) });
+  if (move === 'use') setupDone(run, 'worktree', name);
+  if (move === 'remake' && workspace !== undefined) return yield* remade(f, run, name, workspace);
+  return move !== 'wait';
+});
+
 /**
  * The setup of a pass, before it files: each worktree a filing due needs and is not on disk made again from its branch, at its path
  * (`workspaceMove`), and what of the filing is ready to go, a step whose worktree failed left out until its next attempt. A ready step's
@@ -158,12 +168,7 @@ export const setUp = Effect.fn('setUp')(function* (f: Filing, due: Filed) {
   const filed = new Set([...tried, ...due.rounds.map((r) => r.target), ...due.checks]);
   for (const name of new Set([...filed, ...due.ready])) {
     const named = filed.has(name) ? run.steps[name]?.workspace : readyIn(f, stepNamed(f, name));
-    const workspace = named !== undefined && ownWorktree(f.home, run, named) ? named : undefined;
-    const stands = workspace !== undefined && fs.existsSync(workspace);
-    const move = workspaceMove({ recorded: workspace !== undefined, stands, waiting: now < nextAttempt(run, name) });
-    if (move === 'use') setupDone(run, 'worktree', name);
-    if (move === 'wait') held.add(name);
-    if (move === 'remake' && workspace !== undefined && !(yield* remade(f, run, name, workspace))) held.add(name);
+    if (!(yield* readyOn(f, run, name, named, now))) held.add(name);
   }
   if (!held.size) return due;
   return {
@@ -176,7 +181,8 @@ export const setUp = Effect.fn('setUp')(function* (f: Filing, due: Filed) {
 
 /**
  * The workspace cut for a ready step (`workspaceFor`), and what it needs besides itself (`besideHeard`): undefined, and noted, where the
- * place gave either no answer, or where a duty the run needs failed. What came of the worktree and of its dependencies is written on the run.
+ * place gave either no answer, or where a duty the run needs failed. What came of the worktree and of its dependencies is written on the
+ * run.
  * @param home The store's root.
  * @param f The pass's filing, whose run is written.
  * @param step The ready step.

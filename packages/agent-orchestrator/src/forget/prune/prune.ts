@@ -1,11 +1,11 @@
 /**
  * Pruning a finished run: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`)
- * and what a run whose files went or a held one refuses (`filesGoneRefusal`, `heldRefusal`), and the lines that say what it frees (`pruneLines`); and
- * the daemon's rule for a finished run: which runs it may free (`freeable`), which of them a sweep takes (`freeTurn`), why it leaves
- * one out until a person acts (`untaken`, `untakenWords`), and what it says of one it left (`freeSaid`) or freed (`freedLine`); and the
- * sweep's backstop behind the runtime: which run a process of this user is of (`runOfEnvironment`), what the sweep does with it
- * (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), which runs it ends processes of (`finishedAtRest`), and its words
- * (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. And the rule for a resting run's installed
+ * and what a run whose files went or a held one refuses (`filesGoneRefusal`, `heldRefusal`), and the lines that say what it frees
+ * (`pruneLines`); and the daemon's rule for a finished run: which runs it may free (`freeable`), which of them a sweep takes (`freeTurn`),
+ * why it leaves one out until a person acts (`untaken`, `untakenWords`), and what it says of one it left (`freeSaid`) or freed
+ * (`freedLine`); and the sweep's backstop behind the runtime: which run a process of this user is of (`runOfEnvironment`), what the sweep
+ * does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), which runs it ends processes of (`finishedAtRest`), and its
+ * words (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. And the rule for a resting run's installed
  * dependencies: when its clock says they are cleared (`depsIdle`, proved by `contracts/deps-idle.contract.ts`), whether a process works in
  * a folder (`worksIn`), and what is said of a run cleared (`depsClearedLine`); `deps.verb.ts` applies it. Pure.
  */
@@ -53,8 +53,8 @@ export function filesGoneRefusal(run: Run, what: string) {
 }
 
 /**
- * What a person does first on a pruned run for a verb that takes none of it: bring its worktree back by a retry, or start a new run where its
- * files are gone. Pure.
+ * What a person does first on a pruned run for a verb that takes none of it: bring its worktree back by a retry, or start a new run where
+ * its files are gone. Pure.
  * @param run The pruned run.
  */
 export const pastPrune = (run: Pick<Run, 'id' | 'pruned'>) =>

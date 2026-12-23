@@ -2,13 +2,14 @@
  * `make`: the workspace a step works in, cut for it — a worktree at `at` on a new branch `name`, the run's branch for the leaf
  * (`runBranch`), from `from`, or the one already there on `name`, taken up where it stands, as a pass that died before filing the step left
  * it. Asked `again`, for a workspace made before and gone since, it is made on its branch as the branch stands, and refused, saying
- * `sourceGone`, where the branch is gone too; what it does of what it finds is `worktreeMake`'s. Each branch of `also` is merged into it, in order; a merge that conflicts is left conflicted, markers and all, since resolving it is
- * the step's work. Then what `.worktreeinclude` lists in `repo` and git ignores there is copied in, never over a file already there, never
- * from outside the repository, and never a `node_modules`, which the orchestrator makes. Asked with `given`, the folder `given.from` is
- * then written whole at `given.to` of the worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes
- * `{ repo, at, run, leaf, from, also, given?, again? }`; answers `{ workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left
- * unmerged, what a person should hear of the copies and of a merge that failed, and `given.to` once copied. Refuses a `repo` that is no
- * directory, an `at` that holds a worktree on another branch, a cut git will not make, in git's words, and a copy `givenCopy` refuses.
+ * `sourceGone`, where the branch is gone too; what it does of what it finds is `worktreeMake`'s. Each branch of `also` is merged into it,
+ * in order; a merge that conflicts is left conflicted, markers and all, since resolving it is the step's work. Then what `.worktreeinclude`
+ * lists in `repo` and git ignores there is copied in, never over a file already there, never from outside the repository, and never a
+ * `node_modules`, which the orchestrator makes. Asked with `given`, the folder `given.from` is then written whole at `given.to` of the
+ * worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes `{ repo, at, run, leaf, from, also, given?, again? }`; answers `{
+ * workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left unmerged, what a person should hear of the copies and of a
+ * merge that failed, and `given.to` once copied. Refuses a `repo` that is no directory, an `at` that holds a worktree on another branch, a
+ * cut git will not make, in git's words, and a copy `givenCopy` refuses.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,8 +56,8 @@ const ADDS = {
 
 /**
  * The worktree at `at` on `name`, taken up or made as `worktreeMake` answers: undefined once it is there, else why not. What a cut that
- * died half way left there is cleared first, by force, since it holds no work, and git's entries of worktrees gone from the disk are dropped,
- * which would refuse the path and the branch.
+ * died half way left there is cleared first, by force, since it holds no work, and git's entries of worktrees gone from the disk are
+ * dropped, which would refuse the path and the branch.
  */
 function* stood({ repo, at, from, again }: PlaceRequests['make'], name: string) {
   const { found, head } = yield* standingAt(repo, at, name);

@@ -128,12 +128,12 @@ export default {
    * A skill named with its folder, and a skill of the repository's that is a link. The page writes a folder of the checkout with two skills
    * of its own, an agent of yours that gives one and a workflow of yours whose step adds the other, each named `folder:name`: read in
    * FACTORIES' `hiring`, the factory on the checkout, made to offer that workflow and taken back after (the default factory reading no
-   * repository), the step's page and the agent's draw each as a link as its line writes it, which opens its page; the factory's Skills page
-   * lists both with their folder, and the picker offers none. In the default factory the workflow does not read, a
-   * skill named with its folder needing a repository, and offers no builder. Of the repository's own skills, read in `hiring` and listed by
-   * no page of the default factory, the one linked to a folder inside the checkout reads on its page; the one linked outside does not, and
-   * its page says the refusal. Every request is answered: no page here is refused. The page takes back all it wrote, so each
-   * visit, in either theme, reads the store as seeded.
+   * repository), the step's page and the agent's draw each as a link as its line writes it, and the step's opens its page; the factory's
+   * Skills page lists both with their folder, each a link to its page, and the picker offers none. In the default
+   * factory the workflow does not read, a skill named with its folder needing a repository, and offers no builder. Of the repository's own
+   * skills, read in `hiring` and listed by no page of the default factory, the one linked to a folder inside the checkout reads on its
+   * page; the one linked outside does not, and its page says the refusal. Every request is answered: no page here is refused. The page
+   * takes back all it wrote, so each visit, in either theme, reads the store as seeded.
    */
   name: 'folder-skills',
   route: '/agents',
@@ -147,7 +147,11 @@ export default {
       await expectListed(page);
       await expectAgent(page);
       await picture(page, page.locator(`form[data-agent-form="${FOLDER_SKILLS.agent}"] [data-given-skills]`), 'agent');
-      await page.locator(`[data-given-skills] a[data-skill-link="${folderSkill(FOLDER_SKILLS.agentSkill).written}"]`).click();
+      await goto(page, `/factories/${FACTORIES.hiring.name}/skills`);
+      await page
+        .locator(`[data-factory-skill="${folderSkill(FOLDER_SKILLS.agentSkill).written}"] a[href^="/factories/"]`)
+        .first()
+        .click();
       await expectPage(page, FOLDER_SKILLS.agentSkill);
       await expectNoBuilder(page);
       await expectStep(page);

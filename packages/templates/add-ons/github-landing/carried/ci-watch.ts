@@ -551,9 +551,12 @@ const absentSaid = (branch: string, prs: readonly Pr[]) => {
 const RETRY =
   "  Merge the base into the run's branch, resolve the conflicts, commit, and open the round again:\n  git merge main-worktree/HEAD";
 
-/** The words for a pull request GitHub says conflicts with its base, where no \`pull_request\` workflow runs. */
+/**
+ * The words for a pull request GitHub says conflicts with its base, where no \`pull_request\` workflow runs: the head it conflicts at
+ * first, which `headNamed` reads back.
+ */
 const conflictSaid = (pr: Pr, check: string) =>
-  `GitHub says #${pr.number} conflicts with its base \`${pr.baseRefName}\`, and it runs no \`pull_request\` workflow on a conflicting ` +
+  `GitHub says #${pr.number} at ${short(pr.headRefOid)} conflicts with its base \`${pr.baseRefName}\`, and it runs no \`pull_request\` workflow on a conflicting ` +
   `head, so no \`${check}\` would come.${RETRY.replace(/^ {2}/, ' ')}`;
 
 /**
@@ -596,12 +599,13 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
       };
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
+      const message = `#${pr.number} at ${short(pr.headRefOid)} did not take its base in: ${err.message}`;
       if (err instanceof Unmerged && waitNode(a.step)) {
         forwarded(a.repo, pr.baseRefName);
-        return sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: err.files }, { message: err.message, reason: 'RefreshRefused' });
+        return sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: err.files }, { message, reason: 'RefreshRefused' });
       }
-      if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message: err.message, reason: 'RefreshRefused' });
-      return { status: 'False' as const, message: err.message, unblock: 'person' as const };
+      if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message, reason: 'RefreshRefused' });
+      return { status: 'False' as const, message, unblock: 'person' as const };
     }
   } finally {
     process.chdir(HOME);
@@ -680,6 +684,16 @@ function headWaitSaid({ pr, ci, ourEntries, head, check }: HeadReading) {
   return `${head}: no context was reported yet, and \`${check}\` is the one context the base branch requires: ${pr.url}/checks`;
 }
 
+/** How the words of a red that is re-run begin, naming its head: `rerunning` reads them back. */
+const redSaid = (head: string) => `${head} was red on`;
+
+/**
+ * Whether the condition already says this head was red and is re-run, and that re-run has no verdict yet: the words stand until it has, so
+ * the red is not lost behind a plain wait. Read from what is written, so a restarted program keeps them too.
+ */
+const rerunning = ({ ci, head, served }: HeadReading) =>
+  (ci === 'pending' || ci === 'absent') && (served.condition?.message ?? '').startsWith(redSaid(head));
+
 /** The act `headWrite` decided done, and what it writes. */
 function headSaid(a: Asked, act: Act, r: HeadReading) {
   if (act === 'pass') return { status: 'True' as const, message: headPassSaid(r) };
@@ -690,10 +704,11 @@ function headSaid(a: Asked, act: Act, r: HeadReading) {
   if (act === 'rerun') {
     const again = rerunOnce(r.ourEntries, a.cwd);
     if (!again?.runs.length) return falsely(a, r, again?.lines ?? [], 'recheck');
-    const done = `${r.head} was red, and the failed jobs of run ${again.runs.join(', ')} were re-run once:`;
+    const done = `${redSaid(r.head)} ${jobsSaid(failedIn(a, r.entries), r.ourEntries, r.check)}, and its failed jobs are re-run once (run ${again.runs.join(', ')})`;
     return { status: 'Unknown' as const, message: [done, r.red.line, ...again.lines].join('\n') };
   }
   if (act === 'refuse') return waitNode(a.step) ? redSentBack(a, r) : falsely(a, r, [], 'retry');
+  if (act === 'wait' && rerunning(r)) return undefined;
   if (act === 'wait' && !((r.served.condition?.message ?? '').includes(REFUSED_DISPATCH) && r.ci === 'absent'))
     return { status: 'Unknown' as const, message: headWaitSaid(r) };
   return undefined;
@@ -710,6 +725,10 @@ function redSentBack(a: Asked, r: HeadReading) {
   return sentBack(a.id, a.step.name, { cause: 'red', said: message }, { message, reason: CI_RED });
 }
 
+/** The jobs of `entries` that did not pass, each entry over and not a pass read into its jobs. */
+const failedIn = (a: Asked, entries: readonly Entry[]) =>
+  entries.filter((entry) => !pending(entry) && verdict(entry) !== PASSED).flatMap((entry) => jobsFailing(a.cwd, entry));
+
 /** The jobs of a red head by name, for its first sentence: those that did not pass but the context itself, or the context's verdict. */
 function jobsSaid(failed: readonly Entry[], ours: readonly Entry[], check: string) {
   const names = [...new Set(failed.map(nameOf))].filter((name) => name !== check);
@@ -724,7 +743,7 @@ function jobsSaid(failed: readonly Entry[], ours: readonly Entry[], check: strin
  */
 function falsely(a: Asked, r: HeadReading, rerun: string[], unblock: Unblock) {
   const { pr, ourEntries, entries, red, check } = r;
-  const failed = entries.filter((entry) => !pending(entry) && verdict(entry) !== PASSED).flatMap((entry) => jobsFailing(a.cwd, entry));
+  const failed = failedIn(a, entries);
   return {
     status: 'False' as const,
     message: [
@@ -958,7 +977,8 @@ function saidOf(a: Asked, waiting: ServedStepCheck, name: (typeof CONDITIONS)[nu
 }
 
 /**
- * The head a red names, off its first line (`at <12 hex>`), as `falsely` writes it: undefined where it names none, as a person's own word.
+ * The head a False names, off its first line (`at <12 hex>`), as `falsely`, `conflictSaid` and `refreshed` write it:
+ * undefined where it names none, as a person's own word.
  * @param message What the condition says.
  */
 const headNamed = (message: string) => /\bat `?([0-9a-f]{12})\b/.exec(message.split('\n')[0] ?? '')?.[1];
@@ -998,7 +1018,7 @@ function rejudged(a: Asked, served: ServedStepCheck, landed: ServedStepCheck | u
     return undefined;
   }
   const at = pr?.state === 'MERGED' ? `#${pr.number} is merged` : `the branch is at ${short(tip ?? '')}`;
-  const said = status === 'False' ? `ci was red at ${head}, and ${at}` : 'The landing found ci red after it passed';
+  const said = status === 'False' ? `ci was not green at ${head}, and ${at}` : 'The landing found ci red after it passed';
   return { status: 'Unknown' as const, message: `${said}: it is judged again.`, reason: 'Rejudged' };
 }
 

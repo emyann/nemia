@@ -606,6 +606,16 @@ test('a red at the land step is re-run once, and one that stands is sent back on
   const first = pass(landOn(repo), redAt(head, 1));
   assert.equal(asked(first.calls, 'run rerun 1234 --failed').length, 1, first.err);
   assert.deepEqual([first.asked, first.written.map((w) => w.status)], [[], ['Unknown']]);
+  const rerun = first.written[0]?.message ?? '';
+  const sentence = rerun.split('\n')[0] ?? '';
+  for (const part of [head.slice(0, 12), 'was red', 'api', 're-run']) assert.ok(sentence.includes(part), sentence);
+  const pendingRerun = redAt(head, 2).map((rule) =>
+    rule.when === 'actions/jobs/5678' ? { ...rule, out: JSON.stringify({ run_attempt: 1 }) } : rule,
+  );
+  const awaited = pass(landOn(repo, { status: 'Unknown', message: rerun }), pendingRerun);
+  assert.deepEqual([awaited.asked, awaited.written], [[], []], 'the red stays said while its re-run is pending');
+  const elsewhere = pass(landOn(repo, { status: 'Unknown', message: rerun.replace(head.slice(0, 12), '0123456789ab') }), pendingRerun);
+  assert.equal(elsewhere.written.length, 1, 'the red of another head is not kept');
 
   const red = pass(landOn(repo), redAt(head, 2));
   assert.deepEqual(
@@ -677,6 +687,35 @@ test('with a conflict and a red sent back already the third waits on a person, s
 
   const byWord = landOn(tree, { status: 'False', message: 'not today' }, {}, 'failed (check)');
   assert.deepEqual(pass(byWord, redAt(moved, 2)).written, [], 'a False that names no head is a person’s, and stands');
+});
+
+test('a third conflict left to a person names the head it was met at, refreshed or not, and is judged again once the branch leaves it', () => {
+  for (const refresh of [REFRESH, ['--refresh', '']]) {
+    const w = world('other');
+    const { run: tree, tip } = w.runs['r-1'];
+    const listing = (head: string) => [{ when: 'pr list', out: JSON.stringify([listed('r-1', head, 'CONFLICTING')]) }];
+    const flags = ['--wait-on-ci', 'true', ...refresh];
+    const third = pass(servedLanding(w.repo, tree), listing(tip), { NEMIA_MERGES: '2' }, flags);
+    assert.deepEqual(
+      third.written.map((x) => [x.status, x.unblock]),
+      [['False', 'person']],
+      third.err,
+    );
+    const message = third.written[0]?.message ?? '';
+    const failed = landOn(tree, { status: 'False', message }, {}, 'failed (check)');
+    assert.deepEqual(pass(failed, listing(tip), {}, flags).written, [], 'the same head is not judged twice');
+    fs.writeFileSync(path.join(tree, 'fix.ts'), 'export const fixed = true;\n');
+    gitIn(tree, 'add', '-A');
+    gitIn(tree, 'commit', '-qm', 'the fix');
+    const moved = gitIn(tree, 'rev-parse', 'HEAD').trim();
+    assert.deepEqual([pass(failed, listing(tip), {}, flags).written, remoteTip(w)], [[], moved]);
+    const shown = pass(failed, listing(moved), {}, flags);
+    assert.deepEqual(
+      shown.written.map((x) => [x.name, x.status, x.reason]),
+      [['ci', 'Unknown', 'Rejudged']],
+      shown.err,
+    );
+  }
 });
 
 test('a ci that passed and the landing then found red is written Unknown, for its next try to judge', () => {

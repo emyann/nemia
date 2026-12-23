@@ -158,8 +158,8 @@ test('a True written for the try files the check that passes the step, and the n
   const spec = w.b.tasks.get(checks(w)[0] ?? '')?.spec;
   assert.deepEqual(
     [spec?.priority, spec?.resources],
-    [2, { requests: { memory: '3Gi' } }],
-    'a condition check goes at the checks’ priority and asks the checks’ default',
+    [2, { requests: { memory: '64Mi' } }],
+    'a condition check goes at the checks’ priority and asks what its shell needs, not the checks’ default',
   );
   w.b.settle(checks(w)[0] ?? '', 'succeeded', { exitCode: 0 });
   assert.deepEqual((await pass(w)).filed, ['review']);

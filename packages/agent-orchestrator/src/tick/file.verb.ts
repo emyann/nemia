@@ -102,16 +102,23 @@ import { setting } from '../config/config.store.ts';
 type Spec = Parameters<Engine['file']>[0];
 
 /**
- * What a step's check asks of the machine, a container's `resources`: its `checkMemory:`, else the daemon's default for a check
- * (`WF_CHECK_MEMORY_REQUEST`), as `requests.memory` alone, or nothing, where the engine's default request stands (`WF_MEMORY_REQUEST`). The
- * runtime gives a request alone the engine's default limit beside it.
+ * What one of a step's checks asks of the machine, a container's `resources`: its own `memoryRequest:`, else its step's `checkMemory:`,
+ * else the daemon's default for a check (`WF_CHECK_MEMORY_REQUEST`), as `requests.memory` alone, or nothing, where the engine's default
+ * request stands (`WF_MEMORY_REQUEST`). The runtime gives a request alone the engine's default limit beside it.
  * @param step The step whose check it is.
- * @param byDefault What a check asks where its step names none, or undefined where the daemon gives none.
+ * @param check The check.
+ * @param byDefault What a check asks where neither names any, or undefined where the daemon gives none.
  */
-const checkRequestOf = (step: StepSpec, byDefault?: string) => {
-  const memory = step.checkMemory ?? byDefault;
+const checkRequestOf = (step: StepSpec, check: CheckSpec, byDefault?: string) => {
+  const memory = check.memoryRequest ?? step.checkMemory ?? byDefault;
   return memory === undefined ? {} : { resources: { requests: { memory } } };
 };
+
+/**
+ * What the task of a condition written asks of the machine: a shell that prints the writer's message and exits, whatever the step's
+ * other checks run, so a verdict is never held back by the memory a test suite asks.
+ */
+const CONDITION_RESOURCES = { requests: { memory: '64Mi' } };
 
 /**
  * The pass's closer of the tasks held open that wait for a word: `closeWaiting` closes one, and answers with the engine's refusal as a
@@ -740,7 +747,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       brief: command,
       cwd: workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
-      ...checkRequestOf(step, byDefault),
+      ...checkRequestOf(step, check, byDefault),
       config: {
         command: checkArgv(command, firstThing),
         env,
@@ -766,8 +773,6 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
   const standing = standingOfCondition(run, name, condition);
   if (standing === 'running') return;
   const written = writtenFor(run, name, condition);
-  const step = stepNamed(f, name);
-  const byDefault = yield* setting('checkMemoryRequest');
   yield* asked(
     'file',
     e.file({
@@ -777,7 +782,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
       brief: `condition: ${condition}`,
       cwd: recordNamed(run, name).workspace ?? run.workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
-      ...checkRequestOf(step, byDefault),
+      resources: CONDITION_RESOURCES,
       config: {
         command: ['sh', '-c', `printf '%s\\n' "$WF_CONDITION_MESSAGE"; exit ${standing === 'passed' ? 0 : 1}`],
         env: { WF_CONDITION: condition, WF_CONDITION_MESSAGE: written?.message ?? '' },

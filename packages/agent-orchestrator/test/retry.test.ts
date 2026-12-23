@@ -1022,8 +1022,9 @@ describe('a step judged by named checks: the pass files them in their order, eac
     run = await startedRun(
       implementThenReview([
         'retries: 1',
+        'checkMemory: 4Gi',
         'checks:',
-        '  - { name: probe, run: npm run probe }',
+        '  - { name: probe, run: npm run probe, memoryRequest: 256Mi }',
         '  - { name: own, run: npm test, after: [probe] }',
         '  - { name: ci, run: npm run ci, after: [own] }',
       ]),
@@ -1032,12 +1033,14 @@ describe('a step judged by named checks: the pass files them in their order, eac
     ended(`${run.id}-implement`, 'succeeded', { closeout: SIGNED });
     await tick(run.id);
     assert.equal(b.tasks.get(checkTask('probe'))?.spec.config?.env?.WF_CHECK, 'probe');
+    assert.deepEqual(b.tasks.get(checkTask('probe'))?.spec.resources, { requests: { memory: '256Mi' } }, 'its own ask');
     assert.deepEqual([b.tasks.has(checkTask('own')), b.tasks.has(checkTask('ci'))], [false, false]);
   });
   s.test('the first passes: the next pass files the second, and the record names both', async () => {
     ended(checkTask('probe'), 'succeeded', { exitCode: 0 });
     await tick(run.id);
     assert.equal(b.tasks.get(checkTask('own'))?.spec.config?.env?.WF_CHECK, 'own');
+    assert.deepEqual(b.tasks.get(checkTask('own'))?.spec.resources, { requests: { memory: '4Gi' } }, "its step's `checkMemory:`");
     assert.equal(b.tasks.has(checkTask('ci')), false);
     const tasks = runRecord(ROOT, run.id).steps.implement?.check?.tasks ?? {};
     assert.deepEqual([tasks.probe, tasks.own], [checkTask('probe'), checkTask('own')]);

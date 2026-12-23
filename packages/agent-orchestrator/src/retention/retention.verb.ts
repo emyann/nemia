@@ -102,8 +102,8 @@ const sweptLeftovers = Effect.fn('sweptLeftovers')(function* (home: string) {
  *
  * - each release a sweep moved aside and did not delete is deleted, then a crashed upgrade's leftovers (`sweptLeftovers`);
  * - with no pointer — a store that runs no install, every test daemon's — it stops there, asking the engine nothing;
- * - else the engine's attempts in flight are read (`inFlight`): a local one pins the release its image sits under, or, having recorded
- *   none, holds every removal; a remote agent's (`a2a:`) runs on no release here;
+ * - else the engine's attempts in flight are read, of the tasks not over (`unfinished`, `inFlight`): a local one pins the release its
+ *   image sits under, or, having recorded none, holds every removal; a remote agent's (`a2a:`) runs on no release here;
  * - `retention` says which go, and each is moved aside by `removeRelease`, which refuses while a build is under way or the pointer has
  *   moved onto it since, then deleted.
  *
@@ -121,7 +121,7 @@ export const retainOnce = Effect.fn('retainOnce')(function* (
   if (current === null) return { removed: [], held: 'no pointer', swept, lines: sweptLines } satisfies Retained;
   const installed = newestFirst(installedReleases(home));
   const e = yield* EngineService;
-  const listed = yield* asked('retain', e.list());
+  const listed = yield* asked('retain', e.unfinished());
   const flying = inFlight(listed.views).filter((s) => !s.remote);
   const releases = realReleasesDir(home);
   const sessions = flying.flatMap((s) => {

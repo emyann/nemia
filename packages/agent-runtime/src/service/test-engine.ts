@@ -10,10 +10,10 @@
  * next; `plantMcpState(name, state)` plants the state a server reads as, `failMcpState(why)` makes the next read a look that failed,
  * and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states once rather than once per task.
  *
- * It keeps `file`, `view`, `list`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `interrupt`, `answer`, `transcript`, `forget`, `kept`,
- * `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the four account
- * sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each
- * answering what the real engine answers over a harness that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART`
+ * It keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `interrupt`, `answer`, `transcript`,
+ * `forget`, `kept`, `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the
+ * four account sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each answering what the real engine answers over a harness
+ * that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART`
  * there what this one cannot say. Every other verb dies naming itself. Reached from another package through `agent-runtime/testing`
  * alone, and by no file of a `src`.
  */
@@ -248,7 +248,7 @@ const transcriptOf = (tasks: Map<string, TestTask>) =>
   }) satisfies EngineShape['transcript'];
 
 /** The verbs whose asking `io` counts as one read each: what the stand-in answers out of what it holds. */
-const READS = ['view', 'list', 'logs', 'output', 'inUse', 'transcript'] as const;
+const READS = ['view', 'list', 'unfinished', 'logs', 'output', 'inUse', 'transcript'] as const;
 
 /**
  * `verbs` with each read of `READS` counted once as it is asked, and `io`, which answers the count so far: the reads a test's verbs
@@ -600,6 +600,14 @@ const keptOf = (
       const ids = taskIds === undefined ? [...tasks.keys()] : [...new Set(taskIds)];
       return Effect.succeed({ views: ids.map((id) => viewOf(id, tasks.get(id))), unreadable: [] });
     },
+    unfinished: () =>
+      Effect.sync(() => {
+        const views = [...tasks].map(([id, t]) => viewOf(id, t));
+        return {
+          views: views.filter(({ state }) => state.settled === null || state.attempts.at(-1)?.ended === null),
+          unreadable: [],
+        };
+      }),
     stop: (id) =>
       Effect.gen(function* () {
         const t = tasks.get(id);

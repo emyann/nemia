@@ -34,6 +34,7 @@ const ENGINE_VERBS = {
   view: { phase: 'journals', changes: 'none' },
   path: { changes: 'none' },
   list: { phase: 'journals', changes: 'none' },
+  unfinished: { phase: 'journals', changes: 'none' },
   stop: { phase: 'act', changes: first },
   logs: { phase: 'journals', changes: 'none' },
   transcript: { phase: 'journals', changes: 'none' },

@@ -160,6 +160,14 @@ export const Removing: Story = {
 
 /** A change of what it runs after, refused: the cards it ran after are back, and the api's words are handed on. */
 export const AfterRefused: Story = {
+  tags: ['network', 'overlay'],
+  decorators: [
+    (Story) => (
+      <div style={{ minHeight: 420 }}>
+        <Story />
+      </div>
+    ),
+  ],
   args: { entry: { ...unstartedCard('decode-the-reads', FACTORY), after: ['first-slice'] } },
   parameters: {
     msw: [

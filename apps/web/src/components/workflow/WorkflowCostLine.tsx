@@ -108,7 +108,7 @@ function CostLineForm({
         placeholder="$80"
         value={draft}
         onAmount={setDraft}
-        className="w-36"
+        className="max-w-36 min-w-0 grow basis-28"
         inputClassName="font-mono"
       />
       <PendingButton type="submit" variant="outlined" pending={pending && asking === 'save'} isDisabled={pending || !savable}>

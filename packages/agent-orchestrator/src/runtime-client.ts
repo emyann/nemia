@@ -359,6 +359,7 @@ export const taskStoreOps = (root: string) => {
     bodies: filesBodies(engineRoot(root)),
     list: asJournal(rows.list),
     read: (taskId) => Effect.mapError(rows.read(taskId), (cause) => new JournalError({ taskId, message: cause.message })),
+    readOnce: (taskId) => Effect.mapError(rows.readOnce(taskId), (cause) => new JournalError({ taskId, message: cause.message })),
     append: (taskId, entry) =>
       rows.append(taskId, entry).pipe(
         Effect.catchTag('TaskRefused', (refused) =>

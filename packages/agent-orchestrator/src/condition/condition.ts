@@ -6,12 +6,15 @@
  * the pass reads, and nothing is carried between them.
  */
 import type { ConditionOverdue } from '../../contracts/condition-overdue.contract.ts';
+import type { ConditionRejudged } from '../../contracts/condition-rejudged.contract.ts';
 import type { ConditionStanding } from '../../contracts/condition-standing.contract.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
 import type { CheckUnblock, ConditionReason } from 'objects';
 import type { Actor } from 'objects';
-import type { ConditionWritten, Run, StepRecord } from '../record/record.ts';
+import { checkTaskId, type ConditionWritten, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
+import { stepChecks, type StepSpec } from '../step/step.ts';
+import { checkStandings } from '../check/index.ts';
 
 /**
  * Where a check that waits on a condition stands: passed once its condition is written True for the try the step is on, refused once it
@@ -43,6 +46,19 @@ export const conditionWriteRefusal: ConditionWriteRefusalOf = (writer, target, s
   if (!step.waitsOn.some((name) => name === target.condition)) return 'Undeclared';
   if (target.try !== step.currentTry) return 'OtherTry';
   return null;
+};
+
+/**
+ * Whether a check that waits on a condition is judged again, because the condition was written again after the check's verdict was
+ * recorded and no longer says it: any other word against a verdict of this try, only a False against one a recheck kept. Never on a step
+ * whose every check passed, nor where nothing is written for this try. Proved by `contracts/condition-rejudged.contract.ts`.
+ * @param r Where the check stands off its task, whether this try recorded it, and what its condition is written now.
+ * @public
+ */
+export const conditionRejudged: ConditionRejudged = (r) => {
+  if (r.over || r.written === null) return false;
+  if (r.recorded === 'refused') return r.own && r.written !== 'False';
+  return r.recorded === 'passed' && (r.written === 'False' || (r.own && r.written === 'Unknown'));
 };
 
 export type WrittenFor = ConditionWritten;
@@ -192,6 +208,34 @@ export const conditionWaitWords = (
       return `waits on condition ${name}, ${said}: its writer, the program ${writer.program}, ${fix}; or write it: ${byHand}`;
     })
     .join(' · ');
+
+/**
+ * The checks of a step that are judged again, by name, because each one's condition was written again after its verdict was recorded
+ * (`conditionRejudged`): none while a check of the step is still running, so nothing is moved from under it.
+ * @param run The run, whose step record names the checks' tasks and holds what was written for the try the step is on.
+ * @param step The step, whose checks name the conditions they wait on.
+ * @param phaseOf The phase of a task the engine holds, by its id.
+ */
+export const rejudgedConditions = (run: Run, step: StepSpec, phaseOf: (taskId: string) => TaskPhase) => {
+  const checks = stepChecks(step);
+  if (checks.every((c) => c.condition === undefined)) return [];
+  const standing = checkStandings(run, step, phaseOf);
+  if (checks.some((c) => standing(c.name) === 'running')) return [];
+  const over = checks.every((c) => standing(c.name) === 'passed');
+  const tasks = run.steps[step.name]?.check?.tasks;
+  return checks
+    .filter(
+      (c) =>
+        c.condition !== undefined &&
+        conditionRejudged({
+          over,
+          recorded: standing(c.name),
+          own: tasks === undefined || tasks[c.name] === checkTaskId(run, step.name, undefined, c.name),
+          written: writtenFor(run, step.name, c.condition)?.status ?? null,
+        }),
+    )
+    .map((c) => c.name);
+};
 
 /** How long a condition may stay written Unknown before the step says it waits on a person: an hour, in milliseconds. */
 const CONDITION_PATIENCE = 3_600_000;

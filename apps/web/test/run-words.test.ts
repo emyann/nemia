@@ -415,6 +415,8 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     const memory = { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 248 * 2 ** 20, keptBytes: 2 * 2 ** 30 } as const;
     const queued = { ...checking, steps: checking.steps.map((s) => ({ ...s, queuedFor: { task: 'check', wait: memory } as const })) };
     assert.deepEqual(nowOf(checking)?.words, [PERSON.checking.rail], 'a check at work says checking');
+    const about = { ...checking, steps: checking.steps.map((s) => ({ ...s, now: 'the build runs at 0a1b2c.' })) };
+    assert.deepEqual(nowOf(about)?.words, ['the build runs at 0a1b2c.'], 'a check waiting on a condition says what its writer says');
     assert.deepEqual(nowOf(queued)?.words, [PERSON.queued.rail, 'for memory: its check needs 4Gi, 248Mi free, 2Gi kept']);
     assert.equal(nowOf(queued)?.tone, 'rest', 'a check waiting for room is at rest, never alive');
     const hold = { at: '2026-11-01T00:00:00.000Z', word: '', advice: '', waitingOnYou: false };

@@ -131,6 +131,15 @@ test('on a queued base only a run that changes a derived path takes the slot, an
   for (const id of ['r-2', 'r-3']) assert.equal(tip(w.bare, resultOf(id)), w.runs[id].tip, `${id} is not pushed`);
 });
 
+test('a red ci on a queued base writes landed Unknown, CiRed, and queues nothing', () => {
+  const w = world('clean');
+  const rollup = [{ name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }];
+  const red = { when: 'statusCheckRollup', out: JSON.stringify({ statusCheckRollup: rollup }) };
+  const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, red, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7), enqueued(7)]);
+  assert.deepEqual(summary(r), [['r-1', 'landed', 'Unknown', 'CiRed']], r.err);
+  assert.equal(enqueues(r.calls).length, 0);
+});
+
 test('a queue that squashes is refused with its setting named, and nothing is queued', () => {
   const w = world('clean');
   const rules = [BASE_RULE, GREEN, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7, { method: 'SQUASH' }), enqueued(7)];

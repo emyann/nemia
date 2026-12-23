@@ -193,6 +193,7 @@ erDiagram
     enum paused "optional"
     enum retried "optional"
     number budget "optional"
+    object sentBack "optional"
   }
   Round {
     StepName step FK

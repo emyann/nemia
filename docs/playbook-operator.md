@@ -312,8 +312,12 @@ rm "$S"/node_modules; git worktree remove "$S"
   behind it. Nothing is pushed afterwards, and GitHub deletes the head branch. Where the checkout is not clean on `main`, the merge stands and
   the program says so in the condition's words; the next landing brings it up.
 - **A landing that failed:** nothing was merged and the checkout is untouched. The land step is a wait node: the landing program writes
-  `landed` False with the cause and what to do. Where it was the pull request — red `ci`, unmergeable, a head that moved past the review — the
-  person fixes the work on the run's branch, or cancels the run; `nemia retry <run> land --recheck` then makes the step's next try, which
+  `landed` False with the cause and what to do. A red `ci`, once re-run, and a conflict no refresh
+  mends go back to implement by themselves, twice in all for a run; the third waits on you, says what was tried, and is sent back once
+  more with `nemia refresh <run> --base --message "<what to fix>"` (the board's Send back) or checked again. A `ci` left red for a head the
+  run's branch has since left is judged again by itself. This needs the daemon of the release that carries sdlc 20.3.0: install it before
+  you upgrade a factory to that version, since an older daemon refuses `--message` and leaves each red to you. Where it was the pull
+  request otherwise — a head that moved past the review — the person fixes the work on the run's branch, or cancels the run; `nemia retry <run> land --recheck` then makes the step's next try, which
   reads GitHub and git again. Where it was the fast-forward that was declined, the owner's checkout holds commits `origin/main` does not: bring
   it onto `origin/main` by hand, and the next landing does the rest. To approve before a landing, gate the review at the run's start
   (`--gate review`); the next review's pass is approved again by whoever approved the first: an approval is for one try.
@@ -641,7 +645,6 @@ English; never push or open a pull request unless asked.
 | Every e2e pictured every page in two themes (about 85% of a landing) | the e2e asserts in dark only; the implementer pictures the change (`the-e2e-visits-its-two-theme-fuey`) |
 | A step could not read what it was pointed to | see *Empowering the agents* |
 | Two branches that merge cleanly but fail together | prose only: the operator's checks before a landing gate |
-| A conflict found at the landing gate has no direct way back to implement | prose only: send back through review with `again` |
 | A landing staged in the owner's checkout judged a tree no CI had seen, and main was pushed by hand after it | the landing program merges the run's own green pull request (`packages/templates/sdlc/carried/land.ts`), `ci` required on its head, and fast-forwards the checkout; the land step runs no check, it waits on the program's conditions |
 
 ## What a supervisor agent needs

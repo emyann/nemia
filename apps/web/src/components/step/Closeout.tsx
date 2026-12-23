@@ -3,7 +3,7 @@ import type { StepAttempts, StepCloseout, StepTry } from '../../lib/api/tries.ts
 import { durationWords } from '../../lib/duration';
 import { bodyLeadsWith, summaryShown } from '../../lib/transcript';
 import { cn } from '../../lib/utils';
-import { verdictWords } from '../../lib/words';
+import { TRY_WORDS, verdictWords } from '../../lib/words';
 import { Markdown } from '../markdown/Markdown';
 import { Json } from './Outcome';
 import { Actor } from '../actor/Actor';
@@ -17,14 +17,14 @@ type CheckVerdict = NonNullable<StepCheck['verdict']>;
 
 /**
  * A try as its picker and its detail name it: its round, its number, and in brackets how it was reached — what replaced the try before
- * it: `round 2 · try 3 (round)`, `round 1 · try 2 (retries)`.
+ * it: `round 2 · try 3 (round)`, `round 1 · try 2 (condition changed)`.
  *
  * @param t the try to name
  * @param tries every try of the step, to find the one before it
  */
 export function tryLabel(t: Frozen<StepTry>, tries: readonly Frozen<StepTry>[]) {
   const before = tries.find((other) => other.try === t.try - 1);
-  return `round ${t.round} · try ${t.try}${before?.cause ? ` (${before.cause})` : ''}`;
+  return `round ${t.round} · try ${t.try}${before?.cause ? ` (${TRY_WORDS[before.cause]})` : ''}`;
 }
 
 /**

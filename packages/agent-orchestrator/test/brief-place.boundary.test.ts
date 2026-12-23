@@ -143,6 +143,7 @@ function hgPlace() {
         merge: 'hg merge -r {sha}',
         showMerge: 'hg diff -c .',
         lastMerge: "hg log -r 'last(merge())'",
+        showSince: 'hg log -p -r {from}::.',
       },
     },
   } satisfies Place;

@@ -186,6 +186,7 @@ const REFUSALS: Array<Record<string, unknown>> = [
   { resources: { requests: '1Gi' } },
   { resources: { requests: { cpu: '1' } } },
   { resources: { requests: { memory: '1 GB' } } },
+  { resources: { limits: { memory: '0' } } },
   { resources: { limits: { memory: '2Gi' }, requests: { memory: '3Gi' } } },
   { resources: { limits: '8Gi' } },
   { resources: { limits: { cpu: '1' } } },

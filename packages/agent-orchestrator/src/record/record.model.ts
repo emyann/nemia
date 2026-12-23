@@ -73,6 +73,9 @@ export const Try = Schema.Struct({
   paused: Schema.optional(Schema.Literal(true)),
   retried: Schema.optional(Schema.Literal(true)),
   budget: Schema.optional(Schema.Number),
+  sentBack: Schema.optional(
+    Schema.Struct({ actor: Schema.optional(Actor), message: Schema.optional(Schema.String), head: Schema.optional(Schema.String) }),
+  ),
 }).annotate({ identifier: 'Try' });
 export type Try = typeof Try.Type;
 

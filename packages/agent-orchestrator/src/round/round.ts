@@ -131,6 +131,19 @@ function askedRound(
 }
 
 /**
+ * What a merge keeps on each try it moves behind of who sent the work back, what for, and the commit it was at (`EarlierTry.sentBack`):
+ * nothing on a round, or on an ask that says none of them.
+ */
+const sentBackBy = ({ merge, actor }: Round) => {
+  const said = {
+    ...(actor === undefined ? {} : { actor }),
+    ...(merge?.message === undefined ? {} : { message: merge.message }),
+    ...(merge?.head === undefined ? {} : { head: merge.head }),
+  } satisfies EarlierTry['sentBack'];
+  return merge && Object.keys(said).length ? { sentBack: said } : {};
+};
+
+/**
  * The run's steps once a round is filed. Pure.
  *
  * Every step of the loop moves its try behind it, `cause: 'round'` — `cause: 'merge'` on a merge, which spends no round — and keeps its
@@ -158,14 +171,16 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
   for (const name of looping ? loopSpan(steps, looping) : []) {
     const { check, tries = [], handedOff: _, filesRead: __, asksRead: ___, ...rest } = run.steps[name] ?? { taskId: null };
     const raised = r.budget !== undefined && r.raise?.includes(name) ? { budget: r.budget } : {};
-    const over: EarlierTry[] = rest.taskId ? [{ taskId: rest.taskId, ...(check ? { check } : {}), cause, ...raised }] : [];
+    const over: EarlierTry[] = rest.taskId
+      ? [{ taskId: rest.taskId, ...(check ? { check } : {}), cause, ...sentBackBy(r), ...raised }]
+      : [];
     next[name] = { ...rest, taskId: name === r.target ? taskId : null, tries: [...tries, ...over] };
   }
   if (r.by === 'merge' && looping) {
     for (const { step, act } of followersOf(steps, run, looping, () => false)) {
       if (act !== 'moved') continue;
       const { check, tries = [], handedOff: _, filesRead: __, asksRead: ___, taskId, ...rest } = run.steps[step.name] ?? { taskId: null };
-      next[step.name] = { ...rest, taskId: null, tries: [...tries, { taskId, ...(check ? { check } : {}), cause }] };
+      next[step.name] = { ...rest, taskId: null, tries: [...tries, { taskId, ...(check ? { check } : {}), cause, ...sentBackBy(r) }] };
     }
   }
   return { ...next, [r.target]: { ...(next[r.target] ?? { taskId: null }), ...filed } } satisfies Run['steps'] as Run['steps'];
@@ -192,7 +207,16 @@ export const roundBriefed = (r: Round, looping: StepSpec) => ({
   round: r.round,
   rounds: capOf(looping),
   by: r.by,
-  ...(r.merge ? { merge: { onto: r.merge.onto, sha: r.merge.sha, ...(r.merge.conflicts ? { conflicts: r.merge.conflicts } : {}) } } : {}),
+  ...(r.merge
+    ? {
+        merge: {
+          onto: r.merge.onto,
+          sha: r.merge.sha,
+          ...(r.merge.conflicts ? { conflicts: r.merge.conflicts } : {}),
+          ...(r.merge.message === undefined ? {} : { message: r.merge.message }),
+        },
+      }
+    : {}),
 });
 
 /**

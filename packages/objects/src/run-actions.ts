@@ -541,6 +541,11 @@ export const RunRefresh = Schema.Struct({
       description: 'With base, takes back the merge of the base asked of the loop and not yet filed (--off), setting the ask aside.',
     }),
   ),
+  message: Schema.optionalKey(
+    notBlank(
+      "With base, what the loop's work is sent back for (--message), handed to the step that does the work: it goes back even where the base merges cleanly. Refused with off.",
+    ),
+  ),
 }).annotate({ identifier: 'RunRefresh' });
 export type RunRefresh = typeof RunRefresh.Type;
 

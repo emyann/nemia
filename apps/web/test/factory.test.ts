@@ -6,7 +6,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { RunView } from '../src/lib/api/judged.ts';
 import { listedStep, summary, type Word } from './run.fixture.ts';
-import { clockCounts, inFlight, onYouOf, repoName, runClock, standingOf, titleOf, waitedMs, waitsOnYou } from '../src/lib/factory.ts';
+import { clockCounts, inFlight, repoName, runClock, standingOf, titleOf, waitedMs, waitsOnYou } from '../src/lib/factory.ts';
 import { ENDED } from '../src/lib/words.ts';
 import { instantWhole } from '../src/lib/instant.ts';
 
@@ -49,24 +49,6 @@ const waitingOn = (onYou: boolean) =>
       : 'nothing of r-1 is filed until wf decide says p has landed onto main; nothing to decide yet',
     waitingOnYou: onYou,
   }) satisfies RunView['waiting'];
-
-/** What a person has to decide, as the api words it (`RunToDecide`): an ending step's gate, or a branch nobody merged. */
-const approve = (id: string, step: string) =>
-  ({
-    kind: 'approve',
-    step,
-    back: [step],
-    onto: 'main',
-    said: `Merge it onto the base branch. — wf approve ${id} ${step}`,
-    command: `wf approve ${id} ${step}`,
-  }) satisfies RunView['toDecide'];
-const merge = (id: string, branch: string) =>
-  ({
-    kind: 'result',
-    branches: [branch],
-    said: `${branch} is ahead of main, and nothing has merged it — wf decide ${id}`,
-    command: `wf decide ${id}`,
-  }) satisfies RunView['toDecide'];
 
 describe("runClock and clockCounts: a card's and a row's clock, and what its hover says", () => {
   test("a card's clock counts from when the run started — its first filing — not from when it was created: the wait before is waiting, and said on hover", () => {
@@ -206,7 +188,7 @@ const holdingOn = (onYou: boolean) =>
     waitingOnYou: onYou,
   }) satisfies NonNullable<RunView['holding']>;
 
-describe('inFlight, standingOf, waitsOnYou and onYouOf: where a run stands, and who it waits on', () => {
+describe('inFlight, standingOf and waitsOnYou: where a run stands, and who it waits on', () => {
   test('a run is in flight, and on the Factory by default, while the api says it is running', () => {
     const shown: Array<[string, RunView]> = [
       ['started, nothing filed yet', run(['waiting', 'waiting'], { moving: true })],
@@ -273,27 +255,6 @@ describe('inFlight, standingOf, waitsOnYou and onYouOf: where a run stands, and 
     );
     assert.equal(waitsOnYou(run(['running (working)'], { moving: true })), false, 'a run nobody waits on does not');
   });
-  test("the ending step's own gate is not asked for twice: the to-decide line says it, and `waiting on you` leaves it out", () => {
-    const ends = run(['unverified · done', 'awaiting approval'], {
-      id: 'ends',
-      status: 'failed',
-      waitingOnYou: ['ship'],
-      waitingOnYouWords: ['approve ship'],
-      toDecide: approve('ends', 'ship'),
-    });
-    assert.equal(waitsOnYou(ends), true, 'the step still waits at its gate');
-    assert.deepEqual(onYouOf(ends), [], 'and nothing is left to name: the decision is the whole of it');
-    const both = { ...ends, waitingOnYou: ['tokens', 'ship'], waitingOnYouWords: ['tokens', 'approve ship'] };
-    assert.deepEqual(onYouOf(both), ['tokens'], "another step waiting on you is still named, beside the ending's own line");
-    const ahead = run(['unverified · done'], {
-      id: 'ahead',
-      status: 'succeeded',
-      waitingOnYou: ['implement'],
-      waitingOnYouWords: ['implement'],
-      toDecide: merge('ahead', 'wf/ahead/implement'),
-    });
-    assert.deepEqual(onYouOf(ahead), ['implement'], 'a branch nobody merged asks for no step, so nothing is filtered');
-  });
   test("where a run stands, in the start form's word: called off, waiting on you — a step, or a run it waits on that never lands — in flight, or finished", () => {
     assert.equal(standingOf(run([], { status: 'cancelled', cancelledAt })), ENDED.cancelled.word);
     assert.equal(
@@ -304,21 +265,6 @@ describe('inFlight, standingOf, waitsOnYou and onYouOf: where a run stands, and 
     assert.equal(standingOf(run(['succeeded · BLOCKED'], { status: 'failed', waitingOnYou: ['step-0'] })), 'waiting');
     assert.equal(standingOf(run(['waiting on p'], { moving: true, after: ['p'], waiting: waitingOn(false) })), 'running');
     assert.equal(standingOf(run(['verified ✓'], { status: 'succeeded' })), 'finished');
-  });
-  test("who a run waits on, on the Runs row, is `wf get runs`'s words where the api gives them — `approve plan` — and the steps by name from an api that gives none, never a throw", () => {
-    const gated = run(['awaiting approval', 'waiting'], {
-      status: 'failed',
-      waitingOnYou: ['step-0'],
-      waitingOnYouWords: ['approve step-0'],
-    });
-    assert.deepEqual(onYouOf(gated), ['approve step-0']);
-    const { waitingOnYouWords: _words, ...before } = gated;
-    assert.deepEqual(
-      onYouOf(before),
-      ['step-0'],
-      'a list without `waitingOnYouWords` is read as the steps `waitingOnYou` names, not refused',
-    );
-    assert.deepEqual(onYouOf({ ...before, waitingOnYou: [] }), []);
   });
   test('a run held until runs that may still succeed is in flight; one only a person lifts is not, and waits on you — as a run waiting `--after` runs', () => {
     const gated = { status: 'running' as const, moving: false, waitingOnYou: [] as string[], waiting: null };

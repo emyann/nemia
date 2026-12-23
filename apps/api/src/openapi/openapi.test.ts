@@ -205,6 +205,10 @@ test('each operation is named by its id, says what it does in its own words, and
   assert.ok(!section('runs.hold').includes('`unhold`'), 'and only on its own endpoint');
   assert.ok(section('factories.export').includes('`nemia factory move'), 'a command whose link is no tool is named all the same');
   assert.ok(section('factories.export').includes(`**MCP tool** ${NO_TOOL}`), 'with no tool in its place');
+  assert.ok(
+    section('catalogs.put').includes('**MCP tool** `apply`'),
+    'an endpoint a command reaches through a general tool names that tool',
+  );
   assert.equal(section('runs.list').trim(), NO_EQUIVALENT, 'an endpoint no command links says so, in one line');
 });
 

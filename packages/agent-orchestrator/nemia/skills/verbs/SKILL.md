@@ -179,14 +179,16 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                on the port: token_ls
   nemia auth whoami
                                the user you are, as the api knows you: your name and groups
-                               CLI only: it answers who the caller of the api is, which the command line prints; a session has no use for the words
+                               each tool's words: tools.md#auth_whoami
+                               on the port: auth_whoami
   nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]
                                the writes the api recorded, newest first: who made each, when, the
                                endpoint, what it was aimed at, how it was answered and its take-back
                                where one exists. --user keeps one user's writes, --since 12h (s, m,
                                h or d) or --since-time <ISO time> keeps the writes after a time.
                                Reads are not recorded, and nor are the writes of nemia --local
-                               CLI only: the api serves its endpoint with a handler of its own, which the roles take from the owner's token alone; no session has use for the record of every caller's writes
+                               each tool's words: tools.md#audit
+                               on the port: audit
   nemia pairings ls
                                the pairings the store keeps, newest first: the client that asked, and
                                whether it waits for your approval, is approved, was claimed or lapsed.
@@ -296,8 +298,11 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                on the port: workflows_keys
   nemia inbox files <name> [--get <file> [--out <path>]]
                                list the files a card carries; --get writes one of them out,
-                               to --out or to a file of its own name where the command is typed
-                               CLI only: the client reads the card (the Card's `getAll`) and a file's bytes (the files' `content`, a stream no tool answers), and writes them where it is typed: no route of its own
+                               to --out or to a file of its own name where the command is typed.
+                               Over MCP, get of the card lists each file and its id in status.files, and
+                               inbox_files answers a link to the one whose id it is given, never its bytes
+                               each tool's words: tools.md#inbox_files
+                               on the port: inbox_files
   nemia channel [-l <selector>]... [-n <namespace>] [--cursor-file <path>]
                                push the feed's events into an open session as they happen (nemia channel --help)
                                CLI only: it opens a session or an editor on the person's machine
@@ -457,41 +462,47 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                commit and license an install would pin and writes nothing; --commit
                                refuses the install where the ref names another commit now. Use it in a factory with
                                nemia skills use <name> --gets named --factory <factory>
-                               CLI only: the api serves it as the Skill's `install` verb of `objects`' Api (`POST /api/skills/install`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#skills_add
+                               on the port: skills_add
   nemia skills update [<name>] [--discard-edits]
                                an installed skill updated to the commit its ref names now, listing the
                                files it changed. A skill you edited is kept, and the update refused,
                                unless you add --discard-edits. With no name, lists each installed skill
                                and what an update would change, and writes nothing
-                               CLI only: the api serves it as the Skill's `update` verb of `objects`' Api (`POST /api/skills/:name/update`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#skills_update
+                               on the port: skills_update
   nemia catalogs add <source> [--ref <ref>] [--name <name>] [--trust <trust>]
                                a catalog added: a repository read for its items, a Claude Code plugin
                                marketplace or a repository of skills. The source is owner/repo on GitHub,
                                a git URL, or the absolute path of a git repository on this machine.
                                It starts unreviewed unless you say --trust official, trusted or unreviewed
-                               CLI only: the api serves it as the Catalog's `add` verb of `objects`' Api (`POST /api/catalogs`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#catalogs_add
+                               on the port: catalogs_add
   nemia catalogs update <name>
                                a catalog's repository read again at the tip of its ref: its items are
                                listed again and its trust label kept
-                               CLI only: the api serves it as the Catalog's `update` verb of `objects`' Api (`POST /api/catalogs/:name/update`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#catalogs_update
+                               on the port: catalogs_update
   nemia catalogs trust <name> <trust>
                                the trust label of a catalog set to official, trusted or unreviewed. It is
                                shown on the catalog and on each skill installed from it. A factory upgrade
                                that takes code to run from an unreviewed catalog is filed by a person alone
-                               CLI only: the api serves it as the Catalog's `put` verb of `objects`' Api (`PUT /api/catalogs/:name`), which calls this entry's handler: no route of its own
+                               on the port: through apply
   nemia plugins add <plugin>@<catalog>
                                a plugin of a marketplace catalog installed into your library: its skills and
                                the remote MCP servers the library takes, each pinned at one commit with its
                                origin. Its hooks, commands, agents, language servers and the rest are not
                                installed, and each is named with its reason. Add the catalog first with
                                nemia catalogs add <source>
-                               CLI only: the api serves it as the Catalog's `install` verb of `objects`' Api (`POST /api/catalogs/:name/install`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#plugins_add
+                               on the port: plugins_add
   nemia plugins update [<plugin>@<catalog>] [--dry-run] [--discard-edits]
                                an installed plugin updated to what its catalog holds now (move the catalog
                                with nemia catalogs update), part by part. A part you edited is kept, and the
                                update refused, unless you add --discard-edits. --dry-run says what each part
                                would do and writes nothing, as does an update with no id, for every plugin
-                               CLI only: the api serves it as the Catalog's `updatePlugin` verb of `objects`' Api (`POST /api/catalogs/:name/plugins/:plugin/update`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#plugins_update
+                               on the port: plugins_update
   nemia agents run user <name> --brief <words>
                                an agent of the user library tried on a short brief, in a folder of its own,
                                capped at $1
@@ -798,24 +809,27 @@ Each asks the person at a prompt every time it runs: say what it does before you
   nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
                                move a factory to the store another context names: its file, its tree's
                                edits and its unstarted cards; its volumes given there, left
-                               untrusted; the source kept until nemia delete factories/<name>
-                               CLI only: it asks two daemons, each by its context: the api serves its halves as the Factory's `export` and `import` of `objects`' Api
+                               untrusted; the source kept until nemia delete factories/<name>. Over MCP it is
+                               two tools: factory_export on the server it leaves, whose link gives the file,
+                               then upload_link and factory_import on the server it goes to
+                               each tool's words: tools.md#factory_export, tools.md#factory_import
+                               on the port: factory_export, factory_import
   nemia skills use <name> --gets <every-run|one-repository|named> [--repository <volume>] --factory <factory>
                                say who gets a skill in a factory: every-run, one-repository (with
                                --repository <volume>, for a skill no repository stores) or named, which only
                                a step or an agent that names it gets. A library or Nemia's own skill is
                                added to the factory's list by it; a skill of its folders is there already
-                               CLI only: the api serves it as the SkillUse's `put` of `objects`' Api
+                               on the port: through apply
   nemia skills drop <name> --factory <factory>
                                forget a factory's row of a skill: an added skill leaves its list, and a
                                skill of its folders goes back to its starting value
-                               CLI only: the api serves it as the SkillUse's `delete` of `objects`' Api
+                               on the port: through delete
   nemia library add <Agent|McpServer> <name> --factory <factory>
                                add an item of the library to a factory, which resolves it from then on
-                               CLI only: the api serves it as the LibraryAdd's `put` of `objects`' Api
+                               on the port: through apply
   nemia library rm <Agent|McpServer> <name> --factory <factory>
                                take an add off a factory: the item stays in the library
-                               CLI only: the api serves it as the LibraryAdd's `delete` of `objects`' Api
+                               on the port: through delete
   nemia edit <resource>[/<name>] [<name>] [-n <namespace>]
                                open one object in your editor, and apply what you leave in it (nemia edit --help)
                                CLI only: it opens a session or an editor on the person's machine

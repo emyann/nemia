@@ -33,9 +33,13 @@ const streams = (schema: unknown) => {
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off. Raised from 79 to 81 once, by the card that asked
  * the port for the approval and the decline of a proposal, which no tool served (`proposals_approve`, `proposals_decline`); and from 81 to
  * 82 once, for `upload_link`, a one-use link that uploads a file past what a call can carry: no general verb serves it, since asking for a
- * link neither reads nor writes an object of a kind.
+ * link neither reads nor writes an object of a kind. And from 82 to 93 once, for the CLI's last store verbs, each of which no general tool
+ * serves: the six installs (`skills_add`, `skills_update`, `catalogs_add`, `catalogs_update`, `plugins_add`, `plugins_update`) fetch a
+ * repository, where `apply` writes the object it is sent; `auth_whoami` and `audit` read what is no kind of the general tools;
+ * `inbox_files` answers a file's bytes as a link, where `get` answers an object; and `factory_export` and `factory_import` are the two
+ * halves of a move, a link asked for and a factory filed from a File.
  */
-const TOOL_CEILING = 82;
+const TOOL_CEILING = 93;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);

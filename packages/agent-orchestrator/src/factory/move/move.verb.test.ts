@@ -31,7 +31,9 @@ import { parseInboxCard } from '../../inbox/inbox.ts';
 import { packArchive, unpackArchive } from '../../archive/archive.ts';
 import { withTemplateTaken } from '../../template/given.store.ts';
 import type { Factory } from '../factory.ts';
-import { factoryExported, factoryImported } from './move.verb.ts';
+import { FileDoor } from '../../start/files.store.ts';
+import { fileDoorMemory } from '../../start/memory.store.ts';
+import { factoryExported, factoryExportSent, factoryImported } from './move.verb.ts';
 
 const stand = eachTest(testPlace);
 const SINCE = '2026-11-01T00:00:00.000Z';
@@ -422,4 +424,36 @@ test('a failure after a write takes back what the import wrote: its cards, its f
   assert.deepEqual(held(dst), NOTHING);
   assert.deepEqual(fs.existsSync(path.join(dst.root, 'templates-sent')) ? fs.readdirSync(path.join(dst.root, 'templates-sent')) : [], []);
   assert.deepEqual(done(dst.runs.runs.list(() => {})).length, 0, 'no run is made by a move');
+});
+
+test('the export an import files is read back from the File it was sent as; REFUSED, naming the file: one not kept, and one that is no export', async () => {
+  const src = side('wf-move-src-');
+  planted(src);
+  const exp = await exported(src);
+  const dst = side('wf-move-dst-');
+  const files = fileDoorMemory(dst.root);
+  const door = doorFrom(FileDoor, files);
+  const kept = async (text: string) => {
+    const begun = await Effect.runPromise(door.files.begin('default', Date.parse(SINCE)));
+    assert.ok(begun);
+    const bytes = Buffer.from(text);
+    begun.write(bytes);
+    begun.close();
+    const file = {
+      id: begun.id,
+      name: 'shop.json',
+      mediaType: 'application/json',
+      size: bytes.length,
+      digest: begun.digest(),
+      createdAt: SINCE,
+    };
+    await Effect.runPromise(door.files.keep('default', file));
+    return begun.id;
+  };
+  const sent = (id: string) => on(dst, factoryExportSent(id).pipe(Effect.provide(files)));
+  assert.deepEqual(answer(await sent(await kept(JSON.stringify(exp)))), exp);
+  const missing = refusal(await sent('file_none'));
+  assert.deepEqual([missing.kind, missing.details?.causes], ['NotFound', [{ reason: 'FieldValueNotFound', field: 'payload.file' }]]);
+  const other = refusal(await sent(await kept('{"kind":"Card"}')));
+  assert.deepEqual([other.kind, other.details?.causes], ['Invalid', [{ reason: 'FieldValueInvalid', field: 'payload.file' }]]);
 });

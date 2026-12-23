@@ -17,6 +17,7 @@ const factoryFlag = (verb: string) =>
     flag: '--factory',
     kind: 'name',
     key: 'factory',
+    port: { keys: ['namespace'] },
     takes: `--factory takes the factory the item is added to: ${CLI} library ${verb} ${ADD_USAGE}`,
     twice: `${CLI} library ${verb} takes --factory once: one factory at a time.`,
   }) satisfies Flag;
@@ -25,7 +26,7 @@ const factoryFlag = (verb: string) =>
 const addSpec = (verb: string) =>
   ({
     positionals: [
-      { key: 'kind', takes: 'required', kind: 'name' },
+      { key: 'kind', takes: 'required', kind: 'name', port: { keys: ['name'] } },
       { key: 'name', takes: 'required', kind: 'name' },
     ],
     flags: [factoryFlag(verb)],
@@ -49,6 +50,7 @@ const addCheck = (verb: string) => (args: Args) => {
 export const LIBRARY_ADD_WORDS = {
   name: 'library add',
   served: [{ endpoint: 'libraryadds.put', tool: false }],
+  port: { through: 'apply' },
   usage: ADD_USAGE,
   help: ['add an item of the library to a factory, which resolves it from then on'],
   spec: addSpec('add'),
@@ -62,6 +64,7 @@ export const LIBRARY_ADD_WORDS = {
 export const LIBRARY_RM_WORDS = {
   name: 'library rm',
   served: [{ endpoint: 'libraryadds.delete', tool: false }],
+  port: { through: 'delete' },
   usage: ADD_USAGE,
   help: ['take an add off a factory: the item stays in the library'],
   spec: addSpec('rm'),

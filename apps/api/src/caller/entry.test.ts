@@ -226,6 +226,7 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'POST agents.read',
       'POST factories.adopt',
       'POST factories.create',
+      'POST factories.exportLink',
       'POST factories.import',
       'POST factories.resolve',
       'POST factories.trust',

@@ -90,6 +90,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   },
   'factories.export': {
     shape: 'one',
+    narrow: ['cards'],
     why: 'one factory whole, its folder packed: a tree of words as small as the factory, its runs left out',
   },
   'factories.permissions': {

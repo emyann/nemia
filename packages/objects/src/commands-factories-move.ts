@@ -1,7 +1,9 @@
 /**
  * The words of `nemia factory move`: a factory read whole from the store one context names and filed on the store another names, its
  * volumes given there (a writable one cloned from a git URL or given a folder, a read-only one judged), its cards following it or
- * staying. The client asks the two daemons, each by its own context; neither is asked to write the other. Pure.
+ * staying. The client asks the two daemons, each by its own context; neither is asked to write the other. A port is one server, so on the
+ * MCP port the verb is its two halves: `factory_export` on the source, which answers a one-use link to the export, and `factory_import` on
+ * the target, which names the File the export was sent as. Pure.
  */
 import type { Args, CommandWords, Spec } from './command.ts';
 import { leftOut } from './commands-flags.ts';
@@ -18,6 +20,7 @@ const MOVE_SPEC: Spec = {
       flag: '--to',
       kind: 'name',
       key: 'to',
+      port: { tool: 'factory_import' },
       takes: '--to takes the context of the store the factory moves to, as nemia config get-contexts lists it: --to <context>',
       twice: 'take --to once: a factory moves to one store.',
     },
@@ -25,6 +28,7 @@ const MOVE_SPEC: Spec = {
       flag: '--from',
       kind: 'name',
       key: 'from',
+      port: { keys: ['from'], on: ['factory_import'] },
       takes: '--from takes the context of the store the factory is in, as nemia config get-contexts lists it: --from <context>',
       twice: 'take --from once: a factory moves from one store.',
     },
@@ -33,6 +37,7 @@ const MOVE_SPEC: Spec = {
       kind: 'text',
       key: 'volumes',
       many: true,
+      port: { keys: ['volumes'], on: ['factory_import'] },
       takes:
         "--volume takes a volume's name (its path on the source where it has none) and what the target is given for it, a git URL to clone or a folder of its machine by its whole path: --volume <name>=<url|path>",
     },
@@ -93,14 +98,23 @@ function moveRefused(args: Args) {
 export const FACTORY_MOVE_WORDS = {
   name: 'factory move',
   served: [
-    { endpoint: 'factories.import', tool: false },
+    { endpoint: 'factories.exportLink', as: 'factory_export' },
+    { endpoint: 'factories.import', as: 'factory_import' },
     { endpoint: 'factories.export', tool: false },
   ],
+  port: {
+    own: {
+      base: 'at a shell the client reads the export itself, and needs no link to it',
+      file: "at a shell the client sends the export to the other store's files itself",
+    },
+  },
   usage: MOVE_USAGE,
   help: [
     "move a factory to the store another context names: its file, its tree's",
     'edits and its unstarted cards; its volumes given there, left',
-    'untrusted; the source kept until nemia delete factories/<name>',
+    'untrusted; the source kept until nemia delete factories/<name>. Over MCP it is',
+    'two tools: factory_export on the server it leaves, whose link gives the file,',
+    'then upload_link and factory_import on the server it goes to',
   ],
   spec: MOVE_SPEC,
   check: moveRefused,
@@ -109,6 +123,6 @@ export const FACTORY_MOVE_WORDS = {
   asksAlways: true,
   only: {
     side: 'cli',
-    why: "it asks two daemons, each by its context: the api serves its halves as the Factory's `export` and `import` of `objects`' Api",
+    why: "it asks two daemons, each by its context: the api serves its halves as the Factory's `export`, `exportLink` and `import` of `objects`' Api",
   },
 } as const satisfies CommandWords;

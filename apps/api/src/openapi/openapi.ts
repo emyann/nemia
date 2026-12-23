@@ -6,7 +6,7 @@
 import { Hono } from 'hono';
 import { OpenApi } from 'effect/http-api';
 import { toolsOf } from 'agent-orchestrator';
-import { Api, COMMAND_WORDS } from 'objects';
+import { Api, COMMAND_WORDS, throughOf } from 'objects';
 import type { ApiEnv } from '../layer.ts';
 
 /** The path the document is served on, as Kubernetes serves a group's: `/openapi/v3/<group>/<version>`. */
@@ -35,14 +35,16 @@ const AGENT: Readonly<Record<string, string>> = {
 
 /**
  * What each endpoint a command links is said as under its own words, by its id: for every link of the table (`COMMAND_WORDS`), in the
- * table's order, the command's line and usage, its tool on the MCP port (`toolsOf`) or that it has none, who answers for it when an
+ * table's order, the command's line and usage, its tool on the MCP port (`toolsOf`, or the general verb its `port.through` names) or that
+ * it has none, who answers for it when an
  * agent calls it, and the command's help as it is printed, in a block that keeps its `<words>`.
  */
 const equivalentsByEndpoint = () => {
   const said = new Map<string, string[]>();
   for (const words of COMMAND_WORDS)
     for (const link of words.served ?? []) {
-      const tool = link.tool === false ? undefined : toolsOf(words).find((one) => one.endpoint === link.endpoint)?.tool;
+      const own = link.tool === false ? undefined : toolsOf(words).find((one) => one.endpoint === link.endpoint)?.tool;
+      const tool = own ?? throughOf(words.port);
       const answers =
         typeof words.class === 'string' ? (AGENT[words.class] ?? words.class) : 'an agent reads it, and the person is asked to set';
       const block = [

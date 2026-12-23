@@ -813,6 +813,67 @@ test("a tool that reads a file hands it over as a resource_link, never its bytes
   await client.close();
 });
 
+test("a card's file is read whole from the link inbox_files answers, found by the id its card lists", async () => {
+  const bytes = Buffer.from(Array.from({ length: 60_000 }, (_, i) => (i * 11) % 256));
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: 'application/zip' }), 'the plans.zip');
+  const uploaded = await app().request('/api/namespaces/default/files', { method: 'POST', body: form });
+  const { id } = (await uploaded.json()) as { id: string };
+  fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'inbox', 'carries-plans.md'), 'Read the plans.\n');
+  const client = await connected(app);
+  const attached = await client.callTool({
+    name: 'inbox_attach',
+    arguments: { namespace: 'default', name: 'carries-plans', files: [{ file: id }] },
+  });
+  assert.notEqual(attached.isError, true, textOf(attached));
+  const card = await client.callTool({ name: 'get', arguments: { resource: 'cards', name: 'carries-plans', namespace: 'default' } });
+  const [listed] = (card.structuredContent as { status: { files: { file: string; name: string }[] } }).status.files;
+  assert.equal(listed?.name, 'the plans.zip');
+  const answered = await client.callTool({ name: 'inbox_files', arguments: { namespace: 'default', id: listed.file } });
+  const links = answered.content as { type: string; uri: string; name: string }[];
+  assert.deepEqual(
+    links.map((c) => [c.type, c.name]),
+    [['resource_link', 'the plans.zip']],
+  );
+  const decoded: Buffer[] = [];
+  let at: string | undefined = links[0]?.uri;
+  while (at !== undefined) {
+    const [note, slice] = (await client.readResource({ uri: at })).contents as Part[];
+    decoded.push(Buffer.from(slice?.blob ?? '', 'base64'));
+    at = nextUriOf(note?.text ?? '');
+  }
+  assert.ok(decoded.length >= 2, 'it is longer than one answer');
+  assert.ok(Buffer.concat(decoded).equals(bytes));
+  await client.close();
+});
+
+test('the audit is listed to a caller its roles grant it and answered; REFUSED: a view- or an edit-bound caller is offered none and answered none', async () => {
+  const admin = await connected(app, 'legacy', userToken('port-audit-admin', 'port-audit-admin', 'admin'));
+  assert.ok((await admin.listTools()).tools.some((t) => t.name === 'audit'));
+  const record = await admin.callTool({ name: 'audit', arguments: { limit: 1 } });
+  assert.notEqual(record.isError, true, textOf(record));
+  assert.equal((record.structuredContent as { kind?: string }).kind, 'AuditEventList');
+  await admin.close();
+  for (const role of ['view', 'edit'] as const) {
+    const client = await connected(app, 'legacy', userToken(`port-audit-${role}`, `port-audit-${role}`, role));
+    assert.ok(!(await client.listTools()).tools.some((t) => t.name === 'audit'), role);
+    const refused = await client.callTool({ name: 'audit', arguments: {} }).then(
+      (result) => result.isError === true && (result.structuredContent as { items?: unknown } | undefined)?.items === undefined,
+      () => true,
+    );
+    assert.ok(refused, `${role} is answered no record`);
+    await client.close();
+  }
+});
+
+test('auth_whoami answers the user the caller is', async () => {
+  const client = await connected(app, 'legacy', agentToken);
+  const { structuredContent } = await client.callTool({ name: 'auth_whoami', arguments: {} });
+  assert.equal((structuredContent as { status?: { userInfo?: { username?: string } } }).status?.userInfo?.username, 'operator');
+  await client.close();
+});
+
 test('REFUSED: a link the api refuses answers its status', async () => {
   const id = 'r-port-linked-bound';
   planted(id);

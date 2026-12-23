@@ -41,6 +41,8 @@ export {
   FactoryExport,
   FactoryExportCard,
   FactoryExportLeft,
+  FactoryExportLink,
+  FactoryExportLinkRequest,
   FactoryImported,
   FactoryImportedCard,
   FactoryImportedVolume,

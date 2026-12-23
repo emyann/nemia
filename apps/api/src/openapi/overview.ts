@@ -6,7 +6,7 @@
  * no token and no request: `npm run api`, `npm run api -- <group>` for one group.
  */
 import { toolsOf } from 'agent-orchestrator';
-import { COMMAND_WORDS } from 'objects';
+import { COMMAND_WORDS, throughOf } from 'objects';
 import { openapiDocument } from './openapi.ts';
 
 /** A schema as the document names one where it is a reference, else how it is said in a word. */
@@ -97,7 +97,7 @@ const linked = new Set<string>();
 const machine: string[] = [];
 for (const words of COMMAND_WORDS) {
   const tools = toolsOf(words);
-  if (tools.length === 0) machine.push(`nemia ${words.name}`);
+  if (tools.length === 0 && throughOf(words.port) === undefined) machine.push(`nemia ${words.name}`);
   tools.forEach((tool, i) => {
     const at = served.get(tool.endpoint);
     if (at === undefined) return;

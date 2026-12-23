@@ -1,13 +1,16 @@
 /**
  * What a command line and the MCP port each have of the other. Every verb of the command table names its tool or its reason to have none
- * (`CommandWords.port`), every flag and positional of a verb with a tool the key it is or its reason to have none (`WordPort`), and every
- * tool and key a word that gives it or a reason. `portBreaks` names what neither says, in both directions, reading each tool's keys off
+ * or the general verb that does it (`CommandWords.port`), every flag and positional of a verb the port does the key it is or its reason to
+ * have none (`WordPort`), and every tool and key a word that gives it or a reason. A general verb named so is checked: the `Api` must
+ * route it to each endpoint the verb links. `portBreaks` names what neither says, in both directions, reading each tool's keys off
  * the `Api` (`toolWordsOf`), so a verb, a flag or a key added to one seat alone is a break. Pure.
  */
 import type { PairVerdict, PairVerdictOf } from '../contracts/port-pair.contract.ts';
 import type { CommandWords, Flag, Positional, VerbPort, WordPort } from './command.ts';
-import { type DescribedApi, type ToolWords, toolWordsOf } from './tool-words.ts';
-
+import { RESOURCE_PLURALS } from './api.ts';
+import { kindRoutesOf } from './discovery.ts';
+import { endpointsOfVerbs } from './kind-route.ts';
+import { type DescribedApi, type GeneralVerb, routeToolOf, type ToolWords, toolWordsOf } from './tool-words.ts';
 export type { PairVerdict } from '../contracts/port-pair.contract.ts';
 
 /**
@@ -43,6 +46,12 @@ export type PortBreak = {
  * @param port What the verb or the word says of the port.
  */
 export const offPortWhy = (port: VerbPort | WordPort | undefined) => (port !== undefined && 'off' in port ? port.off : null);
+
+/**
+ * The general verb that does a verb on the MCP port, whose tool is named as it is, undefined where the verb names none.
+ * @param port What the verb says of the port.
+ */
+export const throughOf = (port: VerbPort | undefined) => (port !== undefined && 'through' in port ? port.through : undefined);
 
 /** The tool `port` picks among its command's, where it names one. */
 const toolPicked = (port: WordPort | undefined) => (port !== undefined && 'tool' in port ? port.tool : undefined);
@@ -90,9 +99,17 @@ const TOOL_FIX: Readonly<Record<PortBreak['verdict'], string>> = {
 
 /** What to do of a verb that stands so. */
 const VERB_FIX: Readonly<Record<PortBreak['verdict'], string>> = {
-  unsaid: 'has no tool on the MCP port and says no reason: link the endpoint its runner calls (`served`), or say why in `port: { off }`',
+  unsaid:
+    'has no tool on the MCP port and says no reason: link the endpoint its runner calls (`served`), name the general verb that does it (`port: { through }`), or say why in `port: { off }`',
   blank: 'says no reason: say why, in `port.off`, or in `only.why` where the api alone serves it',
   stale: 'has a tool on the MCP port and says why it has none: take `port.off` out',
+};
+
+/** What to do of a verb whose `port.through` does not hold. */
+const THROUGH_FIX: Readonly<Record<PortBreak['verdict'], string>> = {
+  ...VERB_FIX,
+  unsaid:
+    'says a general verb does it on the MCP port, and that verb does not: link the endpoint its runner calls (`served`) with `tool: false`, name the verb whose route each linked endpoint is, or take `port.through` out and give it a tool',
 };
 
 /** The tools `port` says its word gives its keys to, where it says them. */
@@ -183,30 +200,54 @@ function toolBreaks(
   return [...found, ...gone.flatMap((name) => breakOf(entry, name, 'port', 'stale', TOOL_FIX))];
 }
 
+/** The break of an entry the port does and whose command line is said nowhere. */
+const noSpec = (name: string) =>
+  ({
+    entry: name,
+    word: null,
+    seat: 'cli',
+    verdict: 'unsaid',
+    message: `${name} is on the MCP port and has no spec, so what its command line takes is said nowhere: give it its spec`,
+  }) satisfies PortBreak;
+
+/** What `portBreaks` reads beside an entry: the `Api`, and the endpoints of each general verb that an entry of the table is. */
+type Generals = { readonly api: DescribedApi; readonly reached: ReadonlyMap<GeneralVerb, readonly string[]> };
+
+/**
+ * The breaks of an entry that says the general verb `verb` does it: the verb itself, where it has a tool of its own besides, links no
+ * endpoint, or links one `verb` does not reach; and each of its words that is no key of the endpoints it links. A general verb's keys are
+ * its own entry's to say, so none is asked for here.
+ */
+function throughBreaks({ name, served, spec }: PortEntry, verb: GeneralVerb, tools: readonly ToolWords[], { api, reached }: Generals) {
+  const endpoints = reached.get(verb) ?? [];
+  const links = served ?? [];
+  const paired = tools.length === 0 && links.length > 0 && links.every((link) => endpoints.includes(link.endpoint));
+  if (!paired) return breakOf(name, null, 'cli', pairVerdict(false, null), THROUGH_FIX);
+  if (spec === undefined) return [noSpec(name)];
+  return wordBreaks(
+    name,
+    spec,
+    links.map((link) => routeToolOf(api, link.endpoint)),
+  ).breaks;
+}
+
 /** The breaks of one entry, whose tools are `tools`. */
-function entryBreaks(entry: PortEntry, tools: readonly ToolWords[]) {
+function entryBreaks(entry: PortEntry, tools: readonly ToolWords[], generals: Generals) {
   const { name, only, port, spec } = entry;
+  const through = throughOf(port);
+  if (through !== undefined) return throughBreaks(entry, through, tools, generals);
   if (only?.side === 'api') return breakOf(name, null, 'port', pairVerdict(false, only.why), VERB_FIX);
   const verb = breakOf(name, null, 'cli', pairVerdict(tools.length > 0, offPortWhy(port)), VERB_FIX);
   if (tools.length === 0) return verb;
-  if (spec === undefined)
-    return [
-      ...verb,
-      {
-        entry: name,
-        word: null,
-        seat: 'cli',
-        verdict: 'unsaid',
-        message: `${name} has a tool on the MCP port and no spec, so what its command line takes is said nowhere: give it its spec`,
-      },
-    ] satisfies PortBreak[];
+  if (spec === undefined) return [...verb, noSpec(name)];
   const words = wordBreaks(name, spec, tools);
   return [...verb, ...words.breaks, ...toolBreaks(name, tools, words, port !== undefined && 'own' in port ? port.own : {})];
 }
 
 /**
  * Where the command line and the MCP port lack something of each other that the table does not say, a break each: a verb with no tool and
- * no reason; a flag or a positional of a verb with a tool that is no key of it and says no reason; a verb with a tool and no spec; a tool
+ * no reason; a verb said to be done by a general verb that does not reach its endpoints, or that is none of `entries`; a flag or a
+ * positional of a verb the port does that is no key of it and says no reason; a verb the port does and no spec; a tool
  * or a key no word gives and no reason covers; and a reason that says nothing, or that is no longer true. An entry the api alone serves is
  * a tool with no command line, which its `only.why` excuses.
  * @param entries The verbs of the command table and the client's own, each with its links, its spec and what it says of the port.
@@ -215,5 +256,9 @@ function entryBreaks(entry: PortEntry, tools: readonly ToolWords[]) {
 export function portBreaks(entries: readonly PortEntry[], api: DescribedApi) {
   const tools = new Map<string, ToolWords[]>();
   for (const { verb, words } of toolWordsOf(entries, [], api)) tools.set(verb.name, [...(tools.get(verb.name) ?? []), words]);
-  return entries.flatMap((entry) => entryBreaks(entry, tools.get(entry.name) ?? []) satisfies PortBreak[] as PortBreak[]);
+  const routes = kindRoutesOf(api, Object.values(RESOURCE_PLURALS));
+  const reached = new Map(
+    entries.flatMap(({ general }) => (general === undefined ? [] : [[general, endpointsOfVerbs(routes, [general])] as const])),
+  );
+  return entries.flatMap((entry) => entryBreaks(entry, tools.get(entry.name) ?? [], { api, reached }) satisfies PortBreak[] as PortBreak[]);
 }

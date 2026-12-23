@@ -156,7 +156,7 @@ const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOptio
  * encoded, the query's keys as its query (each value of a list once), every other key as its JSON body on any method but a GET (`{}`
  * where there is none, `content-type: application/json` always, so the write guard takes it, and `Prefer: return=minimal`, so an object
  * of a kind is answered without its files' content, as a list serves it), and the caller's `Authorization`, with the address a proxy in
- * front says the caller reached (`FORWARDED`), which an upload link is made under.
+ * front says the caller reached (`FORWARDED`), which an upload link or an export link is made under.
  * @param tool The tool called: its endpoint's path, method and keys.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call, whose address, forwarded headers and Authorization are taken.
@@ -200,11 +200,12 @@ function argsSent(tool: CalledTool, args: Readonly<Record<string, unknown>>) {
 }
 
 /**
- * Whether a call of `tool` sent with `sent` writes: any method but a GET, less a dry run (`dryRun=All`, on an endpoint that takes it),
- * which writes nothing and is answered as a read is, asked again for each part of a long answer.
+ * Whether a call of `tool` sent with `sent` writes: any method but a GET, less a dry run (`dryRun=All` on an endpoint whose query takes it,
+ * `dryRun: true` on one whose body does), which writes nothing and is answered as a read is, asked again for each part of a long answer.
  */
 const writes = (tool: CalledTool, sent: Readonly<Record<string, unknown>>) =>
-  tool.method !== 'GET' && !(tool.queryKeys.includes('dryRun') && sent.dryRun === DRY_RUN_ALL);
+  tool.method !== 'GET' &&
+  !('dryRun' in tool.inputSchema.properties && sent.dryRun === (tool.queryKeys.includes('dryRun') ? DRY_RUN_ALL : true));
 
 /** Whether `json` is a `Table`, as a list asked with `TABLE_ACCEPT` answers one. */
 const isTable = (json: unknown): json is Table =>

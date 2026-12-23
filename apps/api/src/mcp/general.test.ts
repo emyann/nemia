@@ -2,7 +2,8 @@
  * The general tools of the port that make one request (`get`, `delete`, `label`, `copy`; `apply` is apply.test.ts's), one test for each
  * wiring of a call into the endpoint found for its kind at call time: the request the app's own fetch received, by method and path,
  * through a watching spy that hands each on to the app. The rule that finds the endpoint is proved by `objects`' contract
- * (`kind-route.contract.ts`), not restated here.
+ * (`kind-route.contract.ts`), not restated here. And the installs, each a tool of its own, one call each on an app that only answers:
+ * the endpoint it reaches, with the keys it was given in the path and the body.
  */
 import { root } from '../../test/harness.ts';
 import { test } from 'vitest';
@@ -10,9 +11,13 @@ import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
-import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { CLI_VERBS, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { Api } from 'objects';
 import { askedOver, textOf } from '../../test/general-call.ts';
 import { appOver, eachTest } from '../../test/placed.ts';
+import { called } from './port.ts';
+import { ANSWER_BOUND, ANSWER_PART_KEY } from './bound.ts';
+import { portTools } from './tools.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
@@ -194,4 +199,47 @@ test('REFUSED: an unknown resource, a verb the kind lacks and a call with no nam
   assert.equal(nameless.result.isError, true);
   assert.ok(textOf(nameless.result).includes('name'), 'it names the missing key');
   assert.deepEqual(nameless.seen, []);
+});
+
+/** Each install's tool, a call of it, and the request that call makes: its path and its body. */
+const INSTALLS = [
+  [
+    'skills_add',
+    { source: 'acme/skills', skill: 'tidy', dryRun: true },
+    '/api/skills/install',
+    { source: 'acme/skills', skill: 'tidy', dryRun: true },
+  ],
+  ['skills_update', { name: 'tidy', discardEdits: true }, '/api/skills/tidy/update', { discardEdits: true }],
+  ['catalogs_add', { source: 'acme/market', trust: 'trusted' }, '/api/catalogs', { source: 'acme/market', trust: 'trusted' }],
+  ['catalogs_update', { name: 'market' }, '/api/catalogs/market/update', {}],
+  ['plugins_add', { name: 'market', plugin: 'alpha' }, '/api/catalogs/market/install', { plugin: 'alpha' }],
+  ['plugins_update', { name: 'market', plugin: 'alpha', dryRun: true }, '/api/catalogs/market/plugins/alpha/update', { dryRun: true }],
+] as const;
+
+test('each install is a POST of its own endpoint, the catalog and the name in its path and the rest in its body', async () => {
+  for (const [name, args, url, body] of INSTALLS) {
+    const tool = portTools(TABLE, CLI_VERBS, Api).find((t) => t.name === name);
+    assert.ok(tool, `the port lists ${name}`);
+    const seen: unknown[] = [];
+    const answers = {
+      fetch: async (request: Request) => {
+        const text = await request.text();
+        seen.push([request.method, new URL(request.url).pathname, text === '' ? {} : JSON.parse(text)]);
+        return Response.json({});
+      },
+    };
+    await called(tool, args, new Request('http://127.0.0.1/mcp'), answers);
+    assert.deepEqual(seen, [['POST', url, body]], name);
+  }
+});
+
+test("an install's dry run, said in its body, answers a long plan in parts, and the install itself does not", async () => {
+  const tool = portTools(TABLE, CLI_VERBS, Api).find((t) => t.name === 'skills_add');
+  assert.ok(tool);
+  const answers = { fetch: async () => Response.json({ kept: Array.from({ length: ANSWER_BOUND }, (_, i) => `file-${i}`) }) };
+  const inParts = async (args: Record<string, unknown>) => {
+    const result = await called(tool, { source: 'acme/skills', ...args }, new Request('http://127.0.0.1/mcp'), answers);
+    return textOf(result).includes(ANSWER_PART_KEY);
+  };
+  assert.deepEqual([await inParts({ dryRun: true }), await inParts({ dryRun: false }), await inParts({})], [true, false, false]);
 });

@@ -327,6 +327,20 @@ Both daemons must run the same release as your client: upgrade an older one firs
 
 A factory with add-ons is refused: detach them, move it, and attach them again on the target ([attach an add-on](/docs/attach-an-add-on/#detach-it)).
 
+### From an agent
+
+An agent connected to both stores' [MCP ports](/docs/install/#connect-a-coding-agent) moves a factory in four steps. It needs a shell:
+
+1. On the source, `factory_export` answers a link and the `curl` command that saves the export to a file. The link works once, for ten
+   minutes.
+2. The agent runs the command.
+3. On the target, `upload_link` for the namespace `default` answers a second command. The agent runs it to send the file, and gets the
+   file's id.
+4. On the target, `factory_import` creates the factory from that id, with a value for each volume that needs one.
+
+The rules above apply here too. If the import is rejected, fix the cause and call `factory_import` again with the same id. Delete the saved
+export when you are done: it holds the factory's whole folder.
+
 ## Open its home yourself
 
 A factory created from a template can have a home: the folder its steps' sessions start in, with its `CLAUDE.md`, its skills under

@@ -1,8 +1,8 @@
 /**
  * The tickets on the store's disk: a pairing asked, approved by its code and claimed with its secret, and a first-visit link minted and
- * claimed, each answering a person's token once, minted at the claim and named after its client; and a file's upload link, whose claim
- * answers who asked for it. No file holds a code, a secret or a token. The clock is seeded (`nowMs`), never waited on. Refusals are
- * asserted by their kind and exit code, never by their sentence.
+ * claimed, each answering a person's token once, minted at the claim and named after its client; and a file's upload link and
+ * a factory's export link, whose claim answers who asked for it. No file holds a code, a secret or a token. The clock is seeded
+ * (`nowMs`), never waited on. Refusals are asserted by their kind and exit code, never by their sentence.
  *
  * And the store against its machine (`ticket.ts`): each event brought to a ticket in each state leaves it in the state `ticketMove`
  * answers, or is refused as it refuses; and no file of `src` but the store names the folders of tickets.
@@ -15,6 +15,9 @@ import { scratch } from 'test-kit/scratch';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { mintStandingToken, standingTokenOf, standingTokens, tokenDigest } from '../token/token.store.ts';
 import {
+  exportLinkClaimed,
+  exportLinkMinted,
+  exportLinksDir,
   linkMarked,
   linkMinted,
   linksDir,
@@ -366,10 +369,33 @@ test("an upload link's command keeps its url one quoted word where the base hold
     assert.deepEqual(refusedAs(() => uploadLink(home, base), Invalid)?.causes, [{ reason: 'FieldValueInvalid', field: 'base' }]);
 });
 
+test("an export link is claimed once, for its factory alone, and an upload's claim does not know it", () => {
+  const home = aStore();
+  const { url } = exportLinkMinted(home, 'http://box:8787', 'acme', 'stay', ASKER, T0);
+  const secret = secretOfLink(url);
+  assert.equal(url, `http://box:8787/api/factories/acme/export?cards=stay&link=${secret}`);
+  assert.ok(!textsUnder(exportLinksDir(home)).some((t) => t.includes(secret)), 'no secret at rest');
+  refusedAs(() => uploadLinkClaimed(home, secret, 'acme', T0 + 1), NotFound);
+  refusedAs(() => exportLinkClaimed(home, secret, 'other', T0 + 1), Forbidden);
+  assert.deepEqual(exportLinkClaimed(home, secret, 'acme', T0 + 1), ASKER);
+  refusedAs(() => exportLinkClaimed(home, secret, 'acme', T0 + 1), Conflict);
+});
+
+test('an export link past its time by more than a day is swept, its mark with it, as the next is made', () => {
+  const home = aStore();
+  const minted = (nowMs: number) => exportLinkMinted(home, 'http://box:8787', 'acme', undefined, ASKER, nowMs);
+  exportLinkClaimed(home, secretOfLink(minted(T0).url), 'acme', T0 + 1);
+  assert.equal(fs.readdirSync(exportLinksDir(home)).length, 2);
+  minted(T0 + UPLOAD_LINK_TTL_MS + 24 * 60 * 60_000);
+  assert.equal(fs.readdirSync(exportLinksDir(home)).length, 1);
+});
+
 /** The files among `sources`, each a path and its text, that name the folders of tickets and are not the store's own. */
 const namesTheFolders = (sources: ReadonlyMap<string, string>) =>
   [...sources]
-    .filter(([file, text]) => file !== 'pairing/pairing.store.ts' && /\b(?:pairingsDir|linksDir|uploadLinksDir)\(/.test(text))
+    .filter(
+      ([file, text]) => file !== 'pairing/pairing.store.ts' && /\b(?:pairingsDir|linksDir|uploadLinksDir|exportLinksDir)\(/.test(text),
+    )
     .map(([file]) => file);
 
 test("no file of src but the store's own names the folders of tickets, so nothing else can write them; REFUSED: a verb planted that does", () => {

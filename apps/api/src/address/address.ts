@@ -1,6 +1,6 @@
 /**
  * The addresses the api judges, read by the bind (`port.ts`) and the write guard (`guard.ts`) and by their contracts
- * (`contracts/bind.contract.ts`, `contracts/write-guard.contract.ts`), and the one an upload link is made under (`reachedAt`): pure, so a
+ * (`contracts/bind.contract.ts`, `contracts/write-guard.contract.ts`), and the one a one-use link is made under (`reachedAt`): pure, so a
  * contract imports them and no source imports a value of a contract.
  */
 

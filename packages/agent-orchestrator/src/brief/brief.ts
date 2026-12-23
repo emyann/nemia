@@ -7,7 +7,7 @@ import { fenced, isRepositoryRun, placeOf, type RepositoryRun, type Run } from '
 import type { FiledFolders } from '../filed/filed.ts';
 import { closeoutContract, isLoopTarget, type Closeout } from '../closeout/index.ts';
 import { handedSection, type ParentCloseout } from './handed.ts';
-import { depsLines, givenPlan, inputsGiven, workspacePlan, type Provisioned } from '../workspace/workspace.ts';
+import { depsLines, givenPlan, inputsGiven, ranShape, workspacePlan, type Provisioned } from '../workspace/workspace.ts';
 import {
   acceptedSection,
   answeredSection,
@@ -308,7 +308,8 @@ export function composeBrief(
 function lookLines(step: StepSpec, run: Run, steps: readonly StepSpec[], earlier: readonly string[], say: PlaceSay | undefined) {
   const look: string[] = [];
   if (placeOf(run) === 'folder') {
-    const plan = workspacePlan(steps, step);
+    const shaped = ranShape(run, steps, step);
+    const plan = workspacePlan(shaped.steps, shaped.step);
     const here = run.steps[step.name]?.workspace ?? (plan.kind === 'inherit' ? run.steps[plan.from]?.workspace : undefined);
     const inHere = earlier.filter((name) => here !== undefined && run.steps[name]?.workspace === here);
     const given = givenPlan(run, plan);

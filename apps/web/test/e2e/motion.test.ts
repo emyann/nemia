@@ -214,6 +214,28 @@ test('a card that leaves fades in place and is out of reach, the others closing 
   });
 });
 
+test('words sent rise in once, and do not move again when they are taken; under reduced motion they are drawn whole', WAITED, async () => {
+  const story = 'run-talk--sent';
+  await opened(story, false, async (page) => {
+    const came = await pressed(page, 'Send', '[data-chat-arriving]', '[data-chat-talk]', 40);
+    assert.ok(
+      came.some((frame) => frame.opacity.some((opacity) => opacity < 1) && risen(frame.transform.at(-1)) > 0),
+      `the words fade and rise in: ${came.map((frame) => frame.transform.at(-1))}`,
+    );
+    assert.equal(came.at(-1)?.transform.at(-1), 'none', 'and rest in their place');
+    const taken = await pressed(page, 'Take', '[data-chat-bubble="person"]', '[data-chat-talk]', 20);
+    assert.equal(new Set(taken.map((frame) => frame.count)).size, 1, 'the words taken stand where they stood, drawn once throughout');
+    assert.equal(await page.locator('[data-chat-arriving]').count(), 0, 'and nothing of them moves');
+  });
+  await opened(story, true, async (page) => {
+    const came = await pressed(page, 'Send', '[data-chat-arriving]', '[data-chat-talk]', 20);
+    assert.ok(
+      came.every((frame) => frame.opacity.every((opacity) => opacity === 1) && frame.transform.every((at) => at === 'none')),
+      'under reduced motion the words are drawn at once',
+    );
+  });
+});
+
 test('a row that leaves fades and folds, and the frame follows; under reduced motion it is gone at once', WAITED, async () => {
   await opened('look-moving--rows', false, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 40);

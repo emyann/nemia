@@ -576,6 +576,7 @@ export const filed = (name: string, extra: Partial<import('../src/lib/api/factor
     workflowRepos: {},
     access: 'record' as const,
     firstWorkflow: null,
+    apply: 'applied' as const,
     template: null,
     ...extra,
   }) satisfies import('../src/lib/api/factories.ts').Factory;

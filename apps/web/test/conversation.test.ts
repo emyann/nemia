@@ -142,8 +142,8 @@ describe("the family's pure rules: a mark under its caller's prefix, a line's tr
     const follows = /\}, \[(atEnd, drawn[^\]]*)\]\);/.exec(talk)?.[1] ?? '';
     assert.deepEqual(
       follows.split(',').map((name) => name.trim()),
-      ['atEnd', 'drawn', 'writing', 'height'],
-      'and by the message being written, which is one item however long, and by its own height, which a line the frame draws shrinks',
+      ['atEnd', 'drawn', 'writing', 'waiting', 'height'],
+      'and by the message being written, which is one item however long, by the line that says what is under way, and by its own height, which a line the frame draws shrinks',
     );
     assert.doesNotMatch(
       talk,

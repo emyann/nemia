@@ -5,6 +5,7 @@ import { ServersFromYourLibrary } from '@/components/factory/ServersFromYourLibr
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body } from '@/components/ui/ds';
 import { factoriesQuery, factoryServersQuery } from '@/lib/api/factories';
+import { ensured } from '@/lib/ensured';
 
 /**
  * A factory's MCP servers, at /factories/$factory/mcp: `$factory_` draws it on its own, as its settings are. It waits for the factories,
@@ -16,7 +17,7 @@ import { factoriesQuery, factoryServersQuery } from '@/lib/api/factories';
 export const Route = createFileRoute('/factories/$factory_/mcp')({
   staticData: { frame: 'reading' },
   loader: async ({ context, params, cause }) => {
-    const factories = await context.queryClient.ensureQueryData(factoriesQuery);
+    const factories = await ensured(() => context.queryClient.ensureQueryData(factoriesQuery));
     if (factories.some((f) => f.name === params.factory && !f.default) && cause !== 'preload')
       await context.queryClient.prefetchQuery({ ...factoryServersQuery(params.factory), staleTime: OPENED[cause] });
   },

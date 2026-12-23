@@ -12,8 +12,9 @@ export function AsksHer({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<ChatDraft | null>(null);
   const chat: NemiaChat = {
     state: unreadChat(false),
-    kept: null,
-    resending: false,
+    sending: [],
+    kept: [],
+    resending: new Set(),
     answers: new Map(),
     stopping: null,
     draft,

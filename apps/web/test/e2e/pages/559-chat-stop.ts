@@ -7,6 +7,9 @@ import { OUT } from '../world.ts';
 /** Where the turn she is answering is ended, which this page answers itself, as the api answers it of a session it could reach. */
 const STOP = '/api/nemia/chat/stop';
 
+/** Where the person's words are sent, which this page only holds back a moment. */
+const SEND = '/api/nemia/chat/send';
+
 /** Her session's transcript: her words, and a call still at work, which is the turn there is to end. */
 const SAID: readonly HerLine[] = [
   { text: 'I am reading the six runs that wait on you, oldest first.' },
@@ -49,6 +52,7 @@ export default {
   expect: async (page) => {
     const back = herChat({ session: 'answering', said: SAID });
     const isStop = (url: URL) => url.pathname === STOP;
+    const isSend = (url: URL) => url.pathname === SEND;
     let asked = 0;
     try {
       await page.route(isStop, async (route) => {
@@ -71,11 +75,26 @@ export default {
       await photograph(page, path.join(OUT, `chat-stop-answering-${await themeOf(page)}.png`), { fullPage: true });
 
       await chatFieldOf(page).fill(WROTE);
-      await chatFieldOf(page).press('Enter');
-      await expectVisible(
-        panel.locator('[data-chat-bubble="person"]', { hasText: WROTE }),
-        'Enter still sends while she answers: the words go to her outbox and stand as the person’s own',
-      );
+      const mine = panel.locator('[data-chat-bubble="person"]', { hasText: WROTE });
+      let release = () => {};
+      const released = new Promise<void>((done) => {
+        release = done;
+      });
+      await page.route(isSend, async (route) => {
+        await released;
+        await route.continue();
+      });
+      const taken = page.waitForResponse((answer) => isSend(new URL(answer.url())), { timeout: WAIT_MS });
+      try {
+        await chatFieldOf(page).press('Enter');
+        await expectVisible(mine, 'Enter still sends while she answers: the words stand as the person’s own before the api answers');
+        await expectVisible(panel.locator('[data-chat-sending]'), 'and say they are being sent');
+      } finally {
+        release();
+      }
+      await taken;
+      await expectCount(panel.locator('[data-chat-sending]'), 0, 'once the api has them, they are said to be sent no more');
+      await expectCount(mine, 1, 'and they stand once');
       await expectVisible(stop, 'and the button is the stop still, a message sent being no answer of hers');
 
       await Promise.all([page.waitForResponse((answer) => isStop(new URL(answer.url())), { timeout: WAIT_MS }), stop.click()]);
@@ -88,6 +107,7 @@ export default {
       await photograph(page, path.join(OUT, `chat-stop-stopped-${await themeOf(page)}.png`), { fullPage: true });
     } finally {
       await page.unroute(isStop);
+      await page.unroute(isSend);
       back();
     }
   },

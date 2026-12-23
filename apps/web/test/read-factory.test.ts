@@ -154,7 +154,11 @@ function serving(t: { onTestFinished: (fn: () => void) => void }, answer: (url: 
   return sent satisfies Sent[];
 }
 
-const readFactories = factoriesQuery.queryFn as unknown as () => Promise<Factory[]>;
+const readFactories = () =>
+  (factoriesQuery.queryFn as unknown as (context: { signal: AbortSignal }) => Promise<Factory[]>)({ signal: new AbortController().signal });
+/** How long the factories' query waits before it reads again while `data` is what it holds; false for no more reads. */
+const readsAgainIn = (data: Factory[] | undefined) =>
+  (factoriesQuery.refetchInterval as unknown as (query: { state: { data: Factory[] | undefined } }) => number | false)({ state: { data } });
 const readServers = factoryServersQuery('mill').queryFn as unknown as () => Promise<FactoryServers>;
 
 /** The view of `mill` the fixtures make: what the pages drew from the old answer, key by key. */
@@ -198,6 +202,7 @@ const millView: Factory = {
   workflowRepos: {},
   access: 'record' as const,
   firstWorkflow: null,
+  apply: 'applied',
 };
 
 describe("the factories are read as objects and made the pages' view: the Factory and its lines; its schedules on its own", () => {
@@ -241,6 +246,25 @@ describe("the factories are read as objects and made the pages' view: the Factor
     assert.deepEqual(view.untrusted, [{ place: '/work/mill', harness: 'Claude Code', withheld: 'its hooks', never: null }]);
     assert.equal(view.error, 'mill.json does not read');
     assert.equal(factoryViewOf(factoryObject({ metadata: { name: 'default' } }), factoryCommands('default')).default, true);
+  });
+  test('where a filed change stands is read from the generation the controller last read, and the list is read again while one is applied', () => {
+    const at = (generation: number, observedGeneration: number) =>
+      factoryViewOf(
+        factoryObject({
+          metadata: { generation },
+          spec: { template: { source: 'sdlc', version: '2.0.0' }, settings: {} },
+          status: {
+            observedGeneration,
+            conditions: [{ type: 'Applied', status: 'True', reason: 'Rendered', message: 'rendered at 1.0.0' }],
+          },
+        }),
+        factoryCommands(),
+      );
+    assert.equal(at(3, 2).apply, 'applying');
+    assert.equal(at(3, 3).apply, 'applied');
+    assert.equal(readsAgainIn([millView, at(3, 2)]), 2000);
+    assert.equal(readsAgainIn([millView, at(3, 3)]), false);
+    assert.equal(readsAgainIn(undefined), false);
   });
   test("the query reads the list and every factory's lines in one read, and no factory's schedules", async (t) => {
     const sent = serving(t, (url) => {

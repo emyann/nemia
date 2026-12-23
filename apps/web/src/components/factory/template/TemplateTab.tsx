@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Reading, ReadingLines } from '@/components/look';
 import { Body } from '@/components/ui/ds';
@@ -64,6 +65,18 @@ function branchOf({ applied, factory, tree, node }: Shown) {
   );
 }
 
+/**
+ * The applied template read again once a change filed to the factory `name` is no longer being applied: the factories' own read says when
+ * (`apply`), and reads the factories alone.
+ */
+function useReadOnceApplied(name: string, apply: Factory['apply']) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (apply !== 'applying') return;
+    return () => void queryClient.invalidateQueries({ queryKey: ['factories', name] });
+  }, [apply, name, queryClient]);
+}
+
 /** The view of the node picked, by its id; its branch's list where it has no view of its own. */
 function Inspector(shown: Shown) {
   const { applied, factory, node } = shown;
@@ -86,6 +99,7 @@ function Inspector(shown: Shown) {
 export function TemplateTab({ factory, node }: { factory: Factory; node: string | undefined }) {
   const name = factory.name;
   const navigate = useNavigate();
+  useReadOnceApplied(name, factory.apply);
   const template = useQuery(appliedTemplateQuery(name));
   const workflows = useQuery(appliedWorkflowsQuery(name));
   const agents = useQuery(appliedAgentsQuery(name));

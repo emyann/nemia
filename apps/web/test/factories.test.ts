@@ -50,6 +50,7 @@ const factory = (name: string, extra: Partial<Factory> = {}) =>
     costLines: {},
     workflowRepos: {},
     firstWorkflow: null,
+    apply: 'applied' as const,
     template: null,
     ...extra,
   }) satisfies Factory;

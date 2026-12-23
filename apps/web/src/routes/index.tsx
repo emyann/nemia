@@ -26,7 +26,10 @@ export const Route = createFileRoute('/')({
   loader: async ({ context }) => {
     const client = context.queryClient;
     void client.ensureQueryData(readinessQuery).catch(() => undefined);
-    const [factories] = await Promise.all([client.ensureQueryData(factoriesQuery), ensured(() => client.ensureQueryData(openRunsQuery()))]);
+    const [factories] = await Promise.all([
+      ensured(() => client.ensureQueryData(factoriesQuery)),
+      ensured(() => client.ensureQueryData(openRunsQuery())),
+    ]);
     if (factories.every((f) => f.default)) await ensured(() => client.ensureQueryData(openRunsQuery(DEFAULT_NAMESPACE)));
   },
   staticData: { frame: 'reading' },

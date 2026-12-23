@@ -7,12 +7,14 @@
  * steps of runs and the proposals they bring (`broughtOf`, `lib/stepLink.ts`; `proposalLinkOf`, `lib/proposalLink.ts`), how an ask of
  * hers is drawn (`drawnAsk`) and what is left to answer of one of several questions (`askLeft`, `askAnswered`), where an ask stands
  * (`askState`, `asksOpen`), which of them the composer's own words answer (`askInWords`,
- * `wordsAnswer`), and which of her messages are new to the person (`newFrom`, `readableFrom`).
+ * `wordsAnswer`), what is under way at the talk's foot (`herWait`), and which of her messages are new to the person (`newFrom`,
+ * `readableFrom`).
  *
  * Beside the effect in `lib/useNemiaChat.ts`, as `lib/following.ts` sits beside `lib/useStepTranscript.ts`. The transport under
  * `followChat` is the one follower both conversations run on, `lib/follow.ts`.
  */
 import type { AskStateOf } from '../../contracts/ask-state.contract.ts';
+import type { HerWaitOf } from '../../contracts/her-wait.contract.ts';
 import type { AskPick, AskQuestion, ChatEvent, ChatPresence } from './api/chat.ts';
 import { CHAT_STREAM_SCHEMAS } from './api/chat.ts';
 import { UnreadAnswer } from './api/read.ts';
@@ -168,6 +170,15 @@ export function changedChat(s: ChatFollowed, c: ChatChange) {
   return { ...s, cursor: c.cursor };
 }
 
+/**
+ * `s` with the person's message `taken` among its events, as the send's own answer says it. Where her stream brought the message first,
+ * its event stands: it may already say when she was handed it, which the answer cannot.
+ * @param s Her chat as the panel holds it.
+ * @param taken The message as the api's answer to its send gives it.
+ */
+export const takenChat = (s: ChatFollowed, taken: ChatEvent) =>
+  s.events.some((event) => event.id === taken.id) ? s : changedChat(s, { kind: 'events', events: [taken] });
+
 /** The arrivals one of her stream's events brings: what it decoded, or its decode's `UnreadAnswer`, and the cursor its id is, if any. */
 const brought = (event: ChatChange | UnreadAnswer, id: string) => [event, ...(id ? [{ kind: 'cursor' as const, cursor: id }] : [])];
 
@@ -317,6 +328,37 @@ export function newFrom(events: readonly ChatEvent[], unread: number) {
  * @param events Her chat's events, oldest first.
  */
 export const readableFrom = (events: readonly ChatEvent[]) => events.filter(hers).at(-1)?.id ?? null;
+
+/**
+ * What the foot of her talk says is under way: she is answering, or being reached while the person's words wait for her; nothing where
+ * an ask of hers or a call at work already says where it stands.
+ * @param read What of her chat says so (`herWaitRead`).
+ */
+export const herWait: HerWaitOf = (read) => {
+  if (read.asking || read.working) return 'none';
+  if (read.answering) return 'answering';
+  return read.undelivered && (read.up || read.wakes) ? 'reaching' : 'none';
+};
+
+/**
+ * What `herWait` reads of her chat: where she is as the api last said, whether words of the person's wait to be handed to her (a
+ * message of theirs whose `delivered` is null, another agent's not counted), whether an ask of hers waits on them, and whether her talk
+ * ends on a turn with a call at work.
+ * @param presence Where she is, as the api last said.
+ * @param events Her chat's events, oldest first.
+ * @param items The same events as her talk draws them (`chatItems`).
+ */
+export const herWaitRead = (presence: ChatPresence, events: readonly ChatEvent[], items: readonly ConversationItem<ChatOwn>[]) => {
+  const last = items.at(-1);
+  return {
+    up: presence.up,
+    wakes: presence.wakes,
+    answering: presence.answering,
+    undelivered: events.some((event) => event.kind === 'message' && event.from === 'person' && event.delivered === null),
+    asking: asksOpen(events).length > 0,
+    working: last?.kind === 'work' && last.running,
+  };
+};
 
 /** A link read out of her words: the words it was written on, and where it goes. */
 type ChatLink = { words: string; href: string };

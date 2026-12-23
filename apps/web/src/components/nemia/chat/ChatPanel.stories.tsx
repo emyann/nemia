@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
-import type { NemiaStatus } from '@/lib/api/nemia';
-import { unreadChat } from '@/lib/chatFollowing';
 import { UP } from '@/lib/presence';
 import type { NemiaChat } from '@/lib/useNemiaChat';
+import { CHAT, RESTING } from '../../../../.storybook/fixtures/chat';
 import { ChatPanel } from './ChatPanel';
 
 /** Her chat's panel in her side sheet: her header, a band where she is not there to talk to, her greeting or her talk, and the composer. */
@@ -15,40 +14,6 @@ export default meta;
 
 /** Where the panel stands in its story: her side sheet's size, on its ground. */
 const SHEET = { width: 400, height: 640, padding: 16, background: 'var(--md-sys-color-background)' };
-
-/** Her chat read, nothing said yet, every press doing nothing. */
-const CHAT: NemiaChat = {
-  state: unreadChat(false),
-  kept: null,
-  resending: false,
-  answers: new Map(),
-  stopping: null,
-  draft: null,
-  ask: () => undefined,
-  send: () => undefined,
-  answer: () => undefined,
-  stop: () => undefined,
-  sendKept: () => undefined,
-  editKept: () => undefined,
-  discardKept: () => undefined,
-  markRead: () => undefined,
-};
-
-/** Where she is: no binding names her, no task of hers open, a message to wake her. */
-const RESTING: NemiaStatus = {
-  task: null,
-  phase: null,
-  sessionId: null,
-  reach: [],
-  bridge: null,
-  state: 'resting',
-  outdated: false,
-  spend: null,
-  allows: [],
-  bindings: [],
-  untrusted: null,
-  unkept: null,
-};
 
 /** The panel drawn in her sheet. */
 const render: StoryObj<typeof ChatPanel>['render'] = (args) => (
@@ -157,6 +122,33 @@ export const WordsRefused: StoryObj<typeof ChatPanel> = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('The ask was answered already.');
     await expect(canvasElement.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message to Nemia"]')?.value).toBe('Only the title');
+  },
+};
+
+/** Two messages that did not go: the older lost, the newer refused, each with its own presses. */
+export const TwoNotSent: StoryObj<typeof ChatPanel> = {
+  args: {
+    chat: {
+      ...CHAT,
+      state: {
+        ...CHAT.state,
+        events: [
+          { kind: 'message', id: 'm:1', at: '2026-10-15T17:38:00.000Z', from: 'agent', text: 'Two runs wait on you, both at their gate.' },
+        ],
+      },
+      kept: [
+        { text: 'Land the first and hold the second.', at: '2026-10-15T17:39:00.000Z' },
+        { text: 'Then start the kit cards.', at: '2026-10-15T17:39:30.000Z', refused: 'Her outbox is full: wait for her.' },
+      ],
+    },
+    nemia: RESTING,
+    presence: { ...UP, notSent: true },
+  },
+  render,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-chat-kept]')).toHaveLength(2);
+    await expect(canvasElement.querySelectorAll('[data-band="lost"]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('textarea[aria-label="Message to Nemia"]')).toBeVisible();
   },
 };
 

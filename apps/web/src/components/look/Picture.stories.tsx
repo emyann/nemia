@@ -6,7 +6,7 @@ import { ON_CARD } from './stories.fixture';
 
 /** A picture the browser holds: a plain rectangle. */
 const HELD =
-  'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22240%22%20height=%22150%22%3E%3Crect%20width=%22240%22%20height=%22150%22%20fill=%22%23778%22/%3E%3C/svg%3E';
+  'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22240%22%20height=%22150%22%3E%3Crect%20width=%22240%22%20height=%22150%22%20opacity=%220.4%22/%3E%3C/svg%3E';
 
 /** The classes of a thumbnail, which give it its size. */
 const THUMBNAIL = 'aspect-[4/3] w-full border border-outline-variant object-cover';

@@ -32,10 +32,10 @@ export function Picture({ src, alt, label, className, ...img }: PictureProps) {
     >
       {waits &&
         (label === undefined ? (
-          <Skeleton className="reading-late absolute inset-0 h-full w-full" />
+          <Skeleton className="reading-late absolute inset-0 my-0 h-full w-full" />
         ) : (
           <Reading label={label} className="absolute inset-0">
-            <Skeleton className="h-full w-full" />
+            <Skeleton className="my-0 h-full w-full" />
           </Reading>
         ))}
       <img

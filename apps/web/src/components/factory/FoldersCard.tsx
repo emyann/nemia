@@ -6,8 +6,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, useId } from 'react';
-import { Glyph, TextLink } from '@/components/look';
-import { Body, Card, CardContent, Divider, IconButton, Menu, Switch, Tag, Title, Tooltip, TooltipTrigger } from '@/components/ui/ds';
+import { Glyph, TextLink, PendingIconButton, PendingSwitch } from '@/components/look';
+import { Body, Card, CardContent, Divider, Menu, Tag, Title, Tooltip, TooltipTrigger } from '@/components/ui/ds';
 import { type Factory, type FactoryVolume, volumeNamed } from '@/lib/api/factories';
 import { volumes } from '@/lib/api/objects';
 import { ink } from '@/lib/meaning';
@@ -49,16 +49,22 @@ const hostOf = (v: FactoryVolume) => {
   return url?.[1] ?? v.origin;
 };
 
-/** One folder: its glyph, name, role, host, its two switches (wrapping under the name where the page is narrow) and its menu. */
+/**
+ * One folder: its glyph, name, role, host, its two switches (wrapping under the name where the page is narrow) and its menu.
+ * The switch `asked` waits and shows what was asked, its menu's button waits while it is taken back (`removing`), and the rest are off while any
+ * change is out (`held`).
+ */
 function FolderRow({
   volume: v,
   held,
+  removing,
   onRemove,
   onSwitch,
   asked,
 }: {
   volume: FactoryVolume;
   held: boolean;
+  removing: boolean;
   asked: { key: SwitchKey; on: boolean } | undefined;
   onRemove: () => void;
   onSwitch: (key: SwitchKey, on: boolean) => void;
@@ -83,7 +89,8 @@ function FolderRow({
       <div data-volume-switches className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {SWITCHES.map((sw) => (
           <TooltipTrigger key={sw.key}>
-            <Switch
+            <PendingSwitch
+              pending={asked?.key === sw.key}
               data-volume-switch={sw.key}
               aria-labelledby={`${id}-${sw.key} ${id}-name`}
               isSelected={asked?.key === sw.key ? asked.on : v[sw.key]}
@@ -91,14 +98,21 @@ function FolderRow({
               onChange={(on) => onSwitch(sw.key, on)}
             >
               <span id={`${id}-${sw.key}`}>{sw.label}</span>
-            </Switch>
+            </PendingSwitch>
             <Tooltip>{sw.means}</Tooltip>
           </TooltipTrigger>
         ))}
         <Menu
           placement="bottom end"
           triggerButton={
-            <IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label={`Actions on ${nameOf(v)}`} data-volume-menu={v.path} />
+            <PendingIconButton
+              pending={removing}
+              variant="standard"
+              size="xsmall"
+              icon={Ellipsis}
+              aria-label={`Actions on ${nameOf(v)}`}
+              data-volume-menu={v.path}
+            />
           }
           items={[{ id: 'remove', label: 'Remove', onAction: onRemove, isDisabled: held }]}
         />
@@ -144,6 +158,7 @@ export function FoldersCard({ factory }: { factory: Pick<Factory, 'name' | 'volu
             <FolderRow
               volume={v}
               held={change.isPending}
+              removing={pending?.kind === 'remove' && pending.name === (v.name ?? volumeNamed(v.path))}
               asked={pending?.kind === 'switch' && pending.name === v.name ? pending : undefined}
               onRemove={() => change.mutate({ kind: 'remove', name: v.name ?? volumeNamed(v.path) })}
               onSwitch={(key, on) => {

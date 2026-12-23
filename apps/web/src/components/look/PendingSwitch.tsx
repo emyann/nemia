@@ -1,4 +1,4 @@
-import { useRef, type ComponentProps, type MouseEvent } from 'react';
+import { useRef, type ComponentProps, type MouseEvent, type RefObject } from 'react';
 import { Switch } from '@/components/ui/ds';
 import { Pending } from './Pending';
 import { useWaitSaid, WORKING } from './pressOut';
@@ -7,6 +7,8 @@ import { useWaitSaid, WORKING } from './pressOut';
 const keepsFocus = (event: MouseEvent) => event.preventDefault();
 
 type PendingSwitchProps = Omit<ComponentProps<typeof Switch>, 'isReadOnly' | 'inputRef'> & {
+  /** The switch's input, for a caller that gives it the focus. */
+  inputRef?: RefObject<HTMLInputElement | null>;
   /** Whether its change is still out. */
   pending: boolean;
 };
@@ -16,8 +18,9 @@ type PendingSwitchProps = Omit<ComponentProps<typeof Switch>, 'isReadOnly' | 'in
  * no other change, by the pointer or the keyboard; it is read-only, not disabled, so it keeps its look and the focus, whatever
  * `isDisabled` says. Which value it shows meanwhile is the caller's.
  */
-export function PendingSwitch({ pending, isDisabled, children, ...props }: PendingSwitchProps) {
-  const input = useRef<HTMLInputElement>(null);
+export function PendingSwitch({ pending, isDisabled, inputRef, children, ...props }: PendingSwitchProps) {
+  const own = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? own;
   useWaitSaid(input, pending, WORKING);
   return (
     <Switch

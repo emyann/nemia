@@ -28,7 +28,7 @@ export const Variants: Story = {
   ),
   play: async ({ canvasElement }) => {
     for (const name of ['Standard', 'Outlined', 'Tonal']) {
-      const button = within(canvasElement).getByRole('button', { name: new RegExp(`^${name}`) });
+      const button = within(canvasElement).getByRole('button', { name });
       await expect(button).toBeEnabled();
       await expect(button.querySelector('[data-pending]'), `${name} draws the look's wait`).not.toBeNull();
     }
@@ -49,7 +49,7 @@ export const OpensNoMenu: Story = {
     </div>
   ),
   play: async ({ canvasElement, userEvent }) => {
-    const button = within(canvasElement).getByRole('button', { name: /^More/ });
+    const button = within(canvasElement).getByRole('button', { name: 'More' });
     await tabTo(userEvent, 'pressStory');
     for (const key of ['{Enter}', ' ', '{ArrowDown}']) {
       await userEvent.keyboard(key);

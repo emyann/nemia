@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutPress, Reading } from '@/components/look';
+import { CutPress, Reading, PendingButton } from '@/components/look';
 import { Body, Button, IconButton, Menu, Skeleton, TextField } from '@/components/ui/ds';
 import { clearRules, factoryRulesQuery, writeRules, type FactoryRules } from '@/lib/api/factories';
 import { ink } from '@/lib/meaning';
@@ -57,9 +57,9 @@ function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: ()
   return (
     <Body component="span" size="small" data-rules-clear-asks className="flex flex-wrap items-center gap-2 text-on-surface-variant">
       Clear the rules?
-      <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
+      <PendingButton variant="outlined" color="error" size="xsmall" pending={pending} onPress={onClear}>
         Clear
-      </Button>
+      </PendingButton>
       <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onKeep}>
         Keep them
       </Button>

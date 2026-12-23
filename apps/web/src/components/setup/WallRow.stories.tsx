@@ -1,6 +1,6 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { BareWrite, Wall } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CutFrame } from '@/components/look';
@@ -9,6 +9,7 @@ import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { BARE, MISSING, WALLED, WALLED_WITH_A_WORD } from '../../../.storybook/fixtures/wall';
 import { settled } from '../../../.storybook/play';
+import { onlyWaits } from '../../../.storybook/waits';
 import { WallRow } from './WallRow';
 
 /** What a story draws: the wall as it is read first, in a box as wide as `width`, and whether the api is read again (`reads`). */
@@ -141,6 +142,21 @@ export const Asking: Story = {
     await expect(within(ask).getByRole('textbox', { name: 'Why (optional)' })).toHaveFocus();
     await expect(switchOf(canvasElement)).not.toBeChecked();
     await expect(sent).toEqual([]);
+    await settled(canvasElement);
+  },
+};
+
+/** Allow still out: it alone waits, Cancel is off, the focus stays, and the switch still reads off, what the api last answered. */
+export const Allowing: Story = {
+  parameters: { msw: [http.put('/api/wall/bare', () => delay('infinite'))] },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(switchOf(canvasElement));
+    const ask = await askOf(canvasElement);
+    const why = within(ask).getByRole('textbox', { name: 'Why (optional)' });
+    await userEvent.type(why, 'no root here{Enter}');
+    await onlyWaits(ask, 'Allow', ['Cancel']);
+    await expect(why).toHaveFocus();
+    await expect(switchOf(canvasElement)).not.toBeChecked();
     await settled(canvasElement);
   },
 };

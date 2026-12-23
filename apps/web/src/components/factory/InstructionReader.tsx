@@ -8,8 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Reading, TextLink } from '@/components/look';
-import { Body, Button, IconButton, Menu, Skeleton, TextField, Title } from '@/components/ui/ds';
+import { Reading, TextLink, PendingButton, PendingIconButton } from '@/components/look';
+import { Body, Button, Menu, Skeleton, TextField, Title } from '@/components/ui/ds';
 import {
   clearInstruction,
   factoryInstructionQuery,
@@ -21,8 +21,15 @@ import {
 import { Failure } from './Failure';
 import { OutlineReader } from './OutlineReader';
 
-/** What a person asks of the instruction's place: kept in the store, read from NEMIA.md, read from another file, or cleared. */
-type Change = { kind: 'clear' } | { kind: 'store' } | { kind: 'path'; path: string } | { kind: 'reset' };
+/**
+ * What a person asks of the instruction's place: kept in the store, read from NEMIA.md, asked `by` the menu or by the path's form left
+ * empty, read from another file, or cleared.
+ */
+type Change = { kind: 'clear' } | { kind: 'store' } | { kind: 'path'; path: string } | { kind: 'reset'; by: 'menu' | 'form' };
+
+/** Which control a change was pressed on, the one that waits while it is out. */
+const pressedOn = (change: Change) =>
+  change.kind === 'clear' ? 'question' : change.kind === 'path' ? 'form' : change.kind === 'store' ? 'menu' : change.by;
 
 /** The write a change sends, answered with the instruction as it then reads. */
 const sent = (name: string, change: Change) =>
@@ -35,7 +42,17 @@ const sent = (name: string, change: Change) =>
         : resetInstructionPlace(name);
 
 /** The path of a file of the factory's first folder to read the instruction from, with its press. */
-function PathForm({ data, pending, onChange }: { data: Instruction; pending: boolean; onChange: (change: Change) => void }) {
+function PathForm({
+  data,
+  pending,
+  held,
+  onChange,
+}: {
+  data: Instruction;
+  pending: boolean;
+  held: boolean;
+  onChange: (change: Change) => void;
+}) {
   const [path, setPath] = useState(data.path ?? '');
   const asked = path.trim();
   return (
@@ -44,7 +61,7 @@ function PathForm({ data, pending, onChange }: { data: Instruction; pending: boo
       className="flex flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        onChange(asked ? { kind: 'path', path: asked } : { kind: 'reset' });
+        onChange(asked ? { kind: 'path', path: asked } : { kind: 'reset', by: 'form' });
       }}
     >
       <TextField
@@ -56,22 +73,22 @@ function PathForm({ data, pending, onChange }: { data: Instruction; pending: boo
         inputClassName="font-mono"
         className="min-w-60 flex-1"
       />
-      <Button type="submit" variant="outlined" isDisabled={pending}>
+      <PendingButton type="submit" variant="outlined" pending={pending} isDisabled={held}>
         Read
-      </Button>
+      </PendingButton>
     </form>
   );
 }
 
 /** The question before the store's words go: Clear, or Keep them. */
-function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: () => void; onKeep: () => void }) {
+function ClearAsks({ pending, held, onClear, onKeep }: { pending: boolean; held: boolean; onClear: () => void; onKeep: () => void }) {
   return (
     <Body component="span" size="small" data-instruction-clear-asks className="flex flex-wrap items-center gap-2 text-on-surface-variant">
       Clear the stored words?
-      <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
+      <PendingButton variant="outlined" color="error" size="xsmall" pending={pending} isDisabled={held} onPress={onClear}>
         Clear
-      </Button>
-      <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onKeep}>
+      </PendingButton>
+      <Button variant="outlined" size="xsmall" isDisabled={held} onPress={onKeep}>
         Keep them
       </Button>
     </Body>
@@ -89,14 +106,18 @@ function FolderNote({ data }: { data: Instruction }) {
   );
 }
 
-/** The ⋯ of the reader: where the instruction is kept. */
+/** The ⋯ of the reader: where the instruction is kept. It waits while a place picked in it is `pending`, and is off while another change is out. */
 function KeptMenu({
   data,
+  pending,
+  held,
   ask,
   onPlace,
   onClear,
 }: {
   data: Instruction;
+  pending: boolean;
+  held: boolean;
   ask: (change: Change) => void;
   onPlace: () => void;
   onClear: () => void;
@@ -104,10 +125,22 @@ function KeptMenu({
   return (
     <Menu
       placement="bottom end"
-      triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="Where it is kept" data-instruction-menu />}
+      triggerButton={
+        <PendingIconButton
+          pending={pending}
+          isDisabled={held}
+          variant="standard"
+          size="xsmall"
+          icon={Ellipsis}
+          aria-label="Where it is kept"
+          data-instruction-menu
+        />
+      }
       items={[
         ...(data.store ? [] : [{ id: 'store', label: 'Keep in store', onAction: () => ask({ kind: 'store' }) }]),
-        ...(data.store || data.path !== null ? [{ id: 'reset', label: 'Back to NEMIA.md', onAction: () => ask({ kind: 'reset' }) }] : []),
+        ...(data.store || data.path !== null
+          ? [{ id: 'reset', label: 'Back to NEMIA.md', onAction: () => ask({ kind: 'reset', by: 'menu' }) }]
+          : []),
         { id: 'path', label: 'Read another file…', onAction: onPlace },
         ...(data.store && data.stored ? [{ id: 'clear', label: 'Clear…', onAction: onClear }] : []),
       ]}
@@ -138,6 +171,8 @@ export function InstructionReader({ name }: { name: string }) {
     change.reset();
     change.mutate(asked);
   };
+  const held = change.isPending;
+  const out = change.isPending ? pressedOn(change.variables) : null;
   return (
     <section aria-label="Instruction" data-factory-instruction className="flex flex-col gap-4">
       <TextLink to="/factories/$factory/settings" params={{ factory: name }} search={{}} data-instruction-back>
@@ -167,15 +202,26 @@ export function InstructionReader({ name }: { name: string }) {
           </Body>
           {data.error !== null && <Failure data-instruction-error>Unreadable, so not used: {data.error}</Failure>}
           {!data.store && <FolderNote data={data} />}
-          {asking && <ClearAsks pending={change.isPending} onClear={() => ask({ kind: 'clear' })} onKeep={() => setAsking(false)} />}
-          {placing && <PathForm key={data.path ?? ''} data={data} pending={change.isPending} onChange={ask} />}
+          {asking && (
+            <ClearAsks pending={out === 'question'} held={held} onClear={() => ask({ kind: 'clear' })} onKeep={() => setAsking(false)} />
+          )}
+          {placing && <PathForm key={data.path ?? ''} data={data} pending={out === 'form'} held={held} onChange={ask} />}
           {change.isError && <Failure data-instruction-refused>Not moved: {change.error.message}</Failure>}
           <OutlineReader
             words={data.words ?? ''}
             label="Instruction"
             editable={data.store}
             save={(words) => writeInstruction(name, words).then(wrote)}
-            menu={<KeptMenu data={data} ask={ask} onPlace={() => setPlacing(true)} onClear={() => setAsking(true)} />}
+            menu={
+              <KeptMenu
+                data={data}
+                pending={out === 'menu'}
+                held={held}
+                ask={ask}
+                onPlace={() => setPlacing(true)}
+                onClear={() => setAsking(true)}
+              />
+            }
           />
         </div>
       )}

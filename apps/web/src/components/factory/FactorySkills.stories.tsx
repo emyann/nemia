@@ -275,3 +275,22 @@ export const None: Story = {
     await expect(canvasElement.querySelector('[data-skills-none]')).not.toBeNull();
   },
 };
+
+/** One choice still out: it shows what was asked and waits, and every other choice and Remove is off. */
+export const ChoiceOut: Story = {
+  args: {
+    skills: SKILLS.filter((one) => ['review-a-change', 'shell-tips'].includes(one.name)),
+    pending: true,
+    asked: { skill: 'shell-tips', gets: 'named' },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const out = page.getByRole('button', { name: /Who gets shell-tips/ });
+    await expect(out).toHaveTextContent('Only where named');
+    await expect(out.querySelector('[data-pending]')).not.toBeNull();
+    const other = page.getByRole('button', { name: /Who gets review-a-change/ });
+    await expect(other).toBeDisabled();
+    await expect(other.querySelector('[data-pending]')).toBeNull();
+    await expect(page.getByRole('button', { name: 'Remove shell-tips' })).toBeDisabled();
+  },
+};

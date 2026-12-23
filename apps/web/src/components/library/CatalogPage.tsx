@@ -127,7 +127,7 @@ export function CatalogPage({ name }: { name: string }) {
           label="Trust"
           choices={CHOICES}
           value={catalog.spec.trust}
-          isDisabled={set.isPending}
+          pending={set.isPending}
           onChange={(word) => {
             const trust = trustOf(word);
             if (trust !== undefined && trust !== catalog.spec.trust) set.mutate({ name, trust });

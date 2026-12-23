@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button, Label as FieldLabel, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { Body, Label } from '@/components/ui/ds';
@@ -5,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { CutField } from './CutField';
 import { FIELD_LABEL } from './CutTextField';
 import { Pending } from './Pending';
+import { usePressOut, WORKING } from './pressOut';
 
 /** What a choice of a select is: the key it is picked by, and its words. */
 export type CutChoice = { id: string; label: string };
@@ -42,6 +44,8 @@ export function CutSelect({
   isLabelHidden?: boolean;
   className?: string;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const out = usePressOut(trigger, pending, WORKING);
   return (
     <Select
       selectedKey={value === '' ? null : value}
@@ -60,7 +64,8 @@ export function CutSelect({
       <CutField>
         <Body size="medium" component="span" className="contents">
           <Button
-            isPending={pending}
+            {...out}
+            ref={trigger}
             className="flex w-full min-w-0 items-center gap-2 bg-transparent py-2 pl-3.5 pr-4 text-left text-on-surface outline-none data-disabled:text-on-surface/38"
           >
             <SelectValue className="min-w-0 flex-1 truncate data-placeholder:text-on-surface-variant" />

@@ -74,7 +74,7 @@ export const UsedTwice: Story = {
 export const AgentUnread: Story = {
   tags: ['network'],
   args: { asked: { file: 'reviewer.md', agent: 'reviewer' } },
-  parameters: { msw: [http.get('*/api/*', () => HttpResponse.json(refusal(500, 'the folder could not be listed'), { status: 500 }))] },
+  parameters: { msw: [http.get('/api/*', () => HttpResponse.json(refusal(500, 'the folder could not be listed'), { status: 500 }))] },
   render: (args) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     client.setQueryData(keyFormQuery.queryKey, keyForm);

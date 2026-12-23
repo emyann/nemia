@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CheckOutput as Printed } from 'objects';
+import { holding } from '../../../.storybook/held';
 import { CheckOutput } from './CheckOutput';
 
 const OUTPUT = '/api/runs/:runId/steps/:step/tries/:try/check/output';
@@ -106,16 +107,17 @@ export const Searched: Story = {
   },
 };
 
-/** Lets go of the search `ReadAgain` holds. */
-let letGo = () => {};
+/** The searches held in `ReadAgain`. */
+const searches = holding();
 
 /** A search whose read is still out: the lines before stay under the thin line, said as what they are, until its own come. */
 export const ReadAgain: Story = {
+  beforeEach: searches.beforeEach,
   parameters: {
     msw: [
       http.get(OUTPUT, async ({ request }) => {
         const url = new URL(request.url);
-        if (url.searchParams.has('match')) await new Promise<void>((resolve) => (letGo = resolve));
+        if (url.searchParams.has('match')) await searches.wait();
         return answered(url);
       }),
     ],
@@ -130,12 +132,14 @@ export const ReadAgain: Story = {
     const said = () => canvasElement.querySelector('[data-check-output-said]');
     await expect(said()).toHaveTextContent('Lines 251–450 of its 450');
     await expect(said()?.closest('[aria-busy="true"]')).not.toBeNull();
-    letGo();
+    await searches.reached();
+    searches.letGo();
     await waitFor(() => expect(said()).toHaveTextContent('3 of its 450'));
     await expect(page.queryByRole('progressbar')).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, 'ok{Enter}');
     await waitFor(() => expect(page.getByRole('progressbar', { name: 'Reading output…' })).toBeInTheDocument());
+    await searches.reached();
   },
 };
 

@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import type { Concluded } from 'objects';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { ConcludedPreview, ContextPicker } from './ContextPicker';
+import { holding } from '../../../.storybook/held';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { nothingWaits, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 
@@ -82,23 +83,31 @@ export const ReadingTheRuns: Story = {
 /** How often the older page was asked in `ReadingOlder`. */
 const olderAsked = fn();
 
+/** The older page held in `ReadingOlder`. */
+const olderPage = holding();
+
 /** Show older pressed, its page still read: the press shows its wait and a second press asks nothing more. */
 export const ReadingOlder: Story = {
   parameters: {
     msw: [
-      http.get('/api/runs', ({ request }) => {
+      http.get('/api/runs', async ({ request }) => {
         if (!new URL(request.url).searchParams.has('continue')) return undefined;
         olderAsked();
-        return new Promise<never>(() => undefined);
+        await olderPage.wait();
+        return HttpResponse.json({ items: [], metadata: {} });
       }),
       ...nothingWaits,
     ],
   },
-  beforeEach: () => void olderAsked.mockClear(),
+  beforeEach: () => {
+    olderAsked.mockClear();
+    return olderPage.letGo;
+  },
   play: async ({ canvasElement }) => {
     const older = await within(canvasElement).findByRole('button', { name: /Show older/ });
     await userEvent.click(older);
     await waitFor(() => expect(older.querySelector('[data-pending]')).not.toBeNull());
+    await olderPage.reached();
     await userEvent.click(older);
     await expect(olderAsked).toHaveBeenCalledTimes(1);
   },

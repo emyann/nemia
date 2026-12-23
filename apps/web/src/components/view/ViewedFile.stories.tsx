@@ -33,7 +33,7 @@ export default meta;
 /** Its read refused: said in the file's place, and no longer that it is being read. */
 export const Refused: StoryObj<typeof meta> = {
   tags: ['network'],
-  parameters: { msw: [http.get('*/api/*', () => HttpResponse.json(refusal(500, 'the file could not be opened'), { status: 500 }))] },
+  parameters: { msw: [http.get('/api/*', () => HttpResponse.json(refusal(500, 'the file could not be opened'), { status: 500 }))] },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-read-trouble]')).toHaveTextContent('plan.md'));
     await expect(within(canvasElement).queryByRole('status')).toBeNull();

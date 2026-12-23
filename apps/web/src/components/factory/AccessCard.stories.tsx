@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { AccessCard } from './AccessCard';
+import { holding } from '../../../.storybook/held';
 import { saysPending } from '../../../.storybook/unread';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
 
@@ -59,9 +60,13 @@ export const ChoosingEnforce: Story = {
   },
 };
 
+/** The dry run held in `ReadingCalls`. */
+const dryRun = holding();
+
 /** Enforce chosen, what it would refuse still read: the dialog says so. */
 export const ReadingCalls: Story = {
   tags: ['network', 'overlay'],
+  beforeEach: dryRun.beforeEach,
   render: (args) => (
     <QueryClientProvider client={seeded([])}>
       <div style={{ width: 480, minHeight: 640 }}>
@@ -72,13 +77,17 @@ export const ReadingCalls: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.put('*/api/factories/:name/access', () => new Promise<never>(() => undefined)),
-        http.get('*/api/*', () => HttpResponse.json({ items: [] })),
+        http.put('/api/factories/:name/access', async () => {
+          await dryRun.wait();
+          return HttpResponse.json({ factory: FACTORY, mode: 'refuse', dryRun: true, refused: [] });
+        }),
+        http.get('/api/*', () => HttpResponse.json({ items: [] })),
       ],
     },
   },
   play: async (context) => {
     await context.userEvent.click(within(context.canvasElement).getByRole('radio', { name: /Enforce/ }));
     await saysPending('Reading calls…')(context);
+    await dryRun.reached();
   },
 };

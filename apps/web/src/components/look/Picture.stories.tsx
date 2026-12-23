@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { delay, http } from 'msw';
+import { http } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { Picture } from './Picture';
+import { holding } from '../../../.storybook/held';
 import { ON_CARD } from './stories.fixture';
 
 /** A picture the browser holds: a plain rectangle. */
@@ -11,14 +12,21 @@ const HELD =
 /** The classes of a thumbnail, which give it its size. */
 const THUMBNAIL = 'aspect-[4/3] w-full border border-outline-variant object-cover';
 
+/** The picture still read, in the stories that draw its wait. */
+const out = holding();
+
 /** A picture whose place is held while it is read. */
 const meta: Meta<typeof Picture> = {
   title: 'Look/Picture',
   component: Picture,
   tags: ['network'],
+  beforeEach: out.beforeEach,
   parameters: {
     msw: [
-      http.get('/api/pictures/out.png', async () => delay('infinite')),
+      http.get('/api/pictures/out/:name', async () => {
+        await out.wait();
+        return new Response(null, { status: 404 });
+      }),
       http.get('/api/pictures/gone.png', () => new Response(null, { status: 404 })),
     ],
   },
@@ -37,19 +45,21 @@ const block = (canvasElement: HTMLElement) => canvasElement.querySelector('[data
 
 /** The one picture of a view, still read: a block holds its place and a screen reader is told. */
 export const BeingRead: Story = {
-  args: { src: '/api/pictures/out.png', alt: 'The plan', label: 'Reading plan.png…', className: 'max-w-full' },
+  args: { src: '/api/pictures/out/plan.png', alt: 'The plan', label: 'Reading plan.png…', className: 'max-w-full' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Reading plan.png…');
     await expect(block(canvasElement)).not.toBeNull();
+    await out.reached();
   },
 };
 
 /** A thumbnail still read: its block, and nothing said. */
 export const ThumbnailBeingRead: Story = {
-  args: { src: '/api/pictures/out.png', alt: '', className: THUMBNAIL },
+  args: { src: '/api/pictures/out/thumbnail.png', alt: '', className: THUMBNAIL },
   play: async ({ canvasElement }) => {
     await expect(block(canvasElement)).not.toBeNull();
     await expect(within(canvasElement).queryByRole('status')).toBeNull();
+    await out.reached();
   },
 };
 

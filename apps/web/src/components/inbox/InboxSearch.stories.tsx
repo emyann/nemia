@@ -1,10 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { searchQuery, type InboxPage, type InboxSearched } from '@/lib/api/inbox';
 import { suggestedAsk } from '@/lib/searchBar';
 import { FACTORY, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
+import { holding } from '../../../.storybook/held';
 import { InboxSearch } from './InboxSearch';
 
 /** The counts of a page: two cards not started, one working and one done. */
@@ -156,13 +157,24 @@ export const NothingFound: Story = {
   },
 };
 
+/** The read of the words typed on, held in `TypingOn`. */
+const typedOn = holding();
+
 /**
  * Typing on past words that found cards, the next read still out: those cards stay under the thin line, with no count and no "Nothing
  * found".
  */
 export const TypingOn: Story = {
   tags: ['network'],
-  parameters: { msw: [http.get('*/api/*', () => new Promise<never>(() => undefined))] },
+  beforeEach: typedOn.beforeEach,
+  parameters: {
+    msw: [
+      http.get('/api/*', async () => {
+        await typedOn.wait();
+        return HttpResponse.json({ entries: [], total: 0 });
+      }),
+    ],
+  },
   play: async ({ canvasElement, userEvent }) => {
     const bar = within(canvasElement).getByRole('combobox', { name: 'Search the cards' });
     await userEvent.click(bar);
@@ -173,5 +185,6 @@ export const TypingOn: Story = {
     await expect(panel().getByRole('option', { name: /Remove landing/ })).toBeVisible();
     await expect(panel().queryByRole('option', { name: /Show all \d/ })).toBeNull();
     await expect(panel().queryByText(/Nothing found/)).toBeNull();
+    await typedOn.reached();
   },
 };

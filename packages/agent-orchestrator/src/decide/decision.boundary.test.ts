@@ -616,19 +616,22 @@ describe('a decision where the place cannot say: a branch it has not is an error
   });
 });
 
-describe('a decision with nothing to try, nothing to decide, or no run: pruned, called off, unknown', () => {
-  test('REFUSED once pruned: a run whose worktrees `nemia prune` removed offers no try, since the verb refuses it, and its page says when it was pruned', async () => {
+describe('a decision of a run pruned, called off or unknown', () => {
+  test('a run whose worktrees `nemia prune` removed is still offered its try, which brings them back', async () => {
     writeRun({ id: 'r-d10', repo, baseRef: base, steps: { implement: { taskId: 't-d3-implement', branch }, review: { taskId: null } } });
     assert.deepEqual(
       (await decidable('r-d10')).commands.map((c: DecideCommand) => c.command),
       ['nemia retry r-d10 implement'],
-      'as r-d3: implement signed off blocked, and may be tried again while the run is not pruned',
+      'as r-d3: implement signed off blocked, and may be tried again',
     );
     const pruned = { at: '2026-09-13T02:00:00.000Z', worktrees: [{ path: '/wt/r-d10/implement', bytes: 4096 }] };
     plantMarker(root, 'r-d10', 'pruned', JSON.stringify(pruned));
 
     const body = await decidable('r-d10');
-    assert.deepEqual(body.commands, []);
+    assert.deepEqual(
+      body.commands.map((c: DecideCommand) => c.command),
+      ['nemia retry r-d10 implement'],
+    );
   });
   test("a run called off has nothing to decide: a 200 whose body carries `nothing` alone, and no git call — the verdict's own words are the orchestrator's, pinned there over a real repository", async () => {
     writeRun({

@@ -416,7 +416,8 @@ const MAKE: readonly Walk[] = [
     walk: (side, area) => {
       const { root } = repoIn(side, area);
       const { at, name } = cut(side, area, root, 'one');
-      const tip = side.world.branch(root, name, { 'a.txt': 'worked\n' });
+      fs.writeFileSync(path.join(at, 'a.txt'), 'worked\n');
+      const tip = side.world.commit(at, 'work');
       const removed = side.place.askNow('remove', { repo: root, workspaces: [at], branches: [] });
       const request = { repo: root, at, run: 'r', leaf: 'one', from: 'main', also: [] };
       const first = side.place.askNow('make', request);

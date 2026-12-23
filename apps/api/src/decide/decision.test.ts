@@ -359,27 +359,30 @@ describe("a run's decision on the api, and the run object beside it: one reading
     },
   );
   s.test(
-    'REFUSED once pruned: the decision offers no try, and the run object says the prune, waits on nobody and has no try coming',
+    'once pruned the decision still offers its try, and the run object says the prune, waits on nobody and has no try coming',
     async () => {
       settledTask('t-d10-implement', blocked);
       writeRun({ id: 'r-d10', repo, baseRef: base, steps: { implement: { taskId: 't-d10-implement', branch }, review: { taskId: null } } });
       assert.deepEqual((await detailOf('r-d10')).status.waitingOnYou, ['implement']);
       const pruned = { at: '2026-09-13T02:00:00.000Z', worktrees: [{ path: '/wt/r-d10/implement', bytes: 4096 }] };
       plantMarker(root, 'r-d10', 'pruned', JSON.stringify(pruned));
-      assert.deepEqual((await decidable('r-d10')).commands, []);
+      assert.deepEqual(
+        (await decidable('r-d10')).commands.map((c) => c.command),
+        ['nemia retry r-d10 implement'],
+      );
       const page = await detailOf('r-d10');
       assert.deepEqual(
         page.status.pruned,
         { ...pruned, artifacts: null, said: `${prunedWords(pruned)}; ${prunedKept(pruned)}` },
         'its files are kept: a plain prune removes the worktrees alone',
       );
-      assert.deepEqual(page.status.waitingOnYou, [], 'it waits on nobody: nothing a person does files anything for it');
+      assert.deepEqual(page.status.waitingOnYou, [], 'it waits on nobody until a person asks something of it');
       plantAsk(root, 'r-d10', 'retry-implement-2', JSON.stringify({ mode: 'continue' }));
       const asked = await detailOf('r-d10');
       assert.equal(
         asked.status.steps.find((s) => s.name === 'implement')?.asked,
         null,
-        'a try asked by hand, beside the verb that refuses it, is no try coming',
+        'a try asked by hand, past the verb that takes the mark back, is no try coming',
       );
       assert.equal(asked.status.moving, false, 'the board says nothing is on its way');
     },

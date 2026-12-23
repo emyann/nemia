@@ -209,8 +209,8 @@ export const PAUSED: Pick<PersonWords, 'rail' | 'meaning'> = {
 
 /** A step `waiting` on its run's setup: what must be ready before it starts is not, and it starts by itself once it is. */
 export const SETTING_UP: Pick<PersonWords, 'rail' | 'meaning'> = {
-  rail: 'setting up',
-  meaning: 'Starts once its setup is ready.',
+  rail: 'setup',
+  meaning: 'Setting up; starts by itself once ready.',
 };
 
 /**

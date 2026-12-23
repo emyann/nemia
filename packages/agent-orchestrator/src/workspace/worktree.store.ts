@@ -615,14 +615,14 @@ function madeAt(made: string, at: string) {
 const madeBy = Effect.fn('madeBy')(function* (place: Place, request: PlaceRequests['make']) {
   const outcome = yield* place.ask('make', request);
   if ('refused' in outcome) return uncut(`the place refused: ${outcome.refused}`, outcome.sourceGone === true);
-  if ('unread' in outcome) return uncut(`the place's make was not heard: ${outcome.unread.said}; asked again on the next pass`);
+  if ('unread' in outcome) return uncut(`the place's make was not heard: ${outcome.unread.said}; asked again by itself`);
   if (!madeAt(outcome.answer.workspace, request.at))
     return uncut(
-      `the place's make answered ${outcome.answer.workspace}, where it was asked for ${request.at}: read as not heard, and asked again on the next pass`,
+      `the place's make answered ${outcome.answer.workspace}, where it was asked for ${request.at}: read as not heard, and asked again by itself`,
     );
   if (request.given && outcome.answer.given !== request.given.to)
     return uncut(
-      `the place's make did not say it copied ${request.given.from} to ${request.given.to}, which it was asked: read as not heard, and asked again on the next pass`,
+      `the place's make did not say it copied ${request.given.from} to ${request.given.to}, which it was asked: read as not heard, and asked again by itself`,
     );
   return { made: outcome.answer } as const;
 });

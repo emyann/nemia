@@ -148,7 +148,7 @@ case $platform in
   linux-x64 | linux-arm64 | darwin-x64 | darwin-arm64) ;;
   *) fail "no release is built for $platform: the archives are linux-x64, linux-arm64, darwin-x64 and darwin-arm64" ;;
 esac
-# macOS 13.5 or later: the release's own Node (24) starts on nothing older (Node's BUILDING.md), so an older Mac is refused here,
+# macOS 13.5 or later: the release's own Node (26) starts on nothing older (Node's BUILDING.md), so an older Mac is refused here,
 # before anything is downloaded, rather than left with a release that does not start.
 if [ "$os" = darwin ]; then
   macos=$(sw_vers -productVersion 2>/dev/null) || macos=

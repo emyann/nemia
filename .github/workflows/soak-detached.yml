@@ -42,8 +42,8 @@ jobs:
       # Ten at once, so the soak leaves runners to ci's own jobs.
       max-parallel: 10
       matrix:
-        # Quoted, as in ci.yml: YAML reads 24.16 as a number. 24.16.0 is the floor engines.node claims; 24 is its line's latest.
-        node: ['24.16.0', '24']
+        # Quoted, as in ci.yml: YAML reads 26.15 as a number. 26.15.1 is the floor engines.node claims; 26 is its line's latest.
+        node: ['26.15.1', '26']
         run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v7

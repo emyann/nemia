@@ -200,7 +200,7 @@ and type the code. A fix installs tools into `~/.agent-workflows/tools`, never a
 PATH. A factory's fix, and its check, only run once you trust its locations (`nemia factory trust <factory>`). Until then, an untrusted
 factory's needs show as unknown, with that command.
 
-A repository lists the tools it builds with in mise's own file, `.tool-versions` (or `mise.toml`), as in `node 24.16.0`. The git
+A repository lists the tools it builds with in mise's own file, `.tool-versions` (or `mise.toml`), as in `node 26.15.1`. The git
 place needs [mise](https://mise.jdx.dev), which its fix installs into the tools folder, and checks each factory's repository. If mise
 finds a tool that isn't installed, the piece is missing, and `nemia doctor fix repository-toolchain --factory <factory>` runs
 `mise install` there. If mise finds no version file, the piece is in place and suggests adding `.tool-versions` if the repository

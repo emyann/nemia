@@ -115,7 +115,7 @@ published lacks its archive — one published by hand, or before this order — 
 release exists.
 To move Node, set `version` in `node.json` and the four sums from `https://nodejs.org/dist/v<version>/SHASUMS256.txt`.
 
-**What `install.sh` does.** It reads the platform from `uname`, refuses a Mac below macOS 13.5 (the oldest the release's Node 24 runs on), refuses where `git`, `tar`, `curl` or `wget`, or `sha256sum` or `shasum`
+**What `install.sh` does.** It reads the platform from `uname`, refuses a Mac below macOS 13.5 (the oldest the release's Node 26 runs on), refuses where `git`, `tar`, `curl` or `wget`, or `sha256sum` or `shasum`
 is missing, and on Linux warns where `systemd --user` or cgroup v2 is (each a service's need, not the install's). It downloads the archive
 and `SHA256SUMS` (the tag from `latest.json` unless `--version`, refused before anything is downloaded or deleted unless it is `v` and
 three numbers, digits and dots alone, as `nemia upgrade` reads a published one, so no tag reaches above `releases/` and no pre-release

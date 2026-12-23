@@ -64,25 +64,25 @@ jobs:
         # The orchestrator is not here: its suite is run in halves, and a matrix cannot split one combination, so its four legs arrive
         # through include below.
         workspace: [agent-runtime, objects, api, cli, web, docs, templates, test-kit, design-system]
-        # Quoted, both of them: YAML reads 24.16 as a number and setup-node then installs the wrong Node. 24.16.0 is the floor
-        # engines.node claims; 24 is its line's latest.
-        node: ['24.16.0', '24']
+        # Quoted, both of them: YAML reads 26.15 as a number and setup-node then installs the wrong Node. 26.15.1 is the floor
+        # engines.node claims; 26 is its line's latest.
+        node: ['26.15.1', '26']
         # The orchestrator's suite is the longest of the eight (766 s for its leg's two passes, measured over 8 ci runs on 2026-10-21),
         # so it runs in two halves. An include entry whose workspace the axis above does not name cannot be added to a combination, so
         # GitHub makes a leg of its own of it: four legs here, two nodes by two halves. Each half is named <i>/2, which is what
         # Vitest's --shard takes, and the fractions must tile 1..n of n or a half of the suite is run by nobody.
         include:
           - workspace: agent-orchestrator
-            node: '24.16.0'
+            node: '26.15.1'
             shard: '1/2'
           - workspace: agent-orchestrator
-            node: '24.16.0'
+            node: '26.15.1'
             shard: '2/2'
           - workspace: agent-orchestrator
-            node: '24'
+            node: '26'
             shard: '1/2'
           - workspace: agent-orchestrator
-            node: '24'
+            node: '26'
             shard: '2/2'
     steps:
       - uses: actions/checkout@v7
@@ -129,10 +129,10 @@ jobs:
       # wall time was its wait for a runner. A floor's leg on a pull request or a merge group says so and runs nothing; main's ci, which the landing
       # waits on, is where a failure of the floor alone is read.
       - name: The floor's suite is main's to run
-        if: steps.due.outputs.due == 'true' && (matrix.node == '24.16.0' && (github.event_name == 'pull_request' || github.event_name == 'merge_group'))
+        if: steps.due.outputs.due == 'true' && (matrix.node == '26.15.1' && (github.event_name == 'pull_request' || github.event_name == 'merge_group'))
         run: echo "node ${{ matrix.node }} is the floor engines.node claims. Its legs run on a push to main, not on a pull request or a merge group - this leg ran no suite."
       - run: npm ci
-        if: steps.due.outputs.due == 'true' && (matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group'))
+        if: steps.due.outputs.due == 'true' && (matrix.node != '26.15.1' || (github.event_name != 'pull_request' && github.event_name != 'merge_group'))
         timeout-minutes: 10
       # Both runs pass --force: turbo.json hashes no environment (envMode loose passes it through without hashing it, WF_TEST_SHARD as
       # well as TZ), so without it the second run replays the first from the cache and the second timezone is never tested.
@@ -141,7 +141,7 @@ jobs:
       # one turbo command serves every leg, sharded or not. On the orchestrator's four legs it reads 1/2 or 2/2 and the hole expands
       # to --shard=<i>/2; on every other leg it is empty, the hole expands to nothing and that package's suite runs whole.
       - name: test under TZ=UTC
-        if: steps.due.outputs.due == 'true' && (matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group'))
+        if: steps.due.outputs.due == 'true' && (matrix.node != '26.15.1' || (github.event_name != 'pull_request' && github.event_name != 'merge_group'))
         run: npx turbo run test --force --filter=${{ matrix.workspace }}
         env:
           TZ: UTC
@@ -152,7 +152,7 @@ jobs:
       # the eight that are not the web's came to 21 runner-minutes a push for a zone no code of theirs can read. A workspace that grows
       # a local-time read needs its second zone back here.
       - name: test under TZ=America/New_York
-        if: steps.due.outputs.due == 'true' && (matrix.workspace == 'web' && (matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')))
+        if: steps.due.outputs.due == 'true' && (matrix.workspace == 'web' && (matrix.node != '26.15.1' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')))
         run: npx turbo run test --force --filter=${{ matrix.workspace }}
         env:
           TZ: America/New_York
@@ -171,7 +171,7 @@ jobs:
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the check is due
         id: due
         env:
@@ -218,7 +218,7 @@ jobs:
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether this leg is due
         id: due
         # The leg's key is contracts <leg>: due when the change reaches a workspace holding a file the leg proves, or tools/contracts.
@@ -270,7 +270,7 @@ jobs:
         timeout-minutes: 5
         # No cache: npm, as the legs above.
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the e2e is due
         id: due
         # Every shard asks the one key e2e: the shards split the pages, not what they reach.
@@ -357,7 +357,7 @@ jobs:
         timeout-minutes: 5
         # No cache: npm, as the legs above.
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the look is due
         id: due
         env:
@@ -420,7 +420,7 @@ jobs:
         timeout-minutes: 5
         # No cache: npm, as the legs above.
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the stories are due
         id: due
         env:
@@ -489,7 +489,7 @@ jobs:
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the build is due
         id: due
         env:
@@ -721,7 +721,7 @@ jobs:
         timeout-minutes: 5
         # No cache: npm, as the legs above.
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the design system is due
         id: due
         env:
@@ -787,7 +787,7 @@ jobs:
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the guards' suite is due
         id: due
         # The shas come through env, never interpolated into the command line, as the gitleaks scan takes them; GITHUB_EVENT_NAME,
@@ -822,7 +822,7 @@ jobs:
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
-          node-version: '24.16.0'
+          node-version: '26.15.1'
       - name: Decide whether the macOS wall is due
         id: due
         env:

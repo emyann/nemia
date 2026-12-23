@@ -62,6 +62,18 @@ describe("a step's checks resolve into the plan the pass files by", () => {
     assert.deepEqual(parseWorkflow('implement', renderStep(read)).checks, read.checks);
   });
 
+  test("a check's memoryRequest: is kept in the plan and written back, a check beside it with none keeping none", () => {
+    const read = parseWorkflow(
+      'implement',
+      step('checks:\n  - name: a\n    run: one\n    memoryRequest: 256Mi\n  - name: b\n    run: two'),
+    );
+    assert.deepEqual(stepChecks(read), [
+      { name: 'a', run: 'one', after: [], memoryRequest: '256Mi' },
+      { name: 'b', run: 'two', after: ['a'] },
+    ]);
+    assert.deepEqual(parseWorkflow('implement', renderStep(read)).checks, read.checks);
+  });
+
   test('a step file renders its checks back, and the render reads as the same plan', () => {
     const read = parseWorkflow('implement', step('checks:\n  - name: a\n    run: one\n  - name: b\n    run: two\n    after: []'));
     assert.deepEqual(parseWorkflow('implement', renderStep(read)).checks, read.checks);
@@ -83,6 +95,8 @@ describe('each shape of checks: the loader cannot take is refused at load', () =
     ['every check turned off', 'checks:\n  - name: a\n    run: one\n    enabled: false'],
     ['a check with both run: and condition:', 'checks:\n  - name: a\n    run: one\n    condition: ready'],
     ['a condition: that is no name', 'checks:\n  - name: a\n    condition: Not A Name'],
+    ['a memoryRequest: that is no quantity', 'checks:\n  - name: a\n    run: one\n    memoryRequest: lots'],
+    ['a memoryRequest: on a condition', 'checks:\n  - name: a\n    condition: ready\n    memoryRequest: 64Mi'],
     ['an item that is no map', 'checks:\n  - npm test'],
   ];
   for (const [what, lines] of refusals) {

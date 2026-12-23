@@ -506,14 +506,16 @@ const routingOf = (step: StepSpec) => ({
 });
 
 /**
- * A step's `checks:` as its line writes it, in YAML flow (JSON, which YAML reads): each check's name, its line or condition, and its
- * waits.
+ * A step's `checks:` as its line writes it, in YAML flow (JSON, which YAML reads): each check's name, its line or condition, its
+ * waits and the memory it asks where it names any.
  */
 const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
   JSON.stringify(
     checks.map((c) => ({
       name: c.name,
-      ...(c.condition === undefined ? { run: c.run } : { condition: c.condition }),
+      ...(c.condition === undefined
+        ? { run: c.run, ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }) }
+        : { condition: c.condition }),
       after: [...c.after],
     })),
   );

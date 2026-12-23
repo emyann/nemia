@@ -1148,7 +1148,7 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
 
 describe("a step's named checks are served as the text a step's key takes, and a read then a write keeps them as the file wrote them", () => {
   const STEP =
-    '---\nkind: step\nplace: git\nchecks:\n  - name: test\n    run: npm test\n  - name: lint\n    run: npm run lint\n    after: [test]\n---\nBuild it.\n';
+    '---\nkind: step\nplace: git\nchecks:\n  - name: test\n    run: npm test\n  - name: lint\n    run: npm run lint\n    after: [test]\n    memoryRequest: 256Mi\n---\nBuild it.\n';
   let dir!: string;
   let read!: Awaited<ReturnType<typeof got>>;
   beforeAll(async () => {
@@ -1174,7 +1174,7 @@ describe("a step's named checks are served as the text a step's key takes, and a
     assert.equal(typeof implement?.keys.checks, 'string');
     assert.deepEqual(JSON.parse(String(implement?.keys.checks)), [
       { name: 'test', run: 'npm test' },
-      { name: 'lint', run: 'npm run lint', after: ['test'] },
+      { name: 'lint', run: 'npm run lint', after: ['test'], memoryRequest: '256Mi' },
     ]);
   });
   test('PUT of the Workflow as it was read is taken, and the step it writes runs the same checks', async () => {

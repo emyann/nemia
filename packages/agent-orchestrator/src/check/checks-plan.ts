@@ -3,16 +3,18 @@
  * (`after:`), resolved into the plan the pass files by (`CheckSpec`), or the condition it waits on
  * (`condition:`, which runs nothing). A check that names no `after:` waits on the
  * enabled check above it, `after: []` on none; a check turned off (`enabled: false`) is taken out, and the checks that waited on it wait
- * on what it waited on. `check: <line>` is the one-check shorthand, read beside it by `stepChecks` (`src/step/step.ts`). The words follow
- * GitHub Actions, whose step's `run:` is a shell line and whose jobs wait by name.
+ * on what it waited on. A command's `memoryRequest:` is what it asks of the machine, in place of its step's `checkMemory:`. `check:
+ * <line>` is the one-check shorthand, read beside it by `stepChecks` (`src/step/step.ts`). The words follow GitHub Actions, whose step's
+ * `run:` is a shell line and whose jobs wait by name.
  */
 import { readFrontmatter, type FrontmatterValue } from '../frontmatter/frontmatter.ts';
+import { memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { refuse, type CheckSpec } from '../step/step.ts';
 
 /** What a check's name is: a word of lower-case letters, digits and dashes, opening on a letter, as a task id carries it. */
 const CHECK_NAME = /^[a-z][a-z0-9-]*$/;
 
-const ENTRY_KEYS = ['name', 'run', 'condition', 'after', 'enabled'] as const;
+const ENTRY_KEYS = ['name', 'run', 'condition', 'after', 'enabled', 'memoryRequest'] as const;
 
 const EXAMPLE =
   '`checks: [ { name: types, run: npm run typecheck }, { name: lint, run: npm run lint, after: [] }, { name: ready, condition: ready } ]`';
@@ -22,12 +24,24 @@ type Written = {
   name: string;
   after: readonly string[] | undefined;
   enabled: boolean;
-} & ({ run: string; condition?: undefined } | { condition: string; run?: undefined });
+} & ({ run: string; memoryRequest?: string; condition?: undefined } | { condition: string; run?: undefined; memoryRequest?: undefined });
 
 /** Whether a value is a map of YAML. */
 const isMap = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** What a check is, as written: its `run:` line or its `condition:` name, one of the two. */
+/** A check's `memoryRequest:` as written, refused where the runtime reads no quantity off it; none where it names none. */
+function requestOf(step: string, name: string, request: unknown) {
+  if (request === undefined) return {};
+  const why = typeof request === 'string' ? memoryQuantityRefusal(request) : 'it is not text.';
+  if (typeof request === 'string' && why === undefined) return { memoryRequest: request };
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: `checks.${name}.memoryRequest`,
+    message: `${step}: the check \`${name}\`'s \`memoryRequest: ${typeof request === 'string' ? request : JSON.stringify(request)}\` is not a memory request: ${why ?? ''} It is the memory the check asks of the machine, a container's request, as a Kubernetes quantity — for example \`memoryRequest: 256Mi\`.`,
+  });
+}
+
+/** What a check is, as written: its `run:` line, with the memory it asks, or its `condition:` name, one of the two. */
 function whatOf(step: string, name: string, entry: Record<string, unknown>) {
   if (entry.run !== undefined && entry.condition !== undefined)
     refuse({
@@ -35,7 +49,13 @@ function whatOf(step: string, name: string, entry: Record<string, unknown>) {
       field: `checks.${name}.run`,
       message: `${step}: the check \`${name}\` has both \`run:\` and \`condition:\`. Keep \`run: <command>\` to run a command, or \`condition: <name>\` to wait on a condition a program or a person writes.`,
     });
-  if (entry.condition === undefined) return { run: runOf(step, name, entry.run) };
+  if (entry.condition === undefined) return { run: runOf(step, name, entry.run), ...requestOf(step, name, entry.memoryRequest) };
+  if (entry.memoryRequest !== undefined)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: `checks.${name}.memoryRequest`,
+      message: `${step}: the check \`${name}\` waits on a condition, which runs nothing and asks no memory. Delete its \`memoryRequest:\`.`,
+    });
   if (typeof entry.condition !== 'string' || !CHECK_NAME.test(entry.condition))
     refuse({
       reason: 'FieldValueInvalid',
@@ -83,7 +103,7 @@ function enabledOf(step: string, name: string, enabled: unknown) {
   });
 }
 
-/** One entry of `checks:`, refused unless it is a map of the five keys with a name of its own. */
+/** One entry of `checks:`, refused unless it is a map of the keys a check takes with a name of its own. */
 function writtenOf(step: string, entry: unknown) {
   if (!isMap(entry))
     return refuse({
@@ -190,7 +210,9 @@ function throughDisabled(checks: readonly (Written & { after: readonly string[] 
       (c) =>
         ({
           name: c.name,
-          ...(c.condition === undefined ? { run: c.run } : { condition: c.condition }),
+          ...(c.condition === undefined
+            ? { run: c.run, ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }) }
+            : { condition: c.condition }),
           after: [...new Set(resolve(c.after, new Set([c.name])))],
         }) satisfies CheckSpec,
     );
@@ -246,7 +268,7 @@ export const checksWritten = (checks: readonly CheckSpec[]) =>
   checks.map((c) => {
     const entry: Record<string, FrontmatterValue> =
       c.condition === undefined
-        ? { name: c.name, run: c.run, after: [...c.after] }
+        ? { name: c.name, run: c.run, after: [...c.after], ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }) }
         : { name: c.name, condition: c.condition, after: [...c.after] };
     return entry;
   });

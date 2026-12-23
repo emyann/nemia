@@ -31,12 +31,25 @@ export type {
 export type { RunsUnder } from '../../contracts/runs-under.contract.ts';
 
 /**
+ * What is left of the floor to keep off the memory available now, in bytes: the floor less what the daemon and the machine use already,
+ * which the kernel took off the available memory itself, so a floor they fill is not kept twice. What they use is what is used outside
+ * the slice (the total less the available and the slice's working set), and the slice is what tells it from what the engine's own tasks
+ * use: with no slice read, the whole floor.
+ * @param m The machine's memory as the pass read it.
+ */
+const floorLeft = (m: MachineMemory) => {
+  if (m.slice === undefined) return m.reservedBytes;
+  const outside = m.totalBytes - m.availableBytes - m.slice.usedBytes;
+  return outside <= 0 ? m.reservedBytes : Math.max(0, m.reservedBytes - outside);
+};
+
+/**
  * The room the machine has for newcomers before a pass admits any, in bytes: the lesser of its total less the floor and what every
- * holder needs (what is promised), and what is available now less the floor and what the holders with no process yet need (what the
- * kernel does not see yet). Where the machine names the slice its scopes are made in (`slice`), the lesser too of the slice's ceiling less
- * what every holder needs, and what the slice has left now (its ceiling less its working set) less what the holders with no process
- * yet need, no floor taken off either. Below nothing where the machine is already past either.
- * Exported only for the tests that import it.
+ * holder needs (what is promised), and what is available now less what is left of the floor (`floorLeft`) and what the holders with no
+ * process yet need (what the kernel does not see yet). Where the machine names the slice its scopes are made in (`slice`), the lesser too
+ * of the slice's ceiling less what every holder needs, and what the slice has left now (its ceiling less its working set) less what the
+ * holders with no process yet need, no floor taken off either. Below nothing where the machine is already past either. Exported only for
+ * the tests that import it.
  * @param m The machine's memory as the pass read it, and the floor kept off it.
  * @param holders The tasks holding a slot, each with its need and whether its process is there.
  */
@@ -47,7 +60,7 @@ export const roomOf = (m: MachineMemory, holders: readonly Holder[]) => {
     promised += h.needBytes;
     if (!h.running) unseen += h.needBytes;
   }
-  const machine = Math.min(m.totalBytes - m.reservedBytes - promised, m.availableBytes - m.reservedBytes - unseen);
+  const machine = Math.min(m.totalBytes - m.reservedBytes - promised, m.availableBytes - floorLeft(m) - unseen);
   const slice = m.slice;
   return slice === undefined ? machine : Math.min(machine, slice.maxBytes - promised, slice.maxBytes - slice.usedBytes - unseen);
 };
@@ -133,14 +146,28 @@ const heldAgainst = (held: readonly Held[], priority: number) => {
 };
 
 /**
+ * What the holders of a higher priority than `priority` give back as they end, in bytes: memory a waiter ahead can take without any of
+ * the room free now. A long-lived holder is not waited for, and a kept holder's memory goes back to the kept room, which not every
+ * waiter may take, so neither counts.
+ * @param holders The tasks holding a slot.
+ * @param priority The waiter's priority.
+ */
+const comingBack = (holders: readonly Holder[], priority: number) => {
+  let sum = 0;
+  for (const h of holders) if (h.ends && !h.kept && h.priority > priority) sum += h.needBytes;
+  return sum;
+};
+
+/**
  * Which waiters a pass admits, in turn, and why each other waits: `admitOne` taken at each waiter, handed its pool's count under the
  * ceiling, its pool's kept places still free, the room and the kept memory the waiters before it left. The kept holders of a pool
  * fill its kept places first, so its count under the ceiling is its holders less those in a kept place; the kept holders' needs use
  * up the kept memory first. A waiter that waits never stops the ones after it of its own priority or above, as a scheduler goes on to the
  * next Pod: a smaller one behind it may fit. A waiter that waits for memory, though, holds its need against every waiter after it of
- * a lower priority (`aheadBytes`), unless no room could give that need even once every holder ended (`couldFree`), so a smaller task
- * of a lower priority never
- * takes the room a higher one waits for. The laws of the whole pass, which sum over its waiters, are held by `test/admission.test.ts`.
+ * a lower priority (`aheadBytes`), unless no room could give that need even once every holder ended (`couldFree`), and less what the
+ * holders of a higher priority than that waiter give back as they end (`comingBack`), so a task of a lower priority takes the room free
+ * now only where the higher one's need still fits once those have ended, and never keeps it waiting. The laws of the whole pass, which
+ * sum over its waiters, are held by `test/admission.test.ts`.
  * @param pass The ceiling, the pools' own ceilings (none for a pool that has none), the room kept, the machine's memory (null
  * where it was not read), the holders of a slot and the waiters in
  * turn.
@@ -168,7 +195,7 @@ export const admitting = (pass: AdmissionPass) => {
   const most = pass.machine === null || room === null ? null : couldFree(pass.machine, room, pass.holders);
   const heldFor: Held[] = [];
   for (const w of pass.waiting) {
-    const aheadBytes = heldAgainst(heldFor, w.priority);
+    const aheadBytes = Math.max(0, heldAgainst(heldFor, w.priority) - comingBack(pass.holders, w.priority));
     const answer = admitOne({
       ceiling: Object.hasOwn(pass.ceilings, w.pool) ? (pass.ceilings[w.pool] ?? null) : pass.ceiling,
       inPool: inPool.get(w.pool) ?? 0,
@@ -206,6 +233,7 @@ export type AdmissionView = {
     harness?: string;
     filedAt?: string;
     priority?: number;
+    restartPolicy?: 'Always';
     inputs?: readonly { priority?: number }[];
     resources?: TaskResources;
     attempts?: readonly { ended: unknown; resources?: TaskResources }[];
@@ -344,7 +372,8 @@ const NONE_KEPT = { priority: Infinity, slots: 0, bytes: 0 };
  * The queued tasks to admit, and why each other one waits: the tasks holding a slot (`holdsSlot`), each with its pool, its need
  * (`needOf`, the engine's defaults now for one with none of its own and no attempt in flight), whether its process is there
  * (`working`, `quiescent`, or `stopping`, whose stop starts no process, so its memory is already in what the kernel reports
- * available) and whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), and the waiting tasks
+ * available), whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), its turn's priority and whether it ends
+ * (a long-lived task's does not), and the waiting tasks
  * in turn (`byTurn`), handed to `admitting` with the machine as `rule.machine` reads it once and the room `rule.kept` keeps. Nothing
  * running is stopped for a waiting task. No ceiling admits nothing and says no wait. A queued task in a pool `rule.unschedulable` says
  * true of, asked once a pass of each, is not judged: it is said to wait for that (`unschedulable`), and holds no memory for its turn.
@@ -366,6 +395,8 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
     needBytes: needOf(v, rule),
     running: RUNS_IN[v.phase],
     kept: turnPriority(v) >= kept.priority,
+    priority: turnPriority(v),
+    ends: v.state.restartPolicy !== 'Always',
   }));
   const open = queued.filter((v) => !isClosed(v));
   const waiting = open.sort(byTurn).map((v) => ({

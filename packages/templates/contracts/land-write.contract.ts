@@ -196,7 +196,10 @@ const queued = (r: LandRead) => r.entry || (r.enqueued && !r.removed);
  * ci only cancelled, conflicting, or behind a queue that does not merge.
  */
 const refusedByTheQueue = (r: LandRead) =>
-  r.queue !== 'none' && wholeOurs(r) && !queued(r) && (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'cancelled');
+  r.queue !== 'none' &&
+  wholeOurs(r) &&
+  !queued(r) &&
+  (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'cancelled');
 
 /** The run's open pull request is behind the tip of its result branch here, which `origin` does not hold yet. */
 const unpushed = (r: TurnRead) => isOpen(r) && r.ahead && !r.pushing;

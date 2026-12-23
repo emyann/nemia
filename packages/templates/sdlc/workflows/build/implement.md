@@ -35,7 +35,10 @@ keep both meanings in each conflict, and sign off `blocked` where both cannot ho
 what the merge touched: those of each file of yours it changed, and of each file it changed that your code or your tests read.
 Measure again whatever your change wrote by a measure, a baseline or a count that only shrinks: the number was true of the tree before
 the merge. Say in your summary the commit you merged, or that git answered `Already up to date`. You merge the base into your
-branch, never your branch into the base. On a try whose brief is headed `## Merge`, merge the commit it names and no other.
+branch, never your branch into the base. On a try whose brief is headed `## Merge`, merge the commit it names and no other. On a try whose brief is headed `## Sent back`, your work was
+judged and came back: bring the base in first, at the commit it names, then fix what its words name and nothing else. Where they name a
+failure that has nothing to do with your change (a flake), say so in your summary with the lines of the log that show it, and commit
+empty (`git commit --allow-empty`), so `ci` judges a new head.
 
 **Settle every part of the run before you sign off.** Where you built through parts, each on a branch of its own beside yours
 (`wf/<run>/<part>`), the landing refuses a part whose work the branch it lands does not hold, by patch (`git cherry`), so each is

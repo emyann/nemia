@@ -41,17 +41,22 @@ export const turnWrite: TurnWrite = (r) => {
   return r.lacksBase ? 'refresh' : 'pass';
 };
 
-/** The run's own whole open pull request on a base with no merge queue: brought up, waited on, refused or merged by the program. */
+/**
+ * The run's own whole open pull request on a base with no merge queue: brought up, waited on, judged again, refused or merged by the
+ * program.
+ */
 const landDirect = (r: LandRead) => {
   if (!r.current) return 'refresh';
-  if (r.ci === 'red') return 'refuse';
+  if (r.ci === 'red') return 'rejudge';
+  if (r.ci === 'cancelled') return 'refuse';
   return r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' ? 'wait' : 'merge';
 };
 
-/** The run's own whole open pull request on a base with a merge queue: waited on in it, refused, or added to it once. */
+/** The run's own whole open pull request on a base with a merge queue: waited on in it, judged again, refused, or added to it once. */
 const landQueued = (r: LandRead) => {
   if (r.entry || (r.enqueued && !r.removed)) return 'wait';
-  if (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'red') return 'refuse';
+  if (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'cancelled') return 'refuse';
+  if (r.ci === 'red') return 'rejudge';
   return r.ci === 'pending' || r.mergeable !== 'yes' ? 'wait' : 'enqueue';
 };
 
@@ -79,11 +84,11 @@ export const localWrite: LocalWrite = (r) => {
   return r.checkout === 'ready' ? 'merge' : 'wait';
 };
 
-/** The most times a run is sent back to its implementer for a conflict at its landing: its next conflict waits on a person. */
+/** The most times the landing sends a run back to its implementer, conflicts and reds together: the next waits on a person. */
 export const SEND_BACKS = 2;
 
 /**
  * Whether a refusal of the landing goes back to the implementer or waits on a person.
- * @param r Whether the refusal is a content conflict with the base, and how many times the run was sent back for one already.
+ * @param r What the landing met, and how many times it sent the run back already.
  */
-export const sendBackWrite: SendBackWrite = (r) => (r.conflict && r.sent < SEND_BACKS ? 'send' : 'refuse');
+export const sendBackWrite: SendBackWrite = (r) => (r.cause !== 'other' && r.sent < SEND_BACKS ? 'send' : 'refuse');

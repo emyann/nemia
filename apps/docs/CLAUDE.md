@@ -15,6 +15,8 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 - **The sample run stops at its gate until the visitor answers it** (`src/landing/run.ts`, drawn by
   `stage.ts`). The markup holds the run at that gate, so a reader
   with no script, or who asks for less motion, sees it whole.
+- **The search dialog grows out of its button** and shrinks back into it, as the board's dialogs do, and fades where Ctrl+K opened it
+  (`src/search.ts`, its closing in `src/styles/board.css`). The landing keeps a motion of its own.
 - **Anime.js plays what moves by itself** (the title, the run, the cards' drawings) and **Motion what follows the visitor** (the pointer, the
   scroll, a press; `src/landing/hue.ts`, `page.ts`). Nothing is hidden in the stylesheet for a script to show, but the title, which shows
   itself after 2.5 seconds if no script does.

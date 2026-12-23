@@ -70,7 +70,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
           {
             key: 'worktrees' as const,
             label: 'Its worktrees',
-            says: `Step folders, and what git ignores in them. Record, branches${files ? ' and files' : ''} kept.`,
+            says: 'Step folders and git-ignored files. All else kept.',
             how: { artifacts: false, unmerged: false },
             unavailable: merge,
           },
@@ -108,9 +108,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
  * again; where only its worktrees do, a retry makes them again from the branches, without what git ignores.
  */
 function unmergedWarning(awaiting: Awaiting, files: boolean) {
-  const after = files
-    ? 'Branches stay; no step can run again.'
-    : 'Branches stay; a retry brings the worktrees back, without what git ignores.';
+  const after = files ? 'Branches stay; no step can run again.' : 'A retry restores all but git-ignored files.';
   if (awaiting.direct) return `Undecided work on ${awaiting.branches[0] ?? 'its base branch'}: its files go for good. ${after}`;
   const branches = awaiting.branches.length ? awaiting.branches.join(', ') : `the run's branches`;
   return `Never merged: ${branches} ${awaiting.branches.length > 1 ? 'are' : 'is'} the only copy. ${after}`;

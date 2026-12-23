@@ -5,7 +5,7 @@
  * them what it asks of a person: what to decide, the steps that wait on you, a run waited on that never succeeds, a hold and what lifts
  * it, and where its work ended up. Pure.
  */
-import { headline, type Run, type RunStepStatus, type TableAsked } from 'objects';
+import { headline, type Run, type RunStepStatus, type TableAsked, waitingBesides } from 'objects';
 
 /** How much of a brief's first line the head line shows. */
 const BRIEF_WIDTH = 56;
@@ -52,7 +52,7 @@ const labelsOf = (labels: Readonly<Record<string, string>>, asked: TableAsked) =
 /** What the run asks of a person, a line each: what to decide, the steps that wait on you, a wait or a hold, and its result. */
 const asksLines = ({ metadata: { name }, status }: Run) => {
   const { toDecide, waiting, holding, result = [] } = status;
-  const words = status.waitingOnYouWords.filter((said) => !(toDecide?.kind === 'approve' && said === `approve ${toDecide.step}`));
+  const words = waitingBesides(status);
   const lifting = holding !== null && holding.runs.length > 0 && holding.runs.every((r) => r.released);
   const held =
     holding === null

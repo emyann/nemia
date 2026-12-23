@@ -2,8 +2,10 @@
  * The composer of a conversation of the board: a field that grows with what is written, Enter sends and Shift+Enter makes a new line,
  * the two hints under it, and one button on its right. What it invites (`placeholder`), what a reader is told it is (`label`) and
  * whether it takes anything at all (`off`) are its caller's — a family part knows no conversation's vocabulary, the two buttons' labels
- * included. It holds what is written itself and empties the field the moment it is sent; a caller whose send may be refused puts the
- * words it refused back by drawing the composer afresh on `start`.
+ * included. It holds what is written itself and empties the field the moment it is sent, unless `onSend` answers a promise: then the field
+ * holds the words, read only and with the focus, and its button waits, until the promise settles; it empties once it is fulfilled and
+ * keeps the words, to change or send again, where it is rejected. A caller whose send answers no promise and may be refused puts the words
+ * back by drawing the composer afresh on `start`.
  *
  * Where a `stop` is given the button is it, which ends the turn and leaves the session open, and the field stays live, so Enter still
  * sends the next words; where there is none it is the send. Its data marks are under the prefix `marks` names (`mark`).
@@ -40,7 +42,8 @@ type Props = {
   placeholder: string;
   off: boolean;
   sendLabel: string;
-  onSend: (text: string) => void;
+  /** Sends the words; a promise it answers holds them in the field until it settles. */
+  onSend: (text: string) => void | Promise<unknown>;
   /** The stop: its label, its press, and `pending` while its write is out, when the button shows it and takes no press. */
   stop?: { label: string; press: () => void; pending?: boolean };
 };
@@ -48,6 +51,7 @@ type Props = {
 /** The field, its button, and the hints: `onSend` takes what was written once there is something in it, `stop` ends the turn. */
 export function Composer({ marks, start = '', label, placeholder, off, sendLabel, onSend, stop, focus = false }: Props) {
   const [text, setText] = useState(start);
+  const [out, setOut] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (focus) field.current?.focus();
@@ -62,9 +66,20 @@ export function Composer({ marks, start = '', label, placeholder, off, sendLabel
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!ready) return;
-        onSend(text);
-        setText('');
+        if (!ready || out) return;
+        const sent = onSend(text);
+        if (!(sent instanceof Promise)) {
+          setText('');
+          return;
+        }
+        setOut(true);
+        sent.then(
+          () => {
+            setOut(false);
+            setText('');
+          },
+          () => setOut(false),
+        );
       }}
     >
       <CutField size={COMPOSER_CUT} ground={off ? 'bg-surface-container' : 'bg-surface-container-high'}>
@@ -74,6 +89,7 @@ export function Composer({ marks, start = '', label, placeholder, off, sendLabel
             aria-label={label}
             value={text}
             disabled={off}
+            readOnly={out}
             rows={1}
             placeholder={placeholder}
             onChange={(event) => setText(event.target.value)}
@@ -92,7 +108,7 @@ export function Composer({ marks, start = '', label, placeholder, off, sendLabel
             label={stop?.label ?? sendLabel}
             icon={stops ? StopGlyph : ArrowUpIcon}
             isDisabled={!stops && !ready}
-            pending={stop?.pending}
+            pending={stops ? stop.pending : out}
             onPress={stop?.press}
           />
         </div>

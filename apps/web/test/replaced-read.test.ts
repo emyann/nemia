@@ -11,10 +11,12 @@ import { call, read } from '../src/lib/api/objects.ts';
 import { ReadRefusal, UnreadAnswer } from '../src/lib/api/read.ts';
 import { ceilingsQuery } from '../src/lib/api/ceilings.ts';
 import { daemonQuery } from '../src/lib/api/daemon.ts';
+import { factoriesQuery } from '../src/lib/api/factories.ts';
 import { runObjectQuery } from '../src/lib/api/run.ts';
 import { finishedPagesQuery, finishedRunsQuery, openRunsQuery, runsSelectedQuery } from '../src/lib/api/runs.ts';
 import { ensured } from '../src/lib/ensured.ts';
 import { filterOf } from '../src/lib/feed.ts';
+import { loadWorkflowsIn } from '../src/lib/placed.ts';
 import { apiAnswers } from './network.ts';
 
 /** The api holding each answer until its request is aborted: the signals it saw, and a wait for the n-th request to arrive. */
@@ -84,6 +86,22 @@ test("a read of the finished runs' pages that the feed invalidates while it is o
   await arrival(1);
   assert.equal(signals[0].aborted, true);
   assert.equal(client.getQueryState(options.queryKey)?.error, null);
+});
+
+test('a page that waits on the factories reads them again where the page before it, leaving, had their read aborted', async (t) => {
+  const { signals, arrival } = holding();
+  const client = new QueryClient();
+  const leave = new QueryObserver(client, factoriesQuery).subscribe(() => {});
+  t.onTestFinished(() => client.clear());
+  await arrival(1);
+  void loadWorkflowsIn(client, { factory: 'f' }).catch(() => undefined);
+  leave();
+  await arrival(3);
+  assert.deepEqual(
+    signals.map((signal) => signal.aborted),
+    [true, true, false, false],
+    'the factories and their commands, aborted and read again',
+  );
 });
 
 test("a call aborted rejects with the signal's reason, as no refusal and no unread answer", async () => {

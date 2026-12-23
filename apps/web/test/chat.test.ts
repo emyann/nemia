@@ -21,11 +21,13 @@ import {
   chatItems,
   foldChat,
   followChat,
+  herWaitRead,
   linksOf,
   mergeChatEvents,
   newFrom,
   presenceOf,
   readableFrom,
+  takenChat,
   unreadChat,
   wordsAnswer,
   type ChatAsk,
@@ -37,16 +39,17 @@ import {
 import { turnWords } from '../src/lib/conversation.ts';
 import {
   CHAT_OUTBOX_KEY,
-  editKept,
-  forgetKept,
-  keepUnsent,
   keptAfter,
   parseKept,
   readKept,
   retryKept,
   sendingOnce,
+  storeKept,
+  withKept,
+  withoutKept,
 } from '../src/lib/chatOutbox.ts';
 import { sendChat } from '../src/lib/api/chat.ts';
+import { knowing, personIds, stillSending } from '../src/lib/chatSending.ts';
 import { chatHeaderLine, composerButton, composerWords } from '../src/lib/nemia.ts';
 import { cuesOf, faceOf, UP, type Presence } from '../src/lib/presence.ts';
 import type { StreamLike } from '../src/lib/follow.ts';
@@ -168,35 +171,41 @@ function storage(refuses = false) {
 }
 
 describe('chatOutbox: a message the api would not take is kept in this browser, and sent once', () => {
-  test('a message the api would not take is kept in this browser, read back, changed and forgotten', () => {
+  const [first, second] = [
+    { text: 'Approve the land', at: at(0) },
+    { text: 'And the next one', at: at(1) },
+  ] satisfies ChatKept[];
+  test('the messages the api would not take are kept in this browser, read back, and forgotten once none is left', () => {
     const { held } = storage();
-    assert.equal(readKept(), null);
-    keepUnsent('Approve the land', at(0));
-    assert.deepEqual(readKept(), { text: 'Approve the land', at: at(0) });
-    assert.equal(held.has(CHAT_OUTBOX_KEY), true, 'under its one key');
-    editKept('Approve the land of the runs page');
-    assert.deepEqual(readKept(), { text: 'Approve the land of the runs page', at: at(0) }, 'its moment is kept');
-    forgetKept();
-    assert.equal(readKept(), null);
+    assert.deepEqual(readKept(), []);
+    storeKept([first, { ...second, refused: 'Say who you are first.' }]);
+    assert.equal(held.has(CHAT_OUTBOX_KEY), true, 'under their one key');
+    assert.deepEqual(readKept(), [first, { ...second, refused: 'Say who you are first.' }]);
+    storeKept([]);
+    assert.equal(held.has(CHAT_OUTBOX_KEY), false);
   });
   test('REFUSED: a storage that throws on every call, and words that are no kept message, keep nothing and say so', () => {
     storage(true);
-    keepUnsent('Approve the land', at(0));
-    assert.equal(readKept(), null, 'a refused storage is swallowed, and keeps nothing');
-    forgetKept();
-    editKept('Anything');
+    storeKept([first]);
+    assert.deepEqual(readKept(), [], 'a refused storage is swallowed, and keeps nothing');
+    storeKept([]);
     storage();
-    for (const raw of [null, 'not json', '[]', '{}', '{"text":"","at":"x"}', '{"text":"x"}'])
-      assert.equal(parseKept(raw), null, JSON.stringify(raw));
-    assert.deepEqual(parseKept('{"text":"x","at":"y","more":1}'), { text: 'x', at: 'y' });
-    assert.deepEqual(parseKept('{"text":"x","at":"y","refused":""}'), { text: 'x', at: 'y' }, 'a refusal with no words is none');
+    for (const raw of ['not json', '[]', '{}', '{"text":"","at":"x"}', '{"text":"x"}', '[{"text":"x"}]'])
+      assert.deepEqual(parseKept(raw), [], raw);
+    assert.deepEqual(
+      parseKept('[{"text":"x"},{"text":"x","at":"y","more":1}]'),
+      [{ text: 'x', at: 'y' }],
+      'one that is none leaves the rest',
+    );
+    assert.deepEqual(parseKept('[{"text":"x","at":"y","refused":""}]'), [{ text: 'x', at: 'y' }], 'a refusal with no words is none');
+    assert.deepEqual(parseKept('{"text":"x","at":"y"}'), [{ text: 'x', at: 'y' }], 'the one message a browser held before it kept several');
   });
-  test('a refused message keeps the api’s words through a change of its own and a reload', () => {
-    storage();
-    keepUnsent('Approve the land', at(0), 'Say who you are first.');
-    editKept('Approve the land of the runs page');
-    assert.deepEqual(readKept(), { text: 'Approve the land of the runs page', at: at(0), refused: 'Say who you are first.' });
-    forgetKept();
+  test('REFUSED: a second message that did not go takes no other’s place, and one taken leaves the rest', () => {
+    const both = withKept([second], first);
+    assert.deepEqual(both, [first, second], 'oldest first, whichever failed first');
+    const again = { ...first, refused: 'Say who you are first.' };
+    assert.deepEqual(withKept(both, again), [again, second], 'one that fails again stands where it stood');
+    assert.deepEqual(withoutKept(both, second.at), [first]);
   });
   test('a message the api refused says why and is not sent again; one nothing answered, or a 5xx, is lost and tried again', async () => {
     await import('./tsx.ts');
@@ -280,12 +289,12 @@ describe('chatOutbox: a message the api would not take is kept in this browser, 
         settle = () => resolve('sent');
       });
     };
-    const first = sendingOnce(send);
-    const second = sendingOnce(send);
+    const first = sendingOnce(at(0), send);
+    const second = sendingOnce(at(0), send);
     assert.equal(calls, 1, 'the api coming back, the stream opening and the pace all try it: it is sent once');
     settle!();
     assert.deepEqual(await Promise.all([first, second]), ['sent', 'sent']);
-    await sendingOnce(() => Promise.resolve('again'));
+    await sendingOnce(at(0), () => Promise.resolve('again'));
     assert.equal(calls, 1, 'and once the flight is over the next call runs its own send');
   });
   test('REFUSED: a send with no guard sends a kept message twice', async () => {
@@ -298,15 +307,16 @@ describe('chatOutbox: a message the api would not take is kept in this browser, 
     assert.equal(calls, 2, 'without the guard the api takes it twice');
     calls = 0;
     const held = new Promise<string>(() => undefined);
-    void sendingOnce(() => {
+    void sendingOnce(at(0), () => {
       calls += 1;
       return held;
     });
-    void sendingOnce(() => {
+    void sendingOnce(at(0), () => {
       calls += 1;
       return held;
     });
     assert.equal(calls, 1);
+    assert.equal(await sendingOnce(at(1), () => Promise.resolve('another')), 'another', 'another message waits on no flight but its own');
   });
 });
 
@@ -635,6 +645,9 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     assert.equal(chatHeaderLine(undefined, { ...UP, resting: true }), 'Resting', 'her header says she rests, never down');
     assert.equal(chatHeaderLine(undefined, { ...UP, down: true, cannotStart: 'x' }), 'Stuck', 'her header says she is stuck');
     assert.equal(chatHeaderLine(undefined, { ...UP, down: true }), 'Down', 'down with no reason given is not stuck');
+    const unread = { ...UP, down: true };
+    assert.equal(chatHeaderLine(undefined, unread, true), 'Reading…', 'before the first read nothing says she is down');
+    assert.equal(composerWords(unread, false, false, true), 'Ask Nemia', 'nor that she reads it later');
     assert.equal(composerWords({ ...UP, notSent: true }), 'Waiting for the daemon');
     assert.equal(composerWords({ ...UP, notSent: true, down: true, answering: true }), 'Waiting for the daemon', 'nowhere to send it');
     assert.equal(
@@ -656,6 +669,52 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
       'send',
       'a message this browser kept means the api is not there to be asked for a stop either',
     );
+  });
+});
+
+describe('stillSending and herWaitRead: the words sent and not answered, and what of her chat says something is under way', () => {
+  const at = '2026-10-15T17:40:00.000Z';
+  const mine = (id: string, text: string, delivered: string | null = at) =>
+    ({ kind: 'message', id, at, from: 'person', text, delivered }) satisfies ChatEvent;
+  const sent = (id: string, text: string, known: readonly ChatEvent[] = []) => ({ id, text, at, known: personIds(known) });
+  const left = (sending: Parameters<typeof stillSending>[0], events: readonly ChatEvent[]) =>
+    stillSending(sending, events).map((one) => one.id);
+
+  test('words sent stand until a message of the person’s with those words comes, whichever of the stream and the answer is first', () => {
+    assert.deepEqual(left([sent('a', 'go')], []), ['a']);
+    assert.deepEqual(left([sent('a', 'go')], [mine('p:1', 'go on')]), ['a'], 'other words settle nothing');
+    assert.deepEqual(left([sent('a', 'go')], [mine('p:1', 'go')]), []);
+  });
+  test('REFUSED: the same words said before do not settle a send, and one message settles one send', () => {
+    const before = mine('p:0', 'go');
+    assert.deepEqual(left([sent('a', 'go', [before])], [before]), ['a']);
+    assert.deepEqual(left([sent('a', 'go', [before]), sent('b', 'go', [before])], [before, mine('p:1', 'go')]), ['b']);
+  });
+  test('REFUSED: the same words in a history read after the send do not settle it, and the send’s own message then does', () => {
+    const before = mine('p:0', 'yes');
+    const out = [sent('a', 'yes')];
+    assert.deepEqual(left(out, [before]), [], 'unknown, they would');
+    const read = knowing(out, personIds([before]));
+    assert.deepEqual(left(read, [before]), ['a']);
+    assert.deepEqual(left(read, [before, mine('p:1', 'yes')]), []);
+  });
+  test('REFUSED: a send’s late answer does not take back that she was handed the message', () => {
+    const chat = { ...unreadChat(false), events: [mine('p:1', 'go')] };
+    assert.deepEqual(takenChat(chat, mine('p:1', 'go', null)).events, [mine('p:1', 'go')]);
+    assert.deepEqual(takenChat(unreadChat(false), mine('p:1', 'go', null)).events, [mine('p:1', 'go', null)]);
+  });
+  test('words wait to be handed to her where a message of the person’s was not delivered, never another agent’s', () => {
+    const read = (events: readonly ChatEvent[]) => herWaitRead({ ...CHAT_DOWN, up: true }, events, chatItems(events));
+    assert.equal(read([mine('p:1', 'go', null)]).undelivered, true);
+    assert.equal(read([mine('p:1', 'go')]).undelivered, false);
+    assert.equal(read([{ ...mine('p:1', 'go', null), from: 'peer', name: 'reviewer' }]).undelivered, false);
+  });
+  test('a call at work is hers to show only where the talk ends on it', () => {
+    const call = { kind: 'call', id: 'c:1', at, tool: 'Read', sentence: 'Read a file', state: 'running' } satisfies ChatEvent;
+    const read = (events: readonly ChatEvent[]) => herWaitRead({ ...CHAT_DOWN, answering: true }, events, chatItems(events));
+    assert.equal(read([call]).working, true);
+    assert.equal(read([{ ...call, state: 'done' }]).working, false);
+    assert.equal(read([call, mine('p:1', 'and then?')]).working, false);
   });
 });
 
@@ -943,7 +1002,7 @@ describe('reading her chat: one stream opened after the first read, from its cur
           headers: { 'content-type': 'application/json' },
         }),
     );
-    open = reading({ setState, tryAgain: () => {} });
+    open = reading({ setState, tryAgain: () => {}, onRead: () => {} });
     await until(() => state.live);
     for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
     assert.deepEqual(urls, ['/api/nemia/chat/stream?after=c%3A1'], 'one stream, from the cursor the read answered, and no beat of reads');
@@ -958,7 +1017,7 @@ describe('reading her chat: one stream opened after the first read, from its cur
     apiAnswers(async () => {
       throw new TypeError('fetch failed');
     });
-    const closed = reading({ setState, tryAgain: () => {} });
+    const closed = reading({ setState, tryAgain: () => {}, onRead: () => {} });
     await until(() => state.error !== null);
     closed();
     assert.deepEqual([state.live, state.retrying, streams.length], [false, null, 1]);

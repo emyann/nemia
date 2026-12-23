@@ -4,6 +4,7 @@ import { FactoryPermissionsPage } from '@/components/factory/FactoryPermissions'
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body } from '@/components/ui/ds';
 import { factoriesQuery, factoryPermissionsQuery } from '@/lib/api/factories';
+import { ensured } from '@/lib/ensured';
 
 /**
  * A factory's Permissions page, at /factories/$factory/permissions: the permission rules of its home's and volumes' settings and what each
@@ -12,7 +13,7 @@ import { factoriesQuery, factoryPermissionsQuery } from '@/lib/api/factories';
 export const Route = createFileRoute('/factories/$factory_/permissions')({
   staticData: { frame: 'reading' },
   loader: async ({ context, params }) => {
-    const factories = await context.queryClient.ensureQueryData(factoriesQuery);
+    const factories = await ensured(() => context.queryClient.ensureQueryData(factoriesQuery));
     if (factories.some((f) => f.name === params.factory && !f.default))
       await context.queryClient.ensureQueryData(factoryPermissionsQuery(params.factory));
   },

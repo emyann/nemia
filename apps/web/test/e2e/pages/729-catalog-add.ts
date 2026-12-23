@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { photographBothWidths } from '../board.ts';
-import { expectVisible, idle, Refused } from '../checks.ts';
+import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, dropStoredFactory, store, storeFactory, storeReconciled } from '../world.ts';
@@ -118,7 +118,9 @@ export default {
       const body = JSON.parse(answer.request().postData() ?? '{}') as { renames?: { name: string }[]; accept?: string[]; plan?: string };
       if (body.renames?.[0]?.name !== RENAMED || body.accept?.length !== 1 || body.plan === undefined)
         throw new Refused(`the filing carries the rename, the accepted start and the digest, it carries ${JSON.stringify(body)}`);
+      await expectVisible(sheet.locator('[data-adding]'), 'the sheet waits for the factory to have it');
       storeReconciled();
+      await expectCount(sheet, 0, 'and closes by itself once a pass has applied it');
       await there.goto(api('/library'), { waitUntil: 'load' });
       await idle(there);
       const card = there.locator(`[data-block="workflow/${BLOCK}@${CATALOG}"]`);

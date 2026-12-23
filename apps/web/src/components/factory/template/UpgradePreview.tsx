@@ -220,8 +220,8 @@ export function UpgradePreview({ factory, ask }: { factory: string; ask: Factory
   const filed = useMutation({
     mutationFn: (digest: string) => fileUpgrade(factory, { ...ask, plan: digest }),
     onSuccess: async () => {
-      setPlan(null);
       await queryClient.invalidateQueries({ queryKey: ['factories'] });
+      setPlan(null);
     },
     onError: () => setPlan(null),
   });

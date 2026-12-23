@@ -8,6 +8,7 @@ import {
   factoryRulesQuery,
   factoryTriggersQuery,
 } from '@/lib/api/factories';
+import { ensured } from '@/lib/ensured';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { appliedAgentsQuery, appliedTemplateQuery, appliedWorkflowsQuery } from '@/lib/api/templates';
 import { settingsSearch } from '@/lib/factorySettings';
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
   staticData: { frame: 'bleed' },
   validateSearch: settingsSearch,
   loader: async ({ context, params }) => {
-    const factories = await context.queryClient.ensureQueryData(factoriesQuery);
+    const factories = await ensured(() => context.queryClient.ensureQueryData(factoriesQuery));
     void context.queryClient.prefetchQuery(nemiaQuery);
     const factory = factories.find((f) => f.name === params.factory);
     if (factory !== undefined && !factory.default)

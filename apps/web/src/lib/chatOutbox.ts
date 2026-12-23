@@ -1,5 +1,5 @@
 /**
- * A message to Nemia the api did not take, kept in this browser until it does: refused, where the api answered with a 4xx and its
+ * The messages to Nemia the api did not take, each kept in this browser until it does: refused, where the api answered with a 4xx and its
  * words of why, which the board says and never sends again on its own; or lost, where nothing answered or the api failed (a 5xx),
  * which the board tries again every few seconds (`retryKept`). It is no fact of the store — the store's outbox holds
  * what the api took — so it is this browser's alone, under one key, through `lib/stored.ts`: a storage that
@@ -11,55 +11,65 @@ import { Option, Schema } from 'effect';
 import { WriteRefusal } from './api/read.ts';
 import { forgetStored, readStored, store } from './stored.ts';
 
-/** The key this browser keeps a message that did not go under. */
+/** The key this browser keeps the messages that did not go under. */
 export const CHAT_OUTBOX_KEY = 'nemia:chat-outbox';
 
 /**
- * A message that did not go: its words, when the person wrote them, and `refused`, the api's own words where it answered and refused
- * them; absent where the board lost the daemon.
+ * A message that did not go: its words, when the person wrote them, which also tells it from the others kept, and `refused`, the api's
+ * own words where it answered and refused them; absent where the board lost the daemon.
  */
 export type ChatKept = { text: string; at: string; refused?: string };
 
 /** A kept message as it is stored: its text, when it was written, and the api's words where it refused it. */
-const Kept = Schema.fromJsonString(Schema.Struct({ text: Schema.String, at: Schema.String, refused: Schema.optional(Schema.Unknown) }));
+const Kept = Schema.Struct({ text: Schema.String, at: Schema.String, refused: Schema.optional(Schema.Unknown) });
+
+/** What storage holds under the key, before it is read as kept messages. */
+const Stored = Schema.fromJsonString(Schema.Unknown);
 
 /**
- * What `raw` names: a kept message, or null for storage that holds none, or words that are not one.
- * @param raw What storage holds under the key, or null where it holds nothing.
+ * The kept messages `raw` names, oldest first: none for words that are no list of them, and what is no message of a list left out. A
+ * browser may still hold one message on its own, as the board stored it when it kept no more than one: it is read as a list of it.
+ * @param raw What storage holds under the key.
  */
-export function parseKept(raw: string | null) {
-  if (raw === null) return null;
-  const kept = Schema.decodeUnknownOption(Kept)(raw);
-  if (Option.isNone(kept)) return null;
-  const { text, at, refused } = kept.value;
-  if (text === '') return null;
-  return typeof refused === 'string' && refused !== '' ? { text, at, refused } : { text, at };
+export function parseKept(raw: string) {
+  const stored = Option.getOrNull(Schema.decodeUnknownOption(Stored)(raw));
+  return (Array.isArray(stored) ? stored : [stored]).flatMap((one: unknown) => {
+    const kept = Option.getOrNull(Schema.decodeUnknownOption(Kept)(one));
+    if (kept === null || kept.text === '') return [];
+    const { text, at, refused } = kept;
+    const message: ChatKept = typeof refused === 'string' && refused !== '' ? { text, at, refused } : { text, at };
+    return [message];
+  });
 }
 
-/** The message this browser keeps, null where it keeps none or storage is refused. */
+/** The messages this browser keeps, oldest first; none where storage is refused. */
 export function readKept() {
-  return readStored(CHAT_OUTBOX_KEY, parseKept, null);
+  return readStored(CHAT_OUTBOX_KEY, parseKept, []);
 }
 
 /**
- * Keeps `text`, written at `at`, as the message that did not go, with the api's `refused` words where it refused it: where storage is
- * refused or full, nothing is kept.
- * @param text The message's words.
- * @param at When the person wrote them.
- * @param refused The api's words where it refused the message; undefined where the board lost the daemon.
+ * Stores `kept` as the messages this browser keeps: where storage is refused or full, nothing is.
+ * @param kept The messages that did not go, oldest first.
  */
-export function keepUnsent(text: string, at: string, refused?: string) {
-  store(CHAT_OUTBOX_KEY, JSON.stringify(refused === undefined ? { text, at } : { text, at, refused }));
+export function storeKept(kept: readonly ChatKept[]) {
+  if (kept.length === 0) forgetStored(CHAT_OUTBOX_KEY);
+  else store(CHAT_OUTBOX_KEY, JSON.stringify(kept));
 }
 
 /**
- * The kept message's words changed to `text`, its moment and what the api last said of it kept: nothing where none is kept.
- * @param text The message's new words.
+ * `kept` with `one` among them, in the place of the message written at the same moment where there is one, and by that moment otherwise.
+ * @param kept The messages that did not go, oldest first.
+ * @param one The message that did not go, or did not go again.
  */
-export function editKept(text: string) {
-  const kept = readKept();
-  if (kept !== null) keepUnsent(text, kept.at, kept.refused);
-}
+export const withKept = (kept: readonly ChatKept[], one: ChatKept) =>
+  [...kept.filter((each) => each.at !== one.at), one].sort((a, b) => a.at.localeCompare(b.at));
+
+/**
+ * `kept` without the message written at `at`: taken by the api, or thrown away. The others stay.
+ * @param kept The messages that did not go, oldest first.
+ * @param at When the person wrote the one that goes.
+ */
+export const withoutKept = (kept: readonly ChatKept[], at: string) => kept.filter((each) => each.at !== at);
 
 /**
  * What the api said where `failure` is its refusal, an answer with a 4xx status: its own words. Null where nothing answered (the fetch
@@ -104,24 +114,21 @@ export function retryKept(send: () => Promise<unknown>, ms: number, refused: (fa
   };
 }
 
-/** Forgets the kept message: where storage is refused, nothing was kept to forget. */
-export function forgetKept() {
-  forgetStored(CHAT_OUTBOX_KEY);
-}
-
-/** The send in flight, so a second try while the first is still going is the first. */
-let sending: Promise<unknown> | null = null;
+/** The sends in flight, each under its message's moment, so a second try while the first is still going is the first. */
+const flights = new Map<string, Promise<unknown>>();
 
 /**
- * Runs `send` unless one is already in flight, in which case that one is answered: the api returning, the stream opening and the pace
- * each try the kept message, and it must reach her once. Resolves and rejects as `send` does, and the next call runs it again.
+ * Runs `send` unless one of the same message is already in flight, in which case that one is answered: the pace and the person each try
+ * a kept message, and it must reach her once. Resolves and rejects as `send` does, and the next call runs it again.
+ * @param at When the person wrote the message, which tells it from the others.
  * @param send Sends the message once.
  */
-export function sendingOnce<T>(send: () => Promise<T>) {
-  if (sending !== null) return sending as Promise<T>;
+export function sendingOnce<T>(at: string, send: () => Promise<T>) {
+  const out = flights.get(at);
+  if (out !== undefined) return out as Promise<T>;
   const flight = send();
-  sending = flight;
+  flights.set(at, flight);
   return flight.finally(() => {
-    if (sending === flight) sending = null;
+    if (flights.get(at) === flight) flights.delete(at);
   });
 }

@@ -4,6 +4,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body } from '@/components/ui/ds';
 import { RolesPage } from '@/components/role/RolesPage';
 import { factoriesQuery } from '@/lib/api/factories';
+import { ensured } from '@/lib/ensured';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
 
 /**
@@ -14,7 +15,7 @@ import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQu
 export const Route = createFileRoute('/factories/$factory_/roles')({
   staticData: { frame: 'reading' },
   loader: async ({ context, params }) => {
-    const factories = await context.queryClient.ensureQueryData(factoriesQuery);
+    const factories = await ensured(() => context.queryClient.ensureQueryData(factoriesQuery));
     if (factories.some((f) => f.name === params.factory && !f.default))
       await Promise.all([
         context.queryClient.prefetchQuery(rolesQuery(params.factory)),

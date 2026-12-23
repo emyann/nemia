@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FactoryUpgradePlan } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
 import { PendingLine } from '@/components/look';
-import { Body, Button, SideSheet, snackbar } from '@/components/ui/ds';
+import { Body, Button, SideSheet } from '@/components/ui/ds';
 import { fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
 import { PlanOffer, UpgradePlanView } from '../factory/template/UpgradePreview';
@@ -11,16 +11,17 @@ import { PlanOffer, UpgradePlanView } from '../factory/template/UpgradePreview';
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
 const AT_THE_RIGHT = 'ml-auto min-w-0';
 
-/** What an offer is called: the sheet's title, the press's label and what the snackbar says once filed. */
+/** What an offer is called: the sheet's title and the press's label. */
 const WORDS = {
-  add: { label: 'Add', title: (addOn: string, factory: string) => `Add ${addOn} to ${factory}`, done: 'added' },
-  remove: { label: 'Remove', title: (addOn: string, factory: string) => `Remove ${addOn} from ${factory}`, done: 'removed' },
+  add: { label: 'Add', title: (addOn: string, factory: string) => `Add ${addOn} to ${factory}` },
+  remove: { label: 'Remove', title: (addOn: string, factory: string) => `Remove ${addOn} from ${factory}` },
 } as const;
 
 /**
  * The sheet that previews and files an add-on's attach or detach for one factory. It asks the api's dry run when it opens, waits for
  * the whole plan, draws it with the plan's view and offers the press that files it with the plan's digest. The board decides nothing:
- * a refusal shows the api's words. Nothing moves but the kit's sheet.
+ * a refusal shows the api's words. Filed, it closes once the factories are read again, and the factory's row says it is being applied.
+ * Nothing moves but the kit's sheet.
  * @param props.addOn The add-on's name.
  * @param props.factory The factory's name.
  * @param props.offer What the row offered: Add or Remove, and the upgrade it asks.
@@ -44,7 +45,6 @@ export function AddOnSheet({
     mutationFn: (plan: FactoryUpgradePlan) => fileUpgrade(factory, { ...offer.ask, plan: plan.next.digest }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['factories'] });
-      snackbar(`${factory}: ${addOn} ${words.done}`);
       onClose();
     },
     onError: () => preview.reset(),

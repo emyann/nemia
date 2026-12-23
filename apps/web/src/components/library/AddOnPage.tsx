@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { AddOn } from 'objects';
-import { TextLink } from '@/components/look';
+import { Pending, TextLink } from '@/components/look';
 import { Body, Button } from '@/components/ui/ds';
 import { addOnQuery } from '@/lib/api/addOns';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
@@ -40,8 +40,45 @@ function Brings({
 type Opened = { readonly factory: string; readonly offer: ReturnType<AddOnOfferOf> };
 
 /**
- * Beside an add-on's sections: what it works with, and each factory with the press it is offered, Add, or Remove with the version it
- * holds. A press opens the sheet that previews and files it.
+ * One factory's row: the press it is offered, Add, or Remove with the version it holds, or, while a change filed to it is being applied,
+ * that wait in their place.
+ * @param props.addOn The add-on's name.
+ * @param props.factory The factory.
+ * @param props.onOpen Opens the sheet on what the row offers.
+ */
+function FactoryRow({ addOn, factory, onOpen }: { addOn: string; factory: Factory; onOpen: (opened: Opened) => void }) {
+  const offer = addOnOffer(addOn, factory);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-add-on-factory={factory.name} data-offer={offer.kind}>
+      <TextLink to="/factories/$factory/settings" params={{ factory: factory.name }} className="min-w-0 truncate">
+        {factory.name}
+      </TextLink>
+      {factory.apply === 'applying' ? (
+        <div role="status" data-applying className="ml-auto flex min-h-10 items-center gap-2">
+          <Pending />
+          <Body size="medium" component="span">
+            Applying…
+          </Body>
+        </div>
+      ) : (
+        <>
+          {offer.kind === 'remove' && (
+            <Body size="small" component="span" className="font-mono text-on-surface-variant">
+              {offer.version}
+            </Body>
+          )}
+          <Button variant="outlined" size="small" className="ml-auto" onPress={() => onOpen({ factory: factory.name, offer })}>
+            {offer.kind === 'remove' ? 'Remove' : 'Add'}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Beside an add-on's sections: what it works with, and each factory with what it is offered (`FactoryRow`). A press opens the sheet
+ * that previews and files it.
  * @param props.addOn The add-on.
  * @param props.factories Every factory.
  */
@@ -76,29 +113,7 @@ function AddOnAside({ addOn, factories }: { addOn: AddOn; factories: readonly Fa
             No factory yet.
           </Body>
         ) : (
-          factories.map((factory) => {
-            const offer = addOnOffer(name, factory);
-            return (
-              <div
-                key={factory.name}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1"
-                data-add-on-factory={factory.name}
-                data-offer={offer.kind}
-              >
-                <TextLink to="/factories/$factory/settings" params={{ factory: factory.name }} className="min-w-0 truncate">
-                  {factory.name}
-                </TextLink>
-                {offer.kind === 'remove' && (
-                  <Body size="small" component="span" className="font-mono text-on-surface-variant">
-                    {offer.version}
-                  </Body>
-                )}
-                <Button variant="outlined" size="small" className="ml-auto" onPress={() => open({ factory: factory.name, offer })}>
-                  {offer.kind === 'remove' ? 'Remove' : 'Add'}
-                </Button>
-              </div>
-            );
-          })
+          factories.map((factory) => <FactoryRow key={factory.name} addOn={name} factory={factory} onOpen={open} />)
         )}
       </PackageSection>
       {opened !== null && <AddOnSheet addOn={name} factory={opened.factory} offer={opened.offer} onClose={() => open(null)} />}

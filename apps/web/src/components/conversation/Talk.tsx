@@ -24,8 +24,16 @@
  * `writing` is the message the conversation is being told as it is written, drawn under the items until the whole of it takes its
  * place. It is the talk's too, and not an item of its caller's: what is drawn grows with every character of it, which `drawnCount`
  * cannot see, so the talk would stop following its latest halfway through a message.
+ *
+ * `waiting` is the caller's words for what is under way with nothing of it to draw yet, said on one line under all the rest with the
+ * wait's glyph; the talk follows it as it comes.
+ *
+ * Words the person just sent (`sending`) rise in once, from their send, and nothing else in the talk moves: the message that takes
+ * their place stands where they stood.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Moving, Pending } from '@/components/look';
+import { Body } from '@/components/ui/ds';
 import { drawnCount, mark, newWords, type ConversationItem } from '@/lib/conversation';
 import { useFrameSize } from '@/lib/useFrameSize';
 import { markScrolls } from '@/lib/useScrollMark';
@@ -37,6 +45,12 @@ import { Worked } from './Worked';
 /** One item of the talk, drawn by its kind; an `own` item is the caller's, drawn by the `drawOwn` it handed over. */
 function Block<Own>({ item, marks, drawOwn }: { item: ConversationItem<Own>; marks: string; drawOwn?: (own: Own) => ReactNode }) {
   if (item.kind === 'work') return <Worked work={item} marks={marks} />;
+  if (item.kind === 'said' && item.sending)
+    return (
+      <Moving moved="card" {...mark(marks, 'arriving')} className="flex shrink-0 flex-col">
+        <Said said={item} marks={marks} />
+      </Moving>
+    );
   if (item.kind === 'said') return <Said said={item} marks={marks} />;
   if (item.kind === 'note')
     return (
@@ -45,6 +59,18 @@ function Block<Own>({ item, marks, drawOwn }: { item: ConversationItem<Own>; mar
       </Note>
     );
   return drawOwn === undefined ? null : drawOwn(item.own);
+}
+
+/** What is under way with nothing of it to draw yet: the wait's glyph and the caller's `words`. */
+function Waiting({ words, marks }: { words: string; marks: string }) {
+  return (
+    <div {...mark(marks, 'waiting')} className="flex shrink-0 items-center gap-2 text-on-surface-variant">
+      <Pending size={16} />
+      <Body size="small" component="span">
+        {words}
+      </Body>
+    </div>
+  );
 }
 
 type Props<Own> = {
@@ -59,6 +85,7 @@ type Props<Own> = {
   drawOwn?: (own: Own) => ReactNode;
   density?: 'page' | 'compact';
   writing?: string | null;
+  waiting?: string | null;
 };
 
 /** How near its foot, in pixels, a talk scrolled by the person still counts as at its foot: a fraction a zoomed page rounds to. */
@@ -77,6 +104,7 @@ export function Talk<Own>({
   drawOwn,
   density = 'page',
   writing = null,
+  waiting = null,
 }: Props<Own>) {
   const box = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -109,7 +137,7 @@ export function Talk<Own>({
   const drawn = drawnCount(items);
   useEffect(() => {
     if (atEnd || followingLatest.current) toLatest(box.current, 'instant');
-  }, [atEnd, drawn, writing, height]);
+  }, [atEnd, drawn, writing, waiting, height]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
@@ -139,6 +167,7 @@ export function Talk<Own>({
             <Writing text={writing} marks={marks} />
           </div>
         )}
+        {waiting !== null && <Waiting words={waiting} marks={marks} />}
         <div ref={end} aria-hidden="true" className="h-px shrink-0" />
       </div>
       {!atEnd && <Jump unread={unread} marks={marks} onJump={() => toLatest(box.current, 'smooth')} />}

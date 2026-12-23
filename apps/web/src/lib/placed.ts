@@ -5,6 +5,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 import { factoriesQuery } from './api/factories.ts';
+import { ensured } from './ensured.ts';
 import { workflowsInQuery, workflowsQuery, type PagePlace } from './api/workflows.ts';
 import { listPlace } from './factories.ts';
 
@@ -19,7 +20,7 @@ export async function loadWorkflowsIn(queryClient: QueryClient, address: PagePla
     await Promise.all([queryClient.ensureQueryData(workflowsQuery), queryClient.prefetchQuery(factoriesQuery)]);
     return;
   }
-  const where = listPlace(address, await queryClient.ensureQueryData(factoriesQuery));
+  const where = listPlace(address, await ensured(() => queryClient.ensureQueryData(factoriesQuery)));
   if (where.kind === 'in') await queryClient.ensureQueryData(workflowsInQuery(where.place));
 }
 

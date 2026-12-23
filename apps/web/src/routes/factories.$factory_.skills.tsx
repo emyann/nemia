@@ -4,6 +4,7 @@ import { FactorySkills } from '@/components/factory/FactorySkills';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body } from '@/components/ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
+import { ensured } from '@/lib/ensured';
 import { factorySkillTableQuery } from '@/lib/api/skills';
 
 /**
@@ -13,7 +14,7 @@ import { factorySkillTableQuery } from '@/lib/api/skills';
 export const Route = createFileRoute('/factories/$factory_/skills')({
   staticData: { frame: 'reading' },
   loader: async ({ context, params }) => {
-    const factories = await context.queryClient.ensureQueryData(factoriesQuery);
+    const factories = await ensured(() => context.queryClient.ensureQueryData(factoriesQuery));
     if (factories.some((f) => f.name === params.factory && !f.default))
       await context.queryClient.ensureQueryData(factorySkillTableQuery(params.factory));
   },

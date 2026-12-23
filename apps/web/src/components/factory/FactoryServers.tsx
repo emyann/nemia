@@ -18,7 +18,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, CutTag, FRAMED_BOX, Pending, PendingLine, Plate } from '@/components/look';
+import { CutFrame, CutPress, CutTag, FRAMED_BOX, PendingButton, PendingLine, Plate } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
@@ -64,8 +64,8 @@ export function ServerState({ state }: { state: string | null }) {
 
 /**
  * One recorded server: its name, its state, its address, its headers, its sign-in where it signs in through an OAuth client
- * (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is out (`pending`) and drawing the kit's small
- * ProgressIndicator while its own removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
+ * (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is out (`pending`) and waiting while its own
+ * removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
  */
 export function ServerRow({
   server,
@@ -91,15 +91,9 @@ export function ServerRow({
           <span className="text-body-small text-on-surface-variant">{server.tools === 1 ? '1 tool' : `${server.tools} tools`}</span>
         )}
         <span className="ml-auto">
-          <Button
-            variant="outlined"
-            size="xsmall"
-            icon={removing ? Pending : undefined}
-            isDisabled={pending}
-            onPress={() => onRemove(server.name)}
-          >
+          <PendingButton pending={removing} variant="outlined" size="xsmall" isDisabled={pending} onPress={() => onRemove(server.name)}>
             Remove
-          </Button>
+          </PendingButton>
         </span>
       </div>
       <p className="font-mono text-body-small break-all text-on-surface">{server.url}</p>
@@ -373,8 +367,9 @@ export function FactoryServers({ name }: { name: string }) {
   const change = useMutation({
     mutationFn: (asked: Change) =>
       asked.kind === 'record' ? recordServer(name, asked.server, asked.body) : removeServer(name, asked.server),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
   });
+  const check = useMutation({ mutationFn: () => refetch() });
   const ask = (asked: Change) => {
     change.reset();
     change.mutate(asked);
@@ -386,9 +381,15 @@ export function FactoryServers({ name }: { name: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Plate count={data?.servers.length} title="MCP servers" hue="alive" quiet={servers.length === 0} />
         <span className="ml-auto" title="Checking starts a short harness session.">
-          <Button variant="outlined" size="xsmall" isDisabled={isFetching} onPress={() => void refetch()}>
+          <PendingButton
+            variant="outlined"
+            size="xsmall"
+            pending={check.isPending}
+            isDisabled={isFetching || change.isPending}
+            onPress={() => check.mutate()}
+          >
             Check again
-          </Button>
+          </PendingButton>
         </span>
       </div>
       <p data-servers-told className="text-body-medium text-on-surface-variant">

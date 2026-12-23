@@ -13,8 +13,8 @@ import { FolderTree } from '../run/FolderTree';
 import { CopyButton } from '../command/CopyButton';
 import { StatusChip } from '../step/StatusChip';
 import { runsMoved } from '@/lib/runWrites';
-import { Pending, Reading, ReadingLines } from '@/components/look';
-import { Button, TextField } from '@/components/ui/ds';
+import { Reading, ReadingLines, PendingButton } from '@/components/look';
+import { TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
@@ -83,14 +83,9 @@ function TryForm({ agent }: { agent: AgentListing }) {
           className="w-full"
         />
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            icon={start.isPending ? Pending : undefined}
-            variant="outlined"
-            type="submit"
-            isDisabled={held !== null || start.isPending}
-          >
+          <PendingButton pending={start.isPending} variant="outlined" type="submit" isDisabled={held !== null}>
             {start.isPending ? 'Starting…' : 'Try it'}
-          </Button>
+          </PendingButton>
           {held && (
             <span data-try-held className="text-body-small text-on-surface-variant">
               {held}

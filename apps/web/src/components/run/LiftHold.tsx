@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/ds';
 import { liftHold } from '../../lib/api/runs.ts';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
-import { Pending } from '@/components/look';
+import { PendingButton } from '@/components/look';
 
 /** What a lift does, said before the second press: the package's `unhold`, as the CLI's `hold <run> --off` runs it. */
 const LIFTS = 'Goes on next tick; held asks are asked again.';
@@ -36,15 +36,9 @@ export function LiftHold({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <span data-lift className="flex flex-wrap items-center gap-2 pt-1 text-body-small">
       {`Lift the hold on ${id}? ${LIFTS}`}
-      <Button
-        icon={lift.isPending ? Pending : undefined}
-        variant="outlined"
-        size="xsmall"
-        onPress={() => lift.mutate()}
-        isDisabled={lift.isPending}
-      >
+      <PendingButton pending={lift.isPending} variant="outlined" size="xsmall" onPress={() => lift.mutate()}>
         {lift.isPending ? 'Lifting…' : 'Lift'}
-      </Button>
+      </PendingButton>
       <Button
         variant="outlined"
         size="xsmall"

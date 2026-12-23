@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Title } from '@/components/ui/ds';
@@ -15,7 +15,7 @@ import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } fr
 import { invalidateAgents } from '@/lib/agentWrites';
 import type { PagePlace } from '@/lib/api/workflows';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
-import { FileView, Glyph, Pending } from '@/components/look';
+import { FileView, Glyph, PendingButton } from '@/components/look';
 import { agentFileKeys } from '@/lib/fileKeys';
 
 const code = (text: string) => <code className="font-mono text-body-small wrap-anywhere">{text}</code>;
@@ -71,7 +71,8 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
         const now = await readAgent(from, name, place).catch(() => null);
         setKept(now && keptAfterCopy(agent, now, formKey));
       }}
-      saving={save.isPending || remove.isPending}
+      saving={save.isPending}
+      held={remove.isPending}
       refusal={error && <AgentRefused message={error.message} users={error instanceof AgentRefusal ? error.users : []} from="user" />}
       onSave={(draft) => {
         remove.reset();
@@ -82,6 +83,7 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
           <Remove
             agent={agent}
             pending={remove.isPending}
+            held={save.isPending}
             onRemove={() => {
               save.reset();
               remove.mutate();
@@ -100,14 +102,7 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
 
       {agent.error !== null && <Unread error={agent.error} />}
 
-      {mine ? (
-        <>
-          <p className="border-b border-outline-variant pb-2 font-mono text-body-small break-all text-on-surface-variant">{agent.file}</p>
-          {form}
-        </>
-      ) : (
-        <RepoAgentFile agent={agent} keyForm={keyForm} />
-      )}
+      {mine ? <InFile file={agent.file}>{form}</InFile> : <RepoAgentFile agent={agent} keyForm={keyForm} />}
 
       {agent.from === 'user' && <CustomInstructions name={agent.name} />}
       {agent.from === 'repo' && <RepoInstructions name={agent.name} repo={repoOfPlace(place, factories)} />}
@@ -206,14 +201,15 @@ function AgentHeader({ agent, mine }: { agent: AgentListing; mine: boolean }) {
 
 /**
  * Remove, asked twice: the first press asks, the second removes. The question names the agent's file and the file it names beside it, its
- * result schema (`output`), which goes with it unless another agent names it.
+ * result schema (`output`), which goes with it unless another agent names it. It waits while the removal is `pending`, and is off while
+ * a save is out (`held`).
  */
-function Remove({ agent, pending, onRemove }: { agent: AgentListing; pending: boolean; onRemove: () => void }) {
+function Remove({ agent, pending, held, onRemove }: { agent: AgentListing; pending: boolean; held: boolean; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
   const beside = [agent.keys.output].filter((file): file is string => Boolean(file));
   if (!asking)
     return (
-      <Button variant="outlined" className="ml-auto" onPress={() => setAsking(true)} isDisabled={pending}>
+      <Button variant="outlined" className="ml-auto" onPress={() => setAsking(true)} isDisabled={held}>
         Remove…
       </Button>
     );
@@ -233,10 +229,10 @@ function Remove({ agent, pending, onRemove }: { agent: AgentListing; pending: bo
         </>
       )}
       ?
-      <Button icon={pending ? Pending : undefined} variant="outlined" color="error" onPress={onRemove} isDisabled={pending}>
+      <PendingButton pending={pending} isDisabled={held} variant="outlined" color="error" onPress={onRemove}>
         {pending ? 'Removing…' : 'Remove'}
-      </Button>
-      <Button variant="outlined" onPress={() => setAsking(false)} isDisabled={pending}>
+      </PendingButton>
+      <Button variant="outlined" onPress={() => setAsking(false)} isDisabled={pending || held}>
         Keep it
       </Button>
     </span>
@@ -259,4 +255,14 @@ const repoOfPlace = (place: { factory?: string; repo?: string }, factories: read
  */
 function RepoInstructions({ name, repo }: { name: string; repo: string | undefined }) {
   return repo === undefined ? null : <CustomInstructions name={name} repo={repo} />;
+}
+
+/** The form of an agent of yours, under the file it is written in. */
+function InFile({ file, children }: { file: string; children: ReactNode }) {
+  return (
+    <>
+      <p className="border-b border-outline-variant pb-2 font-mono text-body-small break-all text-on-surface-variant">{file}</p>
+      {children}
+    </>
+  );
 }

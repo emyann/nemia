@@ -4,23 +4,26 @@
  */
 import { useState } from 'react';
 import { Button, TextField } from '@/components/ui/ds';
-import { CutTag } from '@/components/look';
+import { CutTag, PendingButton } from '@/components/look';
 import { Who } from '@/components/conversation/Said';
 import { container, ink } from '@/lib/meaning';
 import type { ChatKept } from '@/lib/chatOutbox';
 
 /**
- * The message this browser kept because the api did not take it: its tag and its line in the failure's colour, and the three things
- * the person may do with it — send it again, change its words, throw it away. Its line is the api's own words where the api refused it,
- * and the board having lost the daemon where nothing answered. It is drawn as theirs, at the right, as every message of theirs is.
+ * The message this browser kept because the api did not take it: its tag and its line in the failure's colour, and the three things the
+ * person may do with it — send it again, change its words, throw it away. Its line is the api's own words where the api refused it, and
+ * the board having lost the daemon where nothing answered. While it is `sending` again that press waits and the other two are off. It is
+ * drawn as theirs, at the right, as every message of theirs is.
  */
 export function ChatKeptMessage({
   kept,
+  sending,
   onAgain,
   onEdit,
   onDiscard,
 }: {
   kept: ChatKept;
+  sending: boolean;
   onAgain: () => void;
   onEdit: (text: string) => void;
   onDiscard: () => void;
@@ -48,13 +51,13 @@ export function ChatKeptMessage({
       <div className="flex flex-wrap justify-end gap-2">
         {draft === null ? (
           <>
-            <Button variant="tonal" size="xsmall" onPress={onAgain}>
+            <PendingButton pending={sending} variant="tonal" size="xsmall" onPress={onAgain}>
               Send again
-            </Button>
-            <Button variant="outlined" size="xsmall" onPress={() => setDraft(kept.text)}>
+            </PendingButton>
+            <Button variant="outlined" size="xsmall" isDisabled={sending} onPress={() => setDraft(kept.text)}>
               Edit
             </Button>
-            <Button variant="outlined" size="xsmall" onPress={onDiscard}>
+            <Button variant="outlined" size="xsmall" isDisabled={sending} onPress={onDiscard}>
               Discard
             </Button>
           </>

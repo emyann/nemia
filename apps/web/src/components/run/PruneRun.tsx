@@ -9,7 +9,7 @@ import { cn } from '../../lib/utils';
 import { Refusal } from '../gate/Ask';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
-import { Pending, PendingLine } from '@/components/look';
+import { PendingButton, PendingLine } from '@/components/look';
 import { Button, Radio, RadioGroup, Title } from '@/components/ui/ds';
 import { CHOICE } from '@/lib/classes';
 
@@ -148,11 +148,11 @@ function PruneForm({ id, offer, onClose }: { id: string; offer: PruneOffer; onCl
   );
 }
 
-/** The Prune that answers the question: `Pruning…` while its press is out, the kit's small ProgressIndicator in it, and disabled then. */
+/** The Prune that answers the question: `Pruning…` while its press is out, which takes no second one. */
 function PrunePress({ pending, onPress }: { pending: boolean; onPress: () => void }) {
   return (
-    <Button icon={pending ? Pending : undefined} variant="tonal" color="error" size="xsmall" onPress={onPress} isDisabled={pending}>
+    <PendingButton pending={pending} variant="tonal" color="error" size="xsmall" onPress={onPress}>
       {pending ? 'Pruning…' : 'Prune'}
-    </Button>
+    </PendingButton>
   );
 }

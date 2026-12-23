@@ -7,7 +7,7 @@ import {
   type CustomInstructions as Words,
 } from '../../lib/api/agents.ts';
 import { AgentRefused } from '../agent/AgentParts';
-import { Pending, Reading } from '@/components/look';
+import { Reading, PendingButton } from '@/components/look';
 import { Button, Skeleton, TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -105,7 +105,7 @@ export function CustomInstructions({ name, repo, reach = HIRED }: { name: string
           key={`${data.words ?? ''}\n${data.error ?? ''}`}
           custom={data}
           reach={reach}
-          pending={save.isPending || clear.isPending}
+          out={save.isPending ? 'save' : clear.isPending ? 'clear' : null}
           onSave={(words) => {
             clear.reset();
             save.mutate(words);
@@ -139,18 +139,18 @@ export function CustomInstructions({ name, repo, reach = HIRED }: { name: string
 
 /**
  * The file, the words and the buttons, drawn anew whenever the words read change: Save while the draft holds words other than those kept,
- * and Clear, asked twice, while there is a file.
+ * and Clear, asked twice, while there is a file. The one of the two still `out` waits, and the other is off.
  */
 function CustomForm({
   custom,
   reach,
-  pending,
+  out,
   onSave,
   onClear,
 }: {
   custom: Words;
   reach: Reach;
-  pending: boolean;
+  out: 'save' | 'clear' | null;
   onSave: (words: string) => void;
   onClear: () => void;
 }) {
@@ -180,19 +180,17 @@ function CustomForm({
       )}
       <TextField label="Words" multiline value={draft} onChange={setDraft} placeholder={reach.placeholder(custom.name)} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button icon={pending ? Pending : undefined} variant="outlined" type="submit" isDisabled={pending || !draft.trim() || unchanged}>
-          {pending ? 'Writing…' : 'Save'}
-        </Button>
+        <PendingButton pending={out === 'save'} variant="outlined" type="submit" isDisabled={out !== null || !draft.trim() || unchanged}>
+          {out === 'save' ? 'Writing…' : 'Save'}
+        </PendingButton>
         {held && (
           <Clear
             asks={reach.clearAsks}
             asking={asking}
-            pending={pending}
+            pending={out === 'clear'}
+            held={out === 'save'}
             onAsk={setAsking}
-            onClear={() => {
-              setAsking(false);
-              onClear();
-            }}
+            onClear={onClear}
           />
         )}
       </div>
@@ -200,33 +198,37 @@ function CustomForm({
   );
 }
 
-/** Clear, asked twice: the first press asks, `asks` the question, and the second removes the words. */
+/**
+ * Clear, asked twice: the first press asks, `asks` the question, and the second removes the words, the question open until they are gone.
+ */
 function Clear({
   asks,
   asking,
   pending,
+  held,
   onAsk,
   onClear,
 }: {
   asks: string;
   asking: boolean;
   pending: boolean;
+  held: boolean;
   onAsk: (asking: boolean) => void;
   onClear: () => void;
 }) {
   if (!asking)
     return (
-      <Button variant="outlined" onPress={() => onAsk(true)} isDisabled={pending}>
+      <Button variant="outlined" onPress={() => onAsk(true)} isDisabled={held}>
         Clear…
       </Button>
     );
   return (
     <span data-custom-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
       {asks}
-      <Button icon={pending ? Pending : undefined} variant="outlined" color="error" onPress={onClear} isDisabled={pending}>
+      <PendingButton pending={pending} isDisabled={held} variant="outlined" color="error" onPress={onClear}>
         {pending ? 'Clearing…' : 'Clear'}
-      </Button>
-      <Button variant="outlined" onPress={() => onAsk(false)} isDisabled={pending}>
+      </PendingButton>
+      <Button variant="outlined" onPress={() => onAsk(false)} isDisabled={pending || held}>
         Keep them
       </Button>
     </span>

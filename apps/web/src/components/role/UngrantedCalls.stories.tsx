@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
+import { onlyWaits } from '../../../.storybook/waits';
 import {
   CLUSTER_ROLES,
   FACTORY,
@@ -107,6 +108,18 @@ export const CreateRole: Story = {
       roleRef: { kind: 'Role', name: 'build.plan' },
       subjects: [{ kind: 'Step', workflow: 'build', name: 'plan' }],
     });
+    atRest();
+  },
+};
+
+/** One offer still out among several: its button alone waits, and the others are off. */
+export const Granting: Story = {
+  tags: ['network'],
+  args: { rows: [ROWS.add, ROWS.create] },
+  parameters: { msw: [http.put('/api/*', () => delay('infinite'))] },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add to reviewer' }));
+    await onlyWaits(canvasElement, 'Add to reviewer', ['New role']);
     atRest();
   },
 };

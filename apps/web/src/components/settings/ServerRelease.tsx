@@ -14,7 +14,7 @@ import {
   type UpgradesRead,
   type VersionAnswer,
 } from 'objects';
-import { CutFrame, CutPress, Pending, Reading, ReadingLines, type FrameHue } from '@/components/look';
+import { CutFrame, CutPress, Pending, Reading, ReadingLines, type FrameHue, PendingButton } from '@/components/look';
 import { FollowedFix } from '@/components/setup/FollowedFix';
 import { ReadinessList } from '@/components/setup/ReadinessList';
 import { Instant } from '@/components/time/Instant';
@@ -247,16 +247,17 @@ function Presses({ shown, onStart }: { shown: ServerReleaseShown; onStart: (whic
             </CutPress>
           )}
           {offers.back !== 'none' && previous !== null && (
-            <Button
+            <PendingButton
+              pending={shown.starting === 'back'}
               variant="outlined"
               size="xsmall"
-              icon={shown.starting === 'back' ? Pending : Undo2}
+              icon={Undo2}
               data-back-press={offers.back}
               isDisabled={offers.back === 'refused' || busy}
               onPress={() => setConfirming('back')}
             >
               {shown.starting === 'back' ? 'Going back…' : `Back to ${previous.tag}`}
-            </Button>
+            </PendingButton>
           )}
         </div>
       )}

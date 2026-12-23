@@ -2,8 +2,8 @@ import { ByteSize } from 'effect';
 import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
-import { Body, Button, DropZone, FileTrigger } from '@/components/ui/ds';
-import { FileTree, FileView, Glyph, Pending, Reading, ReadingLines, type FileContent, type FileTreeRow } from '@/components/look';
+import { Body, DropZone, FileTrigger } from '@/components/ui/ds';
+import { FileTree, FileView, Glyph, PendingButton, Reading, ReadingLines, type FileContent, type FileTreeRow } from '@/components/look';
 import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from '@/lib/fileForms';
@@ -44,13 +44,26 @@ function NotChanged({ message }: { message: string }) {
   );
 }
 
-/** Where files are dropped or chosen to attach to a card, with what a card carries at most and the api's refusal of the last change. */
-function AttachZone({ pending, onAttach, refused }: { pending: boolean; onAttach: (files: File[]) => void; refused: string | null }) {
+/**
+ * Where files are dropped or chosen to attach to a card, with what a card carries at most and the api's refusal of the last change. Its
+ * press waits while an attachment is `pending`, and the zone is off while that or another change (`held`) is out.
+ */
+function AttachZone({
+  pending,
+  held,
+  onAttach,
+  refused,
+}: {
+  pending: boolean;
+  held: boolean;
+  onAttach: (files: File[]) => void;
+  refused: string | null;
+}) {
   return (
     <div className="space-y-2">
       <DropZone
         aria-label="Files to attach to the card"
-        isDisabled={pending}
+        isDisabled={pending || held}
         className="flex-row flex-wrap justify-start gap-3 p-3 text-start"
         onDrop={(event) => {
           void Promise.all(event.items.flatMap((item) => (item.kind === 'file' ? [item.getFile()] : []))).then(onAttach);
@@ -66,9 +79,9 @@ function AttachZone({ pending, onAttach, refused }: { pending: boolean; onAttach
           </Body>
         </span>
         <FileTrigger allowsMultiple onSelect={(list) => onAttach([...(list ?? [])])}>
-          <Button variant="tonal" size="small" icon={pending ? Pending : undefined} isDisabled={pending}>
+          <PendingButton pending={pending} isDisabled={held} variant="tonal" size="small">
             Choose files
-          </Button>
+          </PendingButton>
         </FileTrigger>
       </DropZone>
       {refused !== null && <NotChanged message={refused} />}
@@ -198,7 +211,8 @@ export function CardFilesTab({
         foot={
           canChange ? (
             <AttachZone
-              pending={attach.isPending || detach.isPending}
+              pending={attach.isPending}
+              held={detach.isPending}
               onAttach={(given) => given.length > 0 && attach.mutate(given)}
               refused={refusal === null ? null : refusal.message}
             />
@@ -215,9 +229,15 @@ export function CardFilesTab({
             file={opened}
             remove={
               canChange ? (
-                <Button variant="outlined" size="xsmall" isDisabled={detach.isPending} onPress={() => detach.mutate(opened.name)}>
+                <PendingButton
+                  variant="outlined"
+                  size="xsmall"
+                  pending={detach.isPending && detach.variables === opened.name}
+                  isDisabled={attach.isPending || detach.isPending}
+                  onPress={() => detach.mutate(opened.name)}
+                >
                   Remove
-                </Button>
+                </PendingButton>
               ) : undefined
             }
           />

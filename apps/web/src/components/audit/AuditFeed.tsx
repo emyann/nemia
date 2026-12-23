@@ -20,9 +20,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { actorWords } from 'objects';
-import { Body, Button, Label, Skeleton } from '@/components/ui/ds';
+import { Body, Label, Skeleton } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CopyId, CutFrame, MeaningTag, Moving, MovingGroup, Reading, TextLink } from '@/components/look';
+import { CopyId, CutFrame, MeaningTag, Moving, MovingGroup, PendingButton, Reading, TextLink } from '@/components/look';
 import type { AuditEvent } from '@/lib/api/audit';
 import { writtenHref } from '@/lib/audit';
 import { auditBy, auditDays, auditSaid, type AuditMark, type AuditSaid } from '@/lib/auditWords';
@@ -186,9 +186,9 @@ export function AuditFeed({ events, more, pending = false }: { events: readonly 
       </MovingGroup>
       {more !== undefined && (
         <div>
-          <Button variant="outlined" size="xsmall" data-audit-more isDisabled={pending} onPress={more}>
+          <PendingButton variant="outlined" size="xsmall" data-audit-more pending={pending} onPress={more}>
             {pending ? 'Reading…' : 'Show more'}
-          </Button>
+          </PendingButton>
         </div>
       )}
     </div>

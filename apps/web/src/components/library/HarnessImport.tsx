@@ -1,6 +1,7 @@
+import { PendingButton } from '@/components/look';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Body, Button, Tag } from '@/components/ui/ds';
+import { Body, Tag } from '@/components/ui/ds';
 import {
   agentSourcesQuery,
   importablesOf,
@@ -22,7 +23,7 @@ export function HarnessImport({ items }: { items: readonly LibraryItem[] }) {
   const sources = useQuery(agentSourcesQuery());
   const copy = useMutation({
     mutationFn: importAgent,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: libraryQuery().queryKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: libraryQuery().queryKey }),
   });
   const offered = sources.data ? importablesOf(sources.data, items) : [];
   return (
@@ -46,7 +47,13 @@ export function HarnessImport({ items }: { items: readonly LibraryItem[] }) {
       {offered.length > 0 && (
         <ul className="flex flex-col gap-2">
           {offered.map((one) => (
-            <ImportRow key={one.file} one={one} pending={copy.isPending} onImport={() => copy.mutate(one.file)} />
+            <ImportRow
+              key={one.file}
+              one={one}
+              pending={copy.isPending && copy.variables === one.file}
+              held={copy.isPending}
+              onImport={() => copy.mutate(one.file)}
+            />
           ))}
         </ul>
       )}
@@ -60,8 +67,11 @@ export function HarnessImport({ items }: { items: readonly LibraryItem[] }) {
   );
 }
 
-/** One agent a harness keeps: its name, what it is for or why it does not read, and its Import, or that the library holds its name. */
-function ImportRow({ one, pending, onImport }: { one: Importable; pending: boolean; onImport: () => void }) {
+/**
+ * One agent a harness keeps: its name, what it is for or why it does not read, and its Import, or that the library holds its name.
+ * Import waits while its own copy is `pending`, and is off while another is out (`held`).
+ */
+function ImportRow({ one, pending, held, onImport }: { one: Importable; pending: boolean; held: boolean; onImport: () => void }) {
   return (
     <li data-harness-agent={one.name} className="flex flex-wrap items-center gap-2 text-body-medium">
       <span className="font-mono">{one.name}</span>
@@ -75,16 +85,17 @@ function ImportRow({ one, pending, onImport }: { one: Importable; pending: boole
           in the library
         </Tag>
       ) : (
-        <Button
+        <PendingButton
+          pending={pending}
           size="xsmall"
           variant="outlined"
           className="ml-auto"
           data-harness-import-press={one.name}
-          isDisabled={pending || one.error !== null}
+          isDisabled={held || one.error !== null}
           onPress={onImport}
         >
           Import
-        </Button>
+        </PendingButton>
       )}
     </li>
   );

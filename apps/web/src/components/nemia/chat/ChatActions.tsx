@@ -7,9 +7,8 @@
  *
  * `drawnAsk` says when an ask is drawn this way; one whose choices explain themselves is `ChatAsk`, and several questions `ChatAskMany`.
  */
-import { Button } from '@/components/ui/ds';
 import { Refusal } from '@/components/gate/Ask';
-import { Pending } from '@/components/look';
+import { PendingButton } from '@/components/look';
 import type { AskPick } from '@/lib/api/chat';
 import { askState, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';
@@ -36,17 +35,17 @@ export function ChatActions({
         <>
           <div className="flex flex-wrap gap-2">
             {question.options.map((option) => (
-              <Button
+              <PendingButton
+                pending={out && answering?.picks.some((pick) => pick.labels?.includes(option.label)) === true}
                 key={option.label}
                 data-chat-action={option.label}
                 size="xsmall"
                 variant="outlined"
-                icon={out && answering?.picks.some((pick) => pick.labels?.includes(option.label)) ? Pending : undefined}
                 isDisabled={out}
                 onPress={() => onAnswer(ask.call, [{ question: question.question, labels: [option.label] }])}
               >
                 {option.label}
-              </Button>
+              </PendingButton>
             ))}
           </div>
           {answering?.write.kind === 'refused' && <Refusal error={answering.write.error} not="Not answered" />}

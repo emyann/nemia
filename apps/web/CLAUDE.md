@@ -118,9 +118,12 @@ for what a page or a part draws while its first read is out, the kit's `Skeleton
 lines of text; `Rereading` around content already shown while it is read again, which keeps its ink under a `ProgressLine`, the thin line in
 ink that the root route also draws over the page while the next one is read (`DESIGN.md`, *Waits*, says which wait takes which part);
 `Pending` for a wait still out drawn small, the one file that sets the glyph of every wait, in the ink of what holds it: a tag's glyph while
-a fix or an upgrade is at work, or, through `CutPress`, `CutIconPress` and `PendingButton` (the kit's `Button`, in any variant), a button's
+a fix or an upgrade is at work, or, through `CutPress`, `CutIconPress`, `PendingButton` (the kit's `Button`, in any variant) and `PendingIconButton` (its `IconButton`), a button's
 while its press is out: each takes `pending`, refuses a second press by the pointer, the keyboard and its form, and keeps its look and the
-focus (`look/pressOut.ts`), so a caller gives `isDisabled` for its other reasons alone; `PendingLine` for the same glyph with its words in one
+focus (`look/pressOut.ts`), so a caller gives `isDisabled` for its other reasons alone. A press handed down by a trigger is refused too (a
+`Menu`'s, a `FileTrigger`'s), so a menu whose action is out takes one of them as its `triggerButton`. The other controls make the same
+promise with the same prop: `PendingSwitch` (the kit's `Switch`), `CutSelect`, `CutComboBox`, and `RadioTileGroup` with the `RadioTile` asked for;
+`PendingLine` for the same glyph with its words in one
 status line, `at="late"` for a read, held back, and `at="now"` for what a press asked; `Picture` for an image, whose place is held until it
 loads or fails, said with a `label` and silent without; `CutComboBox` and `CutSearch` take `reading` while what they suggest is for an
 earlier text;

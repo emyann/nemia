@@ -4,8 +4,8 @@ import { OFFERS } from '../../lib/words';
 import { Refusal } from '../gate/Ask';
 import { useApprove } from '../../lib/useApprove';
 import { AskedRow } from '../gate/Questions';
-import { Body, Button, TextField } from '@/components/ui/ds';
-import { Pending } from '@/components/look';
+import { Body, TextField } from '@/components/ui/ds';
+import { PendingButton } from '@/components/look';
 
 /**
  * A loop out of rounds, approved as it stands: the step's own `approve` line with the reason it requires (`--message`), a box for that
@@ -42,14 +42,9 @@ export function EnoughRow({ runId, offer, line }: { runId: string; offer: Extrac
         }}
       >
         <TextField aria-label={words.field(offer.step)} multiline value={message} onChange={setMessage} placeholder={words.placeholder} />
-        <Button
-          icon={approve.isPending ? Pending : undefined}
-          variant="outlined"
-          type="submit"
-          isDisabled={approve.isPending || !message.trim()}
-        >
+        <PendingButton pending={approve.isPending} variant="outlined" type="submit" isDisabled={!message.trim()}>
           {approve.isPending ? 'Approving…' : words.button}
-        </Button>
+        </PendingButton>
       </form>
       {approve.isError && <Refusal error={approve.error} not="Not approved" />}
     </Body>

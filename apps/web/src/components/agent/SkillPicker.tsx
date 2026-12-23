@@ -7,7 +7,7 @@ import { invalidateSkills } from '../../lib/agentWrites';
 import { skillList, withoutSkill, withSkill } from '../../lib/agents';
 import { costWords, givenRows, lineOf, offerOf, oneLineOf, PLACE_LABELS, withLine } from '../../lib/skills';
 import { GivenSkills, SkillSourceBadge } from './AgentParts';
-import { Pending, Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, PendingButton } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -268,8 +268,8 @@ function Offered({
             )}
             {offer.kind === 'given' && <span className="text-body-small text-on-surface-variant">given</span>}
             {(offer.kind === 'add' || offer.kind === 'given') && offer.copy && (
-              <Button
-                icon={copying ? Pending : undefined}
+              <PendingButton
+                pending={copying}
                 variant="outlined"
                 size="xsmall"
                 aria-label={`Copy ${row.name}`}
@@ -277,7 +277,7 @@ function Offered({
                 isDisabled={busy}
               >
                 {copying ? 'Copying…' : 'Copy'}
-              </Button>
+              </PendingButton>
             )}
           </div>
           {offer.kind === 'found' && (

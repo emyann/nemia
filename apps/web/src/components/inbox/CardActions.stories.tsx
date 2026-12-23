@@ -1,11 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import type { Card } from 'objects';
 import { SnackbarRegion } from '@/components/ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 import { CardActions } from './CardActions';
 
 /** What each write of a Start sent the stand-in api, newest last: the card's name and, for a start, its body. */
@@ -140,5 +141,48 @@ export const MenuChainUnderway: Story = {
     const menu = await within(document.body).findByRole('menu');
     await expect(within(menu).getByRole('menuitem', { name: 'Copy its name' })).toBeVisible();
     await expect(within(menu).queryByRole('menuitem', { name: 'Start chain…' })).toBeNull();
+  },
+};
+
+/** A Remove still out, its menu closed: the menu's button waits and opens nothing until the card is gone. */
+export const Removing: Story = {
+  parameters: { msw: [http.delete('/api/namespaces/:namespace/cards/:name', async () => delay('infinite'))] },
+  play: async ({ canvasElement, userEvent }) => {
+    const more = within(canvasElement).getByRole('button', { name: 'More actions on decode-the-reads' });
+    await userEvent.click(more);
+    await userEvent.click(await within(document.body).findByRole('menuitem', { name: 'Remove' }));
+    await waitFor(() => expect(more.querySelector('[data-pending]')).not.toBeNull());
+    await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull());
+    await userEvent.click(more);
+    await expect(within(document.body).queryByRole('menu')).toBeNull();
+  },
+};
+
+/** A change of what it runs after, refused: the cards it ran after are back, and the api's words are handed on. */
+export const AfterRefused: Story = {
+  tags: ['network', 'overlay'],
+  decorators: [
+    (Story) => (
+      <div style={{ minHeight: 420 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  args: { entry: { ...unstartedCard('decode-the-reads', FACTORY), after: ['first-slice'] } },
+  parameters: {
+    msw: [
+      http.get('/api/namespaces/:namespace/cards/:name', ({ params }) => HttpResponse.json(served(String(params.name)))),
+      http.put('/api/namespaces/:namespace/cards/:name', () => HttpResponse.json(refusal(409, 'it is being written'), { status: 409 })),
+    ],
+  },
+  play: async ({ args, canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'More actions on decode-the-reads' }));
+    await userEvent.click(await within(document.body).findByRole('menuitem', { name: 'Run it after…' }));
+    const list = await within(document.body).findByRole('list', { name: 'Runs after' });
+    await userEvent.click(within(list).getByRole('button', { name: 'Take first-slice off' }));
+    await waitFor(() =>
+      expect(args.onRefused).toHaveBeenLastCalledWith({ action: 'from', message: expect.stringContaining('being written') }),
+    );
+    await waitFor(() => expect(within(list).getByText('first-slice')).toBeVisible());
   },
 };

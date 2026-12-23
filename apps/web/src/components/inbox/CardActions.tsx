@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
 import { Body, Button, IconButton, Menu, SideSheet, Checkbox, snackbar } from '@/components/ui/ds';
-import { CutComboBox, CutPress, Reading, ReadingLines, travelFrom } from '@/components/look';
+import { CutComboBox, CutPress, PendingButton, PendingIconButton, Reading, ReadingLines, travelFrom } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
@@ -37,10 +37,12 @@ const SHEETS: Record<Exclude<Sheet, null>, (name: string) => string> = {
  */
 const startable = (entry: InboxEntry) => !startedCard(entry) && entry.error === null;
 
-/** The invalidation every write of a card ends with: the inbox is read again, whatever the answer. */
+/**
+ * The invalidation every write of a card ends with: the inbox is read again, whatever the answer, and the write is out until it has been.
+ */
 const useRead = () => {
   const queryClient = useQueryClient();
-  return () => void queryClient.invalidateQueries({ queryKey: ['inbox'] });
+  return () => queryClient.invalidateQueries({ queryKey: ['inbox'] });
 };
 
 /** The two ways a card's Start goes: queued where it waits on cards not done, or begun at once with its body as the brief. */
@@ -130,17 +132,17 @@ function CardPrimary({
     if (entry.waits !== undefined) return queue.mutate();
     begin.mutate();
   };
-  const disabled = queue.isPending || begin.isPending;
+  const out = queue.isPending || begin.isPending;
   if (onPage)
     return (
-      <CutPress isDisabled={disabled} onPress={press}>
+      <CutPress pending={out} onPress={press}>
         Start
       </CutPress>
     );
   return (
-    <Button variant="outlined" size={size} isDisabled={disabled} onPress={press}>
+    <PendingButton variant="outlined" size={size} pending={out} onPress={press}>
       Start
-    </Button>
+    </PendingButton>
   );
 }
 
@@ -158,7 +160,8 @@ const sayCopied = (said: CopySaid, name: string) => {
 /**
  * A card's menu, behind one button: Start now, ahead of its chain; Cancel start; Start chain…; Edit; Run it after…; Runs it reads…; Copy
  * its name, which says in the snackbar that it copied or could not, since the menu closes as it copies; Send on; Remove: each where it
- * applies to the card. `chain` is the cards of its chain where the page draws it whole.
+ * applies to the card. While a Remove or a Cancel start is out the button waits for it and opens nothing. `chain` is the cards of its
+ * chain where the page draws it whole.
  */
 function CardMenu({
   entry,
@@ -208,7 +211,14 @@ function CardMenu({
       placement="bottom end"
       offset={6}
       triggerButton={
-        <IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label={`More actions on ${entry.name}`} data-card-menu="" />
+        <PendingIconButton
+          pending={remove.isPending || unqueue.isPending}
+          variant="standard"
+          size="xsmall"
+          icon={Ellipsis}
+          aria-label={`More actions on ${entry.name}`}
+          data-card-menu=""
+        />
       }
       items={items}
     />
@@ -265,7 +275,7 @@ function CardSheet({
 
 /**
  * The cards a card runs after, each with the key that takes it off, and a field that finds another by its words and adds it, each
- * written at once.
+ * written at once. A change still out shows the cards asked for and takes no other; refused, the card's own are back.
  */
 function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refused }) {
   const read = useRead();
@@ -276,12 +286,8 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
     onError: (error) => onRefused({ action: 'from', message: error.message }),
     onSettled: read,
   });
-  const [names, setNames] = useState(entry.after ?? []);
+  const names = write.isPending ? write.variables : (entry.after ?? []);
   const found = useCardsFound(text, [entry.name, ...names]);
-  const change = (next: string[]) => {
-    setNames(next);
-    write.mutate(next);
-  };
   return (
     <div data-after-sheet className="space-y-4">
       <Body size="small">Runs once each is done.</Body>
@@ -291,13 +297,14 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
         onText={setText}
         suggestions={found.suggestions}
         reading={found.reading}
+        pending={write.isPending}
         onPick={(id) => {
           setText('');
-          change([...names, id]);
+          write.mutate([...names, id]);
         }}
         onSubmit={(name) => {
           setText('');
-          change([...names, name]);
+          write.mutate([...names, name]);
         }}
         placeholder="Find a card by its words"
       />
@@ -313,7 +320,8 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
               variant="standard"
               icon={X}
               aria-label={`Take ${name} off`}
-              onPress={() => change(names.filter((n) => n !== name))}
+              isDisabled={write.isPending}
+              onPress={() => write.mutate(names.filter((n) => n !== name))}
             />
           </li>
         ))}
@@ -332,7 +340,7 @@ function ReadsSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
     onSettled: read,
   });
   const shown = write.isPending ? write.variables : entry.from;
-  return <ContextPicker label="Reads as context" selected={shown} onChange={(runs) => write.mutate(runs)} disabled={write.isPending} />;
+  return <ContextPicker label="Reads as context" selected={shown} onChange={(runs) => write.mutate(runs)} pending={write.isPending} />;
 }
 
 /** A started card's sending on, to a workflow its factory offers or none for its factory's card triggers. */
@@ -411,9 +419,9 @@ function ChainSheet({
           </li>
         ))}
       </ul>
-      <Button variant="outlined" isDisabled={start.isPending || open.length === 0} onPress={() => start.mutate()}>
+      <PendingButton variant="outlined" pending={start.isPending} isDisabled={open.length === 0} onPress={() => start.mutate()}>
         Start the chosen
-      </Button>
+      </PendingButton>
     </div>
   );
 }

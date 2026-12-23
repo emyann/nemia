@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react';
+import type { ComponentProps, CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Body } from '@/components/ui/ds';
+import { onlyWaits } from '../../../.storybook/waits';
 import { SignInView, signInShownOf, type SignInShown } from './ServerSignIn';
 
 /**
@@ -25,13 +26,13 @@ const BROWSER = { route: 'browser', authUrl: AUTH, until: UNTIL } as const;
 
 const DEVICE = { route: 'device', userCode: 'WDJB-MJHT', verificationUri: 'https://github.com/login/device', until: UNTIL } as const;
 
-/** The view of `github`'s sign-in at `shown`, its paste field holding `pasted`, pressing nothing. */
-const view = (shown: SignInShown, refused: string | null = null, pasted = '') => (
+/** The view of `github`'s sign-in at `shown`, its paste field holding `pasted`, the press `out` still out, pressing nothing. */
+const view = (shown: SignInShown, refused: string | null = null, pasted = '', out: ComponentProps<typeof SignInView>['out'] = null) => (
   <div style={BOX}>
     <SignInView
       shown={shown}
       refused={refused}
-      pending={false}
+      out={out}
       pasting={{ pasted, onPasted: () => {}, onComplete: () => {} }}
       onSignIn={() => {}}
       onSignOut={() => {}}
@@ -85,10 +86,18 @@ export const Offered: StoryObj = { render: () => view({ at: 'offer' }) };
 /** A sign-in by the browser started: the address to open, when it stops waiting, the empty field to paste back into, and Cancel. */
 export const Waiting: StoryObj = { render: () => view({ at: 'waiting', started: BROWSER }) };
 
-/** A waiting sign-in with the address the browser was sent to pasted, Complete ready to press. */
+/** A waiting sign-in with the address the browser was sent to pasted and being completed: Complete alone draws the wait, Cancel is off. */
 export const Pasted: StoryObj = {
   render: () =>
-    view({ at: 'waiting', started: BROWSER }, null, 'http://localhost:8791/callback?code=3f1c9a0e2b7d4c6e8a10&state=pYk2v9Qm4sT7wX1z'),
+    view(
+      { at: 'waiting', started: BROWSER },
+      null,
+      'http://localhost:8791/callback?code=3f1c9a0e2b7d4c6e8a10&state=pYk2v9Qm4sT7wX1z',
+      'complete',
+    ),
+  play: async ({ canvasElement }) => {
+    await onlyWaits(canvasElement, 'Complete', ['Cancel']);
+  },
 };
 
 /** A paste the api refused, in its own words, the sign-in still waiting and the field still holding what was pasted. */

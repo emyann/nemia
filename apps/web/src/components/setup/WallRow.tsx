@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon, ShieldCheck, ShieldOff } from 'lucide-react';
 import { type BareAllowed, type Wall, WALL_NEED } from 'objects';
-import { MeaningTag, Moving, MovingGroup } from '@/components/look';
-import { Body, Button, Switch, TextField } from '@/components/ui/ds';
+import { MeaningTag, Moving, MovingGroup, PendingButton, PendingSwitch } from '@/components/look';
+import { Body, Button, TextField } from '@/components/ui/ds';
 import { Instant } from '@/components/time/Instant';
 import { allowBare, disallowBare, wallQuery } from '@/lib/api/wall';
 import { WriteRefusal } from '@/lib/api/read';
@@ -36,7 +36,7 @@ function AllowedBy({ bare }: { bare: BareAllowed }) {
 
 /**
  * What is asked before bare is allowed: what it opens, said in a sentence, and an optional why, sent as typed (`onAllow`). `onCancel`,
- * by its button or Escape, sends nothing. Every control is off while the api is asked (`isPending`).
+ * by its button or Escape, sends nothing. While the api is asked (`isPending`) Allow waits, the why takes no typing and Cancel is off.
  */
 function Ask({ onAllow, onCancel, isPending }: { onAllow: (why: string) => void; onCancel: () => void; isPending: boolean }) {
   const [why, setWhy] = useState('');
@@ -58,12 +58,12 @@ function Ask({ onAllow, onCancel, isPending }: { onAllow: (why: string) => void;
         Sessions then read and write everything your user can.
       </Body>
       <div ref={field}>
-        <TextField label="Why (optional)" value={why} onChange={setWhy} onKeyDown={escapes} maxLength={200} isDisabled={isPending} />
+        <TextField label="Why (optional)" value={why} onChange={setWhy} onKeyDown={escapes} maxLength={200} isReadOnly={isPending} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="outlined" size="xsmall" isDisabled={isPending} onKeyDown={escapes}>
+        <PendingButton type="submit" variant="outlined" size="xsmall" pending={isPending} onKeyDown={escapes}>
           Allow
-        </Button>
+        </PendingButton>
         <Button variant="outlined" size="xsmall" isDisabled={isPending} onKeyDown={escapes} onPress={onCancel}>
           Cancel
         </Button>
@@ -194,7 +194,8 @@ export function WallRow({ wall }: { wall: Wall }) {
       <WallFixes fixes={wall.fixes} />
       <Folding name="switch">
         {press !== 'none' && (
-          <Switch
+          <PendingSwitch
+            pending={isPending && act.variables === null}
             data-wall-switch
             labelPosition="start"
             supportingText="Sessions may run with no wall."
@@ -204,7 +205,7 @@ export function WallRow({ wall }: { wall: Wall }) {
             onChange={pressed}
           >
             Allow bare
-          </Switch>
+          </PendingSwitch>
         )}
       </Folding>
       <Folding name="ask">

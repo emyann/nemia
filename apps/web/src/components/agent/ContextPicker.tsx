@@ -5,27 +5,28 @@ import type { RunView } from '../../lib/api/judged.ts';
 import { standingOf, titleOf } from '../../lib/factory';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { Markdown } from '../markdown/Markdown';
-import { PendingButton, Reading, ReadingLines } from '@/components/look';
+import { Pending, PendingButton, Reading, ReadingLines } from '@/components/look';
 import { Body, Checkbox, Skeleton, Tag } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * The runs a run reads as context (the CLI's `start --from`, a card's `from:`): the runs not finished, newest created first, then the
  * finished, newest finished first, a page of them and Show older for the next (`usePickerRuns`), each by its title and id, picked as many
- * as it reads. Reading is no wait: a run picked here holds nothing of the new run back. Which runs it may read is the
- * package's to say (`contextRefusal`), and its refusal is shown with the start's or the card's write. Each pick shows what it would hand
- * (`ConcludedPreview`). `label` names the list for a person and a page.
+ * as it reads. Reading is no wait: a run picked here holds nothing of the new run back. Which runs it may read is the package's to say
+ * (`contextRefusal`), and its refusal is shown with the start's or the card's write. Each pick shows what it would hand
+ * (`ConcludedPreview`). While a pick is `pending` the look's wait stands beside the list's name and no box is ticked or cleared, each
+ * keeping its look and the focus. `label` names the list for a person and a page.
  */
 export function ContextPicker({
   selected,
   onChange,
   label = 'Reads',
-  disabled = false,
+  pending = false,
 }: {
   selected: readonly string[];
   onChange: (context: string[]) => void;
   label?: string;
-  disabled?: boolean;
+  pending?: boolean;
 }) {
   const runs = usePickerRuns();
   const legend = useId();
@@ -33,8 +34,9 @@ export function ContextPicker({
 
   return (
     <fieldset aria-labelledby={legend} data-context-picker className="min-w-0 space-y-1.5">
-      <Body size="medium" component="legend" id={legend} className="font-medium">
+      <Body size="medium" component="legend" id={legend} className="flex items-center gap-2 font-medium">
         {label}
+        {pending && <Pending size={16} />}
       </Body>
       <Body size="small">Takes what it has now; doesn't wait.</Body>
       {runs.error ? (
@@ -57,7 +59,7 @@ export function ContextPicker({
             <li key={run.id} data-run={run.id}>
               <Checkbox
                 value={run.id}
-                isDisabled={disabled}
+                isReadOnly={pending}
                 isSelected={selected.includes(run.id)}
                 onChange={(checked) => onChange(checked ? [...selected, run.id] : selected.filter((id) => id !== run.id))}
                 className="flex w-full cursor-pointer px-2 hover:bg-surface-container-high"

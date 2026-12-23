@@ -143,7 +143,7 @@ export const Answering: StoryObj<typeof ChatAsk> = {
   },
   play: async ({ canvasElement }) => {
     const answer = canvasElement.querySelector<HTMLButtonElement>('[data-chat-answer]')!;
-    await expect(answer).toBeDisabled();
+    await expect(answer).toHaveAttribute('aria-disabled', 'true');
     await expect(answer.querySelector('[data-pending]')).not.toBeNull();
   },
   render: (args) => (

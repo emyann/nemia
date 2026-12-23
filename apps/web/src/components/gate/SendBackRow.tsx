@@ -8,8 +8,8 @@ import { OFFERS } from '../../lib/words';
 import { Refusal, useAsk, useSendBack } from './Ask';
 import { AskedRow } from './Questions';
 import { Sentence } from '../run/RunLine';
-import { Body, Button, TextField } from '@/components/ui/ds';
-import { Pending } from '@/components/look';
+import { Body, TextField } from '@/components/ui/ds';
+import { PendingButton } from '@/components/look';
 
 /**
  * Why the step failed, whole, its addresses links; a box for what to fix; and the two ways on: `Send back`, the CLI's `refresh --base
@@ -54,11 +54,11 @@ export function SendBackRow({ runId, offer }: { runId: string; offer: Extract<An
       >
         <TextField label={words.field()} multiline value={message} onChange={setMessage} placeholder={words.placeholder} />
         <div className="flex flex-col gap-2 @sm:flex-row">
-          <Button icon={back.isPending ? Pending : undefined} variant="outlined" type="submit" isDisabled={pending}>
+          <PendingButton pending={back.isPending} variant="outlined" type="submit" isDisabled={pending}>
             {back.isPending ? 'Asking…' : words.button}
-          </Button>
-          <Button
-            icon={again.isPending ? Pending : undefined}
+          </PendingButton>
+          <PendingButton
+            pending={again.isPending}
             variant="text"
             isDisabled={pending}
             onPress={() => {
@@ -67,7 +67,7 @@ export function SendBackRow({ runId, offer }: { runId: string; offer: Extract<An
             }}
           >
             {again.isPending ? 'Asking…' : words.again}
-          </Button>
+          </PendingButton>
         </div>
       </form>
       {error && <Refusal error={error} />}

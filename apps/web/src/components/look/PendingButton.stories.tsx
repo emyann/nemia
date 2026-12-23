@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { atRest, tabTo } from '../../../.storybook/play';
-import { TextField } from '@/components/ui/ds';
+import { FileTrigger, TextField } from '@/components/ui/ds';
 import { PendingButton } from './PendingButton';
 import { ON_CARD, ROW } from './stories.fixture';
 
@@ -103,6 +103,32 @@ export const RefusesEnterInAField: Story = {
     await userEvent.type(within(canvasElement).getByRole('textbox', { name: 'Name' }), '{Enter}');
     await userEvent.keyboard('{Enter}');
     await expect(pressesIn(canvasElement)).toBe('1');
+    atRest();
+  },
+};
+
+/** What a press hands it by context is refused too: around it a file trigger opens no picker while the last pick is out. */
+export const OpensNoFilePicker: Story = {
+  render: (args) => (
+    <div style={ON_CARD}>
+      <FileTrigger onSelect={() => {}}>
+        <PendingButton {...args} variant="tonal" data-press-story>
+          Choose files
+        </PendingButton>
+      </FileTrigger>
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    let opened = 0;
+    canvasElement.querySelector('input[type="file"]')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      opened += 1;
+    });
+    await tabTo(userEvent, 'pressStory');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Choose files' }));
+    await expect(opened).toBe(0);
     atRest();
   },
 };

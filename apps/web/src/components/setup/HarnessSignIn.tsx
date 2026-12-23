@@ -10,8 +10,8 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HarnessSignIn as HarnessSignInState } from 'objects';
-import { Body, Button, TextField } from '@/components/ui/ds';
-import { CutPress, Pending, TEXT_LINK } from '@/components/look';
+import { Body, TextField } from '@/components/ui/ds';
+import { CutPress, TEXT_LINK, PendingButton } from '@/components/look';
 import { Instant } from '../time/Instant';
 import {
   cancelHarnessSignIn,
@@ -64,22 +64,28 @@ type HarnessSignInPasting = {
   readonly onSend: () => void;
 };
 
+/** Which press of a sign-in is still out: signing in, sending the code or cancelling. */
+type HarnessSignInOut = 'sign-in' | 'send' | 'cancel';
+
 /** What each place of a sign-in is handed to draw. */
 type Place = {
   readonly harness: string;
   readonly shown: HarnessSignInShown;
-  readonly pending: boolean;
+  readonly out: HarnessSignInOut | null;
   readonly pasting: HarnessSignInPasting;
   readonly onSignIn: () => void;
   readonly onCancel: () => void;
 };
 
-/** A press of the sign-in's panel: the kit's small outlined button, drawing its wait while a request is out. */
-function Press({ label, pending, onPress }: { label: string; pending: boolean; onPress: () => void }) {
+/**
+ * A press of the sign-in's panel, the kit's small outlined button: it draws its wait while it is the one `out`, and is off while another
+ * is.
+ */
+function Press({ label, is, out, onPress }: { label: string; is: HarnessSignInOut; out: HarnessSignInOut | null; onPress: () => void }) {
   return (
-    <Button variant="outlined" size="xsmall" icon={pending ? Pending : undefined} isDisabled={pending} onPress={onPress}>
+    <PendingButton pending={out === is} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onPress}>
       {label}
-    </Button>
+    </PendingButton>
   );
 }
 
@@ -97,7 +103,7 @@ function Line({ children, muted = false }: { children: ReactNode; muted?: boolea
 }
 
 /** A waiting sign-in: the address to open, the field for the code the sign-in page shows, Send and Cancel. */
-function Waiting({ shown, pending, pasting, onCancel }: Place) {
+function Waiting({ shown, out, pasting, onCancel }: Place) {
   return (
     <>
       <Line>
@@ -125,10 +131,10 @@ function Waiting({ shown, pending, pasting, onCancel }: Place) {
           className="min-w-48 flex-1"
         />
         <div className="mt-2 flex flex-wrap gap-3">
-          <CutPress pending={pending} isDisabled={!pasting.pasted.trim()} onPress={pasting.onSend}>
+          <CutPress pending={out === 'send'} isDisabled={out !== null || !pasting.pasted.trim()} onPress={pasting.onSend}>
             Send
           </CutPress>
-          <Press label="Cancel" pending={pending} onPress={onCancel} />
+          <Press label="Cancel" is="cancel" out={out} onPress={onCancel} />
         </div>
       </div>
     </>
@@ -136,11 +142,11 @@ function Waiting({ shown, pending, pasting, onCancel }: Place) {
 }
 
 /** A connected sign-in: who is signed in, and a press to sign in again. */
-function Connected({ shown, pending, onSignIn }: Place) {
+function Connected({ shown, out, onSignIn }: Place) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Line>Signed in{shown.account ? `: ${shown.account}` : ''}.</Line>
-      <Press label="Sign in again" pending={pending} onPress={onSignIn} />
+      <Press label="Sign in again" is="sign-in" out={out} onPress={onSignIn} />
     </div>
   );
 }
@@ -152,12 +158,12 @@ const OFFERS: Record<'offer' | 'ended', (shown: HarnessSignInShown) => { label: 
 };
 
 /** A place with nothing under way: the press to sign in, why the last one ended where one did, and the way to revoke. */
-function Offer({ shown, pending, onSignIn }: Place) {
+function Offer({ shown, out, onSignIn }: Place) {
   const offer = OFFERS[shown.at === 'ended' ? 'ended' : 'offer'](shown);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <Press label={offer.label} pending={pending} onPress={onSignIn} />
+        <Press label={offer.label} is="sign-in" out={out} onPress={onSignIn} />
         {offer.words && <Line muted>{offer.words}</Line>}
       </div>
       <Line muted>Replacing a token? Revoke the old one once this works.</Line>
@@ -199,15 +205,15 @@ export function HarnessSignIn({ harness }: { harness: string }) {
   const held = useQuery(state).data;
   const [pasted, setPasted] = useState('');
   const reread = () => {
-    void queryClient.invalidateQueries({ queryKey: state.queryKey, exact: true });
     void queryClient.invalidateQueries({ queryKey: readinessQuery.queryKey, exact: true });
+    return queryClient.invalidateQueries({ queryKey: state.queryKey, exact: true });
   };
   const signIn = useMutation({ mutationFn: () => startHarnessSignIn(harness), onSettled: reread });
   const send = useMutation({
     mutationFn: (code: string) => sendHarnessSignInCode(harness, code),
     onSettled: () => {
       setPasted('');
-      reread();
+      return reread();
     },
   });
   const cancel = useMutation({ mutationFn: () => cancelHarnessSignIn(harness), onSettled: reread });
@@ -217,7 +223,7 @@ export function HarnessSignIn({ harness }: { harness: string }) {
       harness={harness}
       shown={shownOf(held)}
       refused={failed && (failed instanceof Error ? failed.message : String(failed))}
-      pending={signIn.isPending || send.isPending || cancel.isPending}
+      out={signIn.isPending ? 'sign-in' : send.isPending ? 'send' : cancel.isPending ? 'cancel' : null}
       pasting={{ pasted, onPasted: setPasted, onSend: () => send.mutate(pasted.trim()) }}
       onSignIn={() => {
         send.reset();

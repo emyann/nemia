@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import { CutSelect } from './CutSelect';
 import { ON_PLAIN } from './stories.fixture';
 
@@ -33,6 +33,37 @@ export const Choosing: Story = {
     await userEvent.click(page.getByRole('button', { name: /Factory/ }));
     await userEvent.click(await within(document.body).findByRole('option', { name: 'hiring' }));
     await expect(page.getByRole('button', { name: /Factory/ })).toHaveTextContent('hiring');
+  },
+};
+
+/** A pick still out: the look's wait stands in the chevron's place, no click and no key opens the list or picks, and the focus stays. */
+export const PickOut: Story = {
+  args: {
+    label: 'Trust',
+    pending: true,
+    onChange: fn(),
+    choices: [
+      { id: 'read', label: 'Read only' },
+      { id: 'full', label: 'In full' },
+    ],
+    value: 'read',
+  },
+  render: (args) => (
+    <div style={{ ...ON_PLAIN, width: 200 }}>
+      <CutSelect {...args} />
+    </div>
+  ),
+  play: async ({ args, canvasElement, userEvent }) => {
+    const button = within(canvasElement).getByRole('button', { name: /Trust/ });
+    await userEvent.click(button);
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowRight}');
+    await userEvent.keyboard('i');
+    await expect(within(document.body).queryByRole('listbox')).toBeNull();
+    await expect(args.onChange).not.toHaveBeenCalled();
+    await expect(button).toHaveFocus();
+    await expect(button.querySelector('[data-pending]')).not.toBeNull();
   },
 };
 

@@ -9,8 +9,8 @@ import { standingOf, titleOf } from '../../lib/factory';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { ContextPicker, ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
-import { Pending, Reading } from '@/components/look';
-import { Body, Button, Checkbox, Skeleton, TextField } from '@/components/ui/ds';
+import { Reading, PendingButton } from '@/components/look';
+import { Body, Checkbox, Skeleton, TextField } from '@/components/ui/ds';
 import { pastLimit, StartInputs } from './StartInputs';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -121,12 +121,12 @@ export function StartRun({
   );
 }
 
-/** The form's Start: disabled while its press is out (`pending`, the kit's small ProgressIndicator drawn in it) or while `held`. */
+/** The form's Start: it waits while its press is out (`pending`), and is disabled while `held`. */
 function StartPress({ pending, held, children }: { pending: boolean; held: boolean; children: string }) {
   return (
-    <Button icon={pending ? Pending : undefined} variant="outlined" type="submit" size="xsmall" isDisabled={pending || held}>
+    <PendingButton pending={pending} variant="outlined" type="submit" size="xsmall" isDisabled={held}>
       {children}
-    </Button>
+    </PendingButton>
   );
 }
 

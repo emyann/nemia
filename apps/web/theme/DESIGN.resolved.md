@@ -728,7 +728,7 @@ wait, and each is drawn one way.
 | --- | --- | --- |
 | A first read | the shape of what is coming, and no count, no zero and no "nothing" until the read is in | `Reading` |
 | A re-read of content already shown | the old content, in its own ink, under a thin line | `Rereading` |
-| A press still out | its button keeps its look and the focus, draws the wait's glyph and takes no second press | `CutPress`, `CutIconPress`, `PendingButton` |
+| A press still out | its control keeps its look and the focus, draws the wait's glyph and takes no second press | `CutPress`, `CutIconPress`, `PendingButton`, `PendingIconButton` (a menu's own button too), `PendingSwitch`, and `pending` on `CutSelect`, `CutComboBox` and `RadioTile` |
 | A short read: one answered in a line, or one that asks a harness or git | the wait's glyph with its words | `PendingLine` |
 | A picture still loading | its place, held | `Picture` |
 | A result that arrives later | the thing asked for stands in its place at once, with the wait's glyph and a word for what is under way | `Pending` |
@@ -737,6 +737,16 @@ wait, and each is drawn one way.
 **One glyph.** The wait's glyph is set in one file (`look/Pending.tsx`), so
 every wait drawn small is the same. It is a ring today. It may be the kit's
 loading indicator, in a shape or a few that Nemia chooses.
+
+**Until it is read again.** A press waits until the page holds what it
+changed, read again where the answer does not say it, so the old row never stands pressable for a moment. Where several
+presses stand together, the one pressed waits and the others are off. A menu
+closes on its action, so the menu's own button waits for it.
+
+**The value asked for.** A select, a switch or a tile still out shows what was
+picked, and a refusal puts the old value back. What keeps a person safe shows
+what the api last answered instead: Watch or Enforce, Allow bare and a
+catalog's trust never read as set before they are.
 
 **Held back.** A skeleton and a line show only once the wait has taken 400 ms,
 so what answers sooner draws nothing. A press shows its wait at once.

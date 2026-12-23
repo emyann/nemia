@@ -108,7 +108,11 @@ function EnforceDialog({
   );
 }
 
-/** The access card of `factory`, marked `data-factory-access-section` with its name, with its two tiles and its dialog. */
+/**
+ * The access card of `factory`, marked `data-factory-access-section` with its name, with its two tiles and its dialog. While a
+ * switch or its dry run is out the tile asked for waits, and the one chosen stays the api's last answer: it never says a factory is
+ * enforced before it is.
+ */
 export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'access'> }) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
@@ -121,6 +125,7 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
   });
   const preview = useMutation({ mutationFn: () => setAccess(factory.name, 'refuse', true) });
   const close = () => setAsking(false);
+  const asked = switched.isPending ? switched.variables : preview.isPending ? 'refuse' : null;
   return (
     <Card variant="outlined" data-factory-access-section={factory.name} data-access-mode={factory.access} classNames={{ content: 'gap-3' }}>
       <CardContent
@@ -135,7 +140,7 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
       <RadioTileGroup
         aria-label="Access"
         value={factory.access}
-        isDisabled={switched.isPending || preview.isPending}
+        pending={asked !== null}
         onChange={(mode) => {
           switched.reset();
           if (mode === 'refuse' && factory.access !== 'refuse') {
@@ -145,8 +150,8 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
           } else if (mode === 'record' && factory.access !== 'record') switched.mutate('record');
         }}
       >
-        <RadioTile value="record" title="Watch" description="Allowed and noted." />
-        <RadioTile value="refuse" title="Enforce" description="Blocked and noted." />
+        <RadioTile value="record" title="Watch" description="Allowed and noted." pending={asked === 'record'} />
+        <RadioTile value="refuse" title="Enforce" description="Blocked and noted." pending={asked === 'refuse'} />
       </RadioTileGroup>
       {!asking && switched.isError && <Refusal error={switched.error} not="Not switched" />}
       <Body component="p" size="medium" className="flex flex-wrap gap-x-4">

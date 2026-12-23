@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/ds';
 import { removeRun } from '../../lib/api/runs.ts';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
-import { Pending } from '@/components/look';
+import { PendingButton } from '@/components/look';
 import { sayWritten } from '@/lib/written';
 
 /**
@@ -31,16 +31,9 @@ export function RemoveRun({ id, onClose, leave = false }: { id: string; onClose:
   return (
     <span data-remove-run className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
       Remove this try, its record and its folders?
-      <Button
-        icon={remove.isPending ? Pending : undefined}
-        variant="tonal"
-        color="error"
-        size="xsmall"
-        onPress={() => remove.mutate()}
-        isDisabled={remove.isPending}
-      >
+      <PendingButton pending={remove.isPending} variant="tonal" color="error" size="xsmall" onPress={() => remove.mutate()}>
         {remove.isPending ? 'Removing…' : 'Remove'}
-      </Button>
+      </PendingButton>
       <Button
         variant="outlined"
         size="xsmall"

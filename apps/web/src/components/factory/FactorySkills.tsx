@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
 import { Fragment, useState } from 'react';
 import { Body, Button, Label, Skeleton, Tag } from '@/components/ui/ds';
-import { CutFrame, CutPress, CutSelect, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
+import { CutFrame, CutPress, CutSelect, Plate, Reading, ReadingLines, TextLink, PendingButton } from '@/components/look';
 import { AddSkill } from './AddSkill';
 import { GiveSkill } from './GiveSkill';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -97,6 +97,9 @@ const COLUMNS = 'grid grid-cols-1 gap-x-3 gap-y-2 @3xl:grid-cols-[minmax(0,1.5fr
 
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
+
+/** A change of who gets a skill, as it was asked. */
+type Asked = { skill: string; gets: SkillGets; repository?: string };
 
 /** Whether a row has Remove: its skill is held outside the factory's folders, was added, and nobody names it (`skillRemoveOf`). */
 const removeOf = (skill: FactorySkillRow) =>
@@ -212,23 +215,28 @@ function NamedCell({ skill }: { skill: FactorySkillRow }) {
 }
 
 /**
- * The choice of who gets a skill, and the repository's choice under it where the skill is given to one repository and none stores it. Held
- * while a change is out (`pending`) and always where the home turns the skill off. A skill named with its folder has no choice: only what
+ * The choice of who gets a skill, and the repository's choice under it where the skill is given to one repository and none stores it. Off
+ * while another write is out (`pending`) and always where the home turns the skill off. The choice still out, `asked`, waits and shows what
+ * was asked. A skill named with its folder has no choice: only what
  * names it gets it, which is said.
  */
 function GetsCell({
   skill,
   repositories,
   pending,
+  asked,
   onChange,
 }: {
   skill: FactorySkillRow;
   repositories: readonly string[];
   pending: boolean;
+  asked: Asked | null;
   onChange: Change;
 }) {
   const bare = skill.name.split('@')[0] ?? skill.name;
-  const needsRepository = skill.gets === 'one-repository' && !storedByRepository(skill);
+  const gets = asked?.gets ?? skill.gets;
+  const needsRepository = gets === 'one-repository' && !storedByRepository(skill);
+  const repositoryAsked = asked !== null && skill.gets === 'one-repository' && asked.gets === 'one-repository';
   const held = pending || skill.homeOff;
   return (
     <div data-skill-gets-control className="flex min-w-0 flex-col gap-1">
@@ -244,7 +252,8 @@ function GetsCell({
           label={`Who gets ${bare}`}
           isLabelHidden
           choices={GETS.map((one) => ({ id: one, label: getsWords(one) }))}
-          value={skill.gets}
+          value={gets}
+          pending={asked !== null && !repositoryAsked}
           isDisabled={held}
           className="w-fit max-w-full"
           onChange={(key) => {
@@ -261,7 +270,8 @@ function GetsCell({
             label={`Repository for ${bare}`}
             isLabelHidden
             choices={repositories.map((one) => ({ id: one, label: one }))}
-            value={skill.repository ?? ''}
+            value={asked?.repository ?? skill.repository ?? ''}
+            pending={repositoryAsked}
             isDisabled={held}
             className="w-fit max-w-full"
             onChange={(key) => onChange(skill.name, 'one-repository', key)}
@@ -283,6 +293,7 @@ function SkillRow({
   factory,
   repositories,
   pending,
+  asked,
   removing,
   onChange,
   onRemove,
@@ -292,6 +303,7 @@ function SkillRow({
   factory: string;
   repositories: readonly string[];
   pending: boolean;
+  asked: Asked | null;
   removing: boolean;
   onChange: Change;
   onRemove: (name: string) => void;
@@ -306,7 +318,7 @@ function SkillRow({
     >
       <NameCell skill={skill} factory={factory} />
       <StoredCell skill={skill} />
-      <GetsCell skill={skill} repositories={repositories} pending={pending} onChange={onChange} />
+      <GetsCell skill={skill} repositories={repositories} pending={pending} asked={asked} onChange={onChange} />
       <NamedCell skill={skill} />
       <div className="flex min-w-0 flex-wrap items-start gap-2 @3xl:flex-col @3xl:items-end">
         {givable(skill) && (
@@ -321,17 +333,17 @@ function SkillRow({
           </Button>
         )}
         {removeOf(skill).kind === 'remove' && (
-          <Button
+          <PendingButton
+            pending={removing}
             variant="outlined"
             size="xsmall"
             aria-label={`Remove ${skill.name}`}
             data-skill-remove={skill.name}
-            isPending={removing}
             isDisabled={pending}
             onPress={() => onRemove(skill.name)}
           >
             Remove
-          </Button>
+          </PendingButton>
         )}
       </div>
     </li>
@@ -340,13 +352,15 @@ function SkillRow({
 
 /**
  * The skills of a factory in a cut frame, sorted by name, each row with its choice of who gets it. A factory that uses no skill is told
- * so. Exported for its stories.
+ * so. While a write is out (`pending`) the one it is of waits, the choice `asked` or the skill `removing`, and the rest are off. Exported
+ * for its stories.
  */
 export function SkillsTable({
   skills,
   factory,
   repositories = [],
   pending = false,
+  asked = null,
   removing = null,
   onChange,
   onRemove,
@@ -356,6 +370,7 @@ export function SkillsTable({
   factory: string;
   repositories?: readonly string[];
   pending?: boolean;
+  asked?: Asked | null;
   removing?: string | null;
   onChange: Change;
   onRemove: (name: string) => void;
@@ -395,6 +410,7 @@ export function SkillsTable({
                 factory={factory}
                 repositories={repositories}
                 pending={pending}
+                asked={asked?.skill === skill.name ? asked : null}
                 removing={removing === skill.name}
                 onChange={onChange}
                 onRemove={onRemove}
@@ -430,9 +446,8 @@ export function FactorySkills({ name }: { name: string }) {
     v.readOnly || v.name === null ? [] : [v.name],
   );
   const change = useMutation({
-    mutationFn: ({ skill, gets, repository }: { skill: string; gets: SkillGets; repository?: string }) =>
-      setSkillGets(name, skill, gets, repository),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['skills'] }),
+    mutationFn: ({ skill, gets, repository }: Asked) => setSkillGets(name, skill, gets, repository),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['skills'] }),
   });
   const remove = useMutation({
     mutationFn: (skill: string) => removeSkill(name, skill),
@@ -458,6 +473,7 @@ export function FactorySkills({ name }: { name: string }) {
           factory={name}
           repositories={repositories}
           pending={change.isPending || remove.isPending}
+          asked={change.isPending ? change.variables : null}
           removing={remove.isPending ? remove.variables : null}
           onGive={setGiving}
           onRemove={(skill) => {

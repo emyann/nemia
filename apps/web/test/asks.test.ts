@@ -583,4 +583,14 @@ describe('modeAt, checkNamed: how an answer’s box starts, and which check a pe
       ['try-again'],
     );
   });
+  test('a step past a loop is offered the send-back for a refused check alone: a session or command that failed none, one over its budget its raise', () => {
+    const sendBack = { step: 'review', command: 'nemia refresh r-1 review --base --message "<what to fix>"' };
+    const raise = { by: 'retry' as const, above: 4.25, said: '$4.25', modes: ['recheck'] as RetryMode[], own: null };
+    const crashed = step('approve', 'failed', { sendBack });
+    const over = step('publish', 'failed ✗ check (exit 1)', { sendBack, raise });
+    assert.deepEqual(
+      offersOf(run([crashed, over], ['approve', 'publish'])).map((o) => [o.step, o.case]),
+      [['publish', 'raise']],
+    );
+  });
 });

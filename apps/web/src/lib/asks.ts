@@ -247,7 +247,10 @@ type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'steps'> & { h
  * Continue all the same. A loop out of rounds is offered `enough`, its work taken as it stands; going round once more is the Decide
  * section's command to copy. A step the api carries a raise for (`raise`) is offered that, whatever its word: over its budget its word is
  * `over budget`, whether it signed off blocked, ended unsigned or was refused by its check, and a check that did not finish past its
- * budget reads as any such check — and a try of either that files a session is refused without the raise. None where the package takes
+ * budget reads as any such check — and a try of either that files a session is refused without the raise.
+ * A step whose check refused, past a loop its work can go back to (`sendBack`), is offered that beside the check run again, in place of a
+ * session of its own. None where
+ * the package takes
  * none: the target of a loop held on its budget goes again with its looping step's round, whose row that is. None for a step whose next
  * try a person already asked for: that is a note (`askedOf`). Nothing on a run called off, and nothing on a run a person holds (the CLI's
  * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
@@ -261,10 +264,6 @@ export function offersOf(run: Offerable) {
     if (atHarness(step)) return [{ step: step.name, case: 'continue', kind: 'retry' }];
     if (!run.waitingOnYou.includes(step.name)) return [];
     const unfinished = step.check?.verdict?.result === 'unfinished';
-    if (step.sendBack) {
-      const said = failedCheckOf(failedInputOf(step.check))?.whole ?? step.note ?? step.message;
-      return [{ step: step.name, case: 'send-back', kind: 'retry', loop: step.sendBack.step, said }];
-    }
     if (step.raise) {
       const questions = askedIn(step.closeout);
       return [
@@ -277,6 +276,10 @@ export function offersOf(run: Offerable) {
     }
     if (answers === 'recheck') {
       const failed = failedCheckOf(failedInputOf(step.check));
+      if (step.sendBack) {
+        const said = failed?.whole ?? step.note ?? step.message;
+        return [{ step: step.name, case: 'send-back', kind: 'retry', loop: step.sendBack.step, said }];
+      }
       return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished, failed }];
     }
     if (answers === 'retry')

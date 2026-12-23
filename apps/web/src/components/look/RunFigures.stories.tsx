@@ -47,7 +47,8 @@ export const Small: StoryObj<typeof RunClock> = {
 
 /**
  * The memory the session at work holds, plain ink, its breakdown on focus: what it asked, its limit and its CPU. Closed again before the
- * picture, which would else race the pointer moved off the story, since that closes it too.
+ * picture for now: the tooltip closes by itself where the page's font arrives after it opened, so the picture caught it open or closed.
+ * Its open picture comes back with the tooltip's fix (`HeldTooltip`).
  */
 export const Memory: StoryObj<typeof RunMemory> = {
   args: { run: { steps: [heldAt('within')] } },

@@ -11,7 +11,7 @@ import { admissionOrder, heldRuns, slotNeed, type RunSlot } from './cap.ts';
 import { runTasks, type Run } from '../record/record.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { assess } from '../tick/assess.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { runsKept } from '../runs/runs.store.ts';
 import { unloadedFolder } from '../steps/steps.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { lastCeilings } from '../daemon/daemon.store.ts';
@@ -164,8 +164,8 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
   return { cap, inFlight: admissionOrder(needs.filter((n) => n.inFlight)).map((n) => n.id), held: heldRuns(needs, cap) } satisfies Slots;
 });
 
-/** Every run in the store, a run the door kept at its row's stamp not read again: `slotsRead`'s listing. */
-export const storeRuns = () => Effect.flatMap(RunDoor, (door) => door.runs.list());
+/** The runs in play, the ones the cap can count: a run finished and closed is neither in flight nor held. `slotsRead`'s listing. */
+export const storeRuns = () => runsKept({ inPlay: true }, (run) => [run]);
 
 /**
  * The runs the cap on runs in flight holds now, each with the count it is held at (`slotsOf`'s `held`). None, and nothing read, with no cap

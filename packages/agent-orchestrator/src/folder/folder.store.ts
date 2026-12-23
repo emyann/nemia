@@ -379,6 +379,28 @@ export function workflowPageRefused(dir: string) {
   return refused === undefined ? undefined : workflowPageRefusalMessage(dir, refused.reason);
 }
 
+/** How many pages' needs a process keeps: more than the workflows its factories and its waiting runs' frozen copies hold between them. */
+const NEEDS_KEPT = 200;
+
+/** The needs each page declares as last read, by the settings and the text they were read from, the page asked for longest ago first. */
+const NEEDS_READ = new Map<string, ReturnType<typeof needsDeclaredIn>>();
+
+/**
+ * The needs the page `text` declares, filled with `settings`: a page asked for again is not parsed again, since every pass asks for the
+ * page of each run that waits to start. Throws what `pageFilled` refuses, and keeps nothing of it.
+ */
+const needsOfPage = (text: string, settings: Readonly<Record<string, string | number | boolean>> | undefined) => {
+  const key = `${JSON.stringify(settings ?? null)}\n${text}`;
+  const read = NEEDS_READ.get(key) ?? needsDeclaredIn(pageFilled(text, settings));
+  NEEDS_READ.delete(key);
+  NEEDS_READ.set(key, read);
+  for (const oldest of NEEDS_READ.keys()) {
+    if (NEEDS_READ.size <= NEEDS_KEPT) break;
+    NEEDS_READ.delete(oldest);
+  }
+  return read;
+};
+
 /**
  * The machine needs the workflow of the folder `dir` declares, read off its page's frontmatter (`needs:`, each a `Need`: its name, what
  * it is, the shell command whose exit 0 says it is in place, its fixes and the place need it `fills`), and why they could not be read
@@ -390,14 +412,14 @@ export function workflowPageRefused(dir: string) {
 export function workflowNeedsRead(dir: string, settings?: Readonly<Record<string, string | number | boolean>>) {
   const text = workflowPageText(dir);
   if (text === null) return { needs: [] };
-  let filled: string;
+  let read: ReturnType<typeof needsOfPage>;
   try {
-    filled = pageFilled(text, settings);
+    read = needsOfPage(text, settings);
   } catch (err) {
     if (!(err instanceof WorkflowError)) throw err;
     return { needs: [], error: err.message };
   }
-  const { needs, why } = needsDeclaredIn(filled);
+  const { needs, why } = read;
   if (why === undefined) return { needs };
   return {
     needs: [],

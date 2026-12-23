@@ -71,6 +71,18 @@ export const askingStepsOf = (run: RunDetail) =>
     .map((step) => step.name);
 
 /**
+ * What an ask waits by, from a read to the next: its step, whatever it asks of the person, or the run's result where it has none.
+ * @param ask One line of the run's asks.
+ */
+export const waitKeyOf = (ask: RunAsk) => ask.step ?? '';
+
+/**
+ * What of the run's asks waits on the person now (`waitKeyOf`): each but a try they have asked for themselves, which waits on the tick.
+ * @param asks The run's asks (`runAsksOf`).
+ */
+export const waitKeysOf = (asks: readonly RunAsk[]) => asks.filter((ask) => ask.kind !== 'asked').map(waitKeyOf);
+
+/**
  * Every line the run asks, top to bottom: what there is to decide about its result (`toDecide`), linked to its step where it is a
  * step's approval; then each step whose part asks, in the run's order, but the step the first line names already, and each step whose
  * next try a person asked for, its note, until the tick files it. None on a run called off: nobody waits for an answer any more.

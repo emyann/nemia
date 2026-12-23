@@ -107,6 +107,12 @@ export type PlainJournalOps = {
   readonly readOnce?: (taskId: string) => Effect.Effect<Event[], JournalError>;
   readonly list: Effect.Effect<string[], JournalError>;
   /**
+   * Optional: a stamp of every task's journal, by its id, read without its entries: one that moves with each append, and with a task
+   * forgotten and filed again. A reader that keeps what it worked out of a journal reads it again only where its stamp moved
+   * (`journalsKept`); a store that offers none has every journal read.
+   */
+  readonly stamps?: Effect.Effect<ReadonlyMap<string, string>, JournalError>;
+  /**
    * Everything that has happened in this store since `after`, and where to resume.
    *
    * A cursor before the oldest line the store keeps has expired: the answer carries `expired`, the cursor the kept lines begin

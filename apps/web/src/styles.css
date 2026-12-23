@@ -3,7 +3,6 @@
 @import '../theme/theme.v4.css';
 /* React Flow's stylesheet, imported once, below the utilities so a class on a canvas element wins. */
 @import '@xyflow/react/dist/style.css' layer(base);
-@import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 /*
  * The look's faces, each under the family its package registers, bundled by the build and served from the board's own origin: the
@@ -32,6 +31,8 @@
 @import './components/look/pulse.css';
 @import './components/look/reading.css';
 @import './components/look/rolling.css';
+@import './components/look/moving.css';
+@import './components/look/arriving.css';
 
 /*
  * Dark follows the system, as React Flow's `colorMode="system"` does below. The CLI declares `dark`
@@ -137,7 +138,7 @@
     }
     [data-scroll-bar] {
       --bar-ink: transparent;
-      transition: --bar-ink var(--md3-duration-medium-4) linear;
+      transition: --bar-ink var(--md3-duration-medium-3) linear;
     }
     [data-scroll-bar='shown'] {
       --bar-ink: var(--md-sys-color-outline);

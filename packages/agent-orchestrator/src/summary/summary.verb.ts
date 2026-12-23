@@ -14,7 +14,8 @@ import type { Engine } from '../runtime-client.ts';
 import { runStartedAt } from '../timeline/index.ts';
 import { UNREADABLE, unjudgedWord, type UnjudgedWord } from '../views/views.verb.ts';
 import { isRepositoryRun, placeOf, prunedWords, type Run } from '../record/record.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { RunDoor, runRefs, walkRuns } from '../runs/runs.store.ts';
+import type { RunWhere } from '../runs/index.ts';
 import type { Selectors } from '../watch/selector.ts';
 import { runLabelMap, selectedRuns } from '../labels/labels.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
@@ -153,18 +154,42 @@ export type SummaryHow = {
   selectors?: Selectors;
 };
 
+/** A run's judgement, or its summary, or why it is left unjudged, as the informer answers it, with the page's judgements it is among. */
+type SummarizedPage = Effect.Success<ReturnType<typeof informedSummaries>>;
+
 /**
- * The store listed through the informer `memo`, as the list and the inbox read it: where branches stand, the informer's read, and every
- * run (the Run door hands back a run whose row stamps as it did, its record not read). Every listed run stays in the informer, and
- * no other.
+ * What `shape` keeps of each run `where` and `wanted` take, judged through the informer `how.memo` (`informedSummaries`), a page of the
+ * store at a time (`walkRuns`): the records of one page are in memory at once, whatever the store holds, and the informer lets go of
+ * every run the store no longer has. A run the informer answers nothing of is left out.
  */
-const listedThrough = Effect.fnUntraced(function* (e: Engine, memo: InformerMemo, verify: boolean) {
+const judgedThrough = Effect.fnUntraced(function* <P, E, R>(
+  e: Engine,
+  { home, memo, verify }: SummaryHow,
+  where: RunWhere,
+  wanted: (runs: readonly Run[]) => readonly Run[],
+  shape: (run: Run, one: OneSummarized, page: SummarizedPage) => Effect.Effect<readonly P[], E, R>,
+) {
   const git = standingReader(yield* standingSnapshot());
   const read = yield* informerRead(e, memo, verify, git, sameJudgement);
-  const all = yield* (yield* RunDoor).runs.list();
-  read.only(all.map((run) => run.id));
-  return { git, read, all };
+  read.only(yield* (yield* RunDoor).runs.ids());
+  return yield* walkRuns(where, (all) =>
+    Effect.gen(function* () {
+      const runs = wanted(all);
+      const judged = yield* informedSummaries(e, home, runs, read, git);
+      const kept = yield* Effect.forEach(runs, (run) => {
+        const one = judged.runs.get(run.id);
+        return one === undefined ? Effect.succeed([] as readonly P[]) : shape(run, one, judged);
+      });
+      return kept.flat();
+    }),
+  );
 });
+
+/** One run of a page as the informer answers it. */
+type OneSummarized = NonNullable<ReturnType<SummarizedPage['runs']['get']>>;
+
+/** The phase a run is listed in: its summary's, or `running` where it is left unjudged (`unjudgedFields`). */
+const phaseListed = (one: OneSummarized) => ('summary' in one ? one.summary.phase : unjudgedFields().phase);
 
 /**
  * Every run's summary, in the store's order, as the board's list answers it: through `e`, each run's judgement read through the informer
@@ -175,19 +200,19 @@ const listedThrough = Effect.fnUntraced(function* (e: Engine, memo: InformerMemo
  * The store is listed through the Run door, which hands back a run whose row stamps as it did, its record not read, so a warm read costs
  * the stamp walk and the records of the runs still moving alone. A verified read reads every record afresh.
  */
-export const runsSummarized = Effect.fn('runsSummarized')(function* (e: Engine, { home, memo, verify, selectors }: SummaryHow) {
-  const { git, read, all } = yield* listedThrough(e, memo, verify);
-  const runs = selectedRuns(all, selectors);
-  const judged = yield* informedSummaries(e, home, runs, read, git, () => all);
-  return yield* Effect.forEach(runs, (run) =>
-    Effect.gen(function* () {
-      const one = judged.runs.get(run.id);
-      if (one === undefined) return [] satisfies RunSummary[];
-      if ('summary' in one) return [one.summary] satisfies RunSummary[];
-      const summary = yield* unjudged(run, judged.views, judged.unreadable, one.unjudged, home);
-      return [{ ...summary, startedAt: runStartedAt(run, NO_VIEWS) }] satisfies RunSummary[];
-    }),
-  ).pipe(Effect.map((rows) => rows.flat()));
+export const runsSummarized = Effect.fn('runsSummarized')(function* (e: Engine, how: SummaryHow) {
+  return yield* judgedThrough(
+    e,
+    how,
+    {},
+    (all) => selectedRuns(all, how.selectors),
+    (run, one, page) =>
+      Effect.gen(function* () {
+        if ('summary' in one) return [one.summary] satisfies RunSummary[];
+        const summary = yield* unjudged(run, page.views, page.unreadable, one.unjudged, how.home);
+        return [{ ...summary, startedAt: runStartedAt(run, NO_VIEWS) }] satisfies RunSummary[];
+      }),
+  );
 });
 
 /** The views of a run left unjudged: none, so its start is its `createdAt` once it has started (`runStartedAt`). */
@@ -219,24 +244,24 @@ export const cardWorkRuns = <R extends { readonly id: string; readonly from?: un
  * of a write that must judge now (resend), never of the cards list, which reads the status memory (`cardRunsObserved`). A run that could
  * not be judged reads `running`, as the list counts it (`unjudgedFields`).
  */
-export const cardRuns = Effect.fn('cardRuns')(function* (e: Engine, { home, memo, verify }: SummaryHow) {
-  const { git, read, all } = yield* listedThrough(e, memo, verify);
-  const fromCards = cardWorkRuns(all);
-  const judged = yield* informedSummaries(e, home, fromCards, read, git, () => all);
-  return fromCards.flatMap((run) => {
-    const one = judged.runs.get(run.id);
-    if (one === undefined) return [] satisfies CardRun[];
-    const phase = 'summary' in one ? one.summary.phase : unjudgedFields().phase;
-    return [
-      {
-        id: run.id,
-        ...(run.from === undefined ? {} : { from: run.from }),
-        ...(run.startedBy === undefined ? {} : { startedBy: run.startedBy }),
-        createdAt: run.createdAt,
-        phase,
-      },
-    ] satisfies CardRun[];
-  });
+export const cardRuns = Effect.fn('cardRuns')(function* (e: Engine, how: SummaryHow) {
+  const work = new Set(cardWorkRuns(yield* runRefs({ inWork: true })).map((ref) => ref.id));
+  return yield* judgedThrough(
+    e,
+    how,
+    { inWork: true },
+    (all) => all.filter((run) => work.has(run.id)),
+    (run, one) =>
+      Effect.succeed([
+        {
+          id: run.id,
+          ...(run.from === undefined ? {} : { from: run.from }),
+          ...(run.startedBy === undefined ? {} : { startedBy: run.startedBy }),
+          createdAt: run.createdAt,
+          phase: phaseListed(one),
+        },
+      ] satisfies CardRun[]),
+  );
 });
 
 /**
@@ -246,12 +271,15 @@ export const cardRuns = Effect.fn('cardRuns')(function* (e: Engine, { home, memo
  * @param how The store's root, the informer and whether its answers are verified.
  * @param id The run's id.
  */
-export const runPhaseOf = Effect.fn('runPhaseOf')(function* (e: Engine, { home, memo, verify }: SummaryHow, id: string) {
-  const { git, read, all } = yield* listedThrough(e, memo, verify);
-  const one = all.filter((run) => run.id === id);
-  const judged = yield* informedSummaries(e, home, one, read, git, () => all);
-  const found = judged.runs.get(id);
-  return found === undefined ? undefined : 'summary' in found ? found.summary.phase : unjudgedFields().phase;
+export const runPhaseOf = Effect.fn('runPhaseOf')(function* (e: Engine, how: SummaryHow, id: string) {
+  const [phase] = yield* judgedThrough(
+    e,
+    how,
+    { among: [id] },
+    (all) => all,
+    (_, one) => Effect.succeed([phaseListed(one)]),
+  );
+  return phase;
 });
 
 /**
@@ -264,16 +292,14 @@ export const runPhaseOf = Effect.fn('runPhaseOf')(function* (e: Engine, { home, 
  * @param repo The repository, by its whole path.
  */
 export const runsWorkingOn = Effect.fn('runsWorkingOn')(function* (e: Engine, how: SummaryHow, factory: string, repo: string) {
-  const { git, read, all } = yield* listedThrough(e, how.memo, how.verify);
-  const on = all.filter((run) => run.factory === factory && run.repo !== undefined && path.resolve(run.repo) === repo);
-  const judged = yield* informedSummaries(e, how.home, on, read, git, () => all);
-  return on
-    .filter((run) => {
-      const one = judged.runs.get(run.id);
-      return one !== undefined && RUN_PHASE_IN_PLAY['summary' in one ? one.summary.phase : unjudgedFields().phase];
-    })
-    .map((run) => run.id)
-    .sort();
+  const on = yield* judgedThrough(
+    e,
+    how,
+    {},
+    (all) => all.filter((run) => run.factory === factory && run.repo !== undefined && path.resolve(run.repo) === repo),
+    (run, one) => Effect.succeed(RUN_PHASE_IN_PLAY[phaseListed(one)] ? [run.id] : []),
+  );
+  return on.sort();
 });
 
 /** A run whose record mounts volumes, as a Volume's status reads it: its id, its factory, its phase and the folders it mounts. */
@@ -283,16 +309,20 @@ export type MountingRun = Pick<Run, 'id' | 'factory'> & { phase: RunPhase; volum
  * Every run whose record mounts a volume, judged through the informer `how.memo` as the cards' runs are (`cardRuns`): its phase, and the
  * volumes its record holds.
  */
-export const mountingRuns = Effect.fn('mountingRuns')(function* (e: Engine, { home, memo, verify }: SummaryHow) {
-  const { git, read, all } = yield* listedThrough(e, memo, verify);
-  const mounting = all.filter((run) => (run.volumes?.length ?? 0) > 0);
-  const judged = yield* informedSummaries(e, home, mounting, read, git, () => all);
-  return mounting.flatMap((run) => {
-    const one = judged.runs.get(run.id);
-    if (one === undefined) return [] satisfies MountingRun[];
-    const phase = 'summary' in one ? one.summary.phase : unjudgedFields().phase;
-    return [
-      { id: run.id, ...(run.factory === undefined ? {} : { factory: run.factory }), phase, volumes: run.volumes ?? [] },
-    ] satisfies MountingRun[];
-  });
+export const mountingRuns = Effect.fn('mountingRuns')(function* (e: Engine, how: SummaryHow) {
+  return yield* judgedThrough(
+    e,
+    how,
+    {},
+    (all) => all.filter((run) => (run.volumes?.length ?? 0) > 0),
+    (run, one) =>
+      Effect.succeed([
+        {
+          id: run.id,
+          ...(run.factory === undefined ? {} : { factory: run.factory }),
+          phase: phaseListed(one),
+          volumes: run.volumes ?? [],
+        },
+      ] satisfies MountingRun[]),
+  );
 });

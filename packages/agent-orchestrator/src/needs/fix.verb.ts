@@ -21,7 +21,7 @@ import { carriedDirOf } from '../frozen/frozen.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { toolsNeed } from '../release/nemia-link.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { walkRuns } from '../runs/runs.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { assess } from '../tick/assess.ts';
 import { readRun } from '../tick/told.verb.ts';
@@ -407,19 +407,23 @@ const unfinishedNeeding = Effect.fnUntraced(function* (
   needs: { readonly placeNeeds: readonly Need[]; readonly harnessNeeds: readonly Need[] },
   need: string,
 ) {
-  const out: RunNeeding[] = [];
-  for (const run of yield* (yield* RunDoor).runs.list()) {
-    if (run.cancelledAt) continue;
-    const steps = yield* stepsOf(run).pipe(Effect.orElseSucceed(() => []));
-    const names = runNeedNames(home, needs, run, steps);
-    if (!names.includes(need)) continue;
-    const status = yield* readRun(e, run, { steps }).pipe(
-      Effect.map(({ read }) => assess(read).status),
-      Effect.orElseSucceed(() => 'running' as const),
-    );
-    if (!runEnded(status)) out.push({ run: run.id, needs: names });
-  }
-  return out;
+  return yield* walkRuns({ inPlay: true, uncancelled: true }, (runs) =>
+    Effect.gen(function* () {
+      const out: RunNeeding[] = [];
+      for (const run of runs) {
+        if (run.cancelledAt) continue;
+        const steps = yield* stepsOf(run).pipe(Effect.orElseSucceed(() => []));
+        const names = runNeedNames(home, needs, run, steps);
+        if (!names.includes(need)) continue;
+        const status = yield* readRun(e, run, { steps }).pipe(
+          Effect.map(({ read }) => assess(read).status),
+          Effect.orElseSucceed(() => 'running' as const),
+        );
+        if (!runEnded(status)) out.push({ run: run.id, needs: names });
+      }
+      return out;
+    }),
+  );
 });
 
 /** The `Fix` of `record` in `phase`, over its task's view and the end of its output. */

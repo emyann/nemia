@@ -423,7 +423,7 @@ test('a failure after a write takes back what the import wrote: its cards, its f
   assert.equal(Exit.isFailure(ended), true);
   assert.deepEqual(held(dst), NOTHING);
   assert.deepEqual(fs.existsSync(path.join(dst.root, 'templates-sent')) ? fs.readdirSync(path.join(dst.root, 'templates-sent')) : [], []);
-  assert.deepEqual(done(dst.runs.runs.list(() => {})).length, 0, 'no run is made by a move');
+  assert.deepEqual(done(dst.runs.runs.count()), 0, 'no run is made by a move');
 });
 
 test('the export an import files is read back from the File it was sent as; REFUSED, naming the file: one not kept, and one that is no export', async () => {

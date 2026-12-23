@@ -21,7 +21,7 @@ import { NotFound } from '../refusal/refusal.ts';
 import { fromThrow } from '../door/door.store.ts';
 import type { Fills } from '../folder/folder.ts';
 import { factoryFills } from '../factory/rules/rules.store.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { runsKept } from '../runs/runs.store.ts';
 import { type Run, runTasks, unjudgedWords, unloadedWords } from '../record/record.ts';
 import { unloadedOf } from '../steps/steps.verb.ts';
 import { UnloadedFolder } from '../steps/steps.ts';
@@ -103,7 +103,7 @@ export const judgedUnlessUnreadable = Effect.fnUntraced(function* <T, E, R>(
  */
 export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readonly Run[], held?: () => readonly Run[], parented?: Parents) {
   const parents = new Set(runs.flatMap((run) => [...(run.after ?? []), ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? []))]));
-  const store = parents.size ? (held ? held() : yield* (yield* RunDoor).runs.list()) : [];
+  const store = parents.size ? (held ? held() : yield* runsKept({ among: [...parents] }, (run) => [run])) : [];
   const read = parents.size ? [...runs, ...store.filter((run) => parents.has(run.id))] : runs;
   const judged = new Set(runs.map((run) => run.id));
   const kept = yield* keptAmong(parented, parents);

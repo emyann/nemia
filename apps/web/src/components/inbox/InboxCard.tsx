@@ -171,6 +171,7 @@ export function InboxCard({
       <article
         aria-label={`Card ${entry.name}`}
         data-card={entry.name}
+        data-travels={entry.name}
         className={compact ? 'flex h-full min-w-0 flex-col gap-1.5 p-3' : 'flex h-full min-w-0 flex-col gap-2 p-4'}
       >
         <div className="flex items-center gap-2">
@@ -232,6 +233,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
       id={entry.file}
       textValue={entry.title ?? entry.file}
       data-card={entry.name}
+      data-travels={entry.name}
       className={FRAMED_ROW}
       onAction={() => void navigate({ to: '/inbox/$name', params: { name: entry.name } })}
     >

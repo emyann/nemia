@@ -11,7 +11,7 @@ import { labelValuesJudged } from '../factory/door/factories.store.ts';
 import { FileDoor } from '../start/files.store.ts';
 import type { CardWriteRefusal } from '../../contracts/card-write.contract.ts';
 import { CardDoor } from '../cards/cards.store.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { RunDoor, runRefs } from '../runs/runs.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { tried } from '../runtime-client.ts';
 import { contextRefusal } from '../start/index.ts';
@@ -116,9 +116,8 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
         message: `no card ${name} in the namespace ${namespace}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none; file a new one with nemia inbox add "<idea>"`,
       }),
     );
-  const door$ = (yield* RunDoor).runs;
-  const claims = yield* door$.claims();
-  const started = (yield* door$.list()).filter((r) => r.from?.inbox === card.name && holdsItsCard(r, claims)).map((r) => r.id);
+  const claims = yield* (yield* RunDoor).runs.claims();
+  const started = (yield* runRefs({ card: card.name })).filter((r) => holdsItsCard(r, claims)).map((r) => r.id);
   return { card, card$, file, started, text };
 });
 

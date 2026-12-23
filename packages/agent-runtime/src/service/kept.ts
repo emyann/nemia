@@ -6,7 +6,7 @@ import { REFUSAL_REASONS } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
 import { nameFor, own, type State } from '../core/index.ts';
-import { diskBytesOf, journalsKept, type Journal, type JournalKept, type StoreOps } from '../core/engine/index.ts';
+import { diskBytesOf, journalsKept, type Journal, type JournalKept, type JournalsRead, type StoreOps } from '../core/engine/index.ts';
 import type { Runner, SessionKept } from '../harness/index.ts';
 import type { SeamOps } from '../a2a/index.ts';
 import { forgetVerbOf, journalBytesOf } from './forget.ts';
@@ -113,8 +113,9 @@ const taskKept = (task: JournalKept, asked: Asked | string | undefined, seen: Se
 /**
  * `kept` over the engine's store `store`, its runners by harness, and `harnessNamed`, the harness that answers for a task filed
  * on one, `undefined` for a harness this engine does not have. Refuses any argument. Reads each journal as the store holds it,
- * so no body is read; asks each harness once, with every session of its tasks (`RunnerOps.kept`); a harness without the verb is
- * not asked, and one whose ask fails, or that this engine does not have, is said on each of its tasks' `unread`. Yields between
+ * so no body is read, and again only where its stamp moved since this engine last asked (`JournalOps.stamps`); asks each harness
+ * once, with every session of its tasks (`RunnerOps.kept`); a harness without the verb is not asked, and one whose ask fails, or that
+ * this engine does not have, is said on each of its tasks' `unread`. Yields between
  * tasks.
  */
 const keptVerbOf = (store: StoreOps, runners: Record<string, SeamOps>, harnessNamed: (harness?: string) => string | undefined) => {
@@ -129,6 +130,7 @@ const keptVerbOf = (store: StoreOps, runners: Record<string, SeamOps>, harnessNa
     );
   };
 
+  const known: JournalsRead = new Map();
   return Effect.fn('Engine.kept')(function* () {
     if (arguments.length > 0) {
       return yield* Effect.fail(
@@ -138,7 +140,7 @@ const keptVerbOf = (store: StoreOps, runners: Record<string, SeamOps>, harnessNa
         }),
       );
     }
-    const journals = yield* journalsKept(store);
+    const journals = yield* journalsKept(store, known);
     const answers = new Map<string, Asked>();
     for (const [harness, sessions] of sessionsByHarness(journals, harnessNamed)) answers.set(harness, yield* ask(harness, sessions));
     const seen = new Set<string>();

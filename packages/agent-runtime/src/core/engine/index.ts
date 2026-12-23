@@ -44,7 +44,7 @@ export { Journal, JournalError } from './journal.ts';
 export { APPEND_REFUSALS, type AppendRefusalReason } from './append-refusal.ts';
 export type { BodiedJournalOps, Cursor, FeedEntry, FeedRefusal, JournalOps, PlainJournalOps, StoreOps, SweepReport } from './journal.ts';
 export { FEED_LOCK_WAIT_MS } from './feed.ts';
-export { diskBytesOf, journalsKept } from './kept.ts';
+export { diskBytesOf, journalsKept, type JournalsRead } from './kept.ts';
 export type { JournalKept } from './kept.ts';
 export { BodyRefused, filesBodies } from './bodies.ts';
 export type { BodyEntry, BodyOps, BodyRef } from './bodies.ts';

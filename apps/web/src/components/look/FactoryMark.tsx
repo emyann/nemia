@@ -1,6 +1,6 @@
-import { Badge } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { markLetters } from '@/lib/factoryMark';
+import { CountBadge } from './CountBadge';
 import { cutShape } from './cut';
 
 /** What each of the mark's three sizes draws: its cut, and the size of its letter for one letter and for two. */
@@ -65,7 +65,7 @@ export function FactoryMark({
       {alive && <AtWorkSign className="absolute -top-[3px] -left-[3px]" />}
       {waiting > 0 && (
         <span className="absolute -right-1.5 -bottom-1.5">
-          <Badge value={waiting} color="primary" />
+          <CountBadge value={waiting} />
         </span>
       )}
     </span>

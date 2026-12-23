@@ -13,8 +13,6 @@
  * cold test do, and a process started again starts with none. Pure: the stamps and the reader are handed in, and it touches no disk.
  */
 import { isDeepStrictEqual } from 'node:util';
-import type { Run } from '../record/record.ts';
-
 /** The memo: what each run was projected to, and the stamp of the files it was projected from. */
 export type RecordMemo<P> = { runs: Map<string, { stamp: string; of: P }> };
 
@@ -22,33 +20,29 @@ export type RecordMemo<P> = { runs: Map<string, { stamp: string; of: P }> };
 export const recordMemo = <P>() => ({ runs: new Map() }) satisfies RecordMemo<P> as RecordMemo<P>;
 
 /**
- * What a read reads the memo through: the store stamped before any record is read, the reader of one run by id
- * (`RunStore.runs.find`), and whether every kept projection is judged afresh too (`WF_VERIFY_REST=1`).
+ * What a read reads the memo through: the store stamped before any record is read, the projection read afresh of one run by id, and
+ * whether every kept projection is judged afresh too (`WF_VERIFY_REST=1`).
  */
-export type RecordsRead = {
+export type RecordsRead<P> = {
   readonly stamps: ReadonlyMap<string, string>;
-  readonly find: (id: string) => Run | undefined;
+  readonly find: (id: string) => { readonly of: P } | undefined;
   readonly verify: boolean;
 };
 
 /**
  * Every run of the store projected, by id as `listRuns` orders them: each run whose stamp stands answered from `memo`, each other read
- * through `read.find` and projected, and every id gone from the stamps forgotten, on every call and not only on a miss, so no run of a
+ * taken from `read.find`, and every id gone from the stamps forgotten, on every call and not only on a miss, so no run of a
  * store a daemon serves for weeks is held after it is removed. A run the reader does not answer for — a record removed since the stamps
  * were taken, or one that does not read as a run — is left out, as `listRuns` leaves it out, and is forgotten.
  *
  * With no `memo`, every record is read and nothing is kept. Under `read.verify`, a run answered from memory is read and projected afresh
  * too, and a projection that differs throws naming the run: something the projection reads is not in the stamp.
  * @param memo The projections kept, by run, or undefined where none is kept.
- * @param read The store's stamps, the reader of a run by id, and whether to verify.
- * @param project What a run is projected to.
+ * @param read The store's stamps, the projection of a run by id, and whether to verify.
  */
-export function keptRecords<P>(memo: RecordMemo<P> | undefined, read: RecordsRead, project: (run: Run) => P) {
+export function keptRecords<P>(memo: RecordMemo<P> | undefined, read: RecordsRead<P>) {
   const ids = [...read.stamps.keys()].sort((a, b) => a.localeCompare(b));
-  const projected = (id: string) => {
-    const run = read.find(id);
-    return run === undefined ? undefined : project(run);
-  };
+  const projected = (id: string) => read.find(id)?.of;
   if (!memo)
     return ids.flatMap((id) => {
       const of = projected(id);

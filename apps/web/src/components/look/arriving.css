@@ -1,0 +1,55 @@
+/*
+ * How a step that newly waits on you says so, once (`DESIGN.md`, *Motion*): under what `data-arrives` marks (`useArrivals`), its yellow
+ * edge is drawn down and one ring leaves its words (`data-wait-ring`). A row that waits carries its edge at its left
+ * (`data-wait-edge`), whole at rest, ending `--wait-edge-end` above its foot where its frame's corner is cut there; a cut frame in yours
+ * has its own edge drawn down. Under reduced motion the edge is whole at once and no ring is cast.
+ */
+@keyframes wait-edge {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes wait-frame {
+  from {
+    mask-size: 100% 0;
+  }
+}
+
+@keyframes wait-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--meaning-yours) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+
+[data-wait-edge] {
+  position: relative;
+}
+
+[data-wait-edge]::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto var(--wait-edge-end, 0) 0;
+  width: 3px;
+  background-color: var(--meaning-yours);
+  transform-origin: top;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-wait-edge][data-arrives]::before {
+    animation: wait-edge var(--look-edge) var(--ease-standard-decelerate);
+  }
+
+  [data-arrives] [data-cut-frame='yours']:not([data-cut-frame] *) > [data-cut-shape] > [data-cut-edge] {
+    mask: linear-gradient(currentColor, currentColor) top / 100% 100% no-repeat;
+    animation: wait-frame var(--look-edge) var(--ease-standard-decelerate);
+  }
+
+  [data-arrives] [data-wait-ring] {
+    animation: wait-ring var(--look-ring) var(--ease-standard-decelerate);
+  }
+}

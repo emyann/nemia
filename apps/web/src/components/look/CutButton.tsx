@@ -35,16 +35,23 @@ const HAIRLINE_PAINT = 'linear-gradient(var(--md-sys-color-outline), var(--md-sy
 const DISABLED = 'bg-on-surface/12 text-on-surface/38';
 
 /**
- * What the look's filled button draws inside the element that is the button, a link or a press alike: its focus ring, a band in the
- * cut shape around it, as wide and as far as the kit's ring and shown with the keyboard on it; then its words on a shape of its own,
- * the top-right and bottom-left corners cut, exactly the button's box, in the hue of what waits on a person, with a state layer in
- * its ink. `quiet` draws it smaller, with no ground, in the surface's ink inside a hairline along the whole cut shape, both cuts
- * too, for a button beside what already says the wait; `beside`, for a quiet one set beside a filled one, draws it at the filled
- * one's height and shape, since two buttons side by side are one size and only fill against hairline sets them apart (Material's
- * button groups: "all buttons in a standard group should be the same size", m3.material.io/components/button-groups/guidelines);
- * `disabled` draws the shape in the disabled ground and ink, with no state
- * layer and no ring; `pending` draws the kit's small ProgressIndicator (`Pending`) before its words, which stay its name; `wraps`
- * lets words too long for a narrow place take a second line, the shape growing with them.
+ * How the shape answers a press: it dips to 97 %, as the kit's compact controls do, and not under reduced motion. The shape alone
+ * dips; the button's own box, which takes the press, keeps its size, so a press at its edge is not lost.
+ */
+const DIPS =
+  'motion-safe:transition-[scale] motion-safe:duration-short-2 motion-safe:ease-standard motion-safe:group-data-pressed/cut:scale-[0.97]';
+
+/**
+ * What the look's filled button draws inside the element that is the button, a link or a press alike: its focus ring, a band in the cut
+ * shape around it, as wide and as far as the kit's ring and shown with the keyboard on it; then its words on a shape of its own, the
+ * top-right and bottom-left corners cut, exactly the button's box, in the hue of what waits on a person, with a state layer in its ink,
+ * dipping while it is pressed (`DIPS`). `quiet` draws it smaller, with no ground, in the surface's ink inside a hairline along the whole
+ * cut shape, both cuts too, for a button beside what already says the wait; `beside`, for a quiet one set beside a filled one, draws it
+ * at the filled one's height and shape, since two buttons side by side are one size and only fill against hairline sets them apart
+ * (Material's button groups: "all buttons in a standard group should be the same size",
+ * m3.material.io/components/button-groups/guidelines); `disabled` draws the shape in the disabled ground and ink, with no state layer and
+ * no ring; `pending` draws the kit's small ProgressIndicator (`Pending`) before its words, which stay its name; `wraps` lets words too
+ * long for a narrow place take a second line, the shape growing with them.
  */
 function Body({
   disabled = false,
@@ -78,7 +85,7 @@ function Body({
         className={cn(
           'relative inline-flex items-center gap-2 uppercase',
           wraps ? 'min-h-10 px-6 py-2 text-left' : cn('whitespace-nowrap', quiet && !beside ? 'h-8 px-4' : 'h-10 px-6'),
-          disabled ? DISABLED : quiet ? QUIET : filled.yours,
+          disabled ? DISABLED : cn(DIPS, quiet ? QUIET : filled.yours),
         )}
         style={{ clipPath: cutShape(CUT) }}
       >

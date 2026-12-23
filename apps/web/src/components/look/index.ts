@@ -20,6 +20,7 @@ export { CutTextArea } from './CutTextArea';
 export { CutTextField } from './CutTextField';
 export { CutIconPress } from './CutIconPress';
 export { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, TableAtCut, type FrameHue } from './CutFrame';
+export { CountBadge } from './CountBadge';
 export { CutTag } from './CutTag';
 export { AtWorkSign, FactoryMark } from './FactoryMark';
 export { FileName } from './FileName';
@@ -57,6 +58,8 @@ export { ScanLines } from './ScanLines';
 export { StatTile } from './StatTile';
 export { Sticker } from './Sticker';
 export { TEXT_LINK, TextLink } from './TextLink';
+export { Travelled, travelFrom } from './Travelled';
+export { useArrivals } from './arrivals';
 export {
   Trace,
   TraceCollapsible,

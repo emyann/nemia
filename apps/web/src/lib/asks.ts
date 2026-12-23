@@ -248,13 +248,11 @@ type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'steps'> & { h
  * section's command to copy. A step the api carries a raise for (`raise`) is offered that, whatever its word: over its budget its word is
  * `over budget`, whether it signed off blocked, ended unsigned or was refused by its check, and a check that did not finish past its
  * budget reads as any such check — and a try of either that files a session is refused without the raise.
- * A step whose check refused, past a loop its work can go back to (`sendBack`), is offered that beside the check run again, in place of a
- * session of its own. None where
- * the package takes
- * none: the target of a loop held on its budget goes again with its looping step's round, whose row that is. None for a step whose next
- * try a person already asked for: that is a note (`askedOf`). Nothing on a run called off, and nothing on a run a person holds (the CLI's
- * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
- * `holding` is taken for one nobody holds.
+ * A step whose check failed, past a loop its work can go back to (`sendBack`), is offered that beside the check run again, in place of a
+ * session of its own. None where the package takes none: the target of a loop held on its budget goes again with its looping step's round,
+ * whose row that is. None for a step whose next try a person already asked for: that is a note (`askedOf`). Nothing on a run called off,
+ * and nothing on a run a person holds (the CLI's `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer
+ * would be a button that fails. A run without `holding` is taken for one nobody holds.
  * @param run The run's detail: its steps, the steps waiting on you, when it was called off and who holds it.
  */
 export function offersOf(run: Offerable) {

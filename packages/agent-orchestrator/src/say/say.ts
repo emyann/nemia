@@ -4,7 +4,7 @@
  * `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
 import { holdOf } from '../wait-point/wait-point.ts';
-import { fenced, prunedWords, tryOf, type Run } from '../record/record.ts';
+import { fenced, pastPrune, prunedWords, tryOf, type Run } from '../record/record.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
 import type { SaidAfter } from 'objects';
 import type { SaidBy } from '../../contracts/step-speaker.contract.ts';
@@ -50,10 +50,10 @@ export const saidAhead = (run: Run, name: string) => {
  * first try is left to carry them; a step filed whose session has not begun, waiting for a slot for instance, whose brief is written and
  * whose session is not there yet; and a step whose current try's task has settled, where no session is running to hear anything — words
  * for such a step go into its next try's brief, with `nemia retry --message`. A step nothing of which is filed yet is no refusal, nor is it
- * the engine's: its words are kept for its first try (`saidAhead`), unless the run was pruned, which files nothing more. Everything else
- * about the session — words that are empty, a harness with no way in, a session its harness does not list — is the
- * engine's to refuse, in its own words (`Engine.say`). A settled step of a pruned or a held run is told that the try that would carry the
- * words is refused (`prunedRefusal`, `heldRefusal`).
+ * the engine's: its words are kept for its first try (`saidAhead`), unless the run was pruned, which files nothing until a retry brings its
+ * worktree back. Everything else about the session — words that are empty, a harness with no way in, a session its harness does not list —
+ * is the engine's to refuse, in its own words (`Engine.say`). A settled step of a pruned or a held run is told that the try that would
+ * carry the words comes first (`pastPrune`), or is refused while the hold stands (`heldRefusal`).
  * @param steps The workflow the run is judged by: the steps it has.
  * @param run The run whose step is said to.
  * @param name The step the words are said to.
@@ -71,7 +71,7 @@ export const sayRefusal: SayRefusal = (steps, run, name, phase) => {
   }
   const taskId = step.taskId;
   if (!taskId && run.pruned) {
-    const message = `${name} has not been filed, and it never will be: ${run.id} was ${prunedWords(run.pruned)}, so nothing would carry the words.`;
+    const message = `${name} has not been filed, and ${run.id} was ${prunedWords(run.pruned)}. ${pastPrune(run)}`;
     return { kind: 'Conflict', cause: 'RunPruned', message };
   }
   if (!taskId) {
@@ -89,7 +89,7 @@ export const sayRefusal: SayRefusal = (steps, run, name, phase) => {
       return {
         kind: 'Conflict',
         cause: 'RunPruned',
-        message: `${settled} Nor is it tried again: ${run.id} was ${prunedWords(run.pruned)}.`,
+        message: `${settled} ${run.id} was ${prunedWords(run.pruned)}. ${pastPrune(run)}`,
       };
     const held = holdOf(run);
     if (held) {

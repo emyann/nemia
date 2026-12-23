@@ -54,18 +54,12 @@ import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/i
 import { artifactsDir, inputsDir } from '../record/record.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
-import {
-  cutNotes,
-  keepWorktreeInstalled,
-  reinstalledNotes,
-  workspaceFor,
-  type Cut,
-  type Reinstalled,
-} from '../workspace/worktree.store.ts';
+import type { Cut } from '../workspace/worktree.store.ts';
+import { cutFor, depsBefore } from '../setup/setup.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { checksHandedRead, refusalWholeRead, reportedEngine, saidIn, sessionIn } from '../views/views.verb.ts';
-import { noteFiledCheck, withinEffect } from '../meter/tally.store.ts';
+import { noteFiledCheck } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { keysOf } from '../stats/index.ts';
 import type { WorkflowCosts } from '../costs/index.ts';
@@ -170,21 +164,6 @@ const homeUntrusted = (f: Filing, step: StepSpec) => {
   if (why !== undefined) f.notes.push(`${step.name}: not filed — ${why}; the next pass asks again`);
   return why !== undefined;
 };
-
-/**
- * A run's worktree brought to its lockfile before step `name` files a try, a round or a check in it (`keepWorktreeInstalled`), within
- * the pass's `act`, its notes the step's: what it did, or undefined where nothing was due — and for a run that cuts no worktree.
- */
-const depsBefore = Effect.fnUntraced(function* (f: Filing, name: string, workspace: string, absentOnly = false) {
-  const { run } = f;
-  if (!isRepositoryRun(run) || !run.isolate) return undefined;
-  const again: Reinstalled | undefined = yield* withinEffect(
-    'act',
-    Effect.promise(() => keepWorktreeInstalled(f.home, run.id, run.repo, workspace, absentOnly)),
-  );
-  if (again) f.notes.push(...reinstalledNotes(run.repo, again).map((note) => `${name}: ${note}`));
-  return again;
-});
 
 /** What a step's place says to it, and what the step's workspace needs besides itself, as its session is filed. */
 type PlacedStep = PlaceTold & { readonly beside: readonly Beside[] };
@@ -834,18 +813,6 @@ const fileWaits = Effect.fn('fileWaits')(function* (f: Filing, ready: readonly s
     laid.push(name);
   }
   return laid;
-});
-
-/**
- * The workspace cut for a ready step (`workspaceFor`), and what it needs besides itself (`besideHeard`): undefined, and noted, where the
- * place gave either no answer.
- */
-const cutFor = Effect.fnUntraced(function* (home: string, f: Filing, step: StepSpec) {
-  const made = yield* withinEffect('act', workspaceFor(home, f.run, f.reads.steps, step, yield* PlaceService));
-  f.notes.push(...cutNotes(step.name, made));
-  if (!('cut' in made)) return undefined;
-  const beside = yield* besideHeard(f, step, made.cut.workspace);
-  return beside && { place: made.cut, beside };
 });
 
 /** The card nodes of `send` carried out, where the pass may still send (`maySend`): the names of those done. */

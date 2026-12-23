@@ -57,7 +57,7 @@ export function prunable(run: Prunable) {
 export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
   if (!prunable(run)) return null;
   const { worktrees, files } = run.onDisk;
-  const warning = awaiting ? unmergedWarning(awaiting) : null;
+  const warning = awaiting ? unmergedWarning(awaiting, files) : null;
   const merge = !awaiting
     ? null
     : awaiting.direct
@@ -70,7 +70,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
           {
             key: 'worktrees' as const,
             label: 'Its worktrees',
-            says: `Step folders. Record, branches${files ? ' and files' : ''} kept.`,
+            says: 'Step folders and git-ignored files. All else kept.',
             how: { artifacts: false, unmerged: false },
             unavailable: merge,
           },
@@ -104,10 +104,11 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
 
 /**
  * What `--unmerged` gives up, said plainly: no branch is deleted, and the run's result branches become the only copy of its work — or, for
- * a run that worked on its base branch itself, what it would be decided on is gone.
+ * a run that worked on its base branch itself, what it would be decided on is gone. Where the run's files go too (`files`), no step runs
+ * again; where only its worktrees do, a retry makes them again from the branches, without what git ignores.
  */
-function unmergedWarning(awaiting: Awaiting) {
-  const after = 'Branches stay; no step can run again.';
+function unmergedWarning(awaiting: Awaiting, files: boolean) {
+  const after = files ? 'Branches stay; no step can run again.' : 'A retry restores all but git-ignored files.';
   if (awaiting.direct) return `Undecided work on ${awaiting.branches[0] ?? 'its base branch'}: its files go for good. ${after}`;
   const branches = awaiting.branches.length ? awaiting.branches.join(', ') : `the run's branches`;
   return `Never merged: ${branches} ${awaiting.branches.length > 1 ? 'are' : 'is'} the only copy. ${after}`;

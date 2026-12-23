@@ -37,8 +37,8 @@ export type Ran = {
 /** A verb's body, or a part of one: it yields each command and returns `A`. */
 export type Asking<A> = Generator<Command, A, Ran>;
 
-/** A refusal in the place's words. */
-type Refusal = { readonly refused: string };
+/** A refusal in the place's words, and whether what the answer was to be made from is gone. */
+type Refusal = { readonly refused: string; readonly sourceGone?: true };
 
 /** What a verb's body returns: its answer, or its refusal. */
 export type Reply<V extends PlaceVerb> = PlaceAnswers[V] | Refusal;
@@ -193,7 +193,8 @@ function moved<V extends PlaceVerb>(body: Asking<Reply<V>>, ran?: Ran) {
 const thrownWords = (verb: PlaceVerb, threw: unknown) => (threw instanceof Malformed ? threw.message : threwWords(verb, threw));
 
 /** What a body returned, as the verb's outcome. */
-const outcomeOf = <V extends PlaceVerb>(reply: Reply<V>) => ('refused' in reply ? { refused: reply.refused } : { answer: reply });
+const outcomeOf = <V extends PlaceVerb>(reply: Reply<V>) =>
+  'refused' in reply ? { refused: reply.refused, ...(reply.sourceGone ? { sourceGone: true as const } : {}) } : { answer: reply };
 
 /** How a command run with `spawnSync` ended, and whether it was stopped at the deadline, and had to be killed. */
 function ranNow(command: Command, leftMs: number, asked: Asked) {

@@ -705,12 +705,6 @@
       }
     },
     {
-      "files": ["apps/web/src/lib/prune.ts"],
-      "rules": {
-        "sonarjs/cognitive-complexity": ["error", 16]
-      }
-    },
-    {
       "files": ["apps/web/src/lib/transcript.ts"],
       "rules": {
         "complexity": ["error", { "max": 22 }],

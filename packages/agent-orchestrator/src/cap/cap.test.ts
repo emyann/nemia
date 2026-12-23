@@ -48,6 +48,18 @@ describe('`slotNeed`: in flight while a task is filed and not settled, or a star
       () => need(run({ implement: 't1', review: 't2' }), { t1: 'succeeded', t2: 'succeeded' }),
       { inFlight: false, wants: false },
     ],
+    [
+      'a started run whose only due step its setup holds',
+      () =>
+        need(
+          run(
+            { implement: 't1', review: null },
+            { setup: { worktree: { review: { reason: 'MakeFailed', message: 'no room', at: '2026-01-01T00:00:00Z', count: 1 } } } },
+          ),
+          { t1: 'succeeded' },
+        ),
+      { inFlight: false, wants: false },
+    ],
     ['waiting on a person', () => need(running, { t1: 'failed' }), { inFlight: false, wants: false }],
     ['a check running', () => need(withCheck('c1'), { t1: 'succeeded', c1: 'running' }, { wf: CHECKED }), { inFlight: true, wants: false }],
     [

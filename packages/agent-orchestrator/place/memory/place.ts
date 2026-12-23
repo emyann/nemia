@@ -69,7 +69,9 @@ export function testPlace() {
   const askNow = <V extends PlaceVerb>(verb: V, request: PlaceRequests[V]) => {
     try {
       const reply = VERBS[verb](held, request);
-      return ('refused' in reply ? { refused: reply.refused } : { answer: reply }) satisfies PlaceOutcome<V> as PlaceOutcome<V>;
+      return ('refused' in reply
+        ? { refused: reply.refused, ...(reply.sourceGone ? { sourceGone: true } : {}) }
+        : { answer: reply }) satisfies PlaceOutcome<V> as PlaceOutcome<V>;
     } catch (threw) {
       return unreadNow(verb, threwWords(verb, threw)) satisfies PlaceOutcome<V> as PlaceOutcome<V>;
     }

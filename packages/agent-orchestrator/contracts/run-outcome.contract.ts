@@ -4,8 +4,8 @@
  * waits-on-you.contract.ts): nothing of it moves and nothing of it is asked of a person.
  *
  * A run whose status still says it was going — at its gates, waiting on a person, or running — reaches the finished runs when a prune
- * took its worktrees: a pruned run asks nothing of anyone (`honoursAsks`), and no approval, try or round can be filed into it again
- * (`prunedRefusal`). Such a run broke nothing, so it never reads `failed`: it reads `pruned`. A pruned run that succeeded, failed or was
+ * took its worktrees: a pruned run asks nothing of anyone (`honoursAsks`) until a person's next ask of it brings them back, and it reads
+ * finished meanwhile. Such a run broke nothing, so it never reads `failed`: it reads `pruned`. A pruned run that succeeded, failed or was
  * called off keeps the word of how it ended, which the prune did not change.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

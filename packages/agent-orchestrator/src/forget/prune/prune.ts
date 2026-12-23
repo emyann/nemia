@@ -1,11 +1,11 @@
 /**
  * Pruning a finished run: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`)
- * and what a pruned or a held run refuses (`prunedRefusal`, `heldRefusal`), and the lines that say what it frees (`pruneLines`); and
- * the daemon's rule for a finished run: which runs it may free (`freeable`), which of them a sweep takes (`freeTurn`), why it leaves
- * one out until a person acts (`untaken`, `untakenWords`), and what it says of one it left (`freeSaid`) or freed (`freedLine`); and the
- * sweep's backstop behind the runtime: which run a process of this user is of (`runOfEnvironment`), what the sweep does with it
- * (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), which runs it ends processes of (`finishedAtRest`), and its words
- * (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. And the rule for a resting run's installed
+ * and what a run whose files went or a held one refuses (`filesGoneRefusal`, `heldRefusal`), and the lines that say what it frees
+ * (`pruneLines`); and the daemon's rule for a finished run: which runs it may free (`freeable`), which of them a sweep takes (`freeTurn`),
+ * why it leaves one out until a person acts (`untaken`, `untakenWords`), and what it says of one it left (`freeSaid`) or freed
+ * (`freedLine`); and the sweep's backstop behind the runtime: which run a process of this user is of (`runOfEnvironment`), what the sweep
+ * does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), which runs it ends processes of (`finishedAtRest`), and its
+ * words (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. And the rule for a resting run's installed
  * dependencies: when its clock says they are cleared (`depsIdle`, proved by `contracts/deps-idle.contract.ts`), whether a process works in
  * a folder (`worksIn`), and what is said of a run cleared (`depsClearedLine`); `deps.verb.ts` applies it. Pure.
  */
@@ -32,27 +32,24 @@ export const prunedKept = (pruned: Pruned) =>
   pruned.artifacts ? 'its branches and record are kept' : 'its branches, record and files are kept';
 
 /**
- * A step at its gate on a pruned run, as `nemia get runs` and `nemia decide` both say it: no approval is left to give (`prunedRefusal`).
- * @param pruned The run's pruned mark, worded by `prunedWords`.
+ * What is said of a run whose files went with its worktrees, where a verb would be offered on it: nothing more of it can run. Undefined for
+ * every other run, one whose worktrees alone were removed among them, which an ask brings back.
+ * @param run The run.
  */
-export const neverApproved = (pruned: Pruned) => `not approved, and never can be: the run was ${prunedWords(pruned)}`;
+export const filesGoneWords = (run: Pick<Run, 'pruned'>) =>
+  run.pruned?.artifacts ? `nothing more of it can run: it was ${prunedWords(run.pruned)}` : undefined;
 
 /**
- * Why a verb that would file work into a pruned run is refused — or null, for a run nobody pruned. Pure. A retry continues in the step's
- * worktree, a round and an approval file what inherits one, and an acceptance files what waits on a loop: every one of them would start a
- * session in a directory `nemia prune` removed. What is left of the run is its branches, which a person lands by hand, and its record. A
- * run whose files alone were pruned, its worktrees gone or never cut, is over all the same, and refused in words that name its files.
- * @param run The run the verb would file work into.
+ * Why a verb that would file work of a run is refused since `nemia prune --artifacts` removed its files, which the steps after it read and
+ * nothing makes again — or null, for every other run. Pure. A run whose worktrees alone were removed is refused nothing: the ask brings
+ * them back from their branches (`broughtBack`, `src/setup/brought-back.store.ts`).
+ * @param run The run the verb would file work of.
  * @param what The verb, as the refusal names it.
  */
-export function prunedRefusal(run: Run, what: string) {
-  if (!run.pruned) return null;
-  const { at, worktrees, artifacts } = run.pruned;
-  if (artifacts && !worktrees.length) {
-    return `${run.id} was pruned at ${artifacts.at}: its files were removed (nemia prune --artifacts), and ${what} would file work on a run whose files the steps after it read are gone. Its branches are kept, with the work on them — nemia decide ${run.id} names them. For more work on it, start a new run with nemia start.`;
-  }
-  const files = artifacts ? `, its files at ${artifacts.at} (nemia prune --artifacts)` : '';
-  return `${run.id} was pruned at ${at}: its worktrees were removed (nemia prune)${files}, and ${what} would file work into one of them. Its branches are kept, with the work on them — nemia decide ${run.id} names them. For more work on it, start a new run with nemia start.`;
+export function filesGoneRefusal(run: Run, what: string) {
+  const files = run.pruned?.artifacts;
+  if (!files) return null;
+  return `${run.id} was pruned at ${files.at}: its files were removed (nemia prune --artifacts), and ${what} would file work on a run whose files the steps after it read are gone. Its branches are kept, with the work on them — nemia decide ${run.id} names them. For more work on it, start a new run with nemia start.`;
 }
 
 /**
@@ -113,8 +110,8 @@ export const pruneAgain = (id: string, { unmerged = false, artifacts = false }: 
  *   this one is no reason here, since the record it reads stays.
  * - **a run finished and not merged**, unless `unmerged` — or already pruned, whose merge is not asked again of its worktrees; its files,
  *   when this prune would remove them (`files`), are asked again, since that word was for the worktrees — and said only once nothing
- *   above holds it, since `--unmerged` clears none of that: pruned, none of its steps can be tried again, sent round or approved
- *   (`prunedRefusal`), and its branch is the one place its work is left. A run that worked in the repository itself has no branch to
+ *   above holds it, since `--unmerged` clears none of that: pruned, what git ignores in its worktrees is gone,
+ *   and with its files nothing more of it can run (`filesGoneRefusal`). A run that worked in the repository itself has no branch to
  *   merge, and is refused so only for its files, which are part of what a person reads to decide it.
  * - **a hand-off still owed** (`owed`): what a pass would commit, and the files it would collect, are only in the worktree.
  * - **a worktree the place would not remove, or that holds what no branch has**: held; on no branch; or with changes no commit holds —
@@ -162,9 +159,12 @@ export function pruneRefusal(
  */
 function unmergedRefusal(run: RepositoryRun, artifacts: boolean) {
   const again = pruneAgain(run.id, { unmerged: true, artifacts });
+  const lost = artifacts
+    ? 'nothing more of it can run without its files, and its branch is the one place its work is left'
+    : 'a retry, a round or an approval makes its worktree again from its branch, without the files git ignores';
   return run.isolate
-    ? `it finished and is not merged into ${run.branch}: pruned, none of its steps can be tried again, sent round or approved, and its branch is the one place its work is left. Merge it first, or prune it all the same: ${again}`
-    : `it finished on ${run.branch} itself and waits on your decision: pruned, none of its steps can be tried again, sent round or approved, and its files are part of what you read to decide it. Decide it first, or prune it all the same: ${again}`;
+    ? `it finished and is not merged into ${run.branch}: pruned, ${lost}. Merge it first, or prune it all the same: ${again}`
+    : `it finished on ${run.branch} itself and waits on your decision, and its files are part of what you read to decide it. Decide it first, or prune it all the same: ${again}`;
 }
 
 /**

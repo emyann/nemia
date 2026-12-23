@@ -78,6 +78,21 @@ const StepRecordSchema = Kept({
 });
 
 /**
+ * The last failure of a duty of a run's setup, by the step it was done for: why, in words, when, how many times in a row, and the worktree
+ * it was done on, absent where none was made yet.
+ */
+const SetupFailures = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    reason: Schema.Literals(['SourceGone', 'MakeFailed']),
+    message: Schema.String,
+    at: Schema.String,
+    count: Schema.Number,
+    workspace: Schema.optional(Schema.String),
+  }),
+);
+
+/**
  * A run's record as any version of the tick writes it: `Run`, with the person's files composed on read (`approvals`, `acceptances`,
  * `pruned`, `hold`, `labels`, `saidBefore`) left to their own readers. Every key it does not name is kept, so a key a newer or an older
  * `nemia` wrote survives `rewriteRun`.
@@ -100,6 +115,7 @@ const runBase = {
   mounts: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ path: Schema.String, readOnly: Schema.Boolean })))),
   volumes: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ path: Schema.String, readOnly: Schema.Boolean })))),
   slotHeldAt: Schema.optional(Schema.String),
+  setup: Schema.optional(Schema.Struct({ worktree: Schema.optional(SetupFailures), dependencies: Schema.optional(SetupFailures) })),
   gatesTimed: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ step: Schema.String, try: Schema.Number })))),
   deniedCounted: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ task: Schema.String, attempts: Schema.Number })))),
   settlesCounted: Schema.optional(Strings),

@@ -14,7 +14,7 @@ import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
 import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, ProposalAct, StepStatusWord, TryCause } from 'objects';
-import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
+import type { HonoursAsks, SetAside, TakesAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
 import { MARK_MEANS, runMarkOf } from '../run-marks/run-marks.ts';
@@ -243,12 +243,26 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
 export type StepStatus = StepStatusWord;
 
 /**
- * Whether the run will never file anything again: it was called off (`nemia cancel`) or pruned (`nemia prune`). A hold ends nothing, since
- * it lifts and the run files on after it: a read of what the run still needs once a hold lifts reads this. Pure, and proved by
- * `contracts/honours-asks.contract.ts`.
+ * Whether nothing is kept for the run: it was called off (`nemia cancel`), or pruned (`nemia prune`) and nobody asked anything of it
+ * since. A hold sets nothing aside, since it lifts and the run files on after it: a read of what the run still needs once a hold lifts
+ * reads this. Pure, and proved by `contracts/honours-asks.contract.ts`.
  * @param run The run, with its marks composed on it.
  */
-export const endedForGood: EndedForGood = (run) => MARK_MEANS[marksOf(run)].endedForGood;
+export const setAside: SetAside = (run) => MARK_MEANS[marksOf(run)].setAside;
+
+/**
+ * Whether a verb takes a new ask of the run, and a page offers one: never of a run called off or held, nor of one pruned with its files;
+ * of one whose worktrees alone were removed it does, and the ask brings them back. Pure, and proved by
+ * `contracts/honours-asks.contract.ts`.
+ * @param run The run's marks, with whether its files were removed (`askedOf` reads both off a run).
+ */
+export const takesAsks: TakesAsks = (run) => MARK_MEANS[marksOf(run)].takesAsks && !(run.pruned !== undefined && run.filesGone);
+
+/**
+ * A run as `takesAsks` reads it: its marks, and whether `nemia prune --artifacts` removed its files.
+ * @param run The run, with its marks composed on it.
+ */
+export const askedOf = (run: Pick<Run, 'cancelledAt' | 'pruned' | 'hold'>) => ({ ...run, filesGone: run.pruned?.artifacts !== undefined });
 
 /**
  * Whether a person's ask of the run is honoured, and anything may be asked of a person, on this pass: never of a run called off, pruned
@@ -533,6 +547,16 @@ export const prunedWords = (pruned: Pruned) => {
 };
 
 /**
+ * What a person does first on a pruned run for a verb that takes none of it: bring its worktree back by a retry, or start a new run where
+ * its files are gone. Pure.
+ * @param run The pruned run.
+ */
+export const pastPrune = (run: Pick<Run, 'id' | 'pruned'>) =>
+  run.pruned?.artifacts
+    ? 'Start a new run for the work with nemia start.'
+    : `Retry a step of it first, which brings its worktree back: nemia retry ${run.id} <step>.`;
+
+/**
  * That `nemia prune --artifacts` removed a run's files, and when, as every surface that reads a pruned run says it: `nemia decide`, a
  * refusal, and the api's answer for a file that was there. Pure.
  * @param files What the marker says of the files removed: when, empty where it no longer says.
@@ -646,13 +670,18 @@ export type AskOf = 'try' | 'round' | 'gate' | 'loop' | 'base';
  */
 export type AskKey = { of: AskOf; step: string; n: number };
 
-/** A person's request beside a run, of its verb and which, as its verb writes it. */
-export type PersonRequest =
-  | { kind: 'retry'; of: 'try'; ask: RetryAsk }
-  | { kind: 'retry'; of: 'round'; ask: RoundAsk }
-  | { kind: 'approve'; of: 'gate'; ask: Approval; hold?: ApprovalHoldPut }
-  | { kind: 'approve'; of: 'loop'; ask: Acceptance }
-  | { kind: 'refresh'; of: 'base'; ask: RoundAsk & { merge: MergeOf } };
+/** Whether the write of an ask takes the run's pruned mark back (`unprune`), where the ask is written; absent where it leaves the marks. */
+export type TakesMark = { readonly unprune?: true };
+
+/** A person's request beside a run, of its verb and which, as its verb writes it, and whether it takes the run's pruned mark back. */
+export type PersonRequest = TakesMark &
+  (
+    | { kind: 'retry'; of: 'try'; ask: RetryAsk }
+    | { kind: 'retry'; of: 'round'; ask: RoundAsk }
+    | { kind: 'approve'; of: 'gate'; ask: Approval; hold?: ApprovalHoldPut }
+    | { kind: 'approve'; of: 'loop'; ask: Acceptance }
+    | { kind: 'refresh'; of: 'base'; ask: RoundAsk & { merge: MergeOf } }
+  );
 
 /**
  * What writing a person's ask did, and `where` a person finds its file: written; or not, since a file already stood at its name — `stray`
@@ -870,7 +899,8 @@ export type RunStore = {
     /**
      * Write a person's ask, whole and exclusively, keyed by its kind, its step and its number: never over a file at its name, which is
      * answered as `written: false`, with why that file is no ask of its kind (`AskWritten`). An approval's `hold` is put in the same
-     * transaction: both are written, or, where the run takes no hold, neither.
+     * transaction: both are written, or, where the run takes no hold, neither. With `unprune`, the run's pruned mark is taken
+     * back in it too, only where the ask is written.
      */
     readonly write: (id: string, ask: PersonRequest) => AskWritten;
     /** Where a person finds the ask `key` of the run: the key a message names for them to read. */

@@ -423,19 +423,19 @@ describe('composeBrief after an approved gate', () => {
   });
 });
 
-describe('REFUSED once pruned: a step at its gate is offered no approval and no send-back', () => {
-  const pruned = { at: '2026-09-17T01:00:00.000Z', worktrees: [] };
+describe('REFUSED once its files are gone: a step at its gate is offered no approval and no send-back', () => {
+  const pruned = { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } };
   const ALL = phases({ t1: 'succeeded', t2: 'succeeded', t3: 'succeeded' });
   const r = atEnd({ pruned });
   const PRUNED_LINE =
-    'not approved, and never can be: the run was pruned at 2026-09-17T01:00:00.000Z — its worktrees were removed (nemia prune)';
-  test('gateLines says it can never be approved, a marker written by hand read all the same', () => {
+    'nothing more of it can run: it was pruned at 2026-09-17T01:00:00.000Z — its files were removed at 2026-09-17T01:00:00.000Z (nemia prune --artifacts)';
+  test('gateLines says nothing more of it can run, a marker written by hand read all the same', () => {
     assert.deepEqual(gateLines(ENDS, r, ALL, signedDone, asked), { ship: PRUNED_LINE });
   });
   test('its approval is refused, so it is not what is left to decide', () => {
     assert.equal(assess(aRead(ENDS, r, { phaseOf: ALL, signedOff: signedDone, asked })).toDecide, undefined);
   });
-  test('nemia get runs says it, waits on nobody, and offers no verb a pruned run refuses', () => {
+  test('nemia get runs says it, waits on nobody, and offers no verb such a run refuses', () => {
     const l = listing({ steps: ENDS, run: r, phaseOf: ALL, closeoutOf: signedDone, askedCloseout: asked });
     assert.deepEqual([l.steps[2].note, l.waitingOnYou, l.toDecide], [PRUNED_LINE, [], undefined]);
     assert.doesNotMatch(JSON.stringify(l), /nemia (approve|retry|round|accept) /);

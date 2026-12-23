@@ -1,33 +1,89 @@
 /**
  * `make`: the workspace a step works in, cut for it — a worktree at `at` on a new branch `name`, the run's branch for the leaf
  * (`runBranch`), from `from`, or the one already there on `name`, taken up where it stands, as a pass that died before filing the step left
- * it. Each branch of `also` is merged into it, in order; a merge that conflicts is left conflicted, markers and all, since resolving it is
- * the step's work. Then what `.worktreeinclude` lists in `repo` and git ignores there is copied in, never over a file already there, never
- * from outside the repository, and never a `node_modules`, which the orchestrator makes. Asked with `given`, the folder `given.from` is
- * then written whole at `given.to` of the worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes
- * `{ repo, at, run, leaf, from, also, given? }`; answers `{ workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left
- * unmerged, what a person should hear of the copies and of a merge that failed, and `given.to` once copied. Refuses a `repo` that is no
- * directory, an `at` that holds a worktree on another branch, a cut git will not make, in git's words, and a copy `givenCopy` refuses.
+ * it. Asked `again`, for a workspace made before and gone since, it is made on its branch as the branch stands, and refused, saying
+ * `sourceGone`, where the branch is gone too; what it does of what it finds is `worktreeMake`'s. Each branch of `also` is merged into it,
+ * in order; a merge that conflicts is left conflicted, markers and all, since resolving it is the step's work. Then what `.worktreeinclude`
+ * lists in `repo` and git ignores there is copied in, never over a file already there, never from outside the repository, and never a
+ * `node_modules`, which the orchestrator makes. Asked with `given`, the folder `given.from` is then written whole at `given.to` of the
+ * worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes `{ repo, at, run, leaf, from, also, given?, again? }`; answers `{
+ * workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left unmerged, what a person should hear of the copies and of a
+ * merge that failed, and `given.to` once copied. Refuses a `repo` that is no directory, an `at` that holds a worktree on another branch, a
+ * cut git will not make, in git's words, and a copy `givenCopy` refuses.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { failedWords, git, gitSays, isDirectory, readInclude, refusalLines, refused, runBranch } from '../git.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
+import { worktreeMake, type BranchFound, type WorktreeFound } from '../../../src/place/worktree-make/worktree-make.ts';
 
 /** The identity a merge commit of the run's is made under. */
 const AS_RUN = ['-c', 'user.email=wf@local', '-c', 'user.name=wf'];
 
 /**
- * Whether a worktree is at `at` to take up: false when none is, true when one is on `name`, and a refusal naming both when one is on
- * another branch.
+ * What stands at `at`, off git's own list of worktrees: nothing; the worktree on `name`; one on another branch, or on none; or what a
+ * `worktree add` killed half way left, which git keeps locked as `initializing` and which holds no work.
  */
-function* takenUp(at: string, name: string) {
-  if (!fs.lstatSync(path.join(at, '.git'), { throwIfNoEntry: false })) return false;
+function* standingAt(repo: string, at: string, name: string) {
+  const parent = path.dirname(at);
+  const listed = path.join(fs.existsSync(parent) ? fs.realpathSync(parent) : parent, path.basename(at));
+  const blocks = ((yield* gitSays(repo, ['worktree', 'list', '--porcelain'])) ?? '').split('\n\n').map((block) => block.split('\n'));
+  if (blocks.some((lines) => lines[0] === `worktree ${listed}` && lines.includes('locked initializing')))
+    return { found: 'cut-short', head: undefined } satisfies Standing as Standing;
+  if (!fs.lstatSync(path.join(at, '.git'), { throwIfNoEntry: false }))
+    return { found: 'none', head: undefined } satisfies Standing as Standing;
   const head = yield* gitSays(at, ['rev-parse', '--abbrev-ref', 'HEAD']);
-  if (head === name) return true;
-  return refused(
-    `${at} holds a worktree on ${head ?? 'no branch git can name'}, not on ${name}: remove it with git worktree remove, then let the run cut it again`,
-  );
+  return { found: head === name ? 'ours' : 'other', head } satisfies Standing as Standing;
+}
+
+/** What stands at a path, and the branch it is on where git can name one. */
+type Standing = { readonly found: WorktreeFound; readonly head: string | undefined };
+
+/** What the branch `name` of `repo` is to a cut from `from`: none, one whose tip `from` already holds, or one with commits of its own. */
+function* branchOf(repo: string, name: string, from: string) {
+  const ref = `refs/heads/${name}`;
+  if ((yield* gitSays(repo, ['rev-parse', '--verify', '--quiet', ref])) === undefined) return 'none' satisfies BranchFound as BranchFound;
+  const contained = (yield* gitSays(repo, ['merge-base', '--is-ancestor', ref, from])) !== undefined;
+  return (contained ? 'contained' : 'own') satisfies BranchFound as BranchFound;
+}
+
+/** The arguments of `git worktree add` for each way of making one, on `name` at `at` from `from`. */
+const ADDS = {
+  'new-branch': (name: string, at: string, from: string) => ['-b', name, at, from],
+  'move-branch': (name: string, at: string, from: string) => ['-B', name, at, from],
+  'on-branch': (name: string, at: string, _from: string) => [at, name],
+} as const;
+
+/**
+ * The worktree at `at` on `name`, taken up or made as `worktreeMake` answers: undefined once it is there, else why not. What a cut that
+ * died half way left there is cleared first, by force, since it holds no work, and git's entries of worktrees gone from the disk are
+ * dropped, which would refuse the path and the branch.
+ */
+function* stood({ repo, at, from, again }: PlaceRequests['make'], name: string) {
+  const { found, head } = yield* standingAt(repo, at, name);
+  const branch = found === 'none' || found === 'cut-short' ? yield* branchOf(repo, name, from) : 'none';
+  const move = worktreeMake({ at: found, branch, again: again === true });
+  if (move.kind === 'take-up') return undefined;
+  if (move.kind === 'refused') {
+    if (move.as === 'elsewhere')
+      return refused(
+        `${at} holds a worktree on ${head ?? 'no branch git can name'}, not on ${name}: remove it with git worktree remove, then let the run cut it again`,
+      );
+    if (move.as === 'branch-gone')
+      return { ...refused(`${at} could not be made again: ${repo} has no branch ${name}, which held its work`), sourceGone: true as const };
+    return refused(
+      `${at} could not be cut on ${name} from ${from}: the branch is there already with commits of its own, which a cut would lose: rename it (git branch -m ${name} <name>), then let the run cut it again`,
+    );
+  }
+  try {
+    if (found === 'cut-short') yield* git(repo, ['worktree', 'remove', '-f', '-f', at]);
+    yield* git(repo, ['worktree', 'prune']);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    yield* git(repo, ['worktree', 'add', ...ADDS[move.kind](name, at, from)]);
+    return undefined;
+  } catch (err) {
+    return refused(`${at} could not be ${again ? 'made again' : 'cut'} on ${name}${again ? '' : ` from ${from}`}: ${failedWords(err)}`);
+  }
 }
 
 /**
@@ -148,19 +204,12 @@ function* givenCopy(at: string, given: NonNullable<PlaceRequests['make']['given'
 }
 
 /** The verb's body. */
-export function* make({ repo, at, run, leaf, from, also, given }: PlaceRequests['make']) {
+export function* make(request: PlaceRequests['make']) {
+  const { repo, at, run, leaf, also, given } = request;
   const name = runBranch(run, leaf);
   if (!isDirectory(repo)) return refused(`${repo} is not a directory, so no workspace can be cut from it`);
-  const there = yield* takenUp(at, name);
-  if (typeof there === 'object') return there;
-  if (!there) {
-    try {
-      fs.mkdirSync(path.dirname(at), { recursive: true });
-      yield* git(repo, ['worktree', 'add', '-b', name, at, from]);
-    } catch (err) {
-      return refused(`${at} could not be cut on ${name} from ${from}: ${failedWords(err)}`);
-    }
-  }
+  const unmade = yield* stood(request, name);
+  if (unmade) return unmade;
   const merged = yield* mergeAll(at, also);
   const notes = [...merged.notes, ...(yield* includeFiles(repo, at))];
   if (!given) return { workspace: at, branch: name, conflicts: merged.conflicts, notes };

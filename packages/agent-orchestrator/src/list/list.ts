@@ -7,6 +7,7 @@ import { gated, hasStarted, heldOn, waitWord, type Wait } from '../wait/wait.ts'
 import { holdOf } from '../wait-point/wait-point.ts';
 import { slotWord, type RunSlot } from '../cap/cap.ts';
 import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
+import { SETUP_WAIT } from '../setup/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import { conditionWaitWords, overdueConditions, standingOfCondition, writtenFor } from '../condition/condition.ts';
@@ -40,7 +41,7 @@ import { acceptedNote, exhaustedNote, heldLater, heldNote, roundDueNote } from '
 import { saidBeforeWord, saidWord } from '../say/say.ts';
 import { askedQuestions } from '../question/index.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
-import { neverApproved } from '../forget/prune/prune.ts';
+import { filesGoneWords } from '../forget/prune/prune.ts';
 import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
 import type { Paused } from '../pause/pause.ts';
 import type { QueuedFor } from 'objects';
@@ -511,7 +512,7 @@ function listedSteps(
   const atGates = new Set<string>();
   const priced = new Set<string>();
   const rows = steps.map((step) => {
-    const row: Listing['steps'][number] = lineOf(step);
+    const row: Listing['steps'][number] = setupRow(run, assessed, step.name) ?? lineOf(step);
     const spent = stepSpend(run, step.name, spendOf);
     const cost = spendKnown(spent) && !priced.has(step.name) ? { cost: spentWord(spent) } : {};
     const retry = due.find((r) => r.step === step.name);
@@ -598,6 +599,14 @@ function budgetStatus(step: StepSpec, status: StepStatus, read: { run: Run; step
     .map((o) => `${o.name} ${spentWord(o.spent)} of ${budgetWord(o.cap)}`)
     .join(', ')}`;
 }
+
+/** The row of a step its run's setup holds, `waiting on setup: <why>` (`waitingOnSetup`): undefined for any other. */
+const setupRow = (run: Pick<Run, 'steps'>, assessed: Assessment, name: string) => {
+  const held = assessed.waitingOnSetup?.find((one) => one.step === name);
+  if (held === undefined) return undefined;
+  const branch = run.steps[name]?.branch ?? null;
+  return { name, message: `${SETUP_WAIT}: ${held.message}`, ...coded({ reason: 'Waiting', on: 'setup' }), branch };
+};
 
 /** The row of a step whose task the engine has no record of: `lost`, with the task it names. */
 const lostRow = (name: string, taskId: string | null | undefined, branch: string | null) => ({
@@ -875,18 +884,19 @@ export const shownNote = (s: Pick<Listing['steps'][number], 'note' | 'denied' | 
 /**
  * A step at its gate, beside its line on `nemia get runs`: the two things a person can say, as the commands that say them. The send-back
  * goes to the step itself (`sendBackTo`).
- * Pruned, neither word is left: `nemia approve` and `nemia retry` are each refused there (`prunedRefusal`). Cancelled, neither is either
- * (`approvalRefusal`): a cancelled run files nothing more, held or not. Held, neither is yet (`heldRefusal`).
+ * Its files gone, neither word is left: `nemia approve` and `nemia retry` are each refused there (`filesGoneRefusal`). Cancelled, neither
+ * is either (`approvalRefusal`): a cancelled run files nothing more, held or not. Held, neither is yet (`heldRefusal`).
  */
 const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step: string, back: readonly string[]) => {
   const held = holdOf(run);
-  return run.pruned
-    ? neverApproved(run.pruned)
-    : run.cancelledAt
+  return (
+    filesGoneWords(run) ??
+    (run.cancelledAt
       ? `not approved, and never can be: the run was cancelled at ${run.cancelledAt}`
       : held
         ? heldLater(held, 'its approval')
-        : `approve it: nemia approve ${run.id} ${step}${back.length ? ` — or send it back: ${back.map((name) => `nemia retry ${run.id} ${name} --message "<objection>"`).join(' or ')}` : ''}`;
+        : `approve it: nemia approve ${run.id} ${step}${back.length ? ` — or send it back: ${back.map((name) => `nemia retry ${run.id} ${name} --message "<objection>"`).join(' or ')}` : ''}`)
+  );
 };
 
 /**

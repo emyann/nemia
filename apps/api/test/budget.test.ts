@@ -534,7 +534,7 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
     },
   );
   s.test(
-    "REFUSED once pruned: steps over their budget are offered no raise — the decision's OVER BUDGET line is `nemia decide`'s, says the run was pruned where it said it waits on you, and no step carries a raise",
+    "once pruned, steps over their budget are still offered their raise and nobody is asked: the decision's OVER BUDGET line is `nemia decide`'s, and a raise takes the mark back",
     async () => {
       const pruned = { at: '2026-09-15T07:00:00.000Z', worktrees: [] };
       plantMarker(root, R, 'pruned', JSON.stringify(pruned));
@@ -543,21 +543,10 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
         const body = await decision();
         assert.ok('overBudget' in body, JSON.stringify(body));
         assert.equal(body.overBudget, said.overBudgetLine, 'one function says it, for `nemia decide` and for the board');
-        assert.equal(
-          body.overBudget,
-          'OVER BUDGET: implement ($2.10 of $2), review (held: its round would file implement again, which has cost $2.10 of its $2 budget), tokens ($4.25 of $3)' +
-            '  — nothing more is filed for them, raised or not, since the run was pruned at 2026-09-15T07:00:00.000Z — its worktrees were removed (nemia prune); nothing after them ran',
-        );
-        assert.deepEqual(said.offers, []);
-        assert.deepEqual(
-          body.commands.filter((c) => /^nemia (retry|approve) /.test(c.command)),
-          [],
+        assert.doesNotMatch(body.overBudget, /waiting on you/);
+        assert.ok(
+          body.commands.some((c) => c.command.startsWith(`nemia retry ${R} tokens --budget`)),
           JSON.stringify(body.commands),
-        );
-        assert.equal(
-          await retryRefuses('tokens', { mode: 'continue', budget: 10 }),
-          'Conflict',
-          'each raise is refused by the verb, which the decision does not contradict',
         );
 
         const run = await detail();
@@ -570,12 +559,17 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
           },
           'the marker nemia prune --unmerged writes beside the record, which nothing removes: taken back, so what follows reads R as it was',
         );
-        assert.deepEqual([run.status.waitingOnYou, run.status.steps.map((s) => s.raise)], [[], [null, null, null]]);
-        assert.doesNotMatch(JSON.stringify(run.status.steps.map((s) => s.note)), /nemia (retry|approve) /);
+        assert.deepEqual(run.status.waitingOnYou, []);
+        assert.ok(stepOf(run, 'tokens').raise, 'the step carries its raise');
+        nothingWritten('reading a pruned run asks for nothing');
+
+        const res = await askTry('tokens', { mode: 'continue', budget: 5 });
+        assert.equal(res.status, 202, await res.clone().text());
+        assert.equal((await detail()).status.pruned, null, 'the raise took the mark back');
       } finally {
         dropMarker(root, R, 'pruned');
+        for (const name of askNames(root, R)) dropAsk(root, R, name);
       }
-      nothingWritten('reading a pruned run asks for nothing');
     },
   );
   s.test(

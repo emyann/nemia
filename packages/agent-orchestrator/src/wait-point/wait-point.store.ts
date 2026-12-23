@@ -8,7 +8,7 @@ import { Context, Effect } from 'effect';
 import type { Actor } from 'objects';
 import type { GateWait, HoldWait, ReleaseWait } from '../../contracts/wait-point.contract.ts';
 import { RunId } from '../record/record.model.ts';
-import type { ApprovalHoldPut, TakenBack } from '../record/record.ts';
+import type { ApprovalHoldPut, TakenBack, TakesMark } from '../record/record.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 
 /** What completes a gate: when a person approved, the words they gave, the caps they set, and who they are, as the approval's file says. */
@@ -39,9 +39,9 @@ const onDoor = <A, E, R>(use: (door: Door) => Effect.Effect<A, E, R>) =>
 type WaitPointShape = {
   /**
    * Complete a gate with a person's approval: answers what writing it did (the ask `approve-<step>-<try>`). `hold`, what the run then waits
-   * for, is put in the same write, or neither is.
+   * for, is put in the same write, or neither is; `mark` says whether that write takes the run's pruned mark back.
    */
-  readonly approve: (token: GateWait, value: GateResult, hold?: ApprovalHoldPut) => ReturnType<Door['asks']['write']>;
+  readonly approve: (token: GateWait, value: GateResult, hold?: ApprovalHoldPut, mark?: TakesMark) => ReturnType<Door['asks']['write']>;
   /** Complete a hold: lifted only while it stands as read, answered true once. */
   readonly lift: (token: HoldWait, value: HoldResult) => ReturnType<Door['holds']['lift']>;
   /** Complete a release, once: the release written, or null where one already stands. */
@@ -59,13 +59,14 @@ type WaitPointShape = {
 export const WaitPoint = Context.Reference<WaitPointShape>('agent-orchestrator/WaitPoint', {
   defaultValue: () =>
     ({
-      approve: (token, value, hold) =>
+      approve: (token, value, hold, mark) =>
         onDoor((door) =>
           door.asks.write(RunId.read(token.run), {
             kind: 'approve',
             of: 'gate',
             ask: { step: token.step, try: token.try, ...value },
             ...(hold ? { hold } : {}),
+            ...mark,
           }),
         ),
       lift: (token, value) => onDoor((door) => door.holds.lift(RunId.read(token.run), value.at, value.actor)),

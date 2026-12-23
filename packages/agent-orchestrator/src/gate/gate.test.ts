@@ -209,10 +209,12 @@ describe('gateLines', () => {
       { plan: 'awaiting approval:  held until r-0 succeeds; its approval is asked once the hold lifts' },
     ],
     [
-      'at its gate on a pruned run: never approved, and no command offered',
-      atPlan({ pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [] } }),
+      'at its gate on a run whose files are gone: no command offered',
+      atPlan({ pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } } }),
       PLAN_DONE,
-      { plan: 'not approved, and never can be: the run was pruned at 2026-09-17T01:00:00.000Z — its worktrees were removed (nemia prune)' },
+      {
+        plan: 'nothing more of it can run: it was pruned at 2026-09-17T01:00:00.000Z — its files were removed at 2026-09-17T01:00:00.000Z (nemia prune --artifacts)',
+      },
     ],
   ] as Array<[string, Run, (id: string) => TaskPhase, Record<string, string>]>) {
     test(row, () => assert.deepEqual(gateLines(PLANNED, r, p, signedDone, asked), expected));
@@ -237,6 +239,14 @@ const WORDLESS: RetryAsk = { step: 'plan', try: 2, mode: 'continue', at: '2026-0
 describe('approvalRefusal: what may be approved', () => {
   test('a step at its gate may be approved', () => assert.equal(refused(atPlan(), 'plan', PLAN_DONE), null));
   test('with words too', () => assert.equal(refused(atPlan(), 'plan', PLAN_DONE, signedDone, 'ship the second reading'), null));
+  test('a step at its gate on a run whose worktree alone was removed may be approved', () =>
+    assert.equal(refused(atPlan({ pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [] } }), 'plan', PLAN_DONE), null));
+  test('a held run is said held, at its gate or not', () => {
+    const held = { hold: { at: '2026-09-17T01:00:00.000Z', until: ['r-0'] } };
+    assert.deepEqual([refused(atPlan(held), 'plan', PLAN_DONE), refused(atPlan(held), 'implement', PLAN_DONE)], ['RunHeld', 'RunHeld']);
+  });
+  test('a known step that is not at its gate is said not waiting', () =>
+    assert.equal(refused(atPlan(), 'implement', PLAN_DONE), 'NotWaiting'));
   test('the CLI refuses empty words in the same words (approvalWordsRefusal)', () => {
     assert.equal(approvalWordsRefusal(''), approvalWordsRefusal(' ', 'nemia approve <runId> <step>'));
   });

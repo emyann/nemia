@@ -29,7 +29,7 @@ import { loopSpan, upstreamOf } from '../workflow/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { gateChanges, NOT_JUDGED, widensOf, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { heldLater } from '../round/round.ts';
-import { neverApproved } from '../forget/prune/prune.ts';
+import { filesGoneWords } from '../forget/prune/prune.ts';
 import { answersOr } from '../question/index.ts';
 import type { TaskSource } from 'objects';
 
@@ -792,7 +792,7 @@ const changeLines = (listed: readonly GateChange[]) =>
  * closeout asks (`answersOr`) and the budgets it proposes (`approveCommand`). Nothing for a gated step not yet signed off, nor for one with
  * no gate. Pure.
  *
- * On a pruned run the gate is never approved (`prunedRefusal`); on a held one it is not asked for until
+ * On a run whose files are gone the gate is never approved (`filesGoneRefusal`); on a held one it is not asked for until
  * the hold lifts (`heldRefusal`).
  *
  * @param steps The run's steps.
@@ -822,8 +822,9 @@ export function gateLines(
     if (given) {
       lines[step.name] = approvedLine(given);
     } else if (stepMeaningOf(standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status).atGate) {
-      if (run.pruned) {
-        lines[step.name] = neverApproved(run.pruned);
+      const gone = filesGoneWords(run);
+      if (gone) {
+        lines[step.name] = gone;
         continue;
       }
       const held = holdOf(run);

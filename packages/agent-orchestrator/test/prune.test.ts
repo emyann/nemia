@@ -695,7 +695,7 @@ describe('`nemia prune` refused, then let through: what holds it is named with t
   );
 });
 
-describe('after a prune: a retry, a round, an approval and an acceptance are refused — each would file work into a worktree that is gone — a step over its budget is offered no raise, and a pass files nothing on an ask written by hand', () => {
+describe('after a prune: what waits on a person is still offered, and nobody is asked; with its files gone too, a retry, a round, an approval and an acceptance are refused; a pass files nothing on an ask written by hand', () => {
   let b!: ReturnType<typeof board>;
   beforeAll(() => {
     const t = teardowns();
@@ -704,13 +704,18 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
   });
   const s = story(test);
   s.test(
-    'REFUSED: the four verbs that would file work, each naming the prune; nothing offered; `nemia get runs` waits on nobody; an ask written by hand files nothing',
+    'REFUSED once its files are gone: the four verbs that would file work, each naming the prune; nothing offered; `nemia get runs` waits on nobody; an ask written by hand files nothing',
     async () => {
       const { run } = await aFinished(b);
       b.settle(`${run.id}-implement`, 'succeeded', { ...SIGNED, outcome: 'blocked', needs: 'a word' });
       assert.ok((await runWith(b.e, decideRun(run.id))).answering.implement !== undefined, 'an answer is offered before the run is pruned');
       assert.deepEqual((await listedOf(b.e, run.id)).listing.waitingOnYou, ['implement'], 'and `nemia get runs` says it waits on you');
       assert.equal((await runWith(b.e, prune(run.id, { yes: true, unmerged: true }))).kind, 'pruned');
+      const torn = await runWith(b.e, decideRun(run.id));
+      names(torn.answering.implement, `nemia retry ${run.id} implement`);
+      assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'its worktree gone, an answer is offered and nobody is asked');
+      aShot(run.id);
+      assert.equal((await runWith(b.e, prune(run.id, { artifacts: true, yes: true, unmerged: true }))).kind, 'pruned');
       const refusedNaming = () => refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: run.id });
       await assert.rejects(runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue' })), refusedNaming());
       await assert.rejects(runWith(b.e, roundRun(run.id, 'implement')), refusedNaming());
@@ -731,7 +736,7 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
     },
   );
   s.test(
-    'REFUSED: a step over its budget is offered no raise once pruned — `decide` and `nemia decide` say the run was pruned where they said it waits on you, as `nemia get runs` does — and the whole screen says so, once a pass has read where its branch stands',
+    'a step over its budget is offered its raise once pruned, and nobody is asked: `decide`, `nemia decide` and `nemia get runs` agree, once a pass has read where its branch stands too',
     async () => {
       const { run, repo } = await aFinished(b, { budget: 3, costUsd: 3.4, closeout: { ...SIGNED, outcome: 'blocked', needs: 'a word' } });
       const before = await runWith(b.e, decideRun(run.id));
@@ -752,14 +757,10 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
 
       const d = await runWith(b.e, decideRun(run.id));
       assert.equal(d.decision.kind, 'awaiting', 'still a run to decide: its branch holds its work');
-      names(d.overBudgetLine, 'OVER BUDGET: implement ($3.40 of $3)', `pruned at ${at}`, 'nemia prune');
+      names(d.overBudgetLine, 'OVER BUDGET: implement ($3.40 of $3)');
       assert.ok(!d.overBudgetLine!.includes('waiting on you'), d.overBudgetLine);
-      assert.deepEqual([d.offers, d.answering, d.gates], [[], {}, {}]);
-      await assert.rejects(
-        runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', budget: 5 })),
-        refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: run.id }),
-        'the raise is refused',
-      );
+      names(d.offers.join('\n'), `nemia retry ${run.id} implement --budget <amount>`);
+      names(d.answering.implement, `nemia retry ${run.id} implement --budget <amount> --message "<answer>"`);
       const said = await decisionOn(stage, run.id);
       const screen = JSON.stringify(said.decision);
       assert.equal(
@@ -768,7 +769,6 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
         'the decision says it as the reading does',
       );
       assert.doesNotMatch(screen, /waiting on you/, screen);
-      assert.doesNotMatch(screen, /nemia (retry|round|accept|approve) /, 'no verb a pruned run refuses');
       assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'and `nemia get runs` agrees');
 
       await aPass(b.e);
@@ -782,10 +782,7 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
         'its branches, record and files are kept',
       );
       assert.deepEqual(decided.decision.awaitingAnswer, ['implement'], 'blocked');
-      assert.equal(
-        w.overBudget,
-        `OVER BUDGET: implement ($3.40 of $3)  — nothing more is filed for it, raised or not, since the run was pruned at ${at} — its worktrees were removed (nemia prune); nothing after it ran`,
-      );
+      assert.equal(w.overBudget, d.overBudgetLine);
       assert.deepEqual(
         w.touched.map((x) => [
           x.branch,
@@ -820,12 +817,30 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
       assert.deepEqual(
         w.commands.map((x) => [x.label, x.command]),
         [
+          ['once more', `nemia retry ${run.id} implement --budget <amount>`],
           ['merge it', `git -C ${repo} merge --no-ff wf/${run.id}/run`],
           ['drop it', `git -C ${repo} branch -D wf/${run.id}/run`],
         ],
       );
     },
   );
+});
+
+test("a mark a person's ask takes back while the removal runs is not written again", async () => {
+  const b = board();
+  const { run, wt } = await aFinished(b, { merged: true });
+  const between = PlaceService.layer(
+    placeOver(placeNow(), {
+      remove: (request) => {
+        const answer = placeNow().askNow('remove', request);
+        runsNow(ROOT).runs.prune(run.id, undefined);
+        return answer;
+      },
+    }),
+  );
+  await runWith(b.e, prune(run.id, { yes: true }).pipe(Effect.provide(between)));
+  assert.ok(!fs.existsSync(wt), 'the worktree went');
+  assert.equal(markerText(ROOT, run.id, 'pruned'), undefined);
 });
 
 test('a script condition that answered a route no pass has copied yet: prune reads the route as the pass does, and keeps the run that files it', async () => {

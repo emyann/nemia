@@ -109,3 +109,4 @@ export {
   type ViewField,
   type ViewPartProps,
 } from './view.ts';
+export { SetupDuty } from './run-setup.ts';

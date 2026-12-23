@@ -80,18 +80,21 @@ export const runMarkMove: RunMarkMoved = (from: RunMark, event: RunMarkEvent) =>
 };
 
 /**
- * What each mark means to a pass: whether the run will never file anything again (`endedForGood`: called off or pruned), and whether a
- * person's ask of it is honoured and anything is asked of a person (`honoursAsks`: none of the three).
+ * What each mark means: whether nothing is kept for the run (`setAside`: called off or pruned); whether a pass acts on a person's ask of
+ * it and asks anything of a person (`honoursAsks`: none of the three); and whether a verb takes a new ask of it (`takesAsks`: a pruned run
+ * too, since the ask takes its prune back, unless its files went, which `takesAsks` in `record.ts` adds).
  */
-export const MARK_MEANS: Readonly<Record<RunMark, { readonly endedForGood: boolean; readonly honoursAsks: boolean }>> = {
-  open: { endedForGood: false, honoursAsks: true },
-  held: { endedForGood: false, honoursAsks: false },
-  'called-off': { endedForGood: true, honoursAsks: false },
-  'called-off-held': { endedForGood: true, honoursAsks: false },
-  pruned: { endedForGood: true, honoursAsks: false },
-  'pruned-held': { endedForGood: true, honoursAsks: false },
-  'called-off-pruned': { endedForGood: true, honoursAsks: false },
-  'called-off-pruned-held': { endedForGood: true, honoursAsks: false },
+export const MARK_MEANS: Readonly<
+  Record<RunMark, { readonly setAside: boolean; readonly honoursAsks: boolean; readonly takesAsks: boolean }>
+> = {
+  open: { setAside: false, honoursAsks: true, takesAsks: true },
+  held: { setAside: false, honoursAsks: false, takesAsks: false },
+  'called-off': { setAside: true, honoursAsks: false, takesAsks: false },
+  'called-off-held': { setAside: true, honoursAsks: false, takesAsks: false },
+  pruned: { setAside: true, honoursAsks: false, takesAsks: true },
+  'pruned-held': { setAside: true, honoursAsks: false, takesAsks: false },
+  'called-off-pruned': { setAside: true, honoursAsks: false, takesAsks: false },
+  'called-off-pruned-held': { setAside: true, honoursAsks: false, takesAsks: false },
 };
 
 /** Every move `runMarkMove` makes between two marks, read off it: each mark asked each event. */

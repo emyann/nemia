@@ -11,6 +11,7 @@ import { isDirectory, OWN, real, SELF_IGNORED, writeChanges } from './disk.ts';
 import { noRepository, refused, runBranch, type Reply } from './reads.ts';
 import { commitAt, commitOf, within, type Held, type Repository } from './world.ts';
 import type { Made, PlaceRequests } from '../../src/place/place.ts';
+import { worktreeMake, type BranchFound } from '../../src/place/worktree-make/worktree-make.ts';
 
 /**
  * `follow`: a checkout of a repository the test place cloned brought up to the branch it follows in the repository it was cloned from,
@@ -45,16 +46,42 @@ export function follow(held: Held, { repo: dir }: PlaceRequests['follow']) {
   return { state: 'fast-forwarded', upstream, from: head, to: tip } satisfies Reply<'follow'>;
 }
 
-/** A workspace cut at `at` on the new branch `name` from `from`, its files written there; why not, where it cannot be. */
-function cut(repo: Repository, at: string, name: string, from: string) {
+/** What the branch `name` of `repo` is to a cut from `from`: none, one `from` already holds, or one with commits of its own. */
+function branchOf(repo: Repository, name: string, from: string) {
+  const tip = repo.branches.get(name);
+  if (tip === undefined) return 'none' satisfies BranchFound as BranchFound;
   const base = commitAt(repo, from);
-  if (!base) return `${from} names no commit of ${repo.root}`;
-  if (repo.branches.has(name)) return `a branch named ${name} is there already`;
+  return (base && within(repo, tip, base.id) ? 'contained' : 'own') satisfies BranchFound as BranchFound;
+}
+
+/** A workspace made at `at` on the branch `name`, at the commit `rev` names, its files written there; why not, where it cannot be. */
+function cut(repo: Repository, at: string, name: string, rev: string) {
+  const base = commitAt(repo, rev);
+  if (!base) return `${rev} names no commit of ${repo.root}`;
+  const elsewhere = [...repo.checkouts.values()].find((c) => c.branch === name && c.dir !== real(at) && isDirectory(c.dir));
+  if (elsewhere) return `${name} is the branch ${elsewhere.dir} is on`;
   if (fs.existsSync(at) && (!isDirectory(at) || fs.readdirSync(at).length)) return `${at} is there already, and is not empty`;
   writeChanges(at, {}, base.tree);
   repo.branches.set(name, base.id);
   repo.checkouts.set(real(at), { dir: real(at), branch: name });
   return undefined;
+}
+
+/** The workspace at `at` on `name`, taken up or made as `worktreeMake` answers: undefined once it is there, else why not. */
+function stood(repo: Repository, { at, from, again }: PlaceRequests['make'], name: string) {
+  const there = isDirectory(at) ? repo.checkouts.get(real(at)) : undefined;
+  const found = there === undefined ? 'none' : there.branch === name ? 'ours' : 'other';
+  const move = worktreeMake({ at: found, branch: branchOf(repo, name, from), again: again === true });
+  if (move.kind === 'take-up') return undefined;
+  if (move.kind === 'refused') {
+    if (move.as === 'elsewhere')
+      return refused(`${at} holds a workspace on ${there?.branch}, not on ${name}: remove it, then let the run cut it again`);
+    if (move.as === 'branch-gone')
+      return { ...refused(`${at} could not be made again: ${repo.root} has no branch ${name}`), sourceGone: true as const };
+    return refused(`${at} could not be cut on ${name} from ${from}: ${name} is there already, with commits of its own`);
+  }
+  const failed = cut(repo, at, name, move.kind === 'on-branch' ? name : from);
+  return failed === undefined ? undefined : refused(`${at} could not be made on ${name}: ${failed}`);
 }
 
 /**
@@ -88,21 +115,19 @@ function givenCopy(found: NonNullable<ReturnType<typeof checkoutAt>>, at: string
 }
 
 /**
- * `make`: the workspace at `at` on `name`, the branch of the run's leaf (`runBranch`), cut from `from` or taken up as it stands while its
- * directory is one, with each branch of `also` merged into it: one the repository lacks, or asked while a conflict stands, is a note,
- * dropped where a conflict is left. Asked with `given`, the folder is then copied in (`givenCopy`), and a copy it refuses refuses the
- * verb.
+ * `make`: the workspace at `at` on `name`, the branch of the run's leaf (`runBranch`), cut from `from`, brought back on its branch
+ * (`again`) or taken up as it stands while its directory is one (`worktreeMake`), with each branch of `also` merged into it: one the
+ * repository lacks, or asked while a conflict stands, is a note, dropped where a conflict is left. Asked with `given`, the folder is then
+ * copied in (`givenCopy`), and a copy it refuses refuses the verb.
  */
-export function make(held: Held, { repo: dir, at, run, leaf, from, also, given }: PlaceRequests['make']) {
+export function make(held: Held, request: PlaceRequests['make']) {
+  const { repo: dir, at, run, leaf, from, also, given } = request;
   const name = runBranch(run, leaf);
   if (!isDirectory(dir)) return refused(`${dir} is not a directory, so no workspace can be cut from it`);
   const repo = repositoryAt(held, dir);
   if (!repo) return refused(`${at} could not be cut on ${name} from ${from}: ${noRepository(dir)}`);
-  const there = repo.checkouts.get(real(at));
-  if (there && there.branch !== name)
-    return refused(`${at} holds a workspace on ${there.branch}, not on ${name}: remove it, then let the run cut it again`);
-  const failed = there && isDirectory(at) ? undefined : cut(repo, at, name, from);
-  if (failed) return refused(`${at} could not be cut on ${name} from ${from}: ${failed}`);
+  const unmade = stood(repo, request, name);
+  if (unmade) return unmade;
   const found = checkoutAt(held, at);
   if (!found) return refused(`${at} could not be cut on ${name} from ${from}: the place holds no checkout there after cutting it`);
   const notes: string[] = [];

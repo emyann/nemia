@@ -163,6 +163,7 @@ const object = () =>
       cancelledAt: null,
       pruned: null,
       onDisk: { worktrees: true, files: false },
+      setup: [],
       holdUntil: [],
       read: null,
       waitingOnYou: [],

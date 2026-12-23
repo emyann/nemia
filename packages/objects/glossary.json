@@ -150,8 +150,22 @@
       "meaning": "how many runs of a list's namespace and labels are in each run state, on the metadata of a list asked by state (`RunListMeta`, `packages/objects/src/run.ts`), counted before its `fieldSelector` and its page."
     },
     {
+      "term": "Setup state",
+      "meaning": "where a duty of a run's setup stands: still to be done (`pending`), `done`, or `failed` and tried again by itself (`SETUP_STATES`, `packages/objects/src/words.ts`).",
+      "type": "SetupState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out at each read from what is on disk and the last failure, never written down"
+      }
+    },
+    {
+      "term": "Setup reason",
+      "meaning": "why a duty of a run's setup is not done: never made yet (`NotMade`), made once and removed since (`Removed`), what it is made from is gone (`SourceGone`), or making it failed (`MakeFailed`) (`SETUP_REASONS`, `packages/objects/src/words.ts`).",
+      "type": "SetupReason"
+    },
+    {
       "term": "Wait on",
-      "meaning": "what a step or a run waits on when the wait is a thing's, not a person's (reason `Waiting`): other runs (`run`), the limit on runs in flight (`limit`), the base branch the run lands on while another run lands there (`base`), the store's pause (`pause`), or a person's hold that names no run, which a person alone lifts (`hold`, `nemia hold` with no `--until`), where a hold that names runs is `run`; a selector names it as `on=<word>` (`WAIT_ON`, `packages/objects/src/words.ts`). A feed line written before the rename reads `checkout` as `base`.",
+      "meaning": "what a step or a run waits on when the wait is a thing's, not a person's (reason `Waiting`): other runs (`run`), the limit on runs in flight (`limit`), the base branch the run lands on while another run lands there (`base`), the store's pause (`pause`), or a person's hold that names no run, which a person alone lifts (`hold`, `nemia hold` with no `--until`), or what must be ready before it starts (`setup`), where a hold that names runs is `run`; a selector names it as `on=<word>` (`WAIT_ON`, `packages/objects/src/words.ts`). A feed line written before the rename reads `checkout` as `base`.",
       "type": "WaitOn",
       "retired": [
         {
@@ -1478,7 +1492,7 @@
     },
     {
       "term": "RunPruned",
-      "meaning": "a run that was pruned, so a step not filed never will be.",
+      "meaning": "a run pruned with its files, which takes no more asks; or one pruned that a verb which brings nothing back was asked of.",
       "type": "CauseCode"
     },
     {

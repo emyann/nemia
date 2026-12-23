@@ -1905,7 +1905,7 @@ describe("retryLines of a denied step: a new session with the bare `--fresh`, an
     );
     return { d, lines: retryLines(steps, x, d, p, signedDone, asked, denied) };
   };
-  test('a write as `Edit(//…)`, a command as `Bash(word:*)`, and the bare offer first; nothing on a pruned run', () => {
+  test('a write as `Edit(//…)`, a command as `Bash(word:*)`, and the bare offer first; nothing on a run whose files are gone', () => {
     const denied = deniedSpend({ t1: ['Write(/tmp/w/notes.md)', 'MultiEdit(/tmp/w/notes.md)', 'Bash(pytest)'] });
     const { d, lines } = offer(DENYING, r, denied);
     assert.deepEqual(lines, [
@@ -1917,7 +1917,15 @@ describe("retryLines of a denied step: a new session with the bare `--fresh`, an
       'the first command is the bare offer',
     );
     assert.deepEqual(
-      retryLines(DENYING, { ...r, pruned: { at: '2026-09-23T00:00:00Z' } } as Run, d, p, signedDone, asked, denied),
+      retryLines(
+        DENYING,
+        { ...r, pruned: { at: '2026-09-23T00:00:00Z', artifacts: { at: '2026-09-23T00:00:00Z' } } } as Run,
+        d,
+        p,
+        signedDone,
+        asked,
+        denied,
+      ),
       [],
       'pruned',
     );

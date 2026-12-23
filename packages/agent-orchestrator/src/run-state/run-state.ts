@@ -71,7 +71,7 @@ export const wallMsOf = (run: Listed, now: number) => Math.max(0, clockUntilOf(r
 /**
  * How a finished run ended (`RunOutcome`).
  * A run a prune took while its status still said it was going (running, awaiting approval or waiting) reads `pruned`, never `failed`:
- * no step of it broke, and nothing more of it can run.
+ * no step of it broke, and no pass files anything of it until a person asks something of it.
  * @param run The finished run: its cancellation, what it leaves to decide, its status, and its prune mark.
  */
 export const outcomeOf: OutcomeOf = (run) => {

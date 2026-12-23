@@ -81,14 +81,14 @@ describe('decide names the raise the run page shows: one judgement, read by both
     const line = overBudgetLine(steps, r, d, spent) ?? '';
     assert.ok(line.includes(`review (held: its round would file implement again, which has cost ${raise?.said} `), line);
   });
-  test('none on a run called off: cancelled, pruned or held', () => {
+  test('none on a run called off: cancelled, held, or its files gone', () => {
     const steps: StepSpec[] = [{ ...step('implement'), budget: 3 }];
     const stuck = () => ({ outcome: 'blocked', summary: 's', artifacts: [], needs: 'which' }) satisfies Closeout;
     const settled = phases({ t1: 'succeeded' });
     const spent = spends({ t1: 4 });
     const offs: Array<Partial<Run>> = [
       { cancelledAt: '2026-01-02T00:00:00Z' },
-      { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [] } },
+      { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } } },
       { hold: { at: '2026-01-01T01:00:00Z', until: ['r-0'] } },
     ];
     const d = decision(

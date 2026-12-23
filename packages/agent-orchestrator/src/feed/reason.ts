@@ -23,6 +23,7 @@
  * Pure, and importing no Effect: the feed's own half (`feed.ts`) stamps a line with what this answers, and `feed.store.ts` reads a line
  * with no `apiVersion` through it.
  */
+import { SETUP_WAIT } from '../setup/index.ts';
 import { SLOT_WAIT } from '../cap/cap.ts';
 import { PAUSE_WAIT } from '../list/list.ts';
 import { PERSON_WAITS, type AnswerVia, type WaitOn } from '../phase/phase.ts';
@@ -270,6 +271,7 @@ const STEP_WORDS: readonly Rule[] = [
   { starts: SLOT_WAIT, reason: 'Waiting', on: 'limit' },
   { is: PAUSE_WAIT, reason: 'Waiting', on: 'pause' },
   { is: 'waiting', reason: 'Pending' },
+  { starts: `${SETUP_WAIT}: `, reason: 'Waiting', on: 'setup' },
   { starts: 'waiting on ', reason: 'Waiting', on: 'run' },
   { starts: 'needs-human', reason: 'AwaitingAnswer', via: 'session' },
   { is: 'awaiting approval', reason: 'AwaitingApproval' },

@@ -60,6 +60,7 @@ export function runWith(note: string | null) {
     cancelledAt: null,
     pruned: null,
     onDisk: { worktrees: true, files: true },
+    setup: [],
     after: [],
     waiting: null,
     context: [],

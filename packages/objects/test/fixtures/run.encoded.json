@@ -242,6 +242,7 @@
       "worktrees": true,
       "files": true
     },
+    "setup": [],
     "holdUntil": [],
     "read": null,
     "waitingOnYou": [],

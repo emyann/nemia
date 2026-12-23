@@ -29,6 +29,7 @@ import {
   StepAsk,
   StepAsking,
 } from './run-step.ts';
+import { SetupDuty } from './run-setup.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
 import { RunClock, RunListMeta } from './run-frame.ts';
@@ -60,6 +61,7 @@ import { runCodesLegal, stepCodesLegal, tryCodesLegal, type RunCodes, type StepC
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
+
 const NullString = Schema.NullOr(Schema.String);
 const NullNumber = Schema.NullOr(Schema.Finite);
 const NullBoolean = Schema.NullOr(Schema.Boolean);
@@ -764,6 +766,10 @@ export const RunStatus = Schema.Struct({
   }).annotate({
     description: "What of the run is still on disk: its worktrees, and its steps' files directory.",
   }),
+  setup: Schema.Array(SetupDuty).annotate({
+    description:
+      'What must be ready before the run starts a step, in the order it is done, each as it stands now; empty for a run that needs nothing made.',
+  }),
   holdUntil: Strings.annotate({ description: 'The runs the hold on this run waits for; empty where it names none or nobody holds it.' }),
   read: Schema.NullOr(
     Schema.Struct({
@@ -847,7 +853,7 @@ export const RunStatus = Schema.Struct({
   outcome: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(RUN_OUTCOMES)).annotate({
       description:
-        "How a finished run ended: succeeded, failed, cancelled, undecided (its result waits on a person's decision), or pruned (a prune took it before it ended, so nothing more of it can run); null for one not finished. Present on a list asked by fieldSelector alone.",
+        "How a finished run ended: succeeded, failed, cancelled, undecided (its result waits on a person's decision), or pruned (a prune took its worktrees before it ended: nothing more of it runs until a retry, a round or an approval brings them back); null for one not finished. Present on a list asked by fieldSelector alone.",
     }),
   ),
 })

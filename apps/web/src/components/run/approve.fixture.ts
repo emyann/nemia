@@ -87,6 +87,7 @@ export const RUN: WaitingRun = {
   cancelledAt: null,
   pruned: null,
   onDisk: { worktrees: true, files: true },
+  setup: [],
   read: null,
   gates: [{ step: 'land' }],
   warning: null,

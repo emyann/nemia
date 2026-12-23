@@ -184,6 +184,7 @@ const fixture = {
     cancelledAt: null,
     pruned: null,
     onDisk: { worktrees: true, files: true },
+    setup: [],
     holdUntil: [],
     read: null,
     waitingOnYou: [],

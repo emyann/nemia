@@ -28,7 +28,8 @@ export type RunMark =
 /**
  * What marks a run: a hold put (`hold`), a hold lifted by a person or by the pass once its runs succeeded or were released (`lift`), a
  * call-off (`cancel`),
- * its worktrees pruned (`prune`), and a prune taken back where nothing was removed (`unprune`).
+ * its worktrees pruned (`prune`), and a prune taken back (`unprune`): where nothing was removed, or by the next ask of the run, which
+ * brings its worktrees back.
  */
 export type RunMarkEvent = 'hold' | 'lift' | 'cancel' | 'prune' | 'unprune';
 

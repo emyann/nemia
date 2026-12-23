@@ -207,6 +207,12 @@ export const PAUSED: Pick<PersonWords, 'rail' | 'meaning'> = {
   meaning: 'Signed off; its check runs once resumed.',
 };
 
+/** A step `waiting` on its run's setup: what must be ready before it starts is not, and it starts by itself once it is. */
+export const SETTING_UP: Pick<PersonWords, 'rail' | 'meaning'> = {
+  rail: 'setup',
+  meaning: 'Setting up; starts by itself once ready.',
+};
+
 /**
  * A step not started on a run a person holds: named as any step to come, since it is drawn as one, and its meaning says the hold is why it
  * has not.
@@ -217,14 +223,15 @@ export const HELD_TO_COME: Pick<PersonWords, 'rail' | 'meaning'> = {
 };
 
 /**
- * The rail word and meaning of a step by its state, by what it waits on where a state has a wait of its own (the pause's), and by whether
- * a person holds the run (`runHeld`), which a step not started waits on. `runHeld` has no default, as `stepState`'s has none.
+ * The rail word and meaning of a step by its state, by what it waits on where a state has a wait of its own (the pause's, the setup's), and
+ * by whether a person holds the run (`runHeld`), which a step not started waits on. `runHeld` has no default, as `stepState`'s has none.
  * @param state The step's state.
  * @param on What the step waits on, or null where it waits on nothing.
  * @param runHeld Whether a person holds the run.
  */
 export const stateWordsOf = (state: StepState, on: WaitOn | null, runHeld: boolean) => {
   if (state === 'waiting' && on === 'pause') return PAUSED;
+  if (state === 'waiting' && on === 'setup') return SETTING_UP;
   if (runHeld && (state === 'waiting' || state === 'waiting-for-slot')) return HELD_TO_COME;
   return PERSON[state];
 };

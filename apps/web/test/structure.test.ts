@@ -56,7 +56,19 @@ import {
 import type { Node } from 'tsrs/ast';
 import { parsed } from 'test-kit/compiler';
 import { KINDS } from 'objects';
-import { ASKING, CARD_WORDS, ENDED, HELD_TO_COME, NOW_WORDS, OFFERS, PAUSED, PERSON, PROPOSAL_WORDS, STANDING } from '../src/lib/words.ts';
+import {
+  ASKING,
+  CARD_WORDS,
+  ENDED,
+  HELD_TO_COME,
+  NOW_WORDS,
+  OFFERS,
+  PAUSED,
+  PERSON,
+  PROPOSAL_WORDS,
+  SETTING_UP,
+  STANDING,
+} from '../src/lib/words.ts';
 
 const WEB = path.join(import.meta.dirname, '..');
 
@@ -728,6 +740,7 @@ const retiredStateBreaks = (texts: ReadonlyMap<string, string>) =>
 const STATE_WORDS: ReadonlyArray<[where: string, word: string]> = [
   ...Object.entries(PERSON).map(([state, words]) => [`PERSON.${state}.rail`, words.rail] satisfies [string, string]),
   ['PAUSED.rail', PAUSED.rail],
+  ['SETTING_UP.rail', SETTING_UP.rail],
   ['HELD_TO_COME.rail', HELD_TO_COME.rail],
   ...Object.entries(ENDED).map(([outcome, ended]) => [`ENDED.${outcome}.word`, ended.word] satisfies [string, string]),
   ...Object.entries(CARD_WORDS).map(([state, card]) => [`CARD_WORDS.${state}.word`, card.word] satisfies [string, string]),

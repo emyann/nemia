@@ -164,6 +164,7 @@ export const RUN_INPUTS = {
   journals: 'feed',
   tips: 'tips',
   onDisk: 'request',
+  setup: 'request',
   warning: 'request',
   files: 'request',
 } as const satisfies Record<string, Watch>;

@@ -97,7 +97,7 @@ export {
 export type { ParentRun, Wait } from './wait/wait.ts';
 export type { Interrupt, Parked, Pause, Paused, PauseHeld } from './pause/pause.ts';
 export { artifactLines, artifactPlace, artifactsContract, HANDED_CLOSEOUT, sizeOf } from './artifacts/artifacts.ts';
-export { heldRefusal, prunedBytes, prunedKept, prunedRefusal, pruneLines, pruneRefusal, pruningBytes } from './forget/prune/prune.ts';
+export { heldRefusal, prunedBytes, prunedKept, pruneLines, pruneRefusal, pruningBytes } from './forget/prune/prune.ts';
 export type { Pruning } from './forget/prune/prune.ts';
 export { endingSteps, gateRefusal, ownNote, toDecide, toDecideWords } from './ending/ending.ts';
 export { approvalRefusal, approvalWordsRefusal, holdsOpen } from './gate/gate.ts';

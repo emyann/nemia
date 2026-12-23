@@ -188,6 +188,30 @@ describe('a request a verb cannot read is unread, never acted on, naming the fie
     });
 });
 
+describe('make clears what stands in the way of a workspace and holds no work', () => {
+  const madeIn = (dir: string) => {
+    const at = path.join(dir, '..', `${path.basename(dir)}-ws`, 'one');
+    const request = { repo: dir, at, run: 'r', leaf: 'one', from: 'main', also: [] };
+    return { at, request, branch: answerOf(run('make', request)).branch };
+  };
+  test('a cut that died half way, which git keeps locked as initializing, is cleared and cut again', () => {
+    const { at, request, branch } = madeIn(repository());
+    git(request.repo, 'worktree', 'lock', '--reason', 'initializing', at);
+    fs.rmSync(path.join(at, 'f'));
+    assert.equal(answerOf(run('make', request)).branch, branch);
+    assert.equal(fs.readFileSync(path.join(at, 'f'), 'utf8'), 'base\n');
+    assert.ok(!git(request.repo, 'worktree', 'list', '--porcelain').includes('locked'));
+  });
+  test('a folder removed by hand, which git still lists, is made again on its branch with its commits', () => {
+    const { at, request, branch } = madeIn(repository());
+    fs.writeFileSync(path.join(at, 'f'), 'worked\n');
+    git(at, 'commit', '-q', '-am', 'work');
+    fs.rmSync(at, { recursive: true });
+    assert.equal(answerOf(run('make', { ...request, again: true })).branch, branch);
+    assert.equal(fs.readFileSync(path.join(at, 'f'), 'utf8'), 'worked\n');
+  });
+});
+
 test('handoff of a clean tree commits nothing and answers a null commit', () => {
   const dir = repository();
   const head = git(dir, 'rev-parse', 'HEAD');

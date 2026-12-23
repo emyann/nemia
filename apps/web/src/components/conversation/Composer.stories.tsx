@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
+import { settled } from '../../../.storybook/play';
 import { Composer } from './Composer';
 
 /** The family's composer: open, off with nowhere to send to, offering the stop, and inviting the person's own words. */
@@ -64,6 +65,7 @@ export const StopPending: StoryObj<typeof Composer> = {
     await expect(stop).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(stop);
     await expect(PRESSED).not.toHaveBeenCalled();
+    await settled(canvasElement);
     await expect(stop.querySelector('[data-pending]')).not.toBeNull();
   },
   render: (args) => (

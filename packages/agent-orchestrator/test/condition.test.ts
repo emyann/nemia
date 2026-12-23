@@ -19,6 +19,8 @@ import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
 import { OWNER, advanceRun, CONDITION, decideRun, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { runsListed } from '../src/list/list.verb.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
+import { RunId } from '../src/record/record.model.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { isRunLine } from '../src/feed/feed.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -118,6 +120,24 @@ test('with nothing written the step is checking and files no check, its row nami
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
   assert.deepEqual(checks(w), [], 'Unknown decides nothing');
+});
+
+test('a pass that only waits on the condition writes nothing: the run keeps its stamp, so the wait wakes no pass of its own', async () => {
+  const w = await signedOff();
+  await write(w, 'Unknown', 1, 'queued');
+  await pass(w);
+  const stamp = () =>
+    runWith(
+      w.e,
+      Effect.flatMap(RunDoor, ({ runs }) => runs.stamp(RunId.read(w.id))),
+    );
+  const waiting = await stamp();
+  assert.ok(waiting);
+  for (const _ of [1, 2, 3]) assert.deepEqual((await pass(w)).checked, []);
+  assert.equal(await stamp(), waiting);
+  await write(w, 'True', 1, 'green');
+  assert.deepEqual((await pass(w)).checked, ['implement'], 'the verdict is still filed by the pass that reads it');
+  assert.notEqual(await stamp(), waiting);
 });
 
 afterEach(() => vi.useRealTimers());

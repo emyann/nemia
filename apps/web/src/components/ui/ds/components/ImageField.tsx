@@ -16,7 +16,7 @@ const styles = tv({
       "text-title-small font-title-small text-on-surface group-data-disabled/if:text-on-surface/38",
     dropZone: [
       focusRing(),
-      "flex flex-col items-center justify-center gap-3 rounded-shape-medium border-2 border-dashed border-outline-variant bg-surface-container-low p-6 text-center transition-colors duration-short-4",
+      "flex flex-col items-center justify-center gap-3 rounded-shape-medium border-2 border-dashed border-outline-variant bg-surface-container-low p-6 text-center transition-colors motion-reduce:transition-none duration-short-4",
       "data-drop-target:border-primary data-drop-target:bg-primary/8",
       "group-data-invalid/if:border-error",
       "group-data-disabled/if:pointer-events-none group-data-disabled/if:opacity-38",

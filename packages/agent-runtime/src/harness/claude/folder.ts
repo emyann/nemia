@@ -1,6 +1,7 @@
 /**
  * A harness folder as Claude Code reads it: the config folder a caller's sessions, server-state reads and sign-ins run under
- * (`CLAUDE_CONFIG_DIR`), and the one place the engine's own login and every MCP credential stay (`CLAUDE_SECURESTORAGE_CONFIG_DIR`).
+ * (`CLAUDE_CONFIG_DIR`), and the one place the engine's own login and every MCP credential stay (`CLAUDE_SECURESTORAGE_CONFIG_DIR`), which
+ * no walled session is given: it reads a copy of the login from a folder of its own (`handed.ts`).
  *
  * Claude Code keeps the needs-auth cache of its servers in its config folder, keyed by a server's name alone
  * (`mcp-needs-auth-cache.json`), so two callers' same-named servers share one entry unless each runs under a folder of its own. Its
@@ -12,7 +13,8 @@ import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { replaceFile } from '../../core/replace.ts';
-import { claudeConfigFile, claudeHome, claudeSeeded } from './trust.ts';
+import { setsFolderVariable, type HarnessArgs } from '../args.ts';
+import { claudeConfigFile, claudeHome, claudeSeeded, ownBytesOf } from './trust.ts';
 
 /** The needs-auth cache's file name, inside a config folder. */
 const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json';
@@ -27,25 +29,28 @@ export const claudeCredentialsHome = () => process.env.CLAUDE_SECURESTORAGE_CONF
 export const claudeFolderOf = (folder: string | undefined) => folder ?? (process.env.CLAUDE_CONFIG_DIR || claudeHome());
 
 /**
- * The environment that puts a session under the harness folder `folder` and keeps its credentials in the engine's own store; empty
+ * The environment that puts a session under the harness folder `folder` and has it read its credentials from `credentials`; empty
  * for a task with no folder.
  * @param folder The task's harness folder, or undefined for none.
+ * @param credentials The folder a walled session's login is copied to (`SpawnRequest.credentialsFolder`); the engine's own store unless
+ *   given, which every session outside a wall reads.
  */
-export const claudeFolderEnv = (folder: string | undefined) =>
+export const claudeFolderEnv = (folder: string | undefined, credentials: string = claudeCredentialsHome()) =>
   folder === undefined
     ? ({} satisfies Record<string, string>)
-    : ({ CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: claudeCredentialsHome() } satisfies Record<string, string>);
+    : ({ CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: credentials } satisfies Record<string, string>);
 
 /**
- * What a session of a task writes of its own, which a wall gives back to it: its config folder, where the engine's credentials are kept,
- * and the `.claude.json` that sits beside `~/.claude` where no `CLAUDE_CONFIG_DIR` moves it.
- * @param folder The task's harness folder, or undefined for the engine's own.
+ * What a session of a task writes of its own, which a wall gives back to it: its config folder, and the `.claude.json` that sits beside
+ * `~/.claude` where no `CLAUDE_CONFIG_DIR` moves it. Never where the engine's credentials are kept: a walled session
+ * reads copies (`handed.ts`). Nothing where the task's own `env` names its config folder, which a mount of the task gives it.
+ * @param config The task's configuration, or undefined for none.
  */
-export const claudeOwn = (folder: string | undefined) => [
-  claudeFolderOf(folder),
-  claudeCredentialsHome(),
-  ...(folder === undefined && !process.env.CLAUDE_CONFIG_DIR ? [claudeConfigFile()] : []),
-];
+export const claudeOwn = (config: HarnessArgs | undefined) => {
+  if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return [];
+  const folder = config?.harnessFolder;
+  return [claudeFolderOf(folder), ...(folder === undefined && !process.env.CLAUDE_CONFIG_DIR ? [claudeConfigFile()] : [])];
+};
 
 const Cache = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const readCache = Schema.decodeUnknownOption(Cache);
@@ -65,7 +70,7 @@ export const claudeFolderPrepared = (folder: string | undefined, held: readonly 
 /**
  * Removes the entries `names` from the needs-auth cache of the config folder `folder`: the servers whose token the engine holds, whose
  * entry there is wrong by construction and would keep them `needs-auth` for its fifteen minutes. Writes only where a name went, by
- * rename; a file that is not there or does not decode is left as it is. Never throws.
+ * rename; a file that is not there, is no regular file or does not decode is left as it is. Never throws.
  * @param folder The config folder whose cache is edited (`claudeFolderOf`).
  * @param names The names of the servers to forget.
  */
@@ -73,7 +78,7 @@ export const forgetHeldNeedsAuth = (folder: string, names: readonly string[]) =>
   if (names.length === 0) return;
   const file = path.join(folder, NEEDS_AUTH_CACHE);
   try {
-    const read = readCache(fs.readFileSync(file, 'utf8'));
+    const read = readCache(ownBytesOf(file)?.toString('utf8'));
     if (Option.isNone(read)) return;
     const kept = Object.fromEntries(Object.entries(read.value).filter(([name]) => !names.includes(name)));
     if (Object.keys(kept).length === Object.keys(read.value).length) return;

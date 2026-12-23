@@ -86,7 +86,8 @@ export const askedOf = (r: SpawnRequest) => {
     readOnlyMount: mounts.some((m) => m.readOnly),
     writableMount: mounts.some((m) => !m.readOnly),
     secretEnv: Object.keys(r.secretEnv ?? {}).length > 0,
-    credentials: Object.keys(r.mcpTokenFiles ?? {}).length > 0 || r.config?.harnessFolder !== undefined,
+    credentials:
+      Object.keys(r.mcpTokenFiles ?? {}).length > 0 || r.credentialsFolder !== undefined || r.config?.harnessFolder !== undefined,
     networkOpen: network === 'open',
     networkNone: network === 'none',
   } satisfies Asked;

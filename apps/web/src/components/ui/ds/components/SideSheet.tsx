@@ -8,6 +8,7 @@ import {
 } from "react-aria-components";
 import { cn, tv, type VariantProps } from "../utils";
 import { XIcon } from "../icons";
+import { MorphLayer, morphOrSlide, scrimMotion } from "../motion";
 import IconButton from "./IconButton";
 import { Body, Title } from "../primitives/Typography";
 
@@ -85,9 +86,12 @@ export type SideSheetProps = VariantProps<typeof styles> & {
  * MD3 side sheet, in two forms:
  *  - `standard` sits inline in the layout and collapses its own width
  *    (a `grid-template-columns: 1fr → 0fr` transition, no JS animation);
- *  - `modal` floats over a scrim, animated by React Aria's entering/exiting
- *    states.
- * Neither needs an animation library.
+ *  - `modal` floats over a scrim. It grows out of the control that opened it
+ *    over 300 ms and shrinks back into it over 200, as a dialog does: `Modal`
+ *    says how that control is found. With none, or once it is gone or out of
+ *    view, the sheet slides from its edge and off it.
+ * Neither needs an animation library, and under reduced motion both are drawn
+ * at once.
  *
  * The modal form is a React Aria `ModalOverlay` + `Modal` + **`Dialog`**, the
  * same three the `NavigationDrawer`'s modal variant is built from. The
@@ -168,33 +172,33 @@ export default function SideSheet(props: SideSheetProps) {
         }}
         className={cn(
           "bg-scrim/50 fixed inset-0 z-50 backdrop-blur-sm",
-          "data-entering:animate-in data-entering:fade-in-0 data-entering:duration-medium-2",
-          "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-4",
+          scrimMotion,
         )}
       >
         <AriaModal
           className={cn(
+            morphOrSlide[align],
             "fixed top-0 h-full w-fit",
             align === "left" ? "left-0" : "right-0",
-            "data-entering:animate-in data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-            "data-exiting:animate-out data-exiting:duration-short-4 data-exiting:ease-emphasized-accelerate",
-            align === "left"
-              ? "data-entering:slide-in-from-left data-exiting:slide-out-to-left"
-              : "data-entering:slide-in-from-right data-exiting:slide-out-to-right",
           )}
         >
-          {/* The dialog is the sheet itself rather than a wrapper around it:
-              React Aria focuses the dialog element on open, so anything that
-              asks "is focus inside the sheet?" — a test, a focus guard — has
-              to be able to answer yes for the element that takes it. */}
-          <AriaDialog
-            data-slot="side-sheet"
-            aria-label={ariaLabel ?? exitingLabel}
-            aria-labelledby={!ariaLabel && title ? titleId : undefined}
-            className={s.base({ className })}
-          >
-            {body}
-          </AriaDialog>
+          {({ isEntering, isExiting }) => (
+            <>
+              <MorphLayer isEntering={isEntering} isExiting={isExiting} />
+              {/* The dialog is the sheet itself rather than a wrapper around it:
+                  React Aria focuses the dialog element on open, so anything that
+                  asks "is focus inside the sheet?" — a test, a focus guard — has
+                  to be able to answer yes for the element that takes it. */}
+              <AriaDialog
+                data-slot="side-sheet"
+                aria-label={ariaLabel ?? exitingLabel}
+                aria-labelledby={!ariaLabel && title ? titleId : undefined}
+                className={s.base({ className })}
+              >
+                {body}
+              </AriaDialog>
+            </>
+          )}
         </AriaModal>
       </ModalOverlay>
     );
@@ -205,7 +209,7 @@ export default function SideSheet(props: SideSheetProps) {
   return (
     <div
       className={cn(
-        "duration-medium-2 ease-emphasized grid transition-[grid-template-columns]",
+        "duration-medium-2 ease-emphasized grid transition-[grid-template-columns] motion-reduce:transition-none",
         isOpen ? "grid-cols-[1fr]" : "grid-cols-[0fr]",
       )}
       aria-hidden={!isOpen}

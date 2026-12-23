@@ -25,6 +25,7 @@ import * as RPN from "react-phone-number-input";
 import flags from "react-phone-number-input/flags";
 
 import { CheckIcon, ChevronDownIcon, ErrorIcon, GlobeIcon } from "../icons";
+import { popUpMotion } from "../motion";
 import { composeTailwindRenderProps } from "../render-props";
 import { focusRing, tv } from "../utils";
 import { fieldStyles, type FieldVariantProps } from "./field-styles";
@@ -37,7 +38,7 @@ const styles = tv({
     label: "left-20",
     trigger: [
       focusRing(),
-      "flex h-10 shrink-0 items-center gap-1 rounded-shape-full px-2 text-on-surface-variant transition-colors duration-short-4",
+      "flex h-10 shrink-0 items-center gap-1 rounded-shape-full px-2 text-on-surface-variant transition-colors motion-reduce:transition-none duration-short-4",
       "hover:bg-on-surface/8 data-pressed:bg-on-surface/10",
       "data-disabled:text-on-surface/38",
     ],
@@ -46,11 +47,10 @@ const styles = tv({
       "[&>svg]:h-full [&>svg]:w-full",
     ],
     chevron:
-      "transition-transform duration-short-4 group-data-open/cs:rotate-180",
+      "transition-transform motion-reduce:transition-none duration-short-4 group-data-open/cs:rotate-180",
     popover: [
       "w-80 rounded-shape-extra-small bg-surface-container py-2 shadow-elevation-2",
-      "data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-entering:duration-short-4 data-entering:ease-emphasized-decelerate",
-      "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 data-exiting:duration-short-3",
+      popUpMotion,
     ],
     listBox: "max-h-[inherit] overflow-auto outline-none",
   },

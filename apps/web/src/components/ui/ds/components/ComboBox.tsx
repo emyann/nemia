@@ -35,6 +35,7 @@ import {
   XIcon,
   type IconProp,
 } from "../icons";
+import { popUpMotion } from "../motion";
 import { composeTailwindRenderProps } from "../render-props";
 import { fieldStyles, type FieldVariantProps } from "./field-styles";
 import { SelectItem } from "./Select";
@@ -56,11 +57,11 @@ const comboBoxStyles = tv({
       "group-data-invalid/tf:text-error group-data-invalid/tf:group-hover/tfc:text-on-error-container group-data-invalid/tf:group-hover/tfc:group-focus-within/tfc:text-error group-data-disabled/tf:text-on-surface/38",
     ],
     chevron:
-      "transition-transform duration-short-4 group-data-open/tf:rotate-180",
+      "transition-transform motion-reduce:transition-none duration-short-4 group-data-open/tf:rotate-180",
     chips: "contents",
     chip: [
       focusRing(),
-      "flex h-8 items-center gap-2 rounded-shape-small border border-outline-variant bg-surface-container-low pl-3 pr-1 text-label-large font-label-large text-on-surface-variant transition-colors duration-short-4",
+      "flex h-8 items-center gap-2 rounded-shape-small border border-outline-variant bg-surface-container-low pl-3 pr-1 text-label-large font-label-large text-on-surface-variant transition-colors motion-reduce:transition-none duration-short-4",
       "hover:bg-surface-container-high data-selected:border-transparent data-selected:bg-secondary-container data-selected:text-on-secondary-container",
       "group-data-disabled/tf:border-on-surface/12 group-data-disabled/tf:text-on-surface/38",
     ],
@@ -70,8 +71,7 @@ const comboBoxStyles = tv({
     ],
     popover: [
       "min-w-(--trigger-width) rounded-shape-extra-small bg-surface-container py-2 shadow-elevation-2",
-      "data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-entering:duration-short-4 data-entering:ease-emphasized-decelerate",
-      "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 data-exiting:duration-short-3",
+      popUpMotion,
     ],
     listBox: "max-h-[inherit] overflow-auto outline-none",
     // Same 48dp row as `MenuItem`, but inert: it is a message, not an option.

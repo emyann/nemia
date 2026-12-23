@@ -23,6 +23,7 @@ import {
   renderIcon,
   type IconProp,
 } from "../icons";
+import { popUpMotion } from "../motion";
 import { composeTailwindRenderProps } from "../render-props";
 import { fieldStyles, type FieldVariantProps } from "./field-styles";
 import { MenuItem } from "./MenuItem";
@@ -39,7 +40,7 @@ const styles = fieldStyles;
 const menuStyles = tv({
   slots: {
     chevron: [
-      "shrink-0 text-on-surface-variant transition-transform duration-short-4 group-data-open/tf:rotate-180",
+      "shrink-0 text-on-surface-variant transition-transform motion-reduce:transition-none duration-short-4 group-data-open/tf:rotate-180",
       // The select token set turns the trailing icon `primary` with focus.
       "group-data-focus-visible/tfc:text-primary group-data-open/tf:text-primary",
       "group-data-invalid/tf:group-data-focus-visible/tfc:text-error group-data-invalid/tf:group-data-open/tf:text-error",
@@ -47,8 +48,7 @@ const menuStyles = tv({
     ],
     popover: [
       "min-w-(--trigger-width) rounded-shape-extra-small bg-surface-container py-2 shadow-elevation-2",
-      "data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-entering:duration-short-4 data-entering:ease-emphasized-decelerate",
-      "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 data-exiting:duration-short-3",
+      popUpMotion,
     ],
     listBox: "max-h-[inherit] overflow-auto outline-none",
   },

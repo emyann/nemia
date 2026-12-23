@@ -30,11 +30,11 @@ const radioStyles = tv({
     target:
       "relative flex size-10 shrink-0 -m-2.5 items-center justify-center rounded-full",
     stateLayer: [
-      "absolute inset-0 rounded-full opacity-0 transition-opacity",
+      "absolute inset-0 rounded-full opacity-0 transition-opacity motion-reduce:transition-none",
       "group-hover/rd:state-opacity-hover group-data-focus-visible/rd:state-opacity-focus group-data-pressed/rd:state-opacity-pressed",
     ],
-    ring: "flex size-5 items-center justify-center rounded-full border-2 transition-colors duration-short-2",
-    dot: "size-2.5 rounded-full transition-transform duration-short-2 ease-standard",
+    ring: "flex size-5 items-center justify-center rounded-full border-2 transition-colors motion-reduce:transition-none duration-short-2",
+    dot: "size-2.5 rounded-full transition-transform motion-reduce:transition-none duration-short-2 ease-standard",
   },
   variants: {
     isSelected: {

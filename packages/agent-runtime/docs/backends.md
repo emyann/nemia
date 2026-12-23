@@ -31,7 +31,7 @@ request's words (`askedOf`):
 | `memoryLimit` | `resources.limits.memory` |
 | `readOnlyMount`, `writableMount` | `config.mounts` by `readOnly`; the session's `cwd` is not a mount |
 | `secretEnv` | `secretEnv`, the secrets laid in the process's environment |
-| `credentials` | `mcpTokenFiles`, or a `config.harnessFolder` holding the harness's credentials |
+| `credentials` | `mcpTokenFiles`, `credentialsFolder`, or a `config.harnessFolder` of the harness's |
 | `networkOpen`, `networkNone` | `network`, which is `open` where absent |
 
 The argv and the `cwd` are the other two things it is given: the argv is what it puts the process behind (the scope's prefix), and the
@@ -74,13 +74,25 @@ command it writes into the run file's plan (`detached.ts`), and the attached hol
 harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-exec` with a generated profile on macOS, bubblewrap on Linux and WSL2.
 
 **What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
-harness writes of its own (`HarnessSpec.own`, Claude Code's config and credentials folders, Codex's home)
+harness writes of its own (`HarnessSpec.own`, Claude Code's config folder, Codex's home)
 and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, the
-folder of each of its own remote servers' tokens and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
+folder of each of its own remote servers' tokens, the folder of its login's copy and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
 token and its expiry; the refresh token stays in the runtime's store, outside the wall, and only the host spends it (`mcp-token.ts`). It is the folder
 and not the file, since a bound file stays the one that was there at the start and a file the host renames into a bound folder is seen. It keeps the rest of the home, the runtime's store and the engine's
-`wall.denied` (the orchestrator hands its store root and Nemia's client config). What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
+`wall.denied` (the orchestrator hands its store root and Nemia's client config), and the folder Claude Code keeps every sign-in in. What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
 **refused** with words naming both, never started with a weaker wall. `readOnly` is the system's for every process the session starts.
+
+**Claude Code's own sign-ins are copied, not granted.** Claude Code keeps the account's login and every server's browser sign-in, refresh
+tokens included, in one `.credentials.json`, which no path of a wall can split. So its folder is kept from every walled session, and the host
+writes what one session may read under the runtime's store (`src/harness/claude/handed.ts`): the login without its refresh token
+(`claude-login`, `SpawnRequest.credentialsFolder`), and the access token of each server the task names (`claude-tokens`,
+`SpawnRequest.mcpTokenFiles`). Each is granted to read. What is due is refreshed by Claude Code itself, run outside the wall on its own
+file and under a config folder no session is granted, before a session starts and on the engine's tick while it runs; with no engine running, a session's login and tokens lapse. A walled
+task that names no harness folder runs under `claude-folder` in the store, since Claude Code's own config folder is the one that holds the
+file. That folder is made ready on the host at each hand-out, since a job prepares its own inside the wall, where Claude Code's is not there to
+read: it trusts the folders the engine's own `.claude.json` trusts then and no other (`claudeTrustFollowed`, which replaces a link, a FIFO or a folder a session left there), and a session to resume has its
+transcript carried in. A task whose `env` or `secretEnv` sets `CLAUDE_CONFIG_DIR` keeps the folder it names, and is handed no login. Where a copy
+cannot be written the spawn is refused, naming the folder. On macOS the sign-ins are in the Keychain, and where there is no file nothing is copied.
 
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
   parents first, so a read-only mount inside the session's folder is bound after it. Nothing else of the filesystem exists. The session has a
@@ -125,6 +137,9 @@ metadata alone, so a program that resolves its paths folder by folder reaches th
 
 ## What a walled session cannot do
 
+- **Keep a sign-in it makes itself.** The copies it reads are the host's to write, so a `/login` or a server's sign-in made from inside is
+  lost as the session ends. The way around: sign in through the engine (`mcpSignIn`, `harnessSignIn`) or in your own Claude Code, which
+  every session is then handed.
 - **Sign a commit.** Where the person's git configuration sets `commit.gpgsign`, the key and its agent lie in the home, out of reach, and
   `git commit` fails. The way around: the session commits with `git commit --no-gpg-sign`, or leaves its work uncommitted, which the run
   commits outside the wall when the step ends.

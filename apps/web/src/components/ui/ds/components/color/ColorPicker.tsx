@@ -8,6 +8,7 @@ import {
   Popover,
   ColorPicker as AriaColorPicker,
 } from "react-aria-components";
+import { popUpMotion } from "../../motion";
 import { cn, focusRing } from "../../utils";
 import ColorArea from "./ColorArea";
 import { ColorField } from "./ColorField";
@@ -47,7 +48,10 @@ export default function ColorPicker(props: ColorPickerProps) {
           <ColorSwatch />
           <span>{label}</span>
         </Button>
-        <Popover placement="top start" className="bg-surface-container">
+        <Popover
+          placement="top start"
+          className={cn("bg-surface-container", popUpMotion)}
+        >
           {/* Set the classname of popover */}
           <Dialog className="max-h-inherit box-border flex min-w-[192px] flex-col gap-2 overflow-auto p-4 outline-hidden">
             {children || (

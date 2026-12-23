@@ -21,6 +21,7 @@ import {
   claudeExecutableOf,
   claudeMcpSignIn,
   clearSignIn,
+  SIGN_IN_FOLDER,
   SIGN_IN_MS,
   type McpCli,
   type McpSignInAsk,
@@ -106,12 +107,6 @@ export type McpSignInState = {
 
 /** How a sign-out ended: a waiting sign-in was `cancelled`, or what was held of a finished one was removed (`signed-out`). */
 export type McpSignedOut = { readonly ended: (typeof SIGN_OUT_ENDS)[SignInWord] };
-
-/**
- * The folder, under the engine's root, a sign-in's `claude mcp add --scope local` files the server in, and its session runs in.
- * Exported only for the tests that import it.
- */
-export const SIGN_IN_FOLDER = 'mcp-sign-in';
 
 type Held = {
   readonly name: string;

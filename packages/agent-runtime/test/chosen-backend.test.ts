@@ -1,9 +1,10 @@
 /**
  * Where a session starts is chosen at each start (`chosenBackend`; the choice itself is proved, `contracts/wall-start.contract.ts`): an
  * engine built where the machine cannot wall, and given a wall while it runs, walls its next session; and the leave to run bare is
- * asked at every start. On Linux the wall's program is a stand-in on PATH, which refuses, then notes that it was run and runs its command.
+ * asked at every start. A walled start is refused the folder Claude Code keeps its sign-ins in, and a walled Claude Code reads a copy of
+ * its login. On Linux the wall's program is a stand-in on PATH, which refuses, then notes that it was run and runs its command.
  */
-import { describe, test, vi } from 'vitest';
+import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { story } from 'test-kit/checkpoints';
 import { commandHarness, Engine, type EngineShape } from '../src/index.ts';
 import { until, WAITED } from '../src/waits/index.ts';
 import { stepMono } from './clock.ts';
+import { STAND_IN } from './attached-held.ts';
 import { builtEngine } from './engine.ts';
 
 /** A stand-in bubblewrap: it notes its run in `noted`, then runs the command it was put in front of, or ends well for the probe. */
@@ -31,6 +33,18 @@ const walling = (noted: string) =>
 const planted = (bin: string, noted: string) => {
   fs.writeFileSync(path.join(bin, 'bwrap'), walling(noted), { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'true'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+};
+
+/** Claude Code's credentials folder planted with a login, the engine's own for the step `sub`, whose PATH finds the wall in `bin`. */
+const signedIn = (sub: TestContext, bin: string) => {
+  const store = scratch('ae-chosen-store-');
+  const login = { accessToken: 'login-1', refreshToken: 'planted-refresh', expiresAt: 4_102_444_800_000 };
+  fs.writeFileSync(path.join(store, '.credentials.json'), JSON.stringify({ claudeAiOauth: login }));
+  vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
+  vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', store);
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
+  sub.onTestFinished(() => void vi.unstubAllEnvs());
+  return store;
 };
 
 /** A command task filed on `engine` and ticked until it settles: its state. */
@@ -99,5 +113,27 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
     undo();
     assert.equal((await ran(sub, engine, cwd)).settled, 'succeeded');
     if (process.platform !== 'darwin') assert.equal(fs.readFileSync(noted, 'utf8'), 'walled\n');
+  });
+
+  s.test('refuses, walled, a session of any harness the folder Claude Code keeps its sign-ins in', async (sub) => {
+    const state = await ran(sub, engine, signedIn(sub, bin));
+    assert.deepEqual([state.settled, state.attempts[0]?.reason], ['failed', 'unstartable']);
+  });
+
+  s.test('starts a walled Claude Code on the copy of the login, under a config folder of its own', async (sub) => {
+    signedIn(sub, bin);
+    const [own, dir] = [scratch('ae-chosen-claude-'), scratch('ae-chosen-claude-cwd-')];
+    const claude = builtEngine(Engine.layer({ root: own, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN }));
+    const env = { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify({ output: { done: 1 } }) };
+    const id = await Effect.runPromise(claude.file({ brief: 'run it', cwd: dir, harness: 'claude', config: { env } }));
+    sub.onTestFinished(() => Effect.runPromise(Effect.ignore(claude.stop(id))));
+    await Effect.runPromise(claude.tick());
+    const seen = path.join(dir, 'env.json');
+    await until(sub, () => fs.existsSync(seen) && fs.readFileSync(seen, 'utf8').endsWith('}'), 'the session started', { everyMs: 50 });
+    const given = JSON.parse(fs.readFileSync(seen, 'utf8')) as NodeJS.ProcessEnv;
+    assert.equal(given.CLAUDE_SECURESTORAGE_CONFIG_DIR, path.join(own, 'claude-login'));
+    assert.equal(given.CLAUDE_CONFIG_DIR, path.join(own, 'claude-folder'));
+    const copy = fs.readFileSync(path.join(own, 'claude-login', '.credentials.json'), 'utf8');
+    assert.deepEqual([copy.includes('login-1'), copy.includes('planted-refresh')], [true, false]);
   });
 });

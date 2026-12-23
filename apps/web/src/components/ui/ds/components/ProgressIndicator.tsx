@@ -18,7 +18,7 @@ const styles = tv({
     value: "text-label-medium font-label-medium text-on-surface-variant tabular-nums",
     track: "relative w-full overflow-hidden rounded-shape-full",
     activeIndicator:
-      "absolute inset-y-0 left-0 rounded-shape-full bg-primary transition-[width] duration-medium-2 ease-standard",
+      "absolute inset-y-0 left-0 rounded-shape-full bg-primary transition-[width] motion-reduce:transition-none duration-medium-2 ease-standard",
     remainingTrack:
       "absolute inset-y-0 rounded-shape-full bg-secondary-container",
     stopIndicator:

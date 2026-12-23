@@ -30,8 +30,11 @@ export type WallAt = ScopeAt & {
   root: string;
   /** Folders and files a session may read besides its own (`EngineOptions.wall.reads`). */
   reads?: readonly string[] | undefined;
-  /** Folders no session may read, besides the home and the runtime's store (`EngineOptions.wall.denied`). */
-  denied?: readonly string[] | undefined;
+  /**
+   * Folders no session may read, besides the home and the runtime's store: the engine's `EngineOptions.wall.denied` and what a harness
+   * keeps its credentials in. A function is asked at each start.
+   */
+  denied?: readonly string[] | (() => readonly string[]) | undefined;
 };
 
 /**
@@ -278,15 +281,18 @@ const installRoot = () => {
 
 /**
  * What a session reads and writes at the machine's own places, besides what the task and the engine gave. A server's token is granted by
- * its folder, so the file the host renames over it as it refreshes is seen by the session.
+ * its folder, so the file the host renames over it as it refreshes is seen by the session, and so is the folder of its login's copy.
  */
 const machineOf = (r: SpawnRequest, own: readonly string[], at: WallAt) => {
   const darwin = process.platform === 'darwin';
   const tokens = Object.values(r.mcpTokenFiles ?? {}).map((file) => path.dirname(file));
+  const login = r.credentialsFolder === undefined ? [] : [r.credentialsFolder];
   const tmp = darwin && process.env.TMPDIR ? [realOf(process.env.TMPDIR)] : [];
   return {
     writes: [...own, ...tmp].filter(exists).map(realOf),
-    reads: [...(darwin ? [] : LINUX_READS), ...programsOf(process.env), installRoot(), ...tokens, ...(at.reads ?? [])].filter(exists),
+    reads: [...(darwin ? [] : LINUX_READS), ...programsOf(process.env), installRoot(), ...tokens, ...login, ...(at.reads ?? [])].filter(
+      exists,
+    ),
   };
 };
 
@@ -376,7 +382,7 @@ export const seatbeltProfileOf = (
 export const wallBackend = (at: WallAt) => {
   const host = hostBackend(at);
   const home = realOf(os.homedir());
-  const denied = [home, realOf(at.root), ...(at.denied ?? [])];
+  const deniedNow = () => [home, realOf(at.root), ...(typeof at.denied === 'function' ? at.denied() : (at.denied ?? [])).map(realOf)];
   const holds = () =>
     ({
       memoryLimit: host.declared.holds.memoryLimit,
@@ -413,6 +419,7 @@ export const wallBackend = (at: WallAt) => {
       if (placement.kind === 'refused') return { refused: refusals(placement.word) };
       const scoped = host.place(r);
       if (scoped !== undefined && 'refused' in scoped) return scoped;
+      const denied = deniedNow();
       const cwd = realOf(r.cwd);
       const mounts = (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly }));
       const machine = machineOf(r, own, at);

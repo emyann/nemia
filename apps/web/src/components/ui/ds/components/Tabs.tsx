@@ -1,10 +1,21 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import {
+  Component,
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   composeRenderProps,
+  type Key,
+  SelectionIndicator,
   Tab as AriaTab,
   TabList as AriaTabList,
+  TabListStateContext,
   TabPanel as AriaTabPanel,
   Tabs as AriaTabs,
   type TabListProps as AriaTabListProps,
@@ -22,7 +33,16 @@ import { Title } from "../primitives/Typography";
 
 const styles = tv({
   slots: {
-    base: "flex flex-col",
+    // Positioned: a leaving panel is placed in it. While a panel slides it is
+    // 12px out of the tabs, which would give a box that scrolls something to
+    // scroll sideways: the tabs clip for as long, and not at rest, where a
+    // ring or a shadow may reach out of them. The clip is put on as a panel
+    // enters, and goes in one step when the slide's own time has passed.
+    base: [
+      "relative flex flex-col",
+      "motion-safe:transition-[overflow-x] motion-safe:transition-discrete motion-safe:duration-0 motion-safe:delay-[calc(var(--md3-duration-short-2)+var(--md3-duration-short-4))]",
+      "motion-safe:has-[[data-slot=tab-panel][data-entering]]:transition-none motion-safe:has-[[data-slot=tab-panel][data-entering]]:overflow-x-clip",
+    ],
     list: [
       "relative flex w-full items-stretch",
       // The 1dp divider under the row (`…navigation-tab.divider.*`), drawn on
@@ -35,30 +55,58 @@ const styles = tv({
       "disabled:cursor-default",
     ],
     stateLayer:
-      "pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-short-4 group-hover/tab:state-opacity-hover group-data-focus-visible/tab:state-opacity-focus group-data-pressed/tab:state-opacity-pressed group-disabled/tab:opacity-0",
+      "pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/tab:state-opacity-hover group-data-focus-visible/tab:state-opacity-focus group-data-pressed/tab:state-opacity-pressed group-disabled/tab:opacity-0",
     // Label and indicator share a grid so the primary indicator can be exactly
     // as wide as the content above it.
-    content: "grid grid-rows-[1fr_auto] justify-items-center",
+    content: "grid justify-items-center",
     labelRow: "row-start-1 flex items-center gap-2 self-center py-2",
     // The icon's box, which a badge on a stacked icon is anchored on.
     iconBox: "relative flex shrink-0",
     icon: "size-6 shrink-0",
     label: "whitespace-nowrap",
-    indicator: "row-start-2 opacity-0 transition-opacity duration-short-4",
+    // Only the selected tab holds one, and React Aria sets it off from where
+    // the last one was. It measures that place before the old width is
+    // applied: kept on the physical left, in both directions, and with the
+    // width first, it starts exactly there.
+    indicator:
+      "transition-[width,translate] motion-reduce:transition-none duration-medium-1 ease-standard",
     // React Aria puts a panel in the tab order when nothing in it can take
     // focus, so it shows the ring like any stop. Drawn inside, as a table's
     // cells draw theirs: a panel runs to the edges of what holds it.
-    panel: [focusRing(), "py-4 -outline-offset-2"],
+    // The old panel goes in `short-2`, and the new one waits for it.
+    panel: [
+      focusRing(),
+      "py-4 -outline-offset-2",
+      "motion-safe:transition-[opacity,translate] motion-safe:duration-short-4 motion-safe:delay-(--md3-duration-short-2) motion-safe:ease-standard-decelerate",
+      "motion-safe:data-entering:transition-none motion-safe:data-entering:opacity-0",
+      "motion-safe:data-exiting:duration-short-2 motion-safe:data-exiting:delay-0 motion-safe:data-exiting:ease-standard-accelerate motion-safe:data-exiting:opacity-0",
+    ],
   },
   variants: {
     variant: {
       primary: {
-        indicator: "h-[3px] w-full min-w-6 rounded-t-[3px] bg-[color:var(--md-comp-primary-navigation-tab-active-indicator-color,var(--md-sys-color-primary))]",
+        // The indicator's row and its 24dp least width, kept in every tab:
+        // the label stands at the same place with and without it.
+        content: "min-w-6 grid-rows-[1fr_3px]",
+        indicator: "row-start-2 h-[3px] w-full [justify-self:left] rounded-t-[3px] bg-[color:var(--md-comp-primary-navigation-tab-active-indicator-color,var(--md-sys-color-primary))]",
       },
       secondary: {
         // Full-tab width and square, so it is positioned against the tab
         // rather than the label.
-        indicator: "absolute inset-x-0 bottom-0 h-0.5 bg-primary",
+        content: "grid-rows-[1fr]",
+        indicator: "absolute bottom-0 left-0 h-0.5 w-full bg-primary",
+      },
+    },
+    // The way the person went. The new panel comes from there, and the old
+    // one leaves against it.
+    way: {
+      forward: {
+        panel:
+          "motion-safe:data-entering:translate-x-3 motion-safe:data-exiting:-translate-x-3 motion-safe:rtl:data-entering:-translate-x-3 motion-safe:rtl:data-exiting:translate-x-3",
+      },
+      back: {
+        panel:
+          "motion-safe:data-entering:-translate-x-3 motion-safe:data-exiting:translate-x-3 motion-safe:rtl:data-entering:translate-x-3 motion-safe:rtl:data-exiting:-translate-x-3",
       },
     },
     isSelected: { true: {}, false: {} },
@@ -83,7 +131,6 @@ const styles = tv({
       class: {
         label: "text-[color:var(--md-comp-primary-navigation-tab-with-label-text-active-label-text-color,var(--md-sys-color-primary))]",
         icon: "text-[color:var(--md-comp-primary-navigation-tab-with-icon-active-icon-color,var(--md-sys-color-primary))]",
-        indicator: "opacity-100",
         stateLayer: "bg-[color:var(--md-comp-primary-navigation-tab-with-label-text-active-label-text-color,var(--md-sys-color-primary))]",
       },
     },
@@ -104,7 +151,6 @@ const styles = tv({
       class: {
         label: "text-on-surface",
         icon: "text-on-surface",
-        indicator: "opacity-100",
         stateLayer: "bg-on-surface",
       },
     },
@@ -127,6 +173,104 @@ type TabsVariant = "primary" | "secondary";
 const VariantContext = createContext<TabsVariant>("primary");
 /** `TabList` tells its tabs whether they share the width or size to content. */
 const ScrollableContext = createContext(false);
+
+type Way = "forward" | "back";
+/** `Tabs` tells its panels which way the person last went. */
+const WayContext = createContext<Way | undefined>(undefined);
+
+/** Compares the selected tab with the one before it, in the row's order, in
+    the render that changes the panels. With no tab before it, or one that is
+    gone from the row, there is no way: the panel only fades. */
+function WayProvider({ children }: { children: ReactNode }) {
+  // None while React Aria reads the tabs out of the tree.
+  const state = useContext(TabListStateContext);
+  const key = state?.selectedKey ?? null;
+  const [last, setLast] = useState<{ key: Key | null; way?: Way }>({ key });
+  if (key !== last.key) {
+    const keys = state ? [...state.collection.getKeys()] : [];
+    const from = last.key === null ? -1 : keys.indexOf(last.key);
+    const to = key === null ? -1 : keys.indexOf(key);
+    const way = to > from ? "forward" : "back";
+    setLast({ key, way: from < 0 || to < 0 ? undefined : way });
+  }
+  return <WayContext.Provider value={last.way}>{children}</WayContext.Provider>;
+}
+
+/** What places a leaving panel, by the inline properties it takes over. */
+const PLACED = [
+  "position",
+  "top",
+  "left",
+  "width",
+  "height",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+] as const;
+type Place = Partial<Record<(typeof PLACED)[number], string>>;
+
+/** A computed length to write back inline. It is said to three decimals and
+    cut to 1/64 px as it is read: a hair more, or the last word may wrap. */
+const sameLength = (value: string) => `${parseFloat(value) + 0.01}px`;
+
+/**
+ * Takes a leaving panel out of the flow at its own place, so that what is
+ * below the tabs goes at once where it will stay. The new panel is on the page
+ * in the same commit that marks this one as leaving, and has moved it by then:
+ * its place is read just before that commit, which only a class component can
+ * do (`getSnapshotBeforeUpdate`).
+ */
+class LeavingPlace extends Component<{
+  panel: RefObject<HTMLElement | null>;
+  isLeaving: boolean;
+  children: ReactNode;
+}> {
+  /** The inline values the placement took over, the caller's own. */
+  given: Place = {};
+
+  getSnapshotBeforeUpdate(before: { isLeaving: boolean }): Place | null {
+    const panel = this.props.panel.current;
+    if (!panel || before.isLeaving || !this.props.isLeaving) return null;
+    // The used size, which `offset*` would round to a whole pixel. It is said
+    // for the panel's own `box-sizing`, as it is then read.
+    const { width, height } = getComputedStyle(panel);
+    return {
+      position: "absolute",
+      top: `${panel.offsetTop}px`,
+      left: `${panel.offsetLeft}px`,
+      width: sameLength(width),
+      height: sameLength(height),
+      "margin-top": "0",
+      "margin-right": "0",
+      "margin-bottom": "0",
+      "margin-left": "0",
+    };
+  }
+
+  componentDidUpdate(
+    before: { isLeaving: boolean },
+    _state: unknown,
+    place: Place | null,
+  ) {
+    const style = this.props.panel.current?.style;
+    if (!style) return;
+    if (place) {
+      for (const name of PLACED) {
+        this.given[name] = style.getPropertyValue(name);
+        style.setProperty(name, place[name]!);
+      }
+    } else if (before.isLeaving && !this.props.isLeaving) {
+      // Gone back to before it had left: what the caller wrote is put back.
+      for (const name of PLACED)
+        style.setProperty(name, this.given[name] ?? "");
+    }
+  }
+
+  render() {
+    return this.props.children;
+  }
+}
 
 /* ---------------------------------------------------------------------- */
 
@@ -181,7 +325,15 @@ export type TabsProps = AriaTabsProps & {
  * badge guidelines: a large badge must not overlap what follows the icon).
  * It is read after the tab's name ("Inbox, 3").
  *
- * Deviations: **no swipe** between panels (a pointer gesture the kit does not
+ * **Motion.** One indicator glides to the selected tab in `medium-1`. The old
+ * panel slides 12px against the way the person went and fades, in `short-2`;
+ * the new one then comes 12px from that way in `short-4`. Both are mirrored
+ * right-to-left, and nothing plays on first render. For the `short-2` that both
+ * panels are there, the old one keeps its place out of the flow, and what is
+ * below does not jump.
+ *
+ * Deviations: **the content fades as it slides** (Material slides tabs without
+ * a fade); **no swipe** between panels (a pointer gesture the kit does not
  * own, and the spec itself warns it collides with other swipeable content).
  * Vertical orientation is React
  * Aria's, not Material's: the spec has horizontal tabs only, so a vertical set
@@ -203,7 +355,7 @@ export function Tabs({
         {...props}
         className={composeTailwindRenderProps(className, s.base())}
       >
-        {children}
+        <WayProvider>{children}</WayProvider>
       </AriaTabs>
     </VariantContext.Provider>
   );
@@ -353,7 +505,10 @@ export function Tab({
                   <Badge value={badge} />
                 ) : null}
               </span>
-              <span data-slot="tab-indicator" className={s.indicator()} />
+              <SelectionIndicator
+                data-slot="tab-indicator"
+                className={s.indicator()}
+              />
             </span>
           </>
         );
@@ -367,19 +522,32 @@ export type TabPanelProps = AriaTabPanelProps;
 /**
  * The content a tab shows: React Aria's `TabPanel`, its `id` matching its
  * `Tab`'s, labelled by that tab and shown only while it is selected. It
- * draws 16dp of space above and below its content and nothing else.
+ * draws 16dp of space above and below its content and nothing else. It slides
+ * and fades in as its tab is chosen, and stays on the page, inert, for the
+ * moment it takes to leave.
  *
  * Spec: https://m3.material.io/components/tabs/{overview,specs,guidelines,accessibility}
  */
-export function TabPanel({ className, ...props }: TabPanelProps) {
-  const s = styles({ variant: useContext(VariantContext) });
+export function TabPanel({ className, children, ...props }: TabPanelProps) {
+  const s = styles({
+    variant: useContext(VariantContext),
+    way: useContext(WayContext),
+  });
+  const ref = useRef<HTMLDivElement>(null);
 
   return (
     <AriaTabPanel
       data-slot="tab-panel"
       {...props}
+      ref={ref}
       className={composeTailwindRenderProps(className, s.panel())}
-    />
+    >
+      {composeRenderProps(children, (children, { isExiting }) => (
+        <LeavingPlace panel={ref} isLeaving={isExiting}>
+          {children}
+        </LeavingPlace>
+      ))}
+    </AriaTabPanel>
   );
 }
 

@@ -19,17 +19,17 @@ const styles = tv({
       "data-disabled:text-on-surface/38 data-disabled:pointer-events-none",
     ],
     track: [
-      "relative flex h-8 w-13 shrink-0 items-center rounded-shape-full border-2 transition-colors duration-short-4",
+      "relative flex h-8 w-13 shrink-0 items-center rounded-shape-full border-2 transition-colors motion-reduce:transition-none duration-short-4",
     ],
     // Handle wrapper = 40px state-layer target, slides across the track.
     target:
-      "absolute top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-shape-full transition-[left] duration-short-4 ease-standard",
+      "absolute top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-shape-full transition-[left] motion-reduce:transition-none duration-short-4 ease-standard",
     stateLayer: [
-      "absolute inset-0 rounded-shape-full opacity-0 transition-opacity",
+      "absolute inset-0 rounded-shape-full opacity-0 transition-opacity motion-reduce:transition-none",
       "group-hover/sw:state-opacity-hover group-data-focus-visible/sw:state-opacity-focus group-data-pressed/sw:state-opacity-pressed",
     ],
     handle:
-      "relative flex items-center justify-center rounded-shape-full transition-all duration-short-4 ease-standard",
+      "relative flex items-center justify-center rounded-shape-full transition-all motion-reduce:transition-none duration-short-4 ease-standard",
     icon: "",
   },
   variants: {

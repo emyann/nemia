@@ -61,6 +61,9 @@ export const claudeCli = (executable: string) =>
       child.on('close', (code) => resolve({ code, out }));
     })) satisfies McpCli;
 
+/** The folder, under the engine's root, a sign-in's `claude mcp add --scope local` files the server in, and its session runs in. */
+export const SIGN_IN_FOLDER = 'mcp-sign-in';
+
 /**
  * The Claude Code every road runs — a session, held or a job, its sign-in check, its quota, a `claude mcp` child — so the key a sign-in
  * is filed under is the key a session computes, and the sign-in asked is the one the session meets. In order:

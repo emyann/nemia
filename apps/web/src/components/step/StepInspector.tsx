@@ -9,6 +9,7 @@ import { foldTranscript, sessionToRead } from '../../lib/transcript';
 import { useStepTranscript, type Following } from '../../lib/useStepTranscript';
 import { Button } from '@/components/ui/ds';
 import { StepSide } from './side/StepSide';
+import { laidOutIn } from '@/lib/laidOut';
 import { stepPartOf } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { useUnchecked } from '@/lib/useUnchecked';
@@ -114,7 +115,7 @@ function toSaidIn(card: HTMLElement, step: string) {
   const slot = card.querySelector(`[data-part-said="${CSS.escape(step)}"]`);
   const body = card.closest<HTMLElement>('[data-bar-body]');
   if (!slot || !body) return;
-  const top = slot.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+  const top = laidOutIn(body, slot).top + body.scrollTop;
   body.scrollTo({ top: Math.max(0, top - SAID_MARGIN) });
 }
 

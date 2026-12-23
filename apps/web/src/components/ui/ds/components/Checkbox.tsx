@@ -28,11 +28,11 @@ const styles = tv({
     target:
       "relative flex size-10 shrink-0 -m-2.5 items-center justify-center rounded-shape-full",
     stateLayer: [
-      "absolute inset-0 rounded-shape-full opacity-0 transition-opacity",
+      "absolute inset-0 rounded-shape-full opacity-0 transition-opacity motion-reduce:transition-none",
       "group-hover/cb:state-opacity-hover group-data-focus-visible/cb:state-opacity-focus group-data-pressed/cb:state-opacity-pressed",
     ],
     box: [
-      "flex size-[18px] items-center justify-center rounded-[2px] border-2 transition-colors duration-short-2",
+      "flex size-[18px] items-center justify-center rounded-[2px] border-2 transition-colors motion-reduce:transition-none duration-short-2",
       "group-data-focus-visible/cb:outline-none",
     ],
     icon: "size-[18px] text-[color:var(--md-comp-checkbox-selected-icon-color,var(--md-sys-color-on-primary))]",

@@ -133,8 +133,13 @@ const trustedUnder = (cwd: string, folder: string) => {
  *
  * `end` is the session's end — the held prompt released and the SDK's own controller aborted, so the child goes — and it is safe to
  * call twice: it runs on the caller's `stop` and again when the ask returns, whichever comes first.
+ * @param servers The servers the session is opened with, by name, spelled as a task's session is handed them.
+ * @param cwd The folder the session runs in.
+ * @param executable The Claude Code to run, undefined for the Agent SDK's own.
+ * @param stop Ends the ask and its session once it fires.
+ * @param folder The config folder the session runs under, undefined for the engine's own.
  */
-const claudeMcpStatus: McpStatusAsk = async (servers, cwd, executable, stop, folder) => {
+export const claudeMcpStatus: McpStatusAsk = async (servers, cwd, executable, stop, folder) => {
   const abort = new AbortController();
   let close = () => {};
   const held: AsyncIterable<never> = {

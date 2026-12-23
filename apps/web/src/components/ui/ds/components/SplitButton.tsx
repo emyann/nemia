@@ -12,7 +12,7 @@ const styles = tv({
     base: "inline-flex items-stretch gap-0.5",
     // The trailing icon turns over while the menu is open.
     chevron:
-      "transition-transform duration-short-4 ease-standard group-aria-expanded/button:rotate-180",
+      "transition-transform motion-reduce:transition-none duration-short-4 ease-standard group-aria-expanded/button:rotate-180",
   },
 });
 

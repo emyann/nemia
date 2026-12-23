@@ -610,9 +610,8 @@ What moved from 0.3.270, for the card that designs the GitHub sign-in on this:
 - The three undeclared methods carry the same control-request subtypes as before (`mcp_authenticate`, `mcp_oauth_callback_url`,
   `mcp_clear_auth`), and `mcpAuthenticate`'s answer has the same six keys. The authorize URL still carries PKCE S256 and the scopes
   GitHub's MCP server asks for.
-- **Unmeasured, as on 0.3.270 and deliberately:** the token exchange, which needs the owner's client secret in Claude Code's own
-  store, and so whether a sign-in completes and a second session finds it. `izq1-measurement.md` measured both on 0.3.270; neither was
-  re-run here, so the GitHub sign-in card either carries those two or measures them itself.
+- **The token exchange was not run here**: it was measured since against a stub provider, and a second session finds the sign-in
+  (*Claude Code's credentials file*).
 
 What the GitHub sign-in card measured of the CLI, **Claude Code 2.1.308, 2026-10-22**, each with a throwaway `CLAUDE_CONFIG_DIR` and a
 scratch cwd, and no browser (`harness/mcp-sign-in.ts`, the browser road, is built on these; a server whose provider offers a code signs in
@@ -720,7 +719,7 @@ sessions, its server-state reads and its sign-ins as `CLAUDE_CONFIG_DIR=<harness
 engine's own Claude folder (`claudeFolderEnv`, `src/harness/claude/folder.ts`). Read off the 0.3.333 binary: that second variable, which
 Claude Code does not document, places `.credentials.json` apart from the config folder, an empty value meaning `~/.claude`, and the file is
 opened with `O_NOFOLLOW`, so a symlinked credentials file is refused. So the login and every MCP credential stay in the one file they are in
-today, and no refresh token is held twice; the needs-auth cache, `.claude.json` (trust of folders, a local-scope server) and `projects/`
+today, and no refresh token is held twice (a walled session is given copies with none: *Claude Code's credentials file*); the needs-auth cache, `.claude.json` (trust of folders, a local-scope server) and `projects/`
 (transcripts) are the folder's. **Measured:** `test/claude-folder.boundary.test.ts`, on the bundled binary, that `claude auth status` finds a login
 planted in the store only when it is given. A bump that drops the variable fails that test, and the folder per factory waits until it is designed
 again; on macOS the variable also changes the keychain item's name, so this is declared and measured for Linux only.
@@ -728,12 +727,37 @@ again; on macOS the variable also changes the keychain item's name, so this is d
 What follows from it: before each session, a folder's `.claude.json` is given the trust of each folder the engine's own file trusts and it says
 nothing of (`claudeSeeded`; made holding them where there is none), so a place the machine trusts reads trusted in every factory's folder, however
 late either trust came, and the read (`folderTrust`) falls back on the engine's file for such a folder until then; a place the machine does not trust,
-or one the folder's file says `false` of, is given nothing; the transcript of a session is looked for in the task's folder, then the engine's own, and the run file
+or one the folder's file says `false` of, is given nothing (the runtime's own folder for walled sessions, `claude-folder`, holds the engine's trust
+and no more, a trust taken back included: `claudeTrustFollowed`); the transcript of a session is looked for in the task's folder, then the engine's own, and the run file
 keeps the folder (`RunFile.harnessFolder`, an attached session's `request.config`); a sign-in's progress is kept by server name and folder
 (`signInKeyOf`); and before a session or a state read, the entries of servers whose token the runtime holds are taken out of that folder's
 needs-auth cache (`forgetHeldNeedsAuth`), since a read made before the sign-in wrote them. A state read hands the helper of a held token
 (`withTokenHelpers`, after `mcpServerOf`) as a step's session is handed it: before 2026-12-03 it dropped it, so a server signed in by a code never
 read `connected` there, though the line above says it did.
+
+## Claude Code's credentials file (2026-12-23)
+
+What the copies a walled session reads rest on (`src/harness/claude/handed.ts`), measured on the bundled Claude Code **2.1.354** with scratch
+folders, a stub provider and a stub MCP server on this machine. None of it is documented, so `test/claude-handed.boundary.test.ts` holds the
+key, the refresh on connect and the login's copy on the bundled binary.
+
+- **One file for every sign-in.** `.credentials.json` holds `claudeAiOauth` (the account's login) and `mcpOAuth["<name>|<hash>"]` for each
+  server signed in to by the browser, refresh tokens included. Claude Code replaces it by rename.
+- **The hash** is the first 16 hex digits of the sha256 of `JSON.stringify({ type, url, headers })`, the headers in the order the session is
+  handed them, and `{}` where there are none (`mcpKeyOf`). `oauth` is outside it. A server only discovered has an entry with an empty
+  `accessToken`.
+- **A server given a `headersHelper` does not use its stored sign-in**: it sends the helper's token.
+- **A server's token is refreshed as Claude Code connects**, with 4 minutes left and not with 15. A state read of that one server is enough, and
+  the file then holds the new refresh token.
+- **A session runs on a login with no refresh token, from a folder it cannot write.** It takes up a file replaced there on its next turn, and
+  recovered from a refused token once a new file came 1.5 s later; a longer gap is unmeasured. The folder was made read-only by its mode, not
+  by a wall. There a server that is not signed in takes about 15 s to read `needs-auth`, not 0.5 s.
+- **The usage question asks the login's token host for a refresh** where the login has lapsed or has 4 minutes left, and not with 20.
+  A refresh the token host refuses (a login planted with a made-up refresh token) is answered in under a second: Claude Code empties the
+  login in its file, and the copy is taken back. A real login's
+  refresh completes (2.1.354, 2026-12-23, unwalled): made due 4 minutes ahead and handed out, its file held a new access token and a new
+  refresh token, its expiry 8 hours on, in 2.2 s, and a turn ran on the copy, which holds no refresh token.
+- **macOS** keeps these in the Keychain: nothing there is read, copied or measured.
 
 ## Installing a harness
 

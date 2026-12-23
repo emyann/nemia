@@ -1,3 +1,4 @@
+import { popUpMotion } from "../motion";
 import { tv, type VariantProps } from "../utils";
 
 /**
@@ -46,8 +47,7 @@ export const datePickerStyles = tv({
     /** The docked picker's popover. */
     popover: [
       "w-90 overflow-hidden rounded-shape-large bg-surface-container-high text-on-surface shadow-elevation-3 outline-none",
-      "data-entering:animate-in data-entering:fade-in-0 data-entering:slide-in-from-top-2 data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-      "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-3",
+      popUpMotion,
     ],
     calendar: "flex flex-col outline-none",
     header: "flex shrink-0 items-center",
@@ -58,10 +58,10 @@ export const datePickerStyles = tv({
       "data-disabled:text-on-surface/38",
     ],
     menuIcon:
-      "shrink-0 transition-transform duration-short-4 group-aria-expanded/dpi:rotate-180",
+      "shrink-0 transition-transform motion-reduce:transition-none duration-short-4 group-aria-expanded/dpi:rotate-180",
     /** Hover, focus and press for every interactive part but the date. */
     stateLayer: [
-      "pointer-events-none absolute inset-0 rounded-[inherit] bg-on-surface-variant opacity-0 transition-opacity",
+      "pointer-events-none absolute inset-0 rounded-[inherit] bg-on-surface-variant opacity-0 transition-opacity motion-reduce:transition-none",
       "group-data-hovered/dpi:state-opacity-hover group-data-focus-visible/dpi:state-opacity-focus group-data-pressed/dpi:state-opacity-pressed",
       "group-data-disabled/dpi:hidden",
     ],
@@ -83,7 +83,7 @@ export const datePickerStyles = tv({
       "group-data-disabled/dpi:text-on-surface/38 group-data-unavailable/dpi:text-on-surface/38 group-data-today/dpi:group-data-disabled/dpi:border-on-surface/38",
     ],
     dayStateLayer: [
-      "pointer-events-none absolute inset-0 rounded-shape-full bg-on-surface-variant opacity-0 transition-opacity",
+      "pointer-events-none absolute inset-0 rounded-shape-full bg-on-surface-variant opacity-0 transition-opacity motion-reduce:transition-none",
       "group-data-today/dpi:bg-primary",
       "group-data-hovered/dpi:state-opacity-hover group-data-focus-visible/dpi:state-opacity-focus group-data-pressed/dpi:state-opacity-pressed",
     ],

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
+import { pressArea, pressMotion } from "../motion";
 import { focusRing, tv } from "../utils";
 import { type IconComponent, XIcon } from "../icons";
 
@@ -12,17 +13,21 @@ const styles = tv({
     base: "relative inline-flex flex-col-reverse items-end gap-2",
     fab: [
       focusRing(),
-      "group/fab relative inline-flex shrink-0 items-center justify-center rounded-shape-full shadow-elevation-3 transition-all duration-short-4 ease-standard hover:shadow-elevation-4",
+      "group/fab relative inline-flex shrink-0 items-center justify-center rounded-shape-full shadow-elevation-3 hover:shadow-elevation-4",
+      pressMotion.all,
+      pressArea.own,
     ],
     list: "flex flex-col items-end gap-1",
     item: [
       focusRing(),
-      "group/item relative inline-flex h-14 items-center gap-2 rounded-shape-full px-6 shadow-none transition-shadow duration-short-4 ease-standard",
+      "group/item relative inline-flex h-14 items-center gap-2 rounded-shape-full px-6 shadow-none",
       "text-title-medium font-title-medium",
       "hover:shadow-elevation-4 data-focus-visible:shadow-elevation-3 data-pressed:shadow-elevation-3",
+      pressMotion.shadow,
+      pressArea.own,
     ],
     stateLayer:
-      "absolute inset-0 rounded-[inherit] pointer-events-none opacity-0 transition-opacity",
+      "absolute inset-0 rounded-[inherit] pointer-events-none opacity-0 transition-opacity motion-reduce:transition-none",
     icon: "relative inline-flex shrink-0",
     label: "relative whitespace-nowrap",
   },
@@ -132,7 +137,8 @@ export type FabMenuProps = {
  *   FAB on large windows; this is the FAB menu itself, at every width (use
  *   `Menu` with a FAB trigger where a page wants the other).
  * - **Motion.** The FAB's change into the close button eases its size; the
- *   items appear without Material's enter and exit transition.
+ *   items appear without Material's enter and exit transition. The FAB and
+ *   the items dip to 97 % while pressed (`DESIGN.md`, "Motion").
  * - **Scrolling.** Items that do not fit are not scrolled behind the close
  *   button: keep to six.
  * - **Close button anchor.** A small or large FAB's close button takes its

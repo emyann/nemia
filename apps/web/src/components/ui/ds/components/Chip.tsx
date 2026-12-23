@@ -1,5 +1,6 @@
 "use client";
 
+import { pressArea, pressMotion } from "../motion";
 import { cn, focusRing, tv, type VariantProps } from "../utils";
 import {
   Button,
@@ -33,10 +34,16 @@ const styles = tv({
   slots: {
     base: [
       focusRing(),
-      "group/chip h-8 rounded-shape-small border border-outline-variant inline-flex items-center relative overflow-hidden transition-colors duration-short-4",
+      "group/chip h-8 min-w-0 rounded-shape-small border [--press-outline:1px] border-outline-variant inline-flex items-center relative",
+      pressMotion.colors,
+      pressArea.own,
     ],
+    // The row clips what does not fit, and not the root: the root would cut
+    // the area that keeps a press as the chip dips. A pixel wider than its
+    // content on each side, or it shaves the last letter.
+    row: "relative -mx-px flex h-full min-w-0 items-center overflow-hidden px-px",
     stateLayer: [
-      "absolute inset-0 transition pointer-events-none",
+      "absolute inset-0 rounded-[inherit] transition motion-reduce:transition-none pointer-events-none",
       "opacity-0 group-hover/chip:state-opacity-hover group-data-focus-visible/chip:state-opacity-focus group-data-pressed/chip:state-opacity-pressed group-data-dragging/chip:state-opacity-dragged",
     ],
     icon: "px-2",
@@ -89,7 +96,7 @@ const styles = tv({
     {
       isSelected: true,
       class: {
-        base: "border-secondary-container border-0 text-on-secondary-container bg-secondary-container",
+        base: "border-secondary-container border-0 [--press-outline:0px] text-on-secondary-container bg-secondary-container",
         icon: "text-on-secondary-container",
       },
     },
@@ -210,7 +217,9 @@ type ChipProps = AssistChipProps | FilterChipProps | InputChipProps;
  * — 32dp container, 8dp corners, 18dp icons, 16dp padding (8dp next to an
  * icon), secondary-container when selected with a leading check.
  * Deviations: the container is the hit area (32dp, no 48dp expansion — the
- * a11y page only asks not to go *below* the default); the outline uses
+ * a11y page only asks not to go *below* the default); a pressed chip dips to
+ * 97 % (`DESIGN.md`, "Motion"), and of a chip with two buttons, the one that
+ * is pressed; the outline uses
  * `outline-variant` (the spec's default) rather than the `outline` role the
  * a11y page offers as one way to signal interactivity — use a labelled
  * `ChipGroup` for that instead. Of the overview's four variants the kit
@@ -266,7 +275,7 @@ function AssistChip({
         className={styles().stateLayer({ variant: "assist" })}
       />
 
-      <div className="relative flex items-center">
+      <div className={styles().row()}>
         {Icon && (
           <div
             className={styles({
@@ -354,7 +363,7 @@ function FilterChip(props: FilterChipProps) {
             data-slot="state-layer"
             className={styles().stateLayer({ variant: "filter" })}
           />
-          <div className="relative flex items-center">
+          <div className={styles().row()}>
             {isSelected ? (
               <div
                 className={styles({
@@ -467,15 +476,20 @@ function InputChip({
 
   // A chip that is also pressed has two actions, and Material asks for two
   // focusable elements: the chip's own, then its remove button. Each draws
-  // its own state layer and focus ring.
+  // its own state layer and focus ring, and dips by itself inside the
+  // outline, which stays still and clips.
   if (onRemove && buttonProps.onPress) {
     const { isDisabled } = buttonProps;
     const part = focusRing({
       className:
-        "group/part relative flex h-full items-center rounded-shape-small text-inherit -outline-offset-2",
+        cn(
+          "group/part relative flex h-full items-center rounded-shape-small text-inherit -outline-offset-2 [--press-outline:0px]",
+          pressMotion.alone,
+          pressArea.own,
+        ),
     });
     const partLayer = cn(
-      "pointer-events-none absolute inset-0 bg-on-secondary-container opacity-0 transition",
+      "pointer-events-none absolute inset-0 bg-on-secondary-container opacity-0 transition motion-reduce:transition-none",
       "group-hover/part:state-opacity-hover group-data-focus-visible/part:state-opacity-focus group-data-pressed/part:state-opacity-pressed",
     );
     return (
@@ -485,6 +499,7 @@ function InputChip({
         data-disabled={isDisabled || undefined}
         className={cn(
           styles({ ...variants, isDisabled }).base(),
+          "overflow-hidden before:content-none",
           !isDisabled &&
             "focus-within:border-on-secondary-container focus-within:bg-secondary-container focus-within:text-on-secondary-container",
           typeof className === "string" && className,
@@ -547,7 +562,7 @@ function InputChip({
             data-slot="state-layer"
             className={styles().stateLayer({ variant: "filter" })}
           />
-          <div className="relative flex items-center">
+          <div className={styles().row()}>
             {leading(renderProps)}
             {label}
             {onRemove && (

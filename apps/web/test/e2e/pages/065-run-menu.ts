@@ -60,6 +60,7 @@ export default {
       await expectVisible(prune, 'Prune opens its own dialog once the menu closes');
       await page.keyboard.press('Escape');
       await expectCount(prune, 0, 'and Escape closes it, nothing pruned');
+      await expectVisible(page.locator('button[data-run-menu]:focus'), "and the focus is back on the menu's button");
 
       const remove = await askRunAction(page, 'Remove…', `Remove ${id}`);
       await expectVisible(remove.locator('[data-remove-run]').getByRole('button', { name: 'Remove', exact: true }), 'Remove asks first');

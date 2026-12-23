@@ -7,6 +7,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { digestFieldOf, outlineOf, partTitle, type ReaderOutline, type ReaderPart } from '@/lib/closeoutDigest';
+import { laidOutIn } from '@/lib/laidOut';
 import { reasonWords } from '@/lib/waitLine';
 import { whenWords } from '@/lib/runWords';
 import type { StepView } from '@/lib/runView';
@@ -167,7 +168,7 @@ function scrollToField(body: HTMLElement, field: string) {
   let box = body.parentElement;
   while (box !== null && getComputedStyle(box).overflowY !== 'auto') box = box.parentElement;
   if (drawn === undefined || box === null) return;
-  box.scrollTop += drawn.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop);
+  box.scrollTop += laidOutIn(box, drawn).top - parseFloat(getComputedStyle(box).paddingTop);
 }
 
 /**

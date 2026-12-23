@@ -279,7 +279,7 @@ export const attachedOptions = (r: SpawnRequest) => {
     },
     env: {
       ...withoutTelemetry(process.env),
-      ...claudeFolderEnv(c?.harnessFolder),
+      ...claudeFolderEnv(c?.harnessFolder, r.credentialsFolder),
       ...c?.env,
       ...r.secretEnv,
       ...CLAUDE_JOB_ENV,

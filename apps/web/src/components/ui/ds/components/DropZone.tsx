@@ -11,7 +11,7 @@ import { focusRing, tv } from "../utils";
 const styles = tv({
   extend: focusRing,
   base: [
-    "flex flex-col items-center justify-center gap-3 rounded-shape-medium border-2 border-dashed border-outline-variant bg-surface-container-low p-6 text-center text-body-medium font-body-medium text-on-surface-variant transition-colors duration-short-4",
+    "flex flex-col items-center justify-center gap-3 rounded-shape-medium border-2 border-dashed border-outline-variant bg-surface-container-low p-6 text-center text-body-medium font-body-medium text-on-surface-variant transition-colors motion-reduce:transition-none duration-short-4",
     "data-drop-target:border-primary data-drop-target:bg-primary/8",
     // React Aria puts an unseen button in the zone, for a paste or a drop by
     // the keyboard: when Tab stops on it, the zone shows the ring.

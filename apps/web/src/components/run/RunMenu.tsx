@@ -77,7 +77,8 @@ export function RunMenu({ run }: { run: RunDetail }) {
 /**
  * The popover an action's question is asked in, once its press in a menu was made, beside `anchor` (the menu's button, the listed run's
  * row or card), named as the action (`ASKED`): `asked` is the run and the action, null while none is; `onClose` closes it, on Escape, a
- * press outside, Keep it, Cancel, Close, or the write done; `leave` sends a removal back to Runs, asked on the run's own page.
+ * press outside, Keep it, Cancel, Close, or the write done; `leave` sends a removal back to Runs, asked on the run's own page. It keeps
+ * the last question asked, its name with it, while it rolls up: `asked` is null by then.
  */
 export function QuestionPopover({
   anchor,
@@ -90,6 +91,8 @@ export function QuestionPopover({
   onClose: () => void;
   leave?: boolean;
 }) {
+  const [last, setLast] = useState(asked);
+  if (asked && asked !== last) setLast(asked);
   return (
     <Popover
       triggerRef={anchor}
@@ -98,10 +101,10 @@ export function QuestionPopover({
         if (!open) onClose();
       }}
       placement="bottom end"
-      aria-label={asked ? ASKED[asked.action](asked.run.id) : 'Actions on the run'}
+      aria-label={last ? ASKED[last.action](last.run.id) : 'Actions on the run'}
       className="max-h-[inherit] w-[min(24rem,calc(100vw-2rem))] space-y-3 overflow-y-auto"
     >
-      {asked && <RunQuestion run={asked.run} action={asked.action} onClose={onClose} leave={leave} />}
+      {last && <RunQuestion run={last.run} action={last.action} onClose={onClose} leave={leave} />}
     </Popover>
   );
 }

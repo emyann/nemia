@@ -5,7 +5,8 @@
  * folder under the home, reading a `PATH` entry that links into the system and writing its worktree, runs inside the wall. A session that
  * runs on while the host refreshes its MCP server's token, against a stub provider that takes each refresh token once, reads the new one,
  * asks the provider nothing and reaches no other token. A session whose task names one of two servers a person signed in to by the browser
- * reads that one's token, and neither Claude Code's credentials file nor the other's. Skipped, with the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ * reads that one's token, and neither Claude Code's credentials file nor the other's. Skipped, with the probe's words, where the
+ * machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';

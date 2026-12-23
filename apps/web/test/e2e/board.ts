@@ -660,8 +660,8 @@ export async function backToRun(page: Page) {
  * A step's part at L on the step's own page, reached by pressing the step's closed row in the run page's ledger where its bar is not
  * open for that step (the run page reads a step only when it is opened), then the bar's Open the step. The page is then the step's: a
  * caller that goes on reading the run page returns to it first (`backToRun`). Opened from another step's page, the run page comes
- * first. On the step's own page, that part. It is handed over at rest: the sheet that held the bar gone, and the step's conversation, which
- * moves the part as it comes in, read.
+ * first. On the step's own page, that part. Reached from the run's page, it is handed over at rest: the sheet that held the bar gone, and
+ * the step's conversation, which moves the part as it comes in, read.
  * @param page The run's page.
  * @param step The step's name.
  */

@@ -1045,6 +1045,20 @@ export const everyView = Effect.fn('everyView')(function* () {
   return { views, unreadable } satisfies TaskList;
 });
 
+/**
+ * The tasks not over: each not settled, or whose last attempt has no end on record. As `viewsOf` reads them, over the tasks the store
+ * holds no settled mark of (`marked`), so a store of finished tasks costs the marks and no journal; one that keeps no marks has every
+ * journal read. A mark is of a task no harness lists a session of (`toMark`), so none that runs is left out.
+ */
+export const unfinishedViews = Effect.fn('unfinishedViews')(function* () {
+  const journal = yield* Journal;
+  const marks = journal.marked ? yield* journal.marked : [];
+  const marked = new Set<string>(marks.map((mark) => mark.taskId));
+  const { views, unreadable } = yield* viewsOf((yield* journal.list).filter((id) => !marked.has(id)));
+  const unfinished = views.filter(({ state }) => state.settled === null || state.attempts.at(-1)?.ended === null);
+  return { views: unfinished, unreadable } satisfies TaskList;
+});
+
 /** Why the look left a task's last session unread, by its name in `unreadWhy`; none for a task never spawned. */
 const unreadOfTask = (state: State, unreadWhy: ReadonlyMap<string, string> | undefined) => {
   const last = state.attempts.at(-1);

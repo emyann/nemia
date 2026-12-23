@@ -117,6 +117,23 @@ test('a warm task reads the rows another writer appended since, and a task forgo
   );
 });
 
+test('a task read once is read from its rows each time, and is not kept for the read after', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('a', event(1)));
+  assert.deepEqual(done(s.rows.readOnce('a')), [filed, event(1)]);
+  rewritten(s, 'a', 1, { kind: 'filed', rewritten: true });
+  const now = [{ kind: 'filed', rewritten: true }, event(1)];
+  assert.deepEqual(done(s.rows.read('a')), now, 'the read after holds nothing of it: it reads the rows');
+  rewritten(s, 'a', 2, { kind: 'starting', rewritten: true });
+  assert.deepEqual(
+    done(s.rows.readOnce('a')),
+    [now[0], { kind: 'starting', rewritten: true }],
+    'and it answers the rows, not what a read holds',
+  );
+  assert.deepEqual(done(s.rows.readOnce('gone')), []);
+});
+
 /** Writes `doc` over the task's row `seq` in place, as no append does: a read that answers it read the row again. */
 const rewritten = (s: ReturnType<typeof rows>, task: string, seq: number, doc: unknown) =>
   done(

@@ -93,7 +93,7 @@ const sessionsAtWork = (views: readonly TaskView[], releases: string) =>
 /** Reads the three releases and the sessions at work off the engine's records, and words them (`versionLines`). */
 export const versions = Effect.fn('versions')(function* (home: string) {
   const e = yield* EngineService;
-  const listed = yield* asked('version', e.list());
+  const listed = yield* asked('version', e.unfinished());
   const sessions = sessionsAtWork(listed.views, realReleasesDir(home));
   return yield* tried(() => {
     const running = runningRelease();

@@ -67,7 +67,7 @@ export const Narrow: Story = {
     await waitFor(() => expect(sheet.querySelectorAll('[data-reader-part]').length).toBe(1));
     const trigger = within(sheet).getByRole('button', { name: /Part/ }).getBoundingClientRect();
     await expect(trigger.height, 'the select is drawn above the part').toBeGreaterThan(0);
-    await expect(trigger.right).toBeLessThanOrEqual(sheet.getBoundingClientRect().right);
+    await expect(trigger.right, 'within half a pixel').toBeLessThanOrEqual(sheet.getBoundingClientRect().right + 0.5);
     await expect(within(sheet).queryByRole('tab', { name: /Constraints/ }), 'the tabs are folded into the select').toBeNull();
     await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
     await userEvent.click(within(sheet).getByRole('button', { name: /Part/ }));
@@ -119,11 +119,11 @@ export const Wide: Story = {
   },
   play: async () => {
     const sheet = await opened();
-    const reading = sheet.getBoundingClientRect().width;
+    const reading = sheet.offsetWidth;
     await userEvent.click(within(sheet).getByRole('tab', { name: /Files/ }));
     await waitFor(() => expect(sheet.querySelector('[data-reader-wide]')).not.toBeNull());
-    await waitFor(() => expect(sheet.getBoundingClientRect().width).toBeGreaterThan(reading));
-    await expect(sheet.getBoundingClientRect().width).toBeLessThanOrEqual(innerWidth);
+    await waitFor(() => expect(sheet.offsetWidth).toBeGreaterThan(reading));
+    await expect(sheet.offsetWidth).toBeLessThanOrEqual(innerWidth);
   },
 };
 
@@ -239,8 +239,8 @@ async function authored() {
   return sheet;
 }
 
-/** The width an element of the sheet is drawn at. */
-const widthOf = (sheet: HTMLElement, selector: string) => sheet.querySelector(selector)?.getBoundingClientRect().width ?? 0;
+/** The width an element of the sheet is laid out at, in whole pixels: its drawn box is off by a rounding while the sheet slides in. */
+const widthOf = (sheet: HTMLElement, selector: string) => sheet.querySelector<HTMLElement>(selector)?.offsetWidth ?? 0;
 
 /**
  * An authored view drawn whole, wide: every field under its title, each group's title over its fields, a text in a reading column, a

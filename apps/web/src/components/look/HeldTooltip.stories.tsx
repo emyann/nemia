@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import michroma from '@fontsource/michroma/files/michroma-latin-400-normal.woff2?url';
+import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { Body, Focusable, Label, TooltipTrigger } from '@/components/ui/ds';
 import { cn, focusRing } from '@/components/ui/ds/utils';
@@ -181,5 +183,49 @@ export const ScrolledToByTheFocus: StoryObj<{ short: string }> = {
     await frames(3);
     await expect(mark, 'the scroll closed nothing: the tooltip still describes the mark').toHaveAttribute('aria-describedby');
     await expect(document.getElementById(mark.getAttribute('aria-describedby') ?? ''), 'and it says the whole').toHaveTextContent(SAID);
+  },
+};
+
+/** The face the late mark is written in, and what lets its file through: held until the story's play asks for it. */
+const LATE = 'Late face';
+const late = { arrive: () => {} };
+
+/**
+ * A mark focused before its face is in, as on a page just opened: the face lays its text out again at another width, and the tooltip is
+ * drawn once it has, and stays open.
+ */
+export const FaceArrivesLate: StoryObj<{ short: string }> = {
+  args: { short: 'every record' },
+  tags: ['network'],
+  parameters: {
+    msw: [
+      http.get('/late-face', async () => {
+        await new Promise<void>((arrived) => {
+          late.arrive = arrived;
+        });
+        return HttpResponse.redirect(new URL(michroma, window.location.href).href);
+      }),
+    ],
+  },
+  render: ({ short }) => (
+    <div style={BOARD}>
+      <Case name="late">
+        <span style={{ fontFamily: `'${LATE}', sans-serif` }}>{short}</span>
+      </Case>
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const mark = triggerOf(canvasElement, 'late');
+    const { width } = mark.getBoundingClientRect();
+    const face = new FontFace(LATE, 'url(/late-face)');
+    document.fonts.add(face);
+    await userEvent.tab();
+    await expect(mark).toHaveFocus();
+    await frames(6);
+    late.arrive();
+    await face.loaded;
+    await waitFor(() => expect(Math.abs(mark.getBoundingClientRect().width - width)).toBeGreaterThan(1));
+    await frames(6);
+    await expect(mark, 'the tooltip describes the mark as its face laid it out').toHaveAttribute('aria-describedby');
   },
 };

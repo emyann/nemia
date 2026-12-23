@@ -1,13 +1,12 @@
 /**
- * A count that rolls once when a press changes it: the new figure comes in from the side the count grows from, below when it rises and
- * above when it falls, as the old one leaves (`rolling.css`). It draws its first figure at once, and under reduced motion every figure.
- * It is for a count a person's own press moves; a value that ticks by itself never rolls.
+ * A count that rolls once when it changes, whoever changed it: the new figure comes in from the side the count grows from, below when it
+ * rises and above when it falls, as the old one leaves (`rolling.css`). It draws its first figure at once, and under reduced motion every
+ * figure. It is for a count of things: a clock, a cost, tokens and the stats page's figures never roll. A count drawn before its read is
+ * in is keyed by whether it is, so the first read is drawn and not rolled to.
  */
 import { useState } from 'react';
+import { stillAsked } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-
-/** Whether the person asked for less motion, read as the count changes. */
-const stillAsked = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The count, in figures of one width.
@@ -19,7 +18,7 @@ export function RollingCount({ value }: { value: number }) {
   const { now, was } = shown;
   const way = was !== null && now < was ? 'down' : 'up';
   return (
-    <span data-rolling-count={was === null ? 'still' : way} className="inline-grid overflow-hidden align-bottom tabular-nums">
+    <span data-rolling-count={was === null ? 'still' : way} className="inline-grid overflow-clip align-baseline tabular-nums">
       {was !== null && (
         <span key={`was-${was}`} aria-hidden="true" className="rolling-out" onAnimationEnd={() => setShown({ now, was: null })}>
           {was}

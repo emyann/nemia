@@ -25,10 +25,10 @@
 }
 
 .rolling-in {
-  animation: rolling-in var(--md3-duration-medium-2) var(--ease-standard);
+  animation: rolling-in var(--look-roll) var(--ease-standard-decelerate);
 }
 
 .rolling-out {
   grid-area: 1 / 1;
-  animation: rolling-out var(--md3-duration-medium-2) var(--ease-standard) forwards;
+  animation: rolling-out var(--look-roll) var(--ease-standard-decelerate) forwards;
 }

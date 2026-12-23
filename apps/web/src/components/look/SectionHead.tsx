@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Body, Label, Tag } from '../ui/ds';
 import { CutTag } from './CutTag';
 import { MeaningTag } from './MeaningTag';
+import { RollingCount } from './RollingCount';
 
 /** How a section's count chip is drawn by its meaning: the kit's tag in the section's role, outlined and quiet where it holds none. */
 const COUNT_TAG = {
@@ -35,8 +36,9 @@ function CountTag({
 }
 
 /**
- * A section's head, the one the pages of the board share: its count, in the mono face, and its word in small caps, on a cut tag in the
- * section's colour; quiet at zero. */
+ * A section's head, the one the pages of the board share: its count, in the mono face, which rolls when it changes, and its word in small
+ * caps, on a cut tag in the section's colour; quiet at zero.
+ */
 export function SectionHead({ count, word, tone }: { count: number; word: string; tone: 'yours' | 'alive' | 'rest' }) {
   const drawn = count === 0 ? 'quiet' : tone;
   const tag = COUNT_TAG[drawn];
@@ -46,7 +48,7 @@ export function SectionHead({ count, word, tone }: { count: number; word: string
         <CountTag count={count} drawn={drawn} tag={tag}>
           <span className="inline-flex items-baseline gap-2.5">
             <Body size="large" component="span" className="font-mono">
-              {count}
+              <RollingCount value={count} />
             </Body>
             <Label size="large" component="span" className="uppercase">
               {word}

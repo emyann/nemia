@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { accountLitOf, frameTabsOf, litOf, nextVisit, photograph, storeLineOf, themeOf } from '../board.ts';
+import { pageSlides } from '../caught.ts';
 import { expectCount, expectTexts, expectUncut, expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
@@ -31,6 +32,26 @@ async function expectTab(page: Page, name: string, assertion: string, place = PL
   }
   await expectVisible(storeLineOf(page, place).and(litOf(page)), `${assertion}: the sidebar lights ${place}`);
   await expectCount(litOf(page), 1, `${assertion}: and no other place`);
+}
+
+/**
+ * A press on Settings' strip slides the page the way the person went, from the right to a tab after and from the left to one before, and
+ * the window never scrolls sideways as it does.
+ */
+async function slides(page: Page) {
+  await page.goto(new URL('/settings', page.url()).href);
+  await idle(page);
+  for (const [tab, side] of [
+    ['Roles', 1],
+    ['Setup', -1],
+  ] as const) {
+    const frames = await pageSlides(page, () => tabOf(page, tab).click());
+    const said = JSON.stringify(frames.map(({ x }) => Math.round(x)));
+    if (!frames.some(({ x }) => x * side > 0) || frames.some(({ x }) => x * side < 0))
+      throw new Refused(`a press on ${tab} slides its page from the ${side > 0 ? 'right' : 'left'} — it was drawn at ${said}`);
+    if (frames.some(({ over }) => over > 0)) throw new Refused(`and the window does not scroll sideways as ${tab} comes`);
+    await idle(page);
+  }
 }
 
 /** One press on the Library's strip: Add-ons opens its own page, its tab alone selected, the rail and header saying Library. */
@@ -145,6 +166,7 @@ export default {
       await keys(page);
       await onPhone(page);
       if (size) await page.setViewportSize(size);
+      await slides(page);
       await libraryPress(page);
     } finally {
       if (size) await page.setViewportSize(size);

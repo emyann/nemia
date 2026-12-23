@@ -245,7 +245,7 @@ export function NewCard({ factory }: { factory?: string }) {
       <CutPress onPress={() => setOpen(true)} data-new-card="">
         New card
       </CutPress>
-      <SideSheet variant="modal" title="New card" isOpen={open} onClose={() => setOpen(false)}>
+      <SideSheet variant="modal" title="New card" isOpen={open} onClose={() => setOpen(false)} className="from-yours">
         {open && <NewCardForm shown={factory} onDone={() => setOpen(false)} />}
       </SideSheet>
     </>

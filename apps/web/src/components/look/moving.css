@@ -1,0 +1,33 @@
+/*
+ * The board's own motion times (`DESIGN.md`, *Motion*), where Material has no step for them: what leaves, what comes or closes a gap, a
+ * count that rolls, and the edge and the ring of a step that newly waits on you. `lib/motion.ts` holds the first two for Motion, and
+ * `test/motion.test.ts` refuses a copy that drifts.
+ */
+:root {
+  --look-go: 110ms;
+  --look-come: 180ms;
+  --look-roll: 160ms;
+  --look-edge: 240ms;
+  --look-ring: 320ms;
+}
+
+/*
+ * The colours of a kit dialog that grows from the look's own yellow button, said on the layer the kit draws while it grows
+ * (`ui/ds/motion.ts`): the kit reads the pressed button's ground, which is transparent since its shape is a part inside it, and the first
+ * ground the panel holds, which in a cut frame is its yellow edge. `from-yours` names the first; `cut-panel` the second, and the frame's
+ * cut, 24 pixels. A kit release that renames the layer or its variables is caught by `test/e2e/motion.test.ts`.
+ */
+.from-yours > [data-slot='morph-layer'],
+[data-slot='morph-layer']:has(+ .from-yours) {
+  --motion-from-color: var(--meaning-yours);
+}
+
+.cut-panel > [data-slot='morph-layer'] {
+  --motion-surface-color: var(--md-sys-color-surface-container-low);
+  clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 24px 100%, 0 calc(100% - 24px));
+}
+
+/* A fold that is closed takes no height from its first frame: React Aria writes its height a frame later, after the morph is measured. */
+.cut-panel [data-slot='disclosure']:not([data-expanded]) [data-slot='disclosure-panel'] {
+  --disclosure-panel-height: 0px;
+}

@@ -37,10 +37,10 @@ const prerenderInlinedOnBuild = {
   },
 };
 
-/** Gives every page the zoom of its wide diagrams, bundled with the site. */
-const diagramZoom = {
-  name: 'docs:diagram-zoom',
-  hooks: { 'astro:config:setup': ({ injectScript }) => injectScript('page', "import '/src/zoom.ts';") },
+/** Gives every page the zoom of its wide diagrams and the growth of its search dialog, bundled with the site. */
+const pageScripts = {
+  name: 'docs:page-scripts',
+  hooks: { 'astro:config:setup': ({ injectScript }) => injectScript('page', "import '/src/search.ts';\nimport '/src/zoom.ts';") },
 };
 
 /** How a block of code is drawn: in the board's own pair of code themes (`apps/web/src/lib/highlight.ts`), on the board's well. */
@@ -77,7 +77,7 @@ export default defineConfig({
   },
   integrations: [
     prerenderInlinedOnBuild,
-    diagramZoom,
+    pageScripts,
     starlight({
       title: 'Nemia',
       logo: { src: './public/favicon.svg', alt: '' },

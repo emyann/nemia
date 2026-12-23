@@ -60,7 +60,13 @@ export function GateHead({
   return (
     <header data-gate-head className="min-w-0 space-y-3 pb-5">
       <div className="flex min-h-8 items-center justify-between gap-4">
-        <Label size="medium" component={title === null ? 'h2' : 'p'} data-gate-eyebrow className="min-w-0 break-words text-yours uppercase">
+        <Label
+          size="medium"
+          component={title === null ? 'h2' : 'p'}
+          data-gate-eyebrow
+          data-wait-ring
+          className="min-w-0 break-words text-yours uppercase"
+        >
           Approve {step.name}
           {step.current && ` · try ${step.current.try}`}
         </Label>

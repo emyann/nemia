@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
+import { boxOf, caught, same } from '../caught.ts';
 import { cardsPath, photograph, heldIn, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { FACTORIES, hiringStarts, WORKFLOWS, worked } from '../seed.ts';
@@ -88,7 +89,8 @@ export default {
    * repositories, that it is not wired, naming the edit, then, wired, the one its wiring names (`wiredOnTwo`). A workflow whose step
    * the factory hires no one into says so in the package's words, with no Start. Once the factory hires into it, the start sends
    * `?factory=` and no repository, the record names the factory and the repository its wiring gives, and the card stays in the inbox,
-   * started. The card, the hires, the factory's file, the agent hired and the run are taken back.
+   * started, its place on the page the one the run's head starts from. The card, the hires, the factory's file, the agent hired and the
+   * run are taken back.
    */
   name: 'inbox-factory',
   route: '/inbox',
@@ -135,12 +137,13 @@ export default {
       );
       await settled(other);
       await photograph(other, path.join(OUT, `inbox-factory-start-${theme}.png`), { fullPage: true });
-      const [started] = await Promise.all([
-        other.waitForResponse((r) => r.request().method() === 'POST' && cardsPath(CARD, 'start').test(new URL(r.url()).pathname), {
-          timeout: WAIT_MS,
-        }),
-        form.getByRole('button', { name: 'Start' }).click(),
-      ]);
+      const card = await boxOf(other, `[data-travels="${CARD}"]`);
+      const answered = other.waitForResponse(
+        (r) => r.request().method() === 'POST' && cardsPath(CARD, 'start').test(new URL(r.url()).pathname),
+        { timeout: WAIT_MS },
+      );
+      const move = await caught(other, () => form.getByRole('button', { name: 'Start' }).click(), '[data-travelled]', 600);
+      const started = await answered;
       const sent = new URL(started.url()).searchParams;
       if (sent.get('factory') !== factory || sent.has('repo'))
         throw new Refused(`the start names the factory in its query, and no repository — it was sent to ${started.url()}`);
@@ -148,6 +151,10 @@ export default {
         throw new Refused(`the api starts the card in ${factory} — it answered ${started.status()}: ${await started.text()}`);
       const { id } = (await started.json()) as { id: string };
       await other.waitForURL(`**/runs/${id}`, { timeout: WAIT_MS });
+      if (move === null || !same(move.from, card))
+        throw new Refused(
+          `the card becomes its run's head — the head started at ${JSON.stringify(move?.from)}, the card stood at ${JSON.stringify(card)}`,
+        );
       const record = storedRecord(id) as {
         factory?: string;
         repo?: string;

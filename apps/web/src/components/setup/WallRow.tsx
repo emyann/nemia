@@ -109,6 +109,9 @@ function Folding({ name, children }: { name: 'allowed' | 'switch' | 'ask' | 'tro
  * The switch's two writes and what is asked before the first: whether the ask is open, the write (`act`), the switch's input, which the
  * focus comes back to, what a press on the switch and a close of the ask do, and what is said of a write that failed (`trouble`). Only
  * the api's refusal says nothing changed; any other failure may have been taken, and is said no more once the wall reads as it asked.
+ *
+ * The focus comes back once a press is answered, each press by its own `submittedAt`: an answer that comes before the write was drawn as
+ * pending changes `isPending` in no render.
  * @param press What the switch does where the wall stands now.
  */
 function useBareSwitch(press: WallPress) {
@@ -127,14 +130,14 @@ function useBareSwitch(press: WallPress) {
       void queryClient.invalidateQueries({ queryKey: ['readiness'] });
     },
   });
-  const { isPending, error, variables } = act;
+  const { isPending, submittedAt, error, variables } = act;
   const asItAsked = variables === null ? press !== 'takeBack' : press === 'takeBack';
   const trouble = error && !asItAsked ? `${error instanceof WriteRefusal ? 'Not changed' : 'Not confirmed'}: ${error.message}` : null;
   useEffect(() => {
     if (isPending || !answered.current) return;
     answered.current = false;
     toggle.current?.focus();
-  }, [isPending]);
+  }, [isPending, submittedAt]);
   const close = () => {
     setAsking(false);
     act.reset();

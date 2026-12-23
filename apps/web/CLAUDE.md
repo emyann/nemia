@@ -189,10 +189,11 @@ here.
   reaches an approved picture, and a name already in place (no candidate left, its approved picture the bytes git last held as its
   candidate) passes, so an approval run again moves nothing and exits 0. `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
   tests (`LOOK_RUNS`, `e2e/look.ts`), `--look` never; CI runs it in its `e2e-stories` job, beside `e2e-look`; `npm test` never does. One file:
-  `npm run stories -- <file>.stories.tsx`. It runs one story file at a time, each a Chromium page of about a gigabyte, on a machine
-  whose memory is shared; one a core under CI (`CI` set); and as many as `STORIES_WORKERS=<n>` asks anywhere, an ask no whole number
-  refused as the config loads (`storiesWorkersOf`, `.storybook/workers.ts`, proved by `contracts/stories-workers.contract.ts`), the
-  bound said on the runner's first line. A story axe fails today says `a11y: { test: 'todo' }` itself, and the
+  `npm run stories -- <file>.stories.tsx`. It runs one story file at a time on a machine whose memory is
+  shared, two at most where `STORIES_WORKERS=<n>` asks more; one a core under CI (`CI` set), or as many as is asked; an ask no whole
+  number is refused as the config loads (`storiesWorkersOf`, `.storybook/workers.ts`, proved by `contracts/stories-workers.contract.ts`),
+  the bound said on the runner's first line. The files one worker runs share its page (`isolate: false`): a story puts back what it
+  changes of the page or of a module. A story axe fails today says `a11y: { test: 'todo' }` itself, and the
   count only shrinks.
 - A page body's stories (`Pages/`, the runs page's `components/run/RunsPage.stories.tsx` the pattern) answer its reads through MSW
   (`parameters.msw`), with handlers over fixtures typed by `objects`' own types (`.storybook/fixtures/`), so a key the api renames

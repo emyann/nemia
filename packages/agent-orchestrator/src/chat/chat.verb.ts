@@ -24,12 +24,8 @@ import { FeedDoor } from '../feed/feed.store.ts';
 import { followFeed } from '../feed/feed.verb.ts';
 import { writesPublished } from '../pace/pace.store.ts';
 import type { StepMoment } from '../following/following.ts';
-import { setting } from '../config/config.store.ts';
-import { StoreRoot } from '../config/root.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
-import { informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
-import { kindOf } from '../run-state/run-state.ts';
-import { runsSummarized } from '../summary/summary.verb.ts';
+import { runsWaiting } from '../run-list/run-list.verb.ts';
 import {
   appendAnswer,
   appendOutbox,
@@ -85,14 +81,6 @@ export type ChatPlace = {
   readonly dir: string;
   readonly wakes: boolean;
   readonly whyNot: string | null;
-};
-
-/**
- * How the runs that wait on the person are read, as the board's list reads them: the informer its caller keeps, a fresh one for a
- * caller that keeps none; the store and whether to verify them are the program's (`StoreRoot`, `StoreConfig`).
- */
-export type ChatReads = {
-  readonly runs?: InformerMemo;
 };
 
 /** A page of history: its events, oldest first, the id to ask `before` for the page older, the stream's cursor, and the presence. */
@@ -170,23 +158,11 @@ const listed = (place: ChatPlace) =>
 /** What the chat at `place` is projected from, read now. */
 const sourcesOf = (place: ChatPlace) => Effect.map(listed(place), (read) => read.sources);
 
-/** How many runs wait on the person across every factory, as the board's list counts them (`kindOf`). */
-const waitingNow = (reads: ChatReads) =>
-  Effect.gen(function* () {
-    const e = yield* EngineService;
-    const runs = yield* runsSummarized(e, {
-      home: yield* StoreRoot,
-      memo: reads.runs ?? informerMemo(),
-      verify: yield* setting('verifyRest'),
-    });
-    return runs.filter((run) => kindOf(run) === 'waiting').length;
-  });
-
 /** Where the task is, off its sources and their projection. */
-const presenceNow = (place: ChatPlace, sources: ChatSources, events: readonly ChatEvent[], reads: ChatReads) =>
+const presenceNow = (place: ChatPlace, sources: ChatSources, events: readonly ChatEvent[]) =>
   Effect.gen(function* () {
     const mark = yield* tried(() => readReadMark(place.dir));
-    return presenceOf(sources.phase ?? undefined, yield* waitingNow(reads), events, mark, place.wakes, place.whyNot);
+    return presenceOf(sources.phase ?? undefined, yield* runsWaiting, events, mark, place.wakes, place.whyNot);
   });
 
 /**
@@ -196,12 +172,11 @@ const presenceNow = (place: ChatPlace, sources: ChatSources, events: readonly Ch
 export const chatHistory = Effect.fn('chatHistory')(function* (
   place: ChatPlace,
   page: { readonly before?: string; readonly limit?: number } = {},
-  reads: ChatReads = {},
 ) {
   const sources = yield* sourcesOf(place);
   const events = projectChat(sources);
   const { events: shown, before } = yield* tried(() => chatPage(events, page.before, page.limit));
-  const presence = yield* presenceNow(place, sources, events, reads);
+  const presence = yield* presenceNow(place, sources, events);
   return { events: shown, before, cursor: chatCursor(cursorOf(sources)), presence } satisfies ChatHistory;
 });
 
@@ -252,7 +227,6 @@ type Moved = { kind: 'moment'; m: ChatFollowed } | { kind: 'beat' } | { kind: 'f
  */
 type Held = {
   readonly e: Engine;
-  readonly reads: ChatReads;
   place: ChatPlace;
   stamp: string;
   spans: TaskSpan[];
@@ -361,10 +335,12 @@ const looked = (h: Held, placeOf: () => ChatPlace) =>
 /** What `moved` asks read, folded into what `h` holds. */
 const folded = (h: Held, placeOf: () => ChatPlace, moved: Moved) =>
   Effect.gen(function* () {
-    if (moved.kind === 'runs') h.waiting = yield* waitingNow(h.reads);
+    if (moved.kind === 'runs') h.waiting = yield* runsWaiting;
     else if (moved.kind === 'beat') yield* Effect.all([viewed(h), lastRead(h), filesRead(h)], { discard: true });
-    else if (moved.kind === 'files') yield* looked(h, placeOf);
-    else if (moved.m.kind === 'events') {
+    else if (moved.kind === 'files') {
+      h.waiting = yield* runsWaiting;
+      yield* looked(h, placeOf);
+    } else if (moved.m.kind === 'events') {
       const at = followedOf(h);
       if (at) h.sources = withEvents(h.sources, at.attempt, moved.m.events, moved.m.cursor);
     } else if (moved.m.kind === 'state' || moved.m.kind === 'moved' || moved.m.kind === 'settled') yield* viewed(h);
@@ -417,7 +393,8 @@ const following = (h: Held, follow: ChatFollow, beatMs: number): Stream.Stream<M
  * `rest` holds the sources it listed and folds into them only what moved: each moment of the task's session from `follow` (its events by
  * id into the session followed; its view read again on a state, a move or its end, which brings a new attempt, read whole, the words
  * said to it and its phase), the chat's files read again when the folder's sizes or times move (looked at every `filesMs`), and the runs
- * that wait on the person counted again when a run's line reaches the feed. Where the follow is refused or ends, it reads the record
+ * that wait on the person counted again (`runsWaiting`) when a run's line reaches the feed and on each look at the files, since a run's
+ * status may be written after its line. Where the follow is refused or ends, it reads the record
  * every `beatMs` — the view, the last session's transcript from its cursor, the files — and asks for the follow again. A task other
  * than the one listed (`placeOf` read on each look at the files) is listed again whole. A read that fails is sent as `unreadable` and
  * read again on the next look until it works, then `readable`; `rest` itself never fails.
@@ -425,7 +402,6 @@ const following = (h: Held, follow: ChatFollow, beatMs: number): Stream.Stream<M
 export const followChat = Effect.fn('followChat')(function* (
   placeOf: () => ChatPlace,
   after: string | undefined,
-  reads: ChatReads,
   follow: ChatFollow,
   { filesMs = FILES_CHECK_MS, beatMs = RECORD_BEAT_MS }: { readonly filesMs?: number; readonly beatMs?: number } = {},
 ) {
@@ -437,10 +413,10 @@ export const followChat = Effect.fn('followChat')(function* (
   const events = projectChat(sources);
   const then = after === undefined ? [] : projectChat(yield* tried(() => sourcesAt(sources, readChatCursor(after), after)));
   const mark = yield* tried(() => readReadMark(place.dir));
-  const waiting = yield* waitingNow(reads);
+  const waiting = yield* runsWaiting;
   const presence = presenceOf(sources.phase ?? undefined, waiting, events, mark, place.wakes, place.whyNot);
   const first: ChatChanges = { events: changedSince(then, events), cursor: chatCursor(cursorOf(sources)), presence };
-  const h: Held = { e, reads, place, stamp, spans, files, sources, events, mark, waiting, shown: JSON.stringify(presence), unread: null };
+  const h: Held = { e, place, stamp, spans, files, sources, events, mark, waiting, shown: JSON.stringify(presence), unread: null };
   const looks = Stream.tick(Duration.millis(filesMs)).pipe(
     Stream.drop(1),
     Stream.map(() => ({ kind: 'files' }) satisfies Moved),

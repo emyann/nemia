@@ -1,9 +1,18 @@
 ---
-name: ds-theme
-description: "Use when the look of this project's design system is to change: a colour, a font, a weight, corners, elevation, motion or dark mode, anything in DESIGN.md or the theme folder, and when the Material 3 (MD3) kit in the ds folder is updated. Writes the project's DESIGN.md from a brief, generates the theme from it, reads the warnings, wires the entry CSS, and takes a kit update without losing the theme."
+name: ds-identity
+description: "Use when this project's design system is to look like the project: when someone says what identity, brand or look they want, or asks for a colour, a font, a weight, corners, a shape, a variant, elevation, motion, what a press does or dark mode; and for anything in DESIGN.md, the theme folder or the project's recipe file. Writes the project's DESIGN.md from a brief, generates the theme from it, writes the recipes for what tokens cannot say, reads the warnings and wires the entry CSS."
 ---
 
-# ds-theme: the project's look comes from its DESIGN.md
+# ds-identity: the project's look comes from its DESIGN.md
+
+**The kit is three layers.** *Behaviour*: React Aria's keyboard, focus and
+accessibility, kept as it is. *Philosophy*: a design system's spec as the
+defaults, Material 3 today. *Identity*: this project's own look on top, said
+in its `DESIGN.md`. The philosophy says that something happens and gives a
+default; the identity says what it looks like, or turns it off.
+This skill is the identity's: what the project looks like, and where that is
+written. What Material says is the `ds-spec` skill; building screens is
+`ds-build`; taking a new release of the kit is `ds-update`.
 
 The project decides its look in one file, `DESIGN.md` at its root. The kit's
 generator turns that file into the theme the components read. Nobody edits a
@@ -30,7 +39,7 @@ Find it once, then read every `<kit>/…` path with it.
 
 What every name in a DESIGN.md means to the kit, what is ignored and what is
 refused is in `design-md.md`, beside this file
-(`.claude/skills/ds-theme/design-md.md`). Read it before writing a role, a
+(`.claude/skills/ds-identity/design-md.md`). Read it before writing a role, a
 type value or the reference block.
 
 If `<kit>/tokens/generate-theme.mjs` is missing, the whole kit was not
@@ -49,6 +58,16 @@ the kit's, and never write the project's look into `<kit>/DESIGN.md`, which an
 update replaces.
 
 ## 2. Write the brief into it
+
+**Ask for the identity, not only for colours.** Where the brief does not say,
+ask the person, in their words and one question at a time: the colours and
+the faces; the corners (rounded, square, cut); what a press does (the kit's
+buttons dip and square a little: keep it, change it, or none); and any kind
+of button or tag of their own that Material does not name. What a token can
+say goes in the front matter below. The rest is written in words under
+`## Shapes and variants` and becomes recipes ("What tokens cannot say").
+Keep Material's default wherever the person has no wish: an identity is a
+few decisions, not a redesign.
 
 Turn the brief into tokens in the front matter, and say why in the prose. The
 prose is for people and for the next agent; the generator reads only the front
@@ -279,126 +298,84 @@ component token written there has its entry, an entry whose token is taken
 out goes with it, and a wanted departure the kit has since given a token is
 moved onto it.
 
-## Taking a kit update
+## What tokens cannot say: the recipe file
 
-The project's theme is in `theme/`, where no item of the kit writes, so an
-update cannot touch it. The kit's own files are updated with three commands,
-from the folder that holds `components.json`:
+A shape that is not a radius (a cut corner), a pressed shape or none, a
+variant of the project's own, another default: `DESIGN.md`'s front matter has
+no field for them, and the generator does not read them. They are written
+twice, in this order:
 
-```bash
-npx shadcn add @ds/ds --dry-run          # what the release would change, file by file; writes nothing
-npx shadcn add @ds/ds --diff <path>      # the change itself, in one file the dry run marked ~ overwrite
-npx shadcn add @ds/ds --overwrite -y     # take it
-```
+1. **In words, in `DESIGN.md`**, under `## Shapes and variants`: one line a
+   value, as a person would say it ("Buttons: two opposite corners cut 12 px,
+   6 px when pressed. No dip under a press. `quiet`: a grey button for
+   secondary actions; in `error` its label turns red."). This is where the
+   person, and the next agent, read what the product looks like.
+2. **As a recipe, in a file of the project's**, outside the kit's folder and
+   outside `theme/` (`identity.tsx`, beside the project's providers), with the
+   names declared in a `.d.ts` and the recipe given once at the root:
 
-The whole install does not bring the three adapters (`@ds/next-adapter`,
-`@ds/react-router-adapter`, `@ds/react-hook-form-adapter`) or the Editorial
-preset (`@ds/preset-editorial`): a project asks for each by name, and each
-one it holds is named after `@ds/ds` on all three lines, or it stays at the
-old release:
+   ```tsx
+   // kit.d.ts: the kit's Button, by the path the project imports it from
+   declare module "@/components/ui/ds/components/Button" {
+     interface ButtonShapes { cut: true }
+     interface ButtonVariants { quiet: true }
+   }
 
-```bash
-npx shadcn add @ds/ds @ds/next-adapter --dry-run
-npx shadcn add @ds/ds @ds/next-adapter --diff <path>
-npx shadcn add @ds/ds @ds/next-adapter --overwrite -y
-```
+   // identity.tsx
+   export const button = extendButtonRecipe({
+     variants: {
+       shape: {
+         cut: "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel] data-pressed:rounded-tr-[6px] data-pressed:rounded-bl-[6px]",
+       },
+       variant: {
+         quiet: { base: "bg-surface-container-high text-on-surface", stateLayer: "bg-on-surface" },
+       },
+     },
+     compoundVariants: [
+       { variant: "quiet", color: "error", class: { base: "text-error", stateLayer: "bg-error" } },
+     ],
+     defaultVariants: { shape: "cut", press: "none" },
+   });
 
-What they print:
+   // the root, beside React Aria's providers
+   <ButtonRecipeContext.Provider value={button}>{children}</ButtonRecipeContext.Provider>
+   ```
 
-- `--dry-run` writes nothing and lists every file of what it adds:
-  `= … skip (identical)`, `~ … overwrite` for a file that differs, `+ …
-  create` for a file the release adds, then the dependencies.
-- `--diff` with no path shows the first five files of the install, not the
-  ones that change. Name the file: the path the dry run printed, or its end
-  (`--diff components/Tag.tsx`). The diff runs from the project's file to
-  the release's.
-- A plain `npx shadcn add @ds/ds`, without `--overwrite`, asks about each
-  file that differs, defaulting to No, even under `-y`; with no one to
-  answer, it writes nothing at all, or waits for ever. Never run it to
-  update.
+   The rules, which the comment on `extendButtonRecipe` in
+   `<kit>/components/Button.tsx` gives whole:
+   - A new name is added; a name the recipe has (`round`, `filled`) is
+     replaced whole.
+   - Write whole class names (Tailwind reads only those) and colours as role
+     utilities.
+   - A state's effect is inside the value (`data-pressed:`, `data-selected:`,
+     `aria-expanded:` while a menu the button opened is open). A shape with no
+     pressed corners keeps still.
+   - The dip under a press is the `press` axis: `dip` or `none`.
+   - Every default is the recipe's: `variant`, `size`, `shape`, `color`,
+     `press`.
+   - A variant of the project's needs a rule for `color="error"`, as above.
+   - A wrong name throws where the recipe is made; a button given a name
+     the recipe lacks, or a colour its variant has no rule for, says so as
+     an error in the console. Read the console after writing a recipe.
 
-**A file the project edited reads `~ overwrite` exactly as a file the kit
-changed does.** The dry run and the diff compare the project's copy with the
-incoming release, and cannot tell the two apart; the overwrite removes the
-edit. A project that edits kit files (see the `ds-build` skill, "What a
-project may change"), or does not know whether it did, asks the kit first:
+Then look at it: the component's stories under the project's theme, a press
+and the keyboard ring included, in both schemes. A shape made of
+`border-radius` and `corner-shape` keeps the ring, the outline and the
+shadow; say in `DESIGN.md` that browsers without `corner-shape` draw it
+rounded.
 
-```bash
-node <kit>/changed.mjs
-```
+Nothing checks that the words and the recipe agree: change both together, in
+one commit. Today `Button` has a recipe; for another component the look is
+written under `## Where we differ from Material` as wanted, and asked of the
+kit.
 
-It compares each kit file, and each skill, with the release it was installed
-from, which `<kit>/RELEASE.json` records, so it names the project's edits
-alone. It writes nothing and merges nothing. **Its last line is the update
-command for what this project holds, adapters and preset named: use it for
-step 3.** Its exit code says which answer it gave:
+## After a kit update
 
-- **0**: no recorded file of what the project holds differs or is missing.
-  Step 4 has nothing to put back.
-- **1**: it lists files in three groups. `changed`: the text differs, and
-  step 3 loses that edit: these are the files to put back in step 4.
-  `whitespace`: the same text laid out differently, which is a formatter or
-  an indent, and also a change of spaces inside a string or a class list;
-  step 3 puts the kit's layout back. `missing`: a file of the whole install,
-  or of an adapter or preset the project holds, is not there; step 3 brings
-  it back, so delete it again if the project removed it on purpose. Keep the
-  list.
-- **2**: it cannot tell, and says why. There is no `<kit>/RELEASE.json`: the
-  kit was installed before 0.3.0, and the update that follows brings the
-  record. Or `components.json` makes the CLI rewrite the files as it installs
-  them (`tsx: false`, a Tailwind prefix, `cssVariables: false`). Then the
-  update is as below, and `git diff` alone says what moved.
-
-It says two more things that do not change the exit code:
-
-- `Not installed, and no finding`: the adapters and preset of which nothing
-  is here, in one line. `node <kit>/changed.mjs --missing` names every
-  recorded file that is not here, with its item and whether the project
-  holds it.
-- `behind`: one the project holds at an earlier release than the kit's
-  other files, because an update named only `@ds/ds`. The command on the
-  check's last line takes it.
-
-What it cannot know: a file the project wrote beside the kit is not looked
-at; an adapter or preset installed at 0.3.0 has no record of its own, so if
-its file differs it is listed as `changed` and the check says it may be
-behind instead; and a formatter that moves more than whitespace (quotes,
-commas, parentheses) makes every file it touched `changed`, so keep `<kit>`
-and `.claude/skills/` out of the project's formatter and linter (one
-`ignores` entry in an ESLint flat config, one line each in
-`.prettierignore`). Nothing is set aside: a comment put at the top of a kit file
-(`// @ts-nocheck`) is listed like any edit. A project that has no `<kit>/changed.mjs` gets it alone, with no
-other file touched, by `npx shadcn add @ds/changed`.
-
-The steps:
-
-1. Commit, or stash, everything first. The working tree must be clean: the
-   diff of step 4 is the update.
-2. `--dry-run`, then `--diff <path>` for a `~ overwrite` file worth
-   reading. A project that edits kit files runs `node <kit>/changed.mjs`
-   here too.
-3. Take the kit's files whole: `npx shadcn add @ds/ds --overwrite -y`, with
-   each adapter and preset the project holds named after `@ds/ds` (the line
-   `<kit>/changed.mjs` printed, where it ran). Every kit file that differs is
-   replaced. The project's `DESIGN.md`, `theme/` and the entry CSS's imports
-   are no item's target and stay as they are.
-4. Read `git status` and `git diff`: it is what the update changed. A kit
-   file the project had edited (the ones the check listed under `changed`)
-   shows the project's own edit removed, mixed with the kit's changes: put
-   the project's edit back by hand, keeping the kit's changes. A file the
-   project never edited needs nothing.
-
-Steps 5 and 6 are for a project that generated a theme of its own (it has a
-`DESIGN.md`, a `theme/` folder and the `theme:generate` script). A project
-still on the kit's default theme has none of the three and stops at step 4:
-build, then commit.
-
-5. `npm run theme:generate`. The kit's `theme.v4.css` is the template, so a
-   new scale or utility in the kit reaches the project's copy here. The
-   theme moves only when the release changed the generator, its template or
-   a default; otherwise this leaves `theme/` as it was.
-6. Lint both files again and read the diff of `theme/`: it is what the update
-   changed in the project's look. Build, then commit.
+Taking the update is the `ds-update` skill. What it leaves to this one: a
+project with a theme of its own generates it again (`npm run
+theme:generate`), lints both files and reads the diff of `theme/`, which is
+what the update changed in its look; and a project with a recipe file reads
+the release's notes for a renamed part, axis or value.
 
 ## The project's design system in Claude
 
@@ -471,6 +448,6 @@ What the kit gives the one who builds it, and what it leaves to them:
 
 ## What this skill does not change
 
-A look that tokens cannot reach (a field's label position, a component's
-anatomy) is an edit of a kit file, allowed and priced: see the `ds-build`
-skill, "What a project may change".
+A look that neither tokens nor a recipe can reach (a field's label position,
+a component's anatomy) is an edit of a kit file, allowed and priced: see the
+`ds-build` skill, "What a project may change".

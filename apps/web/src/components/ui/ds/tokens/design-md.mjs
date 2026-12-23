@@ -8,8 +8,8 @@
    the kit and run anywhere; tokens/generate-theme.mjs is the command that
    reads and writes the files.
 
-   What the front matter means to the kit (the contract is in the `ds-theme`
-   skill, skills/ds-theme/design-md.md):
+   What the front matter means to the kit (the contract is in the `ds-identity`
+   skill, skills/ds-identity/design-md.md):
 
      scheme       `light` or `dark`: the scheme the file's colour roles write.
                   The format has no such key: a file that writes none has it
@@ -856,7 +856,7 @@ function deriveReference(body, warnings) {
         kind: "ignored",
         token,
         message: token.startsWith("--md-comp-")
-          ? `${REFERENCE_HEADING}: ${token} is not a component token the kit reads (the list is in the ds-theme skill's design-md.md): ignored`
+          ? `${REFERENCE_HEADING}: ${token} is not a component token the kit reads (the list is in the ds-identity skill's design-md.md): ignored`
           : `${REFERENCE_HEADING}: ${token} is not a variable the kit reads: ignored`,
       });
     }

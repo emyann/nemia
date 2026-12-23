@@ -112,7 +112,8 @@ Publishing is a person's interactive session's act, never this command's, a run'
 The kit's stories come from its tag `v<version>`; a release with no tag fails the first stage, naming it. Its map
 (`src/kit/kit-map.json`) is this repository's: `PICK` (the stories each card shows, else a file's first six — a story that needs its
 play function, or opens over a scrim and dims its card's other cells, is not picked), `JOINED` (a story file that draws another
-component's card), `SKIPPED`, `GUIDES` and `TYPE` (each card's guideline), `ROOM` (the least height of a card whose story opens a
+component's card), `SKIPPED` (a file that is no card: `ButtonShape` draws with Button's recipe, which the kit's door does not export, so
+`window.Nemia` lacks it), `GUIDES` and `TYPE` (each card's guideline), `ROOM` (the least height of a card whose story opens a
 modal) and `SCREEN` (the height of a story that fills the window). A pick the release renamed fails the build, naming the file. A
 phone field a release draws on another country needs its flag in `FLAGS`, or its card draws the globe.
 

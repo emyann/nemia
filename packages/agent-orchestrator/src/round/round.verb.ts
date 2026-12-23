@@ -81,8 +81,8 @@ export const roundRun = Effect.fn('round')(function* (id: string, stepName?: str
     at: new Date().toISOString(),
     ...(actor ? { actor } : {}),
   };
-  yield* broughtBack(run);
-  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'round', ask });
+  const mark = yield* broughtBack(run);
+  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'round', ask, ...mark });
   const file = written.where;
   if (!written.written) {
     const now = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
@@ -165,8 +165,8 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
     message,
     ...(actor ? { actor } : {}),
   };
-  yield* broughtBack(run);
-  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'approve', of: 'loop', ask: acceptance });
+  const mark = yield* broughtBack(run);
+  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'approve', of: 'loop', ask: acceptance, ...mark });
   const file = written.where;
   if (!written.written) {
     const { stray } = written;

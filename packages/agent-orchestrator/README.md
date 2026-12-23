@@ -5016,8 +5016,9 @@ with its size — before it removes anything, so a pass that reads the run mid-p
 worktree about to go. The mark is a person's fact beside the record, composed on read as a cancellation is.
 `wf get runs` prints `(pruned)` beside the run, `wf decide` says when and what it kept, and the board's run page
 has a `pruned` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
-without `--round`), `wf approve`, `--accept` and a merge are still offered and taken: the verb takes the mark back (`broughtBack`,
-`src/setup/brought-back.store.ts`), then writes the ask, and the next pass makes the worktree again. An ask made while the removal still runs is
+without `--round`), `wf approve`, `--accept` and a merge are still offered and taken: the ask is written and the mark taken back in one transaction
+(`broughtBack`, `src/setup/brought-back.store.ts`), so an ask that is not written leaves the run pruned, and the next pass makes the worktree
+again. An ask made while the removal still runs is
 refused, to be asked again in a moment. Pruned with `--artifacts`, the run refuses them all (`filesGoneRefusal`): the files its later
 steps read are gone, and nothing makes them again. `wf rm` still forgets it, the mark with it. A run pruned again — a worktree git refused the
 first time — is marked with the later time, and every worktree either prune removed.

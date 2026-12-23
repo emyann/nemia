@@ -267,7 +267,10 @@ const Unassigned = Schema.Struct({
   actor: Schema.optional(Actor),
 });
 
-/** The last failure of a duty of a run's setup, by the step it was done for: why, in words, when, and how many times in a row. */
+/**
+ * The last failure of a duty of a run's setup, by the step it was done for: why, in words, when, how many times in a row, and the worktree
+ * it was done on, absent where none was made yet.
+ */
 const SetupFailures = Schema.Record(
   Schema.String,
   Schema.Struct({
@@ -275,6 +278,7 @@ const SetupFailures = Schema.Record(
     message: Schema.String,
     at: Schema.String,
     count: Schema.Number,
+    workspace: Schema.optional(Schema.String),
   }),
 );
 

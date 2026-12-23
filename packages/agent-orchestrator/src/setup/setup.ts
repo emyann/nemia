@@ -71,31 +71,34 @@ const putFailures = (run: Run, duty: DutyName, failures: NonNullable<Run['setup'
  * @param run The run, whose `setup` is replaced.
  * @param duty The duty that failed.
  * @param step The step it was done for.
- * @param failed Why it failed, and what a person reads of it.
+ * @param failed Why it failed, what a person reads of it, and the worktree it was done on, absent where none was made yet.
  * @param now The time of the attempt, in milliseconds.
  */
 export const setupFailed = (
   run: Run,
   duty: DutyName,
   step: string,
-  failed: { readonly reason: SetupFailure; readonly message: string },
+  failed: { readonly reason: SetupFailure; readonly message: string; readonly workspace?: string },
   now: number,
 ) => {
-  const { reason, message } = failed;
+  const { reason, message, workspace } = failed;
   const count = (failureOf(run, duty, step)?.count ?? 0) + 1;
-  putFailures(run, duty, { ...run.setup?.[duty], [step]: { reason, message, at: new Date(now).toISOString(), count } });
+  const failure = { reason, message, at: new Date(now).toISOString(), count, ...(workspace === undefined ? {} : { workspace }) };
+  putFailures(run, duty, { ...run.setup?.[duty], [step]: failure });
 };
 
 /**
- * The failure of a duty for a step taken off the run, once it is done; the run left as it is where none stands.
+ * The failure of a duty taken off the run once it is done: the step's own, and that of every other step on the same worktree, since what
+ * is good for one of them is good for all. The run is left as it is where none stands.
  * @param run The run, whose `setup` is replaced.
  * @param duty The duty done.
  * @param step The step it was done for.
+ * @param workspace The worktree it was done on.
  */
-export const setupDone = (run: Run, duty: DutyName, step: string) => {
-  if (failureOf(run, duty, step) === undefined) return;
-  const { [step]: _done, ...left } = run.setup?.[duty] ?? {};
-  putFailures(run, duty, left);
+export const setupDone = (run: Run, duty: DutyName, step: string, workspace: string) => {
+  const failures = Object.entries(run.setup?.[duty] ?? {});
+  const left = failures.filter(([name, failure]) => name !== step && failure.workspace !== workspace);
+  if (left.length < failures.length) putFailures(run, duty, Object.fromEntries(left));
 };
 
 /**
@@ -143,6 +146,7 @@ export const SETUP_WAIT = 'waiting on setup';
 
 /** What a person reads of a duty that is not done and did not fail, by why. */
 const pendingWords = (run: Run, duty: DutyName, found: SetupFound) => {
+  if (run.cancelledAt) return 'it was cancelled, so nothing more of it runs. Start a new run for more work on it: nemia start';
   const it = duty === 'worktree' ? 'its worktree' : 'its dependencies';
   if (found === 'yet') return `${it} ${duty === 'worktree' ? 'is' : 'are'} made when its first step starts`;
   if (run.pruned?.artifacts)
@@ -151,18 +155,18 @@ const pendingWords = (run: Run, duty: DutyName, found: SetupFound) => {
   return 'its worktree was removed. A retry, a round, an approval or a merge makes it again from its branch, without the files git ignores';
 };
 
-/** What is there of a run's worktrees: none cut yet, one that stands, or none left. */
+/** What is there of a run's worktrees: none cut yet, every one it cut, or one of them gone. */
 const foundOf = (run: Run, stands: (workspace: string) => boolean) => {
   if (run.pruned) return 'removed' satisfies SetupFound;
   const cut = [...new Set(Object.values(run.steps).flatMap((record) => (record.workspace ? [record.workspace] : [])))];
   if (!cut.length) return 'yet' satisfies SetupFound;
-  return (cut.some(stands) ? 'ready' : 'removed') satisfies SetupFound;
+  return (cut.every(stands) ? 'ready' : 'removed') satisfies SetupFound;
 };
 
 /**
  * A run's setup as it is served: each duty, its state worked out now. A run that cuts no worktree has the phase with no duty in it. Pure.
  * @param run The run.
- * @param stands Whether a workspace is on disk: asked until one is, and never of a run whose worktrees were removed.
+ * @param stands Whether a workspace is on disk: asked until one is not, and never of a run whose worktrees were removed.
  */
 export const setupOf = (run: Run, stands: (workspace: string) => boolean) => {
   if (!isRepositoryRun(run) || !run.isolate) return [];

@@ -149,14 +149,17 @@ const markerHeld = (held: Held, id: string, marker: RunMarker) =>
 
 /**
  * A hold put on the run in `tx`, as the machine allows: the hold as written, or null where the run takes none — held already, cancelled or
- * pruned.
+ * pruned, but for a prune the same transaction takes back.
  * @param tx The transaction the hold is one write of.
  * @param id The run's id.
  * @param put What the hold waits on, the approval that puts it where one does, why, and who puts it.
+ * @param unprune Whether the transaction takes the run's pruned mark back too.
  */
-export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>) =>
+export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>, unprune = false) =>
   Effect.gen(function* () {
-    if (runMarkMove(yield* marksIn(tx, id), 'hold').kind !== 'edge') return null as Hold | null;
+    const marks = yield* marksIn(tx, id);
+    const back = unprune ? runMarkMove(marks, 'unprune') : undefined;
+    if (runMarkMove(back?.kind === 'edge' ? back.to : marks, 'hold').kind !== 'edge') return null as Hold | null;
     const { until, cards, gate, why, by, actor } = put;
     const hold: Hold = {
       at: new Date().toISOString(),
@@ -169,6 +172,18 @@ export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>) =>
     };
     yield* marked(tx, id, 'hold', 'hold', JSON.stringify(hold, null, 2));
     return hold;
+  });
+
+/**
+ * The run's pruned mark put, or taken back where `marker` is undefined, in `tx`, as the machine allows: nothing where it does not.
+ * @param tx The transaction the mark is one write of.
+ * @param id The run's id.
+ * @param marker The mark, or undefined to take it back.
+ */
+export const prunedPutIn = (tx: KeyTxn, id: string, marker: Pruned | undefined) =>
+  Effect.gen(function* () {
+    if (runMarkMove(yield* marksIn(tx, id), marker ? 'prune' : 'unprune').kind === 'refused') return;
+    yield* marked(tx, id, 'pruned', 'pruned', marker ? JSON.stringify(marker, null, 2) : null);
   });
 
 /** The run's hold taken off in `tx`, with who took it off where known (`unheld`), which the feed's lift of it carries. */
@@ -406,13 +421,7 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
           return at;
         }),
       ),
-    prune: (id, marker?: Pruned) =>
-      inside((tx) =>
-        Effect.gen(function* () {
-          if (runMarkMove(yield* marksIn(tx, id), marker ? 'prune' : 'unprune').kind === 'refused') return;
-          yield* marked(tx, id, 'pruned', 'pruned', marker ? JSON.stringify(marker, null, 2) : null);
-        }),
-      ),
+    prune: (id, marker?: Pruned) => inside((tx) => prunedPutIn(tx, id, marker)),
     pruned: (id) =>
       Effect.map(markerHeld(held, id, 'pruned'), (there) => (there === undefined ? undefined : (prunedIn(there) as Pruned | undefined))),
   }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'pruned'>;

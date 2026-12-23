@@ -29,7 +29,7 @@ import { conditionAsk, personConditions } from '../condition/condition.ts';
 import { spentAcceptances, type RoundAsk } from '../status/status.ts';
 import { spentApprovals } from '../wait-point/wait-point.ts';
 import { paused } from '../record/files.store.ts';
-import { approvalHoldOffIn, holdPutIn, markerMethods, ownKey, raced, racedOn, type Held, type Opened } from './marks.store.ts';
+import { approvalHoldOffIn, holdPutIn, markerMethods, ownKey, prunedPutIn, raced, racedOn, type Held, type Opened } from './marks.store.ts';
 import {
   acceptanceIn,
   answersIn,
@@ -672,7 +672,10 @@ function runWrites(home: string, open: Opened, held: Held) {
 
 const id = (run: Run) => run.id;
 
-/** A person's ask written at its name in `open`, an ask already there answered with why it is no ask of its kind, if it is not. */
+/**
+ * A person's ask written at its name in `open`, the run's pruned mark taken back with it where it says so; an ask already there answered
+ * with why it is no ask of its kind, if it is not.
+ */
 function askWrittenBy(open: Opened) {
   const method: Shape['asks']['write'] = (id, person) =>
     Effect.gen(function* () {
@@ -691,10 +694,12 @@ function askWrittenBy(open: Opened) {
               [id, name],
             );
             const hold = person.of === 'gate' && there === undefined ? person.hold : undefined;
-            if (hold !== undefined && (yield* holdPutIn(tx, id, hold)) === null)
+            if (hold !== undefined && (yield* holdPutIn(tx, id, hold, person.unprune)) === null)
               return { written: false, where: key, stray: null, unheld: true } satisfies AskWritten;
-            if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false))
+            if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false)) {
+              if (person.unprune) yield* prunedPutIn(tx, id, undefined);
               return { written: true, where: key } satisfies AskWritten;
+            }
             const stray = there === undefined ? null : strayOf(person, there.doc, step, n);
             return { written: false, where: key, stray } satisfies AskWritten;
           }),

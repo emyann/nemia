@@ -270,8 +270,8 @@ export const approveRun = Effect.fn('approve')(function* (
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };
   const hold = yield* holdFor(run, steps, approval, closeoutReader(views, run, steps)(stepName));
-  yield* broughtBack(run);
-  const written = yield* (yield* WaitPoint).approve(wait, granted, hold ?? undefined);
+  const mark = yield* broughtBack(run);
+  const written = yield* (yield* WaitPoint).approve(wait, granted, hold ?? undefined, mark);
   const file = written.where;
   if (!written.written) {
     const { stray } = written;

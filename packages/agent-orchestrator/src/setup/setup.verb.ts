@@ -51,22 +51,28 @@ type Filed = {
   readonly ready: readonly string[];
 };
 
-/** What came of a worktree's dependencies for `step`, written on the run: a failure over the last one's, or the last one's taken off. */
-const depsRecorded = Effect.fnUntraced(function* (run: Run, step: string, deps: Provisioned | undefined) {
-  if (deps?.tree !== 'failed') return setupDone(run, 'dependencies', step);
+/**
+ * What came of the dependencies of `workspace` for `step`, written on the run: a failure over the last one's, or, once they are good, the
+ * last one of each step on that worktree taken off.
+ */
+const depsRecorded = Effect.fnUntraced(function* (run: Run, step: string, workspace: string, deps: Provisioned | undefined) {
+  if (deps?.tree !== 'failed') return setupDone(run, 'dependencies', step, workspace);
   const message = `its dependencies could not be installed: ${deps.error}`;
-  return setupFailed(run, 'dependencies', step, { reason: 'MakeFailed', message }, yield* Clock.currentTimeMillis);
+  return setupFailed(run, 'dependencies', step, { reason: 'MakeFailed', message, workspace }, yield* Clock.currentTimeMillis);
 });
 
-/** Why a worktree was not made for `step`, written on the run over the last failure, with what to do where its branch is gone. */
-const failedFor = Effect.fnUntraced(function* (run: Run, step: string, made: Uncut) {
+/**
+ * Why a worktree was not made for `step`, written on the run over the last failure, with what to do where its branch is gone; `workspace`
+ * is the worktree where the record names it already.
+ */
+const failedFor = Effect.fnUntraced(function* (run: Run, step: string, made: Uncut, workspace?: string) {
   const failed = made.gone
     ? {
         reason: 'SourceGone' as const,
         message: `${made.why}. Put the branch back and the run goes on by itself, or start a new run: nemia start`,
       }
     : { reason: 'MakeFailed' as const, message: made.why };
-  setupFailed(run, 'worktree', step, failed, yield* Clock.currentTimeMillis);
+  setupFailed(run, 'worktree', step, { ...failed, ...(workspace === undefined ? {} : { workspace }) }, yield* Clock.currentTimeMillis);
 });
 
 /**
@@ -86,7 +92,7 @@ export const depsBefore = Effect.fnUntraced(function* (f: Setting, name: string,
     Effect.promise(() => keepWorktreeInstalled(f.home, run.id, run.repo, workspace, absentOnly)),
   );
   if (again) f.notes.push(...reinstalledNotes(run.repo, again).map((note) => `${name}: ${note}`));
-  yield* depsRecorded(run, name, again?.deps);
+  yield* depsRecorded(run, name, workspace, again?.deps);
   return again;
 });
 
@@ -113,10 +119,10 @@ const remade = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, name
   const made = yield* withinEffect('act', workspaceAgain(f.home, run, workspace, yield* PlaceService));
   if ('uncut' in made) {
     f.notes.push(`${name}: ${made.uncut}`);
-    yield* failedFor(run, name, made);
+    yield* failedFor(run, name, made, workspace);
     return false;
   }
-  setupDone(run, 'worktree', name);
+  setupDone(run, 'worktree', name, workspace);
   f.notes.push(
     `${name}: ${workspace} made again from its branch, without the files git ignores`,
     ...made.notes.map((n) => `${name}: ${n}`),
@@ -130,7 +136,7 @@ const readyOn = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, nam
   const workspace = named !== undefined && ownWorktree(f.home, run, named) ? named : undefined;
   const stands = workspace !== undefined && fs.existsSync(workspace);
   const move = workspaceMove({ recorded: workspace !== undefined, stands, waiting: now < nextAttempt(run, name) });
-  if (move === 'use') setupDone(run, 'worktree', name);
+  if (move === 'use' && workspace !== undefined) setupDone(run, 'worktree', name, workspace);
   if (move === 'remake' && workspace !== undefined) return yield* remade(f, run, name, workspace);
   return move !== 'wait';
 });
@@ -177,8 +183,8 @@ export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, ste
     yield* failedFor(f.run, step.name, made);
     return undefined;
   }
-  setupDone(f.run, 'worktree', step.name);
-  yield* depsRecorded(f.run, step.name, made.cut.deps);
+  setupDone(f.run, 'worktree', step.name, made.cut.workspace);
+  yield* depsRecorded(f.run, step.name, made.cut.workspace, made.cut.deps);
   if (heldBySetup(f.run, step.name) !== undefined) return undefined;
   const beside = yield* besideHeard(f, step, made.cut.workspace);
   return beside && { place: made.cut, beside };

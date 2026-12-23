@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { plantMarker, runRecord } from '../testing.ts';
+import { plantAsk, plantMarker, rewriteRun, runRecord, runsNow } from '../testing.ts';
 import type { Place } from '../src/place/place.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { advanceRun, approveRun, mergeRun, prune, retryRun, roundRun, runWith as runEngine, startRun } from '../src/runner.ts';
@@ -194,12 +194,74 @@ test('a failed install of the dependencies holds nothing: the step is filed, and
   assert.ok(dependencies?.message, 'it says what npm said');
 });
 
+test('an install that failed for one step is cleared once another step finds the worktree they share good', async () => {
+  const repo = aRepo({ 'README.md': 'readme\n', 'package-lock.json': '{ this is no lockfile' });
+  fs.writeFileSync(path.join(repo, 'package-lock.json'), '{}');
+  const { id } = await started({ ...ONE, 'review.md': REVIEW }, repo);
+  await pass(id);
+  assert.equal((await dutiesOf(id)).dependencies?.state, 'failed');
+  const { workspace } = runRecord(ROOT, id).steps.implement;
+  assert.ok(workspace);
+  fs.mkdirSync(path.join(workspace, 'node_modules'));
+  fs.writeFileSync(path.join(workspace, 'node_modules', '.package-lock.json'), '{}');
+  fs.writeFileSync(path.join(workspace, 'package-lock.json'), '{}');
+  stage.board().settle(id + '-implement', 'succeeded', SIGNED);
+  await pass(id);
+  assert.equal(runRecord(ROOT, id).steps.review?.workspace, workspace, 'the second step works in the same worktree');
+  assert.deepEqual([(await dutiesOf(id)).dependencies?.state, runRecord(ROOT, id).setup], ['done', undefined]);
+});
+
+test('a worktree that could not be made again for one step is cleared once another step has it made', async () => {
+  const { id, workspace } = await worked({ ...ONE, 'review.md': REVIEW }, 'failed');
+  await tornDown(id);
+  const failed = { reason: 'MakeFailed' as const, message: 'the disk is full', at: new Date().toISOString(), count: 1, workspace };
+  rewriteRun(ROOT, { ...runRecord(ROOT, id), setup: { worktree: { review: failed } } });
+  await stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'continue' }));
+  assert.equal((await dutiesOf(id)).worktree?.state, 'failed');
+  await pass(id);
+  assert.ok(fs.existsSync(workspace));
+  assert.deepEqual([(await dutiesOf(id)).worktree?.state, runRecord(ROOT, id).setup], ['done', undefined]);
+});
+
+test('a run whose steps have a worktree each says one was removed while the other stands', async () => {
+  const { id } = await started({ ...ONE, 'docs.md': '---\nkind: step\nplace: git\n---\nwrite the docs\n' });
+  await pass(id);
+  const { implement, docs } = runRecord(ROOT, id).steps;
+  assert.ok(implement?.workspace && docs?.workspace && implement.workspace !== docs.workspace);
+  assert.equal((await dutiesOf(id)).worktree?.state, 'done');
+  fs.rmSync(docs.workspace, { recursive: true });
+  assert.deepEqual([(await dutiesOf(id)).worktree?.state, (await dutiesOf(id)).worktree?.reason], ['pending', 'Removed']);
+});
+
+test('a run called off and torn down is told to start a new run, and offered no ask it would refuse', async () => {
+  const { id } = await worked(ONE, 'failed');
+  await tornDown(id);
+  plantMarker(ROOT, id, 'cancelled', new Date().toISOString());
+  const { worktree } = await dutiesOf(id);
+  names(worktree?.message, 'cancelled', 'nemia start');
+  assert.doesNotMatch(worktree?.message ?? '', /retry/);
+});
+
+/** `implement` of a run of `files` succeeded, its worktree removed through the place and the run marked pruned, as a prune leaves both. */
+const prunedMidway = async (files: Record<string, string>) => {
+  const made = await worked(files);
+  const removed = stage.place().place.askNow('remove', { repo: made.repo, workspaces: [made.workspace], branches: [] });
+  assert.ok('answer' in removed && removed.answer.removed.length === 1, JSON.stringify(removed));
+  const worktrees = [{ path: made.workspace, bytes: 1 }];
+  plantMarker(ROOT, made.id, 'pruned', JSON.stringify({ at: new Date().toISOString(), worktrees }));
+  return made;
+};
+
+test('REFUSED: an ask that is not written leaves the run pruned', async () => {
+  const { id } = await prunedMidway({ ...GATED, 'review.md': REVIEW });
+  plantAsk(ROOT, id, 'approve-implement-1', 'yes please');
+  await assert.rejects(stage.runWith(stage.board().e, approveRun(id, 'implement')), refusedFor('Conflict', 'NotWaiting'));
+  assert.ok(runRecord(ROOT, id).pruned, 'the mark goes with the ask, or not at all');
+});
+
 describe('each other ask on a torn-down run brings its worktree back and goes on', () => {
   test('an approval', async () => {
-    const { id, repo, workspace } = await worked({ ...GATED, 'review.md': REVIEW });
-    const removed = stage.place().place.askNow('remove', { repo, workspaces: [workspace], branches: [] });
-    assert.ok('answer' in removed && removed.answer.removed.length === 1, JSON.stringify(removed));
-    plantMarker(ROOT, id, 'pruned', JSON.stringify({ at: new Date().toISOString(), worktrees: [{ path: workspace, bytes: 1 }] }));
+    const { id, workspace } = await prunedMidway({ ...GATED, 'review.md': REVIEW });
     await stage.runWith(stage.board().e, approveRun(id, 'implement'));
     assert.deepEqual((await pass(id)).filed, ['review']);
     assert.ok(fs.existsSync(path.join(workspace, 'fix.ts')), 'the step after it inherits the worktree made again');
@@ -258,13 +320,22 @@ test('REFUSED: a run whose files went with its worktrees takes no ask, and its s
 });
 
 test('a run pruned with a step still to file stays pruned: no pass brings a worktree back that nobody asked for', async () => {
-  const { id, workspace } = await worked({ ...ONE, 'review.md': REVIEW }, 'failed');
-  await tornDown(id);
+  const repo = aRepo();
+  const { id } = await started({ ...ONE, 'review.md': REVIEW }, repo);
+  await pass(id);
+  const { workspace } = runRecord(ROOT, id).steps.implement;
+  assert.ok(workspace);
+  stage.board().settle(id + '-implement', 'succeeded', SIGNED);
+  const removed = stage.place().place.askNow('remove', { repo, workspaces: [workspace], branches: [] });
+  assert.ok('answer' in removed && removed.answer.removed.length === 1, JSON.stringify(removed));
+  plantMarker(ROOT, id, 'pruned', JSON.stringify({ at: new Date().toISOString(), worktrees: [{ path: workspace, bytes: 1 }] }));
   for (let turn = 0; turn < 2; turn++) {
     const { filed, tried } = await pass(id);
     assert.deepEqual([filed, tried], [[], []]);
   }
   assert.ok(runRecord(ROOT, id).pruned && !fs.existsSync(workspace));
+  runsNow(ROOT).runs.prune(id, undefined);
+  assert.deepEqual((await pass(id)).filed, ['review'], 'the mark alone held the ready step');
 });
 
 test('a run in a folder has the phase with nothing in it, and files as it did', async () => {

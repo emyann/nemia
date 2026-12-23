@@ -168,8 +168,8 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
   const first = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
   if ('refusal' in first) return yield* Effect.fail(mergeRefused(id, first));
   const { ask } = first;
-  yield* broughtBack(run);
-  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask });
+  const mark = yield* broughtBack(run);
+  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask, ...mark });
   if (!written.written) {
     const now = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
     if ('refusal' in now) return yield* Effect.fail(mergeRefused(id, now));

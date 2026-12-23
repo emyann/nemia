@@ -670,13 +670,18 @@ export type AskOf = 'try' | 'round' | 'gate' | 'loop' | 'base';
  */
 export type AskKey = { of: AskOf; step: string; n: number };
 
-/** A person's request beside a run, of its verb and which, as its verb writes it. */
-export type PersonRequest =
-  | { kind: 'retry'; of: 'try'; ask: RetryAsk }
-  | { kind: 'retry'; of: 'round'; ask: RoundAsk }
-  | { kind: 'approve'; of: 'gate'; ask: Approval; hold?: ApprovalHoldPut }
-  | { kind: 'approve'; of: 'loop'; ask: Acceptance }
-  | { kind: 'refresh'; of: 'base'; ask: RoundAsk & { merge: MergeOf } };
+/** Whether the write of an ask takes the run's pruned mark back (`unprune`), where the ask is written; absent where it leaves the marks. */
+export type TakesMark = { readonly unprune?: true };
+
+/** A person's request beside a run, of its verb and which, as its verb writes it, and whether it takes the run's pruned mark back. */
+export type PersonRequest = TakesMark &
+  (
+    | { kind: 'retry'; of: 'try'; ask: RetryAsk }
+    | { kind: 'retry'; of: 'round'; ask: RoundAsk }
+    | { kind: 'approve'; of: 'gate'; ask: Approval; hold?: ApprovalHoldPut }
+    | { kind: 'approve'; of: 'loop'; ask: Acceptance }
+    | { kind: 'refresh'; of: 'base'; ask: RoundAsk & { merge: MergeOf } }
+  );
 
 /**
  * What writing a person's ask did, and `where` a person finds its file: written; or not, since a file already stood at its name — `stray`
@@ -894,7 +899,8 @@ export type RunStore = {
     /**
      * Write a person's ask, whole and exclusively, keyed by its kind, its step and its number: never over a file at its name, which is
      * answered as `written: false`, with why that file is no ask of its kind (`AskWritten`). An approval's `hold` is put in the same
-     * transaction: both are written, or, where the run takes no hold, neither.
+     * transaction: both are written, or, where the run takes no hold, neither. With `unprune`, the run's pruned mark is taken
+     * back in it too, only where the ask is written.
      */
     readonly write: (id: string, ask: PersonRequest) => AskWritten;
     /** Where a person finds the ask `key` of the run: the key a message names for them to read. */

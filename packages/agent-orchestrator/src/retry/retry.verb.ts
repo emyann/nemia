@@ -172,8 +172,8 @@ export const retryRun = Effect.fn('retry')(function* (
       }),
     );
   const ask = askOf(run, stepName, how, actor);
-  yield* broughtBack(run);
-  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask });
+  const mark = yield* broughtBack(run);
+  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...mark });
   const file = written.where;
   if (!written.written) {
     const { stray } = written;

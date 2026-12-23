@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CatalogItem, CatalogShape, FactoryUpgradePlan } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
 import { CutSelect, CutTextField, Pending } from '@/components/look';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from '@/components/ui/ds';
-import { factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
+import { APPLY_EVERY_MS, factoriesQuery, factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { CATALOGS_KEY } from '@/lib/api/catalogs';
 import { cronWords } from '@/lib/triggers';
 import { catalogAddAsk } from '@/lib/catalogAdd';
@@ -207,87 +207,142 @@ function PlanSections({
   );
 }
 
+/** What the sheet adds: one item of a catalog of a shape. */
+type Added = { shape: CatalogShape; catalog: string; item: Pick<CatalogItem, 'kind' | 'name'> };
+
 /**
- * The sheet that previews and files one catalog item's add to a factory: the factory to add it to, the name its workflow takes, each
- * suggested start as a checkbox, what it brings, what it relies on and what runs on the machine, all read from the api's dry run. A
- * change of factory, of name or of start asks a new dry run, and Add files only the plan of the ask shown. The board decides nothing:
- * a refusal shows the api's words. Nothing moves but the kit's sheet.
- * @param props.shape The catalog's shape.
- * @param props.catalog The catalog's name.
- * @param props.item The item to add.
+ * The form that previews and files the add: the factory to add it to, the name its workflow takes, each suggested start as a checkbox,
+ * what it brings, what it relies on and what runs on the machine, all read from the api's dry run. A change of factory, of name or of
+ * start asks a new dry run, and Add files only the plan of the ask shown.
+ * @param props.onFiled Told the factory the add was filed to, once the factories are read again.
  * @param props.onClose Closes the sheet.
  */
-export function CatalogAddSheet({
-  shape,
-  catalog,
-  item,
-  onClose,
-}: {
-  shape: CatalogShape;
-  catalog: string;
-  item: Pick<CatalogItem, 'kind' | 'name'>;
-  onClose: () => void;
-}) {
+function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: (factory: string) => void; onClose: () => void }) {
   const queryClient = useQueryClient();
   const flow = useAddFlow(shape, catalog, item);
   const { factory, ask, preview } = flow;
   const filed = useMutation({
     mutationFn: (plan: FactoryUpgradePlan) => fileUpgrade(factory, { ...ask, plan: plan.next.digest }),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['factories'] }),
-        queryClient.invalidateQueries({ queryKey: CATALOGS_KEY }),
-      ]);
-      snackbar(`${factory}: ${item.name} added`);
-      onClose();
+      await queryClient.invalidateQueries({ queryKey: ['factories'], refetchType: 'all' });
+      onFiled(factory);
     },
     onError: () => queryClient.invalidateQueries({ queryKey: ['upgrade-plan'] }),
   });
   const plan = preview.data;
   const current = plan !== undefined && !preview.isPlaceholderData && !preview.isFetching && !flow.edited;
   return (
-    <SideSheet variant="modal" title={`Add ${item.name}`} isOpen onClose={onClose} className={AT_THE_RIGHT}>
-      <div className="flex min-w-0 flex-col gap-4" data-catalog-add-sheet>
-        <CutSelect
-          label="Factory"
-          choices={(flow.names ?? []).map((name) => ({ id: name, label: name }))}
-          value={factory}
-          onChange={flow.setPicked}
-          placeholder={flow.names === undefined ? 'Reading' : flow.names.length === 0 ? 'No factory' : undefined}
+    <>
+      <CutSelect
+        label="Factory"
+        choices={(flow.names ?? []).map((name) => ({ id: name, label: name }))}
+        value={factory}
+        onChange={flow.setPicked}
+        placeholder={flow.names === undefined ? 'Reading' : flow.names.length === 0 ? 'No factory' : undefined}
+      />
+      {item.kind === 'workflow' && (
+        <CutTextField
+          label="Name"
+          value={flow.draft}
+          onChange={flow.setDraft}
+          onBlur={flow.commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') flow.commit();
+          }}
+          className="min-w-0"
         />
-        {item.kind === 'workflow' && (
-          <CutTextField
-            label="Name"
-            value={flow.draft}
-            onChange={flow.setDraft}
-            onBlur={flow.commit}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') flow.commit();
-            }}
-            className="min-w-0"
-          />
-        )}
-        {preview.isFetching && (
-          <div className="flex items-center gap-2" data-add-on-reading>
-            <Pending />
-            <Body size="medium" component="span">
-              Reading what it changes
-            </Body>
-          </div>
-        )}
-        {preview.isError && <Refusal error={preview.error} not="Not previewed" />}
-        {filed.isError && <Refusal error={filed.error} not="Not filed" />}
-        {plan !== undefined && (
-          <div className="flex min-w-0 flex-col gap-4" data-upgrade-plan>
-            <PlanSections plan={plan} isTicked={flow.isTicked} tick={flow.tick} />
-          </div>
-        )}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          {current ? <PlanOffer plan={plan} press={() => filed.mutate(plan)} pending={filed.isPending} label="Add" /> : <span />}
-          <Button variant="outlined" onPress={onClose}>
-            Cancel
-          </Button>
+      )}
+      {preview.isFetching && (
+        <div className="flex items-center gap-2" data-add-on-reading>
+          <Pending />
+          <Body size="medium" component="span">
+            Reading what it changes
+          </Body>
         </div>
+      )}
+      {preview.isError && <Refusal error={preview.error} not="Not previewed" />}
+      {filed.isError && <Refusal error={filed.error} not="Not filed" />}
+      {plan !== undefined && (
+        <div className="flex min-w-0 flex-col gap-4" data-upgrade-plan>
+          <PlanSections plan={plan} isTicked={flow.isTicked} tick={flow.tick} />
+        </div>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {current ? <PlanOffer plan={plan} press={() => filed.mutate(plan)} pending={filed.isPending} label="Add" /> : <span />}
+        <Button variant="outlined" onPress={onClose}>
+          Cancel
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The add filed and still out: the wait, in the form's place, until the daemon has applied it to the factory. Applied, the catalogs are
+ * read again, a snackbar says so and the sheet closes; held, what the daemon says of it stands in the wait's place. A factory not in the
+ * list, or a list that could not be read again, is still being waited for.
+ * @param props.factory The factory it was filed to.
+ * @param props.item The item's name.
+ * @param props.onClose Closes the sheet.
+ */
+function Adding({ factory, item, onClose }: { factory: string; item: string; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const said = useRef(false);
+  const factories = useQuery({ ...factoriesQuery, refetchInterval: APPLY_EVERY_MS });
+  const read = factories.isError ? undefined : factories.data?.find((one) => one.name === factory);
+  const apply = read?.apply ?? 'applying';
+  useEffect(() => {
+    if (apply !== 'applied' || said.current) return;
+    said.current = true;
+    void queryClient.invalidateQueries({ queryKey: CATALOGS_KEY });
+    snackbar(`${factory}: ${item} added`);
+    onClose();
+  }, [apply, factory, item, onClose, queryClient]);
+  const why = read?.template?.conditions.find((one) => one.type === 'Applied')?.message;
+  return (
+    <>
+      {apply === 'held' ? (
+        <div role="alert" data-add-held className="flex min-w-0 flex-col gap-1 text-failure">
+          <Title size="small" component="h3">
+            Not added to {factory}
+          </Title>
+          <Body size="medium" component="p" className="break-words">
+            {why}
+          </Body>
+        </div>
+      ) : (
+        <div role="status" data-adding className="flex min-w-0 items-center gap-2">
+          <Pending />
+          <Body size="medium" component="span" className="min-w-0 break-words">
+            Adding to {factory}…
+          </Body>
+        </div>
+      )}
+      <Button variant="outlined" className="self-end" onPress={onClose}>
+        Close
+      </Button>
+    </>
+  );
+}
+
+/**
+ * The sheet that adds one catalog item to a factory: the form that previews and files it (`AddForm`), then the wait until it is applied
+ * (`Adding`). The board decides nothing: a refusal shows the api's words. Nothing moves but the kit's sheet.
+ * @param props.shape The catalog's shape.
+ * @param props.catalog The catalog's name.
+ * @param props.item The item to add.
+ * @param props.onClose Closes the sheet.
+ */
+export function CatalogAddSheet({ onClose, ...added }: Added & { onClose: () => void }) {
+  const [filed, setFiled] = useState<string | null>(null);
+  return (
+    <SideSheet variant="modal" title={`Add ${added.item.name}`} isOpen onClose={onClose} className={AT_THE_RIGHT}>
+      <div className="flex min-w-0 flex-col gap-4" data-catalog-add-sheet>
+        {filed === null ? (
+          <AddForm {...added} onFiled={setFiled} onClose={onClose} />
+        ) : (
+          <Adding factory={filed} item={added.item.name} onClose={onClose} />
+        )}
       </div>
     </SideSheet>
   );

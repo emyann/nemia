@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { Template } from 'objects';
 import { Body, Tag, Title } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { Pending } from '@/components/look';
 import { type Applied, hireRows, settingReads } from './model';
 import { NodeLink, Section, ViewHead } from './parts';
 import { conditionAmiss } from '@/lib/factories';
@@ -45,13 +46,31 @@ function Condition({ condition }: { condition: NonNullable<Factory['template']>[
 }
 
 /**
- * What the factory's upgrade says: the upgrade waiting on the person, else the version Nemia has built in beside the one applied, with the
- * line that previews it. A template from a folder has no newest release to compare, and says nothing of one.
+ * A change filed to the factory while the daemon has yet to apply it: the upgrade by its two versions where its template moves, else the
+ * change alone.
+ */
+function Applying({ template: t }: { template: NonNullable<Factory['template']> }) {
+  const moves = t.applied !== null && t.applied !== t.version;
+  return (
+    <div role="status" data-upgrade="applying" className="flex min-w-0 items-center gap-2">
+      <Pending />
+      <Body size="medium" component="span" className="min-w-0 break-words">
+        {moves ? `Upgrading ${t.applied} → ${t.version}…` : 'Applying…'}
+      </Body>
+    </div>
+  );
+}
+
+/**
+ * What the factory's upgrade says: the change being applied, the upgrade waiting on the person, else the version Nemia has built in
+ * beside the one applied, with the line that previews it. A template from a folder has no newest release to compare, and says nothing
+ * of one.
  */
 function UpgradeState({ factory, template }: { factory: Factory; template: Template | undefined }) {
   const { data: builtin } = useQuery(templatesQuery);
   const t = factory.template;
   if (t === null) return null;
+  if (factory.apply === 'applying') return <Applying template={t} />;
   if (factory.upgrade !== null)
     return (
       <Body size="medium" component="p" data-upgrade="waiting" className="text-yours">
@@ -62,7 +81,7 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
   const name = t.source.replace(/^builtin:/, '');
   const now = builtin?.find((s) => s.metadata.name === name);
   const newest = now?.spec.version;
-  const applied = template?.spec.version ?? t.applied ?? t.version;
+  const applied = t.applied ?? template?.spec.version ?? t.version;
   if (newest === undefined) return null;
   if (newest === applied)
     return (

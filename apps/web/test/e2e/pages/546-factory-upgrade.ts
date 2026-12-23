@@ -19,6 +19,7 @@ const STATUS = {
   template: 'sdlc',
   digest: 'sha256:e2e',
   params: {},
+  observedGeneration: 1,
   conditions: [
     { type: 'Applied', status: 'True', reason: 'Rendered', message: `The base holds sdlc at ${OLD}; the tree is yours to change.` },
     {
@@ -94,6 +95,7 @@ export default {
         return ((await read.json()) as { spec?: { template?: { version?: string } } }).spec?.template?.version;
       }, BEHIND);
       if (wanted !== newest) throw new Refused(`the filed upgrade wants ${newest}, the factory's record says ${wanted}`);
+      await expectVisible(page.locator('[data-upgrade="applying"]'), 'and the page says it is being applied, until a pass has');
       await idle(page);
     } finally {
       dropStoredFactory(BEHIND);

@@ -7,11 +7,11 @@
  * nothing.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Page } from 'playwright';
 import sharp from 'sharp';
-import { scratch } from 'test-kit/scratch';
 import { openStory, serveBuilt, storybookFor } from './built.ts';
 
 /** How many times slower than it was drawn the clip plays. */
@@ -96,7 +96,8 @@ const { story, press, theme, out } = values;
 if (!story || !press || !out || (theme !== 'dark' && theme !== 'light'))
   throw new Error('say what to record: --story <id> --press <selector> [--theme dark|light] --out <dir>');
 fs.mkdirSync(out, { recursive: true });
-const served = await serveBuilt(await storybookFor(scratch('nemia-clip-storybook-')));
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-clip-storybook-'));
+const served = await serveBuilt(await storybookFor(folder));
 const browser = await chromium.launch();
 try {
   const shots = await shotsOf(await openStory(browser, served.at, theme, story), press);
@@ -107,4 +108,5 @@ try {
 } finally {
   await browser.close();
   served.close();
+  fs.rmSync(folder, { recursive: true, force: true });
 }

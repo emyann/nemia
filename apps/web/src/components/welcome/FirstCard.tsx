@@ -109,7 +109,7 @@ export function FirstCard() {
           <CutPress
             data-first-start
             pending={pending}
-            isDisabled={pending || workflow === undefined || gates === undefined || body.trim() === ''}
+            isDisabled={workflow === undefined || gates === undefined || body.trim() === ''}
             onPress={() => workflow !== undefined && gates !== undefined && start(factory.name, workflow, body.trim(), gates)}
           >
             Start

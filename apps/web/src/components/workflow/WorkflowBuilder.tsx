@@ -360,7 +360,7 @@ function BuilderToolbar(props: {
       <Button variant="outlined" size="xsmall" onPress={props.onClose}>
         {dirty ? 'Discard and close' : 'Close'}
       </Button>
-      <CutPress pending={saving} isDisabled={!dirty || saving || props.empty} onPress={props.onSave}>
+      <CutPress pending={saving} isDisabled={!dirty || props.empty} onPress={props.onSave}>
         {saving ? 'Saving…' : 'Save'}
       </CutPress>
     </div>

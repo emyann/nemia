@@ -226,7 +226,7 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
       </Checkbox>
       {file.isError && <NotFiled message={file.error.message} />}
       <div className="flex items-center gap-3">
-        <CutPress pending={file.isPending} type="submit" isDisabled={title.trim() === '' || file.isPending}>
+        <CutPress pending={file.isPending} type="submit" isDisabled={title.trim() === ''}>
           {file.isPending ? 'Filing…' : 'File card'}
         </CutPress>
       </div>

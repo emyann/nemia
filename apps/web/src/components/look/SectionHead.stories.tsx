@@ -25,3 +25,16 @@ export const Tones: Story = {
     await expect(tones).toEqual(['yours', 'alive', 'rest', 'quiet']);
   },
 };
+
+/** Its read not in yet: the word alone, on the quiet tag, with no figure. */
+export const Unread: Story = {
+  args: { word: 'Waiting', tone: 'yours' },
+  render: (args) => (
+    <div style={ON_PLAIN}>
+      <SectionHead {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading')).toHaveTextContent(/^Waiting$/);
+  },
+};

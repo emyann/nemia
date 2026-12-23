@@ -67,12 +67,7 @@ function CheckRow({
           )}
         </div>
         {turn !== undefined && check.name === 'turn' && check.state !== 'passed' && (
-          <CutPress
-            data-harness-turn
-            pending={turn.pending === true || check.state === 'running'}
-            isDisabled={turn.pending === true || check.state === 'running'}
-            onPress={turn.onRun}
-          >
+          <CutPress data-harness-turn pending={turn.pending === true || check.state === 'running'} onPress={turn.onRun}>
             {turnWord(check, turn.pending === true)}
           </CutPress>
         )}

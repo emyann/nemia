@@ -125,7 +125,7 @@ function Waiting({ shown, pending, pasting, onCancel }: Place) {
           className="min-w-48 flex-1"
         />
         <div className="mt-2 flex flex-wrap gap-3">
-          <CutPress pending={pending} isDisabled={pending || !pasting.pasted.trim()} onPress={pasting.onSend}>
+          <CutPress pending={pending} isDisabled={!pasting.pasted.trim()} onPress={pasting.onSend}>
             Send
           </CutPress>
           <Press label="Cancel" pending={pending} onPress={onCancel} />

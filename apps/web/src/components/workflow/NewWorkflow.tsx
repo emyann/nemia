@@ -101,7 +101,7 @@ function NewWorkflowForm({ folder, onCreated, onClose }: { folder: string; onCre
       <TextField label="Instructions" multiline value={body} onChange={setBody} />
       <PlaceChoice place={place} onChange={setPlace} />
       <div className="flex flex-wrap items-center gap-2">
-        <CutPress pending={create.isPending} type="submit" isDisabled={!name.trim() || !description.trim() || !first || create.isPending}>
+        <CutPress pending={create.isPending} type="submit" isDisabled={!name.trim() || !description.trim() || !first}>
           {create.isPending ? 'Making…' : 'Make it'}
         </CutPress>
         <Button variant="outlined" onPress={onClose}>

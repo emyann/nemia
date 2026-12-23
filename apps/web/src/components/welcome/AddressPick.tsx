@@ -82,7 +82,7 @@ export function AddressPick({
           </p>
         )}
         <div>
-          <CutPress type="submit" data-address-clone isDisabled={!ready || pending} pending={pending}>
+          <CutPress type="submit" data-address-clone isDisabled={!ready} pending={pending}>
             Clone
           </CutPress>
         </div>

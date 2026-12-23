@@ -119,7 +119,7 @@ function NewToken() {
       <CutTextField label="User" value={user} onChange={setUser} placeholder={OWNER_USER} />
       <ExpiresField expiry={expiry} onExpiry={setExpiry} date={date} onDate={setDate} />
       <div>
-        <CutPress data-new-token-create pending={create.isPending} isDisabled={!ready || create.isPending} onPress={press}>
+        <CutPress data-new-token-create pending={create.isPending} isDisabled={!ready} onPress={press}>
           {create.isPending ? 'Creating…' : 'Create token'}
         </CutPress>
       </div>

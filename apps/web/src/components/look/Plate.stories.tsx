@@ -18,6 +18,17 @@ export const Grey: StoryObj = { render: () => <Plate count={6} title="Finished" 
 /** The plate of a section that holds nothing: grey whatever its hue, with no barcode. */
 export const Quiet: StoryObj = { render: () => <Plate count={0} title="Waiting on you" quiet /> };
 
+/** The plate of a section whose read is not in: its title alone, quiet, with no figure. */
+export const Unread: StoryObj<typeof Plate> = {
+  args: { title: 'MCP servers', hue: 'alive' },
+  render: (args) => <Plate {...args} />,
+  play: async ({ canvasElement }) => {
+    const plate = canvasElement.querySelector<HTMLElement>('[data-plate="quiet"]')!;
+    await expect(plate).toHaveTextContent(/^MCP servers$/);
+    await expect(plate.offsetHeight, 'as tall as one that counts').toBe(48);
+  },
+};
+
 /**
  * A long name's lit part reaches past this many pixels, and a short one's stops short of them: the brand face lights Runs 153 wide,
  * and Factories 295.

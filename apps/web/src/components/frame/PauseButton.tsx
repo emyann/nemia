@@ -25,8 +25,8 @@ function WhyField({ why, setWhy }: { why: string; setWhy: (why: string) => void 
 }
 
 /**
- * Cancel, which puts nothing (`onClose`), and the form's submit, `label`; both off while the api is asked (`isPending`, the submit drawing
- * the kit's small ProgressIndicator then) or while what the form says is still read (`held`).
+ * Cancel, which puts nothing (`onClose`), and the form's submit, `label`; both taking no press while the api is asked (`isPending`, the
+ * submit drawing the look's wait then) or while what the form says is still read (`held`).
  */
 function FormActions({
   label,
@@ -44,7 +44,7 @@ function FormActions({
       <Button type="button" variant="outlined" size="xsmall" onPress={onClose} isDisabled={isPending || held}>
         Cancel
       </Button>
-      <CutPress type="submit" pending={isPending} isDisabled={isPending || held}>
+      <CutPress type="submit" pending={isPending} isDisabled={held}>
         {label}
       </CutPress>
     </div>

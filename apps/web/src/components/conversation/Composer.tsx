@@ -8,11 +8,11 @@
  * Where a `stop` is given the button is it, which ends the turn and leaves the session open, and the field stays live, so Enter still
  * sends the next words; where there is none it is the send. Its data marks are under the prefix `marks` names (`mark`).
  *
- * While the stop is `pending` its button shows the look's pending mark and is off.
+ * While the stop is `pending` its button shows the look's wait and takes no second press.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpIcon } from 'lucide-react';
-import { CutField, CutIconPress, Pending } from '@/components/look';
+import { CutField, CutIconPress } from '@/components/look';
 import { mark } from '@/lib/conversation';
 
 /** How far the composer's two corners and its button are cut, in pixels. */
@@ -90,8 +90,9 @@ export function Composer({ marks, start = '', label, placeholder, off, sendLabel
             type={stops ? 'button' : 'submit'}
             {...mark(marks, 'button', stops ? 'stop' : 'send')}
             label={stop?.label ?? sendLabel}
-            icon={stops ? (stop.pending === true ? Pending : StopGlyph) : ArrowUpIcon}
-            isDisabled={stops ? stop.pending === true : !ready}
+            icon={stops ? StopGlyph : ArrowUpIcon}
+            isDisabled={!stops && !ready}
+            pending={stop?.pending}
             onPress={stop?.press}
           />
         </div>

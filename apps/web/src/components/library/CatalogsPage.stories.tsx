@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
+import type { Catalog } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { catalogsQuery } from '@/lib/api/catalogs';
@@ -9,7 +10,10 @@ import { MARKETPLACE, PACKAGES, SKILL_REPOSITORY } from '../../../.storybook/fix
 import { CatalogsPage } from './CatalogsPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 
-/** The Library's Catalogs, its read seeded; one story a state: none yet, one of each shape, and an add the api refuses. */
+/**
+ * The Library's Catalogs, its read seeded; one story a state: none yet, one of each shape, an add the api refuses, and one removed or read
+ * again.
+ */
 const meta: Meta<typeof CatalogsPage> = {
   title: 'Pages/CatalogsPage',
   component: CatalogsPage,
@@ -157,5 +161,64 @@ export const OneSkillRefused: Story = {
     const to = new URL(way.getAttribute('href') ?? '', document.baseURI);
     await expect(to.pathname).toBe('/library');
     await expect(Object.fromEntries(to.searchParams)).toEqual({ add: 'skill', from: link });
+  },
+};
+
+/** The skill repository as a later read finds it: one skill, a day on. */
+const REREAD = {
+  ...SKILL_REPOSITORY,
+  status: { ...SKILL_REPOSITORY.status, readAt: '2026-12-05T11:30:00.000Z', items: SKILL_REPOSITORY.status.items.slice(0, 1) },
+} satisfies Catalog;
+
+/** What the api lists the catalogs with. */
+const listOf = (items: Catalog[]) =>
+  HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'CatalogList', metadata: { resourceVersion: '45' }, items });
+
+/** The catalogs the api holds, for the story that removes them. */
+let left: Catalog[] = [];
+
+/** Each catalog removed from its card: it goes without a reload, the focus on the list, and the last leaves the empty form. */
+export const RemovedGoes: Story = {
+  tags: ['network'],
+  decorators: seededWith([MARKETPLACE, SKILL_REPOSITORY]),
+  beforeEach: () => {
+    left = [MARKETPLACE, SKILL_REPOSITORY];
+  },
+  parameters: {
+    msw: [
+      http.get('/api/catalogs', () => listOf(left)),
+      http.delete('/api/catalogs/:name', ({ params }) => {
+        const gone = left.find((one) => one.metadata.name === params.name);
+        left = left.filter((one) => one !== gone);
+        return HttpResponse.json(gone);
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    for (const name of ['acme-market', 'my-skills']) {
+      await userEvent.click(page.getByRole('button', { name: `Remove ${name}` }));
+      const asked = await within(document.body).findByRole('dialog', { name: `Remove ${name}?` });
+      await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
+      await waitFor(() => expect(canvasElement.querySelector(`[data-catalog="${name}"]`)).toBeNull());
+      await waitFor(() => expect(page.getByRole('region', { name: 'Catalogs' })).toHaveFocus());
+    }
+    await waitFor(() => expect(canvasElement.querySelector('[data-catalogs-none]')).not.toBeNull());
+  },
+};
+
+/** Update pressed: once the repository is read again, the card says the new time and what it now holds. */
+export const UpdatedReads: Story = {
+  tags: ['network'],
+  decorators: seededWith([SKILL_REPOSITORY]),
+  parameters: {
+    msw: [http.post('/api/catalogs/my-skills/update', () => HttpResponse.json(REREAD)), http.get('/api/catalogs', () => listOf([REREAD]))],
+  },
+  play: async ({ canvasElement }) => {
+    const read = () => canvasElement.querySelector('[data-catalog-read]')?.textContent;
+    const before = read();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Update my-skills' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-catalog-counts]')?.textContent).toBe('1\xa0skill'));
+    await expect(read()).not.toBe(before);
   },
 };

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShape } from 'objects';
 import { CutSelect, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
@@ -8,6 +9,7 @@ import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title }
 import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
 import { catalogAddAsk } from '@/lib/catalogAdd';
 import { CatalogAddSheet } from './CatalogAddSheet';
+import { CatalogActions } from './CatalogCard';
 import { TrustTag } from './TrustTag';
 
 /** A catalog's shape as the head of a sentence. */
@@ -87,12 +89,13 @@ function ItemsTable({
 
 /**
  * One catalog, under the way back to the Library's Catalogs: where it is read from, the commit it was read at and when, its trust
- * label, which the person sets here, and its items, each with what it says it is for and whether it is installed. A write the api
- * refuses is said in its words.
+ * label, which the person sets here, Update and Remove, and its items, each with what it says it is for and whether it is installed. A
+ * removal goes back to Catalogs. A write the api refuses is said in its words.
  * @param props.name The catalog's name.
  */
 export function CatalogPage({ name }: { name: string }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { data: catalog } = useSuspenseQuery(catalogQuery(name));
   const [adding, setAdding] = useState<CatalogItem | null>(null);
   const offered = (item: CatalogItem) => catalogAddAsk(catalog.status.shape, name, item, { name: item.name, accepted: [] }) !== null;
@@ -122,6 +125,7 @@ export function CatalogPage({ name }: { name: string }) {
           <Instant at={catalog.status.readAt} about="Read" />
         </Body>
       </header>
+      <CatalogActions catalog={catalog} grows="down" onRemoved={() => navigate({ to: '/catalogs' })} />
       <div className="flex max-w-xs flex-col gap-2">
         <CutSelect
           label="Trust"

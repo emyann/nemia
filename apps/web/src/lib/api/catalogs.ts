@@ -1,8 +1,9 @@
 /**
- * The catalogs the Library reads (`GET /api/catalogs`, `GET /api/catalogs/{name}`) and the two writes the board makes: a catalog added
- * from its source (`POST /api/catalogs`) and its trust label set (`PUT /api/catalogs/{name}`, read then written at its resourceVersion).
- * Update and remove stay at the command line. Read on each visit and after a write, never polled: a catalog is read from its repository
- * when it is added or updated, not when the board asks.
+ * The catalogs the Library reads (`GET /api/catalogs`, `GET /api/catalogs/{name}`) and the four writes the board makes: a catalog added
+ * from its source (`POST /api/catalogs`), its trust label set (`PUT /api/catalogs/{name}`, read then written at its resourceVersion), its
+ * repository read again (`POST /api/catalogs/{name}/update`) and the catalog removed (`DELETE /api/catalogs/{name}`). Read
+ * on each visit and after a write, never polled: a catalog is read from its repository when it is added or updated, not when the board
+ * asks.
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { CatalogAdd, CatalogTrust } from 'objects';
@@ -31,6 +32,18 @@ export const catalogQuery = (name: string) =>
  * @param payload The source, and the trust label where the person chose one.
  */
 export const addCatalog = (payload: CatalogAdd) => catalogs.add(payload);
+
+/**
+ * Reads the repository of the catalog `name` again, keeping its trust label; rejects with the api's refusal in full.
+ * @param name The catalog's name.
+ */
+export const updateCatalog = (name: string) => catalogs.update(name);
+
+/**
+ * Removes the catalog `name`; what was installed from it stays. Rejects with the api's refusal in full.
+ * @param name The catalog's name.
+ */
+export const removeCatalog = (name: string) => catalogs.remove(name);
 
 /**
  * Sets the trust label of the catalog `name`: reads it, then writes its spec whole with the new label at the resourceVersion read.

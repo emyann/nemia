@@ -92,10 +92,18 @@ function Reader({ view, step, onClose }: { view: RunDetail; step: string; onClos
   return <CloseoutReader step={own} gave={gave} isOpen onClose={onClose} />;
 }
 
-/** What the done step `step` made: the thing's tag, what it hands to, its line, and Read the thing, which waits until the step is read. */
+/**
+ * What the done step `step` made: the thing's tag, what it hands to, its line, and Read the thing, which waits until the step is read. A
+ * read that fails ends the press and is said under it, so nothing opens later by itself and the next press reads again.
+ */
 function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: string }) {
   const [pressed, setPressed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const { view, error } = useStepView(run.id, step.name, pressed);
+  if (pressed && !view && error !== null) {
+    setPressed(false);
+    setFailed(error);
+  }
   const to = [...new Set((run.graph.handoffs ?? []).filter((h) => h.from === step.name).map((h) => h.to))];
   return (
     <li data-made={step.name} className="min-w-0 space-y-1">
@@ -125,12 +133,15 @@ function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: 
         data-read-made={step.name}
         data-closeout-read
         className="-ml-3"
-        pending={pressed && !view && error === null}
-        onPress={() => setPressed(true)}
+        pending={pressed && !view}
+        onPress={() => {
+          setFailed(null);
+          setPressed(true);
+        }}
       >
         Read the {thing}
       </PendingButton>
-      {pressed && !view && error !== null && <ReadTrouble what={`the ${thing}`} error={error} size="small" />}
+      {failed !== null && <ReadTrouble what={`the ${thing}`} error={failed} size="small" />}
       {pressed && view && <Reader view={view} step={step.name} onClose={() => setPressed(false)} />}
     </li>
   );

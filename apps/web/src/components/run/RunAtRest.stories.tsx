@@ -3,9 +3,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { RunAtRest } from './RunAtRest';
+import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery } from '@/lib/api/run';
+import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
 import type { RunDetail } from '@/lib/runView';
 import { clientFor, ENDS_ON_ITS_CLOSEOUT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
 import { holding } from '../../../.storybook/held';
+import { refusal } from '../../../.storybook/fixtures/refusal';
+import { linesOf, NO_TIME, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { saysReading } from '../../../.storybook/unread';
 
 /** The panel beside a run's steps, drawing only what the record fills: what it made, what it sent, what each cap has spent. */
@@ -79,6 +83,64 @@ export const ReadingWhatWasMade: Story = {
     await expect(read.querySelector('[data-pending]')).not.toBeNull();
     await userEvent.click(read);
     await expect(within(document.body).queryByRole('dialog')).toBeNull();
+    await decided(canvasElement);
+  },
+};
+
+/** The run of `ReadAfterTrouble` and its one step, as the api serves them. */
+const MADE = ENDS_ON_ITS_CLOSEOUT.id;
+const MADE_STEPS = TARGET_RUNS['1sw7'].status.steps.slice(0, 1).map((step) => ({ ...step, name: 'intake' }));
+
+/** The step's second read held in `ReadAfterTrouble`, and whether its reads are refused. */
+const readAgain = holding();
+let refused = true;
+
+/** The run read and its step not: a press alone asks for the step, tried again at once. */
+const stepUnread = () => {
+  const client = clientFor(ENDS_ON_ITS_CLOSEOUT);
+  const run = TARGET_RUNS['1sw7'];
+  client.removeQueries({ queryKey: ['runs', MADE, 'steps'] });
+  client.setQueryData(runObjectQuery(MADE).queryKey, { ...run, status: { ...run.status, steps: MADE_STEPS } });
+  client.setQueryData(runLinesQuery(MADE).queryKey, linesOf(MADE));
+  client.setQueryData(runTimelineQuery(MADE, stepsStamp(MADE_STEPS)).queryKey, NO_TIME);
+  for (const step of MADE_STEPS) client.setQueryData(stepToldQuery(MADE, step.name, stepStamp(step)).queryKey, null);
+  client.setQueryDefaults(['runs', MADE, 'steps'], { enabled: true, retryDelay: 0 });
+  return client;
+};
+
+/** Read the intent, its step's read refused: said under the press, which is ready again, and a second press reads again. */
+export const ReadAfterTrouble: Story = {
+  args: { run: ENDS_ON_ITS_CLOSEOUT, width: 360 },
+  beforeEach: () => {
+    refused = true;
+    return readAgain.letGo;
+  },
+  parameters: {
+    msw: [
+      http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'its branch is already on its base' })),
+      http.get('/api/runs/:runId/steps/:step', async () => {
+        if (!refused) await readAgain.wait();
+        return HttpResponse.json(refusal(500, 'the step could not be read'), { status: 500 });
+      }),
+    ],
+  },
+  render: ({ run, width }) => (
+    <QueryClientProvider client={stepUnread()}>
+      <div style={{ width, maxWidth: '100%', containerType: 'inline-size', containerName: 'page' }}>
+        <RunAtRest run={run} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const read = within(canvasElement).getByRole('button', { name: /Read the intent/ });
+    await userEvent.click(read);
+    await waitFor(() => expect(canvasElement.querySelector('[data-read-trouble]')).toHaveTextContent('the intent'));
+    await expect(read.querySelector('[data-pending]')).toBeNull();
+    refused = false;
+    await userEvent.click(read);
+    await readAgain.reached();
+    await expect(read.querySelector('[data-pending]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-read-trouble]')).toBeNull();
     await decided(canvasElement);
   },
 };

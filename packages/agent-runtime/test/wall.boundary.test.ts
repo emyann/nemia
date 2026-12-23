@@ -295,7 +295,7 @@ const browserSignedIn = async (t: TestContext) => {
   const request = await withClaudeHanded(at, { ...task, config: { mcp: { github: GITHUB } } });
   const [handed, other, login] = [request.mcpTokenFiles?.github, others.mcpTokenFiles?.other, request.credentialsFolder];
   assert.ok(handed !== undefined && other !== undefined && login !== undefined, 'each session is handed its copies');
-  const own = claudeOwn(request.config?.harnessFolder);
+  const own = claudeOwn(request.config);
   const tell = running(t, request, dirs.root, own, [store]);
   const header = async () => JSON.parse((await tell(`'${process.execPath}' '${HELPER}' '${handed}'`)).out) as unknown;
   return { root: dirs.root, store, file, signIn, handed, other, login, tell, header, request };
@@ -347,7 +347,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session and t
 
   test('a session that would be granted the folder Claude Code keeps them in is refused, never started', async (t) => {
     const { root, store, request } = await browserSignedIn(t);
-    const placed = wallBackend({ root, denied: () => [store] }).place(request, claudeOwn(store));
+    const placed = wallBackend({ root, denied: () => [store] }).place(request, claudeOwn({ harnessFolder: store }));
     assert.ok(placed !== undefined && 'refused' in placed);
   });
 });

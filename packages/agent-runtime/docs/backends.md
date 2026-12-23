@@ -89,7 +89,10 @@ writes what one session may read under the runtime's store (`src/harness/claude/
 `SpawnRequest.mcpTokenFiles`). Each is granted to read. What is due is refreshed by Claude Code itself, run outside the wall on its own
 file and under a config folder no session is granted, before a session starts and on the engine's tick while it runs; with no engine running, a session's login and tokens lapse. A walled
 task that names no harness folder runs under `claude-folder` in the store, since Claude Code's own config folder is the one that holds the
-file. On macOS the sign-ins are in the Keychain, and where there is no file nothing is copied.
+file. That folder is made ready on the host at each hand-out, since a job prepares its own inside the wall, where Claude Code's is not there to
+read: it trusts the folders the engine's own `.claude.json` trusts then and no other (`claudeTrustFollowed`), and a session to resume has its
+transcript carried in. A task whose `env` or `secretEnv` sets `CLAUDE_CONFIG_DIR` keeps the folder it names, and is handed no login. Where a copy
+cannot be written the spawn is refused, naming the folder. On macOS the sign-ins are in the Keychain, and where there is no file nothing is copied.
 
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
   parents first, so a read-only mount inside the session's folder is bound after it. Nothing else of the filesystem exists. The session has a

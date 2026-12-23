@@ -711,7 +711,7 @@ const spawnerOf =
  * @param r The spawn asked for.
  */
 const placedOn = (backend: Backend, r: SpawnRequest) => {
-  const placed = backend.place(r, claudeOwn(r.config?.harnessFolder));
+  const placed = backend.place(r, claudeOwn(r.config));
   if (placed !== undefined && 'refused' in placed) throw new Refusal(placed.refused);
   return { scope: placed !== undefined && placed.argv.length > 0 ? placed : undefined, wrap: placed?.wrap };
 };
@@ -795,7 +795,8 @@ export const startSession = (
   live.run = firstWritten(root, run, options.takenUp === true);
   live.unanswered.add(live.input.push(opening));
   claudeFolderPrepared(r.config?.harnessFolder, Object.keys(r.mcpTokenFiles ?? {}));
-  if (r.resumeFrom) claudeTranscriptCarried(r.config?.harnessFolder, r.resumeFrom);
+  const resumed = options.resume ?? r.resumeFrom;
+  if (resumed) claudeTranscriptCarried(r.config?.harnessFolder, resumed);
   const q = query({
     prompt: live.input,
     options: {

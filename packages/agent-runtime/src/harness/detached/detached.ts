@@ -57,8 +57,8 @@ import { wakeSocketOf } from './wake.ts';
 export type HarnessSpec = {
   name: string;
   /**
-   * The folders this harness writes of its own (its configuration and credentials), which a backend that walls its sessions gives back to
-   * write, read at each spawn. Absent: none.
+   * The folders this harness writes of its own (its configuration, and its credentials unless they are kept from a walled session, as
+   * Claude Code's are), which a backend that walls its sessions gives back to write, read at each spawn. Absent: none.
    */
   own?: (r: SpawnRequest) => string[];
   /**

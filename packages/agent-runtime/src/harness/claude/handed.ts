@@ -13,13 +13,15 @@
  * outside the wall on its own file, and copied again. Everything is worked out from what is on disk, so a restart loses nothing.
  *
  * A walled task with no harness folder runs under `<root>/claude-folder`: the engine's own config folder is the one that holds the file.
+ * What a config folder takes from the engine's own (the trust of folders, the transcript of a session to resume) is taken here, on the
+ * host: a job prepares its folder inside its wall, where the engine's own is not there to read.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { HandedStepOf } from '../../../contracts/claude-handed.contract.ts';
 import { replaceFile } from '../../core/replace.ts';
-import type { HarnessArgs } from '../args.ts';
+import { setsFolderVariable, type HarnessArgs } from '../args.ts';
 import type { Backend } from '../backend.ts';
 import type { HandedToken } from '../mcp-handed.ts';
 import { claudeExecutableOf, SIGN_IN_FOLDER } from '../mcp-sign-in.ts';
@@ -27,8 +29,10 @@ import { claudeMcpStatus } from '../mcp-state.ts';
 import { REFRESH_MARGIN_MS, tokenFileOf } from '../mcp-token.ts';
 import { everyMcpServer } from '../mcp.ts';
 import type { RemoteMcpServer, SpawnRequest } from '../seam.ts';
-import { claudeCredentialsHome, forgetHeldNeedsAuth } from './folder.ts';
+import { claudeCredentialsHome, claudeFolderPrepared, forgetHeldNeedsAuth } from './folder.ts';
 import { claudeQuota, TOKEN_VARIABLE } from './quota.ts';
+import { claudeTranscriptCarried } from './transcript.ts';
+import { claudeConfigFile, claudeTrustFollowed } from './trust.ts';
 import { claudeKeepsFile, claudeStored, CREDENTIALS_FILE, mcpKeyOf, type StoredToken } from './store.ts';
 
 /**
@@ -296,27 +300,46 @@ const serverHandings = (at: ClaudeHandedAt, cwd: string, config: HarnessArgs | u
   });
 
 /**
+ * The config folder a walled session runs under, made ready on the host: the task's own, given the trust the engine's file gives; else the
+ * runtime's, whose trust is the engine's and no more; none where the task's `env` names one. The session to resume is carried into it.
+ */
+const configFolderFor = (root: string, { config, resumeFrom }: SpawnRequest) => {
+  if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return undefined;
+  const folder = config?.harnessFolder ?? folderMade(root, CONFIG_FOLDER);
+  if (config?.harnessFolder === undefined) claudeTrustFollowed(claudeConfigFile(folder));
+  else claudeFolderPrepared(folder, []);
+  if (resumeFrom) claudeTranscriptCarried(folder, resumeFrom);
+  return folder;
+};
+
+/** Whether the task's own `env` says where its sessions sign in from, so that no login is handed to them. */
+const signsInElsewhere = (config: HarnessArgs | undefined) =>
+  setsFolderVariable(config, 'CLAUDE_CONFIG_DIR') || setsFolderVariable(config, 'CLAUDE_SECURESTORAGE_CONFIG_DIR');
+
+/**
  * `r` as a walled session is started on it: the folder its login is read from, a config folder of the runtime's where its task names none,
  * and the token file of each of its servers a person signed in to by the browser, what is due refreshed first. A token the runtime holds
- * itself (`tokened`) wins. Where Claude Code keeps no file (macOS), `r` as it was. Its filed `config` is not changed.
+ * itself (`tokened`) wins, and so does a folder the task's `env` names. Where Claude Code keeps no file (macOS), `r` as it was. Its filed
+ * `config` is not changed. Rejects where a copy cannot be written, which starts nothing.
  * @param at Where the copies are made and how Claude Code is asked.
  * @param r What a harness is asked to start.
  */
 export const withClaudeHanded = async (at: ClaudeHandedAt, r: SpawnRequest) => {
   if (!claudeKeepsFile(at.platform)) return r;
   const stored = claudeStored();
-  const credentialsFolder = folderMade(at.root, LOGIN_FOLDER);
-  const harnessFolder = r.config?.harnessFolder ?? folderMade(at.root, CONFIG_FOLDER);
+  const credentialsFolder = signsInElsewhere(r.config) ? undefined : folderMade(at.root, LOGIN_FOLDER);
+  const harnessFolder = configFolderFor(at.root, r);
   const servers = serverHandings(at, r.cwd, r.config).filter(
     ({ name, key }) => !Object.hasOwn(r.mcpTokenFiles ?? {}, name) && stored.server(key) !== undefined,
   );
   for (const { copy } of servers) folderMade(path.dirname(copy.file));
-  await Promise.all([loginHanding(at), ...servers].map((handing) => settled(at, handing)));
+  const login = credentialsFolder === undefined ? [] : [loginHanding(at)];
+  await Promise.all([...login, ...servers].map((handing) => settled(at, handing)));
   const files = servers.flatMap(({ name, copy }) => (fs.existsSync(copy.file) ? [[name, copy.file] as const] : []));
   return {
     ...r,
-    config: { ...r.config, harnessFolder },
-    credentialsFolder,
+    ...(harnessFolder === undefined ? {} : { config: { ...r.config, harnessFolder } }),
+    ...(credentialsFolder === undefined ? {} : { credentialsFolder }),
     ...(files.length === 0 ? {} : { mcpTokenFiles: { ...r.mcpTokenFiles, ...Object.fromEntries(files) } }),
   } satisfies SpawnRequest;
 };
@@ -367,7 +390,8 @@ const leftMsOf = (copy: Copy, stored: Stored, now: number) => {
 /**
  * A watch of Claude Code's credentials folder for the scope's life, which syncs the copies as the file is replaced (`claudeSynced`): the
  * person's own Claude Code may refresh a token and so end the one a session reads. The effect given back starts it, once, when a session
- * has been handed a copy. The tick is the backstop, so a watch that cannot be made is logged and left.
+ * has been handed a copy. The tick is the backstop, so a watch that cannot be made is logged and left, and one that failed is started
+ * again by the next.
  * @param root The engine's store root.
  */
 export const claudeWatch = (root: string) =>
@@ -389,7 +413,10 @@ export const claudeWatch = (root: string) =>
               return;
             }
           });
-          watcher.on('error', () => watcher.close());
+          watcher.on('error', () => {
+            watcher.close();
+            watch.state = 'none';
+          });
           watch.close = () => watcher.close();
           watch.state = 'watching';
         }).pipe(

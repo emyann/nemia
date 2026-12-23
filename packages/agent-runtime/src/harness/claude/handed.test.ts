@@ -14,6 +14,7 @@ import { until } from '../../waits/index.ts';
 import { hostBackend } from '../host.ts';
 import { readHanded } from '../mcp-handed.ts';
 import type { RemoteMcpServer, SpawnRequest } from '../seam.ts';
+import { claudeCodeOps } from './code.ts';
 import { claudeHandedOn, claudeSynced, claudeWatch, withClaudeHanded, type ClaudeAsks } from './handed.ts';
 import { mcpKeyOf } from './store.ts';
 
@@ -95,6 +96,101 @@ describe('withClaudeHanded: a walled session is handed copies of its own sign-in
   });
 });
 
+/** The engine's own config folder for a test, holding `trusts` by folder; how it is written again; and what `file` trusts. */
+const engineTrusting = (trusts: Record<string, boolean>) => {
+  const engine = scratch('ae-handed-engine-');
+  vi.stubEnv('CLAUDE_CONFIG_DIR', engine);
+  const trust = (given: Record<string, boolean>) => {
+    const projects = Object.fromEntries(
+      Object.entries(given).map(([dir, yes]) => [dir, { hasTrustDialogAccepted: yes, odd: 'kept-there' }]),
+    );
+    fs.writeFileSync(path.join(engine, '.claude.json'), JSON.stringify({ projects }));
+  };
+  trust(trusts);
+  const projectsOf = (folder: string) =>
+    (JSON.parse(fs.readFileSync(path.join(folder, '.claude.json'), 'utf8')) as { projects: Record<string, object> }).projects;
+  return { engine, trust, projectsOf };
+};
+
+const TRUSTED = { hasTrustDialogAccepted: true };
+
+describe('the config folder of a walled session is made ready on the host, where the engine’s own can be read', () => {
+  test('the runtime’s own trusts what the engine’s file trusts at each hand-out, and no more once it is taken back', async () => {
+    const { root, at, request } = machine();
+    const { trust, projectsOf } = engineTrusting({ '/srv/a': true, '/srv/b': true, '/srv/no': false });
+    const folder = path.join(root, 'claude-folder');
+    await withClaudeHanded(at, request);
+    assert.deepEqual(projectsOf(folder), { '/srv/a': TRUSTED, '/srv/b': TRUSTED });
+    const sessions = { userID: 'u', projects: { '/srv/a': { ...TRUSTED, lastCost: 1 }, '/srv/b': TRUSTED, '/srv/planted': TRUSTED } };
+    fs.writeFileSync(path.join(folder, '.claude.json'), JSON.stringify(sessions));
+    trust({ '/srv/a': true });
+    await withClaudeHanded(at, request);
+    assert.deepEqual(projectsOf(folder), { '/srv/a': { ...TRUSTED, lastCost: 1 } });
+    assert.match(fs.readFileSync(path.join(folder, '.claude.json'), 'utf8'), /"userID": "u"/);
+  });
+
+  test('a link a session left in place of its file is replaced, and what it names is neither read nor written', async () => {
+    const { root, at, request } = machine();
+    const { projectsOf } = engineTrusting({ '/srv/a': true });
+    const outside = path.join(scratch('ae-handed-outside-'), 'secret.json');
+    fs.writeFileSync(outside, '{"secret":"s"}');
+    const file = path.join(root, 'claude-folder', '.claude.json');
+    fs.mkdirSync(path.dirname(file));
+    fs.symlinkSync(outside, file);
+    await withClaudeHanded(at, request);
+    assert.equal(fs.readFileSync(outside, 'utf8'), '{"secret":"s"}');
+    assert.deepEqual(projectsOf(path.dirname(file)), { '/srv/a': TRUSTED });
+    assert.equal(fs.readFileSync(file, 'utf8').includes('secret'), false);
+  });
+
+  test('a folder the task names is given the trust too, and keeps what it holds of its own', async () => {
+    const { at, request } = machine();
+    const { projectsOf } = engineTrusting({ '/srv/a': true });
+    const harnessFolder = scratch('ae-handed-factory-');
+    fs.writeFileSync(path.join(harnessFolder, '.claude.json'), JSON.stringify({ projects: { '/srv/own': TRUSTED } }));
+    await withClaudeHanded(at, { ...request, config: { harnessFolder } });
+    assert.deepEqual(projectsOf(harnessFolder), { '/srv/own': TRUSTED, '/srv/a': TRUSTED });
+  });
+
+  test('a session to resume that ran under the engine’s own folder is carried in', async () => {
+    const { root, at, request } = machine();
+    const { engine } = engineTrusting({});
+    fs.mkdirSync(path.join(engine, 'projects', '-srv'), { recursive: true });
+    fs.writeFileSync(path.join(engine, 'projects', '-srv', 'sess-1.jsonl'), 'words\n');
+    await withClaudeHanded(at, { ...request, resumeFrom: 'sess-1' });
+    assert.equal(fs.readFileSync(path.join(root, 'claude-folder', 'projects', '-srv', 'sess-1.jsonl'), 'utf8'), 'words\n');
+  });
+
+  for (const from of ['env', 'secretEnv'] as const) {
+    test(`a task whose ${from} names its config folder keeps it: no other is laid beside it, and no login handed`, async () => {
+      const { root, plant, at, request } = machine();
+      plant(entry('login-1'), { [mcpKeyOf('a', A)]: entry('a-1') });
+      const config = { ...request.config, [from]: { CLAUDE_CONFIG_DIR: '/x' } };
+      const given = await withClaudeHanded(at, { ...request, config });
+      assert.deepEqual([given.config, given.credentialsFolder], [config, undefined]);
+      assert.equal(readHanded(given.mcpTokenFiles?.a ?? '')?.accessToken, 'a-1', 'its server’s token is handed as to any');
+      assert.deepEqual(fs.readdirSync(root), ['claude-tokens']);
+    });
+  }
+
+  test('a task whose env names where it signs in from is handed no login, under the runtime’s folder', async () => {
+    const { root, at, request } = machine();
+    const given = await withClaudeHanded(at, { ...request, config: { env: { CLAUDE_SECURESTORAGE_CONFIG_DIR: '/x' } } });
+    assert.deepEqual([given.credentialsFolder, given.config?.harnessFolder], [undefined, path.join(root, 'claude-folder')]);
+  });
+});
+
+describe('a copy that cannot be written refuses the spawn alone', () => {
+  test('a file where the login’s folder goes is a RunnerError that vouches nothing started', async () => {
+    const { root, request } = machine();
+    fs.writeFileSync(path.join(root, 'claude-login'), 'in the way');
+    const host = hostBackend();
+    const backend = { ...host, declared: { ...host.declared, walls: true } };
+    const failed = await Effect.runPromise(Effect.flip(claudeCodeOps({ root, backend }).spawn(request)));
+    assert.deepEqual([failed._tag, failed.verb, failed.refused], ['RunnerError', 'spawn', true]);
+  });
+});
+
 describe('a sign-in due a refresh is refreshed by Claude Code, and the copy follows the file', () => {
   test('two spawns at once ask once, the copy is marked meanwhile, and both read the new token', async () => {
     const marks: unknown[] = [];
@@ -160,6 +256,24 @@ describe('claudeWatch: a file Claude Code replaced by itself reaches the copies 
     const watched = await Effect.runPromise(Scope.provide(claudeWatch(root), scope));
     await Effect.runPromise(watched);
     const file = (await withClaudeHanded(at, request)).mcpTokenFiles?.a ?? '';
+    await Effect.runPromise(watched);
+    plant(undefined, { [mcpKeyOf('a', A)]: entry('a-2') });
+    await until(t, () => readHanded(file)?.accessToken === 'a-2', 'the copy to follow the file', { everyMs: 20 });
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+
+  test('a watch that failed is started again at the next tick', async (t) => {
+    const { root, plant, at, request } = machine();
+    plant(undefined, { [mcpKeyOf('a', A)]: entry('a-1') });
+    const file = (await withClaudeHanded(at, request)).mcpTokenFiles?.a ?? '';
+    const watches = vi.spyOn(fs, 'watch');
+    t.onTestFinished(() => watches.mockRestore());
+    const scope = Scope.makeUnsafe();
+    const watched = await Effect.runPromise(Scope.provide(claudeWatch(root), scope));
+    await Effect.runPromise(watched);
+    const [first] = watches.mock.results;
+    assert.ok(first?.type === 'return');
+    first.value.emit('error', new Error('the watch was lost'));
     await Effect.runPromise(watched);
     plant(undefined, { [mcpKeyOf('a', A)]: entry('a-2') });
     await until(t, () => readHanded(file)?.accessToken === 'a-2', 'the copy to follow the file', { everyMs: 20 });

@@ -52,7 +52,7 @@ import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, bridgeAsked, claudeRefuses }
 import { claudePartials, claudeStreamKept, claudeStreamOutput } from '../detached/output.ts';
 import { mcpFolderOf, projectMcpConfig } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
-import { RunnerError } from '../error.ts';
+import { refusedOsError, RunnerError } from '../error.ts';
 import { BridgeFactsSchema, bridgeOf } from './session-bridge.ts';
 import type { Attached } from './attached.ts';
 import type { Backend } from '../backend.ts';
@@ -210,7 +210,7 @@ export const CLAUDE_JOB_BIN = path.join(path.dirname(fileURLToPath(import.meta.u
 export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signInMs?: number, harnessBin?: string) =>
   ({
     name: 'claude',
-    own: (r) => claudeOwn(r.config?.harnessFolder),
+    own: (r) => claudeOwn(r.config),
     command: (_r, io) => {
       const requestFile = io?.requestFile;
       if (requestFile === undefined)
@@ -355,14 +355,22 @@ const verbOf = <K extends keyof RunnerOps>(ops: RunnerOps, verb: K) => {
   return given;
 };
 
+/** The refusal of a spawn whose copies of Claude Code's sign-ins could not be written under `root`: nothing was started. */
+const unhanded = (root: string) => (cause: unknown) =>
+  new RunnerError({
+    verb: 'spawn',
+    message: `the copies of Claude Code's sign-ins a walled session reads could not be written under ${root}: ${cause instanceof Error ? cause.message : String(cause)}. Make that path a folder the engine can write, then start it again.`,
+    ...(refusedOsError(cause) ? { refused: true } : {}),
+  });
+
 /**
  * Claude Code's runner: each task a job (`claudeJobSpec`), on its own process, held by the store's sessions' drain, whether or not this
  * process holds the attached sessions; a long-lived task attached beside them (`withAttached`), refused `unstartable` with no holder
  * (`LONG_LIVED_UNHELD`). Every verb is the jobs' runner's, each look reading a job's bridge file and hold file into its sighting
  * (`withBridgeFiles`, `withHoldFiles`). A spawn the backend walls is first handed copies of the sign-ins it may read (`claudeHandedOn`), a
- * refresh once sent not cut by an interruption. `quota` asks Claude Code for the plan's usage through the Agent SDK (`claudeQuota`), of the
- * Claude Code its jobs run, a token's answer carrying what the store's sessions last heard (`claudeHeardFile`), and `answer` is the
- * holder's, where this engine holds the sessions.
+ * refresh once sent not cut by an interruption, and is refused where they cannot be written. `quota` asks Claude Code for the plan's usage
+ * through the Agent SDK (`claudeQuota`), of the Claude Code its jobs run, a token's answer carrying what the store's sessions last heard
+ * (`claudeHeardFile`), and `answer` is the holder's, where this engine holds the sessions.
  * @param options The runner's store root, the Claude Code it runs, and the bounds and scope parent its jobs are given.
  * @param attached The attached sessions this process holds; absent where it holds none, so a long-lived task is refused.
  */
@@ -390,7 +398,9 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
     spawn: (r) =>
       r.restartPolicy === 'Always' && !attachedLongLived(r, attached)
         ? Effect.fail(new RunnerError({ verb: 'spawn', message: LONG_LIVED_UNHELD(r.name), refused: true }))
-        : Effect.flatMap(Effect.uninterruptible(Effect.promise(() => handed(r))), (given) => job.spawn(given)),
+        : Effect.flatMap(Effect.uninterruptible(Effect.tryPromise({ try: () => handed(r), catch: unhanded(root) })), (given) =>
+            job.spawn(given),
+          ),
     refuses: claudeRefuses,
     bridgeAsked,
     interrupt: (session) => interruptThrough(job, session),

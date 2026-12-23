@@ -69,7 +69,8 @@ export type HarnessArgs = {
    * The harness's own config folder for this task's sessions, absolute: where it keeps what it writes about a session — its own
    * settings, trust records, transcripts and server-state caches — as a Pod's volume gives a container a folder of its own. Read by a
    * harness that declares `harnessFolder` (Claude Code, which runs under it as `CLAUDE_CONFIG_DIR`, its credentials staying in the
-   * engine's own store); refused on any other, and beside an `env` that sets the variables it sets. Absent: the engine's own folder.
+   * engine's own store, of which a walled session reads copies); refused on any other, and beside an `env` that sets the variables it
+   * sets. Absent: the engine's own folder, or for a walled Claude Code session one the runtime keeps in its store.
    * Journalled with the task, and kept by every attempt of it. Refused unless an absolute path with no NUL in it.
    */
   harnessFolder?: string;
@@ -472,20 +473,27 @@ const projectMcpRefusalOf = ({ projectMcp, projectMcpFrom, mcp }: HarnessArgs) =
 };
 
 /** The variables a harness folder sets on a session, which a task's own `env` may not set beside it. */
-const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'];
+const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
+
+/**
+ * Whether a task's own `env` or `secretEnv` sets the variable `name` of a harness folder, which then rules its sessions.
+ * @param config The task's configuration, or undefined for none.
+ * @param name The variable asked about.
+ */
+export const setsFolderVariable = (config: HarnessArgs | undefined, name: (typeof FOLDER_VARIABLES)[number]) =>
+  [config?.env, config?.secretEnv].some((given) => typeof given === 'object' && given !== null && Object.hasOwn(given, name));
 
 /**
  * Why a task's `harnessFolder` cannot be the folder its sessions run under — or `undefined`: no absolute folder, or an `env` that sets
  * what it sets.
  */
-const harnessFolderRefusalOf = ({ harnessFolder, env, secretEnv }: HarnessArgs) => {
+const harnessFolderRefusalOf = (config: HarnessArgs) => {
+  const { harnessFolder } = config;
   if (harnessFolder === undefined) return undefined;
   if (!(isArg(harnessFolder) && path.isAbsolute(harnessFolder))) {
     return `\`harnessFolder: ${JSON.stringify(harnessFolder)}\` is not an absolute folder. Name the harness's config folder by its absolute path, or leave it out for the engine's own.`;
   }
-  const set = FOLDER_VARIABLES.find((name) =>
-    [env, secretEnv].some((given) => typeof given === 'object' && given !== null && Object.hasOwn(given, name)),
-  );
+  const set = FOLDER_VARIABLES.find((name) => setsFolderVariable(config, name));
   if (set !== undefined) {
     return `\`harnessFolder\` runs the session's harness under that folder and sets \`${set}\` itself, and \`env\` or \`secretEnv\` sets it too: one would hide the other. Take ${set} off them, or leave \`harnessFolder\` out.`;
   }

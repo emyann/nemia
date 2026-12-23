@@ -13,6 +13,7 @@ import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { replaceFile } from '../../core/replace.ts';
+import { setsFolderVariable, type HarnessArgs } from '../args.ts';
 import { claudeConfigFile, claudeHome, claudeSeeded } from './trust.ts';
 
 /** The needs-auth cache's file name, inside a config folder. */
@@ -42,13 +43,14 @@ export const claudeFolderEnv = (folder: string | undefined, credentials: string 
 /**
  * What a session of a task writes of its own, which a wall gives back to it: its config folder, and the `.claude.json` that sits beside
  * `~/.claude` where no `CLAUDE_CONFIG_DIR` moves it. Never where the engine's credentials are kept: a walled session
- * reads copies (`handed.ts`).
- * @param folder The task's harness folder, or undefined for the engine's own.
+ * reads copies (`handed.ts`). Nothing where the task's own `env` names its config folder, which a mount of the task gives it.
+ * @param config The task's configuration, or undefined for none.
  */
-export const claudeOwn = (folder: string | undefined) => [
-  claudeFolderOf(folder),
-  ...(folder === undefined && !process.env.CLAUDE_CONFIG_DIR ? [claudeConfigFile()] : []),
-];
+export const claudeOwn = (config: HarnessArgs | undefined) => {
+  if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return [];
+  const folder = config?.harnessFolder;
+  return [claudeFolderOf(folder), ...(folder === undefined && !process.env.CLAUDE_CONFIG_DIR ? [claudeConfigFile()] : [])];
+};
 
 const Cache = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const readCache = Schema.decodeUnknownOption(Cache);

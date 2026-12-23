@@ -42,7 +42,8 @@ describe("claudeFolderEnv: a task with a folder runs under it and keeps the engi
   test('a walled session is pointed at the folder of its own copy, and writes no folder the credentials are kept in', () => {
     withEnv({ CLAUDE_CONFIG_DIR: '/engine/claude', CLAUDE_SECURESTORAGE_CONFIG_DIR: '/engine/store' }, () => {
       assert.equal(claudeFolderEnv('/f', '/root/claude-login')['CLAUDE_SECURESTORAGE_CONFIG_DIR'], '/root/claude-login');
-      assert.deepEqual(claudeOwn('/f'), ['/f']);
+      assert.deepEqual(claudeOwn({ harnessFolder: '/f' }), ['/f']);
+      assert.deepEqual(claudeOwn({ env: { CLAUDE_CONFIG_DIR: '/x' } }), [], 'a folder the task names itself is a mount of its own');
     });
   });
   test("a folder sets CLAUDE_CONFIG_DIR to it and the credentials' store to the engine's own, in the order the daemon's variables name it", () => {

@@ -12,6 +12,7 @@
 import { listRuns, plantRun, runRecord } from '../testing.ts';
 import { inRadiusFactory, RADIUS } from './radius.fixture.ts';
 import { describe, test } from 'vitest';
+import { Effect } from 'effect';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -710,14 +711,14 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
   });
   s.test(
     "what a branch touched is the place's report: a rename at both ends, a binary file, a file in no directory, today's lines — and a branch that is gone is not read as nothing",
-    () => {
+    async () => {
       branchOff(a.repo, 'wf/moved', () => {
         fs.mkdirSync(path.join(a.repo, 'packages/x/spec'));
         git(a.repo, 'mv', 'packages/x/test/add.test.ts', 'packages/x/spec/add.test.ts');
         write(a.repo, 'logo.png', new Uint8Array([0, 1, 2, 0, 255]));
         write(a.repo, 'NOTES', 'one\n');
       });
-      const [moved] = changesOf(builtinGitPlace, a.run, ['wf/moved'], RADIUS);
+      const [moved] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/moved'], RADIUS));
       const r = moved.radius;
       assert.ok(!('error' in r), JSON.stringify(r));
       assert.deepEqual(
@@ -746,17 +747,17 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
       );
       assert.match(moved.inFull as string, /^rename to packages\/x\/spec\/add\.test\.ts$/m);
 
-      const [gone] = changesOf(builtinGitPlace, a.run, ['wf/never'], RADIUS);
+      const [gone] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/never'], RADIUS));
       const notKnown = `what this run changed is not known: the place has no branch wf/never in ${a.repo}`;
       assert.deepEqual(gone, { branch: 'wf/never', radius: { error: notKnown }, inFull: { error: notKnown }, notes: { error: notKnown } });
     },
   );
-  s.test("a branch that touched a lint config lists it as check-affecting, with its whole diff from the place's diffs", () => {
+  s.test("a branch that touched a lint config lists it as check-affecting, with its whole diff from the place's diffs", async () => {
     branchOff(a.repo, 'wf/lint', () => {
       write(a.repo, '.oxlintrc.json', '{ "rules": { "no-console": "off" } }\n');
       write(a.repo, 'packages/x/src/add.ts', 'export const add = (a, b) => a + b + 0;\n');
     });
-    const [lint] = changesOf(builtinGitPlace, a.run, ['wf/lint'], RADIUS);
+    const [lint] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/lint'], RADIUS));
     assert.ok(!('error' in lint.radius), JSON.stringify(lint.radius));
     assert.deepEqual(lint.radius.checkAffecting, ['.oxlintrc.json']);
     assert.match(lint.inFull as string, /^\+\{ "rules": \{ "no-console": "off" \} \}$/m);

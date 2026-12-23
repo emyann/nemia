@@ -2,13 +2,15 @@
  * The look's motion parts, the one file of the components that imports Motion (`motion/react`; `test/look.test.ts` refuses any other):
  * what moves on the board, by its motion rule (`DESIGN.md`, *Motion*), decided by `motionOf` (`src/lib/motion.ts`). `MotionRoot` loads
  * Motion's features once the first page is drawn, so they are not in Home's first load; `MovingGroup` holds the items of one list and
- * `Moving` is one of them, a card that fades and closes the gap by its place, or a row that fades and folds; `useEmptied` says when the
- * list's empty form may be drawn, after the last item has gone; and `PageFade` fades a page's content in when the person moves to
- * another page. Whoever asked their system for reduced motion sees none of it: items come and go at once.
+ * `Moving` is one of them, a card that rises in and closes the gap by its place, or a row that rises in and folds; `useEmptied` says when
+ * the list's empty form may be drawn, after the last item has gone; and `PageFade` brings a page's content in when the person moves to
+ * another page, rising, or along its tabs the way they went. Whoever asked their system for reduced motion sees none of it: items come
+ * and go at once.
  */
 import { AnimatePresence, LayoutGroup, LazyMotion, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ComponentPropsWithoutRef, type ComponentType, type ElementType, type ReactNode } from 'react';
-import { MOTION, motionOf } from '@/lib/motion';
+import { MOTION, motionOf, type PageWay } from '@/lib/motion';
+import { travelling } from './Travelled';
 
 /** Motion's features, loaded when the root first draws and kept: a dynamic import, so the first chunk does not carry them. */
 const loadFeatures = () => import('@/lib/motionFeatures').then((file) => file.default);
@@ -66,16 +68,16 @@ const partOf = (as: ElementType) => {
 
 /** What a `Moving` item takes besides what the element or component it draws takes. */
 type MovingOwn = {
-  /** What moves: a `card` of a grid, which fades and lets the others close the gap, or a `row` of a list, which fades and folds. */
+  /** What moves: a `card` of a grid, which the others close the gap of, or a `row` of a list, which folds. */
   moved: 'card' | 'row';
   /** Whether a row folds its height as it comes and goes; a row of a table cannot fold, and only fades. Defaults to true. */
   folds?: boolean;
 };
 
 /**
- * One item of a `MovingGroup`: it fades in as it arrives (unless it came with the list), and as it leaves it fades out in place, marked
- * `data-leaving`, `inert` and `aria-hidden` from the moment it goes so a person and a test reach only what stays. `as` is the element
- * it draws (`li` or `div`) or a component that takes a `ref` and a `style`, `div` by default.
+ * One item of a `MovingGroup`: it rises and fades in as it arrives (unless it came with the list), and as it leaves it fades out in
+ * place, marked `data-leaving`, `inert` and `aria-hidden` from the moment it goes so a person and a test reach only what stays. `as` is
+ * the element it draws (`li` or `div`) or a component that takes a `ref` and a `style`, `div` by default.
  */
 export function Moving<T extends ElementType = 'div'>({
   as,
@@ -87,7 +89,7 @@ export function Moving<T extends ElementType = 'div'>({
   const present = useIsPresent() || still;
   const [folding, setFolding] = useState(false);
   const Part = partOf(as ?? 'div');
-  const motion = motionOf({ moved, still, first: false }, MOTION);
+  const motion = motionOf({ moved, still, first: false, way: 'rise' }, MOTION);
   const fold = motion.collapse && folds;
   const gap = fold ? { height: 0 } : {};
   return (
@@ -109,20 +111,21 @@ export function Moving<T extends ElementType = 'div'>({
   );
 }
 
-/** Whether a page has been drawn in this window: the frame's first page is drawn at once, every later one fades in. */
+/** Whether a page has been drawn in this window: the frame's first page is drawn at once, every later one comes in. */
 let framed = false;
 
 /**
- * A page's content, which fades in when the person moves to another page, its frame (the sidebar, the head, the tabs, the machine bar)
- * staying still. Give it a `key` that names the page drawn, so a change of page draws it new; the page it replaces goes at once.
+ * A page's content, which comes in when the person moves to another page, its frame (the sidebar, the head, the tabs, the machine bar)
+ * staying still: it slides along its strip of tabs the `way` the person went, or rises. Give it a `key` that names the page drawn, so a
+ * change of page draws it new; the page it replaces goes at once. A page whose head a card becomes (`Travelled`) is drawn at once.
  */
-export function PageFade({ className, children }: { className?: string; children: ReactNode }) {
+export function PageFade({ way = 'rise', className, children }: { way?: PageWay; className?: string; children: ReactNode }) {
   const still = useReducedMotion() ?? false;
-  const [first] = useState(() => !framed);
+  const [first] = useState(() => !framed || travelling());
   useEffect(() => {
     framed = true;
   }, []);
-  const motion = motionOf({ moved: 'page', still, first }, MOTION);
+  const motion = motionOf({ moved: 'page', still, first, way }, MOTION);
   return (
     <m.div data-page-fade className={className} initial={motion.initial ?? false} animate={motion.animate} transition={motion.transition}>
       {children}

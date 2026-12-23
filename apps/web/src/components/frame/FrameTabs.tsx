@@ -4,6 +4,12 @@ import { tabsOf } from '@/components/nav/nav';
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
 
 /**
+ * What the panel wears: no room of its own, and none of the kit's own entrance, since the page it holds comes in by itself
+ * (`PageFade`), slid along the strip; what slides is cut at the panel's sides, so the page never scrolls sideways.
+ */
+const PANEL = 'overflow-x-clip py-0 motion-safe:transition-none motion-safe:data-entering:opacity-100';
+
+/**
  * The frame's strip of tabs of the place whose tab's page this is, Settings' or the Library's (`tabsOf`), the kit's primary tabs under
  * the top bar and above the page at `path`, which it holds as `children` in the selected tab's panel; a page with one view is drawn
  * bare, without a strip. Each tab is a link to its own address, so a link and a reload open the same tab, and the root's
@@ -27,7 +33,7 @@ export function FrameTabs({ path, children }: { path: string; children: ReactNod
           </TabList>
         </div>
       </div>
-      <TabPanel id={path} className="py-0">
+      <TabPanel id={path} className={PANEL}>
         {children}
       </TabPanel>
     </Tabs>

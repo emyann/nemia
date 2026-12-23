@@ -9,7 +9,7 @@ import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { troubleOf } from '@/lib/api/read';
 import { trailOf } from '@/lib/finished';
 import { ink } from '@/lib/meaning';
-import { Moving, MovingGroup, Reading, ScanLines, SectionHead, useEmptied } from '../look';
+import { Moving, MovingGroup, Reading, ScanLines, SectionHead, useArrivals, useEmptied } from '../look';
 import { Body, Button, Skeleton } from '../ui/ds';
 import { judged } from '@/lib/api/judged';
 import { useBar } from '@/lib/useBar';
@@ -146,6 +146,10 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
   const { counts } = open;
   const view = `${at.factory ?? ''}|${at.l ?? ''}`;
   const emptied = useEmptied(open.waiting.length, view);
+  const arrives = useArrivals(
+    open.waiting.map((run) => run.id),
+    view,
+  );
   const among = [...open.waiting, ...open.inFlight].filter((run) => judged(run));
   return (
     <Frame state="loaded">
@@ -161,7 +165,7 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
           <div data-cards className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
             <MovingGroup view={view} onExited={emptied.onExited}>
               {open.waiting.map((run) => (
-                <Moving key={run.id} moved="card" className="grid min-w-0">
+                <Moving key={run.id} moved="card" data-arrives={arrives(run.id) ? '' : undefined} className="grid min-w-0">
                   <WaitingCard run={run} among={among} asOf={asOf} />
                 </Moving>
               ))}

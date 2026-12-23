@@ -117,8 +117,8 @@ export const Button: StoryObj<{ step: string }> = {
 };
 
 /**
- * A press opens the gate over the page, named for the step: one cut frame, its head and its Close inside it, no surface of the kit's
- * dialog drawn around it, and its panel grown from the middle of the press.
+ * A press opens the gate over the page, named for the step: one cut frame, its head and its Close inside it, and no surface of the
+ * kit's dialog drawn around it. Where its panel grows from is read by `test/e2e/motion.test.ts`.
  */
 export const Open: StoryObj<{ step: string }> = {
   play: async ({ canvasElement, args }) => {
@@ -132,10 +132,6 @@ export const Open: StoryObj<{ step: string }> = {
     await expect(frame.getAttribute('data-cut-frame')).toBe('yours');
     await expect(frame.querySelector('[data-gate-eyebrow]')).toHaveTextContent(`Approve ${args.step}`);
     await expect(frame.contains(within(dialog).getByRole('button', { name: 'Close' }))).toBe(true);
-    const press = canvasElement.querySelector('[data-approve]')!.getBoundingClientRect();
-    const overlay = getComputedStyle(document.body.querySelector('[data-slot="modal-overlay"]') as Element);
-    await expect(parseFloat(overlay.getPropertyValue('--press-x'))).toBeCloseTo(press.left + press.width / 2 - innerWidth / 2, 0);
-    await expect(parseFloat(overlay.getPropertyValue('--press-y'))).toBeCloseTo(press.top + press.height / 2 - innerHeight / 2, 0);
     const surface = getComputedStyle(dialog.querySelector('[data-slot="dialog-content"]') as Element);
     const seen = (colour: string) => !colour.endsWith(', 0)');
     await expect(seen(surface.backgroundColor)).toBe(false);

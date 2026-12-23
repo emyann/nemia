@@ -16,7 +16,7 @@ import type { StepSpec } from '../workflow.ts';
 import { isRepositoryRun, type CloseoutAsked, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { stepStatus, type SpendOf } from '../status/status.ts';
 import { CardDoor, type CardDoorShape } from '../cards/cards.store.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { RunDoor, runsKept } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import type { Labels } from '../labels/labels.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
@@ -186,8 +186,8 @@ const refusalText = (node: StepSpec, err: unknown) =>
  * (`startedBy`), so a pass that started it and died before the record was written adopts it.
  */
 const childOf = Effect.fnUntraced(function* (run: Run, name: string, part?: string) {
-  const all = yield* (yield* RunDoor).runs.list();
-  return all.find((r) => r.startedBy?.run === run.id && r.startedBy.node === name && r.startedBy.part === part);
+  const children = yield* runsKept({ parent: run.id }, (r) => (r.startedBy?.node === name && r.startedBy.part === part ? [r] : []));
+  return children[0];
 });
 
 /**

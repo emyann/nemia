@@ -93,7 +93,7 @@ import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, stepsFilesOf } from './src/frozen/steps.store.ts';
 import { pointing } from './src/frozen/frozen-keys.ts';
 import type { AskKey, Run } from './src/record/record.ts';
-import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
+import { RunDoor, runsKept, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
 import { CARD_FILES, CardDoor, cardDoorAt, cardIndexed, cardUnindexed } from './src/cards/cards.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from './src/keyspace/rows.store.ts';
@@ -621,7 +621,7 @@ export const runDoorAt = <A, E>(root: string, use: (door: RunDoorShape) => Effec
  */
 export const runsNow = (root: string) => {
   const door = Effect.runSync(Effect.provideService(RunDoor, StoreRoot, root));
-  return Object.fromEntries(
+  const methods = Object.fromEntries(
     Object.entries(door as Record<string, Record<string, (...args: never[]) => Effect.Effect<unknown, unknown, StoreRoot>>>).map(
       ([group, methods]) => [
         group,
@@ -634,6 +634,15 @@ export const runsNow = (root: string) => {
       ],
     ),
   ) as RunsLayer;
+  const list = (said?: (line: string) => void) =>
+    Effect.runSync(
+      Effect.provideService(
+        runsKept({}, (run) => [run], said),
+        StoreRoot,
+        root,
+      ),
+    );
+  return { ...methods, runs: { ...methods.runs, list } };
 };
 
 /** The keyspace of the store `root`, opened at once, its planted run files imported first: what a test's raw writes write through. */

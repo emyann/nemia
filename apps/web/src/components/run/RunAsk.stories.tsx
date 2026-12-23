@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect } from 'storybook/test';
+import { Button } from '@/components/ui/ds';
 import { RunAsk } from './RunAsk';
 import type { RunDetail } from '@/lib/runView';
-import { clientFor, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
+import { clientFor, FAILED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
 
 /** What a run asks of a person, in one frame: the gate's words and its one filled action. */
 const meta: Meta<{ run: RunDetail; width: number }> = {
@@ -31,4 +33,39 @@ export const AtItsGate: Story = {
     await expect(canvasElement.querySelectorAll('[data-run-ask]').length).toBe(1);
     await expect(canvasElement.querySelector('[data-run-ask-form] [data-gate-place="page"]')).not.toBeNull();
   },
+};
+
+/** The run at its gate, sent back with a note: the try you asked for is not filed yet, so its step waits on nobody. */
+const ASKED_FOR = {
+  ...WAITS_ON_YOU,
+  waitingOnYou: [],
+  steps: WAITS_ON_YOU.steps.map(({ name }) => ({
+    ...FAILED.steps[0],
+    name,
+    asked: { ...FAILED.steps[0].asked, try: 2 },
+    note: 'Try once more.',
+  })),
+} as RunDetail;
+const ONE_AFTER_ANOTHER = [WAITS_ON_YOU, ASKED_FOR, WAITS_ON_YOU].map((run) => ({ run, client: clientFor(run) }));
+
+/** The run's ask as it is read again, one state after another, at each press. */
+function ReadAgain({ width }: { width: number }) {
+  const [at, setAt] = useState(0);
+  const { run, client } = ONE_AFTER_ANOTHER[at];
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ width, maxWidth: '100%', containerType: 'inline-size', containerName: 'page' }} className="space-y-4">
+        <Button variant="outlined" size="xsmall" isDisabled={at === ONE_AFTER_ANOTHER.length - 1} onPress={() => setAt(at + 1)}>
+          Read again
+        </Button>
+        <RunAsk run={run} />
+      </div>
+    </QueryClientProvider>
+  );
+}
+
+/** A try you asked for no longer waits on you: the frame says so and announces nothing (`test/e2e/motion.test.ts`). */
+export const AskedForAgain: Story = {
+  args: { run: WAITS_ON_YOU, width: 640 },
+  render: ({ width }) => <ReadAgain width={width} />,
 };

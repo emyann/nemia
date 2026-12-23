@@ -162,12 +162,21 @@ function Title({ run, look, still, end, heading }: { run: PartRun; look: Look; s
   );
 }
 
-/** The run's clock: how long it has waited on you this time, in yellow, where the list dates that wait; else its time at work. */
-function ClockSaid({ run, look, asOf }: { run: PartRun; look: Look; asOf: Date }) {
+/**
+ * The run's clock: how long it has waited on you this time, in yellow, where the list dates that wait; else its time at work. With
+ * `rings`, where it is the one thing that says the wait, the ring of a run that newly waits leaves it.
+ */
+function ClockSaid({ run, look, asOf, rings = false }: { run: PartRun; look: Look; asOf: Date; rings?: boolean }) {
   if (look.now.tone === 'yours' && run.waitingSince) {
     const waited = presentWait({ waitingSince: run.waitingSince }, asOf);
     return (
-      <Typed type={look.type.clock} data-waited {...saying('clock')} className={cn(look.s.clock(), ink.yours)}>
+      <Typed
+        type={look.type.clock}
+        data-waited
+        data-wait-ring={rings ? '' : undefined}
+        {...saying('clock')}
+        className={cn(look.s.clock(), ink.yours)}
+      >
         waited {waited}
       </Typed>
     );
@@ -204,7 +213,7 @@ function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among:
   const whole = words.map((part) => (typeof part === 'string' ? part : part.run)).join(' ');
   const said = look.now.cause?.said ?? (run.waiting?.word || run.holding?.word);
   return (
-    <span {...saying('words')} className={cn('min-w-0', cut && 'truncate')}>
+    <span data-wait-ring={look.now.tone === 'yours' ? '' : undefined} {...saying('words')} className={cn('min-w-0', cut && 'truncate')}>
       <Words
         words={words}
         tone={look.now.tone}
@@ -529,7 +538,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
               <Ring budget={now.budget} words={xl} />
             </span>
           )}
-          {!xl && <ClockSaid run={run} look={look} asOf={asOf} />}
+          {!xl && <ClockSaid run={run} look={look} asOf={asOf} rings={!worded} />}
         </span>
       </span>
       {xl ? (

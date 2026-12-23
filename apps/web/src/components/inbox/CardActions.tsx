@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
 import { Body, Button, IconButton, Menu, SideSheet, Checkbox, snackbar } from '@/components/ui/ds';
-import { CutComboBox, CutPress } from '@/components/look';
+import { CutComboBox, CutPress, travelFrom } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, inboxPageQuery, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
 import { type Started } from '@/lib/api/workflows';
@@ -216,7 +216,7 @@ function CardMenu({
 /**
  * The sheet a card's menu opens beside the page, `sheet` of them: its start in the factory it names or one a person picks, the cards it
  * runs after, the runs it reads, the cards of its chain to start, or its sending on. `chain` is the cards of its chain, where the page
- * draws it whole. A start the api took opens the run's page.
+ * draws it whole. A start the api took opens the run's page, whose head the card becomes (`travelFrom`).
  */
 function CardSheet({
   entry,
@@ -233,6 +233,7 @@ function CardSheet({
 }) {
   const navigate = useNavigate();
   const onStarted = (started: Started) => {
+    travelFrom(entry.name, started.id);
     onClose();
     void navigate({ to: '/runs/$runId', params: { runId: started.id } });
   };

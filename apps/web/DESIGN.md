@@ -137,10 +137,8 @@ follows the spec.
   Material has 500 and 0.1 or 0.5 pixels. They are the look's small caps.
 - **State layers:** 10, 14, 18 and 22%, where Material has 8, 10, 10 and
   16%. On graphite, 8% is not seen.
-- **Motion:** `short-4` 110 ms and `medium-2` 180 ms, where Material has 200
-  and 300. Motion is short and decisive. `short-3` 105 ms and `medium-1`
-  145 ms, where Material has 150 and 250, so the scale still runs from short
-  to long: a step named shorter never runs longer.
+- **Motion:** no departure. Material's durations and easings are kept, and the
+  moves Material has no step for have times of their own (*Motion*).
 - **Faces:** Michroma, Barlow, Chakra Petch for labels and JetBrains Mono
   for mono, where Material has a brand face and a plain one.
 - **The kit's selected and active parts** take the text's ink, `on-surface`,
@@ -590,33 +588,57 @@ ladder's Raised rung and a hairline that grows plainer as it rises, from
 
 ## Motion
 
-Motion is short and decisive, and it is rare. When in doubt, it does not move.
-Motion shows where a thing went, and nothing else.
+Every change a person causes moves once, from its cause. A thing that opens
+grows out of the press that opened it, a thing that changes place travels
+there, and what stood around it closes the gap. Two things alone move with no
+press: a step that newly waits on the person, and a count that changed.
 
-**What moves.** An item that comes, goes or changes place: a card arriving in
-or leaving the Inbox, a run that waits on you leaving once you answer it, the
-cards around it closing the gap. A change of page, as a quick fade of the
-page's content alone.
+**What moves, where it starts, and for how long.**
 
-**What never moves.** A value that changes in place (a count, a clock, a cost,
-a state's word). The frame: the sidebar, the head, the tabs and the machine
-bar. Anything a person did not cause to come or go. A whole new page of
-results (a pager, a sort or a filter) is drawn at once.
+| The change | How it moves | Time | Easing |
+| --- | --- | --- | --- |
+| A dialog or a side sheet opens | out of its press, in the press's colour for the first quarter | 300 | emphasized decelerate |
+| It closes | back into its press | 200 | emphasized accelerate |
+| A menu or a list of options | unrolls from its control | 200, and 150 to close | the kit's |
+| A card becomes the run it started | from the card's box to the run's head | 300 | emphasized |
+| A card or a row comes | up 8 pixels, fading in | 180 | standard decelerate |
+| It goes, and its gap closes | fades, then the others travel | 110, then 180 | standard accelerate, then decelerate |
+| A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
+| A tab inside a page | the line glides and the panel slides | 250 | the kit's |
+| A press | dips to 97 % while it is held | 100 | standard |
+| A count changes | the old figure rolls out, the new one in | 160 | standard decelerate |
+| A step newly waits on you | its yellow edge is drawn down, and one ring leaves its words | 240 and 320 | standard decelerate |
 
-**How.** Fades, folds and moves of place only: no slide, no scale, no bounce,
-no overshoot. 110 ms to leave and 180 ms to arrive or close a gap, on the
-standard easing. Nothing runs longer than 300 ms in all. A simple state change
-(a hover, a chevron, a colour) is CSS, as the kit draws it.
+Times are milliseconds. The press's yellow shows only where the press was the
+yellow one, the gate and New card. It is gone by 75, so no sheet reads as
+yellow.
+
+**What never moves.** A value that ticks: a clock, a cost, tokens. The figures
+of the Stats pages. The frame: the sidebar, the head and the machine bar,
+though a count they hold may roll. A whole new page of results (a pager, a sort
+or a filter), and what a page shows as it is first read. Nothing loops,
+bounces, overshoots, tilts, drifts behind the page or follows the scroll.
+
+**How much.** One press moves its cause and its result, two things at most,
+besides a gap that closes. No move runs past 350 ms, its delay included.
 
 **Reduced motion.** A person who asked their system for reduced motion sees
 nothing move, fades included: the change is drawn at once.
 
-**Restraint.** A motion a person notices often is a motion to remove. A
-change to the board names each motion it adds and what it tells the person,
-or says that nothing moves, and its story shows the part moving and still.
+**The exceptions, by name.** Three signs that an agent is at work repeat: the
+ring on a graph's step at work, the shimmer on a conversation's running line,
+and the agents' faces. The kit's loaders repeat too, for the same reason. A new
+loop is refused (`test/motion.test.ts`). The docs' landing page tells its story
+with a motion of its own.
 
-**The library.** Motion, through the look's `Moving` parts alone. Everything
-else stays CSS.
+**Where it is written.** In the look and the kit, never in a page: a page names
+the part. Motion, the library, is reached through the look's `Moving` alone.
+The rest is CSS or the browser's own `element.animate`. The board's own times
+are `--look-*`, in `look/moving.css`; the others are Material's.
+
+**What a change says.** A change to the board names each motion it adds and
+where it starts, or says that nothing moves and why. Its story shows the part
+moving and at rest.
 
 ## Scroll bars
 
@@ -686,10 +708,6 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-state-pressed-state-layer-opacity: 18%;
   --md-sys-state-dragged-state-layer-opacity: 22%;
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --md3-duration-short-3: 105ms;
-  --md3-duration-short-4: 110ms;
-  --md3-duration-medium-1: 145ms;
-  --md3-duration-medium-2: 180ms;
   --md-comp-switch-selected-track-color: var(--md-sys-color-on-surface);
   --md-comp-switch-selected-handle-color: var(--md-sys-color-surface);
   --md-comp-switch-selected-hover-handle-color: var(--md-sys-color-surface-container-highest);

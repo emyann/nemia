@@ -5,7 +5,7 @@
  */
 import { modelsText, type RunModels } from '../start/index.ts';
 import { setting } from '../config/config.store.ts';
-import { DEFAULT_NAMESPACE, type Run as RunObject } from 'objects';
+import { DEFAULT_NAMESPACE } from 'objects';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { WorkflowError } from '../step/step.ts';
@@ -45,7 +45,7 @@ import type { CardLook } from './waits.ts';
 import { gateRefusal } from '../ending/ending.ts';
 import type { Run } from '../record/record.ts';
 import { CardDoor, type CardEntry } from '../cards/cards.store.ts';
-import { RunDoor } from '../runs/runs.store.ts';
+import { RunDoor, runRefs, runsKept } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { CardName } from './inbox.model.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
@@ -55,7 +55,6 @@ import { filedNames, inboxCards, readableFactories, triggeringOf } from './inbox
 import { startRun, startedSteps, type StartedRun } from '../start/start.verb.ts';
 import { cardWorkRuns, judgedNow, type SummaryHow } from '../summary/summary.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { contextRefusal } from '../start/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
@@ -247,7 +246,7 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
   }
   const card = parseInboxCard(`${opts.name}.md`, text);
   const claims = yield* runs.runs.claims();
-  const started = (yield* runs.runs.list()).filter((r) => r.from?.inbox === card.name && holdsItsCard(r, claims)).map((r) => r.id);
+  const started = (yield* runRefs({ card: card.name })).filter((r) => holdsItsCard(r, claims)).map((r) => r.id);
   if (started.length)
     return yield* Effect.fail(
       new Conflict({ details: { kind: 'Card', name: card.name, users: started }, message: startedRefusal(card, file, started) }),
@@ -548,6 +547,18 @@ export const waitingOf = Effect.fnUntraced(function* (
   return waiting;
 });
 
+/** The runs of cards' work as the waits read them (`WaitedRuns`), a page at a time: of each run what those reads take, its record not. */
+const cardWaits = () =>
+  runsKept({ inWork: true }, ({ id, from, startedBy, createdAt, steps }) => [
+    {
+      id,
+      ...(from === undefined ? {} : { from }),
+      ...(startedBy === undefined ? {} : { startedBy }),
+      createdAt,
+      steps: Object.fromEntries(Object.entries(steps).flatMap(([name, { sent }]) => (sent === undefined ? [] : [[name, { sent }]]))),
+    } satisfies WaitedRuns,
+  ]);
+
 /**
  * The cards of `card`'s `after:` that have not released their waiters, by name, as the inbox lists them now: what a start by hand
  * answers on `waitedOn`.
@@ -558,7 +569,7 @@ const waitedOnNow = Effect.fnUntraced(function* (card: InboxCard, released: RunR
   if (released === undefined || !card.after?.length) return [];
   const files = yield* entriesNow();
   const door = (yield* RunDoor).runs;
-  const runs = yield* door.list();
+  const runs = yield* cardWaits();
   const claims = yield* door.claims();
   const listed = cardsListed(
     files,
@@ -645,7 +656,7 @@ export const startQueued = Effect.fn('startQueued')(function* (
   kept?: Map<string, Run>,
 ) {
   const door = yield* CardDoor;
-  const runs = given === undefined ? yield* (yield* RunDoor).runs.list() : yield* withCardRuns(files, given, kept);
+  const runs = given === undefined ? yield* cardWaits() : yield* withCardRuns(files, given, kept);
   const tries = yield* door.tries.list();
   const factories = yield* readableFactories();
   const triggering = yield* triggeringOf(files, factories.values());
@@ -703,33 +714,14 @@ export const startQueued = Effect.fn('startQueued')(function* (
  * @param how The store's root, which a phase judged now is read at.
  */
 const cardRunsObserved = Effect.fnUntraced(function* (e: Engine, how: SummaryHow) {
-  const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
-  const held = yield* keyspace.rows.all<{
-    readonly name: string;
-    readonly card: string | null;
-    readonly created_at: string | null;
-    readonly phase: string | null;
-    readonly parent: string | null;
-    readonly node: string | null;
-    readonly part: string | null;
-  }>(`SELECT r.name, r.card, r.created_at, r.phase, c.parent, c.node, c.part FROM runs AS r
-    LEFT JOIN run_children AS c ON c.child = r.name WHERE r.status IS NOT NULL`);
-  const rows = held
-    .map((row) => ({
-      id: row.name,
-      ...(row.card === null ? {} : { from: { inbox: row.card } }),
-      ...(row.parent === null || row.node === null
-        ? {}
-        : { startedBy: { run: row.parent, node: row.node, ...(row.part === null || row.part === '' ? {} : { part: row.part }) } }),
-      createdAt: row.created_at ?? '',
-      phase: row.phase as RunObject['status']['phase'] | null,
-    }))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const rows = (yield* runRefs({ observed: true })).sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
   const door = (yield* RunDoor).runs;
   const runs: CardRun[] = [];
   for (const row of cardWorkRuns(rows)) {
     const { phase, ...rest } = row;
-    if (phase !== null) {
+    if (phase !== undefined) {
       runs.push({ ...rest, phase });
       continue;
     }

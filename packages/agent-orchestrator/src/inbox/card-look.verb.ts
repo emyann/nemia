@@ -33,14 +33,17 @@ export const releasedThrough = (e: Engine, parents: Parents) =>
     )) satisfies RunReleased;
 
 /** What the waits read of a run: its id, its card, the run that started it, when it was made and its steps. */
-export type WaitedRuns = Pick<Run, 'id' | 'from' | 'steps'> & Worked;
+export type WaitedRuns = Pick<Run, 'id' | 'from'> & { readonly steps: SentSteps } & Worked;
+
+/** The steps of a run, each by what it sent on. */
+type SentSteps = Readonly<Record<string, Pick<Run['steps'][string], 'sent'>>>;
 
 /**
  * Whether a run passed its work on to another card (`StepRecord.sent` of a card node that filed a copy): its own success then releases no
  * waiter; the card it filed is judged instead. A run whose node started runs is not: those runs are its work (`cardWork`), judged beside
  * it. A card node that sent the run's own card back passed nothing on: the card is judged by the runs that hold it.
  */
-const sentCard = (run: Pick<Run, 'steps' | 'from'>) =>
+const sentCard = (run: Pick<WaitedRuns, 'steps' | 'from'>) =>
   Object.values(run.steps).some((s) => s.sent !== undefined && 'card' in s.sent && s.sent.card !== run.from?.inbox);
 
 /** The names of the cards the inbox folder holds, from its entries. @param files The inbox folder's entries. */
@@ -53,7 +56,7 @@ export const inboxNamesOf = (files: readonly ReadFile[]) =>
  * @param inInbox The names of the cards the inbox holds.
  * @param run The run.
  */
-export const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<Run, 'id' | 'steps' | 'from'>) => [
+export const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<WaitedRuns, 'id' | 'steps' | 'from'>) => [
   ...Object.values(run.steps).flatMap((s) =>
     s.sent === undefined || !('card' in s.sent) || s.sent.card === run.from?.inbox ? [] : [s.sent.card],
   ),

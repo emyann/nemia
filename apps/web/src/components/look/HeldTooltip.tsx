@@ -38,9 +38,9 @@ const stays = (box: DOMRect, at: DOMRect) =>
 /**
  * The frames in a row a trigger stands still before its tooltip is drawn. A scroll that follows the focus, as a React Aria grid's that
  * brings its focused cell into view a frame after the focus, fires its scroll event a frame after it moved the trigger, and React Aria
- * closes a drawn tooltip on any scroll around its trigger: two still frames let that event pass before the tooltip is drawn. A scroll,
- * or text laid out again as its font arrives, waits so; a trigger moved off where it opened in what scrolls it, as a row is when a row
- * comes in above it, closes its tooltip in those frames too.
+ * closes a drawn tooltip on any scroll around its trigger: two still frames let that event pass before the tooltip is drawn. No frame
+ * counts while a font is still loading, since the trigger's text is laid out again as the font arrives. A scroll waits so; a trigger moved
+ * off where it opened in what scrolls it, as a row is when a row comes in above it, closes its tooltip in those frames too.
  */
 const SETTLED = 2;
 
@@ -71,7 +71,7 @@ const watch = (triggerRef: RefObject<Element | null>, trigger: Element, at: DOMR
       return;
     }
     if (still < SETTLED) {
-      still = moved ? 0 : still + 1;
+      still = moved || document.fonts.status === 'loading' ? 0 : still + 1;
       last = box;
       if (still === SETTLED) settled();
     }

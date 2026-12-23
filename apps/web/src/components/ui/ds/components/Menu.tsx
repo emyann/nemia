@@ -11,11 +11,15 @@ import {
   type Selection,
 } from "react-aria-components";
 import { CheckIcon } from "../icons";
+import { popUpMotion } from "../motion";
 import { tv } from "../utils";
 import MenuItem, { type MenuItemProps } from "./MenuItem";
 
 export const menuStyles = tv({
-  base: "bg-surface-container-high rounded-shape-extra-small shadow-elevation-2 p-1 min-w-[112px] max-w-[280px] outline-hidden",
+  base: [
+    "bg-surface-container-high rounded-shape-extra-small shadow-elevation-2 p-1 min-w-[112px] max-w-[280px] outline-hidden",
+    popUpMotion,
+  ],
 });
 
 export type MenuItemType = {
@@ -156,6 +160,9 @@ export function menuRow(
  * `header` static content above the items, `placement` and `offset` where
  * the popover sits, `className` extra classes on its surface.
  *
+ * It unrolls from the edge that touches its trigger, on whichever side it was
+ * placed, and rolls back up into it as it closes.
+ *
  * Material describes no destructive item, and the kit draws none: confirm a
  * destructive action in a dialog.
  *
@@ -186,37 +193,54 @@ export function Menu(props: MenuProps) {
     () => new Set(defaultSelectedKeys ?? []),
   );
 
+  // Each opening draws a new list. One asked for again while it leaves is
+  // still on the page, `inert` has taken its focus, and only a list that
+  // mounts takes the focus.
+  const [opening, setOpening] = React.useState(0);
+
   return (
-    <MenuTrigger onOpenChange={onOpenChange}>
+    <MenuTrigger
+      onOpenChange={(isOpen) => {
+        if (isOpen) setOpening((n) => n + 1);
+        onOpenChange?.(isOpen);
+      }}
+    >
       {triggerButton}
       <Popover
         placement={placement}
         {...(offset !== undefined ? { offset } : {})}
         className={menuStyles({ className })}
       >
-        {header && (
-          <div data-slot="menu-header" className={headerStyles()}>
-            {header}
+        {({ isExiting }) => (
+          // Still on the page as it leaves, the list must answer nothing: a
+          // second Enter would run the item again.
+          <div className="contents" inert={isExiting}>
+            {header && (
+              <div data-slot="menu-header" className={headerStyles()}>
+                {header}
+              </div>
+            )}
+            <AriaMenu
+              key={opening}
+              data-slot="menu"
+              items={items}
+              className="outline-hidden"
+              {...(selectionMode
+                ? {
+                    selectionMode,
+                    disallowEmptySelection,
+                    selectedKeys: selectedKeys ?? ownKeys,
+                    onSelectionChange: (keys: Selection) => {
+                      setOwnKeys(keys);
+                      onSelectionChange?.(keys);
+                    },
+                  }
+                : {})}
+            >
+              {(item) => menuRow(item, selectionMode === "multiple")}
+            </AriaMenu>
           </div>
         )}
-        <AriaMenu
-          data-slot="menu"
-          items={items}
-          className="outline-hidden"
-          {...(selectionMode
-            ? {
-                selectionMode,
-                disallowEmptySelection,
-                selectedKeys: selectedKeys ?? ownKeys,
-                onSelectionChange: (keys: Selection) => {
-                  setOwnKeys(keys);
-                  onSelectionChange?.(keys);
-                },
-              }
-            : {})}
-        >
-          {(item) => menuRow(item, selectionMode === "multiple")}
-        </AriaMenu>
       </Popover>
     </MenuTrigger>
   );

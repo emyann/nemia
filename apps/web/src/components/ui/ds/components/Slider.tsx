@@ -37,7 +37,7 @@ const styles = tv({
     stop: "absolute top-1/2 size-1 -translate-y-1/2 rounded-shape-full",
     thumb: [
       // React Aria places the thumb: its own style centres it on both axes.
-      "top-1/2 h-11 w-1 rounded-shape-full transition-[width,background-color] duration-short-2",
+      "top-1/2 h-11 w-1 rounded-shape-full transition-[width,background-color] motion-reduce:transition-none duration-short-2",
       // The handle is 4dp wide: a pointer gets 20dp around it.
       "before:absolute before:inset-y-0 before:-inset-x-2",
       // Material narrows the handle while it is held.

@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useContext } from "react";
+import { pressArea, pressMotion } from "../motion";
 import { focusRing, tv } from "../utils";
 import type React from "react";
 import {
@@ -27,7 +28,7 @@ const styles = tv({
   slots: {
     base: [
       focusRing(),
-      "relative inline-flex shrink-0 items-center justify-center rounded-shape-full transition-all duration-short-4 ease-standard p-0",
+      "relative inline-flex shrink-0 items-center justify-center rounded-shape-full transition-all motion-reduce:transition-none duration-short-4 ease-standard p-0",
     ],
     // Positioned, so a badge is anchored on the icon's corner.
     icon: "relative inline-flex",
@@ -38,20 +39,20 @@ const styles = tv({
       filled: {},
       tonal: {},
       outlined: {
-        base: "bg-transparent border border-outline-variant",
+        base: "bg-transparent border [--press-outline:1px] border-outline-variant",
         icon: "text-on-surface-variant",
       },
     },
     // Width and height as a pair, never `size-*`: a caller's `h-8 w-8` then
     // wins through the merge. `xsmall` and `small` draw less than Material's
-    // 48dp target, so a centred, invisible 48 by 48 `::before` answers for
-    // them.
+    // 48dp target, so a centred, invisible `::before` answers for them: 48
+    // by 48, or the button's own box where a connected group stretches it.
     size: {
       xsmall: {
-        base: "w-8 h-8 before:absolute before:top-1/2 before:left-1/2 before:h-12 before:w-12 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']",
+        base: "w-8 h-8 before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']",
       },
       small: {
-        base: "w-10 h-10 before:absolute before:top-1/2 before:left-1/2 before:h-12 before:w-12 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']",
+        base: "w-10 h-10 before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']",
       },
       medium: { base: "w-14 h-14" },
       large: { base: "w-24 h-24" },
@@ -115,8 +116,8 @@ const styles = tv({
       class: { base: "bg-surface", icon: "text-on-surface" },
     },
     // The outline's width follows the size.
-    { variant: "outlined", size: "large", class: { base: "border-2" } },
-    { variant: "outlined", size: "xlarge", class: { base: "border-3" } },
+    { variant: "outlined", size: "large", class: { base: "border-2 [--press-outline:2px]" } },
+    { variant: "outlined", size: "xlarge", class: { base: "border-3 [--press-outline:3px]" } },
     // Toggle
     {
       selection: "unselected",
@@ -298,6 +299,9 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
  *   from the toggle's state.
  *
  * Not Material's:
+ * - **Press**: a pressed button dips to 97 % (`DESIGN.md`, "Motion"), and
+ *   stays so while a menu or a popover it opened is open. In a standard
+ *   `ButtonGroup` it widens, as Material's does, and does not dip.
  * - **`isContained`**: `isContained={false}` on `filled` or `tonal` draws only
  *   the icon, in `primary` or `secondary`; `isContained` on `standard` draws
  *   a `surface-container-lowest` container at elevation 1, and on `outlined`
@@ -316,7 +320,8 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
 
 IconButton.displayName = "IconButton";
 
-/** The size an icon button draws at, and what its group adds. */
+/** The size an icon button draws at, what its group adds, and its dip: a
+ *  standard group widens the button that is pressed instead. */
 function useGroupLayout(sizeProp: IconButtonSize | undefined) {
   const group = useContext(ButtonGroupContext);
   const size = sizeProp ?? group?.size ?? "small";
@@ -326,7 +331,13 @@ function useGroupLayout(sizeProp: IconButtonSize | undefined) {
       : group?.variant === "standard"
         ? standardPressedIconButtonStyles[size]
         : "";
-  return { size, groupStyles };
+  const press =
+    group?.variant === "standard"
+      ? ""
+      : `${pressMotion.all} ${
+          size === "xsmall" || size === "small" ? pressArea.target : pressArea.own
+        }`;
+  return { size, layout: `${groupStyles} ${press}` };
 }
 
 /** The button's name with its badge's words after it. */
@@ -416,14 +427,14 @@ const StandardIconButton = forwardRef<
     ...buttonProps
   } = props;
   const isContained = resolveContained(isContainedProp, variant);
-  const { size, groupStyles } = useGroupLayout(sizeProp);
+  const { size, layout } = useGroupLayout(sizeProp);
   const ariaLabel = nameWithBadge(label, badge, badgeLabel);
 
   const baseStyles = composeRenderProps(
     className,
     (className, { isDisabled }: IconButtonRenderProps) =>
       styles({ variant, size, isContained, isDisabled }).base({
-        className: [groupStyles, className],
+        className: [layout, className],
       }),
   );
 
@@ -502,7 +513,7 @@ const ToggleIconButton = forwardRef<HTMLButtonElement, ToggleIconButtonProps>(
       ...toggleButtonProps
     } = props;
     const isContained = resolveContained(isContainedProp, variant);
-    const { size, groupStyles } = useGroupLayout(sizeProp);
+    const { size, layout } = useGroupLayout(sizeProp);
     const ariaLabel = nameWithBadge(label, badge, badgeLabel);
 
     const baseStyles = composeRenderProps(
@@ -514,7 +525,7 @@ const ToggleIconButton = forwardRef<HTMLButtonElement, ToggleIconButtonProps>(
           isContained,
           isDisabled,
           selection: isSelected ? "selected" : "unselected",
-        }).base({ className: [groupStyles, className] }),
+        }).base({ className: [layout, className] }),
     );
 
     return (

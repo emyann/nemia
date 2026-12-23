@@ -14,6 +14,7 @@ import {
 } from "react-aria-components";
 
 import { XIcon } from "../icons";
+import { snackbarMotion } from "../motion";
 import { composeTailwindRenderProps } from "../render-props";
 import { focusRing, tv } from "../utils";
 
@@ -58,7 +59,9 @@ import { focusRing, tv } from "../utils";
  * long action is not moved to a third line: the text clamps to two lines and
  * the action stays trailing. The exit is instant (React Aria drives exit
  * motion through view transitions, which need global CSS the kit does not
- * ship); the entrance slides up with emphasized-decelerate.
+ * ship); the entrance rises 8px and fades in over medium-2 with
+ * emphasized-decelerate, or is instant under reduced motion and in a browser
+ * without `@starting-style`.
  */
 const styles = tv({
   slots: {
@@ -71,7 +74,7 @@ const styles = tv({
       focusRing(),
       "flex w-full items-center gap-2 rounded-shape-extra-small bg-inverse-surface pl-4 shadow-elevation-3",
       "sm:w-auto sm:min-w-[344px] sm:max-w-[672px]",
-      "animate-in fade-in-0 slide-in-from-bottom-2 duration-medium-2 ease-emphasized-decelerate",
+      snackbarMotion,
     ],
     content: "flex min-w-0 grow items-center py-3.5",
     text: "line-clamp-2 text-body-medium font-body-medium text-inverse-on-surface",
@@ -80,7 +83,7 @@ const styles = tv({
       "group/snackbar-action relative inline-flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-shape-full px-3 text-label-large font-label-large text-inverse-primary",
     ],
     actionStateLayer: [
-      "absolute inset-0 bg-inverse-primary opacity-0 transition-opacity pointer-events-none",
+      "absolute inset-0 bg-inverse-primary opacity-0 transition-opacity motion-reduce:transition-none pointer-events-none",
       "group-hover/snackbar-action:state-opacity-hover group-data-focus-visible/snackbar-action:state-opacity-focus group-data-pressed/snackbar-action:state-opacity-pressed",
     ],
     close: [
@@ -88,7 +91,7 @@ const styles = tv({
       "group/snackbar-close relative inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-shape-full text-inverse-on-surface",
     ],
     closeStateLayer: [
-      "absolute inset-0 bg-inverse-on-surface opacity-0 transition-opacity pointer-events-none",
+      "absolute inset-0 bg-inverse-on-surface opacity-0 transition-opacity motion-reduce:transition-none pointer-events-none",
       "group-hover/snackbar-close:state-opacity-hover group-data-focus-visible/snackbar-close:state-opacity-focus group-data-pressed/snackbar-close:state-opacity-pressed",
     ],
   },

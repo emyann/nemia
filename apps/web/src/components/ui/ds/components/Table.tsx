@@ -69,11 +69,11 @@ const styles = tv({
     ],
     container: "relative w-full overflow-auto",
     sortIcon:
-      "inline-flex size-[18px] shrink-0 opacity-0 transition-transform duration-short-4 group-data-[sort-direction]/column:opacity-100 group-data-[sort-direction=ascending]/column:rotate-180",
+      "inline-flex size-[18px] shrink-0 opacity-0 transition-transform motion-reduce:transition-none duration-short-4 group-data-[sort-direction]/column:opacity-100 group-data-[sort-direction=ascending]/column:rotate-180",
     body: "",
     row: [
       focusRing(),
-      "group/row relative h-[52px] border-b border-outline-variant bg-surface text-body-medium font-body-medium transition-colors duration-short-4 -outline-offset-2",
+      "group/row relative h-[52px] border-b border-outline-variant bg-surface text-body-medium font-body-medium transition-colors motion-reduce:transition-none duration-short-4 -outline-offset-2",
       "data-[href]:cursor-pointer data-selected:bg-secondary-container data-selected:text-on-secondary-container",
       "data-[interactive]:hover:bg-on-surface/8 data-[interactive]:data-pressed:bg-on-surface/10 data-[interactive]:data-focus-visible:bg-on-surface/10",
       "data-disabled:text-on-surface/38",

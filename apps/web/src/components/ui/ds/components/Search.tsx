@@ -29,6 +29,7 @@ import {
 } from "react-aria-components";
 
 import { ArrowBackIcon, renderIcon, SearchIcon, XIcon, type IconProp } from "../icons";
+import { fadeMotion } from "../motion";
 import { composeTailwindRenderProps } from "../render-props";
 import { cn, focusRing, tv } from "../utils";
 
@@ -41,7 +42,7 @@ const barStyles = tv({
     ],
     // `md.comp.search-bar.{hover,pressed}.state-layer.*`.
     stateLayer:
-      "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-on-surface opacity-0 transition-opacity duration-short-4 group-hover/search-bar:state-opacity-hover group-active/search-bar:state-opacity-pressed",
+      "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/search-bar:state-opacity-hover group-active/search-bar:state-opacity-pressed",
     // A 48dp box: the leading icon, or a 40dp icon button's target.
     leading: "flex size-12 shrink-0 items-center justify-center text-on-surface",
     input: [
@@ -53,7 +54,7 @@ const barStyles = tv({
     clear: [
       focusRing(),
       "relative flex size-12 shrink-0 items-center justify-center rounded-shape-full text-on-surface-variant",
-      "before:absolute before:inset-1 before:rounded-shape-full before:bg-on-surface-variant before:opacity-0 before:transition-opacity before:content-['']",
+      "before:absolute before:inset-1 before:rounded-shape-full before:bg-on-surface-variant before:opacity-0 before:transition-opacity motion-reduce:before:transition-none before:content-['']",
       "hover:before:state-opacity-hover data-pressed:before:state-opacity-pressed",
     ],
   },
@@ -66,13 +67,11 @@ const viewStyles = tv({
     popover: [
       "w-(--trigger-width) outline-none",
       "before:pointer-events-none before:fixed before:inset-0 before:bg-scrim/32 before:content-['']",
-      "data-entering:animate-in data-entering:fade-in-0 data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-      "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-4 data-exiting:ease-emphasized-accelerate",
+      fadeMotion,
     ],
     overlay: [
       "fixed inset-0 z-50",
-      "data-entering:animate-in data-entering:fade-in-0 data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-      "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-4 data-exiting:ease-emphasized-accelerate",
+      fadeMotion,
     ],
     modal: "fixed inset-0 flex",
     dialog: "relative flex flex-col text-on-surface outline-none",
@@ -80,7 +79,7 @@ const viewStyles = tv({
     back: [
       focusRing(),
       "relative flex size-12 shrink-0 items-center justify-center rounded-shape-full text-on-surface",
-      "before:absolute before:inset-1 before:rounded-shape-full before:bg-on-surface before:opacity-0 before:transition-opacity before:content-['']",
+      "before:absolute before:inset-1 before:rounded-shape-full before:bg-on-surface before:opacity-0 before:transition-opacity motion-reduce:before:transition-none before:content-['']",
       "hover:before:state-opacity-hover data-pressed:before:state-opacity-pressed",
     ],
     field: "group/search-bar flex h-full min-w-0 flex-1 items-center",
@@ -158,7 +157,7 @@ const itemStyles = tv({
       "data-disabled:cursor-default",
     ],
     stateLayer:
-      "pointer-events-none absolute inset-0 -z-10 bg-on-surface opacity-0 transition-opacity duration-short-4 group-hover/search-item:state-opacity-hover group-data-focused/search-item:state-opacity-focus group-data-pressed/search-item:state-opacity-pressed",
+      "pointer-events-none absolute inset-0 -z-10 bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/search-item:state-opacity-hover group-data-focused/search-item:state-opacity-focus group-data-pressed/search-item:state-opacity-pressed",
     leading:
       "flex shrink-0 items-center justify-center text-on-surface-variant group-data-disabled/search-item:text-on-surface/38",
     content: "flex min-w-0 flex-1 flex-col",

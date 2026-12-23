@@ -16,6 +16,7 @@ import {
   type NavigationItem,
 } from "./BottomNavigation";
 import { Divider } from "./Divider";
+import { scrimMotion, slideMotion } from "../motion";
 import StateLayer from "../primitives/StateLayer";
 import { Label, Title } from "../primitives/Typography";
 import { cn, focusRing, tv } from "../utils";
@@ -35,11 +36,11 @@ const styles = tv({
       // `…active-indicator.height` 56dp, full-pill, 16dp of inner padding.
       "relative flex h-14 w-full items-center gap-3 overflow-hidden rounded-shape-full px-4",
     ],
-    icon: "shrink-0 transition-colors duration-short-4",
+    icon: "shrink-0 transition-colors motion-reduce:transition-none duration-short-4",
     // Start-aligned, as the spec draws it: a `<button>` centres its text.
-    label: "min-w-0 flex-1 truncate text-start transition-colors duration-short-4",
+    label: "min-w-0 flex-1 truncate text-start transition-colors motion-reduce:transition-none duration-short-4",
     // The badge label text (anatomy element 5).
-    trailing: "shrink-0 transition-colors duration-short-4",
+    trailing: "shrink-0 transition-colors motion-reduce:transition-none duration-short-4",
   },
   variants: {
     variant: {
@@ -120,9 +121,10 @@ export type NavigationDrawerProps = {
  *   the persistent drawer of a wide window: no scrim, nothing to dismiss.
  * - **modal** floats over a scrim on `surface-container-low` at elevation 1,
  *   traps focus, and closes on Escape or a click outside — React Aria's
- *   `ModalOverlay` + `Modal` + `Dialog`, animated by its `data-entering` /
- *   `data-exiting` states exactly as `SideSheet` and `Modal` are, with no
- *   animation library.
+ *   `ModalOverlay` + `Modal` + `Dialog`. It slides in from the window's edge
+ *   over 300 ms and back out over 200, whatever opened it, and is drawn at
+ *   once under reduced motion: CSS transitions on `data-entering` and
+ *   `data-exiting`, with no animation library.
  *
  * The measurements are the spec's: a 360dp container with 16dp rounded
  * trailing corners (`md.comp.navigation-drawer.container.{width,shape}`,
@@ -250,15 +252,13 @@ export function NavigationDrawer({
       }}
       className={cn(
         "bg-scrim/50 fixed inset-0 z-50 backdrop-blur-sm",
-        "data-entering:animate-in data-entering:fade-in-0 data-entering:duration-medium-2",
-        "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-4",
+        scrimMotion,
       )}
     >
       <AriaModal
         className={cn(
           "fixed top-0 left-0 h-full w-fit",
-          "data-entering:animate-in data-entering:slide-in-from-left data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-          "data-exiting:animate-out data-exiting:slide-out-to-left data-exiting:duration-short-4 data-exiting:ease-emphasized-accelerate",
+          slideMotion.left,
         )}
       >
         {/* The dialog is what traps focus and returns it; the nav inside is

@@ -5,9 +5,9 @@ import { Body, Headline } from "../primitives/Typography";
 const styles = tv({
   extend: focusRing,
   slots: {
-    base: "relative rounded-shape-medium overflow-hidden transition-colors duration-short-4",
+    base: "relative rounded-shape-medium overflow-hidden transition-colors motion-reduce:transition-none duration-short-4",
     stateLayer: [
-      "absolute inset-0 transition pointer-events-none",
+      "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
       "bg-on-surface opacity-0 group-hover/grid-list-item:state-opacity-hover group-data-focus-visible/grid-list-item:state-opacity-focus group-data-pressed/grid-list-item:state-opacity-pressed group-data-dragging/grid-list-item:state-opacity-dragged",
     ],
     content: "flex flex-col p-4",

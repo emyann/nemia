@@ -9,6 +9,7 @@ import {
   type PopoverProps as AriaPopoverProps,
 } from "react-aria-components";
 
+import { popUpMotion } from "../motion";
 import { composeTailwindRenderProps } from "../render-props";
 import { cn } from "../utils";
 
@@ -55,6 +56,9 @@ export type PopoverProps = Omit<AriaPopoverProps, "children" | "className"> &
  * `className` is the surface's: its width (it is as wide as its content, to
  * the screen's edge less 16dp at most), its padding (16dp).
  *
+ * It unrolls from the edge that touches its trigger, on whichever side it was
+ * placed, and rolls back up into it.
+ *
  * For a list of actions use `Menu`; for a word of help on hover, `Tooltip`;
  * for something that must be answered before going on, `ModalDialog`.
  *
@@ -83,7 +87,10 @@ export function Popover({
       {...props}
       className={composeTailwindRenderProps(
         undefined,
-        "max-w-[calc(100vw-2rem)] rounded-shape-medium [--md3-field-notch:var(--md-sys-color-surface-container)] bg-surface-container text-body-medium font-body-medium text-on-surface shadow-elevation-2",
+        cn(
+          "max-w-[calc(100vw-2rem)] rounded-shape-medium [--md3-field-notch:var(--md-sys-color-surface-container)] bg-surface-container text-body-medium font-body-medium text-on-surface shadow-elevation-2",
+          popUpMotion,
+        ),
       )}
     >
       <AriaDialog

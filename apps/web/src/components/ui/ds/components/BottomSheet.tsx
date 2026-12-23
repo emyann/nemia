@@ -15,6 +15,7 @@ import {
 } from "react-aria-components";
 import { cn, tv } from "../utils";
 import { ChevronDownIcon, XIcon } from "../icons";
+import { scrimMotion, slideMotion } from "../motion";
 import IconButton from "./IconButton";
 import { Body, Title } from "../primitives/Typography";
 
@@ -153,9 +154,10 @@ const DEFAULT_HEIGHTS: readonly BottomSheetHeight[] = ["partial", "expanded"];
  *    the sheet: it gives it the `dialog` role and a name (a string `title`, or
  *    `aria-label`), moves focus in on open, contains Tab, closes on Escape and
  *    on a press on the scrim (unless `modalProps.isDismissable` is false), and
- *    returns focus to the trigger. It enters with `emphasized-decelerate`
- *    over `medium-2` and leaves with `emphasized-accelerate` over `short-4`;
- *    neither animates under reduced motion. No animation library.
+ *    returns focus to the trigger. It slides up from the window's bottom edge
+ *    with `emphasized-decelerate` over `medium-2` and back down with
+ *    `emphasized-accelerate` over `short-4`, whatever opened it; neither moves
+ *    under reduced motion. No animation library.
  *
  *   <BottomSheet variant="modal" isOpen={open} onClose={close} title="Share">…</BottomSheet>
  *   <BottomSheet isOpen={playing} aria-label="Now playing">…</BottomSheet>
@@ -422,17 +424,13 @@ export default function BottomSheet(props: BottomSheetProps) {
         }}
         className={cn(
           "bg-scrim/50 fixed inset-0 z-50",
-          "data-entering:animate-in data-entering:fade-in-0 data-entering:duration-medium-2",
-          "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-4",
-          "motion-reduce:animate-none",
+          scrimMotion,
         )}
       >
         <AriaModal
           className={cn(
             "fixed inset-x-0 bottom-0 flex flex-col",
-            "data-entering:animate-in data-entering:slide-in-from-bottom data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-            "data-exiting:animate-out data-exiting:slide-out-to-bottom data-exiting:duration-short-4 data-exiting:ease-emphasized-accelerate",
-            "motion-reduce:animate-none",
+            slideMotion.bottom,
           )}
         >
           <AriaDialog

@@ -97,7 +97,7 @@ const styles = tv({
     separator:
       "flex w-6 justify-center text-display-large font-display-large text-on-surface",
     stateLayer: [
-      "pointer-events-none absolute inset-0 bg-current opacity-0 transition-opacity",
+      "pointer-events-none absolute inset-0 bg-current opacity-0 transition-opacity motion-reduce:transition-none",
       "group-data-hovered/tps:state-opacity-hover group-data-focus-visible/tps:state-opacity-focus group-data-pressed/tps:state-opacity-pressed",
     ],
     period:

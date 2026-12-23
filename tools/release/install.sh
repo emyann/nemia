@@ -256,6 +256,16 @@ else
   mv "$work/tree" "$releases/$tag"
 fi
 
+# The release's own Node starts on this machine, or nothing points at the release: Node 26 for Linux needs libatomic, which a small server
+# may not have.
+if ! node_said=$("$releases/$tag/node/bin/node" --version 2>&1); then
+  case $node_said in
+    *libatomic*)
+      fail "Nemia's Node needs the libatomic library, which this machine lacks: install it (sudo apt-get install libatomic1, or sudo dnf install libatomic), then run this again" ;;
+    *) fail "$tag's own Node does not start on this machine: $node_said" ;;
+  esac
+fi
+
 # releases/current names the tag by a relative link, made hidden and renamed over the old one.
 ln -s "$tag" "$work/current"
 if [ "$os" = darwin ]; then

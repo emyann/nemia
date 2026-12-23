@@ -344,7 +344,8 @@ can hold: an entry with a key holding `undefined` is refused, as one no runtime 
 tasks are still open: a store may keep their journals in memory and should keep no other, as the files store does. `marked` and `mark(marks)`, optional, are the store's settled marks: after a pass skips a settled task the store has no mark of,
 it is asked to keep one (the task's id and its attempt count), and a fresh engine's first pass reads `marked` and skips those tasks without opening their
 journals. A store answers a mark only while nothing was appended to the task since it was written (the files store compares the journal's size), and drops a forgotten
-task's mark in `forget`; a store that omits both has every task folded on a first pass.
+task's mark in `forget`; a store that omits both has every task folded on a first pass. `readOnce(taskId)`, optional, is `read` keeping nothing in memory: what `kept`
+and the bodies' sweep, which walk every task, read each through.
 
 Nemia's orchestrator brings its own store: the daemon's tasks are rows of the store's database (`tasks` and `task_events`, its
 `<store>/db/state.db`), handed to the engine as a `BodiedJournalOps` through the `journal` option, and each body stays a file, kept by
@@ -1897,6 +1898,7 @@ the holder's own map for a session held attached. Each read asks only what it ne
 | `tick` | every session's state | `observeFor`, once a pass: the run files expected |
 | `list()` | every task's phase | `observe`, once |
 | `list(ids)` | the phase of those tasks: the api's list of runs, for the runs it has not kept | `observeFor` the last attempt of each in flight among them, once; nothing when none is in flight |
+| `unfinished()` | the phase of the tasks not over, no journal opened of a task the store marks settled | as `list(ids)` |
 | `view(id)`, attempt in flight | its session's state — working, idle, blocked — and, for a blocked one, what the harness says it waits for | `observeFor` its own sessions |
 | `view(id)`, any other task | its phase, and its session's id once an attempt has ended: both on the record | nothing; `find` for a session whose id the record lacks |
 | `logs(id)` | the session's id | as `view(id)` |
@@ -2428,7 +2430,7 @@ of pure code sits beside it.
 | `src/a2a/index.ts` | the face of `a2a/`, as the face takes it: it imports no name of the SDK's |
 | `src/service/drain.ts` | the two drains' refusals (`DrainRefused`): the holder's (`drainRefusalOf`) and the jobs' (`drainSessionsRefusalOf`), and what each pass reads of the engine's options and store: its admission and whether the sessions' drain stands (`passReadsOf`) |
 | `src/service/engine.ts` | the engine as an Effect service, `Engine`: `Engine.layer(options)` assembles each harness behind its A2A agent, the store and the memo, and its verbs are Effects that fail with tagged errors (`ListRefused`, `TranscriptRefused`, `say.ts`'s `SayRefused` and `SayUnsent`, and the core's) |
-| `src/service/test-engine.ts` | the engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer, with what it was asked to read back and `settle` to move a task; it keeps `file`, `view`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `answer`, `forget` and `kept`, held to the real engine by `test/engine-walks.ts`; an answer is the task's input, and the next `settle` begins its turn |
+| `src/service/test-engine.ts` | the engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer, with what it was asked to read back and `settle` to move a task; it keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `answer`, `forget` and `kept`, held to the real engine by `test/engine-walks.ts`; an answer is the task's input, and the next `settle` begins its turn |
 | `src/service/forget.ts` | the engine's `forget` verb, `forgetVerbOf`, and `ForgetRefused`: every guard asked of every id first, then each session's files through its harness, the feed's lines and the journal; without `yes`, a count (`ForgetReport`) |
 | `src/service/kept.ts` | the engine's `kept` verb, `keptVerbOf`, and `KeptRefused`: what the store and the harnesses keep on the disk by task (`KeptReport`), each harness asked once with every session, a path counted once, nothing removed |
 | `src/service/compact.ts` | the engine's `compact` verb, `compactVerbOf`, and `CompactRefused`: each harness with a `compact` asked to count, or with `{ yes: true }` rewrite, its ended sessions' captures (`CompactReport`) |

@@ -59,6 +59,7 @@ import {
   everyView,
   tick,
   tickRefusalOf,
+  unfinishedViews,
   viewOfState,
   viewsOf,
   type Cursor,
@@ -295,6 +296,12 @@ export type EngineShape = {
    * ids, or more than one argument, it is refused with `ListRefused`, nothing read.
    */
   readonly list: (taskIds?: readonly string[]) => Effect.Effect<TaskList, ListRefused | JournalError | RunnerError>;
+  /**
+   * The tasks not over, in the store's order: each not settled, or whose last attempt has no end on record. Read as `list(taskIds)`
+   * reads them, a journal that does not read named in `unreadable`; what a caller that asks which sessions run reads in place of
+   * `list()`, since it opens no journal of a task the store marks settled (`SettledMark`), however many it keeps.
+   */
+  readonly unfinished: () => Effect.Effect<TaskList, JournalError | RunnerError>;
   /**
    * Ask a task to stop. Takes effect on the next tick, and confirms on the one after. Refused — `StopRefused`, and nothing
    * journalled — for a task this engine has no record of, one that has settled, and one asked to stop already.
@@ -1088,12 +1095,6 @@ const make = (options: EngineOptions) =>
     const pass = go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
     const tickVerb = tickVerbOf(pass, observedNow, yield* keepingOf(options, harnesses, fallback));
 
-    const listVerb = Effect.fn('Engine.list')(function* (taskIds?: readonly string[]) {
-      const refused = listRefusalOf([...arguments]);
-      if (refused) return yield* Effect.fail(new ListRefused({ reason: 'BadArgument', message: refused }));
-      return yield* go(taskIds === undefined ? everyView() : viewsOf(taskIds));
-    });
-
     const transcriptVerb = Effect.fn('Engine.transcript')(function* (taskId: string, after?: TranscriptCursor, asked: Asked = {}) {
       const refuse = (reason: RefusalReason, message: string) => Effect.fail(new TranscriptRefused({ reason, message }));
       const events = yield* read(taskId);
@@ -1142,7 +1143,7 @@ const make = (options: EngineOptions) =>
       admit: (taskIds) => go(admit(taskIds)),
       view: (taskId) => go(viewOf(taskId)),
       path: (taskId) => read(taskId).pipe(Effect.map((events) => pathOf(taskId, events))),
-      list: listVerb,
+      ...listVerbsOf(go),
       stop: (taskId) => go(requestStop(TaskId.read(taskId))),
       logs: (taskId) => go(logsOf(viewOf(taskId), harnessOf)),
       transcript: transcriptVerb,
@@ -1162,6 +1163,16 @@ const make = (options: EngineOptions) =>
       ...attachVerbsOf(attached, root, servingOf(declared, made, events)),
     });
   });
+
+/** `list` and `unfinished` over `go`, the engine's store and runners: `list` behind its refusal of what is no list of task ids. */
+const listVerbsOf = (go: <A, E>(e: Effect.Effect<A, E, Journal | Runner>) => Effect.Effect<A, E>) => ({
+  list: Effect.fn('Engine.list')(function* (taskIds?: readonly string[]) {
+    const refused = listRefusalOf([...arguments]);
+    if (refused) return yield* Effect.fail(new ListRefused({ reason: 'BadArgument', message: refused }));
+    return yield* go(taskIds === undefined ? everyView() : viewsOf(taskIds));
+  }),
+  unfinished: () => go(unfinishedViews()),
+});
 
 /**
  * A harness's runner as the engine runs it: through its A2A agent unless it is a remote one already, its observes counted, and its

@@ -159,6 +159,23 @@ describe('a fresh engine on a settled store: what its first passes read, with a 
       opened.mockRestore();
     }
   });
+  test('the tasks unfinished are read with no marked journal opened: over a store of settled tasks and one queued, the queued one alone', async () => {
+    const { root, cwd, engine: earlier } = await settledStore();
+    const queued = await Effect.runPromise(earlier.file({ brief: 'one more', cwd, queued: true }));
+    const engine = freshEngine(root);
+    const opened = vi.spyOn(fs, 'openSync');
+    try {
+      const { views } = await Effect.runPromise(engine.unfinished());
+      assert.deepEqual(
+        views.map((view) => view.id),
+        [queued],
+      );
+      assert.deepEqual(journalsOpened(opened), [queued]);
+    } finally {
+      opened.mockRestore();
+    }
+  });
+
   test('a settled task appended to since its mark is folded by a fresh engine, once, and marked again: the pass after reads none', async () => {
     const { root, ids } = await settledStore();
     await measuredInto(root, ids[7]);

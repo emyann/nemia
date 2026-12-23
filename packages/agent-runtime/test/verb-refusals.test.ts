@@ -156,6 +156,7 @@ const VERBS = [
   'tallied',
   'tick',
   'transcript',
+  'unfinished',
   'up',
   'view',
   'wall',

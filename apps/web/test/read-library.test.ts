@@ -96,7 +96,7 @@ describe("a step's page and a list of workflows are read in the place named, und
         step: {
           skills: [
             { name: 'alpha', from: 'user', foundIn: null, description: null },
-            { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: null },
+            { name: 'apps/site:set-type', from: 'repo', foundIn: 'apps/site/.claude/skills/set-type', description: null },
             { name: 'gamma', from: null, foundIn: null, description: null },
           ],
           mcp: [],

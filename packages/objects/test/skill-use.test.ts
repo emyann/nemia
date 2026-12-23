@@ -17,6 +17,7 @@ const row = {
     state: 'listed',
     storedIn: 'library',
     volume: null,
+    folder: null,
     gets: 'one-repository',
     chosen: true,
     workflowOnly: false,

@@ -198,6 +198,24 @@ its sessions were offered and none loaded, the decision says so in one line, for
 this run loaded." The match is on whole words in any case, so a skill named with a common word may be flagged when the brief only uses
 the word. `nemia stats` still counts only the skills a session loaded with the Skill tool.
 
+### A skill in a nested folder of the repository
+
+A repository can keep a skill beside the part of the code it is for, in the `.claude/skills/` of a nested folder. An agent or a step
+names it with that folder, `<folder>:<name>`: `apps/web:ds-build` is the skill `ds-build` in `apps/web/.claude/skills/`. Nemia reads
+that one folder because the line names it, and never searches the repository for others, so a nested skill nothing names is not listed.
+An agent of the factory that fills no step counts too.
+
+This and a library skill are both supported ways to give a skill:
+
+- A skill named with its folder travels with the repository: a run reads it at the commit it works on, and a change to it is a change
+  to the repository like any other. `nemia skills update` does not move it.
+- A library skill installed from a source is pinned, and shows its source and its commit. It moves when you run `nemia skills update`,
+  and every factory that uses it gets the same one.
+
+The factory's Skills page lists a skill named with its folder under that whole name, with the repository and the folder it is in. Its
+_Who gets it_ is always _Only where named_. It has a page of its own, and `nemia stats` counts its loads under the same name. Where the
+folder does not hold the skill, its row reads _Missing_ and says the fix.
+
 ### Installing a skill from its source
 
 `nemia skills add <source>` installs a skill into your library. The source is a GitHub repository written as owner/repo, a skills.sh link

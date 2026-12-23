@@ -87,6 +87,8 @@ export type FactorySkillRow = {
   origin: DefinitionOrigin | null;
   storedIn: SkillHeldIn | null;
   volume: string | null;
+  /** The repository's folder of skills it is read from, for one named with its folder (`<folder>:<name>`); null for any other. */
+  folder: string | null;
   gets: SkillGets;
   repository: string | null;
   chosen: boolean;
@@ -136,6 +138,7 @@ export const factorySkillRowOf = (use: SkillUseList['items'][number], served: Re
     origin: originOfStored(use.status.storedIn),
     storedIn: use.status.storedIn,
     volume: use.status.volume,
+    folder: use.status.folder,
     gets: use.status.gets,
     repository: use.spec.repository ?? null,
     chosen: use.status.chosen,

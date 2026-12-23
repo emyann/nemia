@@ -324,7 +324,8 @@ export type GivenSkill = {
 /**
  * The skills an agent gives, one row each in its order, each found where a start finds it (`found`, as the package's `agentSkillsFound`
  * finds them). A skill no place has is a row with the refusal the card says; one found in the repository says its folder in `foundIn`,
- * and where the board pages nothing there, as a skill named with its folder is, reads `from: null`. One found in the `skills/` of the
+ * one named with its folder read from the repository as any of its own, and where the board pages nothing there, as a dependency's skill
+ * is, reads `from: null`. One found in the `skills/` of the
  * factory's tree `tree`, where an agent of that tree finds it first, is the factory's.
  * @param skills The skills the agent gives, in its order.
  * @param found Where a start finds each.
@@ -335,7 +336,7 @@ export type GivenSkill = {
 export function givenSkills(skills: readonly string[], found: SkillsFound, repo: string | undefined, home: string, tree?: string) {
   return givenRead(skills, found).map(({ name, dir, entry, error, preload, cost }) => ({
     name,
-    from: dir === null ? null : inTree(dir, tree) ? 'factory' : sourceOf(dir, repo, home),
+    from: dir === null ? null : inTree(dir, tree) ? 'factory' : name.includes(':') ? 'repo' : sourceOf(dir, repo, home),
     foundIn: dir === null || inTree(dir, tree) ? null : foundInOf(dir, repo, home),
     entry,
     error,

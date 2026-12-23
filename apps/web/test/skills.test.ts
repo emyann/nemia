@@ -71,7 +71,7 @@ describe('givenRows, costWords, reachWords: skills listed, given, offered, and w
     const read: GivenSkill[] = [
       {
         name: 'apps/site:lay-out',
-        from: null,
+        from: 'repo',
         foundIn: 'apps/site/.claude/skills/lay-out',
         entry: null,
         error: null,
@@ -84,7 +84,7 @@ describe('givenRows, costWords, reachWords: skills listed, given, offered, and w
       rows.map((r) => [r.name, r.from, r.foundIn, r.error]),
       [
         ['write-a-note', 'user', null, null],
-        ['apps/site:lay-out', null, 'apps/site/.claude/skills/lay-out', null],
+        ['apps/site:lay-out', 'repo', 'apps/site/.claude/skills/lay-out', null],
       ],
     );
   });

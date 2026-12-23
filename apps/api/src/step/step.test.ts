@@ -318,9 +318,9 @@ test('each skill a share gives: one named with its folder as written, with where
     ),
   );
   assert.deepEqual(foundSkillsOf(names, found, repo, store, undefined), [
-    { name: 'apps/site:lay-out', from: null, foundIn: 'apps/site/.claude/skills/lay-out', description: 'Does lay-out.' },
+    { name: 'apps/site:lay-out', from: 'repo', foundIn: 'apps/site/.claude/skills/lay-out', description: 'Does lay-out.' },
     { name: 'review', from: 'repo', foundIn: '.claude/skills/review', description: 'Does review.' },
-    { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: 'Does set-type.' },
+    { name: 'apps/site:set-type', from: 'repo', foundIn: 'apps/site/.claude/skills/set-type', description: 'Does set-type.' },
     { name: 'gone', from: null, foundIn: null, description: null },
   ]);
 });

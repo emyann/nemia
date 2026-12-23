@@ -191,6 +191,8 @@ export {
   BUILTIN_SKILLS,
   BUILTIN_WORKFLOW_SKILLS,
   type Places,
+  folderSkillsOf,
+  skillsFolderNamed,
   volumeSkillsOf,
   homeSkillsOff,
   type HeldSkill,

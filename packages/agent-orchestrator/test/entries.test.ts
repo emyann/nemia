@@ -457,6 +457,8 @@ const PINNED: Record<string, string[]> = {
     'BUILTIN_SKILLS',
     'BUILTIN_WORKFLOW_SKILLS',
     'BUILTIN_WORKFLOWS',
+    'folderSkillsOf',
+    'skillsFolderNamed',
     'volumeSkillsOf',
     'homeSkillsOff',
     'offeredNamesOf',

@@ -9,8 +9,8 @@
  * apply. Each step that writes its own `output:` has its schema beside it in the tree, the template's own bytes; the team is five
  * agents, Ada none of them. Applied with no `--set`, each setting takes its default. Build's design, read with its agent as a run
  * reads it, declares the budgets of the later steps, its asks and its cards by their shapes, and a view of its gate that shows a spec
- * and a cut alike; the cards are filed behind that gate on both of its routes. Quick's review note says both cases of its land, gated or not, and
- * the brief the orchestrator composes for it names the gate under the heading the note reads.
+ * and a cut alike; the cards are filed behind that gate on both of its routes. Quick's review note says both cases of its land, gated or
+ * not, and the brief the orchestrator composes for it names the gate under the heading the note reads.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -889,7 +889,7 @@ describe("build files design's cards behind its gate, on a spec and on a cut, be
       assert.deepEqual(buildPass(designed('cut', cards), false), held);
       assert.deepEqual(buildPass(designed('spec', cards), true), { ready: ['implement'], send: ['file-cards'], status: 'running' });
       const cut = buildPass(designed('cut', cards), true);
-      assert.deepEqual([cut.ready, cut.send.toSorted()], [[], ['file-cards', 'start-parts']]);
+      assert.deepEqual([cut.ready, [...cut.send].sort()], [[], ['file-cards', 'start-parts']]);
     });
 });
 
@@ -913,14 +913,9 @@ test("build's design, read with Seldon, declares its asks and its cards by their
   const output = designIn(treeOf('set')).output;
   assert.deepEqual([output?.shapes?.asks, output?.shapes?.cards], ['asks', 'changes']);
   for (const field of ['asks', 'cards']) assert.ok(output?.schema.required.includes(field), `${field} is required`);
-  assert.deepEqual(output?.gateView?.spec.elements[output.gateView.spec.root]?.children, [
-    'approach',
-    'files',
-    'steps',
-    'tests',
-    'risks',
-    'field:parts',
-  ]);
+  const spec = output?.gateView?.spec;
+  const root = spec?.elements[spec.root] as { children?: string[] } | undefined;
+  assert.deepEqual(root?.children, ['approach', 'files', 'steps', 'tests', 'risks', 'field:parts']);
 });
 
 test("REFUSED: Seldon's gate view with a field misspelt, which names no field of his schema", () => {

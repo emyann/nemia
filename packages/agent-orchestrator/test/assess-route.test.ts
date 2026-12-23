@@ -159,9 +159,9 @@ describe('followers a condition routes apart are one line of work', () => {
   });
 });
 
-describe('a node with no workspace is no line of work beside a step', () => {
-  /** plan → choose, which routes to the step `make` or the workflow node `parts`, with `extra` on both of its routes. */
-  const gated = (extra: string[] = [], ...nodes: StepSpec[]): StepSpec[] => [
+/** plan → choose, which routes to the step `make` or the workflow node `parts`, with `extra` on both of its routes. */
+const gated = (extra: string[] = [], ...nodes: StepSpec[]) =>
+  [
     { ...step('plan'), gate: true },
     {
       ...step('choose', ['plan']),
@@ -172,8 +172,10 @@ describe('a node with no workspace is no line of work beside a step', () => {
     step('make', ['choose']),
     { ...step('parts', ['choose']), kind: 'workflow', workflow: 'w' },
     ...nodes,
-  ];
-  const cards = (after: string): StepSpec => ({ ...step('cards', [after]), kind: 'card', forEach: 'plan.cards' });
+  ] satisfies StepSpec[];
+
+describe('a node with no workspace is no line of work beside a step', () => {
+  const cards = (after: string) => ({ ...step('cards', [after]), kind: 'card', forEach: 'plan.cards' }) satisfies StepSpec;
   const inherits = { kind: 'inherit', from: 'plan' };
   const forks = { kind: 'fork', from: 'plan' };
   const rows: [string, StepSpec[], string, object][] = [

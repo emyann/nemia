@@ -63,7 +63,7 @@ export const Switched: Story = {
           taken.push(await request.json());
           return HttpResponse.json({});
         }),
-        http.get('*/api/*', () => HttpResponse.json({ items: [] })),
+        http.get('/api/*', () => HttpResponse.json({ items: [] })),
       ],
     },
   },

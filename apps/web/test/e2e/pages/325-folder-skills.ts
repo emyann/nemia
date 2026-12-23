@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { photograph, themeOf } from '../board.ts';
-import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
+import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, FOLDER_SKILLS, folderSkill, folderSkillsPaths, writeFolderSkills } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
@@ -21,52 +21,62 @@ const picture = async (page: Page, target: Page | Locator, what: string) => {
   await photograph(target, path.join(OUT, `folder-skills-${what}-${await themeOf(page)}.png`));
 };
 
-/** Refuses unless the page links no skill named with its folder to a skill's page, which would be refused. */
-async function expectNoPage(page: Page, where: string) {
-  await expectCount(
-    page.locator('a[href*="/agents/skills/"][href*=":"], a[href*="/agents/skills/"][href*="%3A" i]'),
-    0,
-    `${where} links no skill named with its folder to a page`,
-  );
+/** Refuses unless the entry of `skill` on the tab open is a link, as its line writes it. */
+async function expectLinked(page: Page, skill: { id: string }) {
+  const { written } = folderSkill(skill);
+  await expectVisible(page.locator(`[data-skill="${written}"] a[data-skill-link="${written}"]`), `${written}, a link on the tab`);
 }
 
-/** Refuses unless the entry of `skill` on the tab open reads as its line writes it, the repository's, with the folder it was found in. */
-async function expectChip(page: Page, skill: { id: string }) {
+/** Refuses unless the page open is that of `skill`: named as its line writes it, the repository's, read from its folder. */
+async function expectPage(page: Page, skill: { id: string; description: string }) {
   const { written, foundIn } = folderSkill(skill);
-  const entry = page.locator(`[data-skill="${written}"]`);
-  await expectVisible(entry, `${written}, on the tab`);
-  const named = entry.locator(`[data-skill-found-in="${foundIn}"][title="${foundIn}"]`);
-  await expectCount(named, 1, `holding where it was found, ${foundIn}`);
-  const text = (await named.textContent())?.trim();
-  if (text !== `${written} · this repository`) throw new Refused(`the entry reads ${written} · this repository — it reads ${text}`);
-  await expectCount(entry.locator('a'), 0, 'with no link');
+  await expectVisible(page.getByRole('heading', { level: 1, name: written, exact: true }), `${written}'s page`);
+  await expectVisible(page.locator('[data-skill-from="repo"]').first(), "the repository's");
+  await expectVisible(page.getByText(`${foundIn}/SKILL.md`, { exact: false }).first(), `read from ${foundIn}`);
+  await expectCount(page.locator('[data-skill-error]'), 0, 'and no refusal');
 }
 
-/** The step's page of yours: each skill named with its folder is an entry as written, found, on the tab that owns it. */
+/** The step's page of yours: each skill named with its folder is a link as written, on the tab that owns it, which opens its page. */
 async function expectStep(page: Page) {
   const { workflow, step, agentSkill, stepSkill } = FOLDER_SKILLS;
   await goto(page, `/workflows/user/${workflow}/${step}${IN}&tab=agent`);
-  await expectChip(page, agentSkill);
+  await expectLinked(page, agentSkill);
   await expectCount(page.locator('[data-skill]'), 1, "the agent's skill once, on Agent");
   await goto(page, `/workflows/user/${workflow}/${step}${IN}&tab=skills`);
-  await expectChip(page, stepSkill);
+  await expectLinked(page, stepSkill);
   await expectCount(page.locator('[data-skill]'), 1, "the step's own skill once, on Skills");
-  await expectNoPage(page, "the step's page");
 }
 
-/** The agent's page: the skill's row as written, the repository's, read from its folder, described, unlinked; and not in the picker. */
+/** The skill's page, opened from its name on the step's Skills tab, which is open. */
+async function expectOpened(page: Page) {
+  const { stepSkill } = FOLDER_SKILLS;
+  await page.locator(`a[data-skill-link="${folderSkill(stepSkill).written}"]`).click();
+  await expectPage(page, stepSkill);
+}
+
+/** The factory's Skills page: a row for each skill named with its folder, with that folder, and no choice of who gets it. */
+async function expectListed(page: Page) {
+  const { folder, agentSkill, stepSkill } = FOLDER_SKILLS;
+  await goto(page, `/factories/${FACTORIES.hiring.name}/skills`);
+  for (const skill of [agentSkill, stepSkill]) {
+    const row = page.locator(`[data-factory-skill="${folderSkill(skill).written}"]`);
+    await expectVisible(row, `${folderSkill(skill).written}, a row of the list`);
+    await expectVisible(row.locator('[data-skill-folder]', { hasText: folder }), `with its folder, ${folder}`);
+    await expectCount(row.getByRole('button', { name: /Who gets/ }), 0, 'and no choice of who gets it');
+  }
+}
+
+/** The agent's page: the skill's row as written, the repository's, described, a link to its page; and not in the picker. */
 async function expectAgent(page: Page) {
   const { agent, agentSkill } = FOLDER_SKILLS;
-  const { written, foundIn } = folderSkill(agentSkill);
+  const { written } = folderSkill(agentSkill);
   await goto(page, `/agents/user/${agent}${IN}`);
   const form = page.locator(`form[data-agent-form="${agent}"]`);
   const row = form.locator(`[data-given-skill="${written}"]`);
-  await expectVisible(row.locator('[data-skill-from="folder"]', { hasText: 'this repository' }), `${written} is the repository's`);
-  await expectVisible(row.locator('[data-found-in]', { hasText: `Read from ${foundIn}` }), `read from ${foundIn}`);
+  await expectVisible(row.locator('[data-skill-from="repo"]', { hasText: 'this repository' }), `${written} is the repository's`);
   await expectVisible(row.getByText(agentSkill.description, { exact: true }), 'with what it is for');
-  await expectVisible(row.getByText(written, { exact: true }), 'named as its line writes it');
-  await expectCount(row.locator('a, [data-given-error]'), 0, 'no link, and no refusal');
-  await expectNoPage(page, "the agent's page");
+  await expectVisible(row.locator(`a[data-skill-link="${written}"]`), 'a link, named as its line writes it');
+  await expectCount(row.locator('[data-given-error]'), 0, 'and no refusal');
   await form.getByRole('button', { name: 'Add a skill' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a skill' });
   await expectVisible(sheet.locator(`[data-offered-skill="${AGENTS.made.skill.id}"]`), 'the sheet lists the skills of the places');
@@ -118,12 +128,12 @@ export default {
    * A skill named with its folder, and a skill of the repository's that is a link. The page writes a folder of the checkout with two skills
    * of its own, an agent of yours that gives one and a workflow of yours whose step adds the other, each named `folder:name`: read in
    * FACTORIES' `hiring`, the factory on the checkout, made to offer that workflow and taken back after (the default factory reading no
-   * repository), the step's page draws each as a chip as its line writes it, the repository's, holding the folder it was found in, and the
-   * agent's page as a row that says the folder it is read from — neither linked, since such a skill has no page, and the picker offers
-   * none. In the default factory the workflow does not read, a skill named with its folder needing a repository, and offers no builder. Of
-   * the repository's own skills, read in `hiring` and listed by no page of the default factory, the one linked to a folder inside the
-   * checkout reads on its page; the one linked outside does not, and its page says the refusal. Every request is answered: no page here is
-   * refused. The page takes back all it wrote, so each visit, in either theme, reads the store as seeded.
+   * repository), the step's page and the agent's draw each as a link as its line writes it, which opens its page; the factory's Skills page
+   * lists both with their folder, and the picker offers none. In the default factory the workflow does not read, a
+   * skill named with its folder needing a repository, and offers no builder. Of the repository's own skills, read in `hiring` and listed by
+   * no page of the default factory, the one linked to a folder inside the checkout reads on its page; the one linked outside does not, and
+   * its page says the refusal. Every request is answered: no page here is refused. The page takes back all it wrote, so each
+   * visit, in either theme, reads the store as seeded.
    */
   name: 'folder-skills',
   route: '/agents',
@@ -133,8 +143,12 @@ export default {
       writeFolderSkills(store!);
       await expectStep(page);
       await picture(page, page.locator('[role="tabpanel"]'), 'step');
+      await expectOpened(page);
+      await expectListed(page);
       await expectAgent(page);
       await picture(page, page.locator(`form[data-agent-form="${FOLDER_SKILLS.agent}"] [data-given-skills]`), 'agent');
+      await page.locator(`[data-given-skills] a[data-skill-link="${folderSkill(FOLDER_SKILLS.agentSkill).written}"]`).click();
+      await expectPage(page, FOLDER_SKILLS.agentSkill);
       await expectNoBuilder(page);
       await expectStep(page);
       await expectLinks(page);

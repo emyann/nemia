@@ -247,7 +247,7 @@ export const reviewStep = (workflow: 'build' | 'quick') => ({
         ...ROOT_SKILLS.map(([name, description]) => ({ name, from: 'repo' as const, foundIn: `${ROOT_FOLDER}/${name}`, description })),
         ...NESTED_SKILLS.map(([name, description]) => ({
           name: `apps/web:${name}`,
-          from: null,
+          from: 'repo' as const,
           foundIn: `${APP_FOLDER}/${name}`,
           description,
         })),

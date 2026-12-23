@@ -25,6 +25,7 @@ const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
     origin: 'factory',
     storedIn: 'home',
     volume: null,
+    folder: null,
     gets: 'every-run',
     repository: null,
     chosen: false,
@@ -37,7 +38,8 @@ const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
   }) satisfies FactorySkillRow;
 
 /**
- * Every kind of row: stored in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one the home turns
+ * Every kind of row: stored in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one named with its
+ * folder in the repository, and one that folder does not hold; one the home turns
  * off, one whose folder is gone, one of the library named and not added, three a built-in workflow alone holds (two its own
  * agent names, one of them with a row, and one another agent names), and one several steps name.
  */
@@ -45,6 +47,22 @@ const SKILLS = [
   skill('review-a-change'),
   skill('house-style', { storedIn: 'shared', volume: '/srv/notes', origin: 'repo' }),
   skill('repo-tips', { storedIn: 'repository', volume: '/srv/api', origin: 'repo', gets: 'one-repository' }),
+  skill('apps/site:set-type', {
+    storedIn: 'repository',
+    volume: '/srv/api',
+    folder: 'apps/site',
+    origin: 'repo',
+    gets: 'named',
+    namedBy: ['typeset/compose', 'typesetter'],
+  }),
+  skill('apps/site:lost-type', {
+    origin: null,
+    storedIn: null,
+    folder: 'apps/site',
+    gets: 'named',
+    namedBy: ['typesetter'],
+    missing: true,
+  }),
   skill('vendor-helper', { storedIn: 'dependency', volume: '/srv/api', origin: 'repo', gets: 'one-repository' }),
   skill('tidy', { storedIn: 'library', origin: 'user', gets: 'named', chosen: true, namedBy: ['implementer', 'reviewer'] }),
   skill('grilling', { storedIn: 'builtin', origin: 'builtin', gets: 'named', chosen: true }),
@@ -141,6 +159,17 @@ export const Mixed: Story = {
     for (const missing of canvasElement.querySelectorAll('[data-skill-missing]')) await expect(missing).not.toHaveTextContent('nemia');
     await expect(canvasElement.querySelector('[data-factory-skill="shell-tips"] [data-skill-repository]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="repo-tips"] [data-skill-repository]')).toBeNull();
+    const nested = canvasElement.querySelector<HTMLElement>('[data-factory-skill="apps/site:set-type"]');
+    await expect(nested?.querySelector('a')).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/factories\/acme\/skills\/apps%2Fsite(:|%3A)set-type\?/),
+    );
+    await expect(nested?.querySelector('[data-skill-folder]')).toHaveTextContent('apps/site');
+    await expect(nested?.querySelector('[data-skill-gets-control]')).toHaveTextContent('Only where named');
+    await expect(nested?.querySelector('[data-skill-gets-control] button')).toBeNull();
+    await expect(canvasElement.querySelector('[data-factory-skill="apps/site:lost-type"] [data-skill-missing]')).toHaveTextContent(
+      'Write it in apps/site, or take it off typesetter.',
+    );
     const removes = [...canvasElement.querySelectorAll('[data-skill-remove]')].map((one) => one.getAttribute('data-skill-remove'));
     await expect(removes.sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['grilling', 'shell-tips']);
     await expect(canvasElement.querySelector('[data-factory-skill="tidy"] [data-skill-kept]')).not.toBeNull();

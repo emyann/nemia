@@ -176,25 +176,21 @@ const composing = {
   ],
 };
 
-test("a skill an agent gives named with its folder is a row as written, the repository's, with the folder it is read from and no link; one found nowhere still says so", async () => {
+test("a skill an agent gives named with its folder links to its page as written; one a dependency ships is the repository's, with the folder it is read from and no link; one found nowhere still says so", async () => {
   const { GivenSkills } = await import('../src/components/agent/AgentParts.tsx');
   const rows = [
-    {
-      name: 'apps/site:lay-out',
-      from: null,
-      foundIn: 'apps/site/.claude/skills/lay-out',
-      entry: null,
-      error: null,
-      preload: false,
-      cost: null,
-    },
+    { ...composing.given[0], name: 'apps/site:lay-out', from: 'repo' as const, foundIn: 'apps/site/.claude/skills/lay-out', error: null },
+    { ...composing.given[0], name: 'vendor-tips', foundIn: 'node_modules/vendor/skills/vendor-tips', error: null },
     { ...composing.given[0] },
   ];
   const html = await routedWith(createElement(GivenSkills, { rows, none: 'None.' }));
-  const [folder, gone] = html.split('data-given-skill="gone"');
-  assert.match(folder, /data-given-skill="apps\/site:lay-out"[^]*<span[^>]*font-mono[^>]*>apps\/site:lay-out<\/span>/);
+  const [named, shipped] = html.split('data-given-skill="vendor-tips"');
+  assert.match(named, /href="[^"]*\/skills\/[^"]*apps%2Fsite(?::|%3A)lay-out[^"]*"/);
+  assert.match(named, /data-skill-from="repo">this repository</);
+  const [folder, gone] = shipped.split('data-given-skill="gone"');
+  assert.match(folder, /<span[^>]*font-mono[^>]*>vendor-tips<\/span>/);
   assert.match(folder, /class="[^"]*bg-surface-container-highest text-on-surface-variant[^"]*" data-skill-from="folder">this repository</);
-  assert.match(folder, /data-found-in[^>]*>Read from\s*<code[^>]*>apps\/site\/\.claude\/skills\/lay-out<\/code>/);
+  assert.match(folder, /data-found-in[^>]*>Read from\s*<code[^>]*>node_modules\/vendor\/skills\/vendor-tips<\/code>/);
   assert.doesNotMatch(folder, /data-skill-link|href="\/agents\/skills\/|not found/);
   assert.match(gone, /data-skill-from="none"[^>]*>not found</);
   assert.doesNotMatch(gone, /data-found-in/);

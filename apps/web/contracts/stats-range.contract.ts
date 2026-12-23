@@ -1,11 +1,11 @@
 /**
- * The range a factory's Stats page reads, and how a number card says its change against the window before (`utcDayOf`, `statsRangeOf`
- * and `changeOf`, apps/web, src/lib/stats.ts). The range is UTC days, the last 7, 14 or 30 of them, today included, as `GET /api/stats`
- * counts them (`from` and `to`, both ends included; the api works out the window before, of the same length, itself). A day is a whole
- * number of days since the Unix epoch in UTC, so the page's range never moves with the browser's time zone. A change is a whole percent of
- * the figure before, or, from twice the figure before, how many times it is, to a tenth (the round-2 boards, Dashboard.dc.html, 11 Dec:
- * `-48%`, `+22%`, `×2.2`); a card with nothing before to compare says no change. A caller hands whole figures in a unit of its own (a
- * count, cents, milliseconds), so a share is exact.
+ * The range a factory's Stats page reads, which range an answer's days are of, and how a number card says its change against the window
+ * before (`utcDayOf`, `statsRangeOf`, `rangeOfDays` and `changeOf`, apps/web, src/lib/stats.ts). The range is UTC days, the last 7, 14 or
+ * 30 of them, today included, as `GET /api/stats` counts them (`from` and `to`, both ends included; the api works out the window before,
+ * of the same length, itself). A day is a whole number of days since the Unix epoch in UTC, so the page's range never moves with the
+ * browser's time zone. A change is a whole percent of the figure before, or, from twice the figure before, how many times it is, to a
+ * tenth (the round-2 boards, Dashboard.dc.html, 11 Dec: `-48%`, `+22%`, `×2.2`); a card with nothing before to compare says no change. A
+ * caller hands whole figures in a unit of its own (a count, cents, milliseconds), so a share is exact.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -71,6 +71,23 @@ const statsRangeOfSpec = spec<(today: number, range: StatsRange) => DaySpan>({
 
 /** `statsRangeOf`'s type, which src/lib/stats.ts takes. */
 export type StatsRangeOf = Implementation<typeof statsRangeOfSpec>;
+
+const rangeOfDaysSpec = spec<(days: DaySpan) => StatsRange | null>({
+  requires: ({ input: [days] }) => aDay(days.from) && aDay(days.to) && days.from <= days.to,
+  ensures: {
+    theRangeItsDaysMake: {
+      description: 'An answer is of the range that has as many days as it holds, both ends included',
+      condition: ({ input: [days], output }) => output === null || output === days.to - days.from + 1,
+    },
+    noneOnlyForOtherDays: {
+      description: 'It is of no range of the page exactly when it holds neither 7, 14 nor 30 days',
+      condition: ({ input: [days], output }) => (output === null) === ![7, 14, 30].includes(days.to - days.from + 1),
+    },
+  },
+});
+
+/** `rangeOfDays`'s type, which src/lib/stats.ts takes. */
+export type RangeOfDays = Implementation<typeof rangeOfDaysSpec>;
 
 const changeOfSpec = spec<(now: number | null, before: number | null) => Change>({
   requires: ({ input: [now, before] }) => (now === null || aFigure(now)) && (before === null || aFigure(before)),

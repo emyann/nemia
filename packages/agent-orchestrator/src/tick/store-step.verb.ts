@@ -316,6 +316,15 @@ const feedErrorOf = (
   );
 
 /**
+ * Whether a worktree of `run` is still on disk: a step's workspace in the run's folder of worktrees. What a session wrote beside it in
+ * that folder is no worktree: nothing sweeps it, so it holds no run.
+ */
+const worktreeStands = (home: string, run: Run) => {
+  const within = path.join(home, 'worktrees', run.id) + path.sep;
+  return Object.values(run.steps).some((s) => s.workspace?.startsWith(within) && fs.existsSync(s.workspace));
+};
+
+/**
  * Each run of the working set that is finished and owed nothing more taken out of it, its row closed while the stamp its record was
  * read at still holds (`leavesWorkingSet`): its status written, its worktrees freed
  * or kept (`WF_KEEP_WORKTREES`) or not the sweep's to free, and its last words said on the feed. Where nothing sweeps (the working set
@@ -339,7 +348,7 @@ const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) 
     const leaves = leavesWorkingSet({
       finished: true,
       statusSettled: true,
-      worktreeSettled: !swept || keeps || !freeing || !fs.existsSync(path.join(home, 'worktrees', id)),
+      worktreeSettled: !swept || keeps || !freeing || !worktreeStands(home, run),
       feedSaid,
     });
     if (leaves && (yield* door.close(RunId.read(id), stamp))) dropped(ws, id, false);

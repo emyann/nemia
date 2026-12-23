@@ -2964,8 +2964,9 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   (*A loop's rounds*, `docs/architecture.md`). With `--message "<what to fix>"` the work goes back even where it merges cleanly: the
   loop's target brings the base in and fixes what the words say, and the reviewer reads only the commits since. The merge is askable after the steps past the loop were filed, by any caller its role
   allows: they run again after it, and only a step past the loop that is at work holds it off until it ends.
-- **A run's result is the work its last steps made** (`resultSteps`): the terminal steps' branches, never `main`, which would answer yes to
-  everything. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
+- **A run's result is the work its last steps made** (`resultBranchesOf`): the terminal steps' branches, never `main`, which would answer yes
+  to everything. A terminal step that runs no session and has no branch (a wait a program lands, a card, a workflow node) gives those of the
+  nearest steps before it. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
 - **`→ to decide`**, the fifth reason a run waits on a person, beside blocked, unsigned, over budget and at a gate. A run is one to decide
   when a gate on a last step has nobody's approval, or when every step finished and a result branch is ahead of the base branch and not
   gone. Level-triggered: the branches are read off git on the pass that asks and nothing is stored, so a run whose branch a person merged
@@ -2973,7 +2974,7 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   object, `wf get runs` and the board — reads where its branches stand off the tick's last pass (`standing.json`), one judgement for all: a hand
   merge shows on each after the next pass, and before any pass a branch reads unread.
 - **A run is merged when every result branch is on the base branch** (`mergedRun`): `wf stats` counts it so, off the same file, and a run
-  whose branches were not read is counted as none of them.
+  whose branches were not read, or hold no work past the base, is counted as none of them.
 - **`--no-worktree` runs work on the base branch itself**, so they have no result branch to decide.
 
 ```text
@@ -4934,6 +4935,8 @@ So everything below holds for it: what is kept is kept, what is refused is refus
 finished run whose `worktrees/<id>` is still on disk is freed on a later sweep whatever happened between, a
 restart included. No pass waits on it: the place is asked off the daemon's loop.
 
+- **What a session left beside its worktree stays.** A file in `worktrees/<id>` that is in no worktree is not removed, and it does not keep the
+  finished run in the daemon's working set.
 - **A few runs a sweep.** A sweep judges 4 runs at most (`FREE_A_SWEEP`) and removes them with one
   `git worktree remove` pass a repository, so a store with hundreds of finished runs is freed over as many
   sweeps as that takes, never in one.
@@ -5177,7 +5180,7 @@ holding a concurrency slot forever.
 | `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a pruned or a held run refuses (`prunedRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the free sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), the runs it ends processes of (`finishedAtRest`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
-| `src/branches/branches.ts` | a run's result branches — pure: the steps whose branch is its result (`resultSteps`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
+| `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/say/say.ts` | words said to a running step (`wf say`) — pure: what the engine journalled (`Said`), who said them read back off the words (`saidBy`, `saidOf`, the frame's phrases `AGENT_OPENS` and `AGENT_WRITES`), what is refused before the engine is asked (`sayRefusal`), and how `wf get runs` and `wf decide` show them (`saidLines`) |
 | `src/daemon/daemon.ts` | who ticks the store — pure: `daemon.json` read, judged against both clocks and a liveness answer (`daemonStanding`: none, unreadable, stopped, gone, stalled, ticking), the silence measured with `elapsedMs` (the runtime's, copied for the daemon's lease), how stale is stale (`staleAfterMs`), and what a refusal, a takeover and `wf get runs` say of it, and whether the store is up or down as `nemia watch` says it (`livenessLine`) |
 | `src/timeline/timeline.ts` | where a run's time went — pure: each try's session and check on the clock, the totals per round and for the run, the wait for a run slot, and the sentence of a try that shares a session |

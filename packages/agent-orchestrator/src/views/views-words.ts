@@ -95,6 +95,15 @@ export const phaseOfView = (v: WordView | undefined) => {
 };
 
 /**
+ * Whether nothing more comes of a task of a run: it settled, or the run is over and the engine holds no brief for it. A check's tasks are
+ * named on the record before they are filed, and one behind a check that refused, or that a condition answered first, never is: it has no
+ * settle to wait for, and a run that is over files nothing more.
+ * @param v The engine's view of the task.
+ * @param over Whether the run is over: it succeeded or was cancelled.
+ */
+export const doneWith = (v: WordView, over: boolean) => Boolean(v.state.settled) || (over && phaseOfView(v) === 'unknown');
+
+/**
  * Whether a task held open waits for a person's word now — `input-required`: its turn signed, nobody closed it, and nothing runs. What the
  * tick answers (`e.answer`) or closes (`e.close`), and nothing else is. Off views already read.
  * @param views The engine's views of tasks, by task id.

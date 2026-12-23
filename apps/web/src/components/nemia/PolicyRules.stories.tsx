@@ -34,14 +34,25 @@ const over = (list: PolicyList) =>
     ),
   }) satisfies Story;
 
-/** The default in force, a Drop beside it, and a proposed rule waiting on Confirm. */
+/**
+ * The default in force, a Drop beside it, and a proposed rule waiting on Confirm. The Drop pressed and still out waits alone: every other
+ * press of the rules is off.
+ */
 export const Proposed: Story = {
   ...over(policyList),
-  parameters: { a11y: { test: 'todo' } },
-  play: async ({ canvasElement }) => {
+  tags: ['network'],
+  parameters: { a11y: { test: 'todo' }, msw: [http.all('/api/*', () => delay('infinite'))] },
+  play: async ({ canvasElement, userEvent }) => {
     const rules = within(canvasElement);
     await expect(rules.getByText('Default')).toBeVisible();
-    await expect(rules.getByRole('button', { name: 'Confirm' })).toBeVisible();
+    const confirm = rules.getByRole('button', { name: 'Confirm' });
+    await expect(confirm).toBeVisible();
+    const drop = canvasElement.querySelector<HTMLElement>('[data-auto-drop]')!;
+    await userEvent.click(drop);
+    await expect(drop.querySelector('[data-pending]')).not.toBeNull();
+    await expect(confirm).toBeDisabled();
+    await expect(confirm.querySelector('[data-pending]')).toBeNull();
+    atRest();
   },
 };
 
@@ -95,21 +106,5 @@ export const Wide: Story = {
   ],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-auto-rules]')).not.toBeNull();
-  },
-};
-
-/** One Drop still out among several: it alone waits, and every other press of the rules is off. */
-export const Dropping: Story = {
-  ...over({ ...policyList, rules: [...policyList.rules, { ...RETRY_RULE, from: 'proposed' }] }),
-  tags: ['network'],
-  parameters: { a11y: { test: 'todo' }, msw: [http.all('/api/*', () => delay('infinite'))] },
-  play: async ({ canvasElement, userEvent }) => {
-    const [first, second] = within(canvasElement).getAllByRole('button', { name: 'Drop' });
-    await userEvent.click(second);
-    await expect(second.querySelector('[data-pending]')).not.toBeNull();
-    await expect(first).toBeDisabled();
-    await expect(first.querySelector('[data-pending]')).toBeNull();
-    await expect(within(canvasElement).getByRole('button', { name: 'Confirm' })).toBeDisabled();
-    atRest();
   },
 };

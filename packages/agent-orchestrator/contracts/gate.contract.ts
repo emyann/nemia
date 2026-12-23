@@ -80,8 +80,8 @@ const atItsGate = (
 
 /**
  * Why an approval is refused, as the cause code its refusal carries: words given blank (`FieldValueRequired`), a step the run does not
- * have (`FieldValueNotFound`), the run cancelled, pruned or held (`RunCancelled`, `RunPruned`, `RunHeld`), or the step not waiting at its
- * gate (`NotWaiting`). Each is a word of `objects`' `CAUSE_CODES`.
+ * have (`FieldValueNotFound`), the run cancelled, pruned with its files or held (`RunCancelled`, `RunPruned`, `RunHeld`), or the step not
+ * waiting at its gate (`NotWaiting`). Each is a word of `objects`' `CAUSE_CODES`.
  */
 export type ApprovalCause = 'FieldValueRequired' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld' | 'NotWaiting';
 
@@ -98,6 +98,9 @@ export const stepFieldIsItsKey = assume(stepField, {
 });
 /** Whether the words given with an approval may ride on it: none given, or not blank. */
 const wordsTaken = (message: string | undefined) => message === undefined || message.trim() !== '';
+
+/** Whether a prune took the run's files (`nemia prune --artifacts`), which nothing brings back: its worktrees alone are made again. */
+const filesGone = (run: Run) => run.pruned?.artifacts !== undefined;
 
 /** Whether nothing said before the run's own state refuses the approval: its words are taken and the workflow has the step. */
 const askedOfAKnownStep = (steps: readonly StepSpec[], name: string, message: string | undefined) =>
@@ -136,9 +139,9 @@ const approvalRefusalSpec = spec<
       description: 'Nothing is approved on a cancelled run',
       condition: ({ input: [, run], output }) => !run.cancelledAt || output !== null,
     },
-    aPrunedRunFilesNothing: {
-      description: 'Nothing is approved on a pruned run',
-      condition: ({ input: [, run], output }) => !run.pruned || output !== null,
+    aRunWhoseFilesAreGoneFilesNothing: {
+      description: 'Nothing is approved on a run pruned with its files',
+      condition: ({ input: [, run], output }) => !filesGone(run) || output !== null,
     },
     aHeldRunFilesNothing: {
       description: 'Nothing is approved on a held run',
@@ -169,10 +172,10 @@ const approvalRefusalSpec = spec<
     },
     takenAtItsGate: {
       description:
-        'An approval of a step the run reads awaiting approval — a gated step that signed off, a gated table condition never filed whose table answered — on a run neither cancelled nor pruned, is taken: but where its words are blank, the run is held, or the try after it is asked for',
+        'An approval of a step the run reads awaiting approval — a gated step that signed off, a gated table condition never filed whose table answered — on a run neither cancelled nor pruned with its files, is taken, its worktrees there or not: but where its words are blank, the run is held, or the try after it is asked for',
       condition: ({ input: [steps, run, name, message, p, c, a, v, asks, s], output }) => {
         const step = steps.find((x) => x.name === name);
-        if (step === undefined || run.cancelledAt || run.pruned) return true;
+        if (step === undefined || run.cancelledAt || filesGone(run)) return true;
         if (message !== undefined && message.trim() === '') return true;
         if (run.hold) return true;
         if ((asks ?? []).some((x) => x.step === name && x.try === tryNow(run, name) + 1)) return true;
@@ -181,12 +184,13 @@ const approvalRefusalSpec = spec<
     },
     heldOpenForIt: {
       description:
-        "What nemia approve accepts of a step it filed, that step's task is held open for: the approval reaches the session that waits. A step never filed — a table condition — has no session to reach",
+        "What nemia approve accepts of a step it filed, that step's task is held open for: the approval reaches the session that waits. A step never filed — a table condition — has no session to reach, and a pruned run's sessions are over",
       condition: ({ input: [steps, run, name, , p, c, a, v, , s], output }) => {
         const step = steps.find((x) => x.name === name);
         return (
           output !== null ||
           !run.steps[name]?.taskId ||
+          run.pruned !== undefined ||
           (step !== undefined && holdsOpen(step, run, p, c ?? (() => undefined), a ?? (() => false), steps, s ?? (() => undefined), v))
         );
       },
@@ -208,28 +212,24 @@ const approvalRefusalSpec = spec<
       condition: ({ input: [steps, run, name, message], output }) =>
         !askedOfAKnownStep(steps, name, message) || !run.cancelledAt || output?.cause === 'RunCancelled',
     },
-    aPrunedRunIsSaidPruned: {
-      description: 'An approval of a known step of a pruned run nobody cancelled is refused as the run pruned',
+    aRunWhoseFilesAreGoneIsSaidPruned: {
+      description: 'An approval of a known step of a run pruned with its files, and not cancelled, is refused as the run pruned',
       condition: ({ input: [steps, run, name, message], output }) =>
-        !askedOfAKnownStep(steps, name, message) || Boolean(run.cancelledAt) || !run.pruned || output?.cause === 'RunPruned',
+        !askedOfAKnownStep(steps, name, message) || Boolean(run.cancelledAt) || !filesGone(run) || output?.cause === 'RunPruned',
     },
     aHeldRunIsSaidHeld: {
-      description: 'An approval of a known step of a held run nobody cancelled or pruned is refused as the run held',
+      description: 'An approval of a known step of a held run neither cancelled nor pruned with its files is refused as the run held',
       condition: ({ input: [steps, run, name, message], output }) =>
-        !askedOfAKnownStep(steps, name, message) ||
-        Boolean(run.cancelledAt) ||
-        Boolean(run.pruned) ||
-        !run.hold ||
-        output?.cause === 'RunHeld',
+        !askedOfAKnownStep(steps, name, message) || Boolean(run.cancelledAt) || filesGone(run) || !run.hold || output?.cause === 'RunHeld',
     },
     elseItIsNotAtItsGate: {
       description:
-        'Any other refusal of a known step of a run neither cancelled, pruned nor held is the step not waiting at its gate, by its name',
+        'Any other refusal of a known step of a run neither cancelled, pruned with its files nor held is the step not waiting at its gate, by its name',
       condition: ({ input: [steps, run, name, message], output }) =>
         output === null ||
         !askedOfAKnownStep(steps, name, message) ||
         Boolean(run.cancelledAt) ||
-        Boolean(run.pruned) ||
+        filesGone(run) ||
         Boolean(run.hold) ||
         (output.cause === 'NotWaiting' && output.field === stepField(name, undefined)),
     },

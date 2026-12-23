@@ -1535,9 +1535,10 @@ describe('REFUSED to hide why a step stopped past its budget: failed, stopped or
   });
 });
 
-describe('REFUSED once pruned: a loop out of rounds, or held on a budget, is offered no round and no acceptance', () => {
-  const pruned = { at: '2026-09-17T01:00:00.000Z', worktrees: [] };
-  const since = 'since the run was pruned at 2026-09-17T01:00:00.000Z — its worktrees were removed (nemia prune)';
+describe('REFUSED once its files are gone: a loop out of rounds, or held on a budget, is offered no round and no acceptance', () => {
+  const pruned = { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } };
+  const since =
+    'nothing more of it can run: it was pruned at 2026-09-17T01:00:00.000Z — its files were removed at 2026-09-17T01:00:00.000Z (nemia prune --artifacts)';
   test('out of rounds: `nemia get runs` says pruned, waits on nobody, and nothing is offered', () => {
     const r = inRound(3, { pruned });
     const said = saidIn(3, true);
@@ -1545,7 +1546,7 @@ describe('REFUSED once pruned: a loop out of rounds, or held on a budget, is off
     const l = listedInLoop(LOOP, r, said, cold);
     assert.deepEqual(
       [l.steps[1].message, l.steps[1].note, l.waitingOnYou],
-      ['rounds exhausted', `round 3 of 3, and it asked again — no round more, ${since}`, []],
+      ['rounds exhausted', `round 3 of 3, and it asked again — ${since}`, []],
     );
     const d = decidedInLoop(LOOP, r, said, cold);
     assert.ok(d.kind === 'awaiting', d.kind);
@@ -1557,21 +1558,21 @@ describe('REFUSED once pruned: a loop out of rounds, or held on a budget, is off
     assert.deepEqual(offers, [[], [], {}]);
     names(retryRefusal(LOOP, r, 'review', { mode: 'fresh' }, ALL_SUCCEEDED, said, asked), 'was pruned at');
   });
-  test('held on a budget: no round more, the OVER BUDGET line says pruned, nothing offered raised or not', () => {
+  test('held on a budget: the OVER BUDGET line says pruned, nothing offered raised or not', () => {
     const held = inRound(1, { pruned });
     const said = saidIn(1, true);
     const spent = loopSpends({ i1: 4.25, r1: 0.5 });
     const hl = listedInLoop(BUDGETED_LOOP, held, said, { spent });
     assert.deepEqual(
       [hl.steps[1].note, hl.waitingOnYou],
-      [`round 1 of 3, and it asked again, past a budget — no round more, ${since}`, []],
+      [`round 1 of 3, and it asked again, past a budget — ${since}`, []],
     );
     assert.doesNotMatch(JSON.stringify(hl), /nemia (approve|retry|round|accept) /);
     const hd = decidedInLoop(BUDGETED_LOOP, held, said, { spent });
     assert.ok(hd.kind === 'awaiting', hd.kind);
     assert.equal(
       overBudgetLine(BUDGETED_LOOP, held, hd, spent),
-      `OVER BUDGET: implement ($4.25 of $3), review (held: its round would file implement again, which has cost $4.25 of its $3 budget)  — nothing more is filed for them, raised or not, ${since}; nothing after them ran`,
+      `OVER BUDGET: implement ($4.25 of $3), review (held: its round would file implement again, which has cost $4.25 of its $3 budget)  — ${since}`,
     );
     assert.deepEqual(
       [roundLines(BUDGETED_LOOP, held, hd, spent), retryLines(BUDGETED_LOOP, held, hd, ALL_SUCCEEDED, said, asked, spent)],

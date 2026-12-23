@@ -347,7 +347,7 @@ test(
   },
 );
 
-/** The Approve sheet once pressed open: what its panel moves by and from where, in the window, and the middle of its press. */
+/** The Approve sheet once pressed open: what its panel moves by, whether it moves again after, from where, and the middle of its press. */
 const sheetOf = async (page: Page) => {
   const press = (await page.locator('[data-approve]').boundingBox())!;
   await page.locator('[data-approve]').click();
@@ -357,9 +357,17 @@ const sheetOf = async (page: Page) => {
     element.getAnimations().map((animation) => Number(animation.effect?.getComputedTiming().duration ?? 0)),
   );
   await panel.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+  const again = await panel.evaluate(
+    (element) =>
+      new Promise<number>((done) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => done([element, ...element.children].flatMap((one) => one.getAnimations()).length)),
+        ),
+      ),
+  );
   const box = (await panel.boundingBox())!;
   const [x, y] = (await panel.evaluate((element) => getComputedStyle(element).transformOrigin)).split(' ').map(parseFloat);
-  return { moves, from: [box.x + x, box.y + y], press: [press.x + press.width / 2, press.y + press.height / 2] };
+  return { moves, again, from: [box.x + x, box.y + y], press: [press.x + press.width / 2, press.y + press.height / 2] };
 };
 
 test('REFUSED: the Approve sheet grows once from the middle of its press, and is drawn at once under reduced motion', WAITED, async () => {
@@ -368,7 +376,8 @@ test('REFUSED: the Approve sheet grows once from the middle of its press, and is
   for (const still of [false, true]) {
     const page = await openStory(browser, served.at, 'dark', id, { still });
     try {
-      const { moves, from, press } = await sheetOf(page);
+      const { moves, again, from, press } = await sheetOf(page);
+      assert.equal(again, 0, "once whole it does not move again, by its own growth or the kit dialog's");
       if (still) {
         assert.deepEqual(moves, [], 'nothing moves for a person who asked for that');
         continue;

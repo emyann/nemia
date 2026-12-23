@@ -8,6 +8,7 @@ import {
   type PreviewTriggerProps as AriaPreviewTriggerProps,
 } from "react-aria-components";
 
+import { popUpMotion } from "../motion";
 import { tv } from "../utils";
 
 /**
@@ -25,8 +26,8 @@ import { tv } from "../utils";
  * find it. The surface is drawn as a Material *container* rather than
  * invented: `surface-container-high` at `rounded-shape-medium` with
  * `shadow-elevation-2`, which is what the kit's `Menu` popover already uses,
- * and the same `data-entering` / `data-exiting` motion as every other overlay
- * here. The nearest thing MD3 *does* define is the **rich tooltip**
+ * and it unrolls from the edge that touches its trigger, as every pop-up of
+ * the kit does (`motion.ts`). The nearest thing MD3 *does* define is the **rich tooltip**
  * (https://m3.material.io/components/tooltips/guidelines) — reach for the
  * kit's `Tooltip variant="rich"` when the content is only read (a title, a
  * paragraph, rows of label and value), and for this when the reader operates
@@ -39,16 +40,14 @@ import { tv } from "../utils";
  * a button, not a `<span>`.
  *
  * Deviation: MD3's motion for an overlay of this kind is unspecified, so the
- * enter/exit reuses the kit's dialog timings (`duration-medium-2` in on
- * `ease-emphasized-decelerate`, `duration-short-4` out).
+ * card takes a menu's: 200 ms in (`short-4`), 150 ms out (`short-3`).
  */
 
 const styles = tv({
   base: [
     "bg-surface-container-high text-on-surface rounded-shape-medium shadow-elevation-2",
     "max-w-[min(28rem,calc(100vw-2rem))] p-4 outline-hidden",
-    "data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-    "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-4",
+    popUpMotion,
   ],
 });
 

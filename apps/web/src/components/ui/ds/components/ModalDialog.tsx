@@ -13,9 +13,10 @@ type BaseModalDialogProps = {
 export type ModalDialogProps = BaseModalDialogProps & DialogProps;
 
 /**
- * A dialog in a modal overlay. Open/close transitions are CSS-driven through
- * React Aria's entering/exiting states — render it unconditionally and drive
- * it with `isOpen`.
+ * A dialog in a modal overlay. Render it unconditionally and drive it with
+ * `isOpen`: it grows out of the control that opened it and shrinks back into
+ * it, with nothing to say (`Modal` tells how that control is found). With none,
+ * a basic dialog fades and zooms in slightly, and a full-screen one fades.
  *
  * `role="alertdialog"` also turns light-dismiss off: an alert dialog asks a
  * question that has to be answered, so clicking the scrim must not count as an

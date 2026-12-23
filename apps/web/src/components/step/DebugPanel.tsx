@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { stepPathQuery, type LifecycleTransition, type MachineGraph, type StepPath } from '@/lib/api/steps';
 import { runsNoSession, type RunDetail, type StepView } from '@/lib/runView';
 import { byPerson, centredScroll, litAt, pathPoll, stepStamp, takenRoutes } from '@/lib/lifecyclePath';
+import { laidOutIn } from '@/lib/laidOut';
 import { clockWord } from '@/lib/quota';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
@@ -227,10 +228,10 @@ function LitInView({ lit, children }: { lit: string | undefined; children: React
     const bring = () => {
       const node = el.querySelector(`[data-state="${CSS.escape(lit)}"][data-lit]`);
       if (!node) return false;
-      const [view, box] = [el.getBoundingClientRect(), node.getBoundingClientRect()];
+      const box = laidOutIn(el, node);
       const span = (start: number, size: number) => ({ start: Math.round(start), size: Math.round(size) });
-      const down = centredScroll(span(view.top, view.height), span(box.top, box.height), Math.round(el.scrollTop));
-      const across = centredScroll(span(view.left, view.width), span(box.left, box.width), Math.round(el.scrollLeft));
+      const down = centredScroll(span(0, el.offsetHeight), span(box.top, box.height), Math.round(el.scrollTop));
+      const across = centredScroll(span(0, el.offsetWidth), span(box.left, box.width), Math.round(el.scrollLeft));
       if (down === undefined || across === undefined) return false;
       if (down !== null) el.scrollTop = down;
       if (across !== null) el.scrollLeft = across;

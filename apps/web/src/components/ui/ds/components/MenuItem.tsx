@@ -6,9 +6,9 @@ import { Body, Label } from "../primitives/Typography";
 const styles = tv({
   extend: focusRing,
   slots: {
-    base: "group w-full min-h-[48px] py-2 px-3 flex items-center relative overflow-hidden transition-colors duration-short-4 cursor-pointer rounded-shape-extra-small",
+    base: "group w-full min-h-[48px] py-2 px-3 flex items-center relative overflow-hidden transition-colors motion-reduce:transition-none duration-short-4 cursor-pointer rounded-shape-extra-small",
     stateLayer: [
-      "absolute inset-0 transition pointer-events-none",
+      "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
       "bg-on-surface opacity-0 group-hover:state-opacity-hover group-data-focus-visible:state-opacity-focus group-data-pressed:state-opacity-pressed group-data-dragging:state-opacity-dragged",
     ],
     content: "flex flex-col justify-center grow",

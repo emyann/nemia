@@ -14,7 +14,7 @@ const stateLayerColors = {
 export type StateLayerColor = keyof typeof stateLayerColors;
 
 const styles = tv({
-  base: "absolute inset-0 transition-opacity pointer-events-none opacity-0",
+  base: "absolute inset-0 transition-opacity motion-reduce:transition-none pointer-events-none opacity-0",
   variants: {
     state: {
       none: "opacity-0",

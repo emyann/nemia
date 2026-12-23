@@ -11,7 +11,7 @@ import { focusRing, tv, type VariantProps } from "../utils";
 const styles = tv({
   extend: focusRing,
   base: [
-    "cursor-pointer rounded-shape-extra-small underline-offset-2 transition-colors duration-short-4",
+    "cursor-pointer rounded-shape-extra-small underline-offset-2 transition-colors motion-reduce:transition-none duration-short-4",
     "data-hovered:decoration-2",
     "data-disabled:cursor-default data-disabled:text-on-surface/38 data-disabled:no-underline",
   ],

@@ -37,11 +37,18 @@ export const CUT_MODAL = 'max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100vw-2rem
 
 /**
  * How a sheet's panel grows out of the press that opened it and shrinks back into it: from the press's middle, which the overlay above it
- * says as `--press-x` and `--press-y`, offsets from the window's middle; drawn at once under reduced motion.
+ * says as `--press-x` and `--press-y`, offsets from the window's middle; drawn at once under reduced motion. The kit's dialog grows from
+ * its control too (`ui/ds/motion.ts`), and the two would play one after the other: this one is kept, and the last four lines set the
+ * kit's aside on this panel: its transition, its start box, its layer and its fades.
  */
 export const GROWS_FROM_PRESS = [
-  'mx-4 origin-[calc(50%+var(--press-x,0px))_calc(50%+var(--press-y,0px))]',
+  'mx-4 data-morph:origin-[calc(50%+var(--press-x,0px))_calc(50%+var(--press-y,0px))]',
+  'origin-[calc(50%+var(--press-x,0px))_calc(50%+var(--press-y,0px))]',
   'data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-75 data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate',
   'data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-75 data-exiting:duration-short-4',
   'motion-reduce:data-entering:animate-none motion-reduce:data-exiting:animate-none',
+  'motion-safe:transition-none',
+  '[--motion-from:none]!',
+  '*:data-[slot=morph-layer]:hidden *:opacity-100!',
+  'motion-safe:not-data-morph:data-entering:opacity-100 motion-safe:not-data-morph:data-exiting:opacity-100',
 ].join(' ');

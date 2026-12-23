@@ -19,7 +19,7 @@ import { focusRing, tv } from "../utils";
 const styles = tv({
   slots: {
     // `…container.color` = surface, elevation 0, square corners.
-    base: "bg-surface flex h-full flex-col transition-[width] duration-medium-2 ease-emphasized",
+    base: "bg-surface flex h-full flex-col transition-[width] motion-reduce:transition-none duration-medium-2 ease-emphasized",
     // `…collapsed.top-space` / `…expanded.top-space`.
     header: "flex shrink-0 flex-col items-center gap-2 px-3 pt-11 pb-10",
     list: "flex list-none flex-col",
@@ -27,11 +27,11 @@ const styles = tv({
     destination: [focusRing(), "flex w-full items-center"],
     // Does not clip, so a badge on the icon may reach past the pill.
     indicator:
-      "relative flex shrink-0 items-center justify-center rounded-shape-full transition-colors duration-short-4",
+      "relative flex shrink-0 items-center justify-center rounded-shape-full transition-colors motion-reduce:transition-none duration-short-4",
     // The icon's 24dp box, which a badge is anchored on.
     iconBox: "relative flex shrink-0",
-    icon: "transition-colors duration-short-4",
-    label: "transition-colors duration-short-4",
+    icon: "transition-colors motion-reduce:transition-none duration-short-4",
+    label: "transition-colors motion-reduce:transition-none duration-short-4",
   },
   variants: {
     isExpanded: {

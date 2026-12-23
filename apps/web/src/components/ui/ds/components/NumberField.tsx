@@ -29,7 +29,7 @@ const stepperStyles = tv({
     steppers: "mr-1 flex shrink-0 items-center",
     stepper: [
       focusRing(),
-      "flex size-10 shrink-0 items-center justify-center rounded-shape-full text-on-surface-variant transition-colors duration-short-4",
+      "flex size-10 shrink-0 items-center justify-center rounded-shape-full text-on-surface-variant transition-colors motion-reduce:transition-none duration-short-4",
       "hover:bg-on-surface/8 data-pressed:bg-on-surface/10",
       "data-disabled:text-on-surface/38 data-disabled:hover:bg-transparent",
       "group-data-disabled/tf:text-on-surface/38",

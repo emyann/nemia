@@ -4,26 +4,39 @@ import {
   ModalOverlay,
   Modal as AriaModal,
   type ModalOverlayProps as AriaModalOverlayProps,
+  composeRenderProps,
 } from "react-aria-components";
+import { MorphLayer, morphOrFade, scrimMotion, zoomMotion } from "../motion";
 import { cn } from "../utils";
 
 export type ModalProps = AriaModalOverlayProps & {
   className?: string;
-  /** Scale the panel on open, in addition to the scrim fade. Default true. */
+  /** With no control to grow from, whether the panel also scales slightly as
+      it fades in. It changes nothing of a panel that grows from its control.
+      Default true. */
   isAnimated?: boolean;
 };
 
 /**
  * Scrim + centering layer for dialogs.
  *
- * Enter/exit animation is pure CSS: React Aria sets `data-entering` /
- * `data-exiting` on the overlay and keeps it mounted until the exit animation
- * finishes, so no animation library and no `<AnimatePresence>` wrapper are
- * needed — render `<Modal isOpen>` and let it unmount normally.
+ * The panel grows out of the control that opened it, over 300 ms, and shrinks
+ * back into it over 200. The kit finds that control by itself (`motion.ts`):
+ * the one being pressed as the modal opens, or pressed at most 300 ms before,
+ * by the pointer or by Enter or Space; for an item of a `Menu` or a `FabMenu`,
+ * the button that opened the menu. With none (a timer, a shortcut, a context
+ * menu, a slow request) the panel fades in where it stands. Closed while its
+ * control is gone, hidden or out of view, it fades out where it stands. Under
+ * reduced motion it is drawn and removed at once.
  *
- * Animates through React Aria's `data-entering` / `data-exiting` attributes
- * (Tailwind's bare `data-*` variants) and `tw-animate-css` (`animate-in` /
- * `fade-in-0`). No Tailwind plugin is required.
+ * It is pure CSS: transitions on React Aria's `data-entering` and
+ * `data-exiting`. React Aria keeps the overlay mounted until the exit has
+ * played, so no animation library and no `<AnimatePresence>` wrapper are
+ * needed: render `<Modal isOpen>` and let it unmount normally.
+ *
+ * Deviation, recorded: Material grows a full-screen dialog from its FAB (a
+ * container transform) and gives a basic dialog a plain enter and exit. Here
+ * a basic dialog grows from its control too.
  *
  * Spec (the scrim and where a dialog sits):
  * https://m3.material.io/components/dialogs/{specs,guidelines}
@@ -45,21 +58,24 @@ export function Modal(props: ModalProps) {
       className={cn(
         "fixed inset-0 z-50 flex items-center justify-center",
         "bg-scrim/50 backdrop-blur-sm",
-        "data-entering:animate-in data-entering:fade-in-0 data-entering:duration-medium-2",
-        "data-exiting:animate-out data-exiting:fade-out-0 data-exiting:duration-short-4",
+        scrimMotion,
       )}
     >
       <AriaModal
         data-slot="modal"
         className={cn(
-          isAnimated && [
-            "data-entering:animate-in data-entering:zoom-in-95 data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate",
-            "data-exiting:animate-out data-exiting:zoom-out-95 data-exiting:duration-short-4",
-          ],
+          "relative",
+          morphOrFade,
+          isAnimated && zoomMotion,
           className,
         )}
       >
-        {children}
+        {composeRenderProps(children, (content, { isEntering, isExiting }) => (
+          <>
+            <MorphLayer isEntering={isEntering} isExiting={isExiting} />
+            {content}
+          </>
+        ))}
       </AriaModal>
     </ModalOverlay>
   );

@@ -41,7 +41,7 @@ const styles = tv({
     // below the first.
     row: "relative flex min-h-14 w-full items-center gap-2 pe-4 ps-[calc(1rem+(var(--tree-item-level)-1)*1.5rem)]",
     stateLayer: [
-      "pointer-events-none absolute inset-0 bg-on-surface opacity-0 transition-opacity duration-short-4",
+      "pointer-events-none absolute inset-0 bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4",
       "group-data-hovered/tree-item:state-opacity-hover group-data-focus-visible/tree-item:state-opacity-focus group-data-pressed/tree-item:state-opacity-pressed",
       "group-data-disabled/tree-item:hidden",
     ],
@@ -53,7 +53,7 @@ const styles = tv({
       "group-data-disabled/tree-item:text-on-surface/38",
     ],
     chevronIcon:
-      "transition-transform duration-short-4 group-data-expanded/tree-item:rotate-90 rtl:-scale-x-100 rtl:group-data-expanded/tree-item:-rotate-90",
+      "transition-transform motion-reduce:transition-none duration-short-4 group-data-expanded/tree-item:rotate-90 rtl:-scale-x-100 rtl:group-data-expanded/tree-item:-rotate-90",
     spacer: "size-6 shrink-0",
     icon: "relative flex shrink-0 text-on-surface-variant group-data-selected/tree-item:text-on-secondary-container group-data-disabled/tree-item:text-on-surface/38",
     title: "relative min-w-0 flex-1 truncate text-body-large font-body-large",

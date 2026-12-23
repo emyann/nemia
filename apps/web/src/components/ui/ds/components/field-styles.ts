@@ -100,7 +100,7 @@ export const fieldStyles = tv({
   slots: {
     base: "group/tf flex flex-col",
     container: [
-      "group/tfc relative flex items-center transition-colors duration-short-4",
+      "group/tfc relative flex items-center transition-colors motion-reduce:transition-none duration-short-4",
       "group-data-disabled/tf:pointer-events-none",
     ],
     input: [
@@ -110,7 +110,7 @@ export const fieldStyles = tv({
       "group-data-invalid/tf:caret-error",
     ],
     label: [
-      "pointer-events-none absolute z-10 origin-left text-body-large font-body-large text-on-surface-variant transition-all duration-short-4 ease-standard",
+      "pointer-events-none absolute z-10 origin-left text-body-large font-body-large text-on-surface-variant transition-all motion-reduce:transition-none duration-short-4 ease-standard",
       "group-data-invalid/tf:text-error group-data-invalid/tf:group-hover/tfc:text-on-error-container group-data-invalid/tf:group-data-open/tf:text-error group-data-invalid/tf:group-hover/tfc:group-data-open/tf:text-error",
       "group-data-disabled/tf:text-on-surface/38",
     ],
@@ -137,14 +137,14 @@ export const fieldStyles = tv({
         ],
         label: "left-4 top-1/2 -translate-y-1/2",
         indicator: [
-          "pointer-events-none absolute inset-x-0 bottom-0 h-px bg-on-surface-variant transition-all duration-short-4",
+          "pointer-events-none absolute inset-x-0 bottom-0 h-px bg-on-surface-variant transition-all motion-reduce:transition-none duration-short-4",
           "group-hover/tfc:bg-on-surface",
           "group-data-open/tf:h-0.5 group-data-open/tf:bg-primary",
           "group-data-invalid/tf:bg-error group-data-invalid/tf:group-hover/tfc:bg-on-error-container group-data-invalid/tf:group-data-open/tf:bg-error group-data-invalid/tf:group-hover/tfc:group-data-open/tf:bg-error",
           "group-data-disabled/tf:bg-on-surface/38",
         ],
         stateLayer:
-          "pointer-events-none absolute inset-0 rounded-t-shape-extra-small bg-on-surface opacity-0 transition-opacity group-hover/tfc:state-opacity-hover",
+          "pointer-events-none absolute inset-0 rounded-t-shape-extra-small bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none group-hover/tfc:state-opacity-hover",
       },
       outlined: {
         container: [
@@ -178,7 +178,7 @@ export const fieldStyles = tv({
         container: "h-14 w-full gap-1",
         // The row of segments; transparent while the label rests on it.
         input: [
-          "flex items-center whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-short-4",
+          "flex items-center whitespace-nowrap tabular-nums opacity-0 transition-opacity motion-reduce:transition-none duration-short-4",
           "group-focus-within/tfc:opacity-100 group-data-open/tf:opacity-100 group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:opacity-100",
         ],
         // The segment with focus is marked in `primary-container`: Material

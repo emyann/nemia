@@ -20,7 +20,7 @@ const styles = tv({
 });
 
 const layer =
-  "pointer-events-none absolute inset-0 rounded-[inherit] bg-current opacity-0 transition-opacity duration-short-4 group-hover/pressable:state-opacity-hover group-data-focus-visible/pressable:state-opacity-focus group-data-pressed/pressable:state-opacity-pressed";
+  "pointer-events-none absolute inset-0 rounded-[inherit] bg-current opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/pressable:state-opacity-hover group-data-focus-visible/pressable:state-opacity-focus group-data-pressed/pressable:state-opacity-pressed";
 
 type Common = {
   /** Whatever is pressed: an avatar, a card's content, a row of text. */

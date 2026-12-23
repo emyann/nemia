@@ -7,9 +7,9 @@ const styles = tv({
   slots: {
     // The pointer's hand only inside a `GridListItem`, which is what makes
     // a row pressable: a row in a plain `ul` is read, not pressed.
-    base: "w-full min-h-[56px] py-2 flex items-center relative overflow-hidden transition-colors duration-short-4 in-data-[slot=grid-list-item]:cursor-pointer",
+    base: "w-full min-h-[56px] py-2 flex items-center relative overflow-hidden transition-colors motion-reduce:transition-none duration-short-4 in-data-[slot=grid-list-item]:cursor-pointer",
     stateLayer: [
-      "absolute inset-0 transition pointer-events-none",
+      "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
       "bg-on-surface opacity-0 group-hover/grid-list-item:state-opacity-hover group-data-focus-visible/grid-list-item:state-opacity-focus group-data-pressed/grid-list-item:state-opacity-pressed group-data-dragging/grid-list-item:state-opacity-dragged",
     ],
     // min-w-0: a flex child is at least as wide as its text unless told

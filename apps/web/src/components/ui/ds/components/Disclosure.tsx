@@ -36,14 +36,14 @@ const styles = tv({
       "cursor-pointer outline-none disabled:cursor-default",
     ],
     stateLayer:
-      "pointer-events-none absolute inset-0 -z-10 bg-on-surface opacity-0 transition-opacity duration-short-4 group-hover/disclosure-trigger:state-opacity-hover group-data-focus-visible/disclosure-trigger:state-opacity-focus group-data-pressed/disclosure-trigger:state-opacity-pressed group-disabled/disclosure-trigger:opacity-0",
+      "pointer-events-none absolute inset-0 -z-10 bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/disclosure-trigger:state-opacity-hover group-data-focus-visible/disclosure-trigger:state-opacity-focus group-data-pressed/disclosure-trigger:state-opacity-pressed group-disabled/disclosure-trigger:opacity-0",
     leadingIcon:
       "size-6 shrink-0 text-on-surface-variant group-disabled/disclosure-trigger:text-on-surface/38",
     label:
       "min-w-0 flex-1 text-title-medium font-title-medium text-on-surface group-disabled/disclosure-trigger:text-on-surface/38",
     indicator: [
       "size-6 shrink-0 text-on-surface-variant",
-      "transition-transform duration-medium-1 ease-standard",
+      "transition-transform motion-reduce:transition-none duration-medium-1 ease-standard",
       "group-data-expanded/disclosure:rotate-180",
       "group-disabled/disclosure-trigger:text-on-surface/38",
     ],

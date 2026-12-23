@@ -33,12 +33,12 @@ const styles = tv({
     // The active indicator: 64×32, pill-shaped, and the box the state layer
     // is painted in. It does not clip, so a badge may reach past its edge.
     indicator:
-      "relative flex h-8 w-16 shrink-0 items-center justify-center rounded-shape-full transition-colors duration-short-4",
+      "relative flex h-8 w-16 shrink-0 items-center justify-center rounded-shape-full transition-colors motion-reduce:transition-none duration-short-4",
     // The icon's 24dp box, which a badge is anchored on.
     iconBox: "relative flex",
-    icon: "transition-colors duration-short-4",
+    icon: "transition-colors motion-reduce:transition-none duration-short-4",
     // Never truncated: at large text sizes the label wraps and the bar grows.
-    label: "w-full text-center transition-colors duration-short-4",
+    label: "w-full text-center transition-colors motion-reduce:transition-none duration-short-4",
   },
   variants: {
     isActive: {

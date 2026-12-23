@@ -244,8 +244,9 @@ function PauseTrigger({ words, finishing }: { words: PauseWords; finishing: numb
  * end, named by the call it stopped after, and each check held — and a list of what may be
  * done: Pause…, which asks an optional why (`WhyForm`) and puts the pause (`POST /api/pause`); Stop now…, which says what it stops and
  * what that costs (`NowForm`) and pauses at once, each session cut at once (`POST /api/pause` with `now`); or Resume
- * (`DELETE /api/pause`); the popover closes once the api answered. A refusal — a pause put or resumed elsewhere meanwhile — is said in
- * the package's words, the popover open.
+ * (`DELETE /api/pause`); the popover closes once the api answered, and starts at the list each time it opens, so
+ * it keeps what it holds while it rolls up. A refusal — a pause put or resumed elsewhere meanwhile — is said in the package's words, the
+ * popover open.
  */
 export function PauseButton() {
   const queryClient = useQueryClient();
@@ -254,10 +255,7 @@ export function PauseButton() {
   const [asking, setAsking] = useState<Asking>(null);
   const act = useMutation({
     mutationFn: (put: { why: string; now: boolean } | null) => (put ? putPause(put.why || undefined, put.now) : resumePause()),
-    onSuccess: () => {
-      setOpen(false);
-      setAsking(null);
-    },
+    onSuccess: () => setOpen(false),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['pause'], exact: true }),
   });
   const now = new Date(useNow(30_000));
@@ -268,7 +266,7 @@ export function PauseButton() {
       isOpen={open}
       onOpenChange={(opening) => {
         setOpen(opening);
-        if (opening) return;
+        if (!opening) return;
         setAsking(null);
         act.reset();
       }}

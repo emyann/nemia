@@ -54,6 +54,7 @@ export type ContextMenuProps = {
  * As a function it is given the element the menu was asked for on, so one
  * area around a list serves every row. The arrow keys move through the
  * entries, Escape closes the menu, and the focus goes back to where it was.
+ * The menu unrolls from the pointer, or from under the focused element.
  *
  * Material 3 does not describe this component. It describes the menu and
  * not the way of asking for it: the menu here is Material's
@@ -68,11 +69,17 @@ export function ContextMenu({
   className,
 }: ContextMenuProps) {
   const anchor = useRef<HTMLSpanElement>(null);
-  const [open, setOpen] = useState<{
+  const [isOpen, setIsOpen] = useState(false);
+  // What the menu was last asked for, kept as it closes: the menu is drawn
+  // where it was, with its entries, until its exit has played.
+  const [ask, setAsk] = useState<{
     x: number;
     y: number;
     entries: ContextMenuItems;
-  } | null>(null);
+    /** Counts the asks: each draws a new list, as in `Menu`, which takes
+        the focus even where the last one was still leaving. */
+    count: number;
+  }>({ x: 0, y: 0, entries: [], count: 0 });
 
   return (
     <div
@@ -90,11 +97,13 @@ export function ContextMenu({
         const fromKeyboard =
           e.button === -1 || (e.clientX === 0 && e.clientY === 0);
         const box = target.getBoundingClientRect();
-        setOpen({
+        setAsk(({ count }) => ({
           x: fromKeyboard ? box.left : e.clientX,
           y: fromKeyboard ? box.bottom : e.clientY,
           entries,
-        });
+          count: count + 1,
+        }));
+        setIsOpen(true);
       }}
     >
       {children}
@@ -103,32 +112,36 @@ export function ContextMenu({
         aria-hidden
         style={{
           position: "fixed",
-          left: open?.x ?? 0,
-          top: open?.y ?? 0,
+          left: ask.x,
+          top: ask.y,
           width: 0,
           height: 0,
         }}
       />
       <Popover
         triggerRef={anchor}
-        isOpen={open !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setOpen(null);
-        }}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
         placement="bottom start"
         offset={0}
         className={menuStyles()}
       >
-        <AriaMenu
-          data-slot="menu"
-          aria-label={ariaLabel}
-          autoFocus="first"
-          items={open?.entries ?? []}
-          onClose={() => setOpen(null)}
-          className="outline-hidden"
-        >
-          {(item) => menuRow(item, false)}
-        </AriaMenu>
+        {({ isExiting }) => (
+          // As in `Menu`: on its way out, the list answers nothing.
+          <div className="contents" inert={isExiting}>
+            <AriaMenu
+              key={ask.count}
+              data-slot="menu"
+              aria-label={ariaLabel}
+              autoFocus="first"
+              items={ask.entries}
+              onClose={() => setIsOpen(false)}
+              className="outline-hidden"
+            >
+              {(item) => menuRow(item, false)}
+            </AriaMenu>
+          </div>
+        )}
       </Popover>
     </div>
   );

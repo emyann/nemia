@@ -166,6 +166,37 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
 - **Motion**: `duration-short-1` to `duration-long-4`, `ease-standard`,
   `ease-emphasized` and their `-accelerate` / `-decelerate` forms. Enter with
   `ease-emphasized-decelerate`, exit with `ease-emphasized-accelerate`.
+  - **The rule**: every change a person causes moves once, from its cause.
+    Nothing lasts past 350 ms with its delay, loops or overshoots. Under
+    reduced motion everything is drawn at once, fades included: write
+    `motion-reduce:transition-none` beside each `transition-*` class.
+  - **Four parts may repeat**, to say that something is under way:
+    `LoadingIndicator`, the indeterminate `ProgressIndicator`, `Skeleton` and
+    the loading `Button`'s spinner. All four are still under reduced motion.
+  - **A dialog and a modal side sheet grow out of the control that opened
+    them** and shrink back into it. The kit finds that control by itself: write
+    nothing for it, and open the dialog from the press (`onPress`), since one
+    opened more than 300 ms after it only fades in. Lay no entrance of your
+    own over a kit overlay.
+  - **A pop-up unrolls from the edge that touches its control** (a menu, a
+    popover, a select's options, a docked calendar, a preview card), in
+    200 ms, and closes in 150; a context menu from the pointer. A closed one
+    stays on the page for those 150 ms: a test waits for it to go. For a
+    pop-up of your own on React Aria's `Popover`, add `popUpMotion` from
+    `<kit>/motion.ts` to its classes.
+  - **Tabs move by themselves**: one indicator glides to the selected tab, and
+    the content slides the way the person went. The old panel stays on the
+    page, inert, for 100 ms: a test that reads a panel by its text waits for
+    the old one to go.
+  - **A compact control dips to 97 % while it is pressed** (a button, an icon
+    button, a FAB, a chip, a segment), and while the menu it opened is open. A
+    row, a table row, a menu item and a tab do not, and a button in a standard
+    `ButtonGroup` widens instead. Lay no press effect of your own over
+    one. For a compact control of your own on a React Aria button, add
+    `pressMotion.all` and `pressArea.own` from `<kit>/motion.ts` to its
+    classes, with `relative`; where it has a border, add its width too, as
+    `[--press-outline:1px]`; and do not clip it (`overflow-hidden`): its
+    `::before` keeps a press at its edge.
 
 ## Interaction states
 
@@ -292,7 +323,7 @@ and the project's identity lives in the first two.
 | :---------------- | :-------------------------------------------------------------------------------------------- | :----------------------------------------------------------- | :------------------------------------------------------------ |
 | **Tokens**        | the project's `DESIGN.md` and its generated `theme/`                                          | change anything, through `DESIGN.md` (the `ds-theme` skill) | never touches them                                            |
 | **Style modules** | `<kit>/components/field-styles.ts`, the field container behind every text-like field          | edit the file                                                | replaces it, keeping slot and variant names; the edit is put back by hand |
-| **Behaviour**     | every other kit file: the components, `<kit>/utils.ts`, `<kit>/render-props.ts`, `<kit>/icons.tsx` | edit a file, at the price above                              | replaces them, with Material's and accessibility's fixes, keeping no name; the edit is put back by hand |
+| **Behaviour**     | every other kit file: the components, `<kit>/utils.ts`, `<kit>/render-props.ts`, `<kit>/motion.ts`, `<kit>/icons.tsx` | edit a file, at the price above                              | replaces them, with Material's and accessibility's fixes, keeping no name; the edit is put back by hand |
 
 - **A token change is free.** Colours, type, corners, elevation, motion,
   state opacities, dark mode and the component tokens all come from

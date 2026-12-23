@@ -40,12 +40,12 @@ const styles = tv({
     item: "shrink-0",
     container: [
       focusRing(),
-      "group/carousel-item relative block size-full overflow-hidden rounded-shape-extra-large bg-surface text-on-surface text-start transition-shadow duration-short-4",
+      "group/carousel-item relative block size-full overflow-hidden rounded-shape-extra-large bg-surface text-on-surface text-start transition-shadow motion-reduce:transition-none duration-short-4",
       "data-hovered:shadow-elevation-1 data-disabled:cursor-default data-disabled:opacity-38",
     ],
     content: "size-full",
     stateLayer: [
-      "absolute inset-0 transition pointer-events-none",
+      "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
       "bg-on-surface opacity-0 group-data-hovered/carousel-item:state-opacity-hover group-data-focus-visible/carousel-item:state-opacity-focus group-data-pressed/carousel-item:state-opacity-pressed",
     ],
   },

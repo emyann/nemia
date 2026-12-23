@@ -10,22 +10,13 @@ import {
   type TooltipProps as AriaTooltipProps,
   type TooltipTriggerComponentProps as AriaTooltipTriggerProps,
 } from "react-aria-components";
+import { tooltipMotion } from "../motion";
 import { tv } from "../utils";
 import { Body, Title } from "../primitives/Typography";
 
 const styles = tv({
   slots: {
-    // The side classes key on the placement React Aria reports, which is the
-    // side the tooltip really landed on: a flipped tooltip slides in from the
-    // right side too.
-    base: [
-      "relative outline-hidden transform-gpu",
-      "data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95",
-      "data-[placement=top]:data-entering:slide-in-from-bottom-2 data-[placement=top]:data-exiting:slide-out-to-bottom-2",
-      "data-[placement=bottom]:data-entering:slide-in-from-top-2 data-[placement=bottom]:data-exiting:slide-out-to-top-2",
-      "data-[placement=left]:data-entering:slide-in-from-right-2 data-[placement=left]:data-exiting:slide-out-to-right-2",
-      "data-[placement=right]:data-entering:slide-in-from-left-2 data-[placement=right]:data-exiting:slide-out-to-left-2",
-    ],
+    base: ["relative outline-hidden transform-gpu", tooltipMotion],
     content: "",
     headline: "block",
     supportingText: "",

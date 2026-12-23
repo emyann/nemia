@@ -1,8 +1,9 @@
 /**
  * The record of the writes the api takes (`AuditGroup`, `GET /api/auditevents`), in the shape of Kubernetes' audit Event
- * (`audit.k8s.io/v1`): one entry for each request that writes, whoever made it. It leaves out Kubernetes' `stage` and `level` (one
- * stage is recorded, once the response is complete) and the request and response bodies (a pairing's claim carries a secret), and adds
- * `actor`, `endpoint` and `takeBack`. Plain Schemas of JSON. Pure.
+ * (`audit.k8s.io/v1`): one entry for each request that writes, whoever made it. It leaves out Kubernetes' `stage` and `level` (one stage
+ * is recorded, once the response is complete) and the request and response bodies (a pairing's claim carries a secret), and adds `actor`,
+ * `endpoint`, `words` (those given with the write, the one text of a body it keeps), `takesBack` and `takeBack`. Plain Schemas of
+ * JSON. Pure.
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
@@ -50,6 +51,18 @@ export const AuditEvent = Schema.Struct({
     code: describedNumber("The response's HTTP status."),
     status: Schema.Literals(AUDIT_OUTCOMES).annotate({ description: 'Success for a 2xx answer, Failure for any other.' }),
   }).annotate({ description: 'How the request was answered.' }),
+  words: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The words given with the write (why a pause, what an approval or a retry says), on one line, cut at 300 characters. Nemia's addition; absent where none were given, or for a write that takes none. Nothing else of the request's body is kept.",
+    }),
+  ),
+  takesBack: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "True for a write that itself takes an earlier one back (a retry, an approval or a merge of the base sent with off). Nemia's addition; absent for any other.",
+    }),
+  ),
   takeBack: Schema.optionalKey(
     Schema.Struct({
       command: Schema.String.annotate({ description: 'The command that takes the write back, as nemia retry <run> <step> --off.' }),

@@ -29,7 +29,7 @@ export const Skills: Story = {
 /** Two of the repository's, one named with its folder: each name is a link to its page. */
 const OF_THE_REPOSITORY = [
   { name: 'look', from: 'repo', foundIn: `${ROOT_FOLDER}/look`, description: 'How to look at a page.' },
-  { name: 'apps/site:set-type', from: 'repo', foundIn: `apps/site/${ROOT_FOLDER}/set-type`, description: 'Sets a page in its faces.' },
+  { name: 'apps/site:set-type', from: 'repo', foundIn: `apps/site/${ROOT_FOLDER}/set-type`, description: 'Sets a page in its faces, their sizes and their line heights.' },
 ] satisfies typeof REVIEW.shares.step.skills;
 
 /** A skill named with its folder is a link to its page, as the others are. */

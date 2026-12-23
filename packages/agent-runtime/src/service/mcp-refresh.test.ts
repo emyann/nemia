@@ -72,7 +72,7 @@ describe('claudeSources: a pass keeps the copies of the walled Claude Code sessi
     const [root, store] = [scratch('ae-claude-refresh-'), scratch('ae-claude-refresh-store-')];
     vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', store);
     const [walled, bare, settled] = [serverAt('walled'), serverAt('bare'), serverAt('settled')];
-    const expiresAt = Date.now() + 60_000;
+    const expiresAt = 1;
     const entries = [walled, bare, settled].map((s) => [mcpKeyOf('github', s), { accessToken: 'at-1', refreshToken: 'rt', expiresAt }]);
     fs.writeFileSync(path.join(store, '.credentials.json'), JSON.stringify({ mcpOAuth: Object.fromEntries(entries) }));
     const asked: string[] = [];

@@ -266,8 +266,8 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session and t
   });
 });
 
-/** How far ahead a planted sign-in lapses: past the margin it is refreshed in, so no Claude Code is asked for one. */
-const FRESH_MS = 8 * 3_600_000;
+/** When a planted sign-in lapses, in 2100: far past the margin it is refreshed in, so no Claude Code is asked for one. */
+const FRESH = 4_102_444_800_000;
 
 /**
  * Claude Code's credentials file, in a folder of the home, holding a login and the browser sign-ins of `github` and `other`, and a walled
@@ -281,7 +281,7 @@ const browserSignedIn = async (t: TestContext) => {
   vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
   t.onTestFinished(() => void vi.unstubAllEnvs());
   const file = path.join(store, '.credentials.json');
-  const token = (accessToken: string) => ({ accessToken, refreshToken: 'browser-refresh', expiresAt: Date.now() + FRESH_MS });
+  const token = (accessToken: string) => ({ accessToken, refreshToken: 'browser-refresh', expiresAt: FRESH });
   const signIn = (github: string) => {
     const mcpOAuth = { [mcpKeyOf('github', GITHUB)]: token(github), [mcpKeyOf('other', OTHER)]: token('other-1') };
     fs.writeFileSync(`${file}.new`, JSON.stringify({ claudeAiOauth: token('login-1'), mcpOAuth }), { mode: 0o600 });

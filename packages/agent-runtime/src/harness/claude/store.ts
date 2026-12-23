@@ -53,7 +53,7 @@ const readServer = Schema.decodeUnknownOption(Server);
 export type StoredToken = { readonly accessToken: string; readonly expiresAt: number | null; readonly refreshable: boolean };
 
 /** The account's login as the file holds it: its token, and what Claude Code reads beside it of the plan. */
-export type StoredLogin = StoredToken & {
+type StoredLogin = StoredToken & {
   readonly plan: { readonly scopes?: readonly string[]; readonly subscriptionType?: string | null; readonly rateLimitTier?: string | null };
 };
 

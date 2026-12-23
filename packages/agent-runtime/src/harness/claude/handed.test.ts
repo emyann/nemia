@@ -19,13 +19,13 @@ import { mcpKeyOf } from './store.ts';
 
 afterEach(() => void vi.unstubAllEnvs());
 
-const HOUR = 3_600_000;
+/** When a planted sign-in lapses: in 2100, or already, and so due a refresh. */
+const [FRESH, LAPSED] = [4_102_444_800_000, 1];
 const A: RemoteMcpServer = { type: 'http', url: 'https://a.example/mcp', headers: { team: 'x' } };
 const B: RemoteMcpServer = { type: 'http', url: 'https://b.example/mcp' };
 
 type Entry = { accessToken: string; refreshToken?: string; expiresAt: number };
-const entry = (accessToken: string, leftMs = 8 * HOUR) =>
-  ({ accessToken, refreshToken: 'planted-refresh', expiresAt: Date.now() + leftMs }) satisfies Entry;
+const entry = (accessToken: string, expiresAt = FRESH) => ({ accessToken, refreshToken: 'planted-refresh', expiresAt }) satisfies Entry;
 
 /** An engine's root and Claude Code's credentials file, planted by `plant`; a request of a task that names A; and the asks counted. */
 const machine = (asked: Partial<ClaudeAsks> = {}) => {
@@ -82,7 +82,7 @@ describe('withClaudeHanded: a walled session is handed copies of its own sign-in
 
   test('a token in the environment signs the session in: no login is handed, and none refreshed', async () => {
     const { root, plant, at, request } = machine();
-    plant(entry('login-1', 1));
+    plant(entry('login-1', LAPSED));
     vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'kept');
     await withClaudeHanded(at, request);
     assert.deepEqual(fs.readdirSync(path.join(root, 'claude-login')), []);
@@ -109,7 +109,7 @@ describe('a sign-in due a refresh is refreshed by Claude Code, and the copy foll
         m.plant(undefined, { [mcpKeyOf('a', A)]: entry('a-2') });
       },
     });
-    m.plant(undefined, { [mcpKeyOf('a', A)]: entry('a-1', 60_000) });
+    m.plant(undefined, { [mcpKeyOf('a', A)]: entry('a-1', LAPSED) });
     const given = await Promise.all([withClaudeHanded(m.at, m.request), withClaudeHanded(m.at, m.request)]);
     assert.deepEqual(asked, ['a']);
     assert.equal(typeof marks[0], 'number');
@@ -122,7 +122,7 @@ describe('a sign-in due a refresh is refreshed by Claude Code, and the copy foll
     const hangs = () => new Promise<never>(() => {});
     for (const server of [() => Promise.reject(new Error('down')), hangs]) {
       const m = machine({ server });
-      m.plant(undefined, { [mcpKeyOf('a', A)]: entry('a-1', 60_000) });
+      m.plant(undefined, { [mcpKeyOf('a', A)]: entry('a-1', LAPSED) });
       const given = await withClaudeHanded({ ...m.at, renewMs: 20 }, m.request);
       const read = readHanded(given.mcpTokenFiles?.a ?? '');
       assert.deepEqual([read?.accessToken, read?.refreshingUntil], ['a-1', undefined]);
@@ -131,7 +131,7 @@ describe('a sign-in due a refresh is refreshed by Claude Code, and the copy foll
 
   test('a login due is asked for, and copied as it was refreshed', async () => {
     const m = machine({ login: async () => m.plant(entry('login-2')) });
-    m.plant(entry('login-1', 60_000));
+    m.plant(entry('login-1', LAPSED));
     await withClaudeHanded(m.at, m.request);
     assert.match(m.login(), /login-2/);
   });

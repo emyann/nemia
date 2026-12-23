@@ -184,9 +184,9 @@ const stepOf = (copy: Copy, stored: Stored, now: number, refreshable: boolean) =
 
 /** `copy` made to say what Claude Code's file holds, with no refresh asked; its folder is there already, and stays. */
 const synced = (copy: Copy, stored: Stored) => {
-  const step = stepOf(copy, stored, Date.now(), false);
-  if (step === 'write') replaceFile(copy.file, copy.text(stored), { mode: 0o600 });
-  if (step === 'remove') fs.rmSync(copy.file, { force: true });
+  const need = stepOf(copy, stored, Date.now(), false);
+  if (need === 'write') replaceFile(copy.file, copy.text(stored), { mode: 0o600 });
+  if (need === 'remove') fs.rmSync(copy.file, { force: true });
 };
 
 /** The names in the folder `folder`, none where it is not there. */

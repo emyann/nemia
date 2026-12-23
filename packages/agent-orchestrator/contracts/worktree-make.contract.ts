@@ -1,7 +1,8 @@
 /**
  * What a place that keeps workspaces on branches does when it is asked for one (agent-orchestrator,
  * src/place/worktree-make/worktree-make.ts, `worktreeMake`): both places Nemia tests with ask it, so they answer
- * alike. It is asked with what stands at the path, what the branch is, and whether the workspace is made again or cut for the first time. It never answers with a move that drops a commit.
+ * alike. It is asked with what stands at the path, what the branch is, and whether the workspace is made again or cut for
+ * the first time. It never answers with a move that drops a commit.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

@@ -16,6 +16,7 @@ export function SkillForm({
   detail,
   readOnly = false,
   saving,
+  held = false,
   refusal,
   onSave,
   between,
@@ -24,6 +25,8 @@ export function SkillForm({
   detail: SkillDetail | null;
   readOnly?: boolean;
   saving: boolean;
+  /** Whether another write of the page is out, its switch: Save and Discard are off until it is done. */
+  held?: boolean;
   refusal: ReactNode;
   onSave: (draft: SkillDraft) => void;
   between?: (changed: boolean) => ReactNode;
@@ -93,11 +96,11 @@ export function SkillForm({
 
       {!readOnly && (
         <div className="flex flex-wrap items-center gap-3">
-          <CutPress pending={saving} type="submit" isDisabled={!changed}>
+          <CutPress pending={saving} type="submit" isDisabled={held || !changed}>
             {saving ? 'Saving…' : detail ? 'Save' : 'Create skill'}
           </CutPress>
           {detail && changed && (
-            <Button variant="outlined" onPress={() => setForm(was)} isDisabled={saving}>
+            <Button variant="outlined" onPress={() => setForm(was)} isDisabled={saving || held}>
               Discard changes
             </Button>
           )}

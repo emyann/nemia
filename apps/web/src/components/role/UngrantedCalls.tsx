@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UngrantedRow } from 'objects';
-import { Body, Button, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, TextLink } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, PendingButton, TableAtCut, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { ACCESS_KEY, addRuleTo, createGrant } from '@/lib/api/roles';
 import {
@@ -30,8 +30,11 @@ type CallRow = UngrantedRow;
 /** The offer of a new role and its binding. */
 type Create = Extract<GrantOffer, { kind: 'create' }>;
 
-/** What a press writes, for the call it grants: the rule added to the role `to`, or a new role and its binding. */
-type Press = { call: UngrantedCall; to: RoleAt } | { call: UngrantedCall; create: Create };
+/**
+ * What a press writes, for the call it grants: the rule added to the role `to`, or a new role and its binding. `button` names the button
+ * pressed, since a call and an offer are made anew at each drawing.
+ */
+type Press = { button: string } & ({ call: UngrantedCall; to: RoleAt } | { call: UngrantedCall; create: Create });
 
 /** Who made a call, in words: `agent critic`, `step build.review` where it was made in a run's step. */
 const whoOf = (row: CallRow) => `${row.subject.kind.toLowerCase()} ${row.subject.name}`;
@@ -53,8 +56,27 @@ const createWords = (offer: Create) =>
     ? `Writes ${offer.role.name} for ${subjectWords(offer.subject)}, in every factory.`
     : `Writes ${offer.role.name} for ${subjectWords(offer.subject)}, in ${offer.role.namespace}.`;
 
-/** What a row offers, said and pressed: the role that grants it, the roles to add it to, the new role, or the name in the way. */
-function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: UngrantedCall; busy: boolean; onPress: (press: Press) => void }) {
+/** A row's own key: its call, who made it and where. */
+const rowIdOf = (row: CallRow) =>
+  `${whoOf(row)}/${whereOf(row)}/${callWords(row)}/${row.request.factory ?? ''}/${row.request.command ?? ''}`;
+
+/**
+ * What a row offers, said and pressed: the role that grants it, the roles to add it to, the new role, or the name in the way. While a
+ * press is out its button (`pressed`) waits, and the others are off.
+ */
+function Offer({
+  offer,
+  row,
+  pressed,
+  onPress,
+}: {
+  offer: GrantOffer;
+  row: CallRow;
+  pressed: string | null;
+  onPress: (press: Press) => void;
+}) {
+  const call = ungrantedCallOf(row);
+  const buttonOf = (does: string) => `${rowIdOf(row)}/${does}`;
   if (offer.kind === 'granted')
     return (
       <span data-offer-granted>
@@ -71,24 +93,32 @@ function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: Ungran
     return (
       <div className="flex flex-wrap gap-2">
         {[...new Map(offer.roles.map((to) => [roleKey(to), to])).values()].map((to) => (
-          <Button
+          <PendingButton
             key={roleKey(to)}
             variant="outlined"
             size="xsmall"
             data-offer-add={to.name}
-            isDisabled={busy}
-            onPress={() => onPress({ call, to })}
+            pending={pressed === buttonOf(roleKey(to))}
+            isDisabled={pressed !== null}
+            onPress={() => onPress({ button: buttonOf(roleKey(to)), call, to })}
           >
             Add to {to.name}
-          </Button>
+          </PendingButton>
         ))}
       </div>
     );
   return (
     <div className="flex flex-col items-start gap-1">
-      <Button variant="outlined" size="xsmall" data-offer-create isDisabled={busy} onPress={() => onPress({ call, create: offer })}>
+      <PendingButton
+        variant="outlined"
+        size="xsmall"
+        data-offer-create
+        pending={pressed === buttonOf('create')}
+        isDisabled={pressed !== null}
+        onPress={() => onPress({ button: buttonOf('create'), call, create: offer })}
+      >
         New role
-      </Button>
+      </PendingButton>
       <span data-offer-words className="text-on-surface-variant">
         {createWords(offer)}
       </span>
@@ -100,21 +130,16 @@ function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: Ungran
 function CallLine({
   row,
   offer,
-  busy,
+  pressed,
   onPress,
 }: {
   row: CallRow;
   offer: GrantOffer | undefined;
-  busy: boolean;
+  pressed: string | null;
   onPress: (press: Press) => void;
 }) {
   return (
-    <Row
-      id={`${whoOf(row)}/${whereOf(row)}/${callWords(row)}/${row.request.factory ?? ''}/${row.request.command ?? ''}`}
-      data-ungranted={callWords(row)}
-      data-offer={offer?.kind ?? 'elsewhere'}
-      className={FRAMED_ROW}
-    >
+    <Row id={rowIdOf(row)} data-ungranted={callWords(row)} data-offer={offer?.kind ?? 'elsewhere'} className={FRAMED_ROW}>
       <Cell data-ungranted-who>
         <Body size="small" component="span" className="font-mono break-all">
           {whoOf(row)}
@@ -150,7 +175,7 @@ function CallLine({
               {row.request.factory}'s roles
             </TextLink>
           ) : (
-            <Offer offer={offer} call={ungrantedCallOf(row)} busy={busy} onPress={onPress} />
+            <Offer offer={offer} row={row} pressed={pressed} onPress={onPress} />
           )}
         </Body>
       </Cell>
@@ -246,7 +271,7 @@ export function UngrantedCalls({
                   key={at}
                   row={row}
                   offer={offerOf(row, atStore, grants, places)}
-                  busy={press.isPending}
+                  pressed={press.isPending ? press.variables.button : null}
                   onPress={(next) => {
                     press.reset();
                     press.mutate(next);

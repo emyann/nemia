@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Button, Switch } from '@/components/ui/ds';
+import { Button } from '@/components/ui/ds';
+import { PendingSwitch } from '@/components/look';
 import { DefinitionTrail, AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
 import { LibraryUse } from './LibraryUse';
 import { SkillForm } from './SkillForm';
@@ -97,7 +98,8 @@ export function SkillPage({
         key={shown.version}
         detail={shown}
         readOnly={!mine}
-        saving={save.isPending || toggle.isPending}
+        saving={save.isPending}
+        held={toggle.isPending}
         onChanged={setChanged}
         refusal={
           (error || moved) && (
@@ -129,7 +131,8 @@ export function SkillPage({
         between={(changed) => (
           <Preload
             detail={shown}
-            pending={toggle.isPending || save.isPending}
+            asked={toggle.isPending ? toggle.variables.on : null}
+            held={save.isPending}
             changed={changed}
             onSwitch={(on) => {
               save.reset();
@@ -270,16 +273,19 @@ function Elsewhere({ detail }: { detail: SkillDetail }) {
 
 /**
  * The switch that loads it every turn (`preload: true`), what a turn carries either way, and whom it changes: every agent that gives it. It
- * writes the file as it is on disk, so it waits while the form holds unsaved words; the repository's and Nemia's are shown, not switched.
+ * writes the file as it is on disk, so it waits while the form holds unsaved words; the repository's and Nemia's are shown, not switched. While a
+ * press of it is out it shows what was `asked`, and it is off while a save is (`held`).
  */
 function Preload({
   detail,
-  pending,
+  asked,
+  held,
   changed,
   onSwitch,
 }: {
   detail: SkillDetail;
-  pending: boolean;
+  asked: boolean | null;
+  held: boolean;
   changed: boolean;
   onSwitch: (on: boolean) => void;
 }) {
@@ -288,11 +294,11 @@ function Preload({
   return (
     <fieldset data-preload className="space-y-2 border border-outline-variant px-3 py-3">
       <legend className="px-1 text-label-medium text-on-surface-variant uppercase">Loading</legend>
-      <Switch isSelected={skill.preload} onChange={onSwitch} isDisabled={!mine || changed || pending}>
+      <PendingSwitch pending={asked !== null} isSelected={asked ?? skill.preload} onChange={onSwitch} isDisabled={!mine || changed || held}>
         <span>
           Load every turn <code className="font-mono text-body-small text-on-surface-variant">(preload: true)</code>
         </span>
-      </Switch>
+      </PendingSwitch>
       {skill.cost && (
         <>
           <p data-skill-cost className="text-body-small text-on-surface">

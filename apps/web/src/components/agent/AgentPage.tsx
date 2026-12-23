@@ -71,7 +71,8 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
         const now = await readAgent(from, name, place).catch(() => null);
         setKept(now && keptAfterCopy(agent, now, formKey));
       }}
-      saving={save.isPending || remove.isPending}
+      saving={save.isPending}
+      held={remove.isPending}
       refusal={error && <AgentRefused message={error.message} users={error instanceof AgentRefusal ? error.users : []} from="user" />}
       onSave={(draft) => {
         remove.reset();
@@ -82,6 +83,7 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
           <Remove
             agent={agent}
             pending={remove.isPending}
+            held={save.isPending}
             onRemove={() => {
               save.reset();
               remove.mutate();
@@ -206,14 +208,15 @@ function AgentHeader({ agent, mine }: { agent: AgentListing; mine: boolean }) {
 
 /**
  * Remove, asked twice: the first press asks, the second removes. The question names the agent's file and the file it names beside it, its
- * result schema (`output`), which goes with it unless another agent names it.
+ * result schema (`output`), which goes with it unless another agent names it. It waits while the removal is `pending`, and is off while
+ * a save is out (`held`).
  */
-function Remove({ agent, pending, onRemove }: { agent: AgentListing; pending: boolean; onRemove: () => void }) {
+function Remove({ agent, pending, held, onRemove }: { agent: AgentListing; pending: boolean; held: boolean; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
   const beside = [agent.keys.output].filter((file): file is string => Boolean(file));
   if (!asking)
     return (
-      <Button variant="outlined" className="ml-auto" onPress={() => setAsking(true)} isDisabled={pending}>
+      <Button variant="outlined" className="ml-auto" onPress={() => setAsking(true)} isDisabled={held}>
         Remove…
       </Button>
     );
@@ -233,10 +236,10 @@ function Remove({ agent, pending, onRemove }: { agent: AgentListing; pending: bo
         </>
       )}
       ?
-      <PendingButton pending={pending} variant="outlined" color="error" onPress={onRemove}>
+      <PendingButton pending={pending} isDisabled={held} variant="outlined" color="error" onPress={onRemove}>
         {pending ? 'Removing…' : 'Remove'}
       </PendingButton>
-      <Button variant="outlined" onPress={() => setAsking(false)} isDisabled={pending}>
+      <Button variant="outlined" onPress={() => setAsking(false)} isDisabled={pending || held}>
         Keep it
       </Button>
     </span>

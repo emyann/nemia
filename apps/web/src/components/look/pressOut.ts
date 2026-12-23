@@ -15,6 +15,17 @@ const cancelled = (event: MouseEvent) => {
   event.stopPropagation();
 };
 
+/** The events a press starts by. */
+const STARTS = ['pointerdown', 'keydown'] as const;
+
+/**
+ * Keeps the start of a press from every handler of the button, those a trigger around it hands it by context included (a `FileTrigger`),
+ * which no prop of its own takes off. Any other key goes on, so Tab still leaves it.
+ */
+const unheard = (event: Event) => {
+  if (!(event instanceof KeyboardEvent) || event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+};
+
 /** What React Aria's button wears while its press is out: no press of its own, off to a screen reader alone, every click cancelled. */
 const OUT = {
   isDisabled: false,
@@ -49,5 +60,13 @@ export function useWaitSaid(held: RefObject<HTMLElement | null>, pending: boolea
  */
 export function usePressOut(button: RefObject<HTMLButtonElement | null>, pending: boolean, said: string) {
   useWaitSaid(button, pending, said);
+  useEffect(() => {
+    const held = button.current;
+    if (!pending || held === null) return undefined;
+    for (const start of STARTS) held.addEventListener(start, unheard, { capture: true });
+    return () => {
+      for (const start of STARTS) held.removeEventListener(start, unheard, { capture: true });
+    };
+  }, [button, pending]);
   return pending ? OUT : {};
 }

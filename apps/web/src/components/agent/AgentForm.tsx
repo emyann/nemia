@@ -64,6 +64,7 @@ export function AgentForm({
   keyForm,
   models,
   saving,
+  held = false,
   refusal,
   onSave,
   onSkillCopied,
@@ -74,6 +75,8 @@ export function AgentForm({
   /** The models each harness lists, as the api serves them: the model is picked from its harness's, free text where none is recorded. */
   models?: HarnessModels | undefined;
   saving: boolean;
+  /** Whether another write of the page is out, a removal: Save and Discard are off until it is done. */
+  held?: boolean;
   refusal: ReactNode;
   onSave: (draft: ReturnType<typeof draftOf>) => void;
   /** Called once a skill is copied into your library, before the board reads anything again: an agent that names it moves its version. */
@@ -178,6 +181,7 @@ export function AgentForm({
 
       <SaveRow
         saving={saving}
+        held={held}
         isNew={!listing}
         changed={changed}
         onDiscard={listing ? () => setForm(formOf(listing)) : undefined}
@@ -215,12 +219,14 @@ function AgentSkills({
 /** The row under the form: Save (or Create agent), Discard where the agent is written and changed, and what a save does. */
 function SaveRow({
   saving,
+  held,
   isNew,
   changed,
   onDiscard,
   footer,
 }: {
   saving: boolean;
+  held: boolean;
   isNew: boolean;
   changed: boolean;
   onDiscard: (() => void) | undefined;
@@ -228,11 +234,11 @@ function SaveRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <CutPress pending={saving} type="submit" isDisabled={!changed}>
+      <CutPress pending={saving} type="submit" isDisabled={held || !changed}>
         {saving ? 'Saving…' : isNew ? 'Create agent' : 'Save'}
       </CutPress>
       {onDiscard && changed && (
-        <Button variant="outlined" onPress={onDiscard} isDisabled={saving}>
+        <Button variant="outlined" onPress={onDiscard} isDisabled={saving || held}>
           Discard changes
         </Button>
       )}

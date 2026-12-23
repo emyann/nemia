@@ -1,11 +1,13 @@
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { delay, http } from 'msw';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { librarySkillQuery, skillQuery, type LibrarySkill, type SkillDetail } from '@/lib/api/skills';
 import { statsViewQuery } from '@/lib/api/stats';
 import { statsSpanOf } from '@/lib/stats';
 import { SkillPage } from './SkillPage';
+import { atRest } from '../../../.storybook/play';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
 import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -221,5 +223,22 @@ export const InstalledEdited: Story = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(/^From /);
     await expect(canvasElement.querySelector('[data-skill-edited]')).not.toBeNull();
+  },
+};
+
+/** The switch still out: it shows what was asked and waits, and Save is off under its own word. */
+export const Switching: Story = {
+  ...over(skillDetail),
+  tags: ['network'],
+  parameters: { msw: [http.all('/api/*', () => delay('infinite'))] },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const load = await page.findByRole('switch', { name: /Load every turn/ });
+    await userEvent.click(load.closest('label')!);
+    await waitFor(() => expect(load.closest('label')!.querySelector('[data-pending]')).not.toBeNull());
+    await expect(load).toBeChecked();
+    const save = page.getByRole('button', { name: 'Save' });
+    await expect(save.querySelector('[data-pending]')).toBeNull();
+    atRest();
   },
 };

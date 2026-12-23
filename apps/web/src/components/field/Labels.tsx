@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Body, Button, Tag } from '@/components/ui/ds';
-import { CutField, CutTag, TextLink } from '@/components/look';
+import { useMutation } from '@tanstack/react-query';
+import { Body, Tag } from '@/components/ui/ds';
+import { CutField, CutTag, PendingButton, TextLink } from '@/components/look';
 import { CLOSED_LABEL_KEYS, type Labels as LabelMap } from '@/lib/api/labels';
 
 /** The labels of `map` in key order, each `key=value`. */
@@ -35,19 +36,18 @@ export function LabelTags({ labels }: { labels: Readonly<LabelMap> }) {
 /**
  * A card's or a run's labels, edited: each a tag, a person's own with a Remove beside it (`factory` and `workflow`, the store's, shown
  * and never removed), and a field that adds `key=value`. `edit` sends the edits (`key=value`, `key-`) and resolves once the api has
- * written them; a refusal is said under the field in the api's words.
+ * written them; a refusal is said under the field in the api's words. One edit is out at a time: the press that sent it waits, and the
+ * others are off.
  */
 export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (edits: readonly string[]) => Promise<unknown> }) {
   const [text, setText] = useState('');
-  const [refused, setRefused] = useState<string | null>(null);
-  const send = (edits: readonly string[], done?: () => void) =>
-    edit(edits).then(
-      () => {
-        setRefused(null);
-        done?.();
-      },
-      (error: unknown) => setRefused(error instanceof Error ? error.message : String(error)),
-    );
+  const send = useMutation({
+    mutationFn: (label: string) => edit([label]),
+    onSuccess: (_, label) => {
+      if (!label.endsWith('-')) setText('');
+    },
+  });
+  const out = send.isPending ? send.variables : null;
   return (
     <section data-labels-edit aria-label="Labels" className="flex flex-col gap-2">
       <ul className="m-0 flex list-none flex-wrap items-center gap-2 p-0">
@@ -55,9 +55,16 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
           <li key={key} className="inline-flex items-center gap-1">
             <LabelTag name={key} value={value} />
             {CLOSED_LABEL_KEYS.includes(key) ? null : (
-              <Button size="xsmall" variant="outlined" aria-label={`Remove ${key}`} onPress={() => void send([`${key}-`])}>
+              <PendingButton
+                size="xsmall"
+                variant="outlined"
+                aria-label={`Remove ${key}`}
+                pending={out === `${key}-`}
+                isDisabled={out !== null}
+                onPress={() => send.mutate(`${key}-`)}
+              >
                 Remove
-              </Button>
+              </PendingButton>
             )}
           </li>
         ))}
@@ -67,14 +74,20 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
         onSubmit={(event) => {
           event.preventDefault();
           const typed = text.trim();
-          if (typed !== '') void send([typed], () => setText(''));
+          if (typed !== '') send.mutate(typed);
         }}
       >
         <CutField
           end={
-            <Button type="submit" size="xsmall" variant="tonal">
+            <PendingButton
+              type="submit"
+              size="xsmall"
+              variant="tonal"
+              pending={out !== null && !out.endsWith('-')}
+              isDisabled={out !== null}
+            >
               Add
-            </Button>
+            </PendingButton>
           }
         >
           <Body size="medium" component="span" className="contents">
@@ -88,9 +101,9 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
             />
           </Body>
         </CutField>
-        {refused === null ? null : (
+        {send.error === null ? null : (
           <Body size="small" role="alert" data-labels-refused className="m-0 text-failure">
-            {refused}
+            {send.error instanceof Error ? send.error.message : String(send.error)}
           </Body>
         )}
       </form>

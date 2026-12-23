@@ -1,9 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { delay, http } from 'msw';
 import { expect, within } from 'storybook/test';
 import { policyQuery, type PolicyList } from '@/lib/api/policy';
 import { PolicyRules } from './PolicyRules';
 import { policyList, RETRY_RULE } from '../../../.storybook/fixtures/agents';
+import { atRest } from '../../../.storybook/play';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
@@ -93,5 +95,21 @@ export const Wide: Story = {
   ],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-auto-rules]')).not.toBeNull();
+  },
+};
+
+/** One Drop still out among several: it alone waits, and every other press of the rules is off. */
+export const Dropping: Story = {
+  ...over({ ...policyList, rules: [...policyList.rules, { ...RETRY_RULE, from: 'proposed' }] }),
+  tags: ['network'],
+  parameters: { a11y: { test: 'todo' }, msw: [http.all('/api/*', () => delay('infinite'))] },
+  play: async ({ canvasElement, userEvent }) => {
+    const [first, second] = within(canvasElement).getAllByRole('button', { name: 'Drop' });
+    await userEvent.click(second);
+    await expect(second.querySelector('[data-pending]')).not.toBeNull();
+    await expect(first).toBeDisabled();
+    await expect(first.querySelector('[data-pending]')).toBeNull();
+    await expect(within(canvasElement).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    atRest();
   },
 };

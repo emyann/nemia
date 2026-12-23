@@ -56,13 +56,13 @@ export const Rows: StoryObj = {
         server={server('github', 'connected', { tools: 42, oauth: { clientId: 'Iv1.b507a08c87ecfe98', callbackPort: 33418 } })}
         pending={false}
         onRemove={() => {}}
-        signIn={<SignInView shown={{ at: 'connected' }} refused={null} pending={false} onSignIn={() => {}} onSignOut={() => {}} />}
+        signIn={<SignInView shown={{ at: 'connected' }} refused={null} out={null} onSignIn={() => {}} onSignOut={() => {}} />}
       />
       <ServerRow
         server={server('linear', 'needs-auth', { oauth: { clientId: 'lin_app_01' } })}
         pending={false}
         onRemove={() => {}}
-        signIn={<SignInView shown={{ at: 'offer' }} refused={null} pending={false} onSignIn={() => {}} onSignOut={() => {}} />}
+        signIn={<SignInView shown={{ at: 'offer' }} refused={null} out={null} onSignIn={() => {}} onSignOut={() => {}} />}
       />
       <ServerRow server={server('sentry', 'failed', { error: 'connect ETIMEDOUT 140.82.121.6:443' })} pending={false} onRemove={() => {}} />
       <ServerRow server={server('notion', 'pending')} pending={false} onRemove={() => {}} />

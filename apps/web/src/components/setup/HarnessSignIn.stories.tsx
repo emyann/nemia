@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { onlyWaits } from '../../../.storybook/waits';
 import { HarnessSignInView, type HarnessSignInShown } from './HarnessSignIn';
 
 /**
@@ -15,7 +16,7 @@ const meta = {
     harness: 'example',
     shown: { at: 'offer' },
     refused: null,
-    pending: false,
+    out: null,
     pasting: { pasted: '', onPasted: fn(), onSend: fn() },
     onSignIn: fn(),
     onCancel: fn(),
@@ -57,6 +58,15 @@ export const Waiting: Story = { args: { shown: WAITING }, decorators: WIDE };
 
 /** The same at a phone's width: the address wraps, the presses stack. */
 export const WaitingNarrow: Story = { args: { shown: WAITING }, decorators: PHONE };
+
+/** The code being sent: Send alone draws the wait, and Cancel is off with none. */
+export const Sending: Story = {
+  args: { shown: WAITING, out: 'send', pasting: { pasted: 'CODE#STATE', onPasted: fn(), onSend: fn() } },
+  decorators: PHONE,
+  play: async ({ canvasElement }) => {
+    await onlyWaits(canvasElement, 'Send', ['Cancel']);
+  },
+};
 
 /** A pasted long-lived token, refused in the api's words, which say to revoke it; the field is empty again. */
 export const CredentialRefused: Story = { args: { shown: WAITING, refused: REFUSED }, decorators: WIDE };

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Tag } from '@/components/ui/ds';
+import { Tag } from '@/components/ui/ds';
 import { policyQuery, confirmRule, dropRule, type PolicyList } from '../../lib/api/policy.ts';
 import { clockWord } from '../../lib/quota';
 import { useNow } from '../../lib/useNow';
 import { CustomInstructions, SESSION } from '../step/CustomInstructions';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, PendingButton } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -44,7 +44,7 @@ export function PolicyRules({ agent }: { agent: string }) {
       </h3>
       <CustomInstructions name={agent} reach={SESSION} />
       {data ? (
-        <PolicyParts list={data} pending={write.isPending} onAsk={ask} />
+        <PolicyParts list={data} asked={write.isPending ? write.variables : null} onAsk={ask} />
       ) : error instanceof Error ? (
         <ReadTrouble what="her rules" error={error} className="text-on-surface-variant" />
       ) : (
@@ -63,23 +63,23 @@ export function PolicyRules({ agent }: { agent: string }) {
   );
 }
 
-/** The parts of an agent's rules, read. */
-function PolicyParts({ list, pending, onAsk }: { list: PolicyList; pending: boolean; onAsk: (rule: RuleAsk) => void }) {
+/** The parts of an agent's rules, read. The press of the rule `asked` waits while its write is out, and every other is off. */
+function PolicyParts({ list, asked, onAsk }: { list: PolicyList; asked: RuleAsk | null; onAsk: (rule: RuleAsk) => void }) {
   return (
     <>
-      <InForce list={list} pending={pending} onAsk={onAsk} />
+      <InForce list={list} asked={asked} onAsk={onAsk} />
       {list.proposalRules.length > 0 && (
         <Sub heading="Proposal rules" data-auto-proposal-rules>
           <ul className="flex flex-col gap-1.5">
             {list.proposalRules.map((rule) => (
               <Rule key={rule.id} rule={rule}>
-                <Drop id={rule.id} pending={pending} onAsk={onAsk} />
+                <Drop id={rule.id} asked={asked} onAsk={onAsk} />
               </Rule>
             ))}
           </ul>
         </Sub>
       )}
-      <Proposed list={list} pending={pending} onAsk={onAsk} />
+      <Proposed list={list} asked={asked} onAsk={onAsk} />
     </>
   );
 }
@@ -118,22 +118,29 @@ function Rule({ rule, children }: { rule: { id: string; words: string; answer: s
 }
 
 /** A Drop for the rule `id` in force. */
-function Drop({ id, pending, onAsk }: { id: string; pending: boolean; onAsk: (rule: RuleAsk) => void }) {
+function Drop({ id, asked, onAsk }: { id: string; asked: RuleAsk | null; onAsk: (rule: RuleAsk) => void }) {
   return (
-    <Button variant="outlined" size="xsmall" data-auto-drop isDisabled={pending} onPress={() => onAsk({ verb: 'drop', id })}>
+    <PendingButton
+      variant="outlined"
+      size="xsmall"
+      data-auto-drop
+      pending={asked?.verb === 'drop' && asked.id === id}
+      isDisabled={asked !== null}
+      onPress={() => onAsk({ verb: 'drop', id })}
+    >
       Drop
-    </Button>
+    </PendingButton>
   );
 }
 
 /** A Confirm for a proposed rule, or that it is in force already. */
 function Confirm({
   rule,
-  pending,
+  asked,
   onAsk,
 }: {
   rule: { id: string; words: string; confirmed: boolean };
-  pending: boolean;
+  asked: RuleAsk | null;
   onAsk: (rule: RuleAsk) => void;
 }) {
   return rule.confirmed ? (
@@ -141,20 +148,21 @@ function Confirm({
       In force
     </Tag>
   ) : (
-    <Button
+    <PendingButton
       variant="outlined"
       size="xsmall"
       data-auto-confirm
-      isDisabled={pending}
+      pending={asked?.verb === 'confirm' && asked.id === rule.id}
+      isDisabled={asked !== null}
       onPress={() => onAsk({ verb: 'confirm', id: rule.id, words: rule.words })}
     >
       Confirm
-    </Button>
+    </PendingButton>
   );
 }
 
 /** The rules in force, the default marked; a Drop each, and the default offered back once dropped. */
-function InForce({ list, pending, onAsk }: { list: PolicyList; pending: boolean; onAsk: (rule: RuleAsk) => void }) {
+function InForce({ list, asked, onAsk }: { list: PolicyList; asked: RuleAsk | null; onAsk: (rule: RuleAsk) => void }) {
   return (
     <Sub heading="In force" data-auto-in-force>
       {list.rules.length ? (
@@ -166,7 +174,7 @@ function InForce({ list, pending, onAsk }: { list: PolicyList; pending: boolean;
                   Default
                 </Tag>
               )}
-              <Drop id={rule.id} pending={pending} onAsk={onAsk} />
+              <Drop id={rule.id} asked={asked} onAsk={onAsk} />
             </Rule>
           ))}
         </ul>
@@ -177,15 +185,16 @@ function InForce({ list, pending, onAsk }: { list: PolicyList; pending: boolean;
       )}
       {!list.rules.some((rule) => rule.id === DEFAULT_ID) && (
         <div>
-          <Button
+          <PendingButton
             variant="outlined"
             size="xsmall"
             data-auto-default-back
-            isDisabled={pending}
+            pending={asked?.verb === 'confirm' && asked.id === DEFAULT_ID}
+            isDisabled={asked !== null}
             onPress={() => onAsk({ verb: 'confirm', id: DEFAULT_ID, words: list.builtin.words })}
           >
             Restore default
-          </Button>
+          </PendingButton>
         </div>
       )}
     </Sub>
@@ -193,7 +202,7 @@ function InForce({ list, pending, onAsk }: { list: PolicyList; pending: boolean;
 }
 
 /** What she proposed, a Confirm each but on one in force, whether your instruction changed since, and the words kept as guidance. */
-function Proposed({ list, pending, onAsk }: { list: PolicyList; pending: boolean; onAsk: (rule: RuleAsk) => void }) {
+function Proposed({ list, asked, onAsk }: { list: PolicyList; asked: RuleAsk | null; onAsk: (rule: RuleAsk) => void }) {
   const now = useNow(60_000);
   const proposed = list.proposed;
   if (proposed === null)
@@ -213,12 +222,12 @@ function Proposed({ list, pending, onAsk }: { list: PolicyList; pending: boolean
         <ul className="flex flex-col gap-1.5">
           {proposed.rules.map((rule) => (
             <Rule key={rule.id} rule={rule}>
-              <Confirm rule={rule} pending={pending} onAsk={onAsk} />
+              <Confirm rule={rule} asked={asked} onAsk={onAsk} />
             </Rule>
           ))}
           {proposed.proposalRules.map((rule) => (
             <Rule key={rule.id} rule={rule}>
-              <Confirm rule={rule} pending={pending} onAsk={onAsk} />
+              <Confirm rule={rule} asked={asked} onAsk={onAsk} />
             </Rule>
           ))}
         </ul>

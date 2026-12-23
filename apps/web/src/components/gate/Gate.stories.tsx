@@ -52,11 +52,13 @@ export const NothingAsked: Story = {
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-gate-session] [data-fact]')).toHaveLength(5));
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));
-    await userEvent.click(gate.getByRole('button', { name: 'Read the spec' }));
+    const read = gate.getByRole('button', { name: 'Read the spec' });
+    await userEvent.click(read);
     const reader = await waitFor(() => within(document.body).getByRole('dialog'));
     await expect(reader.textContent).toMatch(/A run a person pinned keeps everything/);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(read, 'the reader gives the focus back a frame after it goes').toHaveFocus());
     await settled(canvasElement);
   },
 };

@@ -92,7 +92,8 @@ const motionOfSpec = spec<(asked: MotionAsked, tokens: MotionTokens) => Motion>(
         (output.initial !== undefined && output.initial.x === 0 && output.initial.y === RISE),
     },
     tabsSlideTheWayTheyWent: {
-      description: 'Where things may move, a page come to along its tabs slides 12 pixels, from the right going forward, from the left going back',
+      description:
+        'Where things may move, a page come to along its tabs slides 12 pixels, from the right going forward, from the left going back',
       condition: ({ input: [asked], output }) =>
         asked.moved !== 'page' ||
         asked.way === 'rise' ||

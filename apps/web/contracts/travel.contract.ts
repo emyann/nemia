@@ -24,7 +24,8 @@ const time = (at: number) => Number.isSafeInteger(at) && at >= 0;
 
 const leftStandsSpec = spec<(left: Left | null, run: string | null, now: number) => boolean>({
   requires: ({ input: [left, , now] }) =>
-    time(now) && (left === null || (time(left.at) && left.at <= now && (left.takenAt === null || (time(left.takenAt) && left.takenAt <= now)))),
+    time(now) &&
+    (left === null || (time(left.at) && left.at <= now && (left.takenAt === null || (time(left.takenAt) && left.takenAt <= now)))),
   ensures: {
     noneStandsForNone: {
       description: 'Where no card left, none stands',

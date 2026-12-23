@@ -91,12 +91,12 @@ export const Waiting: Story = {
   },
 };
 
-/** One more comes: it alone arrives. */
+/** One more comes, and once it has come nothing is marked as arriving. */
 export const OneMore: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'One more waits' }));
-    await waitFor(() => expect(canvasElement.querySelector('[data-row="Step 3"]')).toHaveAttribute('data-arrives'));
-    await expect(canvasElement.querySelectorAll('[data-arrives]')).toHaveLength(1);
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-wait-edge]')).toHaveLength(3));
+    await waitFor(() => expect(canvasElement.querySelector('[data-arrives]')).toBeNull());
     atRest();
   },
 };
@@ -107,7 +107,8 @@ export const FirstOne: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement).toHaveTextContent('Nothing waits on you.');
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'One more waits' }));
-    await waitFor(() => expect(canvasElement.querySelector('[data-row="Step 1"]')).toHaveAttribute('data-arrives'));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-wait-edge]')).toHaveLength(1));
+    await waitFor(() => expect(canvasElement.querySelector('[data-arrives]')).toBeNull());
     atRest();
   },
 };
@@ -123,7 +124,8 @@ export const Frame: Story = {
   render: () => <Ask />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'It asks' }));
-    await expect(canvasElement.querySelector('section[data-arrives]')).not.toBeNull();
+    await expect(within(canvasElement).getByRole('region', { name: 'Waits on you' })).toBeVisible();
+    await waitFor(() => expect(canvasElement.querySelector('[data-arrives]')).toBeNull());
     atRest();
   },
 };

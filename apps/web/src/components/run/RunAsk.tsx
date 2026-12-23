@@ -6,7 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
-import { askingStepsOf, runAsksOf } from '@/lib/runAsks';
+import { askingStepsOf, runAsksOf, waitKeyOf, waitKeysOf } from '@/lib/runAsks';
 import { useStepsRead, type RunDetail } from '@/lib/runView';
 import { useBar } from '@/lib/useBar';
 import { Body, Label, Pressable } from '@/components/ui/ds';
@@ -51,15 +51,15 @@ function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeo
   );
 }
 
-/** What tells one ask of a run from another, from a read to the next. */
+/** What tells one line of the run's asks from another. */
 const keyOf = (ask: ReturnType<typeof runAsksOf>[number]) => `${ask.kind}:${ask.step ?? ''}`;
 
-/** The run `run`'s ask, framed, its edge drawn down where it comes while the page is open (`useArrivals`). */
+/** The run `run`'s ask, framed, its edge drawn down where a step newly waits while the page is open (`useArrivals`). */
 export function RunAsk({ run }: { run: RunDetail }) {
   const { show, open } = useBar();
   const read = useStepsRead(run.id, run, askingStepsOf(run));
   const asks = read.view ? runAsksOf(read.view) : [];
-  const arrives = useArrivals(read.view ? asks.map(keyOf) : null, run.id);
+  const arrives = useArrivals(read.view ? waitKeysOf(asks) : null, run.id);
   const [first, ...more] = asks;
   if (!first || !read.view) return null;
   const own = read.view.steps.find((s) => s.name === first.step);
@@ -70,7 +70,7 @@ export function RunAsk({ run }: { run: RunDetail }) {
       aria-label="Waits on you"
       data-run-ask={first.kind}
       data-step={first.step ?? undefined}
-      data-arrives={arrives(keyOf(first)) ? '' : undefined}
+      data-arrives={arrives(waitKeyOf(first)) ? '' : undefined}
       className="space-y-2"
     >
       <CutFrame hue="yours" size={24} className="w-full">

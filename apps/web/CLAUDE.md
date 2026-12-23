@@ -662,7 +662,8 @@ e2e page*.
 - A card's travel is `element.animate` from the card's box, kept in the window as it was pressed, not Motion's `layoutId`: the two pages are
   never drawn together, and a redirect stands between them. The start stands for 3 s, and is taken by its own run alone.
 - An arrival is worked out from the ids at the read before (`useArrivals`), never from an item mounting: a list that was empty mounts anew.
-  Hand it null while the read is out, or the first read arrives whole.
+  Hand it null while the read is out, or the first read arrives whole, and key what waits by its step or run, never by what it asks. The mark
+  goes once the edge and the ring have played, since a part mounted again under it would play them again.
 - A count that starts at 0 while its read is out would roll as the page opens: key its head by whether the read is in (`HomePage`).
 - A table row cannot fold below its content: the Inbox's list rows only fade (`folds={false}`) and the table closes at once. Rows in a cut frame fold their height, since a layout transform would draw them past the frame's edge.
 - An empty form is drawn by `useEmptied`, once the last item's exit has played; a list whose view changes (a page, a filter) is drawn again at once, which is what its `view` key does.

@@ -505,23 +505,36 @@ test(
         const page = await openStory(browser, served.at, 'dark', id, { still });
         try {
           assert.deepEqual(await named(page, 'body'), [], 'what waited at the first read does not move');
+          const rings = await page.locator('[data-wait-ring]').count();
           const came = page.evaluate(
-            () =>
+            ([still, rings]) =>
               new Promise<void>((done) => {
                 const look = () => {
-                  if (!document.querySelector('[data-arrives]')) return requestAnimationFrame(look);
+                  const there = still
+                    ? document.querySelectorAll('[data-wait-ring]').length > Number(rings)
+                    : document.querySelector('[data-arrives]');
+                  if (!there) return requestAnimationFrame(look);
                   for (const one of document.getAnimations()) if (one instanceof CSSAnimation) one.pause();
                   return done();
                 };
                 look();
               }),
+            [still, rings] as const,
           );
           await page.getByRole('button', { name: press }).click();
           await came;
-          assert.deepEqual(await named(page, '[data-arrives]'), still ? [] : [edge, 'wait-ring 320 1'], `${id}, still ${still}`);
+          assert.deepEqual(
+            await named(page, still ? 'body' : '[data-arrives]'),
+            still ? [] : [edge, 'wait-ring 320 1'],
+            `${id}, still ${still}`,
+          );
           assert.deepEqual(await named(page, '[data-wait-edge]:not([data-arrives])'), [], 'and no other row moves');
           await page.evaluate(() => document.getAnimations().forEach((one) => one.finish()));
-          assert.deepEqual(await named(page, 'body'), [], 'then it is still');
+          await page.locator('[data-arrives]').waitFor({ state: 'detached' });
+          await page.evaluate(() =>
+            document.querySelectorAll('[data-wait-ring]').forEach((ring) => ring.replaceWith(ring.cloneNode(true))),
+          );
+          assert.deepEqual(await named(page, 'body'), [], 'then it is still, what is drawn again in it too');
         } finally {
           await page.context().close();
         }
@@ -612,27 +625,51 @@ test('REFUSED: a thing to do says it is done by one line that comes with its tic
   }
 });
 
+/** Loads the story `id` again and waits for its play to end, the CSS animations that start from its first frame on kept for `played`. */
+const playedAgain = async (page: Page, id: string) => {
+  await page.addInitScript(() => {
+    const played: string[] = [];
+    Object.assign(window, { played });
+    addEventListener('animationstart', (event) => played.push(event.animationName), { capture: true });
+  });
+  await page.reload();
+  await page.locator(`body[data-story-finished="${id}"]`).waitFor({ state: 'attached' });
+};
+
+/** The counts that rolled and the arrivals that played since `playedAgain`, in order. */
+const played = async (page: Page) =>
+  (await page.evaluate(() => (window as unknown as { played: string[] }).played)).filter((name) => /^(rolling|wait)-/.test(name));
+
+test(
+  'REFUSED: a try the person asked for announces nothing on its run, and the step does once it waits on them again',
+  WAITED,
+  async () => {
+    const id = 'run-runask--asked-for-again';
+    await opened(id, false, async (page) => {
+      await playedAgain(page, id);
+      await page.getByRole('button', { name: 'Read again' }).click();
+      await page.locator('[data-run-ask="asked"]').waitFor();
+      await framesFor(page, 100);
+      assert.deepEqual(await played(page), [], 'the step stopped waiting on them');
+      await page.getByRole('button', { name: 'Read again' }).click();
+      await page.locator('[data-run-ask="gate"]').waitFor();
+      await framesFor(page, 100);
+      assert.ok((await played(page)).includes('wait-frame'), 'it waits on them again');
+    });
+  },
+);
+
 test('REFUSED: a page read for the first time rolls none of its counts', WAITED, async () => {
   for (const [id, head] of [
     ['pages-home--first-read', '[data-home-waiting]'],
     ['pages-rolespage--store', '[data-rolling-count]'],
+    ['pages-factory-agent--first-read', '[data-skill-tile]'],
   ] as const) {
     const page = await openStory(browser, served.at, 'dark', id);
     try {
-      await page.addInitScript(() => {
-        const played: string[] = [];
-        Object.assign(window, { played });
-        addEventListener('animationstart', (event) => played.push(event.animationName), { capture: true });
-      });
-      await page.reload();
-      await page.locator(`body[data-story-finished="${id}"]`).waitFor({ state: 'attached' });
+      await playedAgain(page, id);
       await page.locator(head).first().waitFor();
-      const played = await page.evaluate(() => (window as unknown as { played: string[] }).played);
-      assert.deepEqual(
-        played.filter((name) => /^(rolling|wait)-/.test(name)),
-        [],
-        `${id} is drawn as it was read`,
-      );
+      assert.deepEqual(await played(page), [], `${id} is drawn as it was read`);
     } finally {
       await page.context().close();
     }

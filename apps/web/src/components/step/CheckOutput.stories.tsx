@@ -96,10 +96,19 @@ export const Earlier: Story = {
   },
 };
 
-/** A search for fail: the three failing lines alone, each under its number in the stream. */
+/**
+ * A search for fail: the three failing lines alone, each under its number in the stream. A search before it, of a box scrolled to its
+ * top, shows its last matches though its last line is the one read before.
+ */
 export const Searched: Story = {
   play: async ({ canvasElement }) => {
     const search = within(canvasElement).getByRole('searchbox', { name: 'Search its lines' });
+    const box = await within(canvasElement).findByRole('region', { name: 'Its lines' });
+    box.scrollTop = 0;
+    await userEvent.type(search, 'ok{Enter}');
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('“ok”'));
+    await expect(box.scrollTop + box.clientHeight).toBeGreaterThan(box.scrollHeight - 2);
+    await userEvent.clear(search);
     await userEvent.type(search, 'fail{Enter}');
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-line]').length).toBe(3));
     for (const n of [117, 302, 449]) await expect(canvasElement.querySelector(`[data-line="${n}"]`)).not.toBeNull();

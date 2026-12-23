@@ -69,14 +69,17 @@ function Controls({
   );
 }
 
-/** The lines of a page, each after its number in the stream, the box scrolled to its last line where `atEnd`, else to its first. */
-function Lines({ lines, atEnd }: { lines: Printed['lines']; atEnd: boolean }) {
+/**
+ * The lines of a page, each after its number in the stream, the box scrolled to its last line where `atEnd`, else to its first: once for
+ * each answer to another ask (`of`), and again as the check prints more; a read that brings no new line leaves it where it is.
+ */
+function Lines({ lines, atEnd, of }: { lines: Printed['lines']; atEnd: boolean; of: string }) {
   const box = useRef<HTMLPreElement>(null);
   const last = lines.at(-1)?.n;
   useLayoutEffect(() => {
     const at = box.current;
     if (at) at.scrollTop = atEnd ? at.scrollHeight : 0;
-  }, [atEnd, last]);
+  }, [atEnd, last, of]);
   if (!lines.length) return null;
   return (
     <Body size="small" component="div" className="contents">
@@ -170,7 +173,7 @@ export function CheckOutput({ read }: { read: CheckRead }) {
           <Body size="small" colorRole="on-surface-variant" data-check-output-said>
             {said(held.printed, held.match)}
           </Body>
-          <Lines lines={held.printed.lines} atEnd={!('from' in held.at)} />
+          <Lines lines={held.printed.lines} atEnd={!('from' in held.at)} of={JSON.stringify([held.printed.stream, held.at, held.match])} />
           <Pages data={held.printed} at={held.at} onAt={setAt} />
         </Rereading>
       )}

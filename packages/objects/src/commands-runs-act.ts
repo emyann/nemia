@@ -224,11 +224,12 @@ function sentBackRefusal({ runId, step, base, off, message }: Args) {
  * one beside `--off`, which takes back an ask and says nothing; null where none is.
  * @param args What was typed: the run, the step, and each flag.
  */
-export function refreshRefusal({ runId, step, base, off, message }: Args) {
+export function refreshRefusal(args: Args) {
+  const { runId, step, base, off } = args;
   const id = typeof runId === 'string' ? runId : '<runId>';
   if (base !== true && off === true)
     return `--off takes back a merge of the base asked of a loop, so it goes with --base: nemia refresh ${id}${typeof step === 'string' ? ` ${step}` : ''} --base --off. New revisions taken are not taken back.`;
-  const misplaced = sentBackRefusal({ runId, step, base, off, message });
+  const misplaced = sentBackRefusal(args);
   if (misplaced !== null) return misplaced;
   return base !== true && typeof step === 'string'
     ? `nemia refresh takes a step only with --base, which merges the base into the work of the loop it closes: nemia refresh ${id} ${step} --base. The new revisions are the whole run's: nemia refresh ${id}.`

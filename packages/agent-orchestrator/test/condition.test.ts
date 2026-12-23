@@ -19,7 +19,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { eachTest, runGiven, runOver } from './placed.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
-import { OWNER, advanceRun, CONDITION, decideRun, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
+import { OWNER, advanceRun, CONDITION, decideRun, runObject, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { isRunLine } from '../src/feed/feed.ts';
@@ -191,6 +191,10 @@ test('a condition written again after its False refused the step is judged again
   assert.deepEqual([tries?.map((t) => t.cause), taskId], [['condition'], `${w.id}-implement`]);
   assert.equal(retriesSpent(runRecord(ROOT, w.id).steps.implement), 0);
   assert.equal((await rowOf(w))?.message, 'checking', 'the False of the try before says nothing of this one');
+  await write(w, 'Unknown', 2, 'the build runs. It is watched.');
+  const object = await runWith(w.e, runObject(runRecord(ROOT, w.id), { memo: { said: new Map() } }));
+  assert.ok('status' in object, 'the run is judged');
+  assert.equal(object.status.steps.find((s) => s.name === 'implement')?.now, 'the build runs', 'the step says what its writer says');
   assert.deepEqual((await pass(w)).tried, [], 'a second pass files none');
 });
 

@@ -53,6 +53,7 @@ export const conditionWriteRefusal: ConditionWriteRefusalOf = (writer, target, s
  * recorded and no longer says it: any other word against a verdict of this try, only a False against one a recheck kept. Never on a step
  * whose every check passed, nor where nothing is written for this try. Proved by `contracts/condition-rejudged.contract.ts`.
  * @param r Where the check stands off its task, whether this try recorded it, and what its condition is written now.
+ * @public
  */
 export const conditionRejudged: ConditionRejudged = (r) => {
   if (r.over || r.written === null) return false;

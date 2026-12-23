@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ReadinessPiece } from 'objects';
-import { CutFrame, Pending } from '@/components/look';
+import { CutFrame, PendingButton } from '@/components/look';
 import { Button } from '@/components/ui/ds';
 import { fixKeyOf, type HarnessChoiceRow, shownFixes, startOf } from '@/lib/setup';
 import { PieceFixes, type Starts } from './ReadinessList';
@@ -39,16 +39,15 @@ function Option({ choice, starts, run }: { choice: Choice; starts: Starts; run?:
           <span className="font-mono text-body-small break-all text-on-surface-variant">{choice.name}</span>
         </div>
         {shown !== undefined && key !== undefined && shown.fix.startable && (
-          <Button
+          <PendingButton
+            pending={pending}
             variant="outlined"
             size="xsmall"
-            icon={pending ? Pending : undefined}
             data-harness-activate
-            isDisabled={pending}
             onPress={() => starts.onStart(startOf(install, shown.fix, shown.i, {}), key)}
           >
             {pending ? 'Starting…' : run === undefined ? 'Activate' : 'Activate again'}
-          </Button>
+          </PendingButton>
         )}
       </div>
       {run}

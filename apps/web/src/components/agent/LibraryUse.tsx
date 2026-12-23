@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Pending, TextLink } from '@/components/look';
+import { TextLink, PendingButton } from '@/components/look';
 import { Body, Button } from '@/components/ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { librarySkillQuery, removeLibrarySkill, type LibrarySkill } from '@/lib/api/skills';
@@ -46,16 +46,9 @@ function Remove({
         Remove <span className="font-mono">{skill.dir}</span> and every file in it?
         {givers.length > 0 && <span data-library-skill-givers> Still given by {givers.join(', ')}.</span>}
       </Body>
-      <Button
-        icon={remove.isPending ? Pending : undefined}
-        variant="tonal"
-        color="error"
-        size="xsmall"
-        onPress={() => remove.mutate()}
-        isDisabled={remove.isPending}
-      >
+      <PendingButton pending={remove.isPending} variant="tonal" color="error" size="xsmall" onPress={() => remove.mutate()}>
         {remove.isPending ? 'Removing…' : 'Remove'}
-      </Button>
+      </PendingButton>
       <Button
         variant="outlined"
         size="xsmall"

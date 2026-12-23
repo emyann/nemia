@@ -64,7 +64,7 @@ export const Wide: Story = {
         body: { base: true, step: 'review', message: 'Pin the clock in the pages test.' },
       }),
     );
-    await waitFor(() => expect(page.getByRole('button', { name: 'Asking…' })).toBeDisabled());
+    await waitFor(() => expect(page.getByRole('button', { name: 'Asking…' })).toHaveAttribute('aria-disabled', 'true'));
   },
 };
 

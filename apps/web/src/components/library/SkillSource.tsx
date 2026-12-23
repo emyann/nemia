@@ -6,9 +6,19 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
-import { CopyId, CutSelect, CutTextField, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
+import {
+  CopyId,
+  CutSelect,
+  CutTextField,
+  PendingButton,
+  RadioTile,
+  RadioTileGroup,
+  Reading,
+  ReadingLines,
+  TextLink,
+} from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { Body, Button, Label, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Body, Label, Segment, SegmentedButton } from '@/components/ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
 import { catalogSkillOfferOf } from '@/lib/skills';
@@ -159,9 +169,9 @@ export function UrlSource({
       />
       <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />
       <div>
-        <Button variant="outlined" data-skill-source-look isDisabled={source.trim() === '' || pending} onPress={onLook}>
+        <PendingButton variant="outlined" data-skill-source-look pending={pending} isDisabled={source.trim() === ''} onPress={onLook}>
           {pending ? 'Looking up…' : 'Look it up'}
-        </Button>
+        </PendingButton>
       </div>
     </div>
   );

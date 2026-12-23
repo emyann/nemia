@@ -1,10 +1,13 @@
+import { useState, type ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent } from 'storybook/test';
+import { delay, http } from 'msw';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { settled } from '../../../.storybook/play';
+import { onlyWaits } from '../../../.storybook/waits';
 import { CardFilesTab } from './CardFilesTab';
 
 /**
@@ -56,6 +59,53 @@ export const OpenedSource: Story = {
     await settled(canvasElement);
   },
 };
+
+/** A removal still out: Remove alone draws the wait, and Choose files is off with none. */
+export const Removing: Story = {
+  args: { open: 'page.css' },
+  parameters: {
+    msw: { handlers: [http.delete('/api/*', () => delay('infinite')), http.post('/api/*', () => delay('infinite')), ...served] },
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove' }));
+    await onlyWaits(canvasElement, 'Remove', ['Choose files']);
+    await settled(canvasElement);
+  },
+};
+
+/** The tab whose open file is the one last picked, as its page holds it. */
+function Opening({ open, ...rest }: ComponentProps<typeof CardFilesTab>) {
+  const [opened, setOpened] = useState(open);
+  return (
+    <div className="@container/page" style={{ width: 1040 }}>
+      <CardFilesTab {...rest} open={opened} onOpen={setOpened} />
+    </div>
+  );
+}
+
+/** Another file opened while a removal is out: its own Remove is off, with no wait, since it is not the one being removed. */
+export const RemovingAnother: Story = {
+  ...Removing,
+  render: (args) => (
+    <QueryClientProvider client={seeded(TEXTS.map(([id, text]) => [cardFileTextQuery(args.card, id).queryKey, text] as const))}>
+      <Opening {...args} />
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove' }));
+    await onlyWaits(canvasElement, 'Remove', ['Choose files']);
+    const other = canvasElement.querySelector<HTMLElement>(
+      '[data-file-tree] [data-file-row^="file:"]:not([data-file-row="file:page.css"])',
+    )!;
+    await userEvent.click(other);
+    const remove = canvas.getByRole('button', { name: 'Remove' });
+    await expect(remove).toBeDisabled();
+    await expect(remove.querySelector('[data-pending]')).toBeNull();
+    await settled(canvasElement);
+  },
+};
+
 /** A press on a file's row opens it by its name. */
 export const PressARow: Story = {
   play: async ({ args, canvasElement }) => {

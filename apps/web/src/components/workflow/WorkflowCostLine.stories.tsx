@@ -54,7 +54,7 @@ export const Set: Story = {
   },
 };
 
-/** A Save still out: it reads Saving… and is off until the api answers, with nothing moving. */
+/** A Save still out: it reads Saving…, draws the wait and takes no second press until the api answers. */
 export const Saving: Story = {
   tags: ['network'],
   parameters: { msw: [http.get('/api/factories/:name', async () => delay('infinite'))] },
@@ -62,8 +62,8 @@ export const Saving: Story = {
     const page = within(canvasElement);
     await userEvent.type(page.getByRole('textbox', { name: 'Cost line of build, in dollars' }), '4');
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled());
-    await expect(canvasElement.querySelector('[data-pending]')).toBeNull();
+    await waitFor(() => expect(page.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true'));
+    await expect(canvasElement.querySelector('[data-pending]')).not.toBeNull();
     await settled(canvasElement);
   },
 };

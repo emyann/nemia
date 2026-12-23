@@ -64,7 +64,7 @@ export const Over: Story = {
     await userEvent.clear(field);
     await userEvent.type(field, '7.25{Enter}');
     await waitFor(() => expect(asked.at(-1)).toMatchObject({ mode: 'continue', budget: 7.25 }));
-    await waitFor(() => expect(page.getByRole('button', { name: 'Asking…' })).toBeDisabled());
+    await waitFor(() => expect(page.getByRole('button', { name: 'Asking…' })).toHaveAttribute('aria-disabled', 'true'));
   },
 };
 

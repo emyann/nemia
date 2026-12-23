@@ -5,9 +5,9 @@
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Reading, ReadingLines, TextLink } from '@/components/look';
+import { Reading, ReadingLines, TextLink, PendingButton } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Body, Button, Card, CardContent, Label, Select, SelectItem, Tag, Title } from '@/components/ui/ds';
+import { Body, Card, CardContent, Label, Select, SelectItem, Tag, Title } from '@/components/ui/ds';
 import type { TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { factoryInstructionQuery } from '@/lib/api/factories';
 import { bindNemia, nemiaQuery, unbindNemia, type NemiaBinding } from '@/lib/api/nemia';
@@ -42,8 +42,11 @@ function Reads({ name }: { name: string }) {
   );
 }
 
-/** One binding that makes Nemia work here, with Turn off where it is this factory's own. */
-function BoundRow({ binding: b, pending, onOff }: { binding: NemiaBinding; pending: boolean; onOff: () => void }) {
+/**
+ * One binding that makes Nemia work here, with Turn off where it is this factory's own, waiting while it is the
+ * one `asked` and off while another is.
+ */
+function BoundRow({ binding: b, asked, onOff }: { binding: NemiaBinding; asked: string | null; onOff: () => void }) {
   return (
     <div data-nemia-binding={b.binding} data-role={b.role} className="flex flex-col gap-1">
       <Body component="span" size="medium" className="flex flex-wrap items-center gap-2">
@@ -52,9 +55,16 @@ function BoundRow({ binding: b, pending, onOff }: { binding: NemiaBinding; pendi
       </Body>
       {b.factory !== null && (
         <div>
-          <Button variant="outlined" size="xsmall" data-nemia-turn-off isDisabled={pending} onPress={onOff}>
+          <PendingButton
+            variant="outlined"
+            size="xsmall"
+            data-nemia-turn-off
+            pending={asked === b.binding}
+            isDisabled={asked !== null}
+            onPress={onOff}
+          >
             Turn off
-          </Button>
+          </PendingButton>
         </div>
       )}
     </div>
@@ -90,9 +100,9 @@ function Unbound({
             <SelectItem key={each} id={each} label={roleWord(each)} />
           ))}
         </Select>
-        <Button variant="outlined" size="xsmall" data-nemia-turn-on isDisabled={pending} onPress={onOn}>
+        <PendingButton variant="outlined" size="xsmall" data-nemia-turn-on pending={pending} onPress={onOn}>
           Turn on
-        </Button>
+        </PendingButton>
       </div>
       <Body component="span" size="small" className="text-on-surface-variant">
         {roleLine(role)}
@@ -135,7 +145,7 @@ export function NemiaCard({ name, reads = true }: { name: string; reads?: boolea
             <BoundRow
               key={`${b.factory ?? 'every'}/${b.binding}`}
               binding={b}
-              pending={turnOff.isPending}
+              asked={turnOff.isPending ? turnOff.variables : null}
               onOff={() => turnOff.mutate(b.binding)}
             />
           ))

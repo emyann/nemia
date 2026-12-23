@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { FactoryList } from 'objects';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -7,6 +7,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { agentQuery } from '@/lib/api/agents';
 import { skillsQuery } from '@/lib/api/skills';
 import { AgentPage } from './AgentPage';
+import { atRest } from '../../../.storybook/play';
+import { onlyWaits } from '../../../.storybook/waits';
 import { critic, scribe, skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 
@@ -59,5 +61,19 @@ export const Theirs: Story = {
         HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'FactoryList', metadata: {}, items: [] } satisfies FactoryList),
       ),
     ],
+  },
+};
+
+/** The removal still out: Remove alone waits, and Save is off under its own word, beside Keep it. */
+export const Removing: Story = {
+  tags: ['network'],
+  parameters: { msw: [http.delete('/api/*', () => delay('infinite'))] },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.type(await page.findByRole('textbox', { name: /Description|What it is for/ }), ' More.');
+    await userEvent.click(page.getByRole('button', { name: 'Remove…' }));
+    await userEvent.click(page.getByRole('button', { name: 'Remove' }));
+    await onlyWaits(canvasElement, 'Removing…', ['Save', 'Discard changes', 'Keep it']);
+    atRest();
   },
 };

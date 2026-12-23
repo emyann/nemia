@@ -64,8 +64,18 @@ export const OnePicked: Story = {
   },
 };
 
-/** Held while the form writes: every box disabled. */
-export const Disabled: Story = { args: { selected: [LGLL], disabled: true } };
+/** A pick still out: the wait stands beside the list's name, and a press on a box ticks nothing. */
+export const PickOut: Story = {
+  args: { selected: [], pending: true },
+  play: async ({ canvasElement, args }) => {
+    await waitFor(() => expect(canvasElement.querySelector(`li[data-run="${LGLL}"]`)).not.toBeNull());
+    const box = within(canvasElement.querySelector<HTMLElement>(`li[data-run="${LGLL}"]`)!).getByRole('checkbox');
+    await expect(box).toBeEnabled();
+    await userEvent.click(box);
+    await expect(args.onChange).not.toHaveBeenCalled();
+    await expect(canvasElement.querySelector('legend [data-pending]')).not.toBeNull();
+  },
+};
 
 /** The runs still read: the shape of the list's rows. */
 export const ReadingTheRuns: Story = {

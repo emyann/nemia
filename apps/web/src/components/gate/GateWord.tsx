@@ -5,7 +5,7 @@
  */
 import { useId, useState } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from '@/components/ui/ds';
-import { CutPress, Pending, RollingCount } from '@/components/look';
+import { CutPress, RollingCount, PendingButton } from '@/components/look';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import { pressWords, type GatePress } from '../../lib/gatePress.ts';
 import { MODES, Refusal } from './Ask';
@@ -93,14 +93,14 @@ function SendBack({
           </Radio>
         ))}
       </RadioGroup>
-      <Button
-        icon={sending.isPending ? Pending : undefined}
+      <PendingButton
+        pending={sending.isPending}
         type="submit"
         variant="tonal"
         isDisabled={busy || waits.length > 0 || !(objection.trim() || bare)}
       >
         {sending.isPending ? 'Sending back…' : 'Send it back'}
-      </Button>
+      </PendingButton>
       {waits.length > 0 && (
         <Body size="small" data-send-waits colorRole="on-surface-variant" className="break-words">
           Not answered: {waits.join(' · ')}

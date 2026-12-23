@@ -63,3 +63,24 @@ export const Chosen: Story = {
 
 /** Side by side, wrapping where the width runs out, as the block lays its tiles by default. */
 export const InARow: Story = { args: { layout: 'row', width: 640 } };
+
+/** A choice still out: the tile asked for draws the look's wait, the one before stays chosen, and no press and no arrow chooses another. */
+export const ChoiceOut: Story = {
+  render: () => (
+    <div style={{ width: 300 }}>
+      <RadioTileGroup label="Workflow" value="build" pending>
+        <RadioTile value="build" title="build" description="Through a design and a review." />
+        <RadioTile value="quick" title="quick" description="Implemented, then reviewed." pending />
+      </RadioTileGroup>
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const [build, quick] = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="radio"]')];
+    await userEvent.click(quick);
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(build).toHaveAttribute('data-selected', 'true');
+    await expect(quick).not.toHaveAttribute('data-selected');
+    await expect(quick.querySelector('[data-pending]')).not.toBeNull();
+    await expect(build.querySelector('[data-pending]')).toBeNull();
+  },
+};

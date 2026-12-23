@@ -18,7 +18,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, CutTag, FRAMED_BOX, Pending, Plate, Reading, ReadingLines } from '@/components/look';
+import { CutFrame, CutPress, CutTag, FRAMED_BOX, Plate, Reading, ReadingLines, PendingButton } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
@@ -64,8 +64,8 @@ export function ServerState({ state }: { state: string | null }) {
 
 /**
  * One recorded server: its name, its state, its address, its headers, its sign-in where it signs in through an OAuth client
- * (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is out (`pending`) and drawing the kit's small
- * ProgressIndicator while its own removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
+ * (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is out (`pending`) and waiting while its own
+ * removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
  */
 export function ServerRow({
   server,
@@ -91,15 +91,9 @@ export function ServerRow({
           <span className="text-body-small text-on-surface-variant">{server.tools === 1 ? '1 tool' : `${server.tools} tools`}</span>
         )}
         <span className="ml-auto">
-          <Button
-            variant="outlined"
-            size="xsmall"
-            icon={removing ? Pending : undefined}
-            isDisabled={pending}
-            onPress={() => onRemove(server.name)}
-          >
+          <PendingButton pending={removing} variant="outlined" size="xsmall" isDisabled={pending} onPress={() => onRemove(server.name)}>
             Remove
-          </Button>
+          </PendingButton>
         </span>
       </div>
       <p className="font-mono text-body-small break-all text-on-surface">{server.url}</p>
@@ -362,6 +356,24 @@ function ServerList({
   );
 }
 
+/** The record while its first read is out: two servers' shape. */
+function ServersReading() {
+  return (
+    <Reading label="Reading servers…">
+      <CutFrame size={12}>
+        <div className="flex flex-col divide-y divide-outline-variant px-4">
+          {[0, 1].map((at) => (
+            <div key={at} className="flex items-center gap-3 py-3">
+              <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1 text-body-medium" />
+              <Skeleton shape="rectangle" className="h-6 w-20" />
+            </div>
+          ))}
+        </div>
+      </CutFrame>
+    </Reading>
+  );
+}
+
 /**
  * A factory's MCP servers section. The record is listed in a cut frame under its plate, each server with its state; the form records a
  * remote one. A refusal is shown in the api's own words, the record as it was.
@@ -373,8 +385,9 @@ export function FactoryServers({ name }: { name: string }) {
   const change = useMutation({
     mutationFn: (asked: Change) =>
       asked.kind === 'record' ? recordServer(name, asked.server, asked.body) : removeServer(name, asked.server),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
   });
+  const check = useMutation({ mutationFn: () => refetch() });
   const ask = (asked: Change) => {
     change.reset();
     change.mutate(asked);
@@ -386,9 +399,15 @@ export function FactoryServers({ name }: { name: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Plate count={data?.servers.length} title="MCP servers" hue="alive" quiet={servers.length === 0} />
         <span className="ml-auto" title="Checking starts a short harness session.">
-          <Button variant="outlined" size="xsmall" isDisabled={isFetching} onPress={() => void refetch()}>
+          <PendingButton
+            variant="outlined"
+            size="xsmall"
+            pending={check.isPending}
+            isDisabled={isFetching || change.isPending}
+            onPress={() => check.mutate()}
+          >
             Check again
-          </Button>
+          </PendingButton>
         </span>
       </div>
       <p data-servers-told className="text-body-medium text-on-surface-variant">
@@ -414,18 +433,7 @@ export function FactoryServers({ name }: { name: string }) {
       ) : error instanceof Error ? (
         <ReadTrouble what="the servers" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading servers…">
-          <CutFrame size={12}>
-            <div className="flex flex-col divide-y divide-outline-variant px-4">
-              {[0, 1].map((at) => (
-                <div key={at} className="flex items-center gap-3 py-3">
-                  <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1 text-body-medium" />
-                  <Skeleton shape="rectangle" className="h-6 w-20" />
-                </div>
-              ))}
-            </div>
-          </CutFrame>
-        </Reading>
+        <ServersReading />
       )}
       {change.isSuccess && said && (
         <p data-servers-done className="text-body-medium text-on-surface-variant">

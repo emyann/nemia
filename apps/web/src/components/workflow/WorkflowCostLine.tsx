@@ -1,12 +1,13 @@
 /**
  * A workflow's cost line, on its page in a factory that offers it: the line now set (or that none is), an amount field with Save, and
  * Clear while a line is set. Each write goes through the api (`setCostLine`, `clearCostLine`) and reads the factories again, so the page
- * shows the new line; a refusal is shown in the api's words. A run keeps the line its workflow had when it started. A write waits in
- * words alone ("Saving…"): nothing moves.
+ * shows the new line; a refusal is shown in the api's words. A run keeps the line its workflow had when it started. While
+ * a write is out its press waits, in its own word.
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Body, Button } from '@/components/ui/ds';
+import { PendingButton } from '@/components/look';
+import { Body } from '@/components/ui/ds';
 import { clearCostLine, factoriesQuery, setCostLine } from '@/lib/api/factories';
 import { budgetWord } from '@/lib/money';
 import { AmountField } from '../field/AmountField';
@@ -75,7 +76,7 @@ export function WorkflowCostLine({ factory, workflow, usd }: { factory: string; 
 
 /**
  * The amount field of the line, in dollars to the cent: Save while it holds an amount above zero other than the line, as it is typed,
- * and Clear while a line is set. While a write is out both are off and the one asked says so in words.
+ * and Clear while a line is set. While a write is out the one asked waits, in its own word, and the other is off.
  */
 function CostLineForm({
   workflow,
@@ -107,16 +108,21 @@ function CostLineForm({
         placeholder="$80"
         value={draft}
         onAmount={setDraft}
-        className="w-36"
+        className="max-w-36 min-w-0 grow basis-28"
         inputClassName="font-mono"
       />
-      <Button type="submit" variant="outlined" isDisabled={pending || !savable}>
+      <PendingButton type="submit" variant="outlined" pending={pending && asking === 'save'} isDisabled={pending || !savable}>
         {pending && asking === 'save' ? 'Saving…' : 'Save'}
-      </Button>
+      </PendingButton>
       {usd !== null && (
-        <Button variant="outlined" isDisabled={pending} onPress={() => onChange({ kind: 'clear' })}>
+        <PendingButton
+          variant="outlined"
+          pending={pending && asking === 'clear'}
+          isDisabled={pending}
+          onPress={() => onChange({ kind: 'clear' })}
+        >
           {pending && asking === 'clear' ? 'Clearing…' : 'Clear'}
-        </Button>
+        </PendingButton>
       )}
     </form>
   );

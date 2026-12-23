@@ -550,6 +550,10 @@ quantities read by `config.store.ts` (`memoryRequest`, `memoryReserved`), refuse
 it. `WF_MAX_CONCURRENT` still bounds each pool. A step held back says why in its note in `nemia get runs` (`admissionWords`):
 `waits for memory: needs 2.5Gi, 1Gi free`, or `waits for a session slot: claude has 4 at work (WF_MAX_CONCURRENT)`.
 
+**A run's first step does not wait for good.** A step after another is filed at `MOMENTUM`, above a run's first steps, so a run in flight
+keeps its slot in the gap between two of its steps. A first step that has waited half an hour (`RAISED_AFTER_MS`, `status.ts`) goes at
+`MOMENTUM` too, the oldest filed first (the runtime's `raiseWaiting`, `storeAdmission`).
+
 **A turn a person waits on goes first, into room kept for it.** The next turn after a person answers a step, a try or a round they ask
 for (`nemia retry`, `--round` among it: a `Retry` or a `Round` `by: 'ask'`) and an upgrade they start are filed, or answered, at
 `ASKED_PRIORITY` (`status.ts`), above every filing of the work and below Nemia's own session; the run's own tries, a loop's `again`, a

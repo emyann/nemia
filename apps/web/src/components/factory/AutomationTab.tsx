@@ -12,8 +12,8 @@ import { Ellipsis } from 'lucide-react';
 import type { Trigger } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Glyph, type GlyphName, Reading, ReadingLines, TextLink } from '@/components/look';
-import { Body, Button, Card, IconButton, Label, Menu, Tag, Title } from '@/components/ui/ds';
+import { Glyph, type GlyphName, Reading, ReadingLines, TextLink, PendingIconButton } from '@/components/look';
+import { Body, Button, Card, Label, Menu, Tag, Title } from '@/components/ui/ds';
 import { factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import { schedules, triggers } from '@/lib/api/objects';
 import { selectorTerms, triggerNow } from '@/lib/automation';
@@ -54,16 +54,26 @@ function Head({ columns }: { columns: readonly string[] }) {
   );
 }
 
-/** The ⋯ of a row, holding its Remove, or nothing where the row cannot be removed. */
-function RowMenu({ name, onRemove, pending }: { name: string; onRemove: () => void; pending: boolean }) {
+/**
+ * The ⋯ of a row, holding its Remove, or nothing where the row cannot be removed. It waits while its
+ * row's removal is `pending`, and its Remove is off while another row's is out (`held`).
+ */
+function RowMenu({ name, onRemove, pending, held }: { name: string; onRemove: () => void; pending: boolean; held: boolean }) {
   return (
     <div className="absolute right-2 top-2 @3xl/page:static">
       <Menu
         placement="bottom end"
         triggerButton={
-          <IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label={`Actions on ${name}`} data-row-menu={name} />
+          <PendingIconButton
+            pending={pending}
+            variant="standard"
+            size="xsmall"
+            icon={Ellipsis}
+            aria-label={`Actions on ${name}`}
+            data-row-menu={name}
+          />
         }
-        items={[{ id: 'remove', label: 'Remove', onAction: onRemove, isDisabled: pending }]}
+        items={[{ id: 'remove', label: 'Remove', onAction: onRemove, isDisabled: held }]}
       />
     </div>
   );
@@ -120,11 +130,13 @@ function TriggerRow({
   trigger: t,
   factory,
   pending,
+  held,
   onRemove,
 }: {
   trigger: Trigger;
   factory: string;
   pending: boolean;
+  held: boolean;
   onRemove: () => void;
 }) {
   if (t.spec.when.kind !== 'cards') return null;
@@ -172,7 +184,7 @@ function TriggerRow({
               : 'Idle'}
         </Body>
       </Cell>
-      {mine ? <RowMenu name={t.metadata.name} onRemove={onRemove} pending={pending} /> : <span />}
+      {mine ? <RowMenu name={t.metadata.name} onRemove={onRemove} pending={pending} held={held} /> : <span />}
     </li>
   );
 }
@@ -183,12 +195,14 @@ function ScheduleRow({
   factory,
   now,
   pending,
+  held,
   onRemove,
 }: {
   trigger: Trigger;
   factory: string;
   now: Date;
   pending: boolean;
+  held: boolean;
   onRemove: () => void;
 }) {
   const when = t.spec.when;
@@ -230,7 +244,7 @@ function ScheduleRow({
             </Body>
           )}
         </Cell>
-        <RowMenu name={workflow} onRemove={onRemove} pending={pending} />
+        <RowMenu name={workflow} onRemove={onRemove} pending={pending} held={held} />
       </div>
       {t.status.refused && (
         <Body component="p" size="small" data-schedule-refused className={`[overflow-wrap:anywhere] ${ink.failure}`}>
@@ -346,6 +360,7 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
               trigger={t}
               factory={name}
               pending={asked?.kind === 'trigger' && asked.name === t.metadata.name}
+              held={asked !== undefined}
               onRemove={() => remove.mutate({ kind: 'trigger', name: t.metadata.name })}
             />
           )}
@@ -377,6 +392,7 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
               factory={name}
               now={now}
               pending={asked?.kind === 'schedule' && asked.name === t.spec.target.name}
+              held={asked !== undefined}
               onRemove={() => remove.mutate({ kind: 'schedule', name: t.spec.target.name })}
             />
           )}

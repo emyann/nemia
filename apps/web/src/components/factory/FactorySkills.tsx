@@ -420,7 +420,7 @@ export function FactorySkills({ name }: { name: string }) {
   return (
     <section aria-label="Skills" data-factory-skills className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Plate count={skills.length} title="Skills" hue="alive" quiet={skills.length === 0} />
+        <Plate count={data?.length} title="Skills" hue="alive" quiet={skills.length === 0} />
         <CutPress data-add-skill-open onPress={() => setAdding(true)}>
           Add a skill
         </CutPress>

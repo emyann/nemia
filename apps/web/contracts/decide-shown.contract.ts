@@ -31,8 +31,7 @@ const decideShownSpec = spec<(read: DecideRead) => DecideShown>({
       description:
         'It says there is nothing to decide exactly when the run has nothing to ask about, or the api answered so of the run as it stands',
       condition: ({ input: [read], output }) =>
-        (output === 'nothing') ===
-        (!read.asked || (!read.failed && read.answer !== null && read.answer.current && !read.answer.decision)),
+        (output === 'nothing') === (!read.asked || (!read.failed && read.answer !== null && read.answer.current && !read.answer.decision)),
     },
     aFailedReadIsSaid: {
       description: 'It draws the trouble exactly when a read it asked for failed',

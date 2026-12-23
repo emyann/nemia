@@ -384,7 +384,7 @@ export function FactoryServers({ name }: { name: string }) {
   return (
     <section aria-label="MCP servers" data-factory-servers className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Plate count={servers.length} title="MCP servers" hue="alive" quiet={servers.length === 0} />
+        <Plate count={data?.servers.length} title="MCP servers" hue="alive" quiet={servers.length === 0} />
         <span className="ml-auto" title="Checking starts a short harness session.">
           <Button variant="outlined" size="xsmall" isDisabled={isFetching} onPress={() => void refetch()}>
             Check again

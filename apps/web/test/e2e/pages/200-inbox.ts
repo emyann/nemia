@@ -113,6 +113,41 @@ async function sorted(page: Page) {
   if (again[0] !== newest[0]) throw new Refused(`Newest puts ${newest[0]} first — the page puts ${again[0]} first`);
 }
 
+/**
+ * A page on its way: with the sorted list's read held, the cards read before stay and the frame's line shows over them once it has waited
+ * its moment; let go, the line goes and the sorted cards come. Left on Newest, as it was.
+ */
+async function onItsWay(page: Page) {
+  await open(page);
+  const before = await namesOf(page);
+  const line = page.locator('[data-progress-line]');
+  await expectCount(line, 0, 'at rest the frame draws no line');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const isCards = (url: URL) => url.pathname === '/api/cards';
+  await page.route(isCards, async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.getByRole('radio', { name: /^Oldest/ }).click();
+    await expectVisible(line, 'while the sorted read is held, the frame draws its line');
+    await line.evaluate((el) => Promise.all(el.getAnimations().map((one) => one.finished)));
+    const drawn = await line.evaluate((el) => getComputedStyle(el).opacity);
+    if (drawn !== '1') throw new Refused(`the line is drawn once it has waited its moment — its opacity is ${drawn}`);
+    const kept = await namesOf(page);
+    if (kept.join() !== before.join()) throw new Refused(`the cards read before stay under the line — the page lists ${kept.join(', ')}`);
+    release();
+    await expectCount(line, 0, 'let go, the line goes');
+  } finally {
+    release();
+    await page.unroute(isCards);
+  }
+  await open(page);
+}
+
 /** The layout: Grid the first time; List draws rows, and the browser keeps the pick for the next load. */
 async function laidOut(page: Page) {
   await expectVisible(page.locator('article[data-card]'), 'the first time, the cards are drawn in a grid of frames');
@@ -236,9 +271,10 @@ async function filedAndRemoved(page: Page, theme: string) {
 
 export default {
   /**
-   * The Inbox: its counts as the api counts them, its search, a state picked in the bar, its sort, its layout kept in the browser,
-   * Closed in the address, `/` into the search bar, a card's label pressed into the search, and a card filed from New card and taken off
-   * with Remove. Every write is taken back, so every page after this one, in either theme, reads the store as seeded.
+   * The Inbox: its counts as the api counts them, its search, a state picked in the bar, the line over it while a sort is read, its sort,
+   * its layout kept in the browser, Closed in the address, `/` into the search bar, a card's label pressed into the search, and a card
+   * filed from New card and taken off with Remove. Every write is taken back, so every page after this one, in either theme, reads the
+   * store as seeded.
    */
   name: 'inbox',
   route: '/inbox',
@@ -252,6 +288,7 @@ export default {
     await sides(page);
     await searched(page);
     await stated(page);
+    await onItsWay(page);
     await sorted(page);
     await laidOut(page);
     await slash(page);

@@ -55,7 +55,7 @@ function PendingPairing({ pairing, approves }: { pairing: Pairing; approves: App
               />
             </CutField>
           </label>
-          <CutPress pending={pending} type="submit" isDisabled={pending || code.trim() === ''}>
+          <CutPress pending={pending} type="submit" isDisabled={code.trim() === ''}>
             {pending ? 'Approving…' : 'Approve'}
           </CutPress>
           <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={() => setOpen(false)}>

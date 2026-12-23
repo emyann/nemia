@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
 import type { FactoryServer, BuiltinServer } from '@/lib/api/factories';
 import { FactoryServers, ServerForm, ServerRow, ServerState } from './FactoryServers';
 import { SignInView } from './ServerSignIn';
@@ -99,5 +100,8 @@ export const Reading: StoryObj = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading servers…'),
+  play: async (context) => {
+    await saysReading('Reading servers…')(context);
+    await expect(context.canvasElement.querySelector('[data-plate]'), 'its head counts nothing yet').toHaveTextContent(/^MCP servers$/);
+  },
 };

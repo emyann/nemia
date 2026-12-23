@@ -71,7 +71,7 @@ function AddCatalog() {
         <CutPress
           data-add-catalog-press
           pending={add.isPending}
-          isDisabled={source.trim() === '' || add.isPending}
+          isDisabled={source.trim() === ''}
           onPress={() => add.mutate({ source: source.trim(), trust })}
         >
           {add.isPending ? 'Adding…' : 'Add'}

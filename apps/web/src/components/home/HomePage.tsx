@@ -63,7 +63,7 @@ function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly str
   );
 }
 
-/** The runs that wait on you, oldest first, in a yellow frame; a line saying nothing waits where none does. */
+/** The runs that wait on you, oldest first, in a yellow frame; a line saying nothing waits where none does, once they are read. */
 function WaitingFrame({ names }: { names: readonly string[] }) {
   const runs = useQuery(openRunsQuery());
   const rows = runs.data ? bellRows(runs.data.waiting) : [];
@@ -71,7 +71,7 @@ function WaitingFrame({ names }: { names: readonly string[] }) {
   const arrives = useArrivals(runs.data ? rows.map((row) => row.run) : null);
   return (
     <section aria-label="Waiting on you" className="flex flex-col gap-3">
-      <SectionHead key={runs.data ? 'read' : 'reading'} count={rows.length} word="Waiting on you" tone="yours" />
+      <SectionHead count={runs.data && rows.length} word="Waiting on you" tone="yours" />
       {!emptied.drawn ? (
         <CutFrame hue="yours">
           <ul data-home-waiting-list className="m-0 list-none p-0">
@@ -83,9 +83,11 @@ function WaitingFrame({ names }: { names: readonly string[] }) {
           </ul>
         </CutFrame>
       ) : (
-        <Body size="medium" component="p" colorRole="on-surface-variant">
-          Nothing waits on you.
-        </Body>
+        runs.data && (
+          <Body size="medium" component="p" colorRole="on-surface-variant">
+            Nothing waits on you.
+          </Body>
+        )
       )}
     </section>
   );
@@ -114,7 +116,7 @@ function FactoriesFrame() {
   const factories = read ?? [];
   return (
     <section aria-label="Factories" className="flex flex-col gap-3">
-      <SectionHead key={read ? 'read' : 'reading'} count={lines.length} word="Factories" tone="rest" />
+      <SectionHead count={read && lines.length} word="Factories" tone="rest" />
       <CutFrame>
         <ul data-home-factories className="m-0 list-none p-0">
           {lines.map(({ factory, signs, names }) => {

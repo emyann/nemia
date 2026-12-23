@@ -53,7 +53,7 @@ export function FactoryTrust({
         {(onTrust !== undefined || onLater !== undefined) && (
           <div data-trust-presses className="flex flex-wrap items-center gap-2 pt-1">
             {onTrust !== undefined && (
-              <CutPress data-trust-give onPress={onTrust} isDisabled={trusting} pending={trusting}>
+              <CutPress data-trust-give onPress={onTrust} pending={trusting}>
                 Trust
               </CutPress>
             )}

@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink, type ButtonProps, type LinkProps } from 'react-aria-components';
 import { filled } from '@/lib/meaning';
 import { cn } from '@/components/ui/ds/utils';
 import { cutEdge, cutRing, cutShape } from './cut';
 import { Pending } from './Pending';
+import { usePressOut, WORKING } from './pressOut';
 import { routeLink } from '../nav/routeLink';
 import { Label } from '@/components/ui/ds';
 
@@ -50,7 +51,8 @@ const DIPS =
  * at the filled one's height and shape, since two buttons side by side are one size and only fill against hairline sets them apart
  * (Material's button groups: "all buttons in a standard group should be the same size",
  * m3.material.io/components/button-groups/guidelines); `disabled` draws the shape in the disabled ground and ink, with no state layer and
- * no ring; `pending` draws the kit's small ProgressIndicator (`Pending`) before its words, which stay its name; `wraps` lets words too
+ * no ring; `pending` draws the look's wait (`Pending`) before its words, which stay its name, and answers neither the pointer nor a press,
+ * its state layer and its dip left out; `wraps` lets words too
  * long for a narrow place take a second line, the shape growing with them.
  */
 function Body({
@@ -85,7 +87,7 @@ function Body({
         className={cn(
           'relative inline-flex items-center gap-2 uppercase',
           wraps ? 'min-h-10 px-6 py-2 text-left' : cn('whitespace-nowrap', quiet && !beside ? 'h-8 px-4' : 'h-10 px-6'),
-          disabled ? DISABLED : cn(DIPS, quiet ? QUIET : filled.yours),
+          disabled ? DISABLED : cn(!pending && DIPS, quiet ? QUIET : filled.yours),
         )}
         style={{ clipPath: cutShape(CUT) }}
       >
@@ -97,7 +99,7 @@ function Body({
             style={{ clipPath: HAIRLINE, backgroundImage: HAIRLINE_PAINT }}
           />
         )}
-        {!disabled && (
+        {!disabled && !pending && (
           <span
             aria-hidden="true"
             className="absolute inset-0 bg-current opacity-0 group-hover/cut:state-opacity-hover group-data-pressed/cut:state-opacity-pressed"
@@ -140,8 +142,9 @@ export const CutButton = routeLink(Cut);
 /**
  * The look's filled button with two cut corners, as a button that is pressed: `onPress` runs on a click, on Enter and on Space, and
  * its ring is the link's own. With `isDisabled` it takes no press and no focus, and is drawn in the disabled ground and ink. With
- * `pending`, its press still out, it draws the kit's small ProgressIndicator before its words. Its children are words, or an icon alone,
- * which the press then names with `aria-label`.
+ * `pending`, its press still out, it draws the look's wait before its words and takes no second press, by the pointer, the keyboard or its
+ * form (`usePressOut`): it keeps its ground and the focus, whatever `isDisabled` says, so a caller passes `isDisabled` for its other
+ * reasons alone. Its children are words, or an icon alone, which the press then names with `aria-label`.
  */
 export function CutPress({
   className,
@@ -156,14 +159,18 @@ export function CutPress({
   wraps?: boolean;
   children: ReactNode;
 }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const out = usePressOut(button, pending, WORKING);
   return (
     <AriaButton
       {...props}
       isDisabled={isDisabled}
+      {...out}
+      ref={button}
       data-cut-button="press"
-      className={cn(HOLDER, 'cursor-pointer disabled:cursor-default', className)}
+      className={cn(HOLDER, pending ? 'cursor-default' : 'cursor-pointer disabled:cursor-default', className)}
     >
-      <Body disabled={isDisabled} pending={pending} wraps={wraps}>
+      <Body disabled={isDisabled && !pending} pending={pending} wraps={wraps}>
         {children}
       </Body>
     </AriaButton>

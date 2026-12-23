@@ -17,7 +17,7 @@ import { factoryRedirect } from '@/lib/factoryAddress';
 import { LinkRefusal } from '@/components/frame/LinkRefusal';
 import { NewerRelease } from '@/components/frame/NewerRelease';
 import { SetupBanner } from '@/components/frame/SetupBanner';
-import { MotionRoot, PageFade } from '@/components/look';
+import { MotionRoot, PageFade, ProgressLine } from '@/components/look';
 import { SnackbarRegion } from '@/components/ui/ds';
 import { barSearch } from '@/lib/bar';
 import { pageWayOf } from '@/lib/motion';
@@ -51,7 +51,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * The frame of every page, its regions in a row: the sidebar at the left (`Sidebar`), the same on every page with every factory in it,
  * folded where the person folds it (the menu button, Ctrl+B on every page, this browser's `sidebar_state` cookie, `sidebarOpenOf`, held
  * by `FrameSidebarProvider`) and by the docked sheet under 1600 (`frameFold`), a modal drawer on a narrow screen; then the page's column:
- * its head (`FrameHeader`), as tall as `--frame-top`, naming the page, then the frame's lines: the line saying a newer release is out
+ * its head (`FrameHeader`), as tall as `--frame-top`, naming the page, a thin line under it while the next page is on its way and no route
+ * draws a pending page of its own (`ProgressLine`), then the frame's lines: the line saying a newer release is out
  * where one is (`NewerRelease`), the line saying a run waits on a piece the server misses, linking to Setup (`SetupBanner`), and a
  * first-visit link refused on a board that asks no token (`LinkRefusal`). The shell is as tall as the window and the page's column is the
  * one thing that scrolls, between the head and the machine bar, which never move: the window has no scroll lane to lock, so opening a
@@ -89,6 +90,9 @@ function Root() {
     select: (matches) => matches.reduce<PageSpan>((span, match) => match.staticData?.frame ?? span, 'wide'),
   });
   const viewing = useRouterState({ select: (state) => viewOf((state.location.search as Record<string, unknown>).view) !== undefined });
+  const onItsWay = useRouterState({
+    select: (state) => state.status === 'pending' && !state.matches.some((match) => match.status === 'pending'),
+  });
   const router = useRouter();
   const feed = useFeed();
   useScrollMark();
@@ -106,6 +110,7 @@ function Root() {
                   <Sidebar path={path} />
                   <div className="flex min-h-0 min-w-0 flex-1 flex-col" style={{ '--frame-lines': `${linesHeight}px` } as CSSProperties}>
                     <FrameHeader path={path} />
+                    <div className="relative">{onItsWay && <ProgressLine label="Reading page…" />}</div>
                     <main
                       data-frame-page
                       className="@container/page relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background"

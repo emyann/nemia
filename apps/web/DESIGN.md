@@ -103,7 +103,8 @@ grain, as a surface that was printed.
 The rule that holds the blend together: hardware is cut, labels are stuck on.
 A frame, a button and a tag have hard corners or a cut one. A tile that
 carries a number is a sticker, and only a sticker is rounded. What is round by what it draws (a dot that shows a state, a face and the
-ring around it, a spinner) stays round, and nothing else is.
+ring around it, a wait's ring) stays round, and nothing else is. A wait's glyph need not be a ring: it may be the kit's loading indicator,
+in the shape Nemia chooses (*Waits*).
 
 The dark scheme is the one written here. The light scheme is derived from the
 same keys and is checked by eye, not designed.
@@ -521,7 +522,8 @@ rounded sticker are not radii; the board draws them around the kit's
 components. The board writes no radius of its own but three: a sticker's
 corner, 14 px (`rounded-sticker`), her face's press target (`rounded-face`),
 and `rounded-full` on what is round by what it draws, a dot that shows a
-state, a face and its ring, a spinner. Each of those is named, with its
+state, a face and its ring, a wait's ring. A wait's glyph drawn as one of
+the kit's shapes keeps that shape's own outline. Each of those is named, with its
 reason, in `test/corners.test.ts`, which refuses every other radius.
 
 One shape for one kind of thing, on every page. A cut is always the top
@@ -627,8 +629,9 @@ nothing move, fades included: the change is drawn at once.
 
 **The exceptions, by name.** Three signs that an agent is at work repeat: the
 ring on a graph's step at work, the shimmer on a conversation's running line,
-and the agents' faces. The kit's loaders repeat too, for the same reason. A new
-loop is refused (`test/motion.test.ts`). The docs' landing page tells its story
+and the agents' faces. The kit's loaders repeat too, for the same reason: a
+wait's glyph, the skeletons, and the line over a page on its way or content
+read again (*Waits*). A new loop is refused (`test/motion.test.ts`). The docs' landing page tells its story
 with a motion of its own.
 
 **Where it is written.** In the look and the kit, never in a page: a page names
@@ -639,6 +642,35 @@ are `--look-*`, in `look/moving.css`; the others are Material's.
 **What a change says.** A change to the board names each motion it adds and
 where it starts, or says that nothing moves and why. Its story shows the part
 moving and at rest.
+
+## Waits
+
+Whatever a person waits for shows that it is working. There are five kinds of
+wait, and each is drawn one way.
+
+| The wait | What it shows | The part |
+| --- | --- | --- |
+| A first read | the shape of what is coming, and no count, no zero and no "nothing" until the read is in | `Reading` |
+| A re-read of content already shown | the old content, in its own ink, under a thin line | `Rereading` |
+| A press still out | its button keeps its look and the focus, draws the wait's glyph and takes no second press | `CutPress`, `CutIconPress`, `PendingButton` |
+| A result that arrives later | the thing asked for stands in its place at once, with the wait's glyph and a word for what is under way | `Pending` |
+| A page on its way | the page before stays, under a thin line along its top | `ProgressLine`, in the frame |
+
+**One glyph.** The wait's glyph is set in one file (`look/Pending.tsx`), so
+every wait drawn small is the same. It is a ring today. It may be the kit's
+loading indicator, in a shape or a few that Nemia chooses.
+
+**Held back.** A skeleton and a line show only once the wait has taken 400 ms,
+so what answers sooner draws nothing. A press shows its wait at once.
+
+**In ink.** The glyph takes the ink of what holds it, and the line is
+`on-surface`: never `primary`, which means a move that waits on the person.
+
+**Never dimmed.** Content being read again keeps its ink, since text at 60 % of
+it falls under 4.5:1.
+
+**What it says.** "Reading", the noun, and an ellipsis: "Reading path…", with no
+article. A screen reader hears the same words, or "Working…" for a press.
 
 ## Scroll bars
 

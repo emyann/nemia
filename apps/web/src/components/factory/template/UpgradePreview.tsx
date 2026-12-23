@@ -8,8 +8,8 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
-import { CutPress } from '@/components/look';
-import { Body, Button, Title } from '@/components/ui/ds';
+import { CutPress, PendingButton } from '@/components/look';
+import { Body, Title } from '@/components/ui/ds';
 import { fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { upgradeOffer } from '@/lib/upgradeOffer';
 
@@ -199,7 +199,7 @@ export function PlanOffer({
           : 'Merged on the next pass.'}
       </Body>
       <div>
-        <CutPress data-upgrade-press pending={pending} isDisabled={pending} onPress={press}>
+        <CutPress data-upgrade-press pending={pending} onPress={press}>
           {label}
         </CutPress>
       </div>
@@ -228,17 +228,17 @@ export function UpgradePreview({ factory, ask }: { factory: string; ask: Factory
   return (
     <div className="flex min-w-0 flex-col gap-3" data-upgrade-preview>
       <div>
-        <Button
+        <PendingButton
           variant="outlined"
           data-upgrade-preview-press
-          isLoading={preview.isPending}
+          pending={preview.isPending}
           onPress={() => {
             filed.reset();
             preview.mutate();
           }}
         >
           Preview
-        </Button>
+        </PendingButton>
       </div>
       {preview.isError && <Refusal error={preview.error} not="Not previewed" />}
       {filed.isError && <Refusal error={filed.error} not="Not upgraded" />}

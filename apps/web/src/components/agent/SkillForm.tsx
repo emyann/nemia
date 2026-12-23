@@ -93,7 +93,7 @@ export function SkillForm({
 
       {!readOnly && (
         <div className="flex flex-wrap items-center gap-3">
-          <CutPress pending={saving} type="submit" isDisabled={saving || !changed}>
+          <CutPress pending={saving} type="submit" isDisabled={!changed}>
             {saving ? 'Saving…' : detail ? 'Save' : 'Create skill'}
           </CutPress>
           {detail && changed && (

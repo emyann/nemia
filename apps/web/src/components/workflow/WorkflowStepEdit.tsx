@@ -88,7 +88,7 @@ function EditHead({
           Discard
         </Button>
         {edit.offer === 'save' || edit.offer === 'saving' ? (
-          <CutPress pending={edit.offer === 'saving'} isDisabled={edit.offer === 'saving'} onPress={onPress}>
+          <CutPress pending={edit.offer === 'saving'} onPress={onPress}>
             {word}
           </CutPress>
         ) : (

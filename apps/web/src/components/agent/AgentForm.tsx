@@ -228,7 +228,7 @@ function SaveRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <CutPress pending={saving} type="submit" isDisabled={saving || !changed}>
+      <CutPress pending={saving} type="submit" isDisabled={!changed}>
         {saving ? 'Saving…' : isNew ? 'Create agent' : 'Save'}
       </CutPress>
       {onDiscard && changed && (

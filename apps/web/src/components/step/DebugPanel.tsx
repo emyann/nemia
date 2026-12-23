@@ -8,7 +8,7 @@ import { clockWord } from '@/lib/quota';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { MachineCanvas } from './MachineCanvas';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, Rereading } from '@/components/look';
 import {
   Body,
   Button,
@@ -107,7 +107,7 @@ function PathOf({ run, step, shown }: { run: RunDetail; step: Step; shown: numbe
       {read.error ? (
         <ReadTrouble what="the path" error={read.error} />
       ) : !read.data ? (
-        <Reading label="Reading the path…" className="flex flex-col gap-3">
+        <Reading label="Reading path…" className="flex flex-col gap-3">
           <Skeleton shape="rectangle" className="h-24" />
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-full', 'w-5/6', 'w-full', 'w-2/3']} className="gap-1 font-mono" />
@@ -129,8 +129,8 @@ function PathOf({ run, step, shown }: { run: RunDetail; step: Step; shown: numbe
 }
 
 /**
- * A path read, drawn: the lifecycle it carries with the state `lit` and the routes `taken`, beside its timeline at entry `at`, dimmed while
- * another try's is `reading`; a step not filed yet says so.
+ * A path read, drawn: the lifecycle it carries with the state `lit` and the routes `taken`, beside its timeline at entry `at`, marked while
+ * another try's is `reading` (`Rereading`); a step not filed yet says so.
  */
 function PathDrawn({
   read,
@@ -151,14 +151,12 @@ function PathDrawn({
 }) {
   if (read.taskId === null) return <Body size="medium">{sessionless ? 'No session to show.' : 'Not filed yet.'}</Body>;
   return (
-    <div
-      data-path={read.taskId}
-      data-reading={reading || undefined}
-      className={`grid gap-4 @lg/page:grid-cols-[minmax(0,1fr)_18rem] ${reading ? 'opacity-60' : ''}`}
-    >
-      <MachineCanvas machine={read.lifecycle} {...LIFECYCLE} id="debug-lifecycle" lit={lit} taken={taken} maxHeight={CANVAS_MAX_HEIGHT} />
-      <Timeline path={read.path} at={at} machine={read.lifecycle} onScrub={onScrub} />
-    </div>
+    <Rereading rereading={reading} label="Reading path…">
+      <div data-path={read.taskId} className="grid gap-4 @lg/page:grid-cols-[minmax(0,1fr)_18rem]">
+        <MachineCanvas machine={read.lifecycle} {...LIFECYCLE} id="debug-lifecycle" lit={lit} taken={taken} maxHeight={CANVAS_MAX_HEIGHT} />
+        <Timeline path={read.path} at={at} machine={read.lifecycle} onScrub={onScrub} />
+      </div>
+    </Rereading>
   );
 }
 

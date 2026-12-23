@@ -26,7 +26,7 @@ type Story = StoryObj<typeof GateWord>;
 export const Approving: Story = {
   args: { approving: { isPending: true, error: null } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: /Approving/ })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: /Approving/ })).toHaveAttribute('aria-disabled', 'true');
   },
 };
 

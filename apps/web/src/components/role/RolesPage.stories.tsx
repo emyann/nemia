@@ -101,12 +101,18 @@ export const Reading: Story = {
   play: saysReading('Reading roles…'),
 };
 
-/** A read the api refuses: its words, said where the section was. */
+/** A read the api refuses: its words, said where the section was, under a head that counts nothing. */
 export const Unreadable: Story = {
   tags: ['network'],
   parameters: { msw: [...refused, ...reads([])] },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-roles-page="refused"]')).not.toBeNull(), { timeout: 5000 });
     await expect(canvasElement.querySelector('[data-read-trouble]')).toHaveTextContent(REFUSED_WORDS);
+    const heads = [...canvasElement.querySelectorAll('section:has([data-read-trouble]) [data-count-chip]')].map((head) => head.textContent);
+    await expect(heads).toContain('Roles');
+    await expect(
+      heads.filter((head) => /\d/.test(head ?? '')),
+      'a section whose read failed counts nothing',
+    ).toEqual([]);
   },
 };

@@ -107,7 +107,7 @@ function HoldForm({ id, runs, older, onClose }: { id: string; runs: RunView[]; o
         <Button type="button" variant="outlined" size="xsmall" onPress={onClose} isDisabled={hold.isPending}>
           Cancel
         </Button>
-        <CutPress pending={hold.isPending} type="submit" isDisabled={hold.isPending}>
+        <CutPress pending={hold.isPending} type="submit">
           {hold.isPending ? 'Holding…' : 'Hold'}
         </CutPress>
       </div>

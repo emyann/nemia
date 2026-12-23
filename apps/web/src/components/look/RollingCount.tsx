@@ -1,8 +1,8 @@
 /**
  * A count that rolls once when it changes, whoever changed it: the new figure comes in from the side the count grows from, below when it
  * rises and above when it falls, as the old one leaves (`rolling.css`). It draws its first figure at once, and under reduced motion every
- * figure. It is for a count of things: a clock, a cost, tokens and the stats page's figures never roll. A count drawn before its read is
- * in is keyed by whether it is, so the first read is drawn and not rolled to.
+ * figure. It is for a count of things: a clock, a cost, tokens and the stats page's figures never roll. A count is drawn once its
+ * read is in, never as 0 before it, so the first read is drawn and not rolled to.
  */
 import { useState } from 'react';
 import { stillAsked } from '@/lib/motion';

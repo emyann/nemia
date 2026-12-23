@@ -40,7 +40,7 @@ export function NewRepository({
         </p>
       )}
       <div>
-        <CutPress type="submit" data-new-make isDisabled={!ready || pending} pending={pending}>
+        <CutPress type="submit" data-new-make isDisabled={!ready} pending={pending}>
           Make
         </CutPress>
       </div>

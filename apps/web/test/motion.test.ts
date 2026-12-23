@@ -2,7 +2,8 @@
  * The board's motion rule (`DESIGN.md`, *Motion*) as far as the source text says it. The look's times in Motion's units (`MOTION`,
  * `src/lib/motion.ts`) are a copy of `look/moving.css`'s and the theme's, and one that drifts is refused; the theme's duration scale runs
  * from short to long. Over every file of `src` outside the kit, a move longer than 350 ms with its delay, and anything that repeats, is
- * refused, but the signs of work under way `REPEATS` names, each with why; one that no longer matches its file is refused too.
+ * refused, written in a stylesheet, in a class or in script (`element.animate`, Motion's `transition`), but the signs of work under way
+ * `REPEATS` names, each with why; one that no longer matches its file is refused too.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -66,14 +67,70 @@ const WRITTEN = [
   /\banimate-(?:pulse|spin|bounce|ping)\b/g,
   /(?<=['" :])duration-(?:medium-4|(?:extra-)?long-\d)\b/g,
   /\[animation:[^\]]*infinite[^\]]*\]|\banimate-\[[^\]]*infinite[^\]]*\]/g,
-  /\brepeat: Infinity\b/g,
+  /\b(?:repeat|iterations): Infinity\b/g,
   /(?<=['" :])shimmer(?=['" ])/g,
   /blobatar\/motion\.css/g,
 ];
 
-/** Each breach of the rule in `source`, the text of `file`. */
-const breaches = (file: string, source: string) => [
-  ...(file.endsWith('.css') ? inStyles(source) : []),
+/** What `source` holds from the bracket at `open` to the one that closes it, both left out, cut at its own commas. */
+const partsAt = (source: string, open: number) => {
+  const parts = [''];
+  let depth = 0;
+  let quote = '';
+  for (let at = open; at < source.length; at += 1) {
+    const char = source[at];
+    if (quote !== '') quote = char === quote && source[at - 1] !== '\\' ? '' : quote;
+    else if (/['"`]/.test(char)) quote = char;
+    else if (/[([{]/.test(char)) depth += 1;
+    else if (/[)\]}]/.test(char)) depth -= 1;
+    if (depth === 0) break;
+    if (at === open) continue;
+    if (char === ',' && depth === 1 && quote === '') parts.push('');
+    else parts[parts.length - 1] += char;
+  }
+  return parts.map((part) => part.trim());
+};
+
+/** The numbers the board's sources name, by their name: `const TRAVEL_MS = 300`. */
+const numbersIn = (source: string) =>
+  Object.fromEntries([...source.matchAll(/\bconst (\w+) = (\d*\.?\d+);/g)].map(([, name, number]) => [name, Number(number)]));
+
+/**
+ * What is wrong with the timing `text` a move is given in script, its times worth `unit` milliseconds each: it is too long with its
+ * delay, it repeats, or a time of it is neither a number nor the name of one in `named`, so nothing here can hold it to the limit.
+ */
+const inTiming = (move: string, text: string, unit: number, named: Record<string, number>) => {
+  const fields = text.startsWith('{')
+    ? [...text.matchAll(/(?<![\w.$])(duration|delay|endDelay|iterations|repeat)\b(?:\s*:\s*([^,}]+))?/g)]
+    : [['', 'duration', text]];
+  const read = fields.map(([, name, value = name]) => ({ name, value: value.trim(), is: named[value.trim()] ?? Number(value) }));
+  const unread = read.filter(({ value, is }) => Number.isNaN(is) && value !== 'Infinity');
+  const longest = (name: string) => Math.max(0, ...read.filter((one) => one.name === name && Number.isFinite(one.is)).map(({ is }) => is));
+  const long = Math.round((longest('duration') + longest('delay') + longest('endDelay')) * unit);
+  return [
+    ...(long > LONGEST ? [`${move} ${long / 1000}s`] : []),
+    ...(longest('iterations') > 1 || longest('repeat') > 0 ? [`${move} repeats`] : []),
+    ...unread.map(({ value }) => `${move} ${value} unread`),
+  ];
+};
+
+/** Each breach among the moves `source` writes in script: the browser's `animate`, Motion's `transition`, and a style's own. */
+const inScript = (source: string, named: Record<string, number>) => [
+  ...[...source.matchAll(/\.animate\(/g)].flatMap((call) => {
+    const timing = partsAt(source, call.index + call[0].length - 1)[1];
+    return timing ? inTiming('animate', timing, 1, named) : [];
+  }),
+  ...[...source.matchAll(/\btransition(?:=\{|:)\s*\{/g)].flatMap((one) =>
+    inTiming('transition', `{${partsAt(source, one.index + one[0].length - 1).join(',')}}`, 1000, named),
+  ),
+  ...[...source.matchAll(/\b(animation|transition)(Duration|Delay)?:\s*(['"`])(.*?)\3/g)].flatMap(([, name, , , value]) =>
+    inStyles(`${name}: ${value}`),
+  ),
+];
+
+/** Each breach of the rule in `source`, the text of `file`; `named` holds the numbers other files name. */
+const breaches = (file: string, source: string, named: Record<string, number> = {}) => [
+  ...(file.endsWith('.css') ? inStyles(source) : inScript(source, { ...named, ...numbersIn(source) })),
   ...WRITTEN.flatMap((rule) => [...source.matchAll(rule)].map(([found]) => found)),
   ...[...source.matchAll(/\bduration-(?:\[(\d*\.?\d+)(ms|s)\]|(\d+)\b)/g)]
     .filter(([, value, unit, plain]) => Number(plain ?? value) * (unit === 's' ? 1000 : 1) > LONGEST)
@@ -140,8 +197,35 @@ describe('what may not move', () => {
     assert.deepEqual(breaches('A.tsx', '<i className="duration-medium-3 duration-200 duration-[350ms]" />'), []);
   });
 
+  test('REFUSED: the same written in script, and a time there that cannot be read', () => {
+    for (const [written, wrong] of [
+      ['el.animate([{ opacity: 0 }, { opacity: 1 }], 500)', 'animate 0.5s'],
+      ['el.animate(frames, { duration: 500, easing })', 'animate 0.5s'],
+      ['el.animate(frames, { duration: 300, delay: 100 })', 'animate 0.4s'],
+      ['const SLOW_MS = 400;\nel.animate(frames(a, b), SLOW_MS)', 'animate 0.4s'],
+      ['el.animate(frames, { duration: 200, iterations: 2 })', 'animate repeats'],
+      ['el.animate(frames, { duration: 200, iterations: Infinity })', 'iterations: Infinity'],
+      ['el.animate(frames, { duration, easing })', 'animate duration unread'],
+      ['el.animate(frames, SOME_TIMING)', 'animate SOME_TIMING unread'],
+      ['<m.i transition={{ duration: 0.6 }} />', 'transition 0.6s'],
+      ['<m.i transition={{ opacity: { duration: 0.2, delay: 0.2 } }} />', 'transition 0.4s'],
+      ['const to = { x: 0, transition: { duration: 0.2, repeat: 1 } }', 'transition repeats'],
+      ["<i style={{ transition: 'opacity 500ms linear' }} />", 'opacity 0.5s'],
+    ])
+      assert.deepEqual(breaches('A.tsx', written), [wrong], written);
+    for (const written of [
+      'el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing })',
+      'el.animate(frames)',
+      '<m.i transition={{ duration: 0.18, ease: [0, 0, 0, 1] }} animate={{ x: 500 }} />',
+      'const run = { duration: 90000 }',
+    ])
+      assert.deepEqual(breaches('A.tsx', written), [], written);
+  });
+
   test('nothing of the board does, but what REPEATS names, and each of those is still there', () => {
-    const found = sources().flatMap(({ file, source }) => breaches(file, source).map((match) => `${file}: ${match}`));
+    const all = sources();
+    const named = Object.assign({}, ...all.map(({ source }) => numbersIn(source)));
+    const found = all.flatMap(({ file, source }) => breaches(file, source, named).map((match) => `${file}: ${match}`));
     assert.deepEqual([...new Set(found)].sort(), REPEATS.map(({ file, match }) => `${file}: ${match}`).sort());
   });
 });

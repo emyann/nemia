@@ -41,7 +41,9 @@ contracts the implementation must meet. Grace writes the change, and can't push.
   together at `next`: take both with `nemia approve <run> next`; change the intent with `nemia retry <run> intake --message "<what to change>"`;
   change the route and keep the intent with `nemia route <run> next <build|quick|end>`, then approve.
 - **build** takes an intent to your base branch: a design you approve, an implementation in rounds, then a review whose approval lands
-  it, with no gate at the landing. To approve before it lands, start the run with `--gate review`.
+  it, with no gate at the landing. To approve before it lands, start the run with `--gate review`. At design's gate, Seldon can also
+  propose follow-up cards, which are filed when you approve unless you decline them, and ask for a run or a card to finish first or for
+  something only you can do.
 - **quick** takes a card that fully specifies its change to your base branch: an implementation, then a review whose approval lands
   it, with no gate.
 
@@ -278,6 +280,25 @@ a session by hand, and changing Claude Code's settings, because the wall doesn't
 
 ```bash
 nemia factory upgrade myapp --to 20.0.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 20.1.0
+
+In version 20.1.0, build's design step says what it needs from you as data, not in its text:
+
+- **Cards to file.** Seldon lists follow-up cards, and you can decline any of them at the gate. A new step, `file-cards`, files the rest as
+  soon as you approve, whether design hands on a spec or splits the work into parts. It starts none of them.
+- **Waits and things to do.** A wait holds the next step until the run or card it names succeeds. A thing to do is yours to tick off.
+- **A shorter gate.** It shows the approach, how many files, steps and tests the spec lists, and the first three risks, or the parts of a
+  split.
+
+Runs already started keep the steps and fields they began with. If you replaced Seldon's output schema with your own, add the two
+required fields `asks` (`"x-shape": "asks"`) and `cards` (`"x-shape": "changes"`) to it: `file-cards` reads `cards`.
+
+```bash
+nemia factory upgrade myapp --to 20.1.0 --dry-run
 ```
 
 Then run the command the preview prints.

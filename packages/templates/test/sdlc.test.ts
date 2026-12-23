@@ -6,9 +6,10 @@
  * of the pull request's labels in each implement check, the areas in RULES.md, and no expression left in any file. Its way, `github`,
  * is the branch each implement and land check takes and the answer each of their notes opens with: on GitHub where it is set true, and
  * in the checkout by default, where the local check judges each round and the merged tree; a `github` that is no boolean is refused at
- * apply. Each step that writes its own `output:` has its schema beside it in the tree, the template's own bytes; the team is six
+ * apply. Each step that writes its own `output:` has its schema beside it in the tree, the template's own bytes; the team is five
  * agents, Ada none of them. Applied with no `--set`, each setting takes its default. Build's design, read with its agent as a run
- * reads it, declares the budgets of the later steps by their shape. Quick's review note says both cases of its land, gated or not, and
+ * reads it, declares the budgets of the later steps, its asks and its cards by their shapes, and a view of its gate that shows a spec
+ * and a cut alike; the cards are filed behind that gate on both of its routes. Quick's review note says both cases of its land, gated or not, and
  * the brief the orchestrator composes for it names the gate under the heading the note reads.
  */
 import { describe, test } from 'vitest';
@@ -297,6 +298,7 @@ test('applied with no --set, each setting takes its default', () => {
 const ORDER: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   build: {
     design: [],
+    'file-cards': ['design'],
     next: ['design'],
     implement: ['next'],
     'start-parts': ['next'],
@@ -332,6 +334,7 @@ test("a build run's graph draws each hand-off: the spec, the change implement ma
   const edgesOf = (workflow: string) =>
     inputGraphOf(loaded('plain', workflow)).edges.filter((e) => e.kind !== 'after' && e.kind !== 'route');
   assert.deepEqual(edgesOf('build'), [
+    { from: 'design', to: 'file-cards', kind: 'consumes', thing: 'spec' },
     { from: 'design', to: 'next', kind: 'consumes', thing: 'spec' },
     { from: 'design', to: 'implement', kind: 'consumes', thing: 'spec' },
     { from: 'design', to: 'review', kind: 'consumes', thing: 'spec' },
@@ -814,6 +817,121 @@ test("build's design, read with Seldon, hands the review the outside pages its s
   assert.deepEqual(sources?.items?.required, ['url', 'read', 'excerpt', 'claims']);
   const consumes = stepIn(tree, 'build', 'review').front.consumes;
   assert.ok([consumes].flat().includes('spec'), "build's review consumes the spec design produces");
+});
+
+/** What design signs off with in a pass: a spec or a cut, with the cards it wants filed, and every other field it declares left empty. */
+const designed = (handsOver: 'spec' | 'cut', cards: readonly object[]) => {
+  const fields = loaded('plain', 'build').find((s) => s.name === 'design')?.output?.schema.properties ?? {};
+  const empty = Object.fromEntries(Object.entries(fields).map(([name, { type }]) => [name, type === 'string' ? '' : []]));
+  const parts = handsOver === 'cut' ? [{ name: 'a', title: 'A', brief: 'Do a.', after: [] }] : [];
+  return { outcome: 'done' as const, summary: 'the spec', artifacts: [], output: { ...empty, handsOver, cards, parts } };
+};
+
+/** A card design wants filed, by its name. */
+const cardNamed = (name: string) => ({
+  kind: 'Card',
+  action: 'create',
+  name,
+  resourceVersion: null,
+  body: `docs: Say ${name}`,
+  labels: [],
+  files: [],
+});
+
+/** One pass of build once design signed off with `said`, its gate approved or not: what `assess` files and sends. */
+const buildPass = (said: ReturnType<typeof designed>, approved: boolean) => {
+  const steps = loaded('plain', 'build');
+  const a = assess({
+    steps,
+    run: {
+      id: 'r-1',
+      repo: '/repo',
+      workspace: '/wt',
+      baseRef: 'abc123',
+      branch: 'main',
+      isolate: true,
+      brief: 'an intent',
+      workflowDir: '/wf',
+      createdAt: '2026-01-01T00:00:00Z',
+      steps: Object.fromEntries(steps.map((s) => [s.name, { taskId: s.name === 'design' ? 't-design' : null }])),
+      ...(approved ? { approvals: [{ step: 'design', try: 1, at: '2026-01-01T00:00:00Z' }] } : {}),
+    },
+    phaseOf: (id) => (id === 't-design' ? 'succeeded' : 'unknown'),
+    signedOff: (step) => (step === 'design' ? said : undefined),
+    asked: () => false,
+    verdictOf: () => undefined,
+    checkKillOf: () => undefined,
+    sessionBlocked: () => false,
+    spendOf: () => undefined,
+    asks: [],
+    roundAsks: [],
+    standings: [],
+  });
+  return { ready: a.ready, send: a.send, status: a.status };
+};
+
+describe("build files design's cards behind its gate, on a spec and on a cut, beside what comes next", () => {
+  test('file-cards is a card node over the cards of the spec, on no route, so next skips it on neither', () => {
+    for (const name of ['set', 'plain']) {
+      const steps = loaded(name, 'build');
+      const node = steps.find((s) => s.name === 'file-cards');
+      assert.deepEqual([node?.kind, node?.forEach, node?.after], ['card', 'spec.cards', ['design']], name);
+      assert.deepEqual(steps.find((s) => s.name === 'next')?.routes, { spec: ['implement'], cut: ['start-parts'] }, name);
+    }
+  });
+  for (const [says, cards] of [
+    ['two cards', [cardNamed('a'), cardNamed('b')]],
+    ['no card', []],
+  ] as const)
+    test(`with ${says}: nothing before the approval, then the cards in the same pass as the route's own step`, () => {
+      const held = { ready: [], send: [], status: 'awaiting approval' };
+      assert.deepEqual(buildPass(designed('spec', cards), false), held);
+      assert.deepEqual(buildPass(designed('cut', cards), false), held);
+      assert.deepEqual(buildPass(designed('spec', cards), true), { ready: ['implement'], send: ['file-cards'], status: 'running' });
+      const cut = buildPass(designed('cut', cards), true);
+      assert.deepEqual([cut.ready, cut.send.toSorted()], [[], ['file-cards', 'start-parts']]);
+    });
+});
+
+/** Build's design read with Seldon, in the tree `tree`. */
+const designIn = (tree: string) => {
+  const agents = path.join(tree, 'workflows', 'agents');
+  const readAgents = (file: string) =>
+    fs.existsSync(path.join(agents, file)) ? fs.readFileSync(path.join(agents, file), 'utf8') : undefined;
+  const seldon = parseAgent('seldon', fs.readFileSync(path.join(agents, 'seldon.md'), 'utf8'), readAgents);
+  return parseWorkflow(
+    'design',
+    fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
+    readAgents,
+    new Map([['seldon', seldon]]),
+    undefined,
+    { agent: 'seldon', factory: 'set', step: 'build/design' },
+  );
+};
+
+test("build's design, read with Seldon, declares its asks and its cards by their shapes, and a view of its gate over its own fields", () => {
+  const output = designIn(treeOf('set')).output;
+  assert.deepEqual([output?.shapes?.asks, output?.shapes?.cards], ['asks', 'changes']);
+  for (const field of ['asks', 'cards']) assert.ok(output?.schema.required.includes(field), `${field} is required`);
+  assert.deepEqual(output?.gateView?.spec.elements[output.gateView.spec.root]?.children, [
+    'approach',
+    'files',
+    'steps',
+    'tests',
+    'risks',
+    'field:parts',
+  ]);
+});
+
+test("REFUSED: Seldon's gate view with a field misspelt, which names no field of his schema", () => {
+  const tree = scratch('nemia-sdlc-view-');
+  fs.cpSync(treeOf('set'), tree, { recursive: true });
+  const view = path.join(tree, 'workflows', 'agents', 'seldon.gate-view.json');
+  fs.writeFileSync(view, fs.readFileSync(view, 'utf8').replace('/output/risks', '/output/riskz'));
+  assert.throws(
+    () => designIn(tree),
+    (e: unknown) => e instanceof Error && e.message.includes('seldon.gate-view.json') && e.message.includes('risks'),
+  );
 });
 
 /** The variables a check reads a frozen folder by, one of which names where each of sdlc's scripts is read from. */

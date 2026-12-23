@@ -22,6 +22,9 @@ empty: the person approves the cut at your gate, and each part is then designed,
 of this workflow usually does, say so, and size each step's budget to it; on a cut, `budgets` is empty, since each part's own spec proposes
 them.
 
+Approving your gate files each card of `cards` the person left ticked, at once, whether you hand on a spec or a cut, and holds the next
+step until each `wait` of `asks` is met. A cut leaves the spec's fields empty, but not these two: give both lists on a cut too.
+
 Say in the spec how each part shows that what it builds holds, so the implementer's parts carry it: on a rewrite of tests, the source
 line each kept or absorbed assertion guards, broken once and seen failing; on a feature, the test written first and seen failing.
 

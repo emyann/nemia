@@ -157,6 +157,10 @@ or quick run can land:
 - **Your base branch is protected and requires the CI check named by ciCheck**, so a pull request only merges once that check
   passes. The landing rejects a pull request whose check isn't green at the commit the review read.
 
+When CI fails at the landing, it is run once more. If it fails again, the work goes back to implement with the failing jobs, the
+review reads the fix, and the run lands again. A conflict goes back the same way. After two of these, the run waits for you: send it
+back once more, or check it again.
+
 On GitHub, CI is the real check. The round check between implement's rounds only catches obvious breakage quickly; it isn't the
 verdict. A repository with neither a `lint` nor a `typecheck` script passes the default round check without anything being checked,
 so CI is then the only check its changes face. Set roundCheck to the commands your repository has.
@@ -299,6 +303,18 @@ required fields `asks` (`"x-shape": "asks"`) and `cards` (`"x-shape": "changes"`
 
 ```bash
 nemia factory upgrade myapp --to 20.1.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 20.3.0
+
+In version 20.3.0, a landing whose CI fails goes back to implement by itself, at most twice for a run, conflicts included. Before, it
+waited for you. Install the Nemia release that includes 20.3.0 first: with an older one, each failure still waits for you.
+github-landing moves to 2.2.0 and needs it.
+
+```bash
+nemia factory upgrade myapp --to 20.3.0 --dry-run
 ```
 
 Then run the command the preview prints.

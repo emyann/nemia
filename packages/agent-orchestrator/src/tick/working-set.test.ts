@@ -392,6 +392,22 @@ describe('a finished run leaves the working set once nothing more is owed, and a
   });
 });
 
+describe('what a session left beside a freed worktree', () => {
+  test('holds no run: it leaves the set, and the file stays', async () => {
+    const s = await small({ inPlace: 1 });
+    const [id] = restingIds(s);
+    assert.ok(id);
+    const beside = path.join(ROOT, 'worktrees', id, 'rules.log');
+    fs.writeFileSync(beside, 'a session wrote it\n');
+    await s.pass();
+    assert.ok(s.ws.runs.has(id), 'its worktree still stands');
+    for (const step of Object.values(runRecord(ROOT, id).steps)) fs.rmSync(step.workspace ?? '', { recursive: true, force: true });
+    await s.pass();
+    assert.equal(s.ws.runs.has(id), false);
+    assert.ok(fs.existsSync(beside));
+  });
+});
+
 describe('where nothing sweeps, a finished run is owed no worktree', () => {
   test('it leaves the working set at the pass that finds it finished, with its open flag closed', async () => {
     const s = storeOf(false);

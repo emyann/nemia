@@ -240,7 +240,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     const repo = fs.mkdtempSync(path.join(root, 'repo-'));
     const git = aGitRepo(repo);
     const base = git('rev-parse', 'HEAD');
-    for (const id of ['r-cli-base', 'r-api-base']) {
+    for (const id of ['r-cli-base', 'r-api-base', 'r-api-words']) {
       git('checkout', '-q', '-b', `wf/${id}/implement`, base);
       fs.writeFileSync(path.join(repo, 'README.md'), `# app, as ${id} has it\n`);
       git('commit', '-q', '-am', id);
@@ -248,7 +248,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     git('checkout', '-q', 'main');
     fs.writeFileSync(path.join(repo, 'README.md'), '# app, as main has it\n');
     git('commit', '-q', '-am', 'main moved');
-    for (const id of ['r-cli-base', 'r-api-base']) {
+    for (const id of ['r-cli-base', 'r-api-base', 'r-api-words']) {
       loopingRun(id);
       signedOff(`${id}-review-1`, { ...DONE, again: false });
       const record = JSON.parse(runText(root, id) ?? '') as object;
@@ -262,7 +262,20 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     assert.equal(answered.file, String(typed.file).replace('r-cli-base', 'r-api-base'));
     assert.deepEqual([answered.target, answered.onto, answered.sha], ['implement', 'main', git('rev-parse', 'main')]);
     assert.deepEqual(asked('r-api-base'), asked('r-cli-base'));
-    assert.deepEqual(written('r-api-base'), written('r-cli-base'));
+    const heads = ['r-api-base', 'r-cli-base'].map((id) =>
+      Object.values(written(id)).map(({ head, ...ask }) => ({ ask, own: head === git('rev-parse', `wf/${id}/implement`) })),
+    );
+    assert.deepEqual(heads[0], heads[1], 'the same words, each with the commit its own branch is at');
+    assert.deepEqual(
+      heads.flat().map((one) => one.own),
+      [true, true],
+    );
+    assert.deepEqual([actorIn('r-api-base'), actorIn('r-cli-base')], [[SEATED], [undefined]], 'the api records its caller');
+    const words = await post('/api/namespaces/default/runs/r-api-words/refresh', { base: true, message: 'The lint fails: fix it.' });
+    assert.equal(words.status, 202, JSON.stringify(await words.clone().json()));
+    const [ask] = Object.values(written('r-api-words'));
+    assert.equal(ask?.message, 'The lint fails: fix it.', 'what the work is sent back for');
+    assert.deepEqual(actorIn('r-api-words'), [SEATED]);
   });
   test('REFUSED on its route: a merge of a run whose result step closes no loop — a 409 naming `nemia retry`, as `nemia refresh --base` says it, and no ask', async () => {
     gatedRun('r-cli-noloop');

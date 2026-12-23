@@ -34,7 +34,7 @@ import { lookedFor } from './looked.ts';
 import { firstRunFile, leased, runFileIn, stateOfWord, type Run, type RunFile, type WorkerSeen } from './run-file.ts';
 import { workerSeen, writeLaunched } from './launched.ts';
 import { firstAsked, groupLeft, leftSignal } from './left.ts';
-import { endScopeIn, scopeLeft, type ScopeLeft } from '../cgroup.ts';
+import { endScopeIn, inUseIn, scopeLeft, type ScopeLeft } from '../cgroup.ts';
 import type { LeftSignal } from '../../../contracts/left.contract.ts';
 import { carriedOf, lessCarried } from './carried.ts';
 import { sightedOf } from './sighted.ts';
@@ -704,11 +704,12 @@ const followOps = (spec: HarnessSpec, root: string, dir: string) => {
 };
 
 /**
- * The verbs of a detached runner over the files beside a run's: its streams (`outputOps`, `followOps`), `forget`, `kept` and
- * `compact`.
+ * The verbs of a detached runner over the files beside a run's: its streams (`outputOps`, `followOps`), what the scope its run file
+ * names holds now (`inUse`), `forget`, `kept` and `compact`.
  */
 const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
   ...outputOps(spec, dir),
+  inUse: (name: string) => Effect.sync(() => inUseIn(runNamed(spec, root, name)?.run.cgroup)),
   ...followOps(spec, root, dir),
   ...compactOps(spec, dir),
   forget: forgetRunOf(spec, root),

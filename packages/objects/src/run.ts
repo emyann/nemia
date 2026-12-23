@@ -23,6 +23,7 @@ import {
   StepBudget,
   StepCheck,
   StepFiled,
+  StepInUse,
   StepGate,
   StepUsed,
   StepAsk,
@@ -380,6 +381,7 @@ export const RunStepStatus = Schema.Struct({
     description:
       'What the engine filed its current try with: model, effort, context, fence, tools and deadline; null while none was filed.',
   }),
+  inUse: Schema.optionalKey(StepInUse),
   taskId: NullString.annotate({ description: 'The task of its current try; null while none was filed.' }),
   workspace: NullString.annotate({ description: 'The folder the step works in; null where it has none yet.' }),
   branch: NullString.annotate({ description: "The branch the step's work is on; null where it has none." }),
@@ -434,6 +436,21 @@ export const RunStepStatus = Schema.Struct({
   gate: Schema.NullOr(StepGate).annotate({
     description: 'Its gate, awaiting approval or approved, with the budgets it proposes; null for a step that is no gate.',
   }),
+  sendBack: Schema.optionalKey(
+    Schema.Struct({
+      step: Schema.String.annotate({ description: 'The looping step whose loop does the work again, as nemia refresh takes it.' }),
+      command: Schema.String.annotate({ description: 'The command that sends the work back, its words left to write.' }),
+    }).annotate({
+      description:
+        "The loop a failed step's work can be sent back to, and the command that does (nemia refresh --base --message); absent where it cannot.",
+    }),
+  ),
+  now: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'What the step at work is about, in one sentence: the first sentence of the condition its check waits on, where one is written Unknown for its try, or sent back and what for, where its work was sent back; absent otherwise.',
+    }),
+  ),
   said: List(Said).annotate({ description: "Words said to the step's session while it ran (nemia say), as the engine journalled them." }),
   asked: Schema.NullOr(
     Schema.Struct({

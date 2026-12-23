@@ -355,7 +355,9 @@ describe(
         await f.wait((s) => kinds(s).includes('transcript b-1'), "the try's own history, read from its start");
         const sent = f.said();
         assert.deepEqual(
-          kinds(sent).filter((k) => !k.startsWith('unreadable ')),
+          kinds(sent)
+            .filter((k) => !k.startsWith('unreadable '))
+            .slice(0, 5),
           [
             'following {"streamed":true}',
             'transcript a-1',
@@ -363,6 +365,7 @@ describe(
             'following {"streamed":false}',
             'transcript b-1',
           ],
+          'the first five: each beat after them says `following` again',
         );
         assert.deepEqual(JSON.parse(sent.find((b) => b.event === 'unreadable')!.data!), {
           error: `Step 'tried' of run '${RUN}' runs a session its harness does not push as it is written: what it said so far is sent, and it is read again every few seconds.`,

@@ -37,7 +37,7 @@ import { restBlockers, type RestFacts } from '../rest/index.ts';
 import { conditionDueAt } from '../condition/condition.ts';
 import { stepChecks } from '../step/step.ts';
 import { everyTryOf, passParents, type Parents } from '../views/views.verb.ts';
-import { waitsForWord } from '../views/views-words.ts';
+import { doneWith, waitsForWord } from '../views/views-words.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { onceFacts, roundsGranted, settledOnce, timelineFacts, type StepFact } from '../meter/index.ts';
@@ -629,7 +629,7 @@ function answerOf(
     inFlight,
     held: Boolean(held),
     openWait: pass.openWait,
-    settled: [...views.values()].every((v) => Boolean(v.state.settled)),
+    settled: [...views.values()].every((v) => doneWith(v, runOver(status))),
     acted: pass.acted,
     handOffDue: handOffOwed(steps, run, phaseOf),
   };

@@ -11,6 +11,8 @@ import { holdOf } from '../wait-point/wait-point.ts';
 import { Effect } from 'effect';
 import type { Engine } from '../runtime-client.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
+import { doneWith } from '../views/views-words.ts';
+import { runOver } from '../run-ending/run-ending.ts';
 import { runTasks, type Run } from '../record/record.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import { programsStanding } from '../program/program.verb.ts';
@@ -212,7 +214,7 @@ export const restingOf = Effect.fnUntraced(function* (e: Engine, { run, judged, 
   )
     return false;
   if (!run.pruned && judged.status === 'running') return false;
-  return [...(yield* viewsOf(run, seenBy(e, views))).values()].every((view) => view.state.settled);
+  return [...(yield* viewsOf(run, seenBy(e, views))).values()].every((view) => doneWith(view, runOver(judged.status)));
 });
 
 /**

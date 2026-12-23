@@ -4,14 +4,18 @@ import { expect } from 'storybook/test';
 import { headOf } from '@/lib/stepPart';
 import type { RunDetail } from '@/lib/runView';
 import { StepGlance } from './StepGlance';
+import { IN_USE } from '../../../.storybook/fixtures/inUse';
 import { CODES, NOW, PLAN, measured, runOf, stepOf, tryOf, waitNode, waitingTry } from '../../../.storybook/fixtures/steps';
 
 /** The card a diamond shows on hover or focus: a few live facts of its step, one story a kind of step. */
 const meta: Meta<{ run: RunDetail }> = { title: 'Run/StepGlance', render: ({ run }) => glance(run) };
 export default meta;
 
+const WORK = stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]);
+
 const RUNS = {
-  work: runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)])),
+  held: runOf({ ...WORK, ...IN_USE.within }),
+  work: runOf(WORK),
   gate: runOf(measured(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, PLAN)], true))),
   done: runOf(measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]))),
   come: runOf(stepOf(CODES.come, [])),
@@ -38,7 +42,7 @@ const SURFACE: CSSProperties = {
 /** The glance of the one step of `run`, on the tooltip's surface, with the run's own answer read. */
 const glance = (run: RunDetail) => (
   <div style={SURFACE}>
-    <StepGlance head={headOf({ run, step: run.steps[0].name, detail: run, now: NOW })} />
+    <StepGlance step={run.steps[0]} head={headOf({ run, step: run.steps[0].name, detail: run, now: NOW })} />
   </div>
 );
 
@@ -66,6 +70,15 @@ const small = async (canvas: HTMLElement, kind: string) => {
 export const AtWork: StoryObj<{ run: RunDetail }> = {
   args: { run: RUNS.work },
   play: ({ canvasElement }) => small(canvasElement, 'work'),
+};
+
+/** A step at work whose session is measured: what it holds of the machine now, on a line of its own. */
+export const AtWorkMeasured: StoryObj<{ run: RunDetail }> = {
+  args: { run: RUNS.held },
+  play: async ({ canvasElement }) => {
+    await small(canvasElement, 'work');
+    await expect(canvasElement.querySelector('[data-glance="memory"]')?.textContent).toContain('3.1Gi');
+  },
 };
 
 /** A step at its gate, waiting on a person. */

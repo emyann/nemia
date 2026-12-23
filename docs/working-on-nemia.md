@@ -55,7 +55,7 @@ Nemia checks its types with tsrs, so your editor should use tsrs too, or it will
 ## No build step, except the web app
 
 The packages and the API are TypeScript that Node runs directly (type stripping, unflagged since Node 22.18; the floor
-`engines.node` claims is 24.16, which is not where stripping arrived but where libuv keeps a file's millisecond time).
+`engines.node` claims is 26.15.1, the long-term line whose V8 gives memory it no longer uses back to the machine).
 Node refuses to strip types under `node_modules`, but a workspace is a symlink whose realpath is
 outside it, so importing `agent-orchestrator` from the API runs the `.ts` source.
 

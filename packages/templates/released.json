@@ -12,12 +12,12 @@
     "digest": "sha256:e6c14d82df9f45331aa1ee82c9bcd891dbb0dd541b07b0417acc341d4fc31d9c"
   },
   "sdlc": {
-    "version": "20.2.0",
-    "digest": "sha256:f928caa4305ebdb637fd712b63228db8902f1f362f7a8349c8099ba183431739"
+    "version": "20.3.0",
+    "digest": "sha256:5c33c6f4f6175178a5e209cf998a0f6272e449f83f2a5de687d13acd71fdb9cd"
   },
   "add-ons/github-landing": {
-    "version": "2.1.0",
-    "digest": "sha256:1362992ea7eff0c5e65bb91f32acb28926042523e293f7a24d237097c2a18f21"
+    "version": "2.2.0",
+    "digest": "sha256:4d054a6cd1f9fd876422b73121e7c4b9c35a36f509f4f39dc63c371409ac919c"
   },
   "add-ons/local-landing": {
     "version": "2.1.0",

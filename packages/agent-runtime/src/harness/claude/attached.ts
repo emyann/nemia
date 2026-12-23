@@ -81,7 +81,7 @@ import {
   type Live,
 } from './attached-session.ts';
 import type { Backend } from '../backend.ts';
-import { endScopeIn, scopeLeft } from '../cgroup.ts';
+import { endScopeIn, inUseIn, scopeLeft } from '../cgroup.ts';
 import { sessionDrainFile, sessionDrainOf } from '../../core/engine/drain.ts';
 import { cutWords } from '../../core/restart.ts';
 import { IN_TURN, LET_GO, OPEN } from './attached-machine.ts';
@@ -96,7 +96,7 @@ import { claudeExecutableOf } from '../mcp-sign-in.ts';
 export type Attached = {
   readonly ops: Pick<
     RunnerOps,
-    'spawn' | 'observe' | 'observeFor' | 'stop' | 'logs' | 'transcript' | 'say' | 'interrupt' | 'follow' | 'answer' | 'release'
+    'spawn' | 'observe' | 'observeFor' | 'stop' | 'logs' | 'inUse' | 'transcript' | 'say' | 'interrupt' | 'follow' | 'answer' | 'release'
   >;
   readonly hold: Effect.Effect<void, never, Scope.Scope>;
   readonly holding: () => boolean;
@@ -634,6 +634,7 @@ const opsOf = (
         },
         catch: failed('logs'),
       }),
+    inUse: (name) => Effect.sync(() => inUseIn(readRun(filesOf(root, name).run)?.cgroup)),
     transcript: (name, after) =>
       Effect.tryPromise({
         try: () => {

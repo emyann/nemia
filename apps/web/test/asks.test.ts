@@ -572,4 +572,25 @@ describe('modeAt, checkNamed: how an answer’s box starts, and which check a pe
     assert.deepEqual(checkNamed(failed('recheck'), true), {});
     assert.deepEqual(checkNamed(failed('retry'), true), {});
   });
+  test('a failed step whose work can go back to a loop is offered the send-back, with why it failed, and no session of its own', () => {
+    const sendBack = { step: 'review', command: 'nemia refresh r-1 review --base --message "<what to fix>"' };
+    const failed = step('publish', 'failed ✗ check (exit 1)', { note: 'condition tests is False: unit failed.', sendBack });
+    assert.deepEqual(offersOf(run([failed], ['publish'])), [
+      { step: 'publish', case: 'send-back', kind: 'retry', loop: 'review', said: 'condition tests is False: unit failed.' },
+    ]);
+    assert.deepEqual(
+      offersOf(run([{ ...failed, sendBack: undefined }], ['publish'])).map((o) => o.case),
+      ['try-again'],
+    );
+  });
+  test('a step past a loop is offered the send-back for a refused check alone: a session or command that failed none, one over its budget its raise', () => {
+    const sendBack = { step: 'review', command: 'nemia refresh r-1 review --base --message "<what to fix>"' };
+    const raise = { by: 'retry' as const, above: 4.25, said: '$4.25', modes: ['recheck'] as RetryMode[], own: null };
+    const crashed = step('approve', 'failed', { sendBack });
+    const over = step('publish', 'failed ✗ check (exit 1)', { sendBack, raise });
+    assert.deepEqual(
+      offersOf(run([crashed, over], ['approve', 'publish'])).map((o) => [o.step, o.case]),
+      [['publish', 'raise']],
+    );
+  });
 });

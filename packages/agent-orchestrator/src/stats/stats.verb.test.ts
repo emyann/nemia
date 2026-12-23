@@ -82,4 +82,5 @@ test('a run whose branches were not read, or that has none, is neither merged no
   assert.equal(mergedRun(run, steps, reading({ unread: () => 'no pass has read it' })), null);
   const folder = { ...run, place: { kind: 'folder' }, repo: undefined, baseRef: undefined, branch: undefined } as unknown as Run;
   assert.equal(mergedRun(folder, steps, reading({ merged: () => true })), null);
+  assert.equal(mergedRun(run, steps, reading({ merged: () => 'unchanged' })), null, 'it held no work, so it merged none');
 });

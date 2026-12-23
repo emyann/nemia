@@ -10,7 +10,7 @@
  * next; `plantMcpState(name, state)` plants the state a server reads as, `failMcpState(why)` makes the next read a look that failed,
  * and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states once rather than once per task.
  *
- * It keeps `file`, `view`, `list`, `stop`, `logs`, `feed`, `output`, `say`, `interrupt`, `answer`, `transcript`, `forget`, `kept`,
+ * It keeps `file`, `view`, `list`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `interrupt`, `answer`, `transcript`, `forget`, `kept`,
  * `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the four account
  * sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each
  * answering what the real engine answers over a harness that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART`
@@ -60,6 +60,7 @@ import { accountSignInHeld, signInHeld } from './test-sign-in.ts';
 
 export type { TestKeeps } from './test-kept.ts';
 export type { TestMcpState } from './test-mcp-state.ts';
+import type { SessionInUse } from '../harness/cgroup.ts';
 import type { WallRead } from '../harness/wall-backend.ts';
 import { notACount, notAStream, OutputRefused } from './output.ts';
 import { SayRefused } from './say.ts';
@@ -76,8 +77,11 @@ export type TestFiling = TaskSpec & { readonly id: string };
 /** The text a session printed, stream by stream: a stream left out printed nothing. */
 export type Printed = { readonly stdout?: string; readonly stderr?: string };
 
-/** What `settle` lays over a task's attempt, field for field, and the text its session printed, kept beside it. */
-export type TestEnd = Partial<Attempt> & { readonly printed?: Printed };
+/**
+ * What `settle` lays over a task's attempt, field for field, and, kept beside it, the text its session printed and what its session at
+ * work holds of the machine (`inUse`).
+ */
+export type TestEnd = Partial<Attempt> & { readonly printed?: Printed; readonly inUse?: SessionInUse };
 
 /**
  * A task the stand-in holds: what it was filed with and when, the phase `settle` left it in, whether a stop was asked, what was said to
@@ -96,6 +100,8 @@ export type TestTask = {
   earlier: Attempt[];
   transcripts: Map<number, TranscriptEvent[]>;
   printed: Printed;
+  /** What its session at work holds of the machine, planted by `settle`: absent for one in no scope of its own. */
+  inUse?: SessionInUse;
   /** The questions of its session waiting on a person, planted by `plantAsk`, and those whose call took an answer (`answerAsk`). */
   asks: SessionAsk[];
   asksTaken: string[];
@@ -242,7 +248,7 @@ const transcriptOf = (tasks: Map<string, TestTask>) =>
   }) satisfies EngineShape['transcript'];
 
 /** The verbs whose asking `io` counts as one read each: what the stand-in answers out of what it holds. */
-const READS = ['view', 'list', 'logs', 'output', 'transcript'] as const;
+const READS = ['view', 'list', 'logs', 'output', 'inUse', 'transcript'] as const;
 
 /**
  * `verbs` with each read of `READS` counted once as it is asked, and `io`, which answers the count so far: the reads a test's verbs
@@ -608,6 +614,11 @@ const keptOf = (
     logs: (id) => Effect.sync(() => (tasks.get(id)?.attempt ? '(the test engine keeps no logs)' : '(no session yet)')),
     feed: () => Effect.succeed({ entries: [], cursor: 0 }),
     output: outputOf(tasks),
+    inUse: (id) =>
+      Effect.sync(() => {
+        const t = tasks.get(id);
+        return t?.attempt && t.attempt.ended === null ? t.inUse : undefined;
+      }),
     say: sayAskedOf(tasks, said, sayRefusals, settledIn),
     interrupt: interruptAskedOf(tasks, interrupts, settledIn, harnesses),
     answerAsk: answerAskedOf(tasks, answered, settledIn, harnesses),
@@ -682,9 +693,10 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     const t = turnedOf(taskFor(held.tasks, id, 'settling it'));
     const never = UNSTARTED_IN[phase];
     const unstarted = never === 'always' || (never === 'unless-it-ran' && !t.attempt && !end);
-    const { printed, ...over } = end ?? {};
+    const { printed, inUse, ...over } = end ?? {};
     t.attempt = unstarted ? null : attemptOf(t, phase, over);
     if (printed) t.printed = printed;
+    if (inUse) t.inUse = inUse;
     t.phase = phase;
     return t;
   };

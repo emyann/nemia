@@ -57,7 +57,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
 
 /** A step of a row as the words read it: its name, its codes, and its check's verdict. */
 type CodedStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict'> &
-  Partial<Pick<RunView['steps'][number], 'check' | 'queuedFor'>>;
+  Partial<Pick<RunView['steps'][number], 'check' | 'queuedFor' | 'now'>>;
 
 /** What the words read of a row of the light answer: of each step its name and its codes, and of the run who it waits on. */
 type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou'> & { steps: ReadonlyArray<CodedStep> };
@@ -226,14 +226,15 @@ function heldWords(holding: RunView['holding']) {
 }
 
 /**
- * The words of a step that waits on no person, by where it stands: being checked, queued for room with why (`queuedWords`), a run
+ * The words of a step that waits on no person, by where it stands: at work, what it is about where the api says so (`now`), being
+ * checked, queued for room with why (`queuedWords`), a run
  * (`runWaitWords`), a run slot, a hold and the run it waits until (the first not released), a failure's or a rest's rail word, and none
  * at work or still to come.
  */
 function waitWords(row: NowRow, stands: NowStands, state: StepState, step: CodedStep) {
   const held = row.holding != null;
   const on = step.on;
-  if (stands === 'atWork') return state === 'checking' ? [PERSON.checking.rail] : [];
+  if (stands === 'atWork') return step.now !== undefined ? [step.now] : state === 'checking' ? [PERSON.checking.rail] : [];
   if (state === 'queued' && step.queuedFor) return [PERSON.queued.rail, queuedWords(step.queuedFor)];
   if (stands === 'held') return heldWords(row.holding);
   if (stands === 'waitsOnARun') return runWaitWords(row);

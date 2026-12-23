@@ -1,6 +1,8 @@
 import { Body } from '@/components/ui/ds';
 import type { PartHead as Head } from '@/lib/stepPart';
 import { cn } from '@/lib/utils';
+import { ink } from '@/lib/meaning';
+import { coresSaid, heldSaid, memoryOf, type Holding } from '@/lib/inUse';
 import { ReadingLines } from '@/components/look';
 import { StateTag, WaitsOn } from './part/PartHead';
 
@@ -18,8 +20,10 @@ function Row({ name, children, className }: { name: string; children: React.Reac
  * node waits on; its word and since when; its try and round and its spend of the cap; and its last line, cut at two lines. The static
  * facts (harness, effort, context, permission) stay in the step's sheet. A fact not read yet is a reading line.
  * @param props.head The step's head, as the row knows it and the run's own answer, once read, completes it.
+ * @param props.step The step itself, for what its session at work holds of the machine; none where it is not known.
  */
-export function StepGlance({ head }: { head: Head }) {
+export function StepGlance({ head, step }: { head: Head; step?: Holding | undefined }) {
+  const memory = step ? memoryOf(step) : null;
   const who = head.who === 'none' ? null : head.who;
   const model = head.model === 'none' ? null : head.model;
   const read = head.time !== 'none' || head.spend !== 'none';
@@ -70,6 +74,18 @@ export function StepGlance({ head }: { head: Head }) {
         <Body size="small" component="div" className="contents">
           <ReadingLines widths={['w-3/4']} className="gap-1" />
         </Body>
+      )}
+      {memory?.live && (
+        <Row name="memory">
+          <Body size="small" component="span" className={cn('font-mono', memory.near && ink.failure)}>
+            {heldSaid(memory)}
+          </Body>
+          {memory.cores !== null && (
+            <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono">
+              {coresSaid(memory.cores)}
+            </Body>
+          )}
+        </Row>
       )}
       {head.note !== 'none' && (
         <Body size="small" component="div" data-glance="note" colorRole="on-surface-variant" className="line-clamp-2 break-words">

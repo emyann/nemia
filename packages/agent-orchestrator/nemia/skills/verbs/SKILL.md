@@ -421,7 +421,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                writes it, at the gate or once the step is approved; a wait is met by the work it names.
                                each tool's words: tools.md#condition
                                on the port: condition
-  nemia refresh <runId> [<step>] [--base [--off]]
+  nemia refresh <runId> [<step>] [--base [--message <text>] [--off]]
                                take the new revisions: a run keeps the workflow, agents, skills and
                                factory's rules it resolved when it started, and this pins it to the
                                ones they hold now, so every filing after it — a new step, a retry,
@@ -435,6 +435,9 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                cleanly goes back to merge it, once, on the next tick, on the round it
                                is on, which the merge does not spend; the step is the one that closes
                                the loop, left out where the run has one loop;
+                               --base --message <text>: send the loop's work back for what you say, on
+                               the round it is on: it takes its base in and fixes what the text names,
+                               even where the base merges cleanly, and the steps past the loop run again;
                                --base --off: take back that merge, asked and not yet filed: the ask
                                is set aside, never deleted, and the loop waits on you again
                                each tool's words: tools.md#refresh

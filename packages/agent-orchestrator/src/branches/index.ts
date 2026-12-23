@@ -9,6 +9,7 @@ export {
   lessonOf,
   NO_RADIUS,
   parseGlobs,
+  resultBranchesOf,
   resultSteps,
   mergedOver,
   tipBranches,

@@ -450,6 +450,12 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     { bare: true },
   ],
   [
+    'what a session holds of the machine on a harness with no process on this host',
+    (h) => h.handler.sessionInUse({ name: 'ae/t-1/1' }, ctx),
+    refusedWith(UnsupportedOperationError),
+    { bare: true },
+  ],
+  [
     'the output of a name that is not a session name',
     (h) => h.handler.sessionOutput({ name: 'ae/t-1/0', stream: 'stdout' }, ctx),
     refusedWith(RequestMalformedError),

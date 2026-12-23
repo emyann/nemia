@@ -28,7 +28,8 @@ const BAR_BUTTON = 'grid size-full place-items-center';
 function Glanced({ run, step, asOf }: { run: RailRun; step: string; asOf: Date }) {
   const detail = useRunRead(run.id);
   const agents = useQuery(agentsQuery);
-  return <StepGlance head={headOf({ run, step, detail: detail.view, agents: agents.data, now: asOf })} />;
+  const read = (detail.view ?? run).steps.find((one) => one.name === step);
+  return <StepGlance step={read} head={headOf({ run, step, detail: detail.view, agents: agents.data, now: asOf })} />;
 }
 
 /**

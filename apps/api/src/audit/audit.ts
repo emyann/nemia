@@ -39,6 +39,7 @@ const WORDS_IN: Partial<Record<ApiEndpointName, string>> = {
   'runs.assign': 'why',
   'runs.approve': 'message',
   'runs.retry': 'message',
+  'runs.refresh': 'message',
   'runs.condition': 'message',
   'runs.say': 'text',
   'runs.create': 'brief',

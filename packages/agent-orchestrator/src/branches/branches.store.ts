@@ -7,7 +7,7 @@
  * Beneath the verbs, beside `record.store.ts`, handed a run's steps by the program that read them (`stepsOf`): it imports neither
  * the engine nor a verb, and `runner.ts` re-exports most of what it exports.
  */
-import { askedOf, branchesAsked, resultSteps } from './branches.ts';
+import { askedOf, branchesAsked, resultBranchesOf } from './branches.ts';
 import type { Assessment } from '../tick/assess.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { BranchStanding } from '../status/status.ts';
@@ -98,7 +98,5 @@ export type BranchReader = {
  * @param steps Its steps.
  */
 export function resultBranches(run: Run, steps: readonly StepSpec[]) {
-  return resultSteps(steps)
-    .map((s) => run.steps[s.name]?.branch)
-    .filter((b): b is string => Boolean(b));
+  return resultBranchesOf(run, steps);
 }

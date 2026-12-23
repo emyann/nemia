@@ -58,20 +58,20 @@ const STUB = [
 ].join('\n');
 
 /** A release's tree, as the archive tool is handed one: a root manifest, the cli's bin, and a Node that prints its argv. */
-const fixture = (root: string) => {
+const fixture = (root: string, stub = STUB) => {
   const tree = path.join(root, 'tree');
   fs.mkdirSync(path.join(tree, 'apps', 'cli', 'bin'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'package.json'), '{ "name": "nemia", "version": "1.2.3" }\n');
   fs.writeFileSync(path.join(tree, 'apps', 'cli', 'bin', 'nemia.ts'), '');
   const node = path.join(root, 'node');
   fs.mkdirSync(path.join(node, 'bin'), { recursive: true });
-  fs.writeFileSync(path.join(node, 'bin', 'node'), STUB, { mode: 0o755 });
+  fs.writeFileSync(path.join(node, 'bin', 'node'), stub, { mode: 0o755 });
   return { tree, node };
 };
 
 /** Publishes the release `tag` for `platform` under the download base `base`, as the workflow's upload lays it out. */
-const publish = (base: string, tag: string, platform: Platform) => {
-  const { tree, node } = fixture(scratch('install-tree-'));
+const publish = (base: string, tag: string, platform: Platform, stub = STUB) => {
+  const { tree, node } = fixture(scratch('install-tree-'), stub);
   const out = path.join(base, 'download', tag);
   pack({ tree, node, platform, tag, source: `file://${base}`, commit: 'f'.repeat(40), builtAt: '2026-11-11T00:00:00.000Z', out });
   fs.mkdirSync(path.join(base, 'latest', 'download'), { recursive: true });
@@ -155,6 +155,26 @@ test.skipIf(HOST === undefined && `no release is built for ${process.platform}-$
     assert.equal(fs.readlinkSync(path.join(home, '.local', 'bin', 'nemia')), path.join(releases, 'current', 'bin', 'nemia'));
   },
 );
+
+for (const [said, line] of [
+  ['node: error while loading shared libraries: libatomic.so.1: cannot open shared object file', 'sudo apt-get install libatomic1'],
+  ['node: exec format error', "v1.2.4's own Node does not start on this machine: node: exec format error"],
+] as const)
+  test.skipIf(HOST === undefined && `no release is built for ${process.platform}-${process.arch}`)(
+    `REFUSED: a release whose own Node does not start (${said.slice(6, 30)}) exits 1, says why, and leaves current as it was`,
+    () => {
+      const base = fs.realpathSync(scratch('install-base-'));
+      publish(base, 'v1.2.3', HOST as Platform);
+      const { home, root } = machine();
+      assert.equal(install(home, root, ['--yes', '--no-service', '--base', `file://${base}`]).status, 0);
+
+      publish(base, 'v1.2.4', HOST as Platform, `#!/bin/sh\necho '${said}' >&2\nexit 127\n`);
+      const ran = install(home, root, ['--yes', '--no-service', '--base', `file://${base}`]);
+      assert.equal(ran.status, 1, ran.out);
+      assert.ok(ran.out.includes(line), ran.out);
+      assert.equal(fs.readlinkSync(path.join(root, 'releases', 'current')), 'v1.2.3', 'current still names the release before');
+    },
+  );
 
 test('REFUSED: an argument the installer does not take exits 2, and a flag with no value too', () => {
   const { home, root } = machine();

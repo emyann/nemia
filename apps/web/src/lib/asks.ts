@@ -173,6 +173,8 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  *              signed off blocked the answer to its `needs` beside it (`--message`), or its check again, which needs no raise — or with
  *              its loop's round, the CLI's `retry --round --budget`. `message` is its word, with the amounts; `unfinished` whether its
  *              check did not finish
+ *   send-back  it failed past a loop whose work can be done again (`RunStep.sendBack`): that work sent back with what to fix, or its check
+ *              run again — never a session of its own. `loop` is the step that closes the loop, `said` why it failed, whole
  *   continue   the harness blocked its session, with nothing signed: a continue, with something to say if you like, which the package takes
  *              as the CLI's `retry` does — the tick stops the session, then files the try. Its part offers it, beside what the session
  *              said last
@@ -201,6 +203,7 @@ export type Offer =
       unfinished: boolean;
       questions: readonly Frozen<Question>[];
     } & NonNullable<StepView['raise']>)
+  | { step: string; case: 'send-back'; kind: 'retry'; loop: string; said: string }
   | { step: string; case: 'continue'; kind: 'retry' }
   | { step: string; case: 'enough'; kind: 'approve' };
 
@@ -210,7 +213,10 @@ export type OfferCase = Offer['case'];
 /** What a step's part answers with a row (`AnswerRow`): every offer but `continue`, which its part makes with `Continue`. */
 export type Answer = Exclude<Offer, { case: 'continue' }>;
 
-/** The answers a row of the Decide section asks with: every one but a raise, which has its own row (`RaiseRow`). */
+/**
+ * The answers a row of the Decide section asks with: every one but a raise and a send-back, each with its own row (`RaiseRow`,
+ * `SendBackRow`).
+ */
 export type RowAnswer = Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>;
 
 /**
@@ -241,11 +247,12 @@ type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'steps'> & { h
  * Continue all the same. A loop out of rounds is offered `enough`, its work taken as it stands; going round once more is the Decide
  * section's command to copy. A step the api carries a raise for (`raise`) is offered that, whatever its word: over its budget its word is
  * `over budget`, whether it signed off blocked, ended unsigned or was refused by its check, and a check that did not finish past its
- * budget reads as any such check — and a try of either that files a session is refused without the raise. None where the package takes
- * none: the target of a loop held on its budget goes again with its looping step's round, whose row that is. None for a step whose next
- * try a person already asked for: that is a note (`askedOf`). Nothing on a run called off, and nothing on a run a person holds (the CLI's
- * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
- * `holding` is taken for one nobody holds.
+ * budget reads as any such check — and a try of either that files a session is refused without the raise.
+ * A step whose check failed, past a loop its work can go back to (`sendBack`), is offered that beside the check run again, in place of a
+ * session of its own. None where the package takes none: the target of a loop held on its budget goes again with its looping step's round,
+ * whose row that is. None for a step whose next try a person already asked for: that is a note (`askedOf`). Nothing on a run called off,
+ * and nothing on a run a person holds (the CLI's `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer
+ * would be a button that fails. A run without `holding` is taken for one nobody holds.
  * @param run The run's detail: its steps, the steps waiting on you, when it was called off and who holds it.
  */
 export function offersOf(run: Offerable) {
@@ -267,6 +274,10 @@ export function offersOf(run: Offerable) {
     }
     if (answers === 'recheck') {
       const failed = failedCheckOf(failedInputOf(step.check));
+      if (step.sendBack) {
+        const said = failed?.whole ?? step.note ?? step.message;
+        return [{ step: step.name, case: 'send-back', kind: 'retry', loop: step.sendBack.step, said }];
+      }
       return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished, failed }];
     }
     if (answers === 'retry')

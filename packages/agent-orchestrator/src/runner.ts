@@ -455,6 +455,7 @@ export {
   type TranscriptAt,
   type TranscriptPaged,
 } from './transcript-page/transcript-page.ts';
+export { runInUse } from './object/in-use.verb.ts';
 export { runObject, type RunObjectAnswer } from './object/run.verb.ts';
 export { runTimelineOf } from './object/timeline.verb.ts';
 export { runLines, type RunLines, type StepCommands } from './object/lines.verb.ts';

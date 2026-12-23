@@ -16,6 +16,7 @@ import { PartSaid } from '../part/PartSaid';
 import { CheckLine } from './CheckLine';
 import { Spend } from '../part/PartHead';
 import { SideCaps } from './SideCaps';
+import { SideMemory } from './SideMemory';
 import { SideTakes } from './SideTakes';
 import { SideTries } from './SideTries';
 
@@ -52,6 +53,7 @@ export function StepSide({ run, step, onTold, onTalk }: { run: RunDetail; step: 
           </Body>
         )}
         {head.spend !== 'none' && <Spend spend={head.spend} bar={false} />}
+        <SideMemory step={step} />
       </div>
       {part.said !== 'none' && <PartSaid step={step} said={part.said} />}
       <SideTakes run={run} step={step} />

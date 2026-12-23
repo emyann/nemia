@@ -20,6 +20,7 @@
  */
 import { Context, Effect, Layer, type Stream } from 'effect';
 import type { SessionState, Sighting, Usage } from '../core/index.ts';
+import type { SessionInUse } from './cgroup.ts';
 import { own } from '../core/own.ts';
 import { argsRefusalOf, type HarnessArgs } from './args.ts';
 import { causeWords, RunnerError } from './error.ts';
@@ -303,6 +304,11 @@ export type RunnerOps = {
    * from the other has `logs`, and that is all.
    */
   readonly output?: (name: string, stream: 'stdout' | 'stderr', lastBytes?: number) => Effect.Effect<string | undefined, RunnerError>;
+  /**
+   * What the session under `name` holds of the machine now, read off its own scope (`inUseIn`); `undefined` where it runs in none, or has
+   * ended. Optional: a harness whose process is not this host's has none. Read when a person's page asks, never by a pass.
+   */
+  readonly inUse?: (name: string) => Effect.Effect<SessionInUse | undefined, RunnerError>;
   /**
    * Let go of a session whose attempt's end the engine has written down: stop it if it still runs,
    * and take it out of the harness's registry. Optional. A harness whose registry is the record

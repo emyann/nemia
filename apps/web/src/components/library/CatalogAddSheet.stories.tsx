@@ -18,7 +18,7 @@ const sent: { asks: FactoryUpgradeWrite[]; filed: FactoryUpgradeWrite | null } =
  * @param plan What the dry run answers, from the ask.
  */
 const upgrade = (plan: (ask: FactoryUpgradeWrite) => FactoryUpgradePlan) =>
-  http.post('*/api/factories/:name/upgrade', async ({ request }) => {
+  http.post('/api/factories/:name/upgrade', async ({ request }) => {
     const body = (await request.json()) as FactoryUpgradeWrite;
     if (new URL(request.url).searchParams.get('dryRun') === 'All') {
       sent.asks.push(body);

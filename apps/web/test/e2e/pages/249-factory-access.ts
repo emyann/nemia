@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { photograph, themeOf, ungrantedTakenBack } from '../board.ts';
+import { heldWrite, photograph, themeOf, ungrantedTakenBack } from '../board.ts';
 import { expectVisible, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES } from '../seed.ts';
 import { mintSessionToken } from '../served.ts';
@@ -15,10 +15,11 @@ const AGENT = 'e2e-access-operator';
 export default {
   /**
    * A factory's access mode on its Settings, wired to the api: an agent's session is given a token, and the agent lists the factory's
-   * runs (the call is recorded, no role grants it). The section reads record. Switching to refuse opens the dialog, which lists that
-   * call with its offer to add a rule; confirming reads refuse, Home marks the factory's line refuse, and the agent's
-   * same call is answered 403. Switching back to record answers it again. It takes back its writes — the token, the records of the
-   * call, the mode's record and the factory's file, whose generation each switch counts — so each page after it reads the store as seeded.
+   * runs (the call is recorded, no role grants it). The section reads record. Switching to refuse opens the dialog, which lists that call
+   * with its offer to add a rule; confirming reads refuse, Home marks the factory's line refuse, and the agent's same call is answered
+   * 403. Switching back to record waits in the tile asked for, refuse still chosen until the api answers, and answers it again. It takes
+   * back its writes — the token, the records of the call, the mode's record and the factory's file, whose generation each switch counts —
+   * so each page after it reads the store as seeded.
    */
   name: 'factory-access',
   route: `/factories/${FACTORY}/settings`,
@@ -64,7 +65,13 @@ export default {
         "Home marks the factory's line refuse",
       );
       await page.goto(api(`/factories/${FACTORY}/settings`), { waitUntil: 'load' });
-      await page.locator(`[data-factory-access-section="${FACTORY}"]`).locator('label', { hasText: 'Watch' }).click();
+      const release = await heldWrite(page, 'PUT', `/api/factories/${FACTORY}/access`);
+      const watch = page.locator(`[data-factory-access-section="${FACTORY}"]`).locator('label', { hasText: 'Watch' });
+      await watch.click();
+      await expectVisible(watch.locator('[data-pending]'), 'while the switch back is out, the tile asked for waits');
+      if (!(await page.getByRole('radio', { name: 'Enforce' }).isChecked()))
+        throw new Refused('and Enforce stays the one chosen until the api has answered');
+      release();
       await expectVisible(page.locator('[data-access-mode="record"]'), 'switched back, the factory reads record');
       const again = await page.request.get(listing, asAgent);
       if (again.status() !== 200) throw new Refused(`back at record the agent's call is answered — it answered ${again.status()}`);

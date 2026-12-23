@@ -356,6 +356,24 @@ function ServerList({
   );
 }
 
+/** The record while its first read is out: two servers' shape. */
+function ServersReading() {
+  return (
+    <Reading label="Reading servers…">
+      <CutFrame size={12}>
+        <div className="flex flex-col divide-y divide-outline-variant px-4">
+          {[0, 1].map((at) => (
+            <div key={at} className="flex items-center gap-3 py-3">
+              <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1 text-body-medium" />
+              <Skeleton shape="rectangle" className="h-6 w-20" />
+            </div>
+          ))}
+        </div>
+      </CutFrame>
+    </Reading>
+  );
+}
+
 /**
  * A factory's MCP servers section. The record is listed in a cut frame under its plate, each server with its state; the form records a
  * remote one. A refusal is shown in the api's own words, the record as it was.
@@ -414,18 +432,7 @@ export function FactoryServers({ name }: { name: string }) {
       ) : error instanceof Error ? (
         <ReadTrouble what="the servers" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading servers…">
-          <CutFrame size={12}>
-            <div className="flex flex-col divide-y divide-outline-variant px-4">
-              {[0, 1].map((at) => (
-                <div key={at} className="flex items-center gap-3 py-3">
-                  <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1 text-body-medium" />
-                  <Skeleton shape="rectangle" className="h-6 w-20" />
-                </div>
-              ))}
-            </div>
-          </CutFrame>
-        </Reading>
+        <ServersReading />
       )}
       {change.isSuccess && said && (
         <p data-servers-done className="text-body-medium text-on-surface-variant">

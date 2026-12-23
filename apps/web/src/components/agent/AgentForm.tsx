@@ -129,13 +129,11 @@ export function AgentForm({
 
       <Identity form={form} setForm={setForm} listing={listing} />
 
-      <fieldset className="space-y-3">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Capabilities</legend>
+      <Section legend="Capabilities" className="space-y-3">
         <GeneratedCard listing={listing} />
-      </fieldset>
+      </Section>
 
-      <fieldset className="space-y-3">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Sessions</legend>
+      <Section legend="Sessions" className="space-y-3">
         <div className="grid gap-4 @md/page:grid-cols-2 @3xl/page:grid-cols-3">
           {choice('harness')}
           <ModelField ids={modelIds} value={form.keys.model} onChange={(v) => setKey('model', v)} />
@@ -155,19 +153,18 @@ export function AgentForm({
             placeholder={listing ? undefined : 'playwright'}
           />
         </div>
-      </fieldset>
+      </Section>
 
       <ResultSchema form={form} setForm={setForm} listing={listing} />
 
-      <fieldset className="space-y-4">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Prompt</legend>
+      <Section legend="Prompt" className="space-y-4">
         <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
         <SkillToolNote form={form} setKey={setKey} />
         <HarnessPrompt
           value={form.harnessPrompt}
           onChange={(picked) => setForm((f) => ({ ...f, harnessPrompt: pickHarnessPrompt(picked, listing?.harnessPrompt ?? '') }))}
         />
-      </fieldset>
+      </Section>
 
       <Field
         label="Instructions"
@@ -292,8 +289,7 @@ export function GeneratedCard({ listing }: { listing: AgentListing | null }) {
  */
 function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatch<SetStateAction<Form>>; listing: AgentListing | null }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Result schema</legend>
+    <Section legend="Result schema" className="space-y-3">
       <div className="grid gap-4 @md/page:grid-cols-3">
         <Field
           label="Schema file"
@@ -313,7 +309,7 @@ function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatc
           area="min-h-24"
         />
       </div>
-    </fieldset>
+    </Section>
   );
 }
 
@@ -533,5 +529,15 @@ function HarnessPrompt({ value, onChange }: { value: string; onChange: (value: s
         </DisclosurePanel>
       </Disclosure>
     </RadioGroup>
+  );
+}
+
+/** A part of the form under its legend. */
+function Section({ legend, className, children }: { legend: string; className: string; children: ReactNode }) {
+  return (
+    <fieldset className={className}>
+      <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">{legend}</legend>
+      {children}
+    </fieldset>
   );
 }

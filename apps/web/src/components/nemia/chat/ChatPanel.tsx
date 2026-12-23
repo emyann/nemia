@@ -141,7 +141,13 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
       )}
       {kept !== null && (
         <div className="flex shrink-0 flex-col gap-3.5">
-          <ChatKeptMessage kept={kept} onAgain={chat.sendKept} onEdit={chat.editKept} onDiscard={chat.discardKept} />
+          <ChatKeptMessage
+            kept={kept}
+            sending={chat.resending}
+            onAgain={chat.sendKept}
+            onEdit={chat.editKept}
+            onDiscard={chat.discardKept}
+          />
           {kept.refused === undefined && <ChatLostBand since={kept.at} now={now} />}
         </div>
       )}

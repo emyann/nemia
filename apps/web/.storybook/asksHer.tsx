@@ -13,6 +13,7 @@ export function AsksHer({ children }: { children: ReactNode }) {
   const chat: NemiaChat = {
     state: unreadChat(false),
     kept: null,
+    resending: false,
     answers: new Map(),
     stopping: null,
     draft,

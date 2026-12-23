@@ -77,7 +77,10 @@ type Place = {
   readonly onCancel: () => void;
 };
 
-/** A press of the sign-in's panel, the kit's small outlined button: it draws its wait while it is the one `out`, and is off while another is. */
+/**
+ * A press of the sign-in's panel, the kit's small outlined button: it draws its wait while it is the one `out`, and is off while another
+ * is.
+ */
 function Press({ label, is, out, onPress }: { label: string; is: HarnessSignInOut; out: HarnessSignInOut | null; onPress: () => void }) {
   return (
     <PendingButton pending={out === is} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onPress}>

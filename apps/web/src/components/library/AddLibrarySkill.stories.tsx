@@ -181,7 +181,7 @@ export const LookingUp: Story = {
   args: { plan: { kind: 'reading' } },
   play: async ({ canvasElement }) => {
     await lookUp(canvasElement, 'acme/team-skills');
-    await expect(within(canvasElement).getByRole('button', { name: 'Looking up…' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Looking up…' })).toHaveAttribute('aria-disabled', 'true');
     await expect(press(canvasElement)).toBeDisabled();
   },
 };

@@ -34,7 +34,7 @@ export const Forgetting: Story = {
   play: async ({ canvasElement }) => {
     const press = within(canvasElement).getByRole('button', { name: 'Forget token' });
     await userEvent.click(press);
-    await expect(press).toBeDisabled();
+    await expect(press).toHaveAttribute('aria-disabled', 'true');
     await expect(press.querySelector('[data-pending]'), 'the press draws the indicator, its label still its name').not.toBeNull();
   },
 };

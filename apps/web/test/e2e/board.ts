@@ -1458,3 +1458,23 @@ export const factoryFolder = (name: string) => {
   if (store === undefined) throw new Refused("the worker's store is not known, so the made factory's folder cannot be named");
   return path.join(store, 'factories', name);
 };
+
+/**
+ * Holds back the page's next write of `method` to the path `at`, so its wait can be read; every other request goes on.
+ * @param page The page that writes.
+ * @param method The write's method.
+ * @param at The path it is sent to.
+ * @returns Lets the write go to the api, and holds no other.
+ */
+export async function heldWrite(page: Page, method: 'PUT' | 'DELETE', at: string) {
+  const held: (() => void)[] = [];
+  const released = new Promise<void>((resolve) => held.push(resolve));
+  await page.route(
+    (url) => url.pathname === at,
+    async (route) => {
+      if (route.request().method() === method) await released;
+      return route.continue();
+    },
+  );
+  return () => held.forEach((go) => go());
+}

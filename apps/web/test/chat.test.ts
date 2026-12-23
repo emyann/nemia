@@ -205,7 +205,13 @@ describe('chatOutbox: a message the api would not take is kept in this browser, 
     const { ChatKeptMessage } = await import('../src/components/nemia/chat/ChatKept.tsx');
     const draw = (kept: ChatKept) =>
       renderToStaticMarkup(
-        createElement(ChatKeptMessage, { kept, onAgain: () => undefined, onEdit: () => undefined, onDiscard: () => undefined }),
+        createElement(ChatKeptMessage, {
+          kept,
+          sending: false,
+          onAgain: () => undefined,
+          onEdit: () => undefined,
+          onDiscard: () => undefined,
+        }),
       );
     const WHY = 'The words came with no token: sign in on the token page.';
     let requests = 0;

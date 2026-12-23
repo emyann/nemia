@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { photograph, themeOf } from '../board.ts';
+import { heldWrite, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FACTORIES, FOLDER, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -167,8 +167,8 @@ async function removeThrough(page: Page, name: string) {
 
 /**
  * The card's own proof: a trigger added through the dialog shows as a row (its labels as chips, what it starts, kept by this factory,
- * idle), then taken back; a schedule added through the dialog shows its cron in words and its next fire, then taken back, and the empty
- * line is back.
+ * idle), then taken back, its menu button waiting while the removal is out; a schedule added through the dialog shows its cron in words
+ * and its next fire, then taken back, and the empty line is back.
  */
 async function addAndRemove(page: Page) {
   await settingsOf(page, FACTORY);
@@ -187,7 +187,14 @@ async function addAndRemove(page: Page) {
   await expectVisible(added.getByRole('link', { name: WORKFLOW, exact: true }), 'and the workflow it starts, linked');
   await expectVisible(added.getByText('This factory', { exact: true }), 'kept by this factory');
   await expectVisible(added.locator('[data-trigger-now="idle"]'), 'and idle');
+  const release = await heldWrite(page, 'DELETE', `/api/namespaces/${FACTORY}/triggers/${WORKFLOW}-cards`);
   await removeThrough(page, `${WORKFLOW}-cards`);
+  const more = added.getByRole('button', { name: `Actions on ${WORKFLOW}-cards` });
+  await expectVisible(more.locator('[data-pending]'), "while its removal is out, the row's menu button waits");
+  await expectCount(page.getByRole('menu'), 0, 'its menu closed');
+  await more.click({ force: true });
+  await expectCount(page.getByRole('menu'), 0, 'and it opens no menu');
+  release();
   await expectCount(triggers.locator('[data-factory-trigger]'), 0, 'a trigger removed is gone');
   await expectVisible(triggers.locator('[data-no-triggers]'), 'and its empty line is back');
   await schedules.getByRole('button', { name: 'Add a schedule' }).click();

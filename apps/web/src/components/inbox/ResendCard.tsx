@@ -33,7 +33,7 @@ export function ResendCard({
     onMutate: () => onRefused(null),
     onError: (error) => onRefused(error.message),
     onSuccess: setAnswer,
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['inbox'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['inbox'] }),
   });
   return (
     <div data-resend={entry.name} className="space-y-2 border border-outline-variant px-3 py-2">

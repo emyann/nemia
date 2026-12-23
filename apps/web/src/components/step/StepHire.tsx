@@ -44,6 +44,7 @@ function Hiring({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
     write.reset();
     write.mutate(ask);
   };
+  const out = write.isPending ? write.variables.kind : null;
   return (
     <div data-step-hire={page.step} className="space-y-1.5">
       {factory && hired ? (
@@ -52,7 +53,8 @@ function Hiring({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
             {factory} hires <AgentLink from={page.from} name={hired} place={place} className="text-on-surface" /> into this step.
           </span>
           <PendingButton
-            pending={write.isPending}
+            pending={out === 'fire'}
+            isDisabled={out !== null}
             variant="outlined"
             size="xsmall"
             data-fire={hired}
@@ -66,7 +68,7 @@ function Hiring({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
           {hiring.refused}
         </p>
       ) : (
-        <Picker page={page} pending={write.isPending} onHire={(agent) => send({ kind: 'hire', agent })} />
+        <Picker page={page} pending={out === 'hire'} held={out !== null} onHire={(agent) => send({ kind: 'hire', agent })} />
       )}
       {hiring.refused === null && !hired && <NewAgent page={page} />}
       {write.error && (
@@ -79,7 +81,17 @@ function Hiring({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
 }
 
 /** The agents beside the step's workflow, to pick one from, and Hire; or that there is none to pick. */
-function Picker({ page, pending, onHire }: { page: WorkflowStepPage; pending: boolean; onHire: (agent: string) => void }) {
+function Picker({
+  page,
+  pending,
+  held,
+  onHire,
+}: {
+  page: WorkflowStepPage;
+  pending: boolean;
+  held: boolean;
+  onHire: (agent: string) => void;
+}) {
   const [picked, setPicked] = useState<string | null>(null);
   const { agents } = page.hiring;
   if (agents.length === 0)
@@ -94,7 +106,7 @@ function Picker({ page, pending, onHire }: { page: WorkflowStepPage; pending: bo
         label="Agent"
         value={picked}
         onChange={(key) => setPicked(key == null ? null : String(key))}
-        isDisabled={pending}
+        isDisabled={held}
         data-hire-picker
         className="w-64 max-w-full"
       >
@@ -114,7 +126,7 @@ function Picker({ page, pending, onHire }: { page: WorkflowStepPage; pending: bo
         data-hire
         variant="outlined"
         className="mt-2"
-        isDisabled={picked === null}
+        isDisabled={picked === null || held}
         onPress={() => picked !== null && onHire(picked)}
       >
         Hire

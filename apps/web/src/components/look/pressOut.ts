@@ -1,9 +1,9 @@
 /**
  * How a button of the look holds a press that is still out: it takes no second one, keeps its look, its place in the tab order and the
- * focus, and is said to be waiting. For the look's own parts (`CutPress`, `PendingButton`, `PendingIconButton`, `CutSelect`), which a page takes instead.
- * React Aria's own `isPending` is not used: it makes a submit button a plain one, and announces the wait by a node that names nothing once
- * the button has gone. The saying alone
- * (`useWaitSaid`) serves those that refuse a second change some other way (`PendingSwitch`, `CutComboBox`, `RadioTileGroup`).
+ * focus, and is said to be waiting. For the look's own parts (`CutPress`, `PendingButton`, `PendingIconButton`, `CutSelect`), which a
+ * page takes instead. React Aria's own `isPending` is not used: it makes a submit button a plain one, and announces the wait by a node
+ * that names nothing once the button has gone. The saying alone (`useWaitSaid`) serves those that refuse a second change some other way
+ * (`PendingSwitch`, `CutComboBox`, `RadioTileGroup`).
  */
 import { useEffect, useRef, type MouseEvent, type RefObject } from 'react';
 import { announce } from '@/components/ui/ds/utils';
@@ -21,8 +21,9 @@ const cancelled = (event: MouseEvent) => {
 const STARTS = ['pointerdown', 'keydown'] as const;
 
 /**
- * Keeps the start of a press from every handler of the button, those a trigger around it hands it by context included (a `Menu`, a `Select`, a `FileTrigger`),
- * which no prop of its own takes off. An arrow opens a menu or a select, and a letter picks in one, so of the keys Tab and Escape alone go on.
+ * Keeps the start of a press from every handler of the button, those a trigger around it hands it by context included (a `Menu`, a
+ * `Select`, a `FileTrigger`), which no prop of its own takes off. An arrow opens a menu or a select, and a letter picks in one, so of the
+ * keys Tab and Escape alone go on.
  */
 const unheard = (event: Event) => {
   if (!(event instanceof KeyboardEvent) || (event.key !== 'Tab' && event.key !== 'Escape')) event.stopPropagation();

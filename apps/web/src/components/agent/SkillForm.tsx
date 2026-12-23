@@ -94,19 +94,36 @@ export function SkillForm({
         placeholder={detail ? undefined : 'When a change is done, write its notes…'}
       />
 
-      {!readOnly && (
-        <div className="flex flex-wrap items-center gap-3">
-          <CutPress pending={saving} type="submit" isDisabled={held || !changed}>
-            {saving ? 'Saving…' : detail ? 'Save' : 'Create skill'}
-          </CutPress>
-          {detail && changed && (
-            <Button variant="outlined" onPress={() => setForm(was)} isDisabled={saving || held}>
-              Discard changes
-            </Button>
-          )}
-          <p className="text-body-small text-on-surface-variant">New runs use the saved version.</p>
-        </div>
-      )}
+      {!readOnly && <SaveRow saving={saving} held={held} isNew={detail === null} changed={changed} onDiscard={() => setForm(was)} />}
     </form>
+  );
+}
+
+/** The form's press, waiting while its own write is out and off while another of the page is, and Discard once something changed. */
+function SaveRow({
+  saving,
+  held,
+  isNew,
+  changed,
+  onDiscard,
+}: {
+  saving: boolean;
+  held: boolean;
+  isNew: boolean;
+  changed: boolean;
+  onDiscard: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <CutPress pending={saving} type="submit" isDisabled={held || !changed}>
+        {saving ? 'Saving…' : isNew ? 'Create skill' : 'Save'}
+      </CutPress>
+      {!isNew && changed && (
+        <Button variant="outlined" onPress={onDiscard} isDisabled={saving || held}>
+          Discard changes
+        </Button>
+      )}
+      <p className="text-body-small text-on-surface-variant">New runs use the saved version.</p>
+    </div>
   );
 }

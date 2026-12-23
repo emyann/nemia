@@ -44,8 +44,8 @@ function NotChanged({ message }: { message: string }) {
 }
 
 /**
- * Where files are dropped or chosen to attach to a card, with what a card carries at most and the api's refusal of the last change. Its press waits
- * while an attachment is `pending`, and the zone is off while that or another change (`held`) is out.
+ * Where files are dropped or chosen to attach to a card, with what a card carries at most and the api's refusal of the last change. Its
+ * press waits while an attachment is `pending`, and the zone is off while that or another change (`held`) is out.
  */
 function AttachZone({
   pending,

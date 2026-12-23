@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Title } from '@/components/ui/ds';
@@ -102,14 +102,7 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
 
       {agent.error !== null && <Unread error={agent.error} />}
 
-      {mine ? (
-        <>
-          <p className="border-b border-outline-variant pb-2 font-mono text-body-small break-all text-on-surface-variant">{agent.file}</p>
-          {form}
-        </>
-      ) : (
-        <RepoAgentFile agent={agent} keyForm={keyForm} />
-      )}
+      {mine ? <InFile file={agent.file}>{form}</InFile> : <RepoAgentFile agent={agent} keyForm={keyForm} />}
 
       {agent.from === 'user' && <CustomInstructions name={agent.name} />}
       {agent.from === 'repo' && <RepoInstructions name={agent.name} repo={repoOfPlace(place, factories)} />}
@@ -262,4 +255,14 @@ const repoOfPlace = (place: { factory?: string; repo?: string }, factories: read
  */
 function RepoInstructions({ name, repo }: { name: string; repo: string | undefined }) {
   return repo === undefined ? null : <CustomInstructions name={name} repo={repo} />;
+}
+
+/** The form of an agent of yours, under the file it is written in. */
+function InFile({ file, children }: { file: string; children: ReactNode }) {
+  return (
+    <>
+      <p className="border-b border-outline-variant pb-2 font-mono text-body-small break-all text-on-surface-variant">{file}</p>
+      {children}
+    </>
+  );
 }

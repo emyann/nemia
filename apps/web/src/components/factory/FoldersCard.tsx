@@ -50,8 +50,8 @@ const hostOf = (v: FactoryVolume) => {
 };
 
 /**
- * One folder: its glyph, name, role, host, its two switches (wrapping under the name where the page is narrow) and its menu.
- * The switch `asked` waits and shows what was asked, its menu's button waits while it is taken back (`removing`), and the rest are off while any
+ * One folder: its glyph, name, role, host, its two switches (wrapping under the name where the page is narrow) and its menu. The switch
+ * `asked` waits and shows what was asked, its menu's button waits while it is taken back (`removing`), and the rest are off while any
  * change is out (`held`).
  */
 function FolderRow({

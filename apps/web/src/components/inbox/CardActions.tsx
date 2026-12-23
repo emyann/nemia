@@ -35,7 +35,9 @@ const SHEETS: Record<Exclude<Sheet, null>, (name: string) => string> = {
  */
 const startable = (entry: InboxEntry) => !startedCard(entry) && entry.error === null;
 
-/** The invalidation every write of a card ends with: the inbox is read again, whatever the answer, and the write is out until it has been. */
+/**
+ * The invalidation every write of a card ends with: the inbox is read again, whatever the answer, and the write is out until it has been.
+ */
 const useRead = () => {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ['inbox'] });
@@ -156,7 +158,8 @@ const sayCopied = (said: CopySaid, name: string) => {
 /**
  * A card's menu, behind one button: Start now, ahead of its chain; Cancel start; Start chain…; Edit; Run it after…; Runs it reads…; Copy
  * its name, which says in the snackbar that it copied or could not, since the menu closes as it copies; Send on; Remove: each where it
- * applies to the card. While a Remove or a Cancel start is out the button waits for it and opens nothing. `chain` is the cards of its chain where the page draws it whole.
+ * applies to the card. While a Remove or a Cancel start is out the button waits for it and opens nothing. `chain` is the cards of its
+ * chain where the page draws it whole.
  */
 function CardMenu({
   entry,

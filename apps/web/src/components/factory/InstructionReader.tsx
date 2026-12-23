@@ -106,7 +106,10 @@ function FolderNote({ data }: { data: Instruction }) {
   );
 }
 
-/** The ⋯ of the reader: where the instruction is kept. It waits while a place picked in it is `pending`, and is off while another change is out. */
+/**
+ * The ⋯ of the reader: where the instruction is kept. It waits while a place picked in it is `pending`, and is off while another change
+ * is out.
+ */
 function KeptMenu({
   data,
   pending,

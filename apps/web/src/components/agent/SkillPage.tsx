@@ -115,11 +115,7 @@ export function SkillPage({
                   }}
                 />
               ) : (
-                readPast && (
-                  <p data-skill-read-again className="text-body-small text-on-surface-variant">
-                    Read again; showing the latest.
-                  </p>
-                )
+                readPast && <ReadAgain />
               )}
             </>
           )
@@ -142,6 +138,15 @@ export function SkillPage({
         )}
       />
     </article>
+  );
+}
+
+/** Said once a refused save read the skill again, and nothing had moved. */
+function ReadAgain() {
+  return (
+    <p data-skill-read-again className="text-body-small text-on-surface-variant">
+      Read again; showing the latest.
+    </p>
   );
 }
 
@@ -272,9 +277,9 @@ function Elsewhere({ detail }: { detail: SkillDetail }) {
 }
 
 /**
- * The switch that loads it every turn (`preload: true`), what a turn carries either way, and whom it changes: every agent that gives it. It
- * writes the file as it is on disk, so it waits while the form holds unsaved words; the repository's and Nemia's are shown, not switched. While a
- * press of it is out it shows what was `asked`, and it is off while a save is (`held`).
+ * The switch that loads it every turn (`preload: true`), what a turn carries either way, and whom it changes: every agent that gives it.
+ * It writes the file as it is on disk, so it waits while the form holds unsaved words; the repository's and Nemia's are shown, not
+ * switched. While a press of it is out it shows what was `asked`, and it is off while a save is (`held`).
  */
 function Preload({
   detail,

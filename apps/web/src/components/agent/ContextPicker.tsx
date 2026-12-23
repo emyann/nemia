@@ -12,10 +12,10 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 /**
  * The runs a run reads as context (the CLI's `start --from`, a card's `from:`): the runs not finished, newest created first, then the
  * finished, newest finished first, a page of them and Show older for the next (`usePickerRuns`), each by its title and id, picked as many
- * as it reads. Reading is no wait: a run picked here holds nothing of the new run back. Which runs it may read is the
- * package's to say (`contextRefusal`), and its refusal is shown with the start's or the card's write. Each pick shows what it would hand
- * (`ConcludedPreview`). While a pick is `pending` the look's wait stands beside the list's name and no box is ticked or cleared, each keeping
- * its look and the focus. `label` names the list for a person and a page.
+ * as it reads. Reading is no wait: a run picked here holds nothing of the new run back. Which runs it may read is the package's to say
+ * (`contextRefusal`), and its refusal is shown with the start's or the card's write. Each pick shows what it would hand
+ * (`ConcludedPreview`). While a pick is `pending` the look's wait stands beside the list's name and no box is ticked or cleared, each
+ * keeping its look and the focus. `label` names the list for a person and a page.
  */
 export function ContextPicker({
   selected,

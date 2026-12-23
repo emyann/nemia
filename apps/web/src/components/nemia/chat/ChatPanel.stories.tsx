@@ -20,6 +20,7 @@ const SHEET = { width: 400, height: 640, padding: 16, background: 'var(--md-sys-
 const CHAT: NemiaChat = {
   state: unreadChat(false),
   kept: null,
+  resending: false,
   answers: new Map(),
   stopping: null,
   draft: null,

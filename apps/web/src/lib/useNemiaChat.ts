@@ -57,6 +57,8 @@ const errorOf = (failure: unknown) => (failure instanceof Error ? failure : new 
 export type NemiaChat = {
   state: ChatFollowed;
   kept: ChatKept | null;
+  /** Whether the kept message is out because the person sent it again; the try that runs by itself does not say so. */
+  resending: boolean;
   answers: ReadonlyMap<string, ChatAnswering>;
   stopping: ChatWrite | null;
   /** Words a page put in her composer to be sent, with an id that is new for each ask; null when none waits. */
@@ -159,6 +161,28 @@ function useWrites(answering: boolean) {
 }
 
 /**
+ * The kept message sent again by the person: `sendKept` tries it, and `resending` says that try is out.
+ * @param kept The message this browser kept, or null.
+ * @param tryKept Sends its words, and settles once the api has answered.
+ * @param failed Keeps the message again where the api refused it or did not answer.
+ */
+function useResending(
+  kept: ChatKept | null,
+  tryKept: (text: string) => Promise<void>,
+  failed: (text: string, at: string, failure: unknown) => void,
+) {
+  const [resending, setResending] = useState(false);
+  const sendKept = useCallback(() => {
+    if (kept === null) return;
+    setResending(true);
+    void tryKept(kept.text)
+      .catch((failure: unknown) => failed(kept.text, kept.at, failure))
+      .finally(() => setResending(false));
+  }, [kept, tryKept, failed]);
+  return { resending, sendKept };
+}
+
+/**
  * Nemia's chat, read once and then followed for as long as the page is open: held by `NemiaChatProvider` over the frame, not by a
  * route, so navigating keeps the one stream, and her docked face and the chat page read the same state from it.
  *
@@ -234,9 +258,7 @@ function useHeldChat() {
     setDraft({ words, id: asked.current });
   }, []);
 
-  const sendKept = useCallback(() => {
-    if (kept !== null) tryKept(kept.text).catch((failure: unknown) => failed(kept.text, kept.at, failure));
-  }, [kept, tryKept, failed]);
+  const { resending, sendKept } = useResending(kept, tryKept, failed);
 
   const edit = useCallback((text: string) => {
     const words = text.trim();
@@ -264,6 +286,7 @@ function useHeldChat() {
   return {
     state,
     kept,
+    resending,
     answers,
     stopping,
     draft,

@@ -43,7 +43,10 @@ type RadioTileGroupProps = Omit<ComponentProps<typeof RadioGroup>, 'isReadOnly'>
   layout?: TileLayout;
 };
 
-/** The group of tiles, the kit's radio group: one tab stop, the arrow keys moving the choice, laid out by `layout`, taking no other choice while one is `pending`. */
+/**
+ * The group of tiles, the kit's radio group: one tab stop, the arrow keys moving the choice, laid out by `layout`, taking no other choice
+ * while one is `pending`.
+ */
 export function RadioTileGroup({ layout = 'row', pending = false, className = '', children, ...props }: RadioTileGroupProps) {
   const tiles = useRef<HTMLDivElement>(null);
   useWaitSaid(tiles, pending, WORKING);

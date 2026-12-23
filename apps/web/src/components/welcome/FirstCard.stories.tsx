@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { delay, http } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { filed, firstCardStore, STARTED_RUN } from '../../../.storybook/fixtures/firstCard';
 import { FirstCard } from './FirstCard';
@@ -35,9 +36,8 @@ const loaded = async (canvas: HTMLElement, kind?: string) => {
 
 /**
  * Quick offered, nothing measured yet: the cost line says the estimate. Picking a suggestion fills the card, and Start files it labelled
- * as the first card, in quick, then starts it gated at its last step before the wait and opens the run's page. The estimate
- * shows before the stats are read,
- * so Start is pressed once it is enabled, by the gates its workflow's listing gives.
+ * as the first card, in quick, then starts it gated at its last step before the wait, read off its workflow's listing, and opens the run's
+ * page.
  */
 export const Estimate: Story = {
   parameters: { msw: firstCardStore() },
@@ -50,7 +50,6 @@ export const Estimate: Story = {
     await expect(within(page).getByRole('textbox', { name: 'Your card' })).toHaveValue(
       'Add a one-line summary atop the README. Change nothing else.',
     );
-    await waitFor(() => expect(start).toBeEnabled());
     await expect(start).toBeEnabled();
     filed.length = 0;
     await userEvent.click(start);
@@ -84,7 +83,7 @@ export const NotOffered: Story = {
     const page = await loaded(canvasElement, 'estimate');
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Say what the repository is"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toBeEnabled(), { timeout: 5000 });
+    await expect(start).toBeEnabled();
     filed.length = 0;
     await userEvent.click(start);
     await waitFor(() => expect(filed.map((w) => w.route)).toEqual(['POST cards', 'POST start']));
@@ -92,20 +91,30 @@ export const NotOffered: Story = {
   },
 };
 
-/**
- * A start the api refuses: its words are said, and the page stays. Start is pressed once it is enabled: the cost line shows before the
- * workflow's listing is read, and a press on the disabled Start starts nothing.
- */
+/** A start the api refuses: its words are said, and the page stays. */
 export const Refused: Story = {
   parameters: { msw: firstCardStore({ refuses: 'the factory acme wires quick to no repository: attach it first' }) },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Fix a typo"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toBeEnabled());
-    await expect(start).toBeEnabled();
     await userEvent.click(start);
     await waitFor(() => expect(page.querySelector('[data-first-refused]')).toHaveTextContent('wires quick to no repository'));
+  },
+};
+
+/** Start pressed while its workflow's listing is still out: it waits, and files nothing before the gates are known. */
+export const GatesOut: Story = {
+  parameters: { msw: [http.get('/api/namespaces/:namespace/workflows', async () => delay('infinite')), ...firstCardStore()] },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = await loaded(canvasElement);
+    await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Fix a typo"]')!);
+    const start = within(page).getByRole('button', { name: /^Start/ });
+    filed.length = 0;
+    await userEvent.click(start);
+    await expect(start).toHaveAttribute('aria-disabled', 'true');
+    await expect(start.querySelector('[data-pending]')).not.toBeNull();
+    await expect(filed).toEqual([]);
   },
 };
 

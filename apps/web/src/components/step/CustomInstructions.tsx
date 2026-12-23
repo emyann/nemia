@@ -198,7 +198,9 @@ function CustomForm({
   );
 }
 
-/** Clear, asked twice: the first press asks, `asks` the question, and the second removes the words, the question open until they are gone. */
+/**
+ * Clear, asked twice: the first press asks, `asks` the question, and the second removes the words, the question open until they are gone.
+ */
 function Clear({
   asks,
   asking,

@@ -17,5 +17,5 @@ import { useNemiaChat } from '@/lib/useNemiaChat';
 export function useNemiaPresence(path: string) {
   const chat = useNemiaChat();
   const counted = useQuery(frameRunsQuery(path)).data;
-  return presenceOf(chat.state.presence, chat.kept !== null, counted?.counts.waiting ?? 0, chat.state.events);
+  return presenceOf(chat.state.presence, chat.kept.length > 0, counted?.counts.waiting ?? 0, chat.state.events);
 }

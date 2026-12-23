@@ -125,6 +125,33 @@ export const WordsRefused: StoryObj<typeof ChatPanel> = {
   },
 };
 
+/** Two messages that did not go: the older lost, the newer refused, each with its own presses. */
+export const TwoNotSent: StoryObj<typeof ChatPanel> = {
+  args: {
+    chat: {
+      ...CHAT,
+      state: {
+        ...CHAT.state,
+        events: [
+          { kind: 'message', id: 'm:1', at: '2026-10-15T17:38:00.000Z', from: 'agent', text: 'Two runs wait on you, both at their gate.' },
+        ],
+      },
+      kept: [
+        { text: 'Land the first and hold the second.', at: '2026-10-15T17:39:00.000Z' },
+        { text: 'Then start the kit cards.', at: '2026-10-15T17:39:30.000Z', refused: 'Her outbox is full: wait for her.' },
+      ],
+    },
+    nemia: RESTING,
+    presence: { ...UP, notSent: true },
+  },
+  render,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-chat-kept]')).toHaveLength(2);
+    await expect(canvasElement.querySelectorAll('[data-band="lost"]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('textarea[aria-label="Message to Nemia"]')).toBeVisible();
+  },
+};
+
 /** One question of hers waits for words, and a page asked her about a factory: the words wait in the focused composer. */
 const ASKED: NemiaChat = {
   ...CHAT,

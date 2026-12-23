@@ -21,9 +21,9 @@ import {
   type ChatEvent,
   type ChatSent,
 } from './api/chat.ts';
-import { changedChat, followChat, mergeChatEvents, unreadChat, type ChatFollowed } from './chatFollowing.ts';
-import { personIds, stillSending, type Sending } from './chatSending.ts';
-import { forgetKept, keepUnsent, keptAfter, readKept, retryKept, sendingOnce, editKept as writeKept, type ChatKept } from './chatOutbox.ts';
+import { followChat, mergeChatEvents, takenChat, unreadChat, type ChatFollowed } from './chatFollowing.ts';
+import { knowing, personIds, stillSending, type Sending } from './chatSending.ts';
+import { keptAfter, readKept, retryKept, sendingOnce, storeKept, withKept, withoutKept, type ChatKept } from './chatOutbox.ts';
 import { animationFrames } from './follow.ts';
 import { browserSharing, sharedStream, type Sharing } from './sharedStream.ts';
 
@@ -54,7 +54,7 @@ export type ChatAnswering = { picks: readonly AskPick[]; write: ChatWrite; tries
 const errorOf = (failure: unknown) => (failure instanceof Error ? failure : new Error(String(failure)));
 
 /**
- * Her chat as a page holds it: what was read and followed (`state`), the message this browser kept because the api would not take it
+ * Her chat as a page holds it: what was read and followed (`state`), the messages this browser kept because the api would not take them
  * (`kept`), and what the panel does — send words, answer a question of hers, end the turn she is answering, try a kept message
  * again, change it, throw it away, and mark what was read.
  */
@@ -62,9 +62,10 @@ export type NemiaChat = {
   state: ChatFollowed;
   /** Words sent that the api has not answered yet, oldest first: her talk shows them from the press. */
   sending: readonly Sending[];
-  kept: ChatKept | null;
-  /** Whether the kept message is out because the person sent it again; the try that runs by itself does not say so. */
-  resending: boolean;
+  /** The messages that did not go, oldest first, each told from the others by when it was written (`at`). */
+  kept: readonly ChatKept[];
+  /** The kept messages out because the person sent them again, by their `at`; the try that runs by itself does not say so. */
+  resending: ReadonlySet<string>;
   answers: ReadonlyMap<string, ChatAnswering>;
   stopping: ChatWrite | null;
   /** Words a page put in her composer to be sent, with an id that is new for each ask; null when none waits. */
@@ -73,17 +74,24 @@ export type NemiaChat = {
   send: (text: string) => void;
   answer: (id: string, picks: readonly AskPick[]) => void;
   stop: () => void;
-  sendKept: () => void;
-  editKept: (text: string) => void;
-  discardKept: () => void;
+  sendKept: (one: ChatKept) => void;
+  editKept: (one: ChatKept, text: string) => void;
+  discardKept: (one: ChatKept) => void;
   markRead: (through: string) => void;
 };
 
 /** The words a page asked her with, waiting in the composer, under an id that changes for each ask. */
 export type ChatDraft = { words: string; id: number };
 
-/** What the read and the stream write into: the state they change, and the try they ask for again. */
-type Reader = { setState: Dispatch<SetStateAction<ChatFollowed>>; tryAgain: () => void };
+/**
+ * What the read and the stream write into: the state they change, the try they ask for again, and what is told of the history a read
+ * brings (`onRead`), in the same update.
+ */
+type Reader = {
+  setState: Dispatch<SetStateAction<ChatFollowed>>;
+  tryAgain: () => void;
+  onRead: (events: readonly ChatEvent[]) => void;
+};
 
 /** The name the board's tabs share her chat's one stream under (`sharedStream`): its Web Lock and its channel. */
 const CHAT_SHARED = 'nemia-chat-stream';
@@ -97,7 +105,7 @@ const CHAT_SHARED = 'nemia-chat-stream';
  * @param sharing The Web Locks and channels the tabs share her stream through; undefined, where the browser has none, opens one
  * in each tab.
  */
-export function reading({ setState, tryAgain }: Reader, sharing: Sharing | undefined = browserSharing()) {
+export function reading({ setState, tryAgain, onRead }: Reader, sharing: Sharing | undefined = browserSharing()) {
   const read = new AbortController();
   const shared = sharedStream(
     CHAT_SHARED,
@@ -110,6 +118,7 @@ export function reading({ setState, tryAgain }: Reader, sharing: Sharing | undef
   readChat({}, read.signal).then(
     (first) => {
       if (read.signal.aborted) return;
+      onRead(first.events);
       setState((s) => ({
         ...unreadChat(false),
         events: mergeChatEvents(s.events, first.events),
@@ -167,31 +176,71 @@ function useWrites(answering: boolean) {
 }
 
 /**
- * The kept message sent again by the person: `sendKept` tries it, and `resending` says that try is out.
- * @param kept The message this browser kept, or null.
- * @param tryKept Sends its words, and settles once the api has answered.
- * @param failed Keeps the message again where the api refused it or did not answer.
+ * The messages the api did not take, as this browser keeps them: in the page and in its storage, which other tabs write too, so a change
+ * is made to what each holds. The oldest one lost is tried again on its own, then the next.
+ * @param took Puts what the api took among her chat's events.
  */
-function useResending(
-  kept: ChatKept | null,
-  tryKept: (text: string) => Promise<void>,
-  failed: (text: string, at: string, failure: unknown) => void,
-) {
-  const [resending, setResending] = useState(false);
-  const sendKept = useCallback(() => {
-    if (kept === null) return;
-    setResending(true);
-    void tryKept(kept.text)
-      .catch((failure: unknown) => failed(kept.text, kept.at, failure))
-      .finally(() => setResending(false));
-  }, [kept, tryKept, failed]);
-  return { resending, sendKept };
+function useKept(took: (entry: ChatSent) => void) {
+  const [kept, setKept] = useState<readonly ChatKept[]>(() => readKept());
+  const [resending, setResending] = useState<ReadonlySet<string>>(() => new Set());
+
+  const change = useCallback((by: (now: readonly ChatKept[]) => readonly ChatKept[]) => {
+    storeKept(by(readKept()));
+    setKept(by);
+  }, []);
+
+  const failed = useCallback(
+    (text: string, at: string, failure: unknown) => change((now) => withKept(now, keptAfter(text, at, failure))),
+    [change],
+  );
+
+  const tryKept = useCallback(
+    ({ text, at }: ChatKept) =>
+      sendingOnce(at, () => sendChat(text)).then((entry) => {
+        change((now) => withoutKept(now, at));
+        took(entry);
+      }),
+    [change, took],
+  );
+
+  const lost = kept.find((one) => one.refused === undefined);
+  useEffect(() => {
+    if (lost === undefined) return;
+    return retryKept(
+      () => tryKept(lost),
+      CHAT_RETRY_MS,
+      (failure) => failed(lost.text, lost.at, failure),
+    );
+  }, [lost, tryKept, failed]);
+
+  const sendKept = useCallback(
+    (one: ChatKept) => {
+      setResending((now) => new Set([...now, one.at]));
+      void tryKept(one)
+        .catch((failure: unknown) => failed(one.text, one.at, failure))
+        .finally(() => setResending((now) => new Set([...now].filter((at) => at !== one.at))));
+    },
+    [tryKept, failed],
+  );
+
+  const editKept = useCallback(
+    (one: ChatKept, text: string) => {
+      const words = text.trim();
+      if (words) change((now) => now.map((each) => (each.at === one.at ? { ...each, text: words } : each)));
+    },
+    [change],
+  );
+
+  const discardKept = useCallback((one: ChatKept) => change((now) => withoutKept(now, one.at)), [change]);
+
+  return { kept, resending, failed, sendKept, editKept, discardKept };
 }
 
 /**
  * The person's sends while each is out: `send` holds the words at once, and they leave in the same update as what follows them, the
  * event her chat holds once the api took them or the kept message where it did not. A taken message's id is then known to the sends
- * still out, so it settles none of them that say the same words.
+ * still out, so it settles none of them that say the same words, and so is every message of a history read while they are out
+ * (`readBefore`), which may say them too.
  * @param events Her chat's events, oldest first.
  * @param took Puts what the api took among her chat's events.
  * @param failed Keeps the words where the api refused them or did not answer.
@@ -213,7 +262,10 @@ function useSending(
       sendChat(words).then(
         (entry) => {
           setSending((now) =>
-            now.filter((each) => each.id !== one.id).map((each) => ({ ...each, known: new Set([...each.known, personId(entry)]) })),
+            knowing(
+              now.filter((each) => each.id !== one.id),
+              [personId(entry)],
+            ),
           );
           took(entry);
         },
@@ -225,7 +277,8 @@ function useSending(
     },
     [events, took, failed],
   );
-  return { sending: stillSending(sending, events), send };
+  const readBefore = useCallback((read: readonly ChatEvent[]) => setSending((now) => knowing(now, personIds(read))), []);
+  return { sending: stillSending(sending, events), send, readBefore };
 }
 
 /**
@@ -239,9 +292,10 @@ function useSending(
  *
  * What the person writes goes to her outbox (`sendChat`), and is held in `sending` from the press until the api answers (`useSending`), so
  * her talk never loses it. Taken, it is one of her chat's events under the id her chat gives it, which the stream replaces by
- * (`mergeChatEvents`). One the api did not take is kept in this browser (`lib/chatOutbox.ts`) and survives a
- * reload. One the api refused (a 4xx) keeps the api's words of why and is never sent again on its own: the person sends it again, changes
- * it or throws it away. One the board lost (nothing answered, or a 5xx) is tried again every `CHAT_RETRY_MS` through `sendingOnce`, so
+ * (`mergeChatEvents`). One the api did not take is kept in this browser (`lib/chatOutbox.ts`,
+ * `useKept`), beside any other it did not take, and survives a reload: another message taken leaves it where it is. One the api refused
+ * (a 4xx) keeps the api's words of why and is never sent again on its own: the person sends it again, changes it or throws it away. One
+ * the board lost (nothing answered, or a 5xx) is tried again every `CHAT_RETRY_MS` through `sendingOnce`, so
  * the api coming back takes it once and no more.
  *
  * The read mark is posted for the event the panel says is on screen (`markRead`), once for each: the api never moves it back, and a
@@ -258,39 +312,17 @@ function useSending(
  */
 function useHeldChat() {
   const [state, setState] = useState<ChatFollowed>(() => unreadChat(true));
-  const [kept, setKept] = useState<ChatKept | null>(() => readKept());
   const [attempt, setAttempt] = useState(0);
   const marked = useRef<string | null>(null);
   const [draft, setDraft] = useState<ChatDraft | null>(null);
   const asked = useRef(0);
   const { answers, stopping, answer, stop } = useWrites(state.presence.answering);
 
-  useEffect(() => reading({ setState, tryAgain: () => setAttempt((n) => n + 1) }), [attempt]);
+  const took = useCallback((entry: ChatSent) => setState((s) => takenChat(s, personEvent(entry))), []);
+  const { failed, ...outbox } = useKept(took);
+  const { sending, send: sendWords, readBefore } = useSending(state.events, took, failed);
 
-  const took = useCallback((entry: ChatSent) => {
-    forgetKept();
-    setKept(null);
-    setState((s) => changedChat(s, { kind: 'events', events: [personEvent(entry)] }));
-  }, []);
-
-  const tryKept = useCallback((text: string) => sendingOnce(() => sendChat(text)).then(took), [took]);
-
-  const failed = useCallback((text: string, at: string, failure: unknown) => {
-    const next = keptAfter(text, at, failure);
-    keepUnsent(next.text, next.at, next.refused);
-    setKept(next);
-  }, []);
-
-  useEffect(() => {
-    if (kept === null || kept.refused !== undefined) return;
-    return retryKept(
-      () => tryKept(kept.text),
-      CHAT_RETRY_MS,
-      (failure) => failed(kept.text, kept.at, failure),
-    );
-  }, [kept, tryKept, failed]);
-
-  const { sending, send: sendWords } = useSending(state.events, took, failed);
+  useEffect(() => reading({ setState, tryAgain: () => setAttempt((n) => n + 1), onRead: readBefore }), [attempt, readBefore]);
 
   const send = useCallback(
     (text: string) => {
@@ -303,20 +335,6 @@ function useHeldChat() {
   const ask = useCallback((words: string) => {
     asked.current += 1;
     setDraft({ words, id: asked.current });
-  }, []);
-
-  const { resending, sendKept } = useResending(kept, tryKept, failed);
-
-  const edit = useCallback((text: string) => {
-    const words = text.trim();
-    if (!words) return;
-    writeKept(words);
-    setKept((now) => (now === null ? now : { ...now, text: words }));
-  }, []);
-
-  const discard = useCallback(() => {
-    forgetKept();
-    setKept(null);
   }, []);
 
   const markRead = useCallback((through: string) => {
@@ -333,8 +351,7 @@ function useHeldChat() {
   return {
     state,
     sending,
-    kept,
-    resending,
+    ...outbox,
     answers,
     stopping,
     draft,
@@ -342,9 +359,6 @@ function useHeldChat() {
     send,
     answer,
     stop,
-    sendKept,
-    editKept: edit,
-    discardKept: discard,
     markRead,
   };
 }

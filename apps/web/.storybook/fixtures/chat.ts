@@ -10,8 +10,8 @@ import type { NemiaChat } from '../../src/lib/useNemiaChat';
 export const CHAT: NemiaChat = {
   state: unreadChat(false),
   sending: [],
-  kept: null,
-  resending: false,
+  kept: [],
+  resending: new Set(),
   answers: new Map(),
   stopping: null,
   draft: null,

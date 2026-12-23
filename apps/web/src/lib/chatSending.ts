@@ -1,6 +1,7 @@
 /**
  * The words a person sent Nemia that the api has not answered yet, which her talk shows as their own from the press: what one is
- * (`Sending`), which of them still stand beside the events her chat holds (`stillSending`), and how they are drawn (`sendingItems`).
+ * (`Sending`), what each learns was said before it (`knowing`), which of them still stand beside the events her chat holds
+ * (`stillSending`), and how they are drawn (`sendingItems`).
  * Apart from `lib/chatOutbox.ts`, which keeps a message that did not go: a send in flight has neither failed nor been stored.
  *
  * Pure, so a node test proves each rule.
@@ -20,6 +21,15 @@ export type Sending = { id: string; text: string; at: string; known: ReadonlySet
  */
 export const personIds = (events: readonly ChatEvent[]) =>
   new Set(events.flatMap((event) => (event.kind === 'message' && event.from === 'person' ? [event.id] : [])));
+
+/**
+ * `sending` with the messages `ids` known to each: those are none of these words taken. Her history read while they are out brings what
+ * was said before them, and another send taken is that send's own.
+ * @param sending The words sent and not answered, oldest first.
+ * @param ids The ids of the person's messages that settle none of them.
+ */
+export const knowing = (sending: readonly Sending[], ids: Iterable<string>) =>
+  sending.map((one) => ({ ...one, known: new Set([...one.known, ...ids]) }));
 
 /**
  * Those of `sending` that still stand: her stream may bring a message before its own send is answered, so one goes once a message of

@@ -170,6 +170,15 @@ export function changedChat(s: ChatFollowed, c: ChatChange) {
   return { ...s, cursor: c.cursor };
 }
 
+/**
+ * `s` with the person's message `taken` among its events, as the send's own answer says it. Where her stream brought the message first,
+ * its event stands: it may already say when she was handed it, which the answer cannot.
+ * @param s Her chat as the panel holds it.
+ * @param taken The message as the api's answer to its send gives it.
+ */
+export const takenChat = (s: ChatFollowed, taken: ChatEvent) =>
+  s.events.some((event) => event.id === taken.id) ? s : changedChat(s, { kind: 'events', events: [taken] });
+
 /** The arrivals one of her stream's events brings: what it decoded, or its decode's `UnreadAnswer`, and the cursor its id is, if any. */
 const brought = (event: ChatChange | UnreadAnswer, id: string) => [event, ...(id ? [{ kind: 'cursor' as const, cursor: id }] : [])];
 

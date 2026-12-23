@@ -1,6 +1,6 @@
 /**
  * Nemia's chat, as the canvas draws it: her header, the band that says why she stopped or that the board lost the daemon, her talk, the
- * message this browser kept, and the composer. A kept message the api refused raises no band: its own line under it says what the api
+ * messages this browser kept, and the composer. A kept message the api refused raises no band: its own line under it says what the api
  * said. In her side sheet beside the page (`HerSheet`), with no frame of its own, the sheet being its frame; or the page of its own at
  * `/chat`, the same panel full-bleed in the look's cut frame — alive while her session is up, a quiet outline while she is down. Either
  * way it takes the whole of the room it is given, so its header and its controls, and its composer, are all inside the window. What may
@@ -96,6 +96,41 @@ function StopRefusal({ write }: { write: NemiaChat['stopping'] }) {
   return write?.kind === 'refused' ? <Refusal error={write.error} not="Not stopped" /> : null;
 }
 
+/**
+ * The oldest of the kept messages the board lost, which it is trying again; none where the api refused each.
+ * @param kept The messages that did not go, oldest first.
+ */
+const lostOf = (kept: NemiaChat['kept']) => kept.find((one) => one.refused === undefined);
+
+/**
+ * The messages this browser kept, oldest first, and the band that says the daemon does not answer while one of them is lost. One keeps
+ * its room; several take half the panel at most and scroll in it, so the band and the composer stay in the window.
+ */
+function Unsent({ chat, now }: { chat: NemiaChat; now: Date }) {
+  const lost = lostOf(chat.kept);
+  return (
+    <>
+      <div className={cn('flex shrink-0 flex-col gap-3.5', chat.kept.length > 1 && 'max-h-1/2 overflow-y-auto')}>
+        {chat.kept.map((one) => (
+          <ChatKeptMessage
+            key={one.at}
+            kept={one}
+            sending={chat.resending.has(one.at)}
+            onAgain={() => chat.sendKept(one)}
+            onEdit={(text) => chat.editKept(one, text)}
+            onDiscard={() => chat.discardKept(one)}
+          />
+        ))}
+      </div>
+      {lost !== undefined && (
+        <div className="shrink-0">
+          <ChatLostBand since={lost.at} now={now} />
+        </div>
+      )}
+    </>
+  );
+}
+
 /** The panel: everything the canvas's states draw, each part deciding for itself whether it is drawn. */
 export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }: Props) {
   const { state, kept } = chat;
@@ -143,24 +178,13 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
           </TalkEmpty>
         )
       )}
-      {kept !== null && (
-        <div className="flex shrink-0 flex-col gap-3.5">
-          <ChatKeptMessage
-            kept={kept}
-            sending={chat.resending}
-            onAgain={chat.sendKept}
-            onEdit={chat.editKept}
-            onDiscard={chat.discardKept}
-          />
-          {kept.refused === undefined && <ChatLostBand since={kept.at} now={now} />}
-        </div>
-      )}
+      {kept.length > 0 && <Unsent chat={chat} now={now} />}
       <div className="shrink-0">
         <Composer
           {...startOf(chat.draft, back)}
           marks="chat"
           label="Message to Nemia"
-          placeholder={composerWords(presence, inWords !== undefined, kept?.refused !== undefined, state.loading)}
+          placeholder={composerWords(presence, inWords !== undefined, kept.length > 0 && lostOf(kept) === undefined, state.loading)}
           off={presence.notSent}
           sendLabel="Send"
           onSend={sendOf(chat, inWords)}

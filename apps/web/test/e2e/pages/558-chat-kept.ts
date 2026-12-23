@@ -54,11 +54,75 @@ async function wrote(page: Page, words: string, open = false) {
   return panel;
 }
 
+/** Two messages sent together: the one this page fails, and the one it holds and then lets through. */
+const LOST = 'Hold the first card.';
+const TAKEN = 'Then land the second one.';
+
+/**
+ * Two sends out at once. One fails while the other is out, and still stands as not sent once the other is taken, until the board has sent
+ * it again. Then both fail, and both stand, through a reload too.
+ */
+async function sentTogether(page: Page, isSend: (url: URL) => boolean) {
+  const kept = chatPanelOf(page).locator('[data-chat-bubble="kept"]');
+  const mine = chatPanelOf(page).locator('[data-chat-bubble="person"]');
+  const sending = chatPanelOf(page).locator('[data-chat-sending]');
+  let release = () => {};
+  const released = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(isSend, async (route) => {
+    if ((route.request().postData() ?? '').includes(LOST)) return route.abort('connectionrefused');
+    await released;
+    return route.continue();
+  });
+  try {
+    await wrote(page, TAKEN, true);
+    await expectCount(sending, 1, 'the first of the two is out');
+    await wrote(page, LOST, true);
+    await expectTexts(kept, [LOST], 'the one that fails is kept while the other is still out');
+  } finally {
+    release();
+  }
+  await expectCount(sending, 0, 'the other is taken');
+  await expectVisible(mine.filter({ hasText: TAKEN }), 'and stands as the person’s own');
+  await expectTexts(kept, [LOST], 'and the kept one was not thrown away with it');
+  await page.unroute(isSend);
+  await expectVisible(mine.filter({ hasText: LOST }), 'until the board has sent it again');
+  await expectCount(kept, 0, 'and nothing is kept any more');
+
+  let fail = () => {};
+  const failing = new Promise<void>((done) => {
+    fail = done;
+  });
+  await page.route(isSend, async (route) => {
+    await failing;
+    return route.abort('connectionrefused');
+  });
+  try {
+    await wrote(page, LOST, true);
+    await wrote(page, TAKEN, true);
+    await expectCount(sending, 2, 'both are out');
+  } finally {
+    fail();
+  }
+  await expectTexts(kept, [LOST, TAKEN], 'both failing, both are kept, neither in the other’s place');
+  await page.reload({ waitUntil: 'load' });
+  await idle(page);
+  await openChat(page);
+  await expectTexts(kept, [LOST, TAKEN], 'through a reload');
+  for (let left = 2; left > 0; left -= 1) {
+    await chatPanelOf(page).locator('[data-chat-kept]').first().getByRole('button', { name: 'Discard' }).click();
+    await expectCount(kept, left - 1, 'Discard throws away the one it is pressed on');
+  }
+  await page.unroute(isSend);
+}
+
 export default {
   /**
    * A message the api would not take: kept in this browser, drawn as not sent with the daemon said unreachable, changed, kept through a
    * reload, and taken exactly once when the api answers again — the board trying it on its own, with no press of the person's. Then a
-   * message the api answers and refuses: kept with the api's own words, no band, and never sent again but on the person's press.
+   * message the api answers and refuses: kept with the api's own words, no band, and never sent again but on the person's press. Then two
+   * messages sent together, of which one that fails is never lost to the other (`sentTogether`).
    *
    * The refusal is this page's own: the send is aborted, as a daemon that is gone aborts it, so it runs on a page of its own whose watch
    * expects exactly those failures. Her task and her level are the page's, taken back after; the message the api finally takes goes with
@@ -166,6 +230,8 @@ export default {
       await kept.getByRole('button', { name: 'Discard' }).click();
       await expectCount(refused.locator('[data-chat-kept]'), 0, 'Discard throws it away');
       await down.unroute(isSend);
+
+      await sentTogether(down, isSend);
 
       const unexpected = problems().filter(
         (problem) =>

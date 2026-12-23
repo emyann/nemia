@@ -443,7 +443,8 @@ here.
   conversation's alone stays in that conversation's folder: hers is `components/nemia/chat/` (her kept message, her asks), a step's session's
   is `components/step/session/` (its brief, its told turns, its closeout, its bands, its composer). A `Composer` whose `onSend` returns
   a promise holds the words, read-only, until it settles, and keeps them where it is refused; hers returns none, so Enter sends on, and
-  the words on their way are drawn in the talk (`lib/chatSending.ts`).
+  the words on their way are drawn in the talk (`lib/chatSending.ts`), and those that did not go are kept, each on its own
+  (`lib/chatOutbox.ts`).
 - The frame is a row over the machine bar (`components/frame/MachineBar.tsx`, `--frame-foot` tall: the gauges, the version, the
   pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory under a + that opens the
   New factory page, `/new-factory`, the open factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the

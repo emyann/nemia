@@ -571,6 +571,20 @@ describe("a task that asks 64Mi is admitted while the room is under the engine's
   });
 });
 
+test("a task that asks no memory, '0', is admitted on a machine with no room, where one that asks 64Mi waits for memory", async () => {
+  const t = teardowns();
+  const full = { totalBytes: 16 * GI, availableBytes: 0 };
+  const { engine } = resizedBoard(memoryJournal(), new Map<string, Sighting>(), full, { limit: '8Gi', request: '2560Mi' });
+  const file = (id: string, memory: string) =>
+    Effect.runPromise(engine.file({ id, brief: id, cwd: '/r', queued: true, resources: { requests: { memory } } }));
+  const verdict = await file('a-verdict', '0');
+  const small = await file('b-small', '64Mi');
+  const { views } = await Effect.runPromise(engine.tick());
+  assert.equal(views.find((v) => v.id === verdict)?.admission, 'admitted');
+  assert.equal(views.find((v) => v.id === small)?.waits?.for, 'memory');
+  await t.end();
+});
+
 describe("the engine's defaults, as its admission holds them: a harness that runs a process here takes them, a remote agent's task and a harness the engine does not have none, and an engine with none gives none", () => {
   let sized!: ((harness: string | undefined) => import('../src/core/state.ts').TaskResources | undefined) | undefined;
   beforeAll(() => {

@@ -21,7 +21,7 @@ import { readWords, type Consumed } from '../usage/usage.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { StepMeaning } from '../../contracts/step-meaning.contract.ts';
-import { resultSteps } from '../branches/index.ts';
+import { resultBranchesOf } from '../branches/index.ts';
 import { runWords } from '../route/routed/index.ts';
 import type { DecideLabel, RunStatusWord } from 'objects';
 import { checksPhase } from '../check/index.ts';
@@ -171,9 +171,7 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
     } satisfies Decision;
   }
 
-  const branches = resultSteps(steps)
-    .map((s) => run.steps[s.name]?.branch)
-    .filter((b): b is string => Boolean(b));
+  const branches = resultBranchesOf(run, steps);
 
   const direct = run.branch !== undefined && branches.includes(run.branch);
 
@@ -295,7 +293,7 @@ export function runCostWords(run: Run, spendOf: SpendOf) {
  * A verb `nemia decide` offers a person for one step (`retryOffers`, `roundOffers`, `mergeOffer`): the sentence it prints, and the bare
  * command that sentence ends on — `nemia retry <run> <step>`, with `--recheck`, `--fresh`, `--budget <amount>` or `--message
  * "<objection>"`; `nemia retry <run> <step> --round`, with `--budget <amount>` past a cap; `nemia approve <run> <step> --message "<why>"`
- * of a loop out of rounds; or `nemia refresh <run> <step> --base`.
+ * of a loop out of rounds; or `nemia refresh <run> <step> --base`, with `--message` where a step past the loop failed.
  */
 export type Offer = { step: string; command: string; said: string };
 
@@ -315,10 +313,11 @@ export type DecideCommand = {
 
 /**
  * The label of an offer's command, its verb's: an approval (`nemia approve` of a loop out of rounds: a gate's approval is no offer), a
- * refresh of the base (`nemia refresh --base`), a send-back with its objection, or once more.
+ * refresh of the base (`nemia refresh --base`), a send-back with its objection or with what to fix (`--base --message`), or once more.
  */
 const labelOf = (command: string) => {
   if (command.startsWith('nemia approve ')) return 'approve';
+  if (command.startsWith('nemia refresh ') && command.includes(' --base --message ')) return 'send back';
   if (command.startsWith('nemia refresh ') && command.endsWith(' --base')) return 'refresh';
   return command.endsWith('--message "<objection>"') ? 'send back' : 'once more';
 };

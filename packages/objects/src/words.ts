@@ -137,8 +137,9 @@ export const PLACE_KINDS = ['git', 'folder'] as const;
 /** One of `PLACE_KINDS`. */
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
-/** Why a try was moved behind the one that replaced it: the run's word, a person's mode, a round, a merge, a sending back. */
-export const TRY_CAUSES = ['retries', 'signoff', 'continue', 'fresh', 'recheck', 'round', 'merge', 'back'] as const;
+/** Why a try was moved behind the one that replaced it: the run's word, a person's mode, a round, a merge, a condition written
+ * again, a sending back. */
+export const TRY_CAUSES = ['retries', 'signoff', 'continue', 'fresh', 'recheck', 'round', 'merge', 'condition', 'back'] as const;
 
 /** One of `TRY_CAUSES`. */
 export type TryCause = (typeof TRY_CAUSES)[number];

@@ -264,6 +264,15 @@ export const StepTry = Schema.Struct({
   cause: Schema.NullOr(Schema.Literals(TRY_CAUSES)).annotate({
     description: 'Why it was moved behind, as a code; null for the current try.',
   }),
+  sentBack: Schema.optionalKey(
+    Schema.Struct({
+      by: Schema.optionalKey(Actor),
+      message: Schema.optionalKey(Schema.String.annotate({ description: 'What the work was sent back for, in the words given.' })),
+    }).annotate({
+      description:
+        "On a try the loop's work was sent back over (cause merge): who sent it back and what for, each where it was said. Absent on any other try.",
+    }),
+  ),
   current: Schema.Boolean.annotate({ description: "Whether it is the step's current try." }),
   taskId: NullString.annotate({
     description: 'Its task; null while none was filed, and always for a try of a wait node, which runs no session.',

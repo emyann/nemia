@@ -73,6 +73,7 @@ export const TASK_HEADINGS = {
   'The routes you choose between': 'run',
   'What each workflow says of itself': 'run',
   'Merge <base>': 'run',
+  'Sent back': 'run',
   'A merge of <base>, <round>': 'run',
   'Your closeout before the merge': 'run',
   'Skill <name>': 'run',
@@ -420,9 +421,10 @@ export type RoundBriefing = {
    */
   said?: readonly Said[];
   /**
-   * On a merge (`by: 'merge'`): the base branch and the commit of it the target merges (`mergeSection`).
+   * On a merge (`by: 'merge'`): the base branch and the commit of it the target merges, and what the asker sent the work back for
+   * (`mergeSection`).
    */
-  merge?: { onto: string; sha: string; conflicts?: readonly string[] };
+  merge?: { onto: string; sha: string; conflicts?: readonly string[]; message?: string };
 };
 
 /**

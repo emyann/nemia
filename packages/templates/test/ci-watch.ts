@@ -19,7 +19,8 @@ export const BRANCH = 'wf/r-1/run';
 
 /**
  * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the step asked (`NEMIA_MERGES` of them moved behind by a
- * merge, then `NEMIA_RETRIES` by `retries:`), the current one signed off with the fields of `NEMIA_CLOSEOUT` where a test gives them, a
+ * merge, each with the `sentBack` `NEMIA_SENT` gives it in turn, then `NEMIA_RETRIES` by `retries:`), the current one signed off with the
+ * fields of `NEMIA_CLOSEOUT` where a test gives them, a
  * field whose JSON is over 2,000 characters left out unless `--fields` names it, as the api leaves it; `check-output` a line matched on
  * each try `NEMIA_ASKED_TRIES` names (comma-separated), `refresh` exits 0 or 1 saying `NEMIA_REFRESH_REFUSED`, each recorded as asked;
  * any other call is a condition written.
@@ -33,7 +34,8 @@ if (argv[0] === 'get') {
   fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
   const merges = Number(process.env.NEMIA_MERGES || 0);
   const retries = Number(process.env.NEMIA_RETRIES || 0);
-  const tries = Array.from({ length: merges + retries }, (_, i) => ({ try: i + 1, cause: i < merges ? 'merge' : 'retries', current: false }));
+  const sent = JSON.parse(process.env.NEMIA_SENT || '[]');
+  const tries = Array.from({ length: merges + retries }, (_, i) => ({ try: i + 1, cause: i < merges ? 'merge' : 'retries', current: false, sentBack: sent[i] }));
   const named = argv.includes('--fields') ? argv[argv.indexOf('--fields') + 1].split(',') : null;
   const keeps = ([name, value]) => (named ? named.includes(name) : JSON.stringify(value).length <= 2000);
   const said = process.env.NEMIA_CLOSEOUT;

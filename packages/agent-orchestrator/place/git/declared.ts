@@ -39,6 +39,7 @@ export const declared: PlaceDeclared = {
     merge: 'git merge {sha}',
     showMerge: 'git show --remerge-diff',
     lastMerge: 'git log --merges -1',
+    showSince: 'git log -p --first-parent --remerge-diff {from}..HEAD',
   },
   needs: [
     {

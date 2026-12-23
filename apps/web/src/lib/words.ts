@@ -8,7 +8,7 @@
 import type { ProposalPhase } from 'objects';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
-import type { NodeKind, StepCheck, WaitOn } from 'objects';
+import type { NodeKind, StepCheck, TryCause, WaitOn } from 'objects';
 
 /** A check's verdict: its result, and the code it exited with. */
 type CheckVerdict = NonNullable<StepCheck['verdict']>;
@@ -424,6 +424,15 @@ export const OFFERS = {
     button: 'Raise budget',
     buttons: { round: 'Raise budget', recheck: 'Recheck', answer: 'Raise and answer' },
   },
+  'send-back': {
+    said: 'failed',
+    form: (step: string) => `Send back the work of ${step}`,
+    field: () => 'What to fix (optional)',
+    placeholder: 'What to fix. Empty: what is said above.',
+    button: 'Send back',
+    again: 'Check again',
+    asked: 'sent back; the next tick files it',
+  },
   continue: {
     said: 'is asked to stop; its next try follows',
     form: (step: string) => `Continue ${step}`,
@@ -458,6 +467,22 @@ export const SERIES = {
   },
   beside: 'Your words (optional)',
 } as const;
+
+/**
+ * How a try was reached, by the cause that replaced the one before it (`tryLabel`): the store's own word where it reads as one, and words
+ * for a check judged again because the condition it waits on was written again.
+ */
+export const TRY_WORDS: Readonly<Record<TryCause, string>> = {
+  retries: 'retries',
+  signoff: 'signoff',
+  continue: 'continue',
+  fresh: 'fresh',
+  recheck: 'recheck',
+  round: 'round',
+  merge: 'merge',
+  condition: 'condition changed',
+  back: 'back',
+};
 
 /** What every offer's words hold (`OFFERS`). */
 interface OfferWords {

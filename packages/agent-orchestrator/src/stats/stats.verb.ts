@@ -23,7 +23,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { stepsOrWhy } from '../steps/steps.verb.ts';
 import { closeoutReader, everyTryOf, taskCloseout, taskPhasesRead } from '../views/views.verb.ts';
-import { standingsOf, type BranchReader } from '../branches/branches.store.ts';
+import { mergedOf, standingsOf, type BranchReader } from '../branches/branches.store.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
@@ -57,7 +57,8 @@ const frozenRun = (home: string, run: Run, steps: readonly StepSpec[]) =>
 
 /**
  * Whether every result branch of a run is on its base, as the tick's last reading of where the branches stand says (`standing.json`):
- * null for a run with no result branch, a folder run's among them, and where any of its branches was not read.
+ * null for a run with no result branch, a folder run's among them, for one whose branches hold no work past its base (an intake), which
+ * merged nothing, and where any of its branches was not read.
  * @param run The run.
  * @param steps Its steps.
  * @param git What reads the branches off the tick's last reading.
@@ -65,7 +66,8 @@ const frozenRun = (home: string, run: Run, steps: readonly StepSpec[]) =>
 export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReader) => {
   const standings = standingsOf(run, steps, git);
   if (!standings.length || standings.some((s) => s.where === 'unread')) return null;
-  return standings.every((s) => s.where === 'on');
+  const on = standings.every((s) => s.where === 'on');
+  return on && standings.every((s) => mergedOf(run, git)(s.branch) === 'unchanged') ? null : on;
 };
 
 /**

@@ -68,6 +68,7 @@ test('a refresh that merges the base is told from one of the revisions, and so i
   const takeBack = { command: 'nemia refresh r-1 --base --off' };
   assert.equal(line(refresh), 'refreshed the run r-1');
   assert.equal(line({ ...ofStep, takeBack }), 'asked to merge the base into build in r-1');
+  assert.equal(line({ ...ofStep, words: 'fix the lint' }), 'sent back build in r-1');
   assert.equal(line({ ...refresh, takeBack }), 'asked to merge the base into the run r-1');
   assert.equal(line({ ...ofStep, takesBack: true }), 'took back the merge of the base into build in r-1');
   assert.equal(line({ ...refresh, takesBack: true }), 'took back the merge of the base into the run r-1');

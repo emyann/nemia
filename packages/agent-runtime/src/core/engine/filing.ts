@@ -100,7 +100,9 @@ const shownValue = (v: unknown) => (typeof v === 'number' ? String(v) : JSON.str
 
 /**
  * Why a task's `resources.<part>` (`limits` or `requests`) cannot be held, or `undefined`: anything but an object of `memory` alone,
- * and a `memory` that is no quantity `memoryBytesOf` reads (`memoryQuantityRefusal`'s words).
+ * and a `memory` that is no quantity `memoryBytesOf` reads (`memoryQuantityRefusal`'s words). A request of `'0'` is held, as a
+ * container's is: the task asks no room of the machine, and is admitted whatever is free. A limit of `'0'` is refused, since nothing runs
+ * under it.
  */
 const memoryPartRefusalOf = (part: 'limits' | 'requests', given: unknown) => {
   if (given === undefined) return undefined;
@@ -114,6 +116,7 @@ const memoryPartRefusalOf = (part: 'limits' | 'requests', given: unknown) => {
   if (memory === undefined) return undefined;
   if (typeof memory !== 'string')
     return `\`resources.${part}.memory: ${shownValue(memory)}\` is not a quantity: write it as a string, like \`'8Gi'\` or \`'512Mi'\`.`;
+  if (part === 'requests' && memory === '0') return undefined;
   const words = memoryQuantityRefusal(memory);
   return words === undefined ? undefined : `\`resources.${part}.memory\`: ${words}`;
 };

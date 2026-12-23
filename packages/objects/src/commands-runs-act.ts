@@ -209,22 +209,42 @@ export const ROUTE_WORDS = {
   class: 'act',
 } as const satisfies CommandWords;
 
-/** The refusal of a step, or `--off`, given without `--base`, which alone takes them; null where none is. */
-export function refreshRefusal({ runId, step, base, off }: Args) {
+/** Why the words a send-back carries do not go as they were typed: without `--base`, with `--off`, or blank. None where they do. */
+function sentBackRefusal({ runId, step, base, off, message }: Args) {
+  if (message === undefined) return null;
+  const at = `nemia refresh ${typeof runId === 'string' ? runId : '<runId>'}${typeof step === 'string' ? ` ${step}` : ''} --base`;
+  const sent = `${at} --message "<what to fix>"`;
+  if (base !== true) return `--message says what a loop's work is sent back for, so it goes with --base: ${sent}.`;
+  if (off === true) return `--off takes back the ask as it was made, so it takes no --message: ${at} --off.`;
+  return typeof message !== 'string' || message.trim() === '' ? `--message is empty: say what the work is sent back for: ${sent}.` : null;
+}
+
+/**
+ * The refusal of a step, `--off` or `--message` given without `--base`, which alone takes them, of a `--message` that says nothing, and of
+ * one beside `--off`, which takes back an ask and says nothing; null where none is.
+ * @param args What was typed: the run, the step, and each flag.
+ */
+export function refreshRefusal(args: Args) {
+  const { runId, step, base, off } = args;
   const id = typeof runId === 'string' ? runId : '<runId>';
   if (base !== true && off === true)
     return `--off takes back a merge of the base asked of a loop, so it goes with --base: nemia refresh ${id}${typeof step === 'string' ? ` ${step}` : ''} --base --off. New revisions taken are not taken back.`;
+  const misplaced = sentBackRefusal(args);
+  if (misplaced !== null) return misplaced;
   return base !== true && typeof step === 'string'
     ? `nemia refresh takes a step only with --base, which merges the base into the work of the loop it closes: nemia refresh ${id} ${step} --base. The new revisions are the whole run's: nemia refresh ${id}.`
     : null;
 }
+
+/** The command line that sends a loop's work back with words, as `nemia refresh`'s refusals say it. */
+const SENT_BACK_FORM = 'nemia refresh <runId> [<step>] --base --message "<what to fix>"';
 
 /** `nemia refresh`: a run pinned to the new revisions, or with `--base` a loop's work sent back to merge its base. */
 export const REFRESH_WORDS = {
   name: 'refresh',
   port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.refresh' }],
-  usage: '<runId> [<step>] [--base [--off]]',
+  usage: '<runId> [<step>] [--base [--message <text>] [--off]]',
   help: [
     'take the new revisions: a run keeps the workflow, agents, skills and',
     "factory's rules it resolved when it started, and this pins it to the",
@@ -239,6 +259,9 @@ export const REFRESH_WORDS = {
     'cleanly goes back to merge it, once, on the next tick, on the round it',
     'is on, which the merge does not spend; the step is the one that closes',
     'the loop, left out where the run has one loop;',
+    "--base --message <text>: send the loop's work back for what you say, on",
+    'the round it is on: it takes its base in and fixes what the text names,',
+    'even where the base merges cleanly, and the steps past the loop run again;',
     '--base --off: take back that merge, asked and not yet filed: the ask',
     'is set aside, never deleted, and the loop waits on you again',
   ],
@@ -249,10 +272,17 @@ export const REFRESH_WORDS = {
     ],
     flags: [
       { flag: '--base', kind: 'switch', key: 'base' },
+      {
+        flag: '--message',
+        kind: 'text',
+        key: 'message',
+        takes: `--message takes what the loop's work is sent back for, quoted: ${SENT_BACK_FORM}`,
+        twice: `nemia refresh takes --message once: put all your words in it, quoted — ${SENT_BACK_FORM}.`,
+      },
       { flag: '--off', kind: 'switch', key: 'off' },
     ],
     unknown: (arg) =>
-      `nemia refresh takes one run's id, and with --base the step that closes the loop whose work merges, and --off: not ${arg}. nemia refresh <runId>, or nemia refresh <runId> [<step>] --base [--off].`,
+      `nemia refresh takes one run's id, and with --base the step that closes the loop whose work merges, --message and --off: not ${arg}. nemia refresh <runId>, or nemia refresh <runId> [<step>] --base [--message <text>] [--off].`,
     missing: 'nemia refresh takes the run to pin to the new revisions: nemia refresh <runId>.',
   },
   check: refreshRefusal,

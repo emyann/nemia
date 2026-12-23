@@ -16,7 +16,7 @@
  */
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect, PubSub, Stream } from 'effect';
+import { Effect, PubSub, Option, Stream } from 'effect';
 import { storeWritesLayer, StoreWrites } from '../src/pace/pace.store.ts';
 import { bell, until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
@@ -50,7 +50,10 @@ import {
 } from '../src/chat/chat.store.ts';
 import { answeredBefore, askOf, asksWaiting, framedFor, presenceOf, projectChat } from '../src/chat/chat.ts';
 import { answersDue, answersOwed, closesOwed, sayOutbox, outboxOwed, recordAsks } from '../src/chat/say.verb.ts';
+import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
+import type { StatusDoc } from '../src/run-status/run-status.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
+import { plantRun } from '../testing.ts';
 import { typed } from './typed.ts';
 
 const ENV: Env = { ...process.env, WF_ROOT: scratch('wf-nemia-chat-'), WF_VERIFY_REST: '1' };
@@ -81,12 +84,24 @@ const saidTo = (id: string) => stage.board().said.filter((one) => one.taskId ===
 /** Each answer written into a call of the task `id`, in order. */
 const answeredIn = (id: string) => stage.board().answered.filter((one) => one.taskId === id);
 
+/** The status of the run `name` as the run controller writes it, in `state`. */
+const statusOf = (name: string, state: 'waiting' | 'finished') => {
+  const read = recordIn(
+    JSON.stringify({
+      metadata: { name, namespace: 'default', creationTimestamp: '2026-10-14T09:30:00.000Z', labels: { workflow: 'w' } },
+      spec: { steps: [] },
+      status: { phase: 'running', state, outcome: null, finishedAt: null },
+    }),
+  );
+  assert.ok(read !== null);
+  return read satisfies StatusDoc;
+};
+
 /** What a reader at `after` lists of the chat at `place` before it follows anything: `followChat`'s first answer. */
 const since = (place: ChatPlace, after: string | undefined) =>
   followChat(
     () => place,
     after,
-    {},
     () => Stream.empty,
   ).pipe(Effect.map((f) => f.first));
 
@@ -380,7 +395,6 @@ describe('Her chat read: a history across two attempts, a stream since its curso
         followChat(
           () => followed,
           undefined,
-          {},
           (task, caught) => follows.next(task, caught),
           { filesMs: 5, beatMs: 5 },
         ),
@@ -435,6 +449,26 @@ describe('Her chat read: a history across two attempts, a stream since its curso
       assert.ok(follows.count >= 2, 'the follow is asked for again after it ended');
     },
   );
+  s.test('a run that comes to wait on the person is counted while the chat is followed, and once it is finished no longer', async () => {
+    const counted = await twoAttempts('counted');
+    const { first, rest } = await run(
+      followChat(
+        () => counted,
+        undefined,
+        () => Stream.never,
+        { filesMs: 5, beatMs: 5 },
+      ),
+    );
+    assert.equal(first.presence.waitsOnYou, 0);
+    const next = (waits: number) =>
+      run(Stream.runHead(rest.pipe(Stream.filter((x) => x.kind === 'changes' && x.changes.presence.waitsOnYou === waits))));
+    plantRun(ENV.WF_ROOT ?? '', 'asks', JSON.stringify({ id: 'asks' }));
+    await run(runStatusesWritten(new Map([['asks', statusOf('asks', 'waiting')]])));
+    assert.ok(Option.isSome(await next(1)), 'counted off its status, with no line of the feed');
+    assert.equal((await run(chatHistory(counted))).presence.waitsOnYou, 1);
+    await run(runStatusesWritten(new Map([['asks', statusOf('asks', 'finished')]])));
+    assert.ok(Option.isSome(await next(0)));
+  });
   s.test('the read mark moves forward only, and unread follows it', async () => {
     const marked = await twoAttempts('mark');
     await run(chatRead(marked, 'm:2:c'));

@@ -256,6 +256,18 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
 });
 
 /**
+ * How many runs wait on the person across every factory, as the board's list counts them (`metadata.counts.waiting`): one count of the
+ * `runs` table by its state, no run read or judged, so it is asked as often as a run moves.
+ */
+export const runsWaiting = Effect.gen(function* () {
+  const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
+  const [row] = yield* keyspace.rows.all<{ readonly n: number }>(
+    "SELECT COUNT(*) AS n FROM runs WHERE status IS NOT NULL AND state = 'waiting'",
+  );
+  return row?.n ?? 0;
+});
+
+/**
  * Whether `run` is in `namespace`: `NotFound` where it is not, in the words of a run no name matches, since a run is in exactly one
  * namespace and a read or an action addressed under another finds none.
  * @param run The run read: its id, and the factory its record names.

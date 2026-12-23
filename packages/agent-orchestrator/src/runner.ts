@@ -669,7 +669,7 @@ export { kindsDrift, REVISION_KINDS, stepsDrift, type Drift } from './revisions/
 export { driftNow } from './revisions/pin.verb.ts';
 export type { Pin } from './revisions/revisions.ts';
 export { chatAnswer, chatHistory, chatRead, chatSay, chatStop, FILES_CHECK_MS, followChat, RECORD_BEAT_MS } from './chat/chat.verb.ts';
-export type { ChatChanges, ChatFollow, ChatFollowed, ChatHistory, ChatReads, ChatSent } from './chat/chat.verb.ts';
+export type { ChatChanges, ChatFollow, ChatFollowed, ChatHistory, ChatSent } from './chat/chat.verb.ts';
 export type { Ask, AskEvent, AskOption, AskPick, AskQuestion, ChatEvent, Presence } from './chat/index.ts';
 export { NEMIA_SKILLS, nemiaChatPlace } from './nemia/nemia.store.ts';
 

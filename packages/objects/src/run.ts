@@ -54,12 +54,35 @@ import {
   STEP_STATUSES,
   WAIT_ON,
   QUEUED_TASKS,
+  SETUP_REASONS,
+  SETUP_STATES,
 } from './words.ts';
 import { runCodesLegal, stepCodesLegal, tryCodesLegal, type RunCodes, type StepCodes, type TryCodes } from './codes.ts';
 
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
+
+/**
+ * One thing that must be ready before a run starts a step: its name, who sees to it, whether the run needs it, and where it stands. It
+ * names nothing of what is made or who makes it, so any holder's duty is said the same way.
+ */
+export const SetupDuty = Schema.Struct({
+  name: Schema.String.annotate({ description: 'What must be ready, by its name.' }),
+  holder: Schema.String.annotate({ description: 'Who sees to it, by name.' }),
+  required: Schema.Boolean.annotate({
+    description: 'Whether the run starts no step until it is done; one that is not required holds nothing, and is tried again.',
+  }),
+  state: Schema.Literals(SETUP_STATES).annotate({
+    description: 'Where it stands now: pending, still to be done; done; or failed, and tried again by itself.',
+  }),
+  reason: Schema.NullOr(Schema.Literals(SETUP_REASONS)).annotate({
+    description:
+      'Why it is not done: NotMade, never made yet; Removed, made once and removed since; SourceGone, what it is made from is gone; MakeFailed, making it failed. Null once done.',
+  }),
+  message: Schema.NullOr(Schema.String).annotate({ description: 'What a person reads of it, and what to do; null once done.' }),
+});
+export type SetupDuty = typeof SetupDuty.Type;
 const NullString = Schema.NullOr(Schema.String);
 const NullNumber = Schema.NullOr(Schema.Finite);
 const NullBoolean = Schema.NullOr(Schema.Boolean);
@@ -763,6 +786,10 @@ export const RunStatus = Schema.Struct({
     files: Schema.Boolean.annotate({ description: "Whether its steps' files directory is still on disk." }),
   }).annotate({
     description: "What of the run is still on disk: its worktrees, and its steps' files directory.",
+  }),
+  setup: Schema.Array(SetupDuty).annotate({
+    description:
+      'What must be ready before the run starts a step, in the order it is done, each as it stands now; empty for a run that needs nothing made.',
   }),
   holdUntil: Strings.annotate({ description: 'The runs the hold on this run waits for; empty where it names none or nobody holds it.' }),
   read: Schema.NullOr(

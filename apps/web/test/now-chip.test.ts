@@ -44,12 +44,13 @@ describe('nowStandsOf: where a step stands, by its state, what it waits on and t
     for (const [state, stands] of Object.entries(STANDS) as Array<[StepState, NowStands]>)
       assert.equal(nowStandsOf(state, null, false), stands, state);
   });
-  test('a step to come by what it waits on: another run, the pause, a hold', () => {
+  test('a step to come by what it waits on: another run, the pause, a hold, the setup', () => {
     const on: Record<WaitOn, NowStands> = {
       run: 'waitsOnARun',
       limit: 'waitsForASlot',
       pause: 'atRest',
       hold: 'held',
+      setup: 'toCome',
     };
     for (const [thing, stands] of Object.entries(on) as Array<[WaitOn, NowStands]>)
       assert.equal(nowStandsOf('waiting', thing, false), stands, thing);

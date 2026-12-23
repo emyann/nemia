@@ -33,7 +33,7 @@ import {
   type Provisioned,
 } from './workspace.ts';
 import { folderPlace, inputsRoot } from '../record/places.store.ts';
-import { isRepositoryRun, type Run } from '../record/record.ts';
+import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { lstatOf, runsDir } from '../record/record.store.ts';
 import { countSpawn } from '../meter/tally.store.ts';
@@ -578,8 +578,14 @@ export type Cut = {
   readonly notes: readonly string[];
 };
 
-/** A step's workspace made, or why it was not, in words for the run's log. */
-export type CutOutcome = { readonly cut: Cut } | { readonly uncut: string };
+/**
+ * Why a step's workspace was not made: in words for the run's log, the place's own words alone (`why`), and whether what it was to be made
+ * from is gone.
+ */
+export type Uncut = { readonly uncut: string; readonly why: string; readonly gone: boolean };
+
+/** A step's workspace made, or why it was not. */
+export type CutOutcome = { readonly cut: Cut } | Uncut;
 
 /**
  * What the run's log says of step `name`'s workspace: the notes of its cut, or why it was not cut.
@@ -590,7 +596,7 @@ export const cutNotes = (name: string, made: CutOutcome) =>
   ('cut' in made ? made.cut.notes : [made.uncut]).map((note) => `${name}: ${note}`);
 
 /** Why a step's workspace was not made. */
-const uncut = (words: string) => ({ uncut: `not cut — ${words}` });
+const uncut = (why: string, gone = false) => ({ uncut: `not cut — ${why}`, why, gone }) satisfies Uncut;
 
 /** Whether `made` is `at` itself, by real path; false where either is not there to resolve. */
 function madeAt(made: string, at: string) {
@@ -608,7 +614,7 @@ function madeAt(made: string, at: string) {
  */
 const madeBy = Effect.fn('madeBy')(function* (place: Place, request: PlaceRequests['make']) {
   const outcome = yield* place.ask('make', request);
-  if ('refused' in outcome) return uncut(`the place refused: ${outcome.refused}`);
+  if ('refused' in outcome) return uncut(`the place refused: ${outcome.refused}`, outcome.sourceGone === true);
   if ('unread' in outcome) return uncut(`the place's make was not heard: ${outcome.unread.said}; asked again on the next pass`);
   if (!madeAt(outcome.answer.workspace, request.at))
     return uncut(
@@ -736,4 +742,28 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
         : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
     ],
   });
+});
+
+/**
+ * A worktree of `run` that was made before and is gone, made again at the same path on its branch as the branch stands, with what
+ * `.worktreeinclude` lists and the run's inputs copied in as a cut copies them: the place's notes, or why it was not. Its dependencies are
+ * the caller's to give, as before any filing.
+ * @param home The store's root folder.
+ * @param run The run whose worktree it is.
+ * @param workspace The worktree's path, as the run's record names it.
+ * @param place The run's place.
+ */
+export const workspaceAgain = Effect.fn('workspaceAgain')(function* (home: string, run: RepositoryRun, workspace: string, place: Place) {
+  const to = inputsGiven(run);
+  const asked = yield* madeBy(place, {
+    repo: run.repo,
+    at: workspace,
+    run: run.id,
+    leaf: path.basename(workspace),
+    from: run.baseRef,
+    also: [],
+    again: true,
+    ...(to ? { given: { from: inputsRoot(runsDir(home), run.id), to } } : {}),
+  });
+  return 'made' in asked ? { notes: asked.made.notes } : asked;
 });

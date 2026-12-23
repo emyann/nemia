@@ -21,7 +21,7 @@ import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
  * Level-triggered: nothing is stored, the branches are read off git each pass, and a run whose branch a person merged stops being one to
  * decide without anybody telling the run. Nothing while the run is running, nor for a cancelled one.
  *
- * Never `approve` on a pruned run, whose approval is refused (`prunedRefusal`): what its branches hold is what is left to decide. `git`
+ * Never `approve` on a pruned run: nobody is asked for a word on it, though one given is taken and brings its worktree back. `git`
  * only on a run every step of which finished: one that waits on a person for a step that broke says so.
  * @param steps The workflow's steps.
  * @param run The run's record.

@@ -14,6 +14,7 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import { strayAsk } from '../say/say.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
+import { broughtBack } from '../setup/setup.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
@@ -80,6 +81,7 @@ export const roundRun = Effect.fn('round')(function* (id: string, stepName?: str
     at: new Date().toISOString(),
     ...(actor ? { actor } : {}),
   };
+  yield* broughtBack(run);
   const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'round', ask });
   const file = written.where;
   if (!written.written) {
@@ -163,6 +165,7 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
     message,
     ...(actor ? { actor } : {}),
   };
+  yield* broughtBack(run);
   const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'approve', of: 'loop', ask: acceptance });
   const file = written.where;
   if (!written.written) {

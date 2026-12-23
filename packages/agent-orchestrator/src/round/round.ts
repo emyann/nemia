@@ -9,7 +9,8 @@ import { DEFAULT_ROUNDS, type StepSpec } from '../step/step.ts';
 import {
   andList,
   prunedWords,
-  honoursAsks,
+  askedOf,
+  takesAsks,
   tryOf,
   type Acceptance,
   type CloseoutAsked,
@@ -41,7 +42,7 @@ import {
 import { budgetWord, dollars } from '../money/money.ts';
 import { loopSpan } from '../workflow/index.ts';
 import type { EarlierTry, TryCause } from '../retry/index.ts';
-import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
+import { filesGoneRefusal, filesGoneWords, heldRefusal } from '../forget/prune/prune.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
 import type { Decision } from '../decide/decide.ts';
 import { followersOf, mergeDue, mergeDueNote, mergeNote, mergeSpent, mergeWaits, stepWorking } from '../merge/merge.ts';
@@ -342,7 +343,7 @@ export function roundAsk(
       `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a round would never be honoured. Start a new run for the work with nemia start.`,
       'RunCancelled',
     );
-  const pruned = prunedRefusal(run, 'a round');
+  const pruned = filesGoneRefusal(run, 'a round');
   if (pruned) return no(pruned, 'RunPruned');
   const holding = heldRefusal(run, 'a round');
   if (holding) return no(holding, 'RunHeld');
@@ -505,7 +506,7 @@ function gateNotLoop(
   spendOf: SpendOf,
   verdictOf: (step: string) => Verdict | undefined,
 ) {
-  if (!honoursAsks(run)) return undefined;
+  if (!takesAsks(askedOf(run))) return undefined;
   const words = runWords(steps, run, phaseOf, closeoutOf, askedCloseout, spendOf, verdictOf);
   if (steps.some((s) => s.loop && stepMeaningOf(words.get(s.name) ?? 'pending').outOfRounds)) return undefined;
   const gates = steps.filter((s) => stepMeaningOf(words.get(s.name) ?? 'pending').atGate).map((s) => s.name);
@@ -568,7 +569,7 @@ export function acceptAsk(
       'RunCancelled',
     );
   }
-  const pruned = prunedRefusal(run, 'an acceptance');
+  const pruned = filesGoneRefusal(run, 'an acceptance');
   if (pruned) return no(pruned, 'RunPruned');
   const holding = heldRefusal(run, 'an acceptance');
   if (holding) return no(holding, 'RunHeld');
@@ -660,25 +661,23 @@ const heldOnce = (run: Run) => {
 
 /**
  * A loop out of rounds, beside its looping step's line: where it stands, and the command that takes it once more — with `--budget`, past a
- * step's. On a pruned run, where it stands and why there is no more: `nemia retry --round` is refused there (`prunedRefusal`), and a note
- * never offers a refused verb.
+ * step's. On a run whose files are gone, where it stands and why there is no more: `nemia retry --round` is refused there
+ * (`filesGoneRefusal`), and a note never offers a refused verb.
  * @param step The looping step out of rounds.
  * @param run The run the loop is in: its round, and whether it is pruned or held.
  * @param raise Whether a step of the loop is over its budget, so the command offered carries `--budget`.
  */
 export const exhaustedNote = (step: StepSpec, run: Run, raise = false) =>
-  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again — ${run.pruned ? noMoreRounds(run.pruned) : (heldOnce(run) ?? `once more: nemia retry ${run.id} ${step.name} --round${raise ? ' --budget <amount>' : ''}`)}`;
+  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again — ${filesGoneWords(run) ?? heldOnce(run) ?? `once more: nemia retry ${run.id} ${step.name} --round${raise ? ' --budget <amount>' : ''}`}`;
 
 /**
  * A loop whose round waits on a step's budget, beside its looping step's line: where it stands, and the command that raises the cap for the
- * round — or, pruned, why there is none.
+ * round — or, its files gone, why there is none.
  * @param step The looping step whose round waits on a budget.
  * @param run The run the loop is in: its round, and whether it is pruned or held.
  */
 export const heldNote = (step: StepSpec, run: Run) =>
-  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again, past a budget — ${run.pruned ? noMoreRounds(run.pruned) : (heldOnce(run) ?? `once more: nemia retry ${run.id} ${step.name} --round --budget <amount>`)}`;
-
-const noMoreRounds = (pruned: Pruned) => `no round more, since the run was ${prunedWords(pruned)}`;
+  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again, past a budget — ${filesGoneWords(run) ?? heldOnce(run) ?? `once more: nemia retry ${run.id} ${step.name} --round --budget <amount>`}`;
 
 /**
  * Where a verb would be offered on a held run, what is said instead, with what the person who put the hold said of it: `held until a-1x2y
@@ -697,7 +696,7 @@ const overWords = (over: ReadonlyArray<{ name: string; spent: Spend; cap: number
  * What `nemia decide` offers for each loop out of rounds, and each whose round waits on a step's budget: the `nemia retry --round` that
  * takes it once more, with `--budget` where a step of it is over its budget, and what that files. Pure. `spendOf` as `stepStatus` takes it.
  *
- * None on a pruned run (`prunedRefusal`), nor on a held one (`heldRefusal`). A loop over budget and not held for it, its own try stopped,
+ * None on a run whose files are gone (`filesGoneRefusal`), nor on a held one (`heldRefusal`). A loop over budget and not held for it, its own try stopped,
  * is `retryLines`' to offer. `nemia approve` is offered only out of rounds: below the cap the run goes round itself, and on a round held
  * for a budget raising it is the way on (`acceptAsk`). Each offer is its sentence and the bare command it ends on (`Offer`), the sentence
  * written around the command.
@@ -707,7 +706,7 @@ const overWords = (over: ReadonlyArray<{ name: string; spent: Spend; cap: number
  * @param spendOf What each task's sessions cost (`taskSpend`): what holds a loop whose step is over its budget. Left out, nothing has cost.
  */
 export function roundOffers(steps: readonly StepSpec[], run: Run, d: Decision, spendOf: SpendOf = () => undefined) {
-  if (d.kind !== 'awaiting' || !honoursAsks(run)) return [];
+  if (d.kind !== 'awaiting' || !takesAsks(askedOf(run))) return [];
   return steps
     .filter((s) => s.loop && (d.exhausted.includes(s.name) || d.overBudget.includes(s.name)))
     .flatMap((looping) => {

@@ -41,24 +41,6 @@ const pruned = (r: RunMarks) => r.pruned !== undefined;
 /** A hold stands on the run. */
 const held = (r: RunMarks) => r.hold !== undefined;
 
-const endedForGoodSpec = spec<(run: RunMarks) => boolean>({
-  ensures: {
-    aCalledOffRunIsEndedForGood: {
-      description: 'A run called off will never file anything again, whatever else is so of it',
-      condition: ({ input: [run], output }) => !calledOff(run) || output,
-    },
-    aPrunedRunIsEndedForGood: {
-      description: 'A pruned run will never file anything again: its worktrees are gone',
-      condition: ({ input: [run], output }) => !pruned(run) || output,
-    },
-    aHoldEndsNothing: {
-      description: 'A run neither called off nor pruned is not ended for good, held or not: a hold lifts, and the run files on after it',
-      condition: ({ input: [run], output }) => calledOff(run) || pruned(run) || !output,
-    },
-  },
-});
-export type EndedForGood = Implementation<typeof endedForGoodSpec>;
-
 const honoursAsksSpec = spec<(run: RunMarks) => boolean>({
   ensures: {
     aHeldRunHonoursNoAsk: {

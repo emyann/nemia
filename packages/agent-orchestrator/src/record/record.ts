@@ -14,7 +14,7 @@ import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
 import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, ProposalAct, StepStatusWord, TryCause } from 'objects';
-import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
+import type { HonoursAsks, SetAside, TakesAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
 import { MARK_MEANS, runMarkOf } from '../run-marks/run-marks.ts';
@@ -241,12 +241,26 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
 export type StepStatus = StepStatusWord;
 
 /**
- * Whether the run will never file anything again: it was called off (`nemia cancel`) or pruned (`nemia prune`). A hold ends nothing, since
- * it lifts and the run files on after it: a read of what the run still needs once a hold lifts reads this. Pure, and proved by
- * `contracts/honours-asks.contract.ts`.
+ * Whether nothing is kept for the run: it was called off (`nemia cancel`), or pruned (`nemia prune`) and nobody asked anything of it
+ * since. A hold sets nothing aside, since it lifts and the run files on after it: a read of what the run still needs once a hold lifts
+ * reads this. Pure, and proved by `contracts/honours-asks.contract.ts`.
  * @param run The run, with its marks composed on it.
  */
-export const endedForGood: EndedForGood = (run) => MARK_MEANS[marksOf(run)].endedForGood;
+export const setAside: SetAside = (run) => MARK_MEANS[marksOf(run)].setAside;
+
+/**
+ * Whether a verb takes a new ask of the run, and a page offers one: never of a run called off or held, nor of one pruned with its files;
+ * of one whose worktrees alone were removed it does, and the ask brings them back. Pure, and proved by
+ * `contracts/honours-asks.contract.ts`.
+ * @param run The run's marks, with whether its files were removed (`askedOf` reads both off a run).
+ */
+export const takesAsks: TakesAsks = (run) => MARK_MEANS[marksOf(run)].takesAsks && !(run.pruned !== undefined && run.filesGone);
+
+/**
+ * A run as `takesAsks` reads it: its marks, and whether `nemia prune --artifacts` removed its files.
+ * @param run The run, with its marks composed on it.
+ */
+export const askedOf = (run: Pick<Run, 'cancelledAt' | 'pruned' | 'hold'>) => ({ ...run, filesGone: run.pruned?.artifacts !== undefined });
 
 /**
  * Whether a person's ask of the run is honoured, and anything may be asked of a person, on this pass: never of a run called off, pruned

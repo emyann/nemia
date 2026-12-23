@@ -37,8 +37,8 @@ export type RunState = (typeof RUN_STATES)[number];
 
 /**
  * How a finished run ended: `cancelled`, a person called it off; `undecided`, its work is done and nobody has decided its result;
- * `succeeded`; `pruned`, a prune took it while it was still going (at its gates, waiting on a person, or running), so nothing more of
- * it can run; or `failed`, every other end. What a RunList's `?fieldSelector=status.outcome…` selects by.
+ * `succeeded`; `pruned`, a prune took it while it was still going (at its gates, waiting on a person, or running), and nobody
+ * asked anything of it since; or `failed`, every other end. What a RunList's `?fieldSelector=status.outcome…` selects by.
  */
 export const RUN_OUTCOMES = ['succeeded', 'failed', 'cancelled', 'undecided', 'pruned'] as const;
 
@@ -47,13 +47,28 @@ export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 
 /**
  * What a step or a run waits on when the wait is a thing's, not a person's (reason `Waiting`): other runs (`run`), the limit on runs in
- * flight (`limit`), the store's pause (`pause`), or a
- * person's hold that names no run, which a person alone lifts (`hold`).
+ * flight (`limit`), the store's pause (`pause`), a
+ * person's hold that names no run, which a person alone lifts (`hold`), or what must be ready before it starts (`setup`).
  */
-export const WAIT_ON = ['run', 'limit', 'pause', 'hold'] as const;
+export const WAIT_ON = ['run', 'limit', 'pause', 'hold', 'setup'] as const;
 
 /** One of `WAIT_ON`. */
 export type WaitOn = (typeof WAIT_ON)[number];
+
+/** Where a duty of a run's setup stands: still to be done, done, or failed and tried again by itself. */
+export const SETUP_STATES = ['pending', 'done', 'failed'] as const;
+
+/** One of `SETUP_STATES`. */
+export type SetupState = (typeof SETUP_STATES)[number];
+
+/**
+ * Why a duty of a run's setup is not done: never made yet (`NotMade`), made once and removed since (`Removed`), what it is made from is
+ * gone (`SourceGone`), or making it failed (`MakeFailed`).
+ */
+export const SETUP_REASONS = ['NotMade', 'Removed', 'SourceGone', 'MakeFailed'] as const;
+
+/** One of `SETUP_REASONS`. */
+export type SetupReason = (typeof SETUP_REASONS)[number];
 
 /** Where a person is asked for an answer (reason `AwaitingAnswer`): by the session itself (`session`), or by the closeout (`closeout`). */
 export const ANSWER_VIA = ['session', 'closeout'] as const;

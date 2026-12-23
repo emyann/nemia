@@ -93,17 +93,7 @@ export { lifecycleGraph, type LifecycleGraph } from './runtime-client.ts';
 export type { HarnessQuota, HeardQuota, QuotaLimit } from './runtime-client.ts';
 /** Why one task's journal does not read, when `err` is what a read of it rejected with; undefined for any other failure. */
 export { unreadableJournal } from './runtime-client.ts';
-export {
-  filesPrunedWords,
-  pruneLines,
-  prunedBytes,
-  prunedKept,
-  prunedRefusal,
-  prunedWords,
-  pruneRefusal,
-  pruningBytes,
-  sizeOf,
-} from './run.ts';
+export { filesPrunedWords, pruneLines, prunedBytes, prunedKept, prunedWords, pruneRefusal, pruningBytes, sizeOf } from './run.ts';
 export type { FeedWords, Hold, PlaceKind, Pruned, Pruning, RepositoryRun } from './run.ts';
 export { BY_CAP, heldRefusal, holdAdvice, holdRefusal, holdsOf, holdWord, oneLine, WHY_CAP } from './run.ts';
 export {

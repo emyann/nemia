@@ -38,6 +38,7 @@ const ENGINE_VERBS = {
   logs: { phase: 'journals', changes: 'none' },
   transcript: { phase: 'journals', changes: 'none' },
   output: { phase: 'journals', changes: 'none' },
+  inUse: { changes: 'none' },
   follow: { changes: 'all' },
   say: { phase: 'act', changes: first },
   interrupt: { changes: 'all' },

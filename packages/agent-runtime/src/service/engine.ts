@@ -72,6 +72,8 @@ import {
 import { DrainRefused, drainChecked, drainSessionsChecked, passReadsOf } from './drain.ts';
 export { DrainRefused, drainChecked, drainSessionsChecked } from './drain.ts';
 import { OutputRefused, outputVerbOf } from './output.ts';
+import { inUseVerbOf } from './in-use.ts';
+import type { SessionInUse } from '../harness/cgroup.ts';
 import { followVerbOf, type FollowRefused } from './follow.ts';
 import { DEFAULT_HARNESSES } from './default-harnesses.ts';
 import { a2aOps, holderSeamOf, servedOf, type Served, type SeamOps } from '../a2a/index.ts';
@@ -341,6 +343,12 @@ export type EngineShape = {
     stream: 'stdout' | 'stderr',
     lastBytes?: number,
   ) => Effect.Effect<string | undefined, OutputRefused | JournalError | RunnerError>;
+  /**
+   * What the session of the task's attempt in flight holds of the machine now: its memory in use, file cache left out, and the CPU time
+   * it has used, read off its own scope when asked and kept nowhere. `undefined` where the task has no record or no attempt in flight, or
+   * its session runs in no scope of its own on this host, which is never estimated. Observes nothing.
+   */
+  readonly inUse: (taskId: string) => Effect.Effect<SessionInUse | undefined, JournalError | RunnerError>;
   /**
    * The session of the task's latest attempt followed live, as its harness says it: the session's state first, then each moment once
    * and in order — a piece of the text being written (`partial`), the transcript's whole events with the cursor after them, a state
@@ -1038,6 +1046,9 @@ const tickVerbOf = <A extends Pick<TickReport, 'views' | 'dueInMs'>, E, R>(
     return { ...report, ...due, ms: performance.now() - t0, observed: during };
   });
 
+/** The verbs that read the session of a task's latest attempt where its harness keeps it, observing nothing: its streams, what it holds. */
+const sessionReadsOf = (...given: Parameters<typeof outputVerbOf>) => ({ output: outputVerbOf(...given), inUse: inUseVerbOf(...given) });
+
 const make = (options: EngineOptions) =>
   Effect.gen(function* () {
     const refused = optionsRefusalOf(options);
@@ -1135,7 +1146,7 @@ const make = (options: EngineOptions) =>
       stop: (taskId) => go(requestStop(TaskId.read(taskId))),
       logs: (taskId) => go(logsOf(viewOf(taskId), harnessOf)),
       transcript: transcriptVerb,
-      output: outputVerbOf(read, harnessOf),
+      ...sessionReadsOf(read, harnessOf),
       follow: followVerbOf(read, harnessOf),
       ...writtenVerbsOf(go, read, harnessOf),
       ...askedVerbsOf(runners, harnesses, declared, fallback, root, options.claudeExecutable, options.harnessBin),

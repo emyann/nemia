@@ -346,6 +346,7 @@ describe(
           methods: [
             'sessionLogs',
             'sessionOutput',
+            'sessionInUse',
             'releaseSession',
             'sessionTranscript',
             'observeSessions',

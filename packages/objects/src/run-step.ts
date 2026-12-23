@@ -479,6 +479,24 @@ const relativePath = Schema.optionalKey(
   }),
 );
 
+/**
+ * What a step's session at work holds of the machine, read off its own cgroup as the request was answered (`runInUse`,
+ * object/in-use.verb.ts): never recorded, so a watch's event carries none.
+ */
+export const StepInUse = Schema.Struct({
+  memoryBytes: NullNumber.annotate({
+    description: 'The memory the session and everything it started hold now, in bytes, file cache left out; null where it was not told.',
+  }),
+  cpuSeconds: NullNumber.annotate({
+    description:
+      'The CPU time the session and everything it started have used so far, in seconds over all cores: the rate is the difference of two reads over the difference of their at; null where it was not told.',
+  }),
+  at: Schema.String.annotate({ description: 'When it was read, ISO.' }),
+}).annotate({
+  description:
+    'What the session of its current try holds of the machine now, memory and CPU, read as the request is answered and never recorded: a watch carries none. Absent where no session is at work, or where it runs without isolation, in no cgroup of its own: nothing is estimated. Its highest once it has ended is filed.memory.',
+});
+
 /** A file a closeout named, or a step's folder holds (`StepArtifact`, files.store.ts): served, pruned, or only its path. */
 export const StepArtifact = Schema.Union([
   Schema.Struct({

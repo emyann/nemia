@@ -325,6 +325,11 @@
       "type": "ScopeMemory"
     },
     {
+      "term": "In use",
+      "meaning": "what the session of an attempt in flight holds of the machine at one read of its own scope: its memory less the file cache (`inUseOf`), the CPU time it has used, and when it was read. Read when `Engine.inUse` is asked and kept nowhere; none where the session runs in no scope of its own, or has ended, never an estimate (`inUseIn`, `packages/agent-runtime/src/harness/cgroup.ts`). Its largest over the attempt is the in-use peak.",
+      "type": "SessionInUse"
+    },
+    {
       "term": "Memory request",
       "meaning": "a task's `resources.requests.memory`, a Kubernetes quantity, or, where it names no resources, its engine's `defaultRequests` in force when it is admitted and as each attempt starts, recorded on its `starting` entry: what admission counts it at against the machine's memory, its limit standing for it where it gives none, as Kubernetes gives a container that names a limit and no request. Refused above its limit (`packages/agent-runtime/src/core/admission.ts`, `packages/agent-runtime/src/core/engine/filing.ts`).",
       "type": "TaskResources"

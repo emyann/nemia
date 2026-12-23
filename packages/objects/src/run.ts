@@ -23,6 +23,7 @@ import {
   StepBudget,
   StepCheck,
   StepFiled,
+  StepInUse,
   StepGate,
   StepUsed,
   StepAsk,
@@ -380,6 +381,7 @@ export const RunStepStatus = Schema.Struct({
     description:
       'What the engine filed its current try with: model, effort, context, fence, tools and deadline; null while none was filed.',
   }),
+  inUse: Schema.optionalKey(StepInUse),
   taskId: NullString.annotate({ description: 'The task of its current try; null while none was filed.' }),
   workspace: NullString.annotate({ description: 'The folder the step works in; null where it has none yet.' }),
   branch: NullString.annotate({ description: "The branch the step's work is on; null where it has none." }),

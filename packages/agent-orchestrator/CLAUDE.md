@@ -34,7 +34,7 @@ of its kind, never from an older file that looks alike:
 
 ## Folders
 
-- **A control loop is a controller, in `src/controller/<kind>.verb.ts`**: the loop and its pace alone, its pass in its kind's folder, started by `up`; any other loop is a sweep on `paced` (`src/forget/prune/free.verb.ts`, which both name their wakes and their backstop on) in its feature's folder (`docs/architecture.md`, *The controllers*). `test/boundary.test.ts` holds the folder: every file a verb, and only `up` imports one.
+- **A control loop is a controller, in `src/controller/<kind>.verb.ts`**: the loop and its pace alone, its pass in its kind's folder, started by `up`; any other loop is a sweep on `paced` (`src/pace/paced.verb.ts`, which both name their wakes and their backstop on) in its feature's folder (`docs/architecture.md`, *The controllers*). `test/boundary.test.ts` holds the folder: every file a verb, and only `up` imports one.
 - **The source (`src`, `bin`, `place`) is under `noUncheckedIndexedAccess`, and lint refuses a `!`** there (`.oxlintrc.json`, held by
   `packages/agent-orchestrator/test/index-reads.test.ts`): say what an absence means (the refusal or the miss the code already gives),
   never a cast or a default the contract does not give. A dictionary read stays a plain read, its `undefined` handled, with no
@@ -324,8 +324,9 @@ of its kind, never from an older file that looks alike:
   digest is the version the doors give it counted with the skills of each repository a factory works on (`_repo.<factory>` for a
   repository's own definitions, a `factory` record for a Factory's rules and instruction), so an edit of a repository's skill moves the
   revision of the agent that names it; the index reads the doors, never the stores. A proposal's folder write is held to the content digest read at its apply (`digestNow`), its own version being a revision.
-- **A test that starts a daemon and reads a finished run's worktree afterwards sets `WF_KEEP_WORKTREES=1`**: the daemon frees a finished
-  run's worktrees on a sweep beside its passes (`freeOnce`, `src/forget/prune/free.verb.ts`).
+- **A test that starts a daemon and reads a merged run's worktree afterwards sets `WF_KEEP_WORKTREES=1`**: the daemon removes a merged
+  run's worktrees on a sweep beside its passes (`teardownOnce`, `src/teardown/teardown.verb.ts`). A run that has ended and rests is out of the
+  working set, a failed one too: a test reads it off its row or the Run door, not off a later pass.
 - **The daemon measures the store's disk on a sweep beside its passes** (`diskOnce`, `src/disk/disk.verb.ts`): a test daemon walks its
   scratch store once, a pass is handed the reading and never the walk, and a test of the sweep plants sizes on the stand-in
   (`engine().keeps`).

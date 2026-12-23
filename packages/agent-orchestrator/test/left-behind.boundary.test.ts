@@ -1,8 +1,9 @@
 /**
- * The daemon's free sweep as the backstop behind the runtime (`freeOnce`, `endLeftBehind`): a process a finished run's session started
+ * The teardown sweep as the backstop behind the runtime (`teardownOnce`, `endLeftBehind`), over runs whose rows are closed and which no
+ * daemon holds in memory: a process a finished run's session started
  * and left running is ended by one sweep, a SIGTERM it ignores followed by a SIGKILL once the grace passed, and the feed holds one store
  * line saying so (`LeftEnded`); a process no session of the run started, working in a finished run's worktree, is never ended, and holds
- * the worktree, which is not freed while it runs, said once; a process of a run in flight is none of the sweep's. Real processes and
+ * the worktree, which is not removed while it runs, said once; a process of a run in flight is none of the sweep's. Real processes and
  * real signals, on this host's `/proc`.
  *
  * A process is told a run's by a folder of this store its environment names (`WF_STEP_FILES`, a check's `WF_ARTIFACTS`), never by a
@@ -26,8 +27,11 @@ import { scratch } from 'test-kit/scratch';
 import { eachTest, runOver } from './placed.ts';
 import { runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { freeOnce, freshFreeMemory } from '../src/forget/prune/free.verb.ts';
-import type { Answered } from '../src/forget/prune/prune.ts';
+import { teardownOnce } from '../src/teardown/teardown.verb.ts';
+import { StoreRoot } from '../src/config/root.store.ts';
+import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
+import { plantRun } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { readFeed } from './feed-sync.ts';
 
@@ -44,13 +48,27 @@ const GRACE = '100 millis';
 /** A run id of this test alone. */
 const runId = (name: string) => `${name}-${randomUUID().slice(0, 8)}`;
 
-/** A run a pass answered, as far as the sweep reads it: its id, its status, and whether the pass found it at rest. */
-const answered = (id: string, status: Answered['status'], atRest: boolean) =>
-  ({
-    run: { id, steps: {} } as never,
-    status,
-    feed: atRest ? { atRest: true } : {},
-  }) satisfies Answered;
+/**
+ * A run whose row says how it stands, closed where it has ended, its last activity long ago: what the sweep reads of it once no daemon
+ * holds it.
+ */
+const planted = async (id: string, outcome: 'succeeded' | 'cancelled' | null) => {
+  plantRun(
+    ROOT,
+    id,
+    JSON.stringify({ id, repo: ROOT, branch: 'main', isolate: true, brief: 'x', createdAt: '2026-11-01T00:00:00.000Z', steps: {} }),
+  );
+  await runWith(
+    engineOf(engine().layer),
+    Effect.gen(function* () {
+      const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot));
+      yield* keyspace.rows.all(
+        'UPDATE runs SET state = ?, phase = ?, outcome = ?, open = ?, active_ms = 0, teardown_due = 0 WHERE name = ? RETURNING name',
+        [outcome === null ? 'inFlight' : 'finished', outcome ?? 'running', outcome, outcome === null ? 1 : 0, id],
+      );
+    }),
+  );
+};
 
 /**
  * A detached `node` that ignores SIGTERM, working in `cwd` with the variables `marks` (and none of the run's that the test process
@@ -93,16 +111,13 @@ const ended = (pid: number) => {
   }
 };
 
-/** One sweep over `answers`, with what it logged. */
-async function sweep(answers: readonly Answered[], memory: ReturnType<typeof freshFreeMemory>) {
+/** One sweep, with what it logged. */
+async function sweep() {
   const logged: string[] = [];
   const keeper = Logger.make(({ message }) => void logged.push((Array.isArray(message) ? message : [message]).join(' ')));
   const done = await runWith(
     engineOf(engine().layer),
-    freeOnce(answers, memory, GRACE).pipe(
-      Effect.provide(Logger.layer([keeper])),
-      Effect.provideService(References.MinimumLogLevel, 'Info'),
-    ),
+    teardownOnce(GRACE).pipe(Effect.provide(Logger.layer([keeper])), Effect.provideService(References.MinimumLogLevel, 'Info')),
   );
   return { ...done, logged };
 }
@@ -127,9 +142,10 @@ test("a finished run's left process is ended; a stranger in a finished worktree 
   fs.mkdirSync(busyTree, { recursive: true });
   const working = await leftChild(t, busyTree, { WF_STEP_FILES: path.join(ROOT, 'runs', busy, 'artifacts', 'x') });
 
-  const answers = [answered(left, 'succeeded', true), answered(held, 'cancelled', true), answered(busy, 'running', false)];
-  const memory = freshFreeMemory();
-  const first = await sweep(answers, memory);
+  await planted(left, 'succeeded');
+  await planted(held, 'cancelled');
+  await planted(busy, null);
+  const first = await sweep();
 
   assert.ok(orphan.pid !== undefined && stranger.pid !== undefined && working.pid !== undefined);
   assert.ok(check.pid !== undefined && otherStore.pid !== undefined);
@@ -150,13 +166,18 @@ test("a finished run's left process is ended; a stranger in a finished worktree 
   assert.ok(line?.note?.includes(String(orphan.pid)), 'the note names the pid it ended');
   assert.ok(line?.note?.includes(String(check.pid)), "and the check's");
 
-  assert.ok(fs.existsSync(path.join(ROOT, 'worktrees', held)), 'a worktree a process works in is not freed');
+  assert.ok(fs.existsSync(path.join(ROOT, 'worktrees', held)), 'a worktree a process works in is not removed');
+  const [row] = await runWith(
+    engineOf(engine().layer),
+    Effect.flatMap(RunDoor, (door) => door.runs.ended([held])),
+  );
+  assert.deepEqual([row?.found?.state, row?.found?.reason], ['kept', 'InUse']);
   assert.deepEqual(first.freed, []);
   const heldSaid = first.said.filter((s) => s.startsWith(held));
   assert.equal(heldSaid.length, 1, 'the held worktree is said');
   assert.ok(heldSaid[0]?.includes(String(stranger.pid)), 'its words name the process that holds it');
 
-  const second = await sweep(answers, memory);
+  const second = await sweep();
   assert.deepEqual(
     second.said.filter((s) => s.startsWith(held)),
     [],

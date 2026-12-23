@@ -4,7 +4,7 @@
  * names its run, `evictedBy`), and by a backstop that names every run not finished (`RUN_BACKSTOP`); each key taken is one run read and
  * judged (`tickStep`, `tick/reconcile.verb.ts`), and never two reconciles of one run run at once. A key that names no run is the step
  * across runs (`tick/store-step.verb.ts`): the cap's admission, the queue's starts, the pause, the proposals, the inbox and the feed. A
- * write that names no run wakes it, and so does a sweep that settled a run's due. Between two backstops, a store nothing writes to is read
+ * write that names no run wakes it. Between two backstops, a store nothing writes to is read
  * not at all.
  *
  * Three wakes are not store writes. A detached session's end reaches it on the runtime's stream of ended task ids (`Engine.ended`), which
@@ -148,8 +148,6 @@ export const runController = <E>(
       const door = (yield* RunDoor).runs;
       const writesHub = yield* StoreWrites;
       const writes = writesHub === undefined ? undefined : yield* PubSub.subscribe(writesHub);
-      const settledHub = ws.settled;
-      const settled = settledHub === undefined ? undefined : yield* PubSub.subscribe(settledHub);
       const everyRun = Effect.gen(function* () {
         yield* queue.addAll([...new Set([...(yield* door.opened()), ...ws.runs.keys()]), STORE_KEY, ENGINE_KEY]);
       });
@@ -177,7 +175,6 @@ export const runController = <E>(
             }),
           ),
         );
-      if (settled) yield* Effect.forkScoped(Effect.forever(Effect.andThen(PubSub.take(settled), queue.add(STORE_KEY))));
       yield* Effect.forkScoped(Effect.forever(Effect.sleep(RUN_BACKSTOP).pipe(Effect.andThen(everyRun))));
       const woken = (taskIds: readonly string[]) =>
         Effect.andThen(queue.addAll([...evictedBy(taskIds, new Set(ws.runs.keys())), ENGINE_KEY]), Effect.void);

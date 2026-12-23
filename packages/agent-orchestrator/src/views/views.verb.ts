@@ -738,39 +738,31 @@ const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
  * (due or not yet), or a step waiting on the pause or on the machine's wall.
  * @param a What `assess` said of the run.
  */
-export const somethingDue = (a: Assessment) =>
+const somethingDue = (a: Assessment) =>
   [a.ready, a.send, a.check, a.retry, a.round, a.due.retry, a.due.round, a.waitingOnPause?.steps ?? [], a.dueOnNeeds?.steps ?? []].some(
     (list) => list.length > 0,
   );
 
 /**
  * What a daemon keeps across passes of the runs it read at rest (`keptAtRest`), each by run id and the stamp it was read at: a run
- * another waits on, as `parentRead` read it (`parents`), and a run the cap judged to ask nothing (`needs`). `stamps` is the
- * working set's own, the stamp each record it holds was read at, which keys a need. `asked` is whether the step since the last sweep
+ * another waits on, as `parentRead` read it (`parents`). `asked` is whether the step since the last sweep
  * asked for the entry (`atRestSwept`). A cache of what the store holds: it is read again whenever the stamp moves.
  */
 export type AtRest = {
   parents: Map<string, { stamp: string; value: ParentRun; asked: boolean }>;
-  needs: Map<string, { stamp: string; asked: boolean }>;
-  stamps: ReadonlyMap<string, string>;
 };
 
-/**
- * An `AtRest` that holds nothing, over the stamps a working set keeps.
- * @param stamps The stamp each record of the working set was read at, by run id.
- */
-export const freshAtRest = (stamps: ReadonlyMap<string, string>) => ({ parents: new Map(), needs: new Map(), stamps }) satisfies AtRest;
+/** An `AtRest` that holds nothing. */
+export const freshAtRest = () => ({ parents: new Map() }) satisfies AtRest;
 
 /**
  * Drops each entry nobody asked for since the last sweep, and marks the rest as not asked: what is kept is bounded by what a step reads.
  * @param rest What is kept across passes.
  */
 export const atRestSwept = (rest: AtRest) => {
-  for (const kept of [rest.parents, rest.needs]) {
-    for (const [id, entry] of kept) {
-      if (entry.asked) entry.asked = false;
-      else kept.delete(id);
-    }
+  for (const [id, entry] of rest.parents) {
+    if (entry.asked) entry.asked = false;
+    else rest.parents.delete(id);
   }
 };
 

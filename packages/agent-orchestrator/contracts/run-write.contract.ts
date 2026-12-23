@@ -28,7 +28,15 @@ const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'refresh', 'released'] 
  * started (`child`), one of its markers, the observed status the run controller writes (`status`), or what the
  * teardown sweep found of it (`teardown`).
  */
-export type RunPart = 'record' | 'ask' | 'said' | 'child' | 'status' | 'teardown' | (typeof PERSON_MARKS)[number] | (typeof RUN_COURSE_MARKS)[number];
+export type RunPart =
+  | 'record'
+  | 'ask'
+  | 'said'
+  | 'child'
+  | 'status'
+  | 'teardown'
+  | (typeof PERSON_MARKS)[number]
+  | (typeof RUN_COURSE_MARKS)[number];
 
 /** What a write moves of the run's row besides its revision: its stamp, whether it opens the run again, and its last activity. */
 export type RunWriteMovesOf = { readonly stamp: boolean; readonly opens: boolean; readonly activity: boolean };

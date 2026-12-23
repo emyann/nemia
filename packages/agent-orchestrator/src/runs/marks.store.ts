@@ -11,7 +11,7 @@ import { KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.sto
 import { pauseStands } from '../pause/pause.store.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
-import { dropFiles, filesAt } from '../record/files.store.ts';
+import { dropFiles, filesAt, keepBeside, keptBeside } from '../record/files.store.ts';
 import { approvalHoldLifts } from '../step-asks/step-asks.ts';
 import { assigneeIn, cancelledIn, holdIn, labelsIn, prunedIn } from '../record/record.store.ts';
 import type { Assignee, Hold, Pruned, Released, RunStore, SaidBefore } from '../record/record.ts';
@@ -21,6 +21,7 @@ import type { RunId } from '../record/record.model.ts';
 import { type RunMarker } from './run-keys.ts';
 import { runPartNamed } from './run-names.ts';
 import { runPutIfThere } from './rows.store.ts';
+import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
@@ -427,6 +428,32 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
   }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'pruned'>;
 
 /**
+ * What the teardown sweep found of each run it looked at, written in one transaction: only while the run's row is at the stamp it was
+ * judged at, so a run moved since is judged again, and with no revision where nothing it says has changed. Answers the runs written.
+ */
+const teardownMethods = ({ inside }: Marking) =>
+  ({
+    looked: (all: readonly TeardownLooked[]) =>
+      inside((tx) =>
+        Effect.gen(function* () {
+          const written: string[] = [];
+          for (const { id, stamp, found, again } of all) {
+            const [row] = yield* tx.rows.all<{ readonly teardown: string | null }>(
+              "SELECT teardown FROM runs WHERE namespace = '' AND name = ? AND stamp_revision = ?",
+              [id, Number(stamp)],
+            );
+            if (row === undefined) continue;
+            const doc = JSON.stringify(found);
+            if (row.teardown === doc) yield* tx.rows.run("UPDATE runs SET teardown_due = ? WHERE namespace = '' AND name = ?", [again, id]);
+            else yield* runPutIfThere(tx, id, 'teardown', { teardown: doc, teardown_due: again });
+            written.push(id);
+          }
+          return written;
+        }),
+      ),
+  }) satisfies Pick<Shape['runs'], 'looked'>;
+
+/**
  * The Run door's markers beside a run: written in `open`, read from `held`; the store's pause and a run's files directory are read in
  * `home`.
  * @param home The store's root folder.
@@ -441,8 +468,11 @@ export function markerMethods(home: string, open: Opened, held: Held) {
   const { said, labels, refresh } = smallMethods(marking);
   return {
     ...calledMethods(home, marking),
+    ...teardownMethods(marking),
     filesAt: (id: string) => fromThrow(() => filesAt(home, id)),
     dropFiles: (id: string) => fromThrow(() => dropFiles(home, id)),
+    keepBeside: (id: string, within: string, at: string) => fromThrow(() => keepBeside(home, id, within, at)),
+    keptBeside: (id: string) => fromThrow(() => keptBeside(home, id)),
     holds: holdMethods(marking),
     released: releasedMethods(marking),
     assignees: assigneeMethods(marking),

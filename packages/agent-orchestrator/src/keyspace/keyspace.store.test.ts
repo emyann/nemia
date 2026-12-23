@@ -286,6 +286,12 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** `db` with no column of a run's teardown, as a release before `0016_run_teardown` left it. */
+const beforeTeardown = (db: DatabaseSync) => {
+  db.exec('DROP INDEX runs_teardown_index');
+  for (const column of ['active_ms', 'teardown_due', 'teardown']) db.exec(`ALTER TABLE runs DROP COLUMN ${column}`);
+};
+
 /** A file as the release before this one left it: `file` opened by this release, then given Kine's tables and recorded at the baseline. */
 async function releaseBefore(file: string, kine: (db: DatabaseSync) => void = () => {}) {
   const scope = Scope.makeUnsafe();
@@ -294,6 +300,7 @@ async function releaseBefore(file: string, kine: (db: DatabaseSync) => void = ()
   const db = new DatabaseSync(file);
   try {
     db.exec('DROP TABLE run_frozen');
+    beforeTeardown(db);
     db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id > ${BASELINE}`);
     db.exec(
       `CREATE TABLE kine (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, created INTEGER, deleted INTEGER, create_revision INTEGER, prev_revision INTEGER, lease INTEGER, value BLOB, old_value BLOB)`,
@@ -328,7 +335,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 15);
+    assert.equal(KEYSPACE_SCHEMA, 16);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -404,6 +411,7 @@ describe('the runs that succeeded with no fact, counted again', () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     const db = new DatabaseSync(file);
     try {
+      beforeTeardown(db);
       db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id > 14`);
       planted(db, 'landed', 'succeeded', null);
       planted(db, 'counted', 'succeeded', { day: '2026-12-01', steps: [], agents: [], rounds: [] });
@@ -425,6 +433,36 @@ describe('the runs that succeeded with no fact, counted again', () => {
       raw(file, 'SELECT run FROM run_facts ORDER BY run').map((r) => r.run),
       ['counted', 'failed', 'unread'],
     );
+  });
+});
+
+describe('the runs that ended before a run had a teardown', () => {
+  test('each has its last activity off its record and is due for a look at once', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const at = Date.parse('2026-12-20T10:00:00.000Z');
+    const db = new DatabaseSync(file);
+    try {
+      planted(db, 'landed', 'succeeded', null);
+      planted(db, 'failed', 'failed', null);
+      db.exec(`UPDATE runs SET state = 'finished', finished_ms = ${at + 5}, created_at = NULL, doc = '{}' WHERE name = 'landed'`);
+      db.exec(
+        `UPDATE runs SET state = 'waiting', finished_ms = NULL, created_at = NULL, doc = '{"steps":{"a":{"settledAt":"2026-12-20T10:00:00.000Z"}}}' WHERE name = 'failed'`,
+      );
+      beforeTeardown(db);
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 15');
+    } finally {
+      db.close();
+    }
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(raw(file, 'SELECT name, active_ms, teardown_due, teardown FROM runs ORDER BY name'), [
+      { name: 'failed', active_ms: at, teardown_due: 0, teardown: null },
+      { name: 'landed', active_ms: at + 5, teardown_due: 0, teardown: null },
+    ]);
   });
 });
 

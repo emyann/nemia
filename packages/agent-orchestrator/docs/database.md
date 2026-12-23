@@ -11,6 +11,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 13 | `tables` |
 | 14 | `kine_dropped` |
 | 15 | `run_facts_recounted` |
+| 16 | `run_teardown` |
 
 ## access
 
@@ -622,6 +623,9 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `finished_ms` | INTEGER | yes |  |  |
 | `phase` | TEXT | yes |  |  |
 | `unjudged` | INTEGER | yes |  |  |
+| `active_ms` | INTEGER | yes |  |  |
+| `teardown_due` | INTEGER | yes |  |  |
+| `teardown` | TEXT | yes |  |  |
 
 ### Indexes
 
@@ -631,6 +635,7 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `runs_namespace_index` | `run_namespace`, `name` | no |  |
 | `runs_open` | `name` | no | `open = 1` |
 | `runs_state_index` | `state`, `name` | no |  |
+| `runs_teardown_index` | `teardown_due` | no | `teardown_due IS NOT NULL` |
 
 ## servers
 

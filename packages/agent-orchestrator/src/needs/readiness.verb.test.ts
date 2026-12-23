@@ -453,6 +453,39 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
   },
 );
 
+test('the worktrees kept for unsaved work are counted with their disk, and one kept by a hold is not', async () => {
+  const home = scratch('wf-readiness-unsaved-');
+  const steps = { implement: { taskId: null } };
+  const frozen = {
+    workflowFiles: 'ab',
+    stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it' }]),
+  };
+  const words = { state: 'kept', message: 'kept', at: '2026-12-20T10:00:00.000Z' } as const;
+  const found = [
+    ['r-one', { ...words, reason: 'Unsaved', bytes: 1024 * 1024 }],
+    ['r-two', { ...words, reason: 'Unsaved', bytes: 2 * 1024 * 1024 }],
+    ['r-held', { ...words, reason: 'Held', bytes: 8 * 1024 * 1024 }],
+  ] as const;
+  const read = await Effect.runPromise(
+    Effect.gen(function* () {
+      const { runs } = yield* RunDoor;
+      for (const [id, one] of found) {
+        yield* runs.create({ ...aRun(id), ...frozen, steps });
+        const stamp = yield* runs.stamp(RunId.read(id));
+        assert.ok(stamp !== undefined);
+        yield* runs.looked([{ id, stamp, found: one, again: 1 }]);
+      }
+      return yield* readinessOf(facts({ PATH: '/usr/bin:/bin' }));
+    }).pipe(
+      Effect.provide(PlaceService.layer({ ...testPlace().place, declared: { ...declared, needs: [] } })),
+      Effect.provideService(StoreRoot, home),
+    ),
+  );
+  const said = read.pieces.find((p) => p.name === 'unsaved-worktrees');
+  assert.equal(said?.state, 'met');
+  assert.match(said.message, /^2 ended runs\b.*\b3(\.0)? MB\b/);
+});
+
 test('the read finds the runs their needs may hold by their open flags: it lists no run and reads no finished one', async () => {
   const home = scratch('wf-readiness-open-');
   const runs = <A, E>(program: (door: RunDoorShape) => Effect.Effect<A, E>) =>

@@ -1,4 +1,5 @@
 /** What the Run door's lists are narrowed by, and a run as they answer it by its columns (`run-pages.store.ts`). Pure. */
+import type { RunOutcome, TeardownReason, TeardownState } from 'objects';
 import type { RunPhase } from '../phase/phase.ts';
 
 /** What a read of runs is narrowed by, every part given held: each is a filter of the `runs` table. */
@@ -35,4 +36,41 @@ export type RunRef = {
   readonly startedBy?: { readonly run: string; readonly node: string; readonly part?: string };
   readonly createdAt: string;
   readonly phase?: RunPhase;
+};
+
+/** What the teardown sweep found of an ended run, as the run's row keeps it (`teardown`). */
+export type TeardownFound = {
+  readonly state: TeardownState;
+  readonly reason: TeardownReason | null;
+  /** Since when it stands so. */
+  readonly at: string;
+  readonly message: string | null;
+  /** How many removals failed in a row, while the last one stands. */
+  readonly failures?: number;
+  /** The bytes its worktrees took when they were found to hold unsaved work. */
+  readonly bytes?: number;
+};
+
+/** An ended run by its row's columns alone, as the teardown reads it: no record is read. */
+export type EndedRow = {
+  readonly id: string;
+  /** The stamp the row is at: what is found is written only while it holds. */
+  readonly stamp: string;
+  readonly outcome: RunOutcome | null;
+  /** The run is finished and at rest: the run controller closed its row. */
+  readonly closed: boolean;
+  readonly held: boolean;
+  readonly cancelled: boolean;
+  readonly pruned: boolean;
+  /** The run's last activity, in epoch milliseconds. */
+  readonly activeAt: number;
+  readonly found: TeardownFound | null;
+};
+
+/** What a look of the teardown sweep writes of a run: what it found, at the stamp it judged, and when it looks again, null for never. */
+export type TeardownLooked = {
+  readonly id: string;
+  readonly stamp: string;
+  readonly found: TeardownFound;
+  readonly again: number | null;
 };

@@ -153,7 +153,7 @@ export { scopeRefusal } from 'agent-runtime';
 /** Whether this machine walls its sessions, as an engine's `wall()` answers it, for a program with no engine (`nemia doctor carry`). */
 export { wallNow } from 'agent-runtime';
 /**
- * This user's processes with the variables asked for, and their end by pid and start: what the free sweep reads a finished run's left
+ * This user's processes with the variables asked for, and their end by pid and start: what the teardown sweep reads a finished run's left
  * by.
  */
 export { endProcesses, processesNow, type ProcessNow } from 'agent-runtime';

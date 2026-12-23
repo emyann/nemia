@@ -42,7 +42,7 @@ import { placeOver, unreadBy } from '../../test/place-over.ts';
 import { approveRun, forgetRun, isRepositoryRun, retryRun, startRun } from '../runner.ts';
 import { runsDir } from '../record/record.store.ts';
 import { tickRun, tickStep } from './tick.verb.ts';
-import { freshWorkingSet, sweptWorkingSet } from './working-set.verb.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { feedEnd } from '../../test/feed-sync.ts';
 import { runWith as runEngine, EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
@@ -169,18 +169,16 @@ const TWO = folder('plan', 'work');
 /**
  * A store of runs and the steps over it: a fresh engine and working set, the store's runs emptied first, so a store is the one its test
  * made. `pass` is the step the daemon makes over every open run, every open flag verified (`WF_VERIFY_REST`); `step` is a step over the
- * runs it names alone, which a write would have named; `finish` passes until every run but those in flight has finished and the
- * working set holds it at rest. The working set has the hub of the sweeps a daemon runs beside the step (`sweeping`), so a finished run is
- * owed its worktree and stays, judged and at rest, for the tests that read what the set holds of it; with `sweeping` false nothing is owed
- * of a finished run and it leaves at once.
- * @param sweeping Whether the working set is a daemon's, whose sweeps a finished run waits on before it leaves.
+ * runs it names alone, which a write would have named; `finish` passes until every run but those in flight is at rest or has left the
+ * working set, the sessions of those `blocking` names signing off blocked: such a run waits on a person, so the set holds it at rest, where
+ * one that has ended leaves.
  */
-const storeOf = (sweeping = true) => {
+const storeOf = () => {
   fs.rmSync(runsDir(ROOT), { recursive: true, force: true });
   emptyRuns(ROOT);
   fs.mkdirSync(runsDir(ROOT), { recursive: true });
   const h = engine();
-  const ws = sweeping ? sweptWorkingSet() : freshWorkingSet();
+  const ws = freshWorkingSet();
   const inFlight: Run[] = [];
   const pass = () => runWith(h.e, tickRun({ repo: ROOT, workingSet: ws, verifyRest: true }));
   const step = (ids: readonly string[], verifyRest = true) =>
@@ -205,22 +203,22 @@ const storeOf = (sweeping = true) => {
 };
 
 /**
- * A small store: `inFlight` runs at work, `inPlace` finished runs, each in a worktree of its own repository that nothing frees here, so
- * the set holds it at rest, `isolated` in worktrees of one repository.
+ * A small store: `inFlight` runs at work, `inPlace` runs blocked on a person, each in a worktree of its own repository, so
+ * the set holds it at rest, `isolated` the same in worktrees of one repository.
  */
 const small = async (given: { inFlight?: number; inPlace?: number; isolated?: number } = {}) => {
   const s = storeOf();
   s.inFlight.push(...(await s.started(given.inFlight ?? 0)));
   await s.started(given.inPlace ?? 2, ONE, aRepo(), true);
-  if (given.isolated) await s.started(given.isolated, TWO, aRepo(), true);
-  await s.finish();
+  if (given.isolated) await s.started(given.isolated, ONE, aRepo(), true);
+  await s.finish(s.resting().map((r) => r.id));
   return s;
 };
 
 /** The names of `spans`, sorted: what a step traced, whatever order its fibers ended in. */
 const namesOf = (spans: readonly Tracer.NativeSpan[]) => spans.map((s) => s.name).sort() satisfies string[];
 
-/** The ids of the runs finished and at rest in `s`'s working set. */
+/** The ids of the runs at rest in `s`'s working set. */
 const restingIds = (s: Awaited<ReturnType<typeof small>>) => s.resting().map((r) => r.id);
 
 describe('a step over some runs reads and judges those runs, and no other', () => {
@@ -371,64 +369,29 @@ describe('a step over some runs reads and judges those runs, and no other', () =
   });
 });
 
-describe('a finished run leaves the working set once nothing more is owed, and a write that names it brings it back', () => {
-  test('its worktree freed, it leaves with its open flag closed; a write of its marker opens the mark again', async () => {
-    const s = await small({ inPlace: 1 });
-    const [id] = restingIds(s);
-    assert.ok(id);
+describe('a run that has ended leaves the working set while its worktree stands, and a write that names it brings it back', () => {
+  test.each([
+    { ending: 'succeeded', state: 'completed' },
+    { ending: 'failed', state: 'failed' },
+  ] as const)('one that $ending', async ({ state }) => {
+    const s = storeOf();
+    const [run] = await s.started(1, ONE, aRepo(), true);
+    assert.ok(run);
     const opened = () =>
       runWith(
         s.h.e,
         Effect.flatMap(RunDoor, (d) => d.runs.opened()),
       );
-    assert.ok((await opened()).includes(id), 'a run at rest still holds its mark while its worktree is not freed');
-    assert.ok(s.ws.runs.has(id));
-    fs.rmSync(path.join(ROOT, 'worktrees', id), { recursive: true, force: true });
-    await s.pass();
-    assert.equal(s.ws.runs.has(id), false, 'nothing more is owed, so it leaves the set');
-    assert.equal((await opened()).includes(id), false, 'and its mark is closed');
-    plantMarker(ROOT, id, 'refresh', '{}');
-    assert.ok((await opened()).includes(id), 'a write that names it opens its mark again');
-  });
-});
-
-describe('what a session left beside a freed worktree', () => {
-  test('holds no run: it leaves the set, and the file stays', async () => {
-    const s = await small({ inPlace: 1 });
-    const [id] = restingIds(s);
-    assert.ok(id);
-    const beside = path.join(ROOT, 'worktrees', id, 'rules.log');
-    fs.writeFileSync(beside, 'a session wrote it\n');
-    await s.pass();
-    assert.ok(s.ws.runs.has(id), 'its worktree still stands');
-    for (const step of Object.values(runRecord(ROOT, id).steps)) fs.rmSync(step.workspace ?? '', { recursive: true, force: true });
-    await s.pass();
-    assert.equal(s.ws.runs.has(id), false);
-    assert.ok(fs.existsSync(beside));
-  });
-});
-
-describe('where nothing sweeps, a finished run is owed no worktree', () => {
-  test('it leaves the working set at the pass that finds it finished, with its open flag closed', async () => {
-    const s = storeOf(false);
-    const [run] = await s.started(1);
-    assert.ok(run);
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0; k < 12 && (k === 0 || s.ws.runs.has(run.id)); k++) {
       await s.pass();
-      await s.h.signAll([]);
-      if (!s.ws.runs.has(run.id)) break;
+      if (state === 'completed') await s.h.signAll();
+      else for (const [name, at] of s.h.sessions) s.h.sessions.set(name, { ...at, state, busy: false });
     }
-    assert.equal(s.ws.runs.has(run.id), false, 'a finished run owed nothing is not held');
-    assert.equal(
-      (
-        await runWith(
-          s.h.e,
-          Effect.flatMap(RunDoor, (d) => d.runs.opened()),
-        )
-      ).includes(run.id),
-      false,
-      'and its mark is closed',
-    );
+    assert.equal(s.ws.runs.has(run.id), false, 'the pass that finds it ended and at rest lets it go');
+    assert.ok(fs.existsSync(path.join(ROOT, 'worktrees', run.id)), 'its worktree stands still');
+    assert.equal((await opened()).includes(run.id), false, 'and its mark is closed');
+    plantMarker(ROOT, run.id, 'refresh', '{}');
+    assert.ok((await opened()).includes(run.id), 'a write that names it opens its mark again');
   });
 });
 

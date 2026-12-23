@@ -56,7 +56,7 @@ import { isRepositoryRun } from '../src/run.ts';
 import { EngineService as Service, engineOf } from '../src/runtime-client.ts';
 import { Invalid, isRefusal } from '../src/refusal/refusal.ts';
 import { inputsDir, runsDir } from '../src/record/record.store.ts';
-import { sweptWorkingSet } from '../src/tick/working-set.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PHASES } from '../src/meter/meter.ts';
 import { main } from '../src/cli/main.ts';
 import * as views from '../src/views/views.verb.ts';
@@ -272,8 +272,8 @@ describe("each verb's program, given its services, answers what its plain face a
     for (let k = 0; k < 4 && now !== 'succeeded'; k++) now = await status();
     assert.equal(now, 'succeeded', 'the run finished before the pass is metered');
 
-    const { cost: faceCost, ...face } = await runWith(e, tickRun({ repo: ROOT, workingSet: sweptWorkingSet() }));
-    const { cost: programCost } = await tickOn(e, { repo: ROOT, workingSet: sweptWorkingSet() });
+    const { cost: faceCost, ...face } = await runWith(e, tickRun({ repo: ROOT, workingSet: freshWorkingSet() }));
+    const { cost: programCost } = await tickOn(e, { repo: ROOT, workingSet: freshWorkingSet() });
     assert.deepEqual(
       face.runs.map((a) => [a.run.id, a.status]),
       [[run.id, 'succeeded']],
@@ -320,6 +320,9 @@ describe("each verb's program, given its services, answers what its plain face a
     );
     assert.equal(caught, boom, 'the catch of failures left the defect alone');
     assert.equal(await rejection(runWith(failing, tickRun({ repo: ROOT })), 'a pass whose runtime rejected'), boom);
+    const [id] = runIds(ROOT);
+    assert.ok(id);
+    plantRun(ROOT, id, JSON.stringify(runRecord(ROOT, id)));
     assert.equal((await tickOn(e, { repo: ROOT })).runs.length, 1, 'the next pass reads the store as before');
   });
   test('the programs of `nemia retry`, with `--round` and without, `nemia approve`, of a loop and at a gate, `nemia say` and `nemia cancel` answer what their plain faces answer', async () => {

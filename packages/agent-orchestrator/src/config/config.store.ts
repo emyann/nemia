@@ -1,11 +1,11 @@
 /**
  * The `WF_` environment the package reads: where the store lives (`WF_ROOT`), the daemon's two ceilings (`WF_MAX_CONCURRENT`,
  * `WF_MAX_RUNS`), whether a pass judges its runs at rest in full (`WF_VERIFY_REST`), whether a finished run keeps its worktrees
- * (`WF_KEEP_WORKTREES`), how long the series are kept (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each
- * session runs under by default and the slice its scope is made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the
- * machine by default and the floor the daemon keeps (`WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`), and whether the daemon of an
- * archive install checks for a newer release (`NEMIA_RELEASE_CHECK`), and the folders the person's folder listing may read
- * (`WF_FOLDER_ROOTS`). Each is an Effect `Config`
+ * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`), how long the
+ * series are kept (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each session runs under by default and the
+ * slice its scope is made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the machine by default and the floor the
+ * daemon keeps (`WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`), and whether the daemon of an archive install checks for a newer release
+ * (`NEMIA_RELEASE_CHECK`), and the folders the person's folder listing may read (`WF_FOLDER_ROOTS`). Each is an Effect `Config`
  * with its default, and each has a plain reader that takes the environment it is given — never `process.env` by default — and answers the
  * value or throws `Invalid`, exit 2, in the variable's own words. A value that is set and not one the variable takes is refused, never
  * read as its default. Reads no disk.
@@ -71,6 +71,28 @@ const keepWorktrees = Config.schema(Schema.Literals(['0', '1']), 'WF_KEEP_WORKTR
   Config.map((value) => value === '1'),
   Config.withDefault(false),
 );
+
+/** Days a run that succeeded and is not merged keeps its worktree when `WF_TEARDOWN_SUCCEEDED_DAYS` is unset, empty or blank. */
+const SUCCEEDED_DAYS = 3;
+
+/** Days a run that failed or was cancelled keeps its worktree when `WF_TEARDOWN_FAILED_DAYS` is unset, empty or blank. */
+const FAILED_DAYS = 7;
+
+/** A whole number of days from 0, up to five digits, or blank, spaces around it allowed. */
+const DAYS = /^\s*\d{0,5}\s*$/;
+
+/** A number of days read from the variable `name`, `days` when it is unset, empty or blank. */
+const daysOf = (name: string, days: number) =>
+  Config.schema(Schema.String.check(Schema.isPattern(DAYS)), name).pipe(
+    Config.map((value) => (value.trim() ? Number(value.trim()) : days)),
+    Config.withDefault(days),
+  );
+
+/** `WF_TEARDOWN_SUCCEEDED_DAYS`: days from 0 a run that succeeded and is not merged keeps its worktree after its last activity. */
+const teardownSucceeded = daysOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
+
+/** `WF_TEARDOWN_FAILED_DAYS`: days from 0 a run that failed or was cancelled keeps its worktree after its last activity. */
+const teardownFailed = daysOf('WF_TEARDOWN_FAILED_DAYS', FAILED_DAYS);
 
 /** Days of minute lines kept when `WF_METRICS_MINUTE_DAYS` is unset or empty. */
 const MINUTE_DAYS = 30;
@@ -205,6 +227,34 @@ export const keepsWorktrees = (env: Env) =>
     env,
     (value) =>
       `WF_KEEP_WORKTREES=${value} is neither 1 nor 0. It keeps the worktrees of every finished run, which the daemon otherwise removes: WF_KEEP_WORKTREES=1 — or 0, or unset, to have them freed.`,
+  );
+
+/**
+ * `WF_TEARDOWN_SUCCEEDED_DAYS`, how many days after its last activity a run that succeeded and is not merged keeps its worktree: a whole
+ * number from 0, or 3 when unset, empty or blank.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const teardownSucceededDays = (env: Env) =>
+  read(
+    teardownSucceeded,
+    'WF_TEARDOWN_SUCCEEDED_DAYS',
+    env,
+    (value) =>
+      `WF_TEARDOWN_SUCCEEDED_DAYS=${value} is not a count of days. It is how many days a run that succeeded and is not merged keeps its worktree after its last activity, a whole number from 0: WF_TEARDOWN_SUCCEEDED_DAYS=3 — or unset, for ${SUCCEEDED_DAYS}.`,
+  );
+
+/**
+ * `WF_TEARDOWN_FAILED_DAYS`, how many days after its last activity a run that failed or was cancelled keeps its worktree: a whole number
+ * from 0, or 7 when unset, empty or blank.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const teardownFailedDays = (env: Env) =>
+  read(
+    teardownFailed,
+    'WF_TEARDOWN_FAILED_DAYS',
+    env,
+    (value) =>
+      `WF_TEARDOWN_FAILED_DAYS=${value} is not a count of days. It is how many days a run that failed or was cancelled keeps its worktree after its last activity, a whole number from 0: WF_TEARDOWN_FAILED_DAYS=7 — or unset, for ${FAILED_DAYS}.`,
   );
 
 /**
@@ -475,6 +525,8 @@ export type Settings = {
   readonly maxRuns: number;
   readonly verifyRest: boolean;
   readonly keepWorktrees: boolean;
+  readonly teardownSucceededDays: number;
+  readonly teardownFailedDays: number;
   readonly metricsMinuteDays: number;
   readonly metricsHourDays: number | undefined;
   readonly memoryLimit: string | undefined;
@@ -512,6 +564,12 @@ export const settingsOf = (env: Env) =>
     },
     get keepWorktrees() {
       return keepsWorktrees(env);
+    },
+    get teardownSucceededDays() {
+      return teardownSucceededDays(env);
+    },
+    get teardownFailedDays() {
+      return teardownFailedDays(env);
     },
     get metricsMinuteDays() {
       return metricsMinuteDays(env);

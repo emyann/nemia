@@ -1,9 +1,7 @@
 /**
- * The daemon's retention of worktrees (`freeOnce`), over what git alone holds: a worktree a person locked, and a checkout on no branch,
- * are left by a sweep and said once, beside a worktree that holds a change. The test place models no lock and no checkout on no branch,
- * so this walk keeps the git place, on the runtime itself as free.test.ts walks the rest.
- *
- * The test's store is its own, at `ROOT`, given as `ENV`, where `WF_KEEP_WORKTREES` is unset, so the rule is read at its shipped default.
+ * What only git shows of a run's teardown (`teardownOnce`), on the shipped git place: a worktree that holds a change, is locked or is on no
+ * branch is kept, its row saying why and what its work takes, said once in the log, and torn down once a person saw to it; and a run whose
+ * branch was deleted on the remote, and never merged, is torn down in its turn, its own branch kept.
  */
 import { secretsStandIn } from './promised.ts';
 import { runRecord, markerText } from '../testing.ts';
@@ -23,13 +21,14 @@ import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { startRun, runWith as runEngine, gitPlaceLayer, withProposalsPass } from '../src/runner.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
-import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
-import { freeOnce, freshFreeMemory, FREE_AGAIN } from '../src/forget/prune/free.verb.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
+import { TEARDOWN_AGAIN } from '../src/teardown/teardown.ts';
+import { teardownOnce } from '../src/teardown/teardown.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
-const ROOT = scratch('wf-free-held-');
+const ROOT = scratch('wf-teardown-held-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 
 const ENV: Env = {
@@ -43,7 +42,6 @@ const ENV: Env = {
 const runPlaced = runGiven(gitPlaceLayer, ENV);
 
 type Pass = Awaited<ReturnType<typeof tick>>;
-type Memory = ReturnType<typeof freshFreeMemory>;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {
@@ -137,14 +135,8 @@ const counting = (asked: Asked) =>
     },
   });
 
-const tick = (memo?: ReturnType<typeof freshWorkingSet>) =>
-  runEngine(
-    e,
-    withProposalsPass(tickRun({ repo: ROOT, ...(memo ? { workingSet: memo } : {}) })).pipe(
-      Effect.provide(gitPlaceLayer),
-      Effect.provide(storeConfigLayer(ENV)),
-    ),
-  );
+const tick = () =>
+  runEngine(e, withProposalsPass(tickRun({ repo: ROOT })).pipe(Effect.provide(gitPlaceLayer), Effect.provide(storeConfigLayer(ENV))));
 
 /** Passes until `ok` holds of one, a dozen at most. */
 async function ticked(ok: (pass: Pass) => boolean, what: string) {
@@ -158,17 +150,18 @@ async function ticked(ok: (pass: Pass) => boolean, what: string) {
 const answerOf = (pass: Pass, id: string) => pass.runs.find((a) => a.run.id === id);
 
 /**
- * One sweep over what `pass` answered of the runs `ids`, in that order, with what it logged and what it asked of the place: refused
- * here, for every test, when a question went through `askNow`.
+ * One sweep of the store at `time`, after the passes that let each run at rest leave the working set, with what it logged and what it asked
+ * of the place: refused here, for every test, when a question went through `askNow`.
  */
-async function sweep(pass: Pass, ids: readonly string[], memory: Memory, time: { now: number }) {
+async function sweep(time: { now: number }) {
+  await tick();
+  await tick();
   const asked: Asked = [];
   const logged: string[] = [];
   const keeper = Logger.make(({ message }) => void logged.push((Array.isArray(message) ? message : [message]).join(' ')));
-  const answers = ids.flatMap((id) => answerOf(pass, id) ?? []);
   const done = await runEngine(
     e,
-    freeOnce(answers, memory).pipe(
+    teardownOnce().pipe(
       Effect.provide(configGiven(ROOT, ENV)),
       Effect.provide(counting(asked)),
       Effect.provide(Logger.layer([keeper])),
@@ -213,7 +206,17 @@ async function merged(repo = aRepo()) {
   return run;
 }
 
-test('REFUSED at shipped defaults: a landed run whose worktree holds a change, is locked, or is on no branch is left, and said once across seven sweeps; seen to, it is freed', async () => {
+/** The run door's answer to `ask`, over the test's store. */
+const asked = <A, E>(ask: (runs: (typeof RunDoor)['Service']['runs']) => Effect.Effect<A, E>) =>
+  runEngine(e, Effect.flatMap(RunDoor, (door) => ask(door.runs)).pipe(Effect.provide(storeConfigLayer(ENV))));
+
+/** What the last look found of each run of `ids`, by its row: where it stands and why. */
+const found = async (ids: readonly string[]) => {
+  const rows = new Map((await asked((runs) => runs.ended(ids))).map((row) => [row.id, row.found]));
+  return ids.map((id) => `${rows.get(id)?.state} ${rows.get(id)?.reason}`);
+};
+
+test('REFUSED at shipped defaults: a landed run whose worktree holds a change, is locked, or is on no branch is kept and says so, said once; seen to, it goes', async () => {
   const repo = aRepo();
   const [dirty, locked, detached] = [await merged(repo), await merged(repo), await merged(repo)];
   fs.writeFileSync(path.join(lane(dirty.id), 'left.txt'), 'not committed\n');
@@ -223,28 +226,39 @@ test('REFUSED at shipped defaults: a landed run whose worktree holds a change, i
   git(lane(detached.id), 'add', '-A');
   git(lane(detached.id), 'commit', '-q', '-m', 'on no branch');
   const ids = [dirty.id, locked.id, detached.id];
-  const memory = freshFreeMemory();
-  const time = { now: 0 };
+  const time = { now: Date.now() + 1_000 };
   const logged: string[] = [];
-  for (let k = 0; k < 7; k++) {
-    const done = await sweep(await tick(), ids, memory, time);
+  for (let k = 0; k < 3; k++) {
+    const done = await sweep(time);
     assert.deepEqual(done.freed, []);
     logged.push(...done.logged);
+    time.now += TEARDOWN_AGAIN;
   }
   assert.deepEqual(ids.map(whole), [true, true, true]);
-  assert.equal(logged.length, 3, `each said once, and judged once while nothing it read moved: ${logged.join('\n')}`);
-  assert.match(logged.find((l) => l.startsWith(`${dirty.id}  not freed: `)) ?? '', /holds changes no commit has \(left\.txt\)/);
-  assert.match(logged.find((l) => l.startsWith(`${locked.id}  not freed: `)) ?? '', /is held, and the place will not remove it/);
-  assert.match(logged.find((l) => l.startsWith(`${detached.id}  not freed: `)) ?? '', /is on no branch at its tip/);
+  assert.deepEqual(await found(ids), ['kept Unsaved', 'kept Locked', 'kept Unsaved']);
+  assert.equal(logged.length, 3, `each said once: ${logged.join('\n')}`);
+  const unsaved = await asked((runs) => runs.unsaved());
+  assert.deepEqual([unsaved.runs, unsaved.bytes > 0], [2, true], 'what nemia doctor counts, a lock left out');
 
   fs.rmSync(path.join(lane(dirty.id), 'left.txt'));
   git(repo, 'worktree', 'unlock', lane(locked.id));
-  const early: string[] = [];
-  for (let k = 0; k < 3; k++) early.push(...(await sweep(await tick(), ids, memory, time)).freed.map((p) => p.id));
-  assert.deepEqual(early, [], 'what a person does in a worktree writes nothing to the store: the judgements stand');
-  time.now = FREE_AGAIN;
-  const freed: string[] = [];
-  for (let k = 0; k < 3; k++) freed.push(...(await sweep(await tick(), ids, memory, time)).freed.map((p) => p.id));
-  assert.deepEqual(new Set(freed), new Set([dirty.id, locked.id]), 'the same memory, and the two a person saw to are freed');
+  assert.deepEqual(new Set((await sweep(time)).freed), new Set([dirty.id, locked.id]));
   assert.deepEqual([gone(dirty.id), gone(locked.id), whole(detached.id)], [true, true, true]);
+});
+
+test('a run whose branch was deleted on the remote, never merged, is torn down in its turn, its branch kept', async () => {
+  const repo = aRepo();
+  const remote = fs.mkdtempSync(path.join(ROOT, 'remote-'));
+  git(remote, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'origin', remote);
+  const { id } = await started(WORK, repo);
+  await worked(id);
+  const branch = runRecord(ROOT, id).steps.work.branch!;
+  git(repo, 'push', '-q', 'origin', branch);
+  git(repo, 'push', '-q', 'origin', '--delete', branch);
+  const day = 24 * 60 * 60 * 1000;
+  await sweep({ now: Date.now() + 2.9 * day });
+  assert.deepEqual([await found([id]), whole(id)], [['waiting NotDue'], true]);
+  assert.deepEqual([(await sweep({ now: Date.now() + 3.1 * day })).freed, gone(id)], [[id], true]);
+  assert.ok(git(repo, 'rev-parse', branch), 'its branch is in the repository of the server');
 });

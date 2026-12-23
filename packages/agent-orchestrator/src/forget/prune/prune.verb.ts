@@ -13,9 +13,17 @@ import { Cause, Effect, Exit } from 'effect';
 import { EngineService, type Engine } from '../../runtime-client.ts';
 import type { StepSpec } from '../../step/step.ts';
 import { pruneAgain, pruneRefusal, type PruneFacts, type Pruning } from './prune.ts';
-import { filesPrunedWords, isRepositoryRun, namesInOrder, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
+import {
+  filesPrunedWords,
+  isRepositoryRun,
+  namesInOrder,
+  type RepositoryRun,
+  type Beside,
+  type Pruned,
+  type Run,
+} from '../../record/record.ts';
 import { decision } from '../../decide/decide.ts';
-import { askOffLine, forgetRefusal, heldWorktree, idRefusal, inventoryUnread, leftWhy, runWorktrees, type AskName } from '../forget.ts';
+import { askOffLine, forgetRefusal, heldWorktree, idRefusal, inventoryUnread, runWorktrees, type AskName } from '../forget.ts';
 import { stepsOrWhy } from '../../steps/steps.verb.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
 import { askRunPlace, PlaceService, type RunPlaceRead } from '../../place/place.store.ts';
@@ -28,6 +36,8 @@ import { thawed } from '../../runs/kept-runs.store.ts';
 import { readAndAdopt } from '../../tick/run-adopt.verb.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { StoreRoot } from '../../config/root.store.ts';
+import { whyOf } from '../../pace/paced.verb.ts';
+import { workingIn } from './left-behind.verb.ts';
 
 /**
  * Remove the worktrees of a run that is over, and nothing else — `nemia prune`. Its record, asks, closeouts and costs, its branches, its
@@ -41,12 +51,12 @@ import { StoreRoot } from '../../config/root.store.ts';
  * rendered (`agents/`), the check logs and the engine's journals, each small and each read by `nemia decide` or the board — which say the
  * files were removed where they would list them, as the api's file route does (410).
  *
- * Three parts, which the daemon's sweep of finished runs shares (`freeOnce`): the judgement (`judging`), what the removal frees
+ * Three parts, which the teardown of ended runs shares (`teardownOnce`): the judgement (`judging`), what the removal frees
  * (`sized`), and the removal (`freeing`). The place is asked off the loop in each (`ask`), so a prune asked of a daemon holds up no pass.
  *
  * Without `yes`, nothing is touched: each worktree and what removing it frees on disk (`freedBytes`). With it, a run with something to
- * remove is freed (`freeing`); one with nothing left that was pruned before has git's list of worktrees pruned, and its empty
- * `worktrees/<id>` taken away.
+ * remove is freed (`freeing`); one with no worktree left has git's list of worktrees pruned, and what
+ * is still in `worktrees/<id>` moved into its files (`settledBeside`).
  */
 export const prune = Effect.fn('prune')(function* (
   id: string,
@@ -54,8 +64,7 @@ export const prune = Effect.fn('prune')(function* (
 ) {
   const judged = yield* judging(id, { unmerged, artifacts });
   if ('pruning' in judged) {
-    if (yes && judged.left) yield* forgetGone(judged.left);
-    return judged.pruning;
+    return yes && judged.left ? { ...judged.pruning, ...(yield* forgetGone(judged.left)) } : judged.pruning;
   }
   const ready = yield* sized(judged.ready);
   if (!yes) return prunableOf(ready);
@@ -89,12 +98,12 @@ export type Ready = {
 /** A run ready to prune, with what removing each worktree, and its files directory, frees (`freedBytes`). */
 export type Sized = Ready & { readonly worktrees: Pruning['worktrees']; readonly files?: { path: string; bytes: number } };
 
-/** A run with no worktree left that was pruned before: where git's list of its worktrees, and its empty folder, are still to go. */
+/** A run with no worktree left: where git's list of its worktrees, and its folder of them, are still to go. */
 type Left = { readonly run: RepositoryRun; readonly place: RunPlaceRead; readonly within: string };
 
 /**
  * What `judging` answers: the run ready to prune; or why it is not (`pruning`: refused, or nothing left), with the facts it was refused
- * on (`facts`) where the judgement got as far as reading them, and `left` for a run pruned before with nothing listed.
+ * on (`facts`) where the judgement got as far as reading them, and `left` for a run with nothing listed.
  */
 export type Judged =
   | { readonly ready: Ready; readonly facts: PruneFacts }
@@ -115,11 +124,12 @@ export type Judged =
  *
  * The worktrees are the run's as its place lists them: a directory already gone is git's to forget (the place's `remove` prunes), not a
  * removal, and a run with no worktree left answers `nothing`, and says why. The run is read off its record here and what a pass filed
- * and never wrote down is adopted onto that copy alone (`judgedOf`): nothing is written.
+ * and never wrote down is adopted onto that copy alone (`judgedOf`): nothing is written. `standing` is where the branches stand, read
+ * once by a caller that judges several runs; read here for this one where it is not given.
  */
 export const judging = Effect.fn('prune.judging')(function* (
   id: string,
-  { unmerged = false, artifacts = false }: { unmerged?: boolean; artifacts?: boolean } = {},
+  { unmerged = false, artifacts = false, standing }: { unmerged?: boolean; artifacts?: boolean; standing?: Standing } = {},
 ) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
@@ -143,10 +153,10 @@ export const judging = Effect.fn('prune.judging')(function* (
   const listed = placeWorktrees(run, steps, within, place).filter((w) => w.removable !== 'gone');
   const filesAt = artifacts ? yield* door.filesAt(RunId.read(id)) : undefined;
   if (!listed.length && !filesAt) {
-    return { pruning: nothingLeft(run, artifacts), ...(run.pruned ? { left: { run, place, within } } : {}) } satisfies Judged;
+    return { pruning: nothingLeft(run, artifacts), left: { run, place, within } } satisfies Judged;
   }
 
-  const judged = yield* judgedOf(e, run, steps, { unmerged, artifacts });
+  const judged = yield* judgedOf(e, run, steps, { unmerged, artifacts }, standing);
   const facts: PruneFacts = {
     ...judged,
     worktrees: listed.map((w) => pruneFact(run, place, w)),
@@ -178,6 +188,9 @@ export const sized = Effect.fn('prune.sized')(function* (ready: Ready) {
 const frozenSteps = (run: Run) =>
   Effect.map(stepsOrWhy(run), (read) => ('steps' in read ? { steps: read.steps } : { unfrozen: read.unloaded }));
 
+/** Where branches stand, as one read of them answers it (`standingLive`). */
+type Standing = Effect.Success<ReturnType<typeof standingLive>>;
+
 /** The run's worktrees inside `within` as its place's inventory read them (`runWorktrees`), the record's paths read as git names them. */
 function placeWorktrees(run: RepositoryRun, steps: readonly StepSpec[] | undefined, within: string, place: RunPlaceRead) {
   const recorded = {
@@ -203,14 +216,43 @@ function nothingLeft(run: RepositoryRun, artifacts: boolean) {
   return { id: run.id, kind: 'nothing', nothing, worktrees: [], left: [] } satisfies Pruning as Pruning;
 }
 
+/** What is left of a run's folder of worktrees once no worktree is: what was moved into its files, and what would not move, with why. */
+type SettledBeside = { readonly beside?: Beside; readonly left: Pruning['left'] };
+
 /**
- * What is left of a run pruned before with no worktree listed: the place's `remove` of nothing, which prunes git's list of worktrees
- * whose directory is gone, and its folder of worktrees, once empty.
+ * The folder of worktrees `within` of the run `id` settled, once its place has answered that it lists no worktree there: what is still in
+ * it moved into the run's files and the folder removed (`keepBeside`), or left whole where a process works in it or something would not
+ * move.
  */
-const forgetGone = ({ run, place, within }: Left) =>
-  place.place
-    .ask('remove', { repo: run.repo, workspaces: [], branches: [] })
-    .pipe(Effect.andThen(Effect.sync(() => dropEmpty(within)))) satisfies Effect.Effect<void>;
+const settledBeside = Effect.fnUntraced(function* (id: string, within: string) {
+  const door = (yield* RunDoor).runs;
+  const settled: SettledBeside = yield* Effect.gen(function* () {
+    if (!fs.existsSync(within)) return { left: [] };
+    const working = workingIn(within);
+    if (working !== null) return { left: [{ path: within, beside: working }] };
+    const beside = yield* door.keepBeside(RunId.read(id), within, new Date().toISOString());
+    return beside.entries > 0 ? { beside, left: [] } : { left: [] };
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.succeed({
+        left: [{ path: within, beside: `what is in it could not be moved to the run's files: ${whyOf(cause)}` }],
+      }),
+    ),
+  );
+  return settled;
+});
+
+/**
+ * What is left of a run with no worktree listed: the place's `remove` of nothing, which prunes git's list of worktrees whose directory is
+ * gone, then its folder of worktrees (`settledBeside`), untouched where the place did not answer.
+ * @param left The run, its place and its folder of worktrees.
+ */
+export const forgetGone = Effect.fnUntraced(function* ({ run, place, within }: Left) {
+  const outcome = yield* place.place.ask('remove', { repo: run.repo, workspaces: [], branches: [] });
+  if ('answer' in outcome) return yield* settledBeside(run.id, within);
+  const settled: SettledBeside = { left: fs.existsSync(within) ? [{ path: within, unread: unansweredWords(outcome) }] : [] };
+  return settled;
+});
 
 /**
  * What a removal left behind and why (`leftWhy`), said on stderr; nothing for none.
@@ -219,19 +261,6 @@ const forgetGone = ({ run, place, within }: Left) =>
 export const sayLeft = (why: string | null) => {
   if (why !== null) process.stderr.write(`${why}\n`);
 };
-
-/**
- * Remove the folder `within` when nothing is in it; one that holds anything, or is gone, is left as it is, and one that cannot be removed
- * for another reason is left too, its reason said on stderr (`leftWhy`).
- * @param within The folder to remove.
- */
-export function dropEmpty(within: string) {
-  try {
-    fs.rmdirSync(within);
-  } catch (err) {
-    sayLeft(leftWhy(within, err, ['ENOENT', 'ENOTEMPTY', 'EEXIST']));
-  }
-}
 
 /**
  * Whether the run is over, what holds it as `nemia delete runs` would be held (`forgetRefusal`, worded for prune) and the
@@ -243,11 +272,12 @@ const judgedOf = Effect.fn('prune.judged')(function* (
   given: RepositoryRun,
   steps: StepSpec[] | undefined,
   flags: { unmerged: boolean; artifacts: boolean },
+  standing: Standing | undefined,
 ) {
   const run = thawed(given);
   const judged: Pick<PruneFacts, 'decided' | 'held' | 'owed'> = { decided: undefined, held: null, owed: [] };
   if (!steps) return judged;
-  const git = yield* standingLive([run]);
+  const git = standing ?? (yield* standingLive([run]));
   const { read } = yield* readAndAdopt(e, run, { steps, unrecorded: true });
   const { phaseOf, signedOff: reader, asked, verdictOf, checkKillOf, asks, roundAsks: rounds, spendOf } = read;
   const offOf = (a: AskName) => askOffLine(run.id, a);
@@ -284,9 +314,9 @@ function pruneFact(run: RepositoryRun, place: RunPlaceRead, w: Held) {
     : 'heldBy' in hold
       ? sayFilled(place.say.unlock, { repo: run.repo, path: w.path })
       : sayFilled(place.say.attach, { path: w.path });
-  const unread = w.removable !== 'held' && w.clean === null ? ['(its status could not be read)'] : [];
-  const changes = [...(w.changes ?? []), ...unread];
-  return { path: w.path, ...hold, ...(changes.length ? { changes } : {}), fix };
+  const unread = w.removable !== 'held' && w.clean === null;
+  const changes = [...(w.changes ?? []), ...(unread ? ['(its status could not be read)'] : [])];
+  return { path: w.path, ...hold, ...(changes.length ? { changes } : {}), ...(unread ? { unread: true as const } : {}), fix };
 }
 
 /** A run being pruned, marked: when, the mark its file held before (`base`), and the mark this prune put over it (`mine`). */
@@ -383,12 +413,14 @@ export const freeing = Effect.fn('prune.freeing')(function* (ready: readonly Siz
 });
 
 /**
- * One marked run after the place's `remove` answered `outcome`: its folder of worktrees once empty, its files under `--artifacts`, and
+ * One marked run after the place's `remove` answered `outcome`: what is beside them moved into its files
+ * (`settledBeside`), its files under `--artifacts`, and
  * its mark written again with what went, or taken back when nothing did (`settle`).
  */
 const finished = Effect.fnUntraced(function* (r: Marked, outcome: PlaceOutcome<'remove'>) {
   const { removed, left } = removedOf(r, outcome);
-  dropEmpty(r.within);
+  const settled = 'answer' in outcome && left.length === 0 ? yield* settledBeside(r.run.id, r.within) : { left: [] };
+  left.push(...settled.left);
   const files = r.files ? yield* removeFiles(r.run.id, r.files) : undefined;
   if (files?.left) left.push(files.left);
   const filesWent = files !== undefined && (files.freed > 0 || !files.left);
@@ -399,6 +431,7 @@ const finished = Effect.fnUntraced(function* (r: Marked, outcome: PlaceOutcome<'
     worktrees: removed,
     ...(filesWent && r.files ? { artifacts: { path: r.files.path, bytes: files.freed } } : {}),
     left,
+    ...(settled.beside ? { beside: settled.beside } : {}),
     at: r.mine.at,
     ...(r.unmerged ? { unmerged: true as const } : {}),
   };
@@ -503,7 +536,7 @@ export const freedByRepo = Effect.fn('prune.freedByRepo')(function* (ready: read
 const forgottenGone = Effect.fnUntraced(function* (lefts: readonly Left[], asked: ReadonlySet<string>) {
   const pruned = new Set(asked);
   for (const left of lefts) {
-    if (pruned.has(left.run.repo)) dropEmpty(left.within);
+    if (pruned.has(left.run.repo)) yield* settledBeside(left.run.id, left.within);
     else yield* forgetGone(left);
     pruned.add(left.run.repo);
   }

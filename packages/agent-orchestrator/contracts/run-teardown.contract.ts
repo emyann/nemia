@@ -213,7 +213,8 @@ const teardownLookSpec = spec<(facts: TeardownLookFacts) => number | null>({
     },
     aWaitingRunIsLeftUntilItMatters: {
       description: 'A waiting run is looked at at its due moment or at the backstop, whichever comes first, and at no other time',
-      condition: ({ input: [f], output }) => f.state !== 'waiting' || output === f.now + f.againMs || (f.dueAt > f.now && output === f.dueAt),
+      condition: ({ input: [f], output }) =>
+        f.state !== 'waiting' || output === f.now + f.againMs || (f.dueAt > f.now && output === f.dueAt),
     },
   },
 });

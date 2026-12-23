@@ -12,11 +12,11 @@
  * look's browser tests and the stories' pictures draw in (1280 × 800). It is built from the board's own Vite config but for the router's
  * plugin, as Storybook is (`.storybook/router.ts`): the addon applies Storybook's `viteFinal` to a bare config, not to this one, and the
  * plugin would write `src/routeTree.gen.ts` again on every run. How many story files it runs at once is `storiesWorkersOf`'s
- * (`.storybook/workers.ts`): one at a time on a person's machine or a step's, which share their memory, since each worker is a Chromium
- * page of its own, about a gigabyte summed over its renderers, and one a core took the run's whole tree to 7.9 GiB on an eight-core
- * machine where one at a time takes 3.7 GiB, of which the Vite server holds 1.7 (the RSS summed over the run and every process under
- * it, Chromium's included); one a core under CI (`CI` set), on a runner that runs nothing else, CI's `e2e-stories` job; and as many as
- * `STORIES_WORKERS` asks anywhere, an ask it refuses throwing here, as the config loads.
+ * (`.storybook/workers.ts`), an ask it refuses throwing here, as the config loads: each worker is a Chromium page of its own. The story
+ * files a worker runs share its page, unisolated, as Storybook's docs advise and as stories stand in Storybook itself: with a
+ * frame of its own each file loads the preview and the kit again, which took the look's 40 files at four workers to 5.8 GB and 40 s
+ * where sharing takes 3.9 GB and 21 s (23 Dec, the peak of the run's own memory, file cache left out). So a story leaves nothing behind
+ * at the module's or the page's level that another would read.
  */
 import { defineConfig, mergeConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
@@ -77,6 +77,7 @@ export default mergeConfig(
           test: {
             name: 'storybook',
             maxWorkers: bound.workers,
+            isolate: false,
             setupFiles: ['.storybook/compare.ts'],
             provide: { approvedCompare: process.env[PINNED] === '1', drawCandidates: process.env[CANDIDATES_RUN] === '1' },
             browser: {

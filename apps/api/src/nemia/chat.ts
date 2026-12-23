@@ -63,9 +63,6 @@ import { answered, answeredWrite } from '../objects/refused.ts';
 /** One frame of her chat's stream. */
 type Frame = typeof ChatStreamEvent.Type;
 
-/** How her chat reads the runs that wait on the person: as the board's list does, off the app's informer. */
-const readsOf = ({ informer }: Served) => (informer ? { runs: informer } : {});
-
 /**
  * One read's changes as frames, and the presence shown after them: the presence where it changed since `shown`, then each event, the
  * cursor the id of the last frame — the presence's where no event came.
@@ -117,11 +114,7 @@ const placed =
 export const chatPage = (query: { readonly before?: string; readonly limit?: string }) =>
   answered((s) =>
     s.inRequest(
-      chatHistory(
-        nemiaChatPlace(s.home),
-        { before: query.before || undefined, ...(query.limit ? { limit: Number(query.limit) } : {}) },
-        readsOf(s),
-      ),
+      chatHistory(nemiaChatPlace(s.home), { before: query.before || undefined, ...(query.limit ? { limit: Number(query.limit) } : {}) }),
     ),
   );
 
@@ -134,7 +127,7 @@ export const chatStream = (after: string | undefined) =>
   answered(async (s) => {
     const follow: ChatFollow = (taskId, caught) => s.followings.follow(s.e, { kind: 'task', taskId }, caught);
     const paces = { ...(s.beats.chat ? { beatMs: s.beats.chat } : {}), ...(s.beats.chatFiles ? { filesMs: s.beats.chatFiles } : {}) };
-    const { first, rest } = await s.inRequest(followChat(() => nemiaChatPlace(s.home), after, readsOf(s), follow, paces));
+    const { first, rest } = await s.inRequest(followChat(() => nemiaChatPlace(s.home), after, follow, paces));
     const opening = framesOf(first, '');
     const relayed = placed(s)(rest).pipe(Stream.mapAccum(() => opening.shown, framesAfter));
     return Stream.concat(Stream.fromIterable(opening.frames), relayed);

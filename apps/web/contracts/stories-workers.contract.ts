@@ -1,9 +1,10 @@
 /**
  * How many story files the stories' Vitest runs at once (apps/web, `.storybook/workers.ts`, `storiesWorkersOf`, read by
  * `vitest.config.ts` as the storybook project's `maxWorkers`). Each worker is a Chromium page of its own, about a gigabyte: on a person's
- * machine, or a step's, which share their memory, one at a time; under CI (`CI` set), on a runner that runs nothing else, one a core,
- * as many as the runner reports (`os.availableParallelism()`); and anywhere, as many as a person asks by `STORIES_WORKERS=<n>`. An ask
- * that is no whole number of one or more is refused, with the fix.
+ * machine, or a step's, which share their memory, one at a time, or two where `STORIES_WORKERS=<n>` asks two or more (eight filled a
+ * step's 7.6Gi and had its processes killed, 23 Dec); under CI (`CI` set), on a runner that runs nothing else, one a core, as many as the
+ * runner reports (`os.availableParallelism()`), or as many as is asked. An ask that is no whole number of one or more is refused, with
+ * the fix.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import { askedCount } from '../.storybook/asked.ts';
@@ -50,12 +51,21 @@ const storiesWorkersOfSpec = spec<(asked: WorkersAsked) => StoriesWorkers>({
       condition: ({ input: [asked], output }) =>
         !asked.ci || !unasked(asked.asked) || (output.kind === 'workers' && output.workers === asked.cores),
     },
-    theAskWins: {
-      description: 'A whole number of one or more asked by STORIES_WORKERS is the bound, under CI or not',
+    theAskWinsOnCi: {
+      description: 'Under CI, a whole number of one or more asked by STORIES_WORKERS is the bound',
       condition: ({ input: [asked], output }) =>
+        !asked.ci ||
         unasked(asked.asked) ||
         askedCount(asked.asked) === undefined ||
         (output.kind === 'workers' && output.workers === askedCount(asked.asked)),
+    },
+    twoAtMostOffCi: {
+      description: 'Off CI, an ask of one is one and any larger ask is two: the machine shares its memory',
+      condition: ({ input: [asked], output }) =>
+        asked.ci ||
+        unasked(asked.asked) ||
+        askedCount(asked.asked) === undefined ||
+        (output.kind === 'workers' && output.workers === (askedCount(asked.asked) === 1 ? 1 : 2)),
     },
     anyOtherAskRefused: {
       description: 'An ask that is set and is no whole number of one or more is refused, never read as a default',

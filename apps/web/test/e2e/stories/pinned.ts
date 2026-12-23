@@ -135,6 +135,11 @@ function run() {
     console.error(`stories: ${bound.message}`);
     process.exit(2);
   }
+  const asked = Number(process.env[STORIES_WORKERS] || bound.workers);
+  if (asked > bound.workers)
+    console.warn(
+      `stories: ${STORIES_WORKERS}=${asked} is held to ${bound.workers}, since this machine's memory is shared: more would fill it`,
+    );
   console.log(`stories: ${bound.workers} story file${bound.workers === 1 ? '' : 's'} at a time, on a machine of ${cores} cores`);
   const ran = spawnSync('npx', ['vitest', 'run', '--project=storybook', ...files], {
     cwd: WEB,

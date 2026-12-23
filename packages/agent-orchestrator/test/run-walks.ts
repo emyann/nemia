@@ -627,6 +627,73 @@ const RUNS: Record<string, Walk[]> = {
       says: undefined,
     },
   ],
+  'runs.ended': [
+    {
+      name: 'a run made and not ended is no ended run',
+      walk: ({ door }) => (made(door, 'w-ended-not'), act(door.runs.ended(['w-ended-not', 'w-ended-never']))),
+      says: [],
+    },
+  ],
+  'runs.teardownDue': [
+    {
+      name: 'a run made and not ended is due for no teardown',
+      walk: ({ door }) => {
+        made(door, 'w-due-not');
+        return (act(door.runs.teardownDue(Number.MAX_SAFE_INTEGER, 1000)) as readonly { id: string }[]).some(
+          (row) => row.id === 'w-due-not',
+        );
+      },
+      says: false,
+    },
+  ],
+  'runs.looked': [
+    {
+      name: 'what was found of a run is written at the stamp it was judged at, and not at one it has moved from',
+      walk: ({ door }) => {
+        made(door, 'w-looked');
+        const stamp = act(door.runs.stamp(idOf('w-looked'))) as string;
+        const found = { state: 'kept', reason: 'Held', at: at, message: null } as const;
+        const look = () => act(door.runs.looked([{ id: 'w-looked', stamp, found, again: 1 }]));
+        const first = look();
+        act(door.runs.prune(idOf('w-looked'), { at, worktrees: [] }));
+        return [first, look()];
+      },
+      says: [['w-looked'], []],
+    },
+  ],
+  'runs.unsaved': [
+    {
+      name: 'a run found to hold unsaved work is counted with its bytes',
+      walk: ({ door }) => {
+        const count = () => act(door.runs.unsaved()) as { runs: number; bytes: number };
+        const before = count();
+        made(door, 'w-unsaved');
+        const stamp = act(door.runs.stamp(idOf('w-unsaved'))) as string;
+        const found = { state: 'kept', reason: 'Unsaved', at, message: null, bytes: 7 } as const;
+        act(door.runs.looked([{ id: 'w-unsaved', stamp, found, again: 1 }]));
+        const after = count();
+        return [after.runs - before.runs, after.bytes - before.bytes];
+      },
+      says: [1, 7],
+    },
+  ],
+  'runs.keepBeside': [
+    {
+      name: 'a folder never there keeps nothing',
+      walk: ({ door }) => {
+        made(door, 'w-beside');
+        return (act(door.runs.keepBeside(idOf('w-beside'), '/w/never-there', at)) as { entries: number }).entries;
+      },
+      says: 0,
+    },
+  ],
+  'runs.keptBeside': [
+    {
+      name: 'a run nothing was moved for keeps nothing beside',
+      walk: ({ door }) => (made(door, 'w-kept'), act(door.runs.keptBeside(idOf('w-kept')))),
+      says: undefined,
+    },
+  ],
   'runs.dropFiles': [
     { name: 'a files directory never there drops as gone', walk: ({ door }) => act(door.runs.dropFiles(idOf('w-drop-never'))), says: null },
   ],

@@ -643,7 +643,9 @@ function cliBreaks(sources: Sources) {
  * (`src/list-watch/kind-watch.verb.ts`, `src/run-list/run-list.verb.ts`), read off the keyspace's tables alone; and the roles' judgement
  * (`src/role/grant.verb.ts`), the calls no role granted (`src/role/ungranted.verb.ts`), the record of writes
  * (`src/audit/audit.verb.ts`) and a factory's access mode (`src/role/access.verb.ts`), on the Role, Ungranted, Audit and Factory doors
- * alone; and the users (`src/token/user-list.verb.ts`), folded from the Token and Role doors alone.
+ * alone; and the users (`src/token/user-list.verb.ts`), folded from the Token and Role doors alone; and the sweeps' beat
+ * (`src/pace/paced.verb.ts`), a clock and the store's own writes, with the two sweeps that ask the runtime nothing: the clones
+ * (`src/factory/clones/clones.verb.ts`) and the keyspace's compaction (`src/keyspace/compact.verb.ts`).
  * Named one by one, so any other verb that stops reaching the client is still refused.
  */
 const DOORED_ONLY: readonly string[] = [
@@ -662,6 +664,9 @@ const DOORED_ONLY: readonly string[] = [
   'src/run-list/run-list.verb.ts',
   'src/await/await.verb.ts',
   'src/needs/needs.verb.ts',
+  'src/pace/paced.verb.ts',
+  'src/factory/clones/clones.verb.ts',
+  'src/keyspace/compact.verb.ts',
 ];
 
 /**

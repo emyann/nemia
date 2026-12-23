@@ -116,7 +116,6 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
   const runs = given ?? (yield* storeRuns());
   const cap = lastCeilings(home)?.runs ?? config.maxRuns;
   if (cap <= 0) return { cap: 0, inFlight: null, held: new Map() } satisfies Slots;
-  const verify = parents.rest !== undefined && parents.verify === true;
   const read = yield* asked('list', e.list(runs.flatMap(runTasks)));
   const listed = new Map(read.views.map((view) => [view.id, view]));
   const unreadable = new Set(read.unreadable.map((u) => u.taskId));
@@ -125,7 +124,7 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
   for (const run of runs) {
     const need = yield* needJudged(seen, listed, unreadable, run, parents);
     if (need === undefined) continue;
-    if (verify && settled.has(run.id)) leftOutRightly(run.id, need);
+    if (settled.has(run.id)) leftOutRightly(run.id, need);
     needs.push({ id: run.id, createdAt: run.createdAt, ...need });
   }
   return { cap, inFlight: admissionOrder(needs.filter((n) => n.inFlight)).map((n) => n.id), held: heldRuns(needs, cap) } satisfies Slots;

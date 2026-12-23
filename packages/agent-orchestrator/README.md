@@ -2595,7 +2595,8 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   instruction it read from a file of its repository is copied there, and no longer follows that file. Refused, nothing written: an
   add-on that inserts into or extends a template this factory is not made from, and a workflow under a name the factory has attached.
   Taking the last add-on off leaves the factory on `blank`.
-- `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them there.
+- `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them there. So does the MCP port's
+  `factory_export`, before it makes a link.
 
 Nemia's own add-ons are served read only as the kind `AddOn`, cluster-scoped as a `Template` is (`GET /api/addons`, `GET
 /api/addons/<name>`, `nemia get addons`; `src/template/object/add-on.verb.ts`): its manifest's spec, each key kept where it reads, and the
@@ -3519,7 +3520,7 @@ stateDiagram-v2
 ```
 <!-- diagram:run-marks:end -->
 
-A pairing a new client asked for, a board's first-visit link and a file's upload link are tickets. A ticket's state is read afresh from its files
+A pairing a new client asked for, a board's first-visit link, a file's upload link and a factory's export link are tickets. A ticket's state is read afresh from its files
 (`ticketState`), and `pairing.store.ts`, which alone writes them, asks `ticketMove` (`src/pairing/ticket.ts`, proved by
 `contracts/ticket-machine.contract.ts`) before each write:
 
@@ -3529,6 +3530,7 @@ stateDiagram-v2
   [*] --> waiting: a pairing asked
   [*] --> claimable: a first-visit link minted
   [*] --> claimable: an upload link asked
+  [*] --> claimable: an export link asked
   waiting --> claimable: approved by its code
   waiting --> expired: its time passed unclaimed
   claimable --> claimed: claimed with its secret

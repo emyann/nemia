@@ -17,8 +17,8 @@ import { type Implementation, spec } from '@emyann/tsverify';
 import type { CallerKind } from 'objects';
 
 /**
- * What a request was judged by: `bearer`, its `Authorization: Bearer <token>`; `link`, an upload link's secret, read on a file's upload
- * where it presents no bearer; `cookie`, the board's cookie, read where it presents neither; `none`, none of them.
+ * What a request was judged by: `bearer`, its `Authorization: Bearer <token>`; `link`, a one-use link's secret, read on a file's upload
+ * or a factory's export where it presents no bearer; `cookie`, the board's cookie, read where it presents neither; `none`, none of them.
  */
 export type Presented = 'bearer' | 'link' | 'cookie' | 'none';
 

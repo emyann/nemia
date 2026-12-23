@@ -82,10 +82,11 @@ export type WordPort =
   | { readonly off: string };
 
 /**
- * What a command is on the MCP port beyond its tools: why it has none (`off`), or, of a command that has some, why each tool or key of
+ * What a command is on the MCP port beyond its tools: why it has none (`off`); the general verb whose tool does it (`through`), where the
+ * endpoints it links are ones that verb reaches, so it needs no tool of its own; or, of a command that has some, why each tool or key of
  * them that no word of its command line gives has none (`own`, by the tool's name or the key's).
  */
-export type VerbPort = { readonly off: string } | { readonly own: Readonly<Record<string, string>> };
+export type VerbPort = { readonly off: string } | { readonly through: GeneralVerb } | { readonly own: Readonly<Record<string, string>> };
 
 /**
  * An argument given by its place. `required`: the command is given too little without it, and the CLI prints its help; `optional`:
@@ -151,12 +152,12 @@ export type Spec = {
 
 /**
  * An endpoint of the `Api` that serves a command (`<group>.<endpoint>`, typed so a name no endpoint has does not compile) — its handler,
- * or the read the client's verb prints — and the tool it is on the MCP port: the command's name, its spaces as `_`, for the first link of
- * an entry; `as` for every other. `query`, the values of the endpoint's query keys its tool sends where a call gives none (a call that
- * gives one, an empty one included, sends its own). `task`, how its tool answers as an MCP task where a caller declares the tasks
- * extension (`LinkTask`); a link with none always answers its result. `tool: false` says the port lists no tool for the endpoint: it is
- * the person's alone, a verb nothing an agent may call needs, or the command line's; a command whose every link says so gives its reason
- * in its `port.off`.
+ * or the read the client's verb prints — and the tool it is on the MCP port: its `as`, or, for the first link of an entry that says
+ * none, the command's name, its spaces as `_`. `query`, the values of the endpoint's query keys its tool sends where a call gives none (a
+ * call that gives one, an empty one included, sends its own). `task`, how its tool answers as an MCP task where a caller declares the
+ * tasks extension (`LinkTask`); a link with none always answers its result. `tool: false` says the port lists no tool for the endpoint: it
+ * is the person's alone, a verb nothing an agent may call needs, or the command line's; a command whose every link says so gives its
+ * reason in its `port.off`, or the general verb that does it in its `port.through`.
  */
 export type CommandLink = {
   readonly endpoint: ApiEndpointName;

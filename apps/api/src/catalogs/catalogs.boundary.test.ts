@@ -4,7 +4,7 @@
  * naming another source is a 422, a stale resourceVersion a 409, a dry run writes nothing, a skill installed from the repository carries
  * `status.installed.catalog`, and a catalog removed leaves the skill with no catalog. Statuses and fields are asserted, never a sentence.
  */
-import { root } from '../../test/harness.ts';
+import { PERSON_TOKEN, root } from '../../test/harness.ts';
 import { test } from 'vitest';
 import { Layer, Schema } from 'effect';
 import assert from 'node:assert/strict';
@@ -24,6 +24,7 @@ import {
 } from 'objects';
 import { app, appOf, liveOf } from '../app.ts';
 import { Beats } from '../layer.ts';
+import { askedOver } from '../../test/general-call.ts';
 import { until } from '../../test/waits.ts';
 import { definitionsIndexed } from 'agent-orchestrator/testing';
 
@@ -58,6 +59,21 @@ const send = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unk
     headers: { ...json, ...(accept === undefined ? {} : { accept }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+
+test("a catalog's trust is written through the port's apply, and a dry run of it writes nothing", async () => {
+  const labelled = repository('labelled', { 'fold/SKILL.md': '---\nname: fold\ndescription: Folds.\n---\nFold.\n' });
+  assert.equal((await send('POST', '/api/catalogs', { source: labelled })).status, 201);
+  const asked = askedOver(() => app, PERSON_TOKEN);
+  const read = async () => (await (await send('GET', '/api/catalogs/labelled')).json()) as Catalog;
+  const catalog = await read();
+  const object = { ...catalog, spec: { ...catalog.spec, trust: 'trusted' } };
+  await asked('apply', { object, dryRun: true });
+  assert.equal((await read()).spec.trust, 'unreviewed');
+  const { result } = await asked('apply', { object });
+  assert.notEqual(result.isError, true, JSON.stringify(result.content));
+  assert.equal((await read()).spec.trust, 'trusted');
+  assert.equal((await send('DELETE', '/api/catalogs/labelled')).status, 200);
+});
 
 test('a catalog added with a trailing slash is the repository a skill installed without one is from, and is held once', async () => {
   const sweeps = repository('sweeps', { 'sweep/SKILL.md': '---\nname: sweep\ndescription: Sweeps up.\n---\nSweep.\n' });

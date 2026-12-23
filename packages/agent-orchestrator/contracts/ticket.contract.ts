@@ -1,6 +1,6 @@
 /**
- * Where a ticket stands (`ticketState`, src/pairing/ticket.ts): a pairing a new client asked for, a board's first-visit link, or a
- * file's upload link.
+ * Where a ticket stands (`ticketState`, src/pairing/ticket.ts): a pairing a new client asked for, a board's first-visit link, a
+ * file's upload link, or a factory's export link.
  *
  * Each is single-use and short-lived: it lapses `ttlMs` after it was made, and a claim — the client's, or the browser's that opens the
  * link — is answered with a person token minted then, named after the client, once. A pairing waits for the person's approval from a
@@ -11,7 +11,8 @@
  * all the same, with no token, and the client asks for a new ticket. So no ticket mints two tokens, and none is claimed twice.
  *
  * An upload link needs no approval either, and its claim mints no token: the request that claims it uploads one file to the namespace the
- * link was asked for (`contracts/upload-link.contract.ts`), and a refused upload leaves it claimed all the same.
+ * link was asked for (`contracts/upload-link.contract.ts`), and a refused upload leaves it claimed all the same. An
+ * export link is the same, for one read of the export of the factory it was asked for.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { TicketState } from 'objects';

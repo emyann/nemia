@@ -1,9 +1,9 @@
 /**
  * A ticket as a machine (agent-orchestrator, src/pairing/ticket.ts): what an event does to a ticket in each state (`ticketMove`). A
- * ticket is a pairing a new client asked for, a board's first-visit link, or a file's upload link. Its state is read afresh from its
- * files at every verb (`ticketState`, contracts/ticket.contract.ts), never carried, and the store that writes those files asks this
- * function before each write (`pairing/pairing.store.ts`): the laws below say every answer it gives, so the result is open nowhere, and
- * the store's own test walks each pair of a state and an event against the files.
+ * ticket is a pairing a new client asked for, a board's first-visit link, a file's upload link, or a factory's export link. Its state is
+ * read afresh from its files at every verb (`ticketState`, contracts/ticket.contract.ts), never carried, and the store that writes those
+ * files asks this function before each write (`pairing/pairing.store.ts`): the laws below say every answer it gives, so the result is
+ * open nowhere, and the store's own test walks each pair of a state and an event against the files.
  *
  * The machine's words are declared here and taken by the code, so this file reads nothing of `src` and stands before the code does. The
  * states are objects' (`TicketState`), which the api serves.

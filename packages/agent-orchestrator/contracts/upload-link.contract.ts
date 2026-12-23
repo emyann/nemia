@@ -10,6 +10,9 @@
  * A link the store does not keep is unknown, whatever became of it: never asked, or swept since. One sent to another namespace is refused
  * for that alone, whether or not it is spent, and is not claimed by it. The first request to its own namespace claims it, whatever comes of
  * the upload: a file refused for its size, or a form that does not read, has spent its link, and the caller asks for another.
+ *
+ * A factory's export link is judged by the same laws: its namespace is the factory's name, and what it lets through is one read of that
+ * factory's export in place of an upload.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { TicketState } from 'objects';

@@ -54,19 +54,24 @@ function withParts<I extends { readonly properties: Readonly<Record<string, unkn
 
 /**
  * Whether `tool` answers JSON or lines that can be too long and that a second call can ask again: a GET that is not a file's bytes, a
- * write that takes a dry run, or the general `get` and `apply`.
+ * write that takes a dry run, in its query or its body, or the general `get` and `apply`.
  * @param tool The tool, as `toolWordsOf` words it.
  */
 const readsText = (
   tool:
-    | { readonly kind: 'link'; readonly method: string; readonly endpoint: string; readonly queryKeys: readonly string[] }
+    | {
+        readonly kind: 'link';
+        readonly method: string;
+        readonly endpoint: string;
+        readonly inputSchema: { readonly properties: Readonly<Record<string, unknown>> };
+      }
     | { readonly kind: 'general'; readonly verb: string },
 ) =>
   tool.kind === 'general'
     ? tool.verb === 'get' || tool.verb === 'apply'
     : tool.method === 'GET'
       ? (READS as Readonly<Record<string, { readonly shape: string } | undefined>>)[tool.endpoint]?.shape !== 'bytes'
-      : tool.queryKeys.includes('dryRun');
+      : 'dryRun' in tool.inputSchema.properties;
 
 /**
  * The port's tools: one per link of `table`'s verbs then of `verbs`' (the verbs the CLI runs by hand, `CLI_VERBS`), in their order, each

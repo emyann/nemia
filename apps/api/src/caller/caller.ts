@@ -10,10 +10,11 @@
  * its own secret, and a page of the board (board/board.ts) none: it carries no data of the store. The person's own `nemia` presents the
  * credential the daemon keeps for it with nothing to type.
  *
- * One route takes a credential that is no token: a file's upload sent an upload link's secret (`?link=`) with no bearer. The link is
- * claimed here (`uploadLinkClaimed`), before anything else of the request is read, so the request is then whoever asked for the link: the
- * guard, the roles, the record and the handler read that caller as they read any. A link the store does not keep is refused 404, one of
- * another namespace 403, and one used or lapsed 409. On every other route a link counts for nothing.
+ * Two routes take a credential that is no token, a one-use link's secret (`?link=`) sent with no bearer: a file's upload, an upload link's,
+ * and a factory's export, an export link's. The link is claimed here (`uploadLinkClaimed`, `exportLinkClaimed`), before anything else of
+ * the request is read, so the request is then whoever asked for the link: the guard, the roles, the record and the handler read that caller
+ * as they read any. A link the store does not keep is refused 404, one of another namespace or factory 403, and one used or lapsed 409. On
+ * every other route a link counts for nothing.
  *
  * Every request that presents a token is judged, whatever its route, not only the proposals': a session's client sends
  * its token on every request (apps/cli), so a token refused on a read is the same forged or ended token a write would carry, and a
@@ -24,19 +25,29 @@
 import { Clock, Effect } from 'effect';
 import type { MiddlewareHandler } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
-import { OWNER, PlaceService, sessionCaller, uploadLinkClaimed, type ProposalCaller, type TokenNeed } from 'agent-orchestrator';
+import {
+  exportLinkClaimed,
+  OWNER,
+  PlaceService,
+  sessionCaller,
+  uploadLinkClaimed,
+  type ProposalCaller,
+  type TokenNeed,
+} from 'agent-orchestrator';
 import { TOKEN_COOKIE, type TokenRefusal } from 'objects';
 import { TokenRefused as Unauthorized } from '../objects/refused.ts';
 import type { NeedOf } from '../../contracts/token-need.contract.ts';
 import {
   CLAIM_SEGMENT,
+  EXPORT_SEGMENT,
+  FACTORIES_PREFIX,
   FILES_SEGMENT,
   LINK_CLAIM_PATH,
+  LINK_KEY,
   MCP_PATH,
   NAMESPACES_PREFIX,
   OPEN_METHOD,
   PAIRINGS_PATH,
-  UPLOAD_LINK_KEY,
 } from './paths.ts';
 import type { Presented } from '../../contracts/cookie-renewal.contract.ts';
 import { bearerOf, cookieTokenOf } from '../guard.ts';
@@ -82,6 +93,13 @@ const uploadedTo = (path: string) => {
   return namespace.includes('/') ? '' : namespace;
 };
 
+/** The factory `path` exports, `/api/factories/<name>/export`, or the empty string where it is no such path. */
+const exportedFrom = (path: string) => {
+  const name =
+    path.startsWith(FACTORIES_PREFIX) && path.endsWith(EXPORT_SEGMENT) ? path.slice(FACTORIES_PREFIX.length, -EXPORT_SEGMENT.length) : '';
+  return name.includes('/') ? '' : name;
+};
+
 /**
  * Whether `path` is one the api answers on (`API_PATHS`): any other but the port's is a page of the board (board/board.ts).
  * @param path The request's path.
@@ -90,17 +108,18 @@ export const answered = (path: string) => API_PATHS.some((root) => under(path, r
 
 /**
  * What a request of `method` to `path` needs of a token: a standing one on the MCP port; none on the three routes a client with no token
- * yet reaches (`openRoute`), each judging its own secret; its upload link (`link`) on a file's upload that presents one; a token, any live
- * one, on every other route the api answers, exposed or not; and none on a page of the board, which carries no data of the store, so that a
- * browser with no token loads the page that asks for one.
+ * yet reaches (`openRoute`), each judging its own secret; its one-use link (`link`) on a file's upload or a factory's export that presents
+ * one; a token, any live one, on every other route the api answers, exposed or not; and none on a page of the board, which carries no data
+ * of the store, so that a browser with no token loads the page that asks for one.
  * @param method The request's method, in upper case.
  * @param path The request's path.
- * @param link Whether the request presents an upload link and no bearer.
+ * @param link Whether the request presents a one-use link and no bearer.
  */
 export const needOf: NeedOf = (method, path, link) => {
   if (onPort(path)) return 'standing';
   if (openRoute(method, path)) return 'none';
   if (link && method === 'POST' && uploadedTo(path) !== '') return 'link';
+  if (link && method === 'GET' && exportedFrom(path) !== '') return 'link';
   return answered(path) ? 'token' : 'none';
 };
 
@@ -146,12 +165,15 @@ async function callerBy(c: Parameters<MiddlewareHandler<ApiEnv>>[0], token: stri
 }
 
 /**
- * The caller an upload by the link `secret` is: whoever asked for it, once the link's claim is marked, at the time the clock reads; or the
- * link refused, as the package refuses it.
+ * The caller a request by the link `secret` is: whoever asked for it, once the link's claim is marked, at the time the clock reads; or the
+ * link refused, as the package refuses it. A factory's export claims an export link, and a file's upload an upload link.
  */
 async function askerOf(c: Parameters<MiddlewareHandler<ApiEnv>>[0], secret: string) {
   const { home, nowMs } = await c.var.runtime.runPromise(Effect.all({ home: StoreRoot, nowMs: Clock.currentTimeMillis }));
-  return uploadLinkClaimed(home, secret, uploadedTo(c.req.path), nowMs) satisfies ProposalCaller;
+  const factory = exportedFrom(c.req.path);
+  return (
+    factory === '' ? uploadLinkClaimed(home, secret, uploadedTo(c.req.path), nowMs) : exportLinkClaimed(home, secret, factory, nowMs)
+  ) satisfies ProposalCaller;
 }
 
 /**
@@ -196,7 +218,7 @@ export const callerGate: MiddlewareHandler<ApiEnv> = async (c, next) => {
 
 /**
  * The caller a request is, by the token it presents and what its route needs of one, and where that token came from (`presented`);
- * refused, `Unauthorized`. Read in this order: the bearer, an upload link on the one route that takes one (`askerOf`), the cookie, so a
+ * refused, `Unauthorized`. Read in this order: the bearer, a one-use link on the two routes that take one (`askerOf`), the cookie, so a
  * link beside a bearer is left unspent. The token is the bearer (`Authorization: Bearer <token>`), else the board's cookie (`TOKEN_COOKIE`,
  * which `POST /api/session` sets) on a path the api answers or the port's: a page of the board carries no data and reads no cookie, so one
  * gone stale still loads the page that asks for a token.
@@ -209,7 +231,7 @@ async function callerOfRequest(c: Parameters<MiddlewareHandler<ApiEnv>>[0]) {
       exposed: await c.var.runtime.runPromise(Effect.map(StoreConfig, (config) => config.exposed)),
       message: `${c.req.method} ${path} reads its Authorization header as \`Bearer <token>\`, and this one is not: send a token as \`Authorization: Bearer <token>\` — a session's is in $WF_SESSION_TOKEN, and \`nemia token add <name> --user <user>\` mints one of yours.`,
     });
-  const link = bearer === undefined ? c.req.query(UPLOAD_LINK_KEY) : undefined;
+  const link = bearer === undefined ? c.req.query(LINK_KEY) : undefined;
   const need = needOf(c.req.method, path, link !== undefined);
   if (need === 'link') return { caller: await askerOf(c, link ?? ''), presented: 'link' as const };
   const cookie = bearer === undefined && (onPort(path) || answered(path)) ? cookieTokenOf(c) : undefined;

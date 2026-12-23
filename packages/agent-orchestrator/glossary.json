@@ -879,7 +879,7 @@
     },
     {
       "term": "Token need",
-      "meaning": "what a request's route needs of a token (`packages/agent-orchestrator/src/token/token.ts`, decided by the api's `needOf`): `none`, a page of the board or a pairing, where the request is nobody's; `token`, any live one, on every route of the api, loopback included, so no request to the api is a user for presenting none; `standing`, a standing token, any user's, on the MCP port. A file's upload that presents an upload link is judged by the link in a token's place (the api's `link`). Refused `TokenRequired` or `UserTokenRequired`, a 401 that names the fix.",
+      "meaning": "what a request's route needs of a token (`packages/agent-orchestrator/src/token/token.ts`, decided by the api's `needOf`): `none`, a page of the board or a pairing, where the request is nobody's; `token`, any live one, on every route of the api, loopback included, so no request to the api is a user for presenting none; `standing`, a standing token, any user's, on the MCP port. A file's upload that presents an upload link, and a factory's export that presents an export link, is judged by the link in a token's place (the api's `link`). Refused `TokenRequired` or `UserTokenRequired`, a 401 that names the fix.",
       "type": "TokenNeed",
       "retired": [
         {
@@ -1483,7 +1483,7 @@
     },
     {
       "term": "First-visit link",
-      "meaning": "a single-use ticket the person makes at the server (`nemia open`, which opens this machine's browser on it, or prints it with `--no-browser`), needing no approval: the browser that opens it within ten minutes is signed in to the board by a person token minted then, set as its cookie and never shown (`linkMinted`, `linkClaimed`). An upload link, which signs nobody in, is another ticket (objects' Upload link)."
+      "meaning": "a single-use ticket the person makes at the server (`nemia open`, which opens this machine's browser on it, or prints it with `--no-browser`), needing no approval: the browser that opens it within ten minutes is signed in to the board by a person token minted then, set as its cookie and never shown (`linkMinted`, `linkClaimed`). An upload link and an export link, which sign nobody in, are other tickets (objects' Upload link and Export link)."
     },
     {
       "term": "Address kind",

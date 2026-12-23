@@ -130,8 +130,6 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'factoryTemplate.programs': APPLIED_TEMPLATE,
   'factoryTemplate.program': APPLIED_TEMPLATE,
   'factoryTemplate.files': APPLIED_TEMPLATE,
-  'files.content':
-    "a kept file's bytes, which no tool answers: `nemia inbox files <card> --get <name>` writes a card's out, the board shows its pictures, and a card's own read lists each file",
 };
 
 /** The plural of each kind the api serves: the resources a general verb reaches. */

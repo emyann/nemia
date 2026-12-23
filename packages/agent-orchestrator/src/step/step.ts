@@ -24,12 +24,16 @@ import type {
 /**
  * One of a step's named checks, as the loader resolved it: its name (`[a-z][a-z0-9-]*`), the checks it waits on, each by name, none
  * where it waits on nothing, and what it is: a shell line it runs (`run`), or a condition it waits on (`condition`, a name some program
- * or person writes through the api: a readiness gate, whose writer is never the step's own session). A condition runs nothing.
+ * or person writes through the api: a readiness gate, whose writer is never the step's own session). A condition runs nothing. A
+ * command may name the memory it asks of the machine (`memoryRequest`, a Kubernetes quantity), in place of its step's `checkMemory:`.
  */
 export type CheckSpec = {
   readonly name: string;
   readonly after: readonly string[];
-} & ({ readonly run: string; readonly condition?: undefined } | { readonly condition: string; readonly run?: undefined });
+} & (
+  | { readonly run: string; readonly memoryRequest?: string; readonly condition?: undefined }
+  | { readonly condition: string; readonly run?: undefined; readonly memoryRequest?: undefined }
+);
 
 /**
  * What a check is as a person reads it: its shell line, or `condition: <name>` for one that waits on a condition.
@@ -283,7 +287,8 @@ export type StepSpec = {
    * `checkMemory: 256Mi`: the memory the step's `check:` asks of the machine, a container's `resources.requests.memory` — a Kubernetes
    * quantity the runtime reads, refused at load where it reads none, and refused without a `check:`. Filed as the check's request alone:
    * the runtime admits the check by it and gives it the engine's default limit beside it, as a LimitRange's default limit lands on a
-   * container that names a request alone. Absent: the engine's default request (`WF_MEMORY_REQUEST`).
+   * container that names a request alone. Of several checks, each asks its own `memoryRequest:` where it names one, else this. Absent:
+   * the engine's default request (`WF_MEMORY_REQUEST`).
    */
   checkMemory?: string;
   /** How many times the run re-files the step after its check refuses it. Absent means none. */
@@ -768,7 +773,7 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   budget: "the most the step's tries may cost together, in dollars: past it the run files nothing more for it until a person raises it",
   check: "a shell command the run executes in the step's workspace after it hands off: exit 0 makes the step verified",
   checks:
-    "the step's named checks, a YAML list of `{ name, run or condition, after, enabled }`: each runs once the checks it waits on passed (the one above it where it names none, `after: []` for none), `enabled: false` turns one off, `condition: <name>` in place of `run:` waits on a condition its writer writes True for the step's try, and the step is verified once every one exits 0 or is written True",
+    "the step's named checks, a YAML list of `{ name, run or condition, after, enabled, memoryRequest }`: each runs once the checks it waits on passed (the one above it where it names none, `after: []` for none), `enabled: false` turns one off, `condition: <name>` in place of `run:` waits on a condition its writer writes True for the step's try, `memoryRequest:` is the memory that check asks of the machine in place of `checkMemory:`, and the step is verified once every one exits 0 or is written True",
   run: "a command node's shell line: the node runs it with no agent session, signs off `done` on exit 0 with an answer its `output:` decodes, and `failed` on any other exit",
   checkMemory:
     "the memory the step's check asks of the machine, a container's request — `256Mi`: the check is admitted by it and keeps the daemon's default limit; unset asks the daemon's default (`WF_MEMORY_REQUEST`)",

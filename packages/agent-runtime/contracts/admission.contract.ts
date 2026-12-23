@@ -8,12 +8,14 @@
  * request a request equal to its limit), else nothing.
  *
  * Two readings of the machine bound what is admitted, both off one reading per pass (`MachineMemory`), the floor kept for the daemon
- * and the machine (`reservedBytes`) taken off each:
+ * and the machine (`reservedBytes`) taken off each, the second less what they use of it already:
  *
  * - the requests: what every task holding a slot needs, and what this pass admits, within the machine's total less the floor — what
  *   is promised, so a session at work that has not yet grown to its request is counted at it;
  * - the memory available now: what this pass admits, and what holds a slot with no process yet (admitted, or starting), within the
- *   memory the kernel says is available less the floor — what the machine has, so a process the runtime did not start is counted.
+ *   memory the kernel says is available less what is left of the floor — what the machine has, so a process the runtime did not start is
+ *   counted. The daemon's own memory is off the available memory already, so where a slice tells the tasks' memory from the rest, what is
+ *   used outside it fills the floor first, and only the floor's remainder is kept off; with no slice, the whole floor.
  *
  * Room is kept for the turns of a priority or higher (`KeptRoom`, the engine's `keptRoom`): places beyond each pool's ceiling and
  * memory within the room, which a waiter below that priority is never admitted into, as a ResourceQuota scoped to a PriorityClass
@@ -29,11 +31,13 @@
  *
  * A waiter that waits for memory keeps its turn: the memory it needs is held for it against every waiter after it of a lower
  * priority, as Kubernetes' scheduler tracks the resources reserved for a Pod it has nominated, so a smaller task of a lower priority
- * never takes, one pass after another, the room a higher one waits for. A waiter of the same priority may still pass it where it fits,
- * as a scheduler goes on to the next Pod. A need no room could give even once every holder ended (above the room
- * before the pass and the holders' needs, the machine's total less the floor, or the slice's ceiling) holds nothing, or it would hold
- * every lower turn back for good. Which needs are held for a waiter is the pass's to sum
- * (`aheadBytes`); what one waiter does with them is the law here.
+ * never takes, one pass after another, the room a higher one waits for. What the holders of a higher priority than the later waiter
+ * give back as they end comes off what is held, since the waiter ahead can take that instead: the later one then takes room free now
+ * only where the need ahead still fits once they have ended. A holder that never ends (a long-lived task) gives nothing back. A waiter of
+ * the same priority may still pass it where it fits, as a scheduler goes on to the next Pod. A need no room could give even once every
+ * holder ended (above the room before the pass and the holders' needs, the machine's total less the floor, or the slice's ceiling) holds
+ * nothing, or it would hold every lower turn back for good. Which needs are held for a waiter is the pass's to sum (`aheadBytes`); what
+ * one waiter does with them is the law here.
  *
  * Pure: the pass hands it the tasks holding a slot and the queued tasks in the order a free slot goes to them (`byTurn`), and journals
  * what it returns. Nothing is carried between passes: the next pass reads the machine again.
@@ -72,10 +76,17 @@ export type KeptRoom = { readonly slots: number; readonly bytes: number };
 
 /**
  * A task holding a slot (`holdsSlot`): its pool, its need in bytes, whether its process is there to be counted in what is
- * available, and whether its turn may take kept room (`kept`), so it holds a kept place and its need is counted against the kept
- * memory first.
+ * available, whether its turn may take kept room (`kept`), so it holds a kept place and its need is counted against the kept
+ * memory first, its turn's priority (`priority`), and whether it ends and gives its memory back (`ends`), which a long-lived task does not.
  */
-export type Holder = { readonly pool: string; readonly needBytes: number; readonly running: boolean; readonly kept: boolean };
+export type Holder = {
+  readonly pool: string;
+  readonly needBytes: number;
+  readonly running: boolean;
+  readonly kept: boolean;
+  readonly priority: number;
+  readonly ends: boolean;
+};
 
 /**
  * A queued task waiting for its turn: its id, its pool, its need in bytes, whether its turn may take kept room, and its turn's
@@ -145,8 +156,9 @@ const bytes = (n: number) => Number.isInteger(n) && n >= 0 && n <= MOST;
  * one, below nothing where the machine is already past it; null where the machine was not read), the kept memory still free by then
  * (`keptBytes`: the kept memory less what the kept holders and the kept waiters admitted before it need, at least nothing), the memory
  * held for the waiters before it of a higher priority that wait for memory (`aheadBytes`: the sum of their needs, each one some room
- * could give), its need, its pool, and whether its turn may take kept room (`kept`). A pass asks this of each of its waiters in order,
- * each one's counts and room what the waiters before it left.
+ * could give, less what the holders of a higher priority than its own give back as they end, at least nothing), its need, its pool, and
+ * whether its turn may take kept room (`kept`). A pass asks this of each of its waiters in order, each one's counts and room what the
+ * waiters before it left.
  */
 export type OneWaiter = {
   readonly ceiling: PoolCeiling;

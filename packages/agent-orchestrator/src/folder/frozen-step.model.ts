@@ -124,7 +124,15 @@ const frozenStepFields = {
   checks: Schema.optionalKey(
     Schema.Array(
       Schema.Union([
-        Schema.StructWithRest(Schema.Struct({ name: Schema.String, run: Schema.String, after: Schema.Array(Schema.String) }), Rest),
+        Schema.StructWithRest(
+          Schema.Struct({
+            name: Schema.String,
+            run: Schema.String,
+            after: Schema.Array(Schema.String),
+            memoryRequest: Schema.optionalKey(Schema.String),
+          }),
+          Rest,
+        ),
         Schema.StructWithRest(Schema.Struct({ name: Schema.String, condition: Schema.String, after: Schema.Array(Schema.String) }), Rest),
       ]),
     ),

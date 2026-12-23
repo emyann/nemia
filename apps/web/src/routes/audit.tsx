@@ -3,20 +3,20 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Body, Title } from '@/components/ui/ds';
 import { Refusal } from '@/components/gate/Ask';
-import { AuditReading, AuditTable } from '@/components/audit/AuditTable';
+import { AuditReading, AuditFeed } from '@/components/audit/AuditFeed';
 import { CutSelect, CutTextField } from '@/components/look';
 import { AUDIT_WINDOWS, auditQuery, type AuditWindow } from '@/lib/api/audit';
 
 /** Settings' Audit log, at /audit: every write the api took, newest first, by who made it and since when. */
 export const Route = createFileRoute('/audit')({
-  staticData: { frame: 'reading' },
+  staticData: { frame: 'wide' },
   component: AuditPage,
 });
 
 /**
- * The writes the api recorded (`GET /api/auditevents`): who made each, what it was, what it was aimed at, how it was answered and how to
- * take it back, with a Who filter and a window back from now. A caller that is not the owner is refused the record (403), said as the
- * board says a refusal.
+ * The writes the api recorded (`GET /api/auditevents`): a timeline that says who did what, the words they gave with it, whether it was
+ * refused and how to undo it, with a Who filter and a window back from now. A caller that is not the owner is refused the record (403),
+ * said as the board says a refusal.
  */
 function AuditPage() {
   const [user, setUser] = useState('');
@@ -49,7 +49,7 @@ function AuditPage() {
           No writes
         </Body>
       ) : (
-        <AuditTable
+        <AuditFeed
           events={events}
           pending={read.isFetchingNextPage}
           {...(read.hasNextPage ? { more: () => void read.fetchNextPage() } : {})}

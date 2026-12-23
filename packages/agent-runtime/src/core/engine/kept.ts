@@ -1,10 +1,11 @@
 /**
  * What a store keeps of each task, measured: its journal, the bodies it is first to name, and the sessions its journal names,
- * read off the entries as the store holds them, so no body is read. Each call reads the world and carries nothing to the next.
+ * read off the entries as the store holds them, so no body is read. A caller that measures again hands the same `JournalsRead`, and a
+ * journal whose stamp (`JournalOps.stamps`) did not move is not read again.
  */
 import fs from 'node:fs';
 import { Effect } from 'effect';
-import type { StoreOps } from './journal.ts';
+import type { JournalError, StoreOps } from './journal.ts';
 import { refsOf, type BodyRef } from './bodies.ts';
 
 /** One attempt a journal names: its number, and the id its harness knew its session by, when the journal says one. */
@@ -64,13 +65,36 @@ const idInto = (attempts: KeptAttempt[], e: Stored) => {
   if (e.kind === 'settled' && last && last.nativeId === undefined) last.nativeId = e.nativeId;
 };
 
+/** What a journal said when it was read: its stamp then, none in a store that offers none, the bodies it names, and its sessions. */
+type JournalRead = { stamp: string | undefined; refs: readonly BodyRef[]; sessions: ReturnType<typeof sessionsIn> };
+
+/** What the journals said when each was last read, by task: what one measure leaves to the next. */
+export type JournalsRead = Map<string, JournalRead>;
+
+/** What `taskId`'s journal says: what `known` read at the `stamp` it still stands at, else read now and kept there where it has one. */
+const journalSaid = (ops: StoreOps, taskId: string, stamp: string | undefined, known: JournalsRead) => {
+  const said = known.get(taskId);
+  if (said !== undefined && said.stamp === stamp) return Effect.succeed(said);
+  known.delete(taskId);
+  const entries: Effect.Effect<readonly unknown[], JournalError> = (ops.readOnce ?? ops.read)(taskId);
+  return Effect.map(entries, (read) => {
+    const now: JournalRead = { stamp, refs: [...new Set(read.flatMap(refsOf))], sessions: sessionsIn(read) };
+    if (stamp !== undefined) known.set(taskId, now);
+    return now;
+  });
+};
+
 /**
  * Every task `ops` lists, in its order, with what the store keeps of it (`JournalKept`). A body is counted once, for the first
  * task whose journal names it, by its file's bytes on disk where the store says where it keeps it, else by the size it lists;
  * a journal by its file's, and 0 from a store that says no place. A journal that does not read is named with its bytes and
- * `unread`, and stops no other. Each is read once and kept nowhere (`readOnce`). Yields between tasks.
+ * `unread`, and stops no other. Each is read once and its entries kept nowhere (`readOnce`), and one whose stamp stands where `known`
+ * read it is not read: what it said then is what it says. A task no longer listed is dropped from `known`. Yields between tasks.
+ * @param ops The store.
+ * @param known What the last measure read, by task, which this one reads from and leaves up to date.
  */
-export const journalsKept = Effect.fn('journalsKept')(function* (ops: StoreOps) {
+export const journalsKept = Effect.fn('journalsKept')(function* (ops: StoreOps, known: JournalsRead = new Map()) {
+  const stamps = ops.stamps ? yield* ops.stamps.pipe(Effect.catch(() => Effect.succeed(undefined))) : undefined;
   const listed = ops.bodies ? yield* ops.bodies.list.pipe(Effect.catch(() => Effect.succeed([]))) : [];
   const sizes = new Map(listed.map((body) => [body.ref, body.bytes]));
   const at = ops.bodies?.located;
@@ -81,14 +105,17 @@ export const journalsKept = Effect.fn('journalsKept')(function* (ops: StoreOps) 
     return (at ? diskBytesOf(at(ref)) : undefined) ?? sizes.get(ref) ?? 0;
   };
   const kept: JournalKept[] = [];
-  for (const taskId of yield* ops.list) {
+  const tasks = yield* ops.list;
+  const listing = new Set(tasks);
+  for (const taskId of known.keys()) if (!listing.has(taskId)) known.delete(taskId);
+  for (const taskId of tasks) {
     const file = ops.located?.journal(taskId);
     const journal = (file ? diskBytesOf(file) : undefined) ?? 0;
-    const read = yield* Effect.result((ops.readOnce ?? ops.read)(taskId));
+    const read = yield* Effect.result(journalSaid(ops, taskId, stamps?.get(taskId), known));
     if (read._tag === 'Failure') kept.push({ taskId, journal, bodies: 0, attempts: [], unread: read.failure.message });
     else {
-      const bodies = read.success.flatMap(refsOf).reduce((sum, ref) => sum + bodyBytes(ref), 0);
-      kept.push({ taskId, journal, bodies, ...sessionsIn(read.success) });
+      const bodies = read.success.refs.reduce((sum, ref) => sum + bodyBytes(ref), 0);
+      kept.push({ taskId, journal, bodies, ...read.success.sessions });
     }
     yield* Effect.yieldNow;
   }

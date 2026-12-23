@@ -94,6 +94,18 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
     Effect.map(keyspace.rows.all<{ id: string }>('SELECT id FROM tasks ORDER BY id'), (rows) => rows.map((row) => row.id)),
   ),
   /**
+   * Each task's stamp, by its id: how many entries it has and the row of its first, so it moves with an append and with a task forgotten
+   * and filed again. No entry is read.
+   */
+  stamps: Effect.flatMap(open, (keyspace) =>
+    Effect.map(
+      keyspace.rows.all<{ id: string; events: number; first: number | null }>(
+        'SELECT id, events, (SELECT cursor FROM task_events WHERE task = tasks.id AND seq = 1) AS first FROM tasks',
+      ),
+      (rows) => new Map(rows.map((row) => [row.id, `${row.events}/${row.first ?? 0}`])),
+    ),
+  ),
+  /**
    * The task's entries in order; none for a task with no row. Its rows are read past those this process holds, and not at all where
    * the task's last `seq` (`events`) did not move since.
    * @param taskId The task.

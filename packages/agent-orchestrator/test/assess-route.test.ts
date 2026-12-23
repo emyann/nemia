@@ -109,6 +109,15 @@ test('a step after a condition is cut from the condition’s first parent, and a
   assert.notEqual(workspacePlan(shaped.steps, shaped.step).kind, 'merge');
 });
 
+/** Where the step `name` of `steps` works once `plan` ran: its workspace plan, of the shape its cut reads. */
+const continued = (steps: StepSpec[], name: string) => {
+  const s = steps.find((x) => x.name === name);
+  assert.ok(s);
+  const filed = { steps: { plan: { taskId: 't-plan', workspace: '/wt/run', branch: 'wf/r-1/run' } } };
+  const shaped = ranShape(filed, steps, s);
+  return workspacePlan(shaped.steps, shaped.step);
+};
+
 describe('followers a condition routes apart are one line of work', () => {
   const CHOSEN: StepSpec[] = [
     step('plan'),
@@ -121,19 +130,12 @@ describe('followers a condition routes apart are one line of work', () => {
     step('x', ['choose']),
     step('y', ['choose']),
   ];
-  const filed = { steps: { plan: { taskId: 't-plan', workspace: '/wt/run', branch: 'wf/r-1/run' } } };
-  const planOf = (steps: StepSpec[], name: string) => {
-    const s = steps.find((x) => x.name === name);
-    assert.ok(s);
-    const shaped = ranShape(filed, steps, s);
-    return workspacePlan(shaped.steps, shaped.step);
-  };
   test('the one a run takes continues its parent’s workspace', () => {
-    assert.deepEqual(planOf(CHOSEN, 'x'), { kind: 'inherit', from: 'plan' });
-    assert.deepEqual(planOf(CHOSEN, 'y'), { kind: 'inherit', from: 'plan' });
+    assert.deepEqual(continued(CHOSEN, 'x'), { kind: 'inherit', from: 'plan' });
+    assert.deepEqual(continued(CHOSEN, 'y'), { kind: 'inherit', from: 'plan' });
   });
   test('a follower on every route of the condition still forks beside a routed one', () => {
-    assert.deepEqual(planOf(TRIAGE, 'build-web'), { kind: 'fork', from: 'plan' });
+    assert.deepEqual(continued(TRIAGE, 'build-web'), { kind: 'fork', from: 'plan' });
   });
   test('followers of two conditions are not apart, whatever their route words', () => {
     const two: StepSpec[] = [
@@ -153,8 +155,44 @@ describe('followers a condition routes apart are one line of work', () => {
       step('x', ['c1']),
       step('y', ['c2']),
     ];
-    assert.deepEqual(planOf(two, 'x'), { kind: 'fork', from: 'plan' });
+    assert.deepEqual(continued(two, 'x'), { kind: 'fork', from: 'plan' });
   });
+});
+
+/** plan → choose, which routes to the step `make` or the workflow node `parts`, with `extra` on both of its routes. */
+const gated = (extra: string[] = [], ...nodes: StepSpec[]) =>
+  [
+    { ...step('plan'), gate: true },
+    {
+      ...step('choose', ['plan']),
+      kind: 'condition' as const,
+      routes: { one: ['make', ...extra], many: ['parts', ...extra] },
+      route: { kind: 'table', from: 'plan.kind', table: { one: 'one', many: 'many' } },
+    },
+    step('make', ['choose']),
+    { ...step('parts', ['choose']), kind: 'workflow', workflow: 'w' },
+    ...nodes,
+  ] satisfies StepSpec[];
+
+describe('a node with no workspace is no line of work beside a step', () => {
+  const cards = (after: string) => ({ ...step('cards', [after]), kind: 'card', forEach: 'plan.cards' }) satisfies StepSpec;
+  const inherits = { kind: 'inherit', from: 'plan' };
+  const forks = { kind: 'fork', from: 'plan' };
+  const rows: [string, StepSpec[], string, object][] = [
+    ['a step on one route and a workflow node on the other', gated(), 'make', inherits],
+    ['a card node straight after the gated step, on no route', gated([], cards('plan')), 'make', inherits],
+    ['a card node on both routes of the condition', gated(['cards'], cards('choose')), 'make', inherits],
+    ['a wait node beside a step', [step('plan'), step('x', ['plan']), { ...step('w', ['plan']), kind: 'wait' }], 'x', inherits],
+    ['two steps side by side', [step('plan'), step('x', ['plan']), step('y', ['plan'])], 'x', forks],
+    ['the other of the two', [step('plan'), step('x', ['plan']), step('y', ['plan'])], 'y', forks],
+    [
+      'a command node beside a step, which has a workspace',
+      [step('plan'), step('x', ['plan']), { ...step('c', ['plan']), kind: 'command' }],
+      'x',
+      forks,
+    ],
+  ];
+  for (const [says, steps, name, plan] of rows) test(`${says}: ${name}`, () => assert.deepEqual(continued(steps, name), plan));
 });
 
 test('a route that starts no node skips everything after the condition, and the run succeeds', () => {

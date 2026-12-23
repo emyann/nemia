@@ -130,6 +130,7 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^agents\/[\w-]+\/agent\.yaml$/, () => 'kind: Agent'],
   [/^agents\/[\w-]+\/instructions\.md$/, () => 'You are '],
   [/\.schema\.json$/, () => '"properties"'],
+  [/^agents\/[\w-]+\/gate-view\.json$/, () => '"elements"'],
   [/^skills\/([\w-]+)\/SKILL\.md$/, (file) => `name: ${file.split('/')[1]}\n`],
   [/^skills\/[\w-]+\/rules\.json$/, () => '"breaks"'],
   [/^skills\/[\w-]+\/traps\.md$/, () => '# Traps of a test\n'],

@@ -77,6 +77,8 @@
     },
     "budgets": { "x-shape": "budgets", "description": "The budget you propose for each step of this run after yours, by its name: the dollars it may spend across its tries, and in `why` the figures of recent runs the amount went by. The approval of your gate makes them those steps' caps; the person may change any of them there." },
     "open": { "x-shape": "questions", "description": "What is still undecided, each as a question with its options and your recommendation. Empty only when nothing is." },
+    "asks": { "x-shape": "asks", "description": "What you need of the person besides a yes, on a spec and on a cut alike. A `wait` names a run or a card that must succeed before the next step starts. A `do` is something only a person can do outside Nemia, and covers what the store cannot see, such as CI turning green on a branch. A choice that changes the spec is a question in `open`, never here. Empty for none." },
+    "cards": { "x-shape": "changes", "description": "Follow-up cards to file once the person approves, on a spec and on a cut alike: each is work that is not this spec's, and the person may decline any. For each, `kind` is Card, `action` is create, `name` is a short lowercase word used once, `resourceVersion` is null, `body` is the whole text with its title on the first line, `labels` are what the factory's rules ask of a card, and `files` is [] unless the card this run started from carries one it needs. Empty for none." },
     "workedOut": {
       "type": "array",
       "description": "What you had to work out that is written nowhere you could read, each under a topic named as a skill that covered it would be: lowercase words joined by dashes. Empty when you worked nothing out. Nothing else goes here.",
@@ -100,6 +102,6 @@
       }
     }
   },
-  "required": ["handsOver", "parts", "goal", "constraints", "approach", "placement", "changes", "steps", "tests", "risks", "decisions", "sources", "budgets", "open", "workedOut"],
+  "required": ["handsOver", "parts", "goal", "constraints", "approach", "placement", "changes", "steps", "tests", "risks", "decisions", "sources", "budgets", "open", "asks", "cards", "workedOut"],
   "additionalProperties": false
 }

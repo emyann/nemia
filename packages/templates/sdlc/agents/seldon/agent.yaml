@@ -12,6 +12,8 @@ spec:
   harness: claude
   output:
     path: agents/seldon/output.schema.json
+  gateView:
+    path: agents/seldon/gate-view.json
   claude:
     model: claude-opus-5-6
     effort: medium

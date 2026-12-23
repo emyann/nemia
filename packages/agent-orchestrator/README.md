@@ -1522,7 +1522,7 @@ The rule is git's, and `assess` decides it as a pure function:
 | one of several siblings that can run beside it | **fork** — its own worktree, branched from where it starts |
 | waiting on several steps | **merge** — its own worktree with all of their branches merged in |
 
-Followers that a condition routes apart are not siblings: when two steps wait on one condition and are started by routes of it with none in common, a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`).
+Followers that a condition routes apart are not siblings: when two steps wait on one condition and are started by routes of it with none in common, a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`). A card, workflow or wait node has no workspace, so it is no sibling either: a step beside one inherits as if it were alone, whether the node is on a route or on none. A command node has one, and a step beside it forks.
 
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
 the thing the author asked for is the thing they get.

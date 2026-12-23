@@ -73,13 +73,19 @@ export type SpawnRequest = {
    */
   telemetry?: Telemetry;
   /**
-   * The file a session reads the access token of each remote MCP server of the task signed in to by a code from, by the server's name: each
-   * alone in a folder of its own, which a wall grants whole, to read, and holding no refresh token. Paths, never tokens, set by an engine
-   * at each spawn (`tokened`, `mcp-token.ts`), never on `config`, which is journalled. A harness that hands servers
-   * to its session lays each as a `headersHelper` that reads the current token from its file (`withTokenHelpers`).
-   * Absent: no server has one.
+   * The file a session reads the access token of each remote MCP server of the task from, by the server's name, where a person signed in
+   * to it: by a code, or by the browser where the session is walled (`claude/handed.ts`). Each is alone in a folder of its own, which a
+   * wall grants whole, to read, and holds no refresh token. Paths, never tokens, set by an engine at each spawn (`tokened`,
+   * `mcp-token.ts`), never on `config`, which is journalled. A harness that hands servers to its session lays each as a `headersHelper`
+   * that reads the current token from its file (`withTokenHelpers`). Absent: no server has one.
    */
   mcpTokenFiles?: Readonly<Record<string, string>>;
+  /**
+   * The folder a walled session's harness reads its login from, granted to read: a copy with no refresh token, which the host keeps fresh
+   * (`claude/handed.ts`). A path of this machine at one start, worked out at each spawn and never on `config`, which is journalled.
+   * Absent: the harness reads its own credentials folder.
+   */
+  credentialsFolder?: string;
   /**
    * The values of the secrets the task names in `config.secretEnv`, by variable: set by an engine at each spawn (`secreted`,
    * `secret-env.ts`), never on `config`, which is journalled. A harness lays them in the session's process and writes them nowhere.

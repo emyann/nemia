@@ -105,7 +105,10 @@ import { fallbackOf, verbHarnessIn } from './verb-harness.ts';
 import { wordsOf } from './written-verb.ts';
 import { takersOf, type HarnessDeclared, type VerbHarness } from '../harness/declaration.ts';
 import { McpStateRefused, mcpStateVerbOf } from './mcp-state.ts';
-import { tokensKept } from './mcp-refresh.ts';
+import { claudeSources, heldSources, tokensKept } from './mcp-refresh.ts';
+import { claudeWatch } from '../harness/claude/handed.ts';
+import { claudeCredentialsHome } from '../harness/claude/folder.ts';
+import { claudeKeepsFile } from '../harness/claude/store.ts';
 import { harnessSignInVerbsOf, HarnessSignInRefused, type HarnessSignInState } from './harness-sign-in.ts';
 import { McpSignInRefused, mcpSignInVerbsOf, type McpSignedOut, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
 import { traceparentOf } from '../harness/telemetry.ts';
@@ -983,23 +986,42 @@ const wallAsked = Effect.suspend(() => (wallLast() === undefined ? Effect.asVoid
 
 /**
  * The backend that chooses at each start where a session runs, and the sessions Claude Code holds attached on it: the engine's other
- * runners are handed the same backend (`runnersOf`).
+ * runners are handed the same backend (`runnersOf`). The folder Claude Code keeps every sign-in in is kept from each walled session,
+ * whatever its harness, asked at each start since the file may appear while the engine runs (`claudeKeepsFile`).
  * @param options The engine's options: where its store is, the Claude Code it runs, the slice its scopes are made in and its `wall`.
  */
 const heldOf = (options: EngineOptions) => {
-  const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall });
+  const denied = () => [...(options.wall?.denied ?? []), ...(claudeKeepsFile() ? [claudeCredentialsHome()] : [])];
+  const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall, denied });
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
   return { backend, attached };
 };
 
 /**
+ * What a tick keeps fresh for the tasks it viewed (`tokensKept`), in the engine's scope: the tokens the runtime holds and the copies of
+ * Claude Code's own sign-ins, whose file is watched from the first copy handed on (`claudeWatch`).
+ * @param options The engine's options: where its store is and the Claude Code it runs.
+ * @param harnesses The engine's harnesses, by name: which of a task's runs on Claude Code.
+ * @param fallback The harness a task that names none runs on.
+ */
+const keepingOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>, fallback: string) =>
+  Effect.gen(function* () {
+    const { root, claudeExecutable: executable, harnessBin } = options;
+    const isClaude = (harness: string | undefined) => own(harnesses, harness ?? fallback) === 'claude';
+    const [held, claudes] = [heldSources(root), claudeSources({ root, executable, harnessBin }, isClaude)] as const;
+    const watched = yield* claudeWatch(root);
+    const keep = tokensKept(yield* Effect.scope, (views) => [...held(views), ...claudes(views)]);
+    return (views: Parameters<typeof keep>[0]) => Effect.andThen(watched, keep(views));
+  });
+
+/**
  * `Engine.tick` over `pass`, the runtime's own: its report with what the pass cost, and its next move the soonest of the pass's own and of
- * the next refresh of the tokens the tasks it viewed use, which it starts where due (`tokensKept`).
+ * the next refresh of the tokens the tasks it viewed use, which it starts where due (`keepingOf`).
  */
 const tickVerbOf = <A extends Pick<TickReport, 'views' | 'dueInMs'>, E, R>(
   pass: Effect.Effect<A, E, R>,
   observedNow: () => Record<string, ObserveCount>,
-  keepTokens: ReturnType<typeof tokensKept>,
+  keepTokens: Effect.Success<ReturnType<typeof keepingOf>>,
 ) =>
   Effect.fn('Engine.tick')(function* () {
     const refused = tickRefusalOf([...arguments]);
@@ -1050,7 +1072,7 @@ const make = (options: EngineOptions) =>
     });
 
     const pass = go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
-    const tickVerb = tickVerbOf(pass, observedNow, tokensKept(root, yield* Effect.scope));
+    const tickVerb = tickVerbOf(pass, observedNow, yield* keepingOf(options, harnesses, fallback));
 
     const listVerb = Effect.fn('Engine.list')(function* (taskIds?: readonly string[]) {
       const refused = listRefusalOf([...arguments]);

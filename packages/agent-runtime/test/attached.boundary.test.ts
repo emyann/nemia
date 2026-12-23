@@ -47,6 +47,7 @@ import { purseOf } from '../src/core/clock.ts';
 import { instantNow } from '../src/core/engine/now.ts';
 import type { Live } from '../src/harness/claude/attached-session.ts';
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
+import { hostBackend } from '../src/harness/host.ts';
 import { handedFileOf } from '../src/harness/mcp-handed.ts';
 import { holdToken, tokenFileOf } from '../src/harness/mcp-token.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
@@ -663,6 +664,25 @@ describe('the next holder takes up a session left behind: what it tells the sess
     await until(rt, async () => (await sighted(h))?.state === 'completed', 'the resumed session completed', { everyMs: 50 });
     const [asked] = lines(dir, 'initialize.jsonl') as { mcpServers: { github: { headersHelper?: string } } }[];
     assert.ok(asked?.mcpServers.github.headersHelper?.endsWith(` '${handedFileOf(record)}'`));
+  });
+  test('a walled session taken up is handed the login’s copy worked out now, not the folder its run file names', async (rt) => {
+    const { root, dir, request } = place({ output: { done: 1 } });
+    plantRun(root, {
+      name: NAME,
+      state: 'parked',
+      owner: process.pid,
+      startedAt: new Date().toISOString(),
+      sessionId: 'the-walled-session',
+      request: { ...request, brief: undefined, credentialsFolder: '/old' },
+    });
+    const host = hostBackend();
+    const backend = { ...host, declared: { ...host.declared, walls: true } };
+    const h = await holder(root, undefined, undefined, { backend });
+    rt.onTestFinished(h.close);
+    await until(rt, async () => (await sighted(h))?.state === 'completed', 'the resumed session completed', { everyMs: 50 });
+    const env = JSON.parse(fs.readFileSync(path.join(dir, 'env.json'), 'utf8')) as NodeJS.ProcessEnv;
+    assert.equal(env.CLAUDE_SECURESTORAGE_CONFIG_DIR, path.join(root, 'claude-login'));
+    assert.equal(env.CLAUDE_CONFIG_DIR, path.join(root, 'claude-folder'));
   });
   for (const row of [
     { what: 'a holder let go past its bound while it takes a session up starts nothing once the token is refreshed', letGoMs: 100 },

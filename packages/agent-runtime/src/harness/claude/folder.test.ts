@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { claudeTranscriptCarried } from './transcript.ts';
-import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, forgetHeldNeedsAuth } from './folder.ts';
+import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, claudeOwn, forgetHeldNeedsAuth } from './folder.ts';
 
 const KEYS = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
 const before = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
@@ -37,6 +37,12 @@ describe("claudeFolderEnv: a task with a folder runs under it and keeps the engi
       assert.deepEqual(claudeFolderEnv(undefined), {});
       assert.equal(claudeFolderOf(undefined), '/engine/claude');
       assert.equal(claudeFolderOf('/store/f/harness/claude'), '/store/f/harness/claude');
+    });
+  });
+  test('a walled session is pointed at the folder of its own copy, and writes no folder the credentials are kept in', () => {
+    withEnv({ CLAUDE_CONFIG_DIR: '/engine/claude', CLAUDE_SECURESTORAGE_CONFIG_DIR: '/engine/store' }, () => {
+      assert.equal(claudeFolderEnv('/f', '/root/claude-login')['CLAUDE_SECURESTORAGE_CONFIG_DIR'], '/root/claude-login');
+      assert.deepEqual(claudeOwn('/f'), ['/f']);
     });
   });
   test("a folder sets CLAUDE_CONFIG_DIR to it and the credentials' store to the engine's own, in the order the daemon's variables name it", () => {

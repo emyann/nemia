@@ -3,20 +3,27 @@
  * lately is not asked for again, and when the pass says the next is due. How long until a refresh is `refreshTurnOf`'s, proved by
  * `contracts/mcp-token.contract.ts`; that the engine's tick runs it is held by `test/mcp-token-helper.boundary.test.ts`.
  */
-import { afterAll, afterEach, beforeAll, describe, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Effect, Exit, Scope } from 'effect';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { scratch } from 'test-kit/scratch';
 import { fold, type Event } from '../core/index.ts';
 import { heldToken, holdToken, REFRESH_MARGIN_MS, tokenFileOf } from '../harness/mcp-token.ts';
+import { withClaudeHanded } from '../harness/claude/handed.ts';
+import { mcpKeyOf } from '../harness/claude/store.ts';
 import type { RemoteMcpServer } from '../harness/seam.ts';
-import { REFRESH_RETRY_MS, tokensKept } from './mcp-refresh.ts';
+import { claudeSources, heldSources, REFRESH_RETRY_MS, tokensKept } from './mcp-refresh.ts';
 
 const provider = setupServer();
 beforeAll(() => provider.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => provider.resetHandlers());
+afterEach(() => {
+  provider.resetHandlers();
+  vi.unstubAllEnvs();
+});
 afterAll(() => provider.close());
 
 const FROM = { tokenEndpoint: 'https://provider.example/token', clientId: 'cid' };
@@ -53,12 +60,45 @@ const granted = () => HttpResponse.json({ access_token: 'at-2', refresh_token: '
 /** Each of `passes` run in one engine's scope, which is then closed and so has waited for the refreshes; what each answered. */
 const passed = async (root: string, passes: readonly Parameters<ReturnType<typeof tokensKept>>[0][], retryMs?: number) => {
   const scope = Scope.makeUnsafe();
-  const keep = tokensKept(root, scope, retryMs);
+  const keep = tokensKept(scope, heldSources(root), retryMs);
   const answers: (number | null)[] = [];
   for (const views of passes) answers.push(await Effect.runPromise(keep(views)));
   await Effect.runPromise(Scope.close(scope, Exit.void));
   return answers;
 };
+
+describe('claudeSources: a pass keeps the copies of the walled Claude Code sessions in flight', () => {
+  test('a due browser sign-in is refreshed where its session was handed a copy, and asked of no unwalled one, other harness or settled task', async () => {
+    const [root, store] = [scratch('ae-claude-refresh-'), scratch('ae-claude-refresh-store-')];
+    vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', store);
+    const [walled, bare, settled] = [serverAt('walled'), serverAt('bare'), serverAt('settled')];
+    const expiresAt = Date.now() + 60_000;
+    const entries = [walled, bare, settled].map((s) => [mcpKeyOf('github', s), { accessToken: 'at-1', refreshToken: 'rt', expiresAt }]);
+    fs.writeFileSync(path.join(store, '.credentials.json'), JSON.stringify({ mcpOAuth: Object.fromEntries(entries) }));
+    const asked: string[] = [];
+    const asks = {
+      server: async (_: unknown, __: string, server: RemoteMcpServer) => void asked.push(server.url),
+      login: async () => void asked.push('login'),
+    };
+    const at = { root, asks };
+    for (const s of [walled, settled]) await withClaudeHanded(at, { name: 'n', brief: '', cwd: root, config: { mcp: { github: s } } });
+    asked.length = 0;
+    const scope = Scope.makeUnsafe();
+    const keep = tokensKept(
+      scope,
+      claudeSources(at, (harness) => harness === undefined),
+    );
+    const views = [viewed('a', walled, STARTED), viewed('b', bare, STARTED), viewed('c', settled, STARTED, SETTLED)];
+    assert.equal(await Effect.runPromise(keep(views)), REFRESH_RETRY_MS, 'the pass looks again after the pause');
+    const others = tokensKept(
+      scope,
+      claudeSources(at, () => false),
+    );
+    assert.equal(await Effect.runPromise(others(views)), null);
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    assert.deepEqual(asked, [walled.url]);
+  });
+});
 
 describe('tokensKept: a pass refreshes the due tokens of the tasks in flight', () => {
   test('a due token of a task in flight is refreshed, not cut as the engine closes; one of a settled or a waiting task is not', async () => {

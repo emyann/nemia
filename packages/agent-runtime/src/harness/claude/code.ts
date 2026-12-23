@@ -29,6 +29,7 @@ import { Effect, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { claudeOwn } from './folder.ts';
+import { claudeHandedOn } from './handed.ts';
 import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
 import { claudeModels } from './models.ts';
@@ -358,7 +359,8 @@ const verbOf = <K extends keyof RunnerOps>(ops: RunnerOps, verb: K) => {
  * Claude Code's runner: each task a job (`claudeJobSpec`), on its own process, held by the store's sessions' drain, whether or not this
  * process holds the attached sessions; a long-lived task attached beside them (`withAttached`), refused `unstartable` with no holder
  * (`LONG_LIVED_UNHELD`). Every verb is the jobs' runner's, each look reading a job's bridge file and hold file into its sighting
- * (`withBridgeFiles`, `withHoldFiles`). `quota` asks Claude Code for the plan's usage through the Agent SDK (`claudeQuota`), of the
+ * (`withBridgeFiles`, `withHoldFiles`). A spawn the backend walls is first handed copies of the sign-ins it may read (`claudeHandedOn`), a
+ * refresh once sent not cut by an interruption. `quota` asks Claude Code for the plan's usage through the Agent SDK (`claudeQuota`), of the
  * Claude Code its jobs run, a token's answer carrying what the store's sessions last heard (`claudeHeardFile`), and `answer` is the
  * holder's, where this engine holds the sessions.
  * @param options The runner's store root, the Claude Code it runs, and the bounds and scope parent its jobs are given.
@@ -381,13 +383,14 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
   const plain = withHoldFiles(withBridgeFiles(detachedOps(spec, root, scoped), root), spec, root);
   const job = attached ? withAttached(plain, attached) : plain;
   const plainFind = detachedFind(spec, root);
+  const handed = claudeHandedOn(options.backend, { root, executable: options.claudeExecutable, harnessBin: options.harnessBin });
   return {
     ...job,
     find: (name) => (attached?.has(name) ? Effect.succeed({ sessionId: name }) : plainFind(name)),
     spawn: (r) =>
       r.restartPolicy === 'Always' && !attachedLongLived(r, attached)
         ? Effect.fail(new RunnerError({ verb: 'spawn', message: LONG_LIVED_UNHELD(r.name), refused: true }))
-        : job.spawn(r),
+        : Effect.flatMap(Effect.uninterruptible(Effect.promise(() => handed(r))), (given) => job.spawn(given)),
     refuses: claudeRefuses,
     bridgeAsked,
     interrupt: (session) => interruptThrough(job, session),

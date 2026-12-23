@@ -4,8 +4,8 @@
  * process can neither list nor signal a process outside its wall; and a child shaped as a harness's, a node process writing its config
  * folder under the home, reading a `PATH` entry that links into the system and writing its worktree, runs inside the wall. A session that
  * runs on while the host refreshes its MCP server's token, against a stub provider that takes each refresh token once, reads the new one,
- * asks the provider nothing and reaches no other token. Skipped, with
- * the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ * asks the provider nothing and reaches no other token. A session whose task names one of two servers a person signed in to by the browser
+ * reads that one's token, and neither Claude Code's credentials file nor the other's. Skipped, with the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -17,6 +17,9 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { scratch } from 'test-kit/scratch';
+import { claudeOwn } from '../src/harness/claude/folder.ts';
+import { claudeSynced, withClaudeHanded } from '../src/harness/claude/handed.ts';
+import { mcpKeyOf } from '../src/harness/claude/store.ts';
 import { handedFileOf } from '../src/harness/mcp-handed.ts';
 import { heldToken, holdToken, tokenFileOf, tokensGiven } from '../src/harness/mcp-token.ts';
 import type { RemoteMcpServer, SpawnRequest } from '../src/harness/seam.ts';
@@ -194,8 +197,8 @@ const GITHUB: RemoteMcpServer = { type: 'http', url: 'https://github.example/mcp
 const OTHER: RemoteMcpServer = { type: 'http', url: 'https://other.example/mcp', oauth: { clientId: 'cid' } };
 
 /** One walled session that stays open: each command told is run in it, and answered with its exit and what it printed. */
-const running = (t: TestContext, request: SpawnRequest, root: string) => {
-  const placed = wallBackend({ root }).place(request, []);
+const running = (t: TestContext, request: SpawnRequest, root: string, own: readonly string[] = [], denied: readonly string[] = []) => {
+  const placed = wallBackend({ root, denied }).place(request, own);
   assert.ok(placed !== undefined && 'wrap' in placed && placed.wrap !== undefined, 'the wall backend places a request with a wrap');
   const loop = 'while IFS= read -r line; do sh -c "$line" 2>/dev/null </dev/null; s=$?; echo; echo "exit $s"; done';
   const { cmd, args } = placed.wrap({ cmd: 'sh', args: ['-c', loop] });
@@ -260,5 +263,90 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session and t
     assert.notEqual((await tell(`echo x > '${handed}'`)).status, 0);
     assert.deepEqual(fs.readdirSync(folder), [path.basename(handed)]);
     assert.equal((await tell(`grep -r refresh-1 '${folder}'`)).status, 1, 'the refresh token is in no file it was granted');
+  });
+});
+
+/** How far ahead a planted sign-in lapses: past the margin it is refreshed in, so no Claude Code is asked for one. */
+const FRESH_MS = 8 * 3_600_000;
+
+/**
+ * Claude Code's credentials file, in a folder of the home, holding a login and the browser sign-ins of `github` and `other`, and a walled
+ * session started as Claude Code's runner starts one, its task naming `github` alone. Both copies exist: `other`'s was handed to another
+ * session.
+ */
+const browserSignedIn = async (t: TestContext) => {
+  const dirs = planted(t);
+  const store = inHome(t, '.ae-wall-claude-');
+  vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', store);
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
+  t.onTestFinished(() => void vi.unstubAllEnvs());
+  const file = path.join(store, '.credentials.json');
+  const token = (accessToken: string) => ({ accessToken, refreshToken: 'browser-refresh', expiresAt: Date.now() + FRESH_MS });
+  const signIn = (github: string) => {
+    const mcpOAuth = { [mcpKeyOf('github', GITHUB)]: token(github), [mcpKeyOf('other', OTHER)]: token('other-1') };
+    fs.writeFileSync(`${file}.new`, JSON.stringify({ claudeAiOauth: token('login-1'), mcpOAuth }), { mode: 0o600 });
+    fs.renameSync(`${file}.new`, file);
+  };
+  signIn('github-1');
+  const at = { root: dirs.root };
+  const task = { name: 'wall', brief: '', cwd: dirs.work };
+  const others = await withClaudeHanded(at, { ...task, config: { mcp: { other: OTHER } } });
+  const request = await withClaudeHanded(at, { ...task, config: { mcp: { github: GITHUB } } });
+  const [handed, other, login] = [request.mcpTokenFiles?.github, others.mcpTokenFiles?.other, request.credentialsFolder];
+  assert.ok(handed !== undefined && other !== undefined && login !== undefined, 'each session is handed its copies');
+  const own = claudeOwn(request.config?.harnessFolder);
+  const tell = running(t, request, dirs.root, own, [store]);
+  const header = async () => JSON.parse((await tell(`'${process.execPath}' '${HELPER}' '${handed}'`)).out) as unknown;
+  return { root: dirs.root, store, file, signIn, handed, other, login, tell, header, request };
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session and the sign-ins a person made in the browser', () => {
+  test('it reads the token of the server its task names, and not Claude Code’s file, another server’s copy or a refresh token', async (t) => {
+    const { root, store, file, handed, other, login, tell, header } = await browserSignedIn(t);
+    assert.deepEqual(await header(), { Authorization: 'Bearer github-1' });
+    assert.match((await tell(`cat '${login}/.credentials.json'`)).out, /login-1/, 'its login is read from the copy');
+    for (const kept of [file, other]) {
+      assert.equal(fs.existsSync(kept), true);
+      const read = await tell(`cat '${kept}'`);
+      assert.notEqual(read.status, 0, kept);
+      assert.equal(read.out, '');
+    }
+    assert.equal((await tell(`ls '${path.join(root, 'claude-tokens')}'`)).out.includes('other'), false);
+    const searched = await tell(`grep -r -e browser-refresh -e other-1 '${root}' '${store}'`);
+    assert.equal(searched.out, '', 'no file it can read holds a refresh token or the other server’s');
+    assert.equal(fs.existsSync(handed), true);
+  });
+
+  test('it writes and deletes no sign-in, its own copies included', async (t) => {
+    const { file, handed, other, login, tell } = await browserSignedIn(t);
+    const copies = [handed, path.join(login, '.credentials.json')];
+    const before = [file, other, ...copies].map((f) => fs.readFileSync(f, 'utf8'));
+    for (const kept of [file, other, ...copies]) {
+      await tell(`echo x > '${kept}'`);
+      await tell(`rm -f '${kept}'`);
+    }
+    for (const copy of copies) {
+      assert.notEqual((await tell(`echo x > '${copy}'`)).status, 0, copy);
+      assert.notEqual((await tell(`rm '${copy}'`)).status, 0, copy);
+      assert.notEqual((await tell(`echo x > '${path.dirname(copy)}/new'`)).status, 0, copy);
+    }
+    assert.deepEqual(
+      [file, other, ...copies].map((f) => fs.readFileSync(f, 'utf8')),
+      before,
+    );
+  });
+
+  test('a token Claude Code refreshed outside the wall is read by the session that was running', async (t) => {
+    const { root, signIn, header } = await browserSignedIn(t);
+    assert.deepEqual(await header(), { Authorization: 'Bearer github-1' });
+    signIn('github-2');
+    claudeSynced(root);
+    assert.deepEqual(await header(), { Authorization: 'Bearer github-2' });
+  });
+
+  test('a session that would be granted the folder Claude Code keeps them in is refused, never started', async (t) => {
+    const { root, store, request } = await browserSignedIn(t);
+    const placed = wallBackend({ root, denied: () => [store] }).place(request, claudeOwn(store));
+    assert.ok(placed !== undefined && 'refused' in placed);
   });
 });

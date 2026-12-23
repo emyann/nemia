@@ -1,6 +1,7 @@
 /**
  * A harness folder as Claude Code reads it: the config folder a caller's sessions, server-state reads and sign-ins run under
- * (`CLAUDE_CONFIG_DIR`), and the one place the engine's own login and every MCP credential stay (`CLAUDE_SECURESTORAGE_CONFIG_DIR`).
+ * (`CLAUDE_CONFIG_DIR`), and the one place the engine's own login and every MCP credential stay (`CLAUDE_SECURESTORAGE_CONFIG_DIR`), which
+ * no walled session is given: it reads a copy of the login from a folder of its own (`handed.ts`).
  *
  * Claude Code keeps the needs-auth cache of its servers in its config folder, keyed by a server's name alone
  * (`mcp-needs-auth-cache.json`), so two callers' same-named servers share one entry unless each runs under a folder of its own. Its
@@ -27,23 +28,25 @@ export const claudeCredentialsHome = () => process.env.CLAUDE_SECURESTORAGE_CONF
 export const claudeFolderOf = (folder: string | undefined) => folder ?? (process.env.CLAUDE_CONFIG_DIR || claudeHome());
 
 /**
- * The environment that puts a session under the harness folder `folder` and keeps its credentials in the engine's own store; empty
+ * The environment that puts a session under the harness folder `folder` and has it read its credentials from `credentials`; empty
  * for a task with no folder.
  * @param folder The task's harness folder, or undefined for none.
+ * @param credentials The folder a walled session's login is copied to (`SpawnRequest.credentialsFolder`); the engine's own store unless
+ *   given, which every session outside a wall reads.
  */
-export const claudeFolderEnv = (folder: string | undefined) =>
+export const claudeFolderEnv = (folder: string | undefined, credentials: string = claudeCredentialsHome()) =>
   folder === undefined
     ? ({} satisfies Record<string, string>)
-    : ({ CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: claudeCredentialsHome() } satisfies Record<string, string>);
+    : ({ CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: credentials } satisfies Record<string, string>);
 
 /**
- * What a session of a task writes of its own, which a wall gives back to it: its config folder, where the engine's credentials are kept,
- * and the `.claude.json` that sits beside `~/.claude` where no `CLAUDE_CONFIG_DIR` moves it.
+ * What a session of a task writes of its own, which a wall gives back to it: its config folder, and the `.claude.json` that sits beside
+ * `~/.claude` where no `CLAUDE_CONFIG_DIR` moves it. Never where the engine's credentials are kept: a walled session
+ * reads copies (`handed.ts`).
  * @param folder The task's harness folder, or undefined for the engine's own.
  */
 export const claudeOwn = (folder: string | undefined) => [
   claudeFolderOf(folder),
-  claudeCredentialsHome(),
   ...(folder === undefined && !process.env.CLAUDE_CONFIG_DIR ? [claudeConfigFile()] : []),
 ];
 

@@ -134,7 +134,7 @@ const trustedUnder = (cwd: string, folder: string) => {
  * `end` is the session's end — the held prompt released and the SDK's own controller aborted, so the child goes — and it is safe to
  * call twice: it runs on the caller's `stop` and again when the ask returns, whichever comes first.
  */
-const claudeMcpStatus: McpStatusAsk = async (servers, cwd, executable, stop, folder) => {
+export const claudeMcpStatus: McpStatusAsk = async (servers, cwd, executable, stop, folder) => {
   const abort = new AbortController();
   let close = () => {};
   const held: AsyncIterable<never> = {

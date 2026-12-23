@@ -201,6 +201,22 @@ test('a finished run whose recorded status lacks a nullable key the Run gained s
   }
 });
 
+test('a finished run whose recorded status was written before a run had a teardown is listed, its teardown said off its row', async () => {
+  const app = await appPassedOnce();
+  const recorded = JSON.parse(runStatusText(root, 'l-fourth') ?? 'null') as { status: Record<string, unknown> };
+  assert.equal(recorded.status.teardown, null, "the recorded status says none: where a teardown stands is the row's");
+  delete recorded.status.teardown;
+  plantRunStatus(root, 'l-fourth', JSON.stringify(recorded));
+  for (const address of ['/api/runs?fieldSelector=status.state%3Dfinished&limit=9', '/api/runs?limit=9']) {
+    const res = await app.request(address);
+    assert.equal(res.status, 200, `${address} answers its page`);
+    const list = (await res.json()) as RunList;
+    const fourth = list.items.find((item) => item.metadata.name === 'l-fourth');
+    assert.deepEqual([fourth?.status.teardown?.state, fourth?.status.teardown?.duties], ['waiting', []], address);
+    assert.equal(list.unjudged, undefined, 'and no run is left unjudged');
+  }
+});
+
 test('a run whose recorded status does not fit the Run even so — a key of another type, or a key lacked that the Run takes no null for — is named under unjudged, with its state, and the page still answers 200', async () => {
   const unfitting: [string, (step: Record<string, unknown>) => void][] = [
     [

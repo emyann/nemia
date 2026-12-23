@@ -61,6 +61,7 @@ export function runWith(note: string | null) {
     pruned: null,
     onDisk: { worktrees: true, files: true },
     setup: [],
+    teardown: null,
     after: [],
     waiting: null,
     context: [],

@@ -30,6 +30,7 @@ import {
   StepAsking,
 } from './run-step.ts';
 import { SetupDuty } from './run-setup.ts';
+import { RunTeardown } from './run-teardown.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
 import { RunClock, RunListMeta } from './run-frame.ts';
@@ -769,6 +770,9 @@ export const RunStatus = Schema.Struct({
   setup: Schema.Array(SetupDuty).annotate({
     description:
       'What must be ready before the run starts a step, in the order it is done, each as it stands now; empty for a run that needs nothing made.',
+  }),
+  teardown: Schema.NullOr(RunTeardown).annotate({
+    description: 'What the ended run still has to give back, and why it has not; null while the run has not ended.',
   }),
   holdUntil: Strings.annotate({ description: 'The runs the hold on this run waits for; empty where it names none or nobody holds it.' }),
   read: Schema.NullOr(

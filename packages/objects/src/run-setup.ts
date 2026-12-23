@@ -1,6 +1,6 @@
 /** What must be ready before a run's steps start, as the run serves it: the shape of one duty of its setup. */
 import { Schema } from 'effect';
-import { SETUP_REASONS, SETUP_STATES } from './words.ts';
+import { DUTY_STATES, SETUP_REASONS } from './words.ts';
 
 /**
  * One thing that must be ready before a run starts a step: its name, who sees to it, whether the run needs it, and where it stands. It
@@ -12,7 +12,7 @@ export const SetupDuty = Schema.Struct({
   required: Schema.Boolean.annotate({
     description: 'Whether the run starts no step until it is done; one that is not required holds nothing, and is tried again.',
   }),
-  state: Schema.Literals(SETUP_STATES).annotate({
+  state: Schema.Literals(DUTY_STATES).annotate({
     description: 'Where it stands now: pending, still to be done; done; or failed, and tried again by itself.',
   }),
   reason: Schema.NullOr(Schema.Literals(SETUP_REASONS)).annotate({

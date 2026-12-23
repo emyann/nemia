@@ -892,9 +892,14 @@ export const RunPruned = Schema.Struct({
         path: Schema.String.annotate({ description: 'The worktree, by its path.' }),
         files: Schema.String.annotate({ description: 'The files it holds that kept it.' }),
       }),
+      Schema.Struct({
+        path: Schema.String.annotate({ description: "The run's folder of worktrees, by its path." }),
+        beside: Schema.String.annotate({ description: "Why what is beside its worktrees was not moved to the run's files." }),
+      }),
     ]),
   ).annotate({
-    description: "What was left, each with why: git's word and its fix, a folder that did not read, or the files a worktree holds.",
+    description:
+      "What was left, each with why: git's word and its fix, a folder that did not read, the files a worktree holds, or what is beside the worktrees and would not move.",
   }),
   bytes: Schema.optionalKey(Schema.Finite.annotate({ description: 'The bytes a prune would free, of a preview.' })),
 }).annotate({ identifier: 'RunPruned' });

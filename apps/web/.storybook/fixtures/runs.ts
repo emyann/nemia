@@ -131,6 +131,7 @@ const run = ({ name, brief, createdAt, steps, status }: Shape) => ({
     pruned: null,
     onDisk: { worktrees: true, files: true },
     setup: [],
+    teardown: null,
     holdUntil: [],
     read: null,
     waitingOnYou: [],

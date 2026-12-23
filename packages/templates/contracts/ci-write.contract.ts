@@ -260,6 +260,64 @@ const headWriteSpec = spec<(read: HeadRead) => Act>({
 });
 export type HeadWrite = Implementation<typeof headWriteSpec>;
 
+/** What the watcher read of a land step's condition `ci` that is already written, to know whether its verdict still speaks of the head. */
+export type RejudgeRead = {
+  /** The step is a land step on its checks: still checking, or refused by one, and neither passed nor moved behind. */
+  readonly stands: boolean;
+  /** What `ci` is written for the try the step is on; `none` where nothing is. */
+  readonly status: 'True' | 'False' | 'Unknown' | 'none';
+  /**
+   * The head the verdict names against the tip of the run's result branch: `same`, `other`, or `unsaid` where its words name none, as one a
+   * person wrote by hand.
+   */
+  readonly judged: 'same' | 'other' | 'unsaid';
+  readonly pull: Pull;
+  /**
+   * The tip of the run's result branch against the open pull request's head: `head`, it is that head; `ahead`, it descends from it and is
+   * not pushed; `apart`, neither. Read only where `pull` is `open` or `conflicting`.
+   */
+  readonly tip: 'head' | 'ahead' | 'apart';
+  /** `landed` is written Unknown for the try with the code that says ci is red at the head that would land (`landWrite`'s `rejudge`). */
+  readonly redAtLanding: boolean;
+};
+
+/**
+ * What the watcher does with a verdict already written: `nothing`; `push`, push the tip of the run's result branch, never forced, and
+ * write nothing, so the next pass reads the head GitHub then shows; `rejudge`, write `ci` back to `Unknown` with the code that says it is
+ * judged again, on which the step moves to a new try and ci is read afresh.
+ */
+export type RejudgeAct = 'nothing' | 'push' | 'rejudge';
+
+/** The run's pull request is open, mergeable or not. */
+const isOpened = (r: RejudgeRead) => r.pull === 'open' || r.pull === 'conflicting';
+
+/** A red that names a head the run's branch has moved from. */
+const outrun = (r: RejudgeRead) => r.stands && r.status === 'False' && r.judged === 'other';
+
+const rejudgeWriteSpec = spec<(read: RejudgeRead) => RejudgeAct>({
+  ensures: {
+    aRedStandsWhileItsHeadDoes: {
+      description:
+        "A False is left alone while the run's branch is at the head it names, or where it names none: a red is never judged twice at one head, and a person's own word is never taken back",
+      condition: ({ input: [r], output }) => !(r.status === 'False' && r.judged !== 'other') || output === 'nothing',
+    },
+    pushesTheWorkTheRedNeverSaw: {
+      description:
+        "The branch's tip is pushed exactly where a red names an older head and the tip descends from the head GitHub shows: ci cannot judge a commit it was not given",
+      condition: ({ input: [r], output }) => (output === 'push') === (outrun(r) && isOpened(r) && r.tip === 'ahead'),
+    },
+    judgesAgainAnOutrunRedOrAHeadTheLandingFoundRed: {
+      description:
+        'ci is judged again exactly where a red names a head the branch has moved from and the pull request is merged or shows the tip, or where ci passed and the landing then found the head that would land red',
+      condition: ({ input: [r], output }) =>
+        (output === 'rejudge') ===
+        ((outrun(r) && (r.pull === 'merged' || (isOpened(r) && r.tip === 'head'))) ||
+          (r.stands && r.status === 'True' && r.redAtLanding && isOpened(r) && r.tip === 'head')),
+    },
+  },
+});
+export type RejudgeWrite = Implementation<typeof rejudgeWriteSpec>;
+
 const mergeWriteSpec = spec<(read: MergeRead) => Act>({
   ensures: {
     nothingBeforeItIsDueOrOnceDecided: {

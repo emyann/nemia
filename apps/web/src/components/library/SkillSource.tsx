@@ -6,17 +6,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
-import {
-  CopyId,
-  CutSelect,
-  CutTextField,
-  PendingButton,
-  RadioTile,
-  RadioTileGroup,
-  Reading,
-  ReadingLines,
-  TextLink,
-} from '@/components/look';
+import { CopyId, CutSelect, CutTextField, PendingButton, PendingLine, RadioTile, RadioTileGroup, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Body, Label, Segment, SegmentedButton } from '@/components/ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
@@ -199,12 +189,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
  */
 export function PlanFacts({ state, severalHint = false }: { state: PlanState; severalHint?: boolean }) {
   if (state.kind === 'idle') return null;
-  if (state.kind === 'reading')
-    return (
-      <Reading label="Looking up…">
-        <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
-      </Reading>
-    );
+  if (state.kind === 'reading') return <PendingLine at="now">Reading source…</PendingLine>;
   if (state.kind === 'refused')
     return (
       <div data-skill-source-refused>

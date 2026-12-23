@@ -8,7 +8,8 @@ import { barValue } from '@/lib/bar';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { linesOf, NO_TIME, onTheFloor } from '../../../.storybook/fixtures/runs';
-import { TextFile, ViewerSheet } from './ViewerSheet';
+import { TextFile } from './ViewedFile';
+import { ViewerSheet } from './ViewerSheet';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
 /** The run whose step's files the sheet shows: the first at work, its first step holding two files. */
@@ -98,7 +99,7 @@ export const ReadingTheRun: Story = {
       <ViewerSheet />
     </Unread>
   ),
-  play: saysReading('Reading the run…'),
+  play: saysReading('Reading plan.md…'),
 };
 
 /** The run read and the file opened, its text still read. */

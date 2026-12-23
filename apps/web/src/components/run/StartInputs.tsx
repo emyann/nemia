@@ -1,6 +1,7 @@
 import { ByteSize } from 'effect';
 import { UploadIcon, XIcon } from 'lucide-react';
 import { FILE_KEPT_FOR, FILE_LIMIT } from 'objects';
+import { Pending } from '@/components/look';
 import { Body, Button, DropZone, FileTrigger, IconButton } from '@/components/ui/ds';
 import { inputsAdded } from '@/lib/startInputs';
 
@@ -104,6 +105,7 @@ export function StartInputs({
                 <Body size="small" component="span" className={past ? 'shrink-0 text-failure' : 'shrink-0 text-on-surface-variant'}>
                   {past ? `${sizeWords(file.size)}, past the ${MOST_WORDS} a file may be` : sizeWords(file.size)}
                 </Body>
+                {mark === 'uploading' && <Pending size={14} className="text-on-surface-variant" />}
                 {mark && (
                   <Body size="small" component="span" colorRole="on-surface-variant" className="shrink-0">
                     {MARK_WORDS[mark]}

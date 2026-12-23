@@ -5,8 +5,8 @@ import type { RunView } from '../../lib/api/judged.ts';
 import { standingOf, titleOf } from '../../lib/factory';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { Markdown } from '../markdown/Markdown';
-import { Pending, Reading, ReadingLines } from '@/components/look';
-import { Body, Button, Checkbox, Skeleton, Tag } from '@/components/ui/ds';
+import { Pending, PendingButton, Reading, ReadingLines } from '@/components/look';
+import { Body, Checkbox, Skeleton, Tag } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -80,7 +80,7 @@ export function ContextPicker({
           ))}
         </ul>
       )}
-      {!runs.error && runs.more && <ShowOlder onPress={runs.older} />}
+      {!runs.error && runs.more && <ShowOlder pending={runs.olderReading} onPress={runs.older} />}
       {selected.map((id) => (
         <ConcludedPreview key={id} run={id} />
       ))}
@@ -129,11 +129,14 @@ export function ConcludedPreview({ run }: { run: string }) {
 /** A run to read, as the list draws it. */
 const listedOf = (run: RunView) => ({ id: run.id, title: titleOf(run), standing: standingOf(run), advice: run.waiting?.advice });
 
-/** Show older, under a picker's list: asks for the next, older page of the finished runs (`usePickerRuns`'s `older`). */
-export function ShowOlder({ onPress }: { onPress: () => void }) {
+/**
+ * Show older, under a picker's list: asks for the next, older page of the finished runs (`usePickerRuns`'s `older`), `pending` while it is
+ * read.
+ */
+export function ShowOlder({ pending, onPress }: { pending: boolean; onPress: () => void }) {
   return (
-    <Button variant="tonal" size="xsmall" data-picker-older onPress={onPress}>
+    <PendingButton variant="tonal" size="xsmall" data-picker-older pending={pending} onPress={onPress}>
       Show older
-    </Button>
+    </PendingButton>
   );
 }

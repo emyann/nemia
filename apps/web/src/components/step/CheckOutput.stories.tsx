@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CheckOutput as Printed } from 'objects';
+import { holding } from '../../../.storybook/held';
 import { CheckOutput } from './CheckOutput';
 
 const OUTPUT = '/api/runs/:runId/steps/:step/tries/:try/check/output';
@@ -95,14 +96,59 @@ export const Earlier: Story = {
   },
 };
 
-/** A search for fail: the three failing lines alone, each under its number in the stream. */
+/**
+ * A search for fail: the three failing lines alone, each under its number in the stream. A search before it, of a box scrolled to its
+ * top, shows its last matches though its last line is the one read before.
+ */
 export const Searched: Story = {
   play: async ({ canvasElement }) => {
     const search = within(canvasElement).getByRole('searchbox', { name: 'Search its lines' });
+    const box = await within(canvasElement).findByRole('region', { name: 'Its lines' });
+    box.scrollTop = 0;
+    await userEvent.type(search, 'ok{Enter}');
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('“ok”'));
+    await expect(box.scrollTop + box.clientHeight).toBeGreaterThan(box.scrollHeight - 2);
+    await userEvent.clear(search);
     await userEvent.type(search, 'fail{Enter}');
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-line]').length).toBe(3));
     for (const n of [117, 302, 449]) await expect(canvasElement.querySelector(`[data-line="${n}"]`)).not.toBeNull();
     await expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('3 of its 450');
+  },
+};
+
+/** The searches held in `ReadAgain`. */
+const searches = holding();
+
+/** A search whose read is still out: the lines before stay under the thin line, said as what they are, until its own come. */
+export const ReadAgain: Story = {
+  beforeEach: searches.beforeEach,
+  parameters: {
+    msw: [
+      http.get(OUTPUT, async ({ request }) => {
+        const url = new URL(request.url);
+        if (url.searchParams.has('match')) await searches.wait();
+        return answered(url);
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await waitFor(() => expect(canvasElement.querySelector('[data-line="450"]')).not.toBeNull());
+    const search = page.getByRole('searchbox', { name: 'Search its lines' });
+    await userEvent.type(search, 'fail{Enter}');
+    await waitFor(() => expect(page.getByRole('progressbar', { name: 'Reading output…' })).toBeInTheDocument());
+    await expect(canvasElement.querySelectorAll('[data-line]').length).toBe(200);
+    const said = () => canvasElement.querySelector('[data-check-output-said]');
+    await expect(said()).toHaveTextContent('Lines 251–450 of its 450');
+    await expect(said()?.closest('[aria-busy="true"]')).not.toBeNull();
+    await searches.reached();
+    searches.letGo();
+    await waitFor(() => expect(said()).toHaveTextContent('3 of its 450'));
+    await expect(page.queryByRole('progressbar')).toBeNull();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'ok{Enter}');
+    await waitFor(() => expect(page.getByRole('progressbar', { name: 'Reading output…' })).toBeInTheDocument());
+    await searches.reached();
   },
 };
 

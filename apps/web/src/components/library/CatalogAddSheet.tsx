@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CatalogItem, CatalogShape, FactoryUpgradePlan } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
-import { CutSelect, CutTextField, Pending } from '@/components/look';
+import { CutSelect, CutTextField, Pending, PendingLine } from '@/components/look';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from '@/components/ui/ds';
 import { APPLY_EVERY_MS, factoriesQuery, factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { CATALOGS_KEY } from '@/lib/api/catalogs';
@@ -253,11 +253,8 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
         />
       )}
       {preview.isFetching && (
-        <div className="flex items-center gap-2" data-add-on-reading>
-          <Pending />
-          <Body size="medium" component="span">
-            Reading what it changes
-          </Body>
+        <div data-add-on-reading>
+          <PendingLine at="now">Reading what it changes</PendingLine>
         </div>
       )}
       {preview.isError && <Refusal error={preview.error} not="Not previewed" />}

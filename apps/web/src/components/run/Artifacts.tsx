@@ -7,6 +7,7 @@ import { viewOpened } from '../../lib/viewAddress';
 import { cn, focusRing } from '../ui/ds/utils';
 import { Body, Chip as KitChip, Label } from '../ui/ds';
 import { when } from '../step/Facts';
+import { Picture } from '@/components/look';
 
 /**
  * Bytes as a person reads them, as the CLI's `decide` prints a file's size and the CLI's `prune` a worktree's (`sizeOf`).
@@ -87,7 +88,7 @@ export function Artifacts({
           {pictures.map((picture) => (
             <li key={fileKey(picture)} data-artifact="image" className="min-w-0">
               <Opens artifact={picture} step={step} className={cn('block', focusRing())}>
-                <img
+                <Picture
                   src={picture.url}
                   alt=""
                   loading="lazy"

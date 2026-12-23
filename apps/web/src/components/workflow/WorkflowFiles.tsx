@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { NODE_KINDS } from 'objects';
 import { Body } from '@/components/ui/ds';
-import { FileTree, FileView, Glyph, GraphMark, MarkOutline, pressStep, type FileTreeRow } from '@/components/look';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { FileTree, FileView, Glyph, GraphMark, MarkOutline, pressStep, Reading, ReadingLines, type FileTreeRow } from '@/components/look';
 import { agentQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
@@ -96,8 +97,16 @@ function StepFile({ workflow, step, folder }: { workflow: WorkflowListing; step:
 function AgentFile({ workflow, row, folder, uses }: { workflow: WorkflowListing; row: FileRow; folder: Folder; uses: readonly string[] }) {
   const name = row.agent ?? '';
   const { data: form } = useQuery(keyFormQuery);
-  const { data: agent } = useQuery(agentQuery(workflow.from, name, folder.place));
-  if (agent === undefined) return <Body size="medium">Reading {row.file}…</Body>;
+  const { data: agent, error } = useQuery(agentQuery(workflow.from, name, folder.place));
+  if (agent === undefined && error) return <ReadTrouble what={row.file} error={error} />;
+  if (agent === undefined)
+    return (
+      <Reading label={`Reading ${row.file}…`}>
+        <Body size="medium" component="div">
+          <ReadingLines widths={['w-1/2', 'w-full', 'w-11/12', 'w-5/6', 'w-full', 'w-2/3']} className="gap-2" />
+        </Body>
+      </Reading>
+    );
   if (row.file !== `${name}.md`) {
     return (
       <FileView

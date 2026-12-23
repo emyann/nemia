@@ -271,7 +271,13 @@ function Workflows({ place, only, initial }: { place: Place; only?: string; init
         )}
       </fieldset>
       {workflow && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <Reading label="Reading form…">
+              <ReadingLines widths={['w-1/3', 'w-full', 'w-1/4', 'w-full']} className="gap-3 text-body-medium" />
+            </Reading>
+          }
+        >
           <StartRun workflow={workflow} repo={place.repo} place={place} />
         </Suspense>
       )}

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FactoryUpgradePlan } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
-import { Pending } from '@/components/look';
+import { PendingLine } from '@/components/look';
 import { Body, Button, SideSheet } from '@/components/ui/ds';
 import { fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
@@ -59,11 +59,8 @@ export function AddOnSheet({
           Adding or removing it files a change you approve. Runs already started keep what they have.
         </Body>
         {preview.isPending && (
-          <div className="flex items-center gap-2" data-add-on-reading>
-            <Pending />
-            <Body size="medium" component="span">
-              Reading what it changes
-            </Body>
+          <div data-add-on-reading>
+            <PendingLine at="now">Reading what it changes</PendingLine>
           </div>
         )}
         {preview.isError && <Refusal error={preview.error} not="Not previewed" />}

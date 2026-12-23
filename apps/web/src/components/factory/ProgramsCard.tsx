@@ -5,7 +5,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Program } from 'objects';
-import { MeaningTag } from '@/components/look';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { MeaningTag, Reading, ReadingLines } from '@/components/look';
 import { Body, Card, CardContent, Title } from '@/components/ui/ds';
 import { factoryProgramsQuery } from '@/lib/api/factories';
 import { instantWords } from '@/lib/instant';
@@ -37,7 +38,7 @@ function ProgramLine({ program: p, now }: { program: Program; now: Date }) {
 
 /** The programs of the factory `name`, read now. */
 export function ProgramsCard({ name }: { name: string }) {
-  const { data } = useQuery(factoryProgramsQuery(name));
+  const { data, error } = useQuery(factoryProgramsQuery(name));
   const [now] = useState(() => new Date());
   return (
     <Card variant="outlined" data-factory-programs={name} classNames={{ content: 'gap-3' }}>
@@ -50,7 +51,15 @@ export function ProgramsCard({ name }: { name: string }) {
         supportingText="Runs beside the factory; steps wait on what it writes."
         classNames={{ header: 'mb-0' }}
       />
-      {data === undefined ? null : data.length === 0 ? (
+      {data === undefined && error ? (
+        <ReadTrouble what="the programs" error={error} />
+      ) : data === undefined ? (
+        <Reading label="Reading programs…">
+          <Body component="div" size="medium">
+            <ReadingLines widths={['w-1/2', 'w-2/3']} className="gap-3" />
+          </Body>
+        </Reading>
+      ) : data.length === 0 ? (
         <Body component="p" size="medium" className="text-on-surface-variant">
           No programs
         </Body>

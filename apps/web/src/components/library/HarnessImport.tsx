@@ -1,7 +1,7 @@
 import { PendingButton } from '@/components/look';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Tag } from '@/components/ui/ds';
+import { Body, Tag } from '@/components/ui/ds';
 import {
   agentSourcesQuery,
   importablesOf,
@@ -11,6 +11,7 @@ import {
   libraryQuery,
 } from '../../lib/api/storeLibrary.ts';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { Reading, ReadingLines } from '@/components/look';
 
 /**
  * The agents a harness keeps for its user on the api's machine, each with an Import that copies it into the user library through the
@@ -34,6 +35,13 @@ export function HarnessImport({ items }: { items: readonly LibraryItem[] }) {
         <div data-harness-import-unread>
           <ReadTrouble what="the agents your harness keeps" error={sources.error} />
         </div>
+      )}
+      {sources.isPending && (
+        <Reading label="Reading agents…">
+          <Body size="medium" component="div">
+            <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-3" />
+          </Body>
+        </Reading>
       )}
       {sources.data && offered.length === 0 && <p className="text-body-medium text-on-surface-variant">No agents to import.</p>}
       {offered.length > 0 && (

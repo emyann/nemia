@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { factoryProgramsQuery } from '@/lib/api/factories';
 import { ProgramsCard } from './ProgramsCard';
+import { saysReading, Unread } from '../../../.storybook/unread';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { programs } from '../../../.storybook/fixtures/settings';
 
@@ -44,4 +45,16 @@ export const None: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('No programs')).toBeVisible();
   },
+};
+
+/** Its programs still read. */
+export const Reading: Story = {
+  render: (args) => (
+    <Unread>
+      <div style={{ width: 480 }}>
+        <ProgramsCard {...args} />
+      </div>
+    </Unread>
+  ),
+  play: saysReading('Reading programs…'),
 };

@@ -18,7 +18,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, CutTag, FRAMED_BOX, Plate, Reading, ReadingLines, PendingButton } from '@/components/look';
+import { CutFrame, CutPress, CutTag, FRAMED_BOX, PendingButton, PendingLine, Plate } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
@@ -32,7 +32,7 @@ import {
   type FactoryServer,
   type McpServerWrite,
 } from '../../lib/api/factories.ts';
-import { Body, Button, Skeleton, TextField } from '@/components/ui/ds';
+import { Body, Button, TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
@@ -356,24 +356,6 @@ function ServerList({
   );
 }
 
-/** The record while its first read is out: two servers' shape. */
-function ServersReading() {
-  return (
-    <Reading label="Reading servers…">
-      <CutFrame size={12}>
-        <div className="flex flex-col divide-y divide-outline-variant px-4">
-          {[0, 1].map((at) => (
-            <div key={at} className="flex items-center gap-3 py-3">
-              <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1 text-body-medium" />
-              <Skeleton shape="rectangle" className="h-6 w-20" />
-            </div>
-          ))}
-        </div>
-      </CutFrame>
-    </Reading>
-  );
-}
-
 /**
  * A factory's MCP servers section. The record is listed in a cut frame under its plate, each server with its state; the form records a
  * remote one. A refusal is shown in the api's own words, the record as it was.
@@ -433,7 +415,7 @@ export function FactoryServers({ name }: { name: string }) {
       ) : error instanceof Error ? (
         <ReadTrouble what="the servers" error={error} className="text-on-surface-variant" />
       ) : (
-        <ServersReading />
+        <PendingLine>Reading servers…</PendingLine>
       )}
       {change.isSuccess && said && (
         <p data-servers-done className="text-body-medium text-on-surface-variant">

@@ -2,7 +2,8 @@ import { Children } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { Run, StepPhase } from 'objects';
-import { Body, Title } from '@/components/ui/ds';
+import { Reading, ReadingLines } from '@/components/look';
+import { Body, Skeleton, Title } from '@/components/ui/ds';
 import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';
 import { chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';
@@ -61,7 +62,7 @@ function RunLine({ run }: { run: Run }) {
  * words, with no tag; one gone says it is no longer kept.
  */
 function RunRow({ id }: { id: string }) {
-  const { data: run, error } = useQuery({ ...runObjectQuery(id), retry: retryRun });
+  const { data: run, error, isPending } = useQuery({ ...runObjectQuery(id), retry: retryRun });
   const workflow = run?.metadata.labels?.workflow;
   return (
     <li data-card-run={id} className="min-w-0 space-y-1">
@@ -75,8 +76,16 @@ function RunRow({ id }: { id: string }) {
           </Body>
         )}
         {run !== undefined && <CardStateChip state={run.status.phase} />}
+        {isPending && <Skeleton className="reading-late w-16" />}
       </Body>
       {run !== undefined && <RunLine run={run} />}
+      {isPending && (
+        <Reading label="Reading run…">
+          <Body size="small" component="div">
+            <ReadingLines widths={['w-2/3']} />
+          </Body>
+        </Reading>
+      )}
       {error !== null && (
         <Body size="small" colorRole="on-surface-variant" component="p" className="italic">
           {unreadWords(error)}
@@ -100,6 +109,13 @@ function ChainRow({ name }: { name: string }) {
         </Link>
       </Body>
       {entry != null && <CardStateChip state={entry.state} />}
+      {isPending && (
+        <Reading label="Reading card…">
+          <Body size="medium" component="div">
+            <Skeleton className="w-16" />
+          </Body>
+        </Reading>
+      )}
       {!isPending && entry == null && (
         <Body size="small" colorRole="on-surface-variant" component="span">
           not read

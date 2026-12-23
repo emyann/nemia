@@ -712,6 +712,27 @@ export async function openFold(scope: Locator, name: string) {
   return fold;
 }
 
+/**
+ * The gate's Send back pressed, and its panel waited for until it is open whole: until it has a height and no transition of it runs. The panel opens
+ * by growing, and Playwright scrolls a button under its edge into view inside it; each frame it then grows takes that scroll back and
+ * moves the button, so a press made meanwhile can be let go beside the button, which sends nothing.
+ * @param gate The gate whose send-back is closed.
+ */
+export async function openSendBack(gate: Locator) {
+  await gate.getByRole('button', { name: 'Send back', exact: true }).click();
+  const panel = gate.locator('[data-fold="send-back"] [data-slot="disclosure-panel"]');
+  await expectVisible(panel, 'Send back opens its panel in place');
+  try {
+    await gate
+      .page()
+      .waitForFunction((box) => box !== null && box.clientHeight > 0 && box.getAnimations().length === 0, await panel.elementHandle(), {
+        timeout: WAIT_MS,
+      });
+  } catch {
+    throw new Refused(`the send-back's panel opens whole — it was still opening after ${WAIT_MS} ms`);
+  }
+}
+
 /** The run page's menu of actions on `page`, opened: its button pressed and the kit's menu that holds Remove, Hold or Lift, and Prune. */
 export async function openRunMenu(page: Page) {
   const menu = page.getByRole('menu', { name: /^Actions on / });

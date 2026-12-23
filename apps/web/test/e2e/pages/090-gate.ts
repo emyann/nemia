@@ -1,6 +1,18 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { backToRun, expectRendered, fed, openFold, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
+import {
+  backToRun,
+  expectRendered,
+  fed,
+  openFold,
+  openSendBack,
+  photograph,
+  readCloseout,
+  themeOf,
+  stepBar,
+  isRunAction,
+  openedPart,
+} from '../board.ts';
 import { expectCount, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -231,7 +243,7 @@ export default {
     fed(id, gated, 'awaiting approval');
     await expectVisible(approveOf(page), `with the approval taken back, ${gated} waits at its gate again once the run is read again`);
     await expectCount(approval, 0, 'and its approval is gone from under it');
-    await openBack();
+    await openSendBack(gateOf(page));
     await objection.fill(GATED.objection);
     const [sent] = await Promise.all([page.waitForResponse(retried, { timeout: WAIT_MS }), sendBack.click()]);
     if (sent.status() !== 202) throw new Refused(`the api takes the send-back — it answered ${sent.status()}: ${await sent.text()}`);

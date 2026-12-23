@@ -32,8 +32,8 @@ const status = (code: number, reason: string, message: string, cause?: string) =
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
-/** A request the stand-in took: its method, its path, its Authorization header and its body. */
-type Took = { method: string; path: string; authorization: string | undefined; body: unknown };
+/** A request the stand-in took: its method, its path, its query, its Authorization header and its body. */
+type Took = { method: string; path: string; query: string; authorization: string | undefined; body: unknown };
 
 const took: Took[] = [];
 
@@ -144,8 +144,8 @@ const stub = http.createServer((req, res) => {
   req.on('data', (chunk) => (text += chunk));
   req.on('end', () => {
     const body: unknown = text === '' ? undefined : JSON.parse(text);
-    const url = new URL(req.url ?? '/', 'http://stub').pathname;
-    took.push({ method: req.method ?? '', path: url, authorization: req.headers.authorization, body });
+    const { pathname: url, search: query } = new URL(req.url ?? '/', 'http://stub');
+    took.push({ method: req.method ?? '', path: url, query, authorization: req.headers.authorization, body });
     const [status, said] = answer(req.method ?? '', url, body, req.headers.authorization);
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(said));
@@ -280,6 +280,25 @@ test('propose with no title is refused before any request; --why is no option', 
   );
   assert.equal(why.said.code, 2);
   assert.equal(why.requests.length, 0);
+});
+
+test('propose --dry-run asks the api for every check and no write, and says so; beside --undo it is refused before any request', async () => {
+  const dry = await sent(() => nemia(['propose', '-f', '-', '-n', 'f1', '--title', 'Tidy up', '--dry-run'], { stdin: HIRES_FILE }));
+  assert.equal(dry.said.code, 0, dry.said.err);
+  assert.deepEqual(
+    dry.requests.filter((r) => r.method !== 'GET').map((r) => [r.path, r.query]),
+    [['/api/namespaces/f1/proposals', '?dryRun=All']],
+  );
+  assert.match(dry.said.out, /\(dry run\)$/m);
+  const undo = await sent(() => nemia(['propose', '--undo', 'implementer-old01', '-n', 'f1', '--dry-run']));
+  assert.equal(undo.said.code, 2, undo.said.err);
+  assert.equal(undo.requests.length, 0);
+});
+
+test('propose --body takes a text that opens with a dash, a list as Markdown writes one', async () => {
+  const { said, requests } = await sent(() => nemia(['propose', '--undo', 'implementer-old01', '-n', 'f1', '--body', '- a list']));
+  assert.equal(said.code, 0, said.err);
+  assert.deepEqual(requests[1]?.body, { body: '- a list' });
 });
 
 test('with WF_SESSION_TOKEN unset or empty and no credential in the store, no request carries an Authorization header', async () => {

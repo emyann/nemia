@@ -18,14 +18,16 @@
  * factory add --template`), a hand-made one
  * taken over (`nemia factory adopt`), an upgrade filed (`nemia factory upgrade`), either previewed (`--dry-run`, `?dryRun=All`) and a
  * conflict's choice, sent as its text (`nemia factory resolve`); and a factory exported whole and filed from another store's export, the
- * two halves of `nemia factory move`; and a factory's home read whole for a client to render (`factoryHomeOf`, `nemia factory
- * home`). A repository's or a volume's path names a folder of this machine by its
- * whole path, and a repository may be a git URL instead, which this machine clones under its store with its own git credentials
- * (`cloneTarget`, then the verb's clone, refused on the spot with the setup to do); a template sent packed is kept under the store
- * while a factory is made from it (`withTemplateTaken`), and a preview's or a refused request's is removed as the request ends.
+ * two halves of `nemia factory move`, with the one-use link by which a client with no token reads that export (`exportLinked`), claimed by
+ * the caller gate (caller/caller.ts) as the read it is sent with arrives; and a factory's home read whole for a client to render
+ * (`factoryHomeOf`, `nemia factory home`). A repository's or a volume's path names a folder of this machine by its whole path, and a
+ * repository may be a git URL instead, which this machine clones under its store with its own git credentials (`cloneTarget`, then the
+ * verb's clone, refused on the spot with the setup to do); a template sent packed is kept under the store while a factory is made from it
+ * (`withTemplateTaken`), and a preview's or a refused request's is removed as the request ends.
  */
 import path from 'node:path';
 import { Effect } from 'effect';
+import { HttpEffect, type HttpServerRequest, HttpServerResponse } from 'effect/http';
 import {
   accessSet,
   cloneTarget,
@@ -44,6 +46,8 @@ import {
   FACTORY_RESOLVE,
   FACTORY_UPGRADE,
   factoryExported,
+  factoryExportLinked,
+  factoryExportSent,
   factoryImported,
   Invalid as Refused,
   withResolutionProposerAs,
@@ -56,6 +60,8 @@ import {
   DRY_RUN_ALL,
   type FactoryAdoptWrite,
   type FactoryCreate,
+  type FactoryExport,
+  type FactoryExportLinkRequest,
   type FactoryImportWrite,
   type MoveCards,
   type FactoryUpgradePlan,
@@ -69,7 +75,8 @@ import { factoryNamed, previewedIf, queryOf } from './parts/index.ts';
 import { permissionsRead } from './permissions.ts';
 import { answered, answeredWrite } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
-import { readsBounded } from '../objects/answer-bound.ts';
+import { jsonLengthPast, readsBounded } from '../objects/answer-bound.ts';
+import { reachedAt } from '../address/address.ts';
 
 /**
  * A body's part as the flag `nemia factory words` says it by: the words, or null a clear; where the instruction is kept, a path, the
@@ -176,11 +183,43 @@ const created = ({ name, volumes, template, sets, noTrust, plan }: FactoryCreate
     );
   });
 
-/** A factory's export (`nemia factory move`'s read of the source): the factory `name` whole, its cards following unless `stay`. */
+/**
+ * A factory's export (`nemia factory move`'s read of the source): the factory `name` whole, its cards following unless `stay`, kept by no
+ * cache on its way, since it holds the factory's folder and a link may have asked it.
+ */
 const exported = (name: string, cards: MoveCards | undefined) =>
   answered((s: Served) => {
     factoryNamed(`GET /api/factories/${name}/export`, name, 'params.name');
     return s.inRequest(factoryExported(name, cards === undefined ? {} : { cards }));
+  }).pipe(
+    Effect.tap(() =>
+      HttpEffect.appendPreResponseHandler((_request, response) =>
+        Effect.succeed(HttpServerResponse.setHeader(response, 'cache-control', 'no-store')),
+      ),
+    ),
+  );
+
+/** Refuses the export `sent` of `name` where its read would be past the app's bound (`most`), so a link to it is never made. */
+const withinBound = (name: string, sent: FactoryExport, most: number) => {
+  if (jsonLengthPast(sent, most) <= most) return;
+  throw new Refused({
+    message: `The export of ${name} is longer than the api answers (${most} characters of JSON), so no link was made: ask again with cards as stay to leave its cards here, or take the large files out of its folder first.`,
+    details: { kind: 'Factory', name },
+  });
+};
+
+/**
+ * A one-use link that reads the export of `name` as the request's caller (`factoryExportLinked`), its url under the base given, else the
+ * address the request itself reached the api by (`reachedAt`). What the read would refuse is refused here: a factory no move takes, and an
+ * export past the app's bound.
+ */
+const exportLinked = (name: string, { cards, base }: FactoryExportLinkRequest, request: HttpServerRequest.HttpServerRequest) =>
+  answeredWrite((s: Served) => {
+    factoryNamed(`POST /api/factories/${name}/export/link`, name, 'params.name');
+    const reached = reachedAt(request.headers['x-forwarded-proto'], request.headers['x-forwarded-host'], request.originalUrl);
+    return s.inRequest(
+      factoryExportLinked({ factory: name, cards, base: base ?? reached, by: s.caller }, (sent) => withinBound(name, sent, s.answerMost)),
+    );
   });
 
 /** A factory's home (`nemia factory home`'s read): every file of the home of `name`'s tree, and their digest, for a client to render. */
@@ -191,15 +230,19 @@ const homeRead = (name: string) =>
   });
 
 /**
- * A factory's import (`nemia factory move`'s write on the target): the export sent filed here as `name`, its template kept under the store
- * once it is filed, each volume given by its whole path or a git URL this machine clones.
+ * A factory's import (`nemia factory move`'s write on the target): the export the File `file` holds filed here as `name`, its template kept
+ * under the store once it is filed, each volume given by its whole path or a git URL this machine clones.
  */
-const imported = (name: string, write: FactoryImportWrite) =>
+const imported = (name: string, { file, ...write }: FactoryImportWrite) =>
   answeredWrite(async (s: Served) => {
     const route = `POST /api/factories/${name}/import`;
     factoryNamed(route, name, 'params.name');
     wholePaths(route, 'volumes', Object.values(write.volumes ?? {}), repoPath, OR_URL);
-    return s.inRequest(withTemplate(write.export.template, 'made', (source) => factoryImported(name, write, source)));
+    return s.inRequest(
+      Effect.flatMap(factoryExportSent(file), (sent) =>
+        withTemplate(sent.template, 'made', (source) => factoryImported(name, { ...write, export: sent }, source)),
+      ),
+    );
   });
 
 /**
@@ -331,6 +374,7 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
     .handle('create', ({ payload, query }) => created(payload, query.dryRun))
     .handle('export', ({ params: { name }, query }) => exported(name, query.cards))
     .handle('home', ({ params: { name } }) => homeRead(name))
+    .handle('exportLink', ({ params: { name }, payload, request }) => exportLinked(name, payload, request))
     .handle('import', ({ params: { name }, payload }) => imported(name, payload))
     .handle('adopt', ({ params: { factory }, payload, query }) => adopted(factory, payload, query.dryRun))
     .handle('upgrade', ({ params: { factory }, payload, query }) => upgraded(factory, payload, query.dryRun))

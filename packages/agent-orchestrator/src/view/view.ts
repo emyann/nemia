@@ -1,14 +1,16 @@
 /**
  * A closeout's view as it is served (`viewServed`): a view, a json-render spec built of the catalog's parts (objects' `VIEW_PARTS`),
- * checked against the catalog and resolved by json-render into the flat map of nodes a surface draws (objects' `CloseoutView`). The
+ * checked against the catalog and resolved by json-render into the flat map of nodes a surface draws (objects' `CloseoutView`). A prop
+ * bound to the output is resolved to be checked and served as its binding, so a view repeats no value of the output. The
  * catalog says, in zod, the props each part takes, held to the props objects declares for it (`ViewPartProps`), so a view is refused
  * here, behind the api, and no surface checks one. A view is read-only: a node that acts, one of a part the catalog does not name
  * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
-import type { ViewElement, ViewPart, ViewPartProps } from 'objects';
+import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
 import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
+import type { ViewUse } from '../../contracts/view-refusals.contract.ts';
 import { viewRefusals } from './refusals.ts';
 
 /** What a view is, to json-render: a flat map of elements under a root, each a part of the catalog with its props and children. */
@@ -48,6 +50,8 @@ const PROPS = {
   Figure: z.object({ value: z.string() }),
   YesNo: z.object({ value: z.boolean(), note: z.string().nullable() }),
   List: z.object({ items: z.array(z.unknown()) }),
+  Count: z.object({ items: z.array(z.unknown()), one: z.string(), many: z.string() }),
+  First: z.object({ title: z.string(), items: z.array(z.unknown()), most: z.number().int().min(1) }),
   Table: z.object({ rows: z.array(z.unknown()) }),
   Rows: z.object({ value: z.record(z.string(), z.unknown()) }),
   Link: z.object({ href: z.string() }),
@@ -56,6 +60,7 @@ const PROPS = {
   Changes: z.object({ items: z.array(LISTED).nullable() }),
   Questions: z.object({ field: z.string() }),
   Budgets: NONE,
+  Asks: z.object({ field: z.string() }),
   Json: z.object({ value: z.unknown() }),
 } satisfies { [K in ViewPart]: z.ZodType<ViewPartProps[K]> };
 
@@ -68,6 +73,8 @@ const SAID: Record<ViewPart, string> = {
   Figure: 'A number, alone.',
   YesNo: 'A yes or a no, and what it means.',
   List: 'A list, a line each.',
+  Count: 'How many items a list holds, with the word for one and for more.',
+  First: 'The first few items of a list, under a title, with how many there are in all.',
   Table: 'A table of objects.',
   Rows: 'Each key of an object and its value.',
   Link: 'A link out.',
@@ -76,6 +83,7 @@ const SAID: Record<ViewPart, string> = {
   Changes: 'The changes a step lists, as its gate judged them.',
   Questions: 'The questions a step asks, each with its options.',
   Budgets: 'The budgets a step proposes for the steps after it.',
+  Asks: 'What a step asks a person for around its gate.',
   Json: 'A value as the JSON it came as.',
 };
 
@@ -138,6 +146,9 @@ const shapeFaults = (element: unknown) => {
   ];
 };
 
+/** The parts that count a list or cut it, which bind it to `items`. */
+const COUNTING = ['Count', 'First'];
+
 /** One node of a view's file as the refusals' contract reads it, of an element whose shape is a node's (`shapeFaults`). */
 const writtenNodeOf = (key: string, element: unknown) => {
   const node = element as { type: string; props: Record<string, unknown>; children: string[]; on?: unknown; watch?: unknown };
@@ -147,6 +158,7 @@ const writtenNodeOf = (key: string, element: unknown) => {
     children: node.children,
     acts: node.on !== undefined || node.watch !== undefined,
     bound: Object.values(node.props).flatMap((value) => pathOf(value) ?? []),
+    listed: COUNTING.includes(node.type) ? [pathOf(node.props.items) ?? []].flat() : [],
     props: node.props,
   };
 };
@@ -186,9 +198,35 @@ const propFaults = (node: ReturnType<typeof writtenNodeOf>) => {
   return [...missing, ...written];
 };
 
-/** Throws a `WorkflowError` with a cause on `view` for each of `messages`; nothing for none. */
-const refuseEach = (messages: readonly string[]) => {
-  const [first, ...rest] = messages.map((message) => ({ reason: 'FieldValueInvalid', field: 'view', message }) satisfies FileCause);
+/** The key that names the view of each use. */
+const VIEW_KEY = { closeout: 'view', gate: 'gateView' } as const satisfies Record<ViewUse, string>;
+
+/**
+ * The heading of the gate's own section that draws a field of each shape, null for one no section draws: a gate's view leaves such a field
+ * out, since the person reads it, and answers it, there.
+ */
+const GATE_SECTIONS: Record<FieldShape, string | null> = {
+  questions: 'Decide',
+  changes: 'For you to do',
+  asks: 'For you to do',
+  budgets: 'Budgets',
+  parts: null,
+  link: null,
+  commit: null,
+};
+
+/** Whether a field's schema may hold a list: it says `array`, itself or in a branch, or says no type at all. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
+const mayList = (schema: unknown): boolean => {
+  if (!isRecord(schema)) return true;
+  const branches = [schema.anyOf, schema.oneOf].flatMap((held) => (Array.isArray(held) ? (held as unknown[]) : []));
+  if (branches.length > 0) return branches.some(mayList);
+  return schema.type === undefined || [schema.type].flat().includes('array');
+};
+
+/** Throws a `WorkflowError` with a cause on `field` for each of `messages`; nothing for none. */
+const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => {
+  const [first, ...rest] = messages.map((message) => ({ reason: 'FieldValueInvalid', field, message }) satisfies FileCause);
   if (first !== undefined) throw new WorkflowError([first, ...rest]);
 };
 
@@ -200,20 +238,28 @@ const refuseEach = (messages: readonly string[]) => {
  * @param step The step's name, which a refusal starts with.
  * @param view The view and its file.
  * @param output The step's joined output: the fields the view places.
+ * @param use What the view is drawn for: the closeout read whole (`view:`), or its gate (`gateView:`), which decides two of the rules.
  */
-export function viewChecked(step: string, view: StepView, output: StepOutput) {
-  const where = `${step}: \`view: ${view.file}\``;
+export function viewChecked(step: string, view: StepView, output: StepOutput, use: ViewUse) {
+  const key = VIEW_KEY[use];
+  const where = `${step}: \`${key}: ${view.file}\``;
   const elements = Object.entries(view.spec.elements);
-  refuseEach(elements.flatMap(([key, element]) => shapeFaults(element).map((fault) => `${where}: node \`${key}\` ${fault}`)));
-  const nodes = elements.map(([key, element]) => writtenNodeOf(key, element));
-  const fields = Object.keys(output.schema.properties).map((name) => ({ name, shaped: output.shapes?.[name] !== undefined }));
+  refuseEach(
+    key,
+    elements.flatMap(([node, element]) => shapeFaults(element).map((fault) => `${where}: node \`${node}\` ${fault}`)),
+  );
+  const nodes = elements.map(([node, element]) => writtenNodeOf(node, element));
+  const fields = Object.entries(output.schema.properties).map(([name, schema]) => {
+    const shape = output.shapes?.[name];
+    return { name, list: mayList(schema), section: shape === undefined ? null : GATE_SECTIONS[shape] };
+  });
   const circle = circling(nodes);
-  refuseEach([
-    ...viewRefusals({ root: view.spec.root, nodes }, fields).map((refusal) => `${where}: ${refusal.message}`),
+  refuseEach(key, [
+    ...viewRefusals({ use, root: view.spec.root, nodes }, fields).map((refusal) => `${where}: ${refusal.message}`),
     ...(circle.length === 0
       ? []
       : [
-          `${where}: nodes ${circle.map((key) => `\`${key}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
+          `${where}: nodes ${circle.map((node) => `\`${node}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
         ]),
     ...nodes.flatMap((node) => propFaults(node).map((fault) => `${where}: node \`${node.key}\` ${fault}`)),
   ]);
@@ -235,7 +281,7 @@ export const catalogRead = () =>
 /** The most nodes a served view may hold: a view that repeats over a long list is cut there. */
 const MAX_NODES = 500;
 
-/** A node of a served view: its part, its props, and the keys of the nodes it holds. */
+/** A node of a served view: its part, its props, each written out or a `$state` binding, and the keys of the nodes it holds. */
 type Served = { type: ViewPart; props: Record<string, unknown>; children: string[] };
 
 /** Whether `type` is a part the catalog names. */
@@ -244,47 +290,80 @@ const named = (type: string): type is ViewPart => VIEW_PARTS.some((part) => part
 /** The field a node's key draws (`fieldKey`), or null where it draws none. */
 const fieldOf = (key: string) => (key.startsWith(fieldKey('')) ? key.slice(fieldKey('').length) : null);
 
+/** The node that draws `field` as its JSON, bound to it: its path is a JSON Pointer, which escapes `~` and `/` in a name. */
+const jsonOf = (field: string) =>
+  ({
+    type: 'Json',
+    props: { value: { $state: `/output/${field.replaceAll('~', '~0').replaceAll('/', '~1')}` } },
+    children: [],
+  }) satisfies Served;
+
+/** What a node Nemia picked is resolved as: its part was chosen by the value it reads, so json-render has only its place to resolve. */
+const PLACE = { type: 'Stack', props: {}, children: [] };
+
 /** A key no node of `elements` holds yet: `key` itself, or `key` numbered where a node repeated over a list took it. */
 const free = (key: string, elements: Readonly<Record<string, Served>>) => {
   const taken = Object.keys(elements).filter((held) => held === key || held.startsWith(`${key}/`)).length;
   return taken === 0 ? key : `${key}/${taken}`;
 };
 
+/** What a view is served from: its elements as written, the nodes Nemia picked by their keys, and the closeout's output. */
+type From = {
+  written: Readonly<Record<string, unknown>>;
+  picked: ReadonlyMap<string, ViewElement>;
+  output: Readonly<Record<string, unknown>>;
+};
+
 /**
- * `node` and the nodes under it, written flat into `elements`, each under the key its element has in the view; the key it was
- * written under, or null where it is left out: a node json-render refused, drawn as its field's JSON where it is a field's.
+ * `node` and the nodes under it, written flat into `elements`, each under the key its element has in the view, its props as they were
+ * written; the key it was written under, or null where it is left out: a node json-render refused, drawn as its field's JSON where it is
+ * a field's.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-function flat(node: ResolvedNode, output: Readonly<Record<string, unknown>>, elements: Record<string, Served>): string | null {
+function flat(node: ResolvedNode, from: From, elements: Record<string, Served>): string | null {
   if (node.status === 'error' || !named(node.type)) {
     const field = fieldOf(node.status === 'error' ? (node.issue.elementKey ?? '') : node.elementKey);
-    if (field === null || output[field] === undefined) return null;
-    elements[fieldKey(field)] = { type: 'Json', props: { value: output[field] }, children: [] };
+    if (field === null || from.output[field] === undefined) return null;
+    elements[fieldKey(field)] = jsonOf(field);
     return fieldKey(field);
   }
   const key = free(node.elementKey, elements);
-  elements[key] = { type: node.type, props: node.props, children: [] };
-  elements[key].children = (node.children ?? []).flatMap((child) => flat(child, output, elements) ?? []);
+  const own = from.picked.get(node.elementKey);
+  if (own !== undefined) {
+    elements[key] = { type: own.type, props: own.props, children: [] };
+    return key;
+  }
+  const { props } = from.written[node.elementKey] as { props: Record<string, unknown> };
+  elements[key] = { type: node.type, props, children: [] };
+  elements[key].children = (node.children ?? []).flatMap((child) => flat(child, from, elements) ?? []);
   return key;
 }
 
 /**
  * `view` as a closeout serves it: checked against the catalog and resolved over the closeout's `output`, which its nodes read by
- * JSON Pointer under `/output`; null where it is no view at all (no root, a cycle, too many nodes), or draws nothing.
+ * JSON Pointer under `/output`, and served with those bindings, never the values they read; null where it is no view at all (no root, a
+ * cycle, too many nodes), or draws nothing.
  * @param view The view, a json-render spec: the default one (objects' `defaultViewOf`), or one a step's author wrote.
  * @param output The closeout's output, by field.
+ * @param fields The fields whose nodes Nemia picked, each with its node, or null where it holds nothing: they are served as picked.
  */
-export function viewServed(view: { root: string; elements: Record<string, unknown> }, output: Readonly<Record<string, unknown>>) {
-  const result = evaluateStaticSpec(view as Spec, {
+export function viewServed(
+  view: { root: string; elements: Record<string, unknown> },
+  output: Readonly<Record<string, unknown>>,
+  fields: readonly { name: string; node: ViewElement | null }[] = [],
+) {
+  const picked = new Map(fields.flatMap(({ name, node }) => (node === null ? [] : [[fieldKey(name), node] as const])));
+  const elements = Object.fromEntries(Object.entries(view.elements).map(([key, element]) => [key, picked.has(key) ? PLACE : element]));
+  const result = evaluateStaticSpec({ root: view.root, elements } as Spec, {
     state: { output: { ...output } },
     catalog: CATALOG,
     clientFeatures: 'error',
     maxNodes: MAX_NODES,
   });
   if (result.status === 'fatal' || result.root === null) return null;
-  const elements: Record<string, Served> = {};
-  const root = flat(result.root, output, elements);
-  return root === null ? null : { root, elements };
+  const served: Record<string, Served> = {};
+  const root = flat(result.root, { written: view.elements, picked, output }, served);
+  return root === null ? null : { root, elements: served };
 }
 
 /**

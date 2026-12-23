@@ -28,6 +28,7 @@ Start with:
 - `nemia decide <runId>` for what a run produced and the choice it leaves a person.
 - `nemia approve` to let a step waiting at its gate hand on, `nemia retry` to try it again.
 - `nemia inbox add` to file a card, `nemia start <card>` to start a run from one.
+- `nemia apply -f` to change an object: `nemia get <resource> <name> -o yaml`, edit it, and apply the file whole.
 - `nemia say` to tell a running step's session something.
 - `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.
 
@@ -62,7 +63,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
   nemia template lint <folder|archive> [--template <template>]
                                check a template's or an add-on's folder or archive: every problem at once,
                                each at its file and line
-                               CLI only: a template is a folder on the machine nemia runs on; the board reads none yet
+                               CLI only: it reads and writes folders of the machine it is typed on
   nemia check-output <runId> <step> [--try <n>] [--check <name>] [--stderr] [--from <n> | --before <n>] [--limit <n>] [--last <n>] [--match <text>]
                                what a step's try's check printed, its latest try or --try <n>, the check
                                named by --check <name> where the step has several:
@@ -71,8 +72,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                case, numbered
                                each tool's words: tools.md#check-output
                                on the port: check-output
-  nemia logs <runId> <step>
-                               that step's session output
+  nemia logs <runId> <step> [--tail <n>]
+                               that step's session output, its last <n> lines with --tail
                                each tool's words: tools.md#logs
                                on the port: logs
   nemia stats [--view <view>] [--from <day>] [--to <day>] [--by agent|step|factory|workflow|repo] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <v>] [-l <key>=<value>] [--line|--json]
@@ -116,14 +117,15 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                reads bare; prompts the person given --file, --clear
                                each tool's words: tools.md#agents_custom, tools.md#agents_custom_put
                                on the port: agents_custom, agents_custom_put
-  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]
+  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]
                                wait for the feed's next line -l takes, and print it with the
                                cursor after it: from --from (a cursor a wait or nemia watch printed),
                                else from the feed's end now. It ends on the first lines -l takes, or
                                after --for (4m by default, at most 270s) with none, and prints the
                                cursor either way: wait again from it and no line is lost.
                                -l: as nemia watch -l takes it, given again for another; none takes
-                               every line.
+                               every line. --dry-run: check these and wait for nothing: a bad one is
+                               refused, else the cursor the wait would start from is printed at once.
                                each tool's words: tools.md#wait
                                on the port: wait
   nemia status
@@ -155,13 +157,13 @@ They write nothing: run them unasked, as often as you need. One that sets with s
   nemia service status [--name <name>]
                                the login service and the lease: whether it is installed and runs,
                                the checkout it runs, who holds the store, and lingering
-                               CLI only: it writes or reads the person's login services, on the machine the command runs on
+                               CLI only: it runs or measures the daemon itself, which a call of the port already goes through
   nemia service addresses [--json]
                                this machine's addresses, loopback first, one a line: the address, its
                                interface and its kind (loopback, private, shared, link-local,
                                unique-local, public), so --bind takes a private one; --json prints
                                {"addresses":[{"address","interface","family","kind"}]}
-                               CLI only: it reads the network interfaces of the machine the command runs on
+                               CLI only: it runs or measures the daemon itself, which a call of the port already goes through
   nemia doctor [--json]
                                every piece this server needs before a run: each harness installed and
                                signed in, the service and its linger, the bind, the machine, the git
@@ -170,9 +172,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                puts it there. --json: the whole read
                                each tool's words: tools.md#doctor
                                on the port: doctor
-  nemia readiness
-                               retired: nemia doctor reads what it read
-                               CLI only: retired: nemia doctor is the read, served on the port
   nemia token ls
                                the tokens, by name: the user each signs in, its roles, who minted it,
                                when it was minted and when it expires. Never a token itself
@@ -180,14 +179,16 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                on the port: token_ls
   nemia auth whoami
                                the user you are, as the api knows you: your name and groups
-                               CLI only: it answers who the caller of the api is, which the command line prints; a session has no use for the words
+                               each tool's words: tools.md#auth_whoami
+                               on the port: auth_whoami
   nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]
                                the writes the api recorded, newest first: who made each, when, the
                                endpoint, what it was aimed at, how it was answered and its take-back
                                where one exists. --user keeps one user's writes, --since 12h (s, m,
                                h or d) or --since-time <ISO time> keeps the writes after a time.
                                Reads are not recorded, and nor are the writes of nemia --local
-                               CLI only: the api serves its endpoint with a handler of its own, which the roles take from the owner's token alone; no session has use for the record of every caller's writes
+                               each tool's words: tools.md#audit
+                               on the port: audit
   nemia pairings ls
                                the pairings the store keeps, newest first: the client that asked, and
                                whether it waits for your approval, is approved, was claimed or lapsed.
@@ -206,18 +207,18 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                session on its files; and the sessions at work by release and harness
                                version, off their records; and a newer release, where the daemon's
                                release check read one. --json: the whole answer
-                               CLI only: it says which code the command runs from; the api answers its own at GET /api/server?include=version
+                               CLI only: it reads this machine's install; the server's release is the `server` tool's
   nemia admit [--auto <agent>]
                                a call's admission: the call a session is about to make, on stdin, answered
                                ask where it answers what waits on you;
                                --auto: let through an answer the agent's
                                rules you confirmed allow in the run as it stands (nemia policy <agent>)
-                               CLI only: a session's hook asks it before each call, on its own machine
+                               CLI only: a harness runs it on this machine before each call, to judge the call
   nemia decide <runId> [--sensitive <globs>]
                                what the run produced, and the choice it leaves you (nemia decide --help)
                                each tool's words: tools.md#decide
                                on the port: decide
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]
                                the objects of a resource the api serves, or one by its name; runs prints
                                the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
                                each tool's words: tools.md#get
@@ -234,15 +235,37 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                round, the run in total, each step's tries); --json: as JSON
                                each tool's words: tools.md#record
                                on the port: record
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]
                                what a step's try signed off with: its latest, or --try <n>; --include <parts>,
-                               comma-separated: tries (the default), told (what the step was told, its brief
+                               comma-separated: tries (the default), artifacts (the tries, with the files
+                               each handed on, counted alone otherwise), told (what the step was told, its brief
                                by layer and its task by part) and path (the path its task walked through the
                                runtime's lifecycle); the other parts as YAML, --json: all as JSON;
                                with either, --fields <names>, comma-separated: the closeout fields to answer,
-                               * for all, where a long one is left out otherwise
+                               * for all, where a long one is left out otherwise; --body-from <n> and
+                               --body-limit <n>: the characters of its body to answer;
+                               --keys <names>, comma-separated: those keys of the answer alone, as
+                               tries.check or tries.closeout.summary, as YAML, or JSON with --json
                                each tool's words: tools.md#step
                                on the port: step
+  nemia watch [cursor] [--once] [-l <key>=<value>]... [--cursor-file <path>] [--json]
+                               the feed's lines, followed as the tick writes them, until ^C, and a
+                               daemon down line when nothing ticks the store, daemon up when it does
+                               again: a run's status, a step's word as nemia get runs says it, and what a
+                               person's word changed. --once: read from the cursor to the feed's end,
+                               print cursor: <cursor> and stop; from the start with no cursor. -l: the
+                               lines whose keys match, given again for another (key=v, key!=v, "key in
+                               (a,b)", "key notin (a,b)", key), over run, factory, workflow, step,
+                               agent, kind, reason, on, via, type, waits and source. --cursor-file:
+                               keep the cursor read to in a file, and start from it where it is there.
+                               --json: one JSON object a line, a feed line with its cursor, and a
+                               cursor of its own every 30 seconds while the feed is still. With no -l,
+                               every line; -l waits=person takes the lines that wait on a person. A
+                               step with no agent carries agent: none, which -l agent!=none leaves out.
+                               A line's reason is a step's code as the api gives the step (reason);
+                               its word and message are for people: match on the reason, never on
+                               the words.
+                               CLI only: it follows a stream until it is stopped; `wait` answers once what it waited on
   nemia server [--include <parts>] [--json]
                                the server: the release it runs and the newest it knows of (version),
                                the release going back goes to and its last upgrade (upgrades), the store's
@@ -273,6 +296,16 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                YAML; --json: as JSON
                                each tool's words: tools.md#workflows_keys
                                on the port: workflows_keys
+  nemia inbox files <name> [--get <file> [--out <path>]]
+                               list the files a card carries; --get writes one of them out,
+                               to --out or to a file of its own name where the command is typed.
+                               Over MCP, get of the card lists each file and its id in status.files, and
+                               inbox_files answers a link to the one whose id it is given, never its bytes
+                               each tool's words: tools.md#inbox_files
+                               on the port: inbox_files
+  nemia channel [-l <selector>]... [-n <namespace>] [--cursor-file <path>]
+                               push the feed's events into an open session as they happen (nemia channel --help)
+                               CLI only: it opens a session or an editor on the person's machine
 ```
 
 ## Yours
@@ -383,6 +416,9 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
                                message) or person (the step waits on you at once, no retry spent). Left out, the check is
                                judged as a command's refusal is.
+                               <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
+                               says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
+                               writes it, at the gate or once the step is approved; a wait is met by the work it names.
                                each tool's words: tools.md#condition
                                on the port: condition
   nemia refresh <runId> [<step>] [--base [--off]]
@@ -426,41 +462,47 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                commit and license an install would pin and writes nothing; --commit
                                refuses the install where the ref names another commit now. Use it in a factory with
                                nemia skills use <name> --gets named --factory <factory>
-                               CLI only: the api serves it as the Skill's `install` verb of `objects`' Api (`POST /api/skills/install`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#skills_add
+                               on the port: skills_add
   nemia skills update [<name>] [--discard-edits]
                                an installed skill updated to the commit its ref names now, listing the
                                files it changed. A skill you edited is kept, and the update refused,
                                unless you add --discard-edits. With no name, lists each installed skill
                                and what an update would change, and writes nothing
-                               CLI only: the api serves it as the Skill's `update` verb of `objects`' Api (`POST /api/skills/:name/update`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#skills_update
+                               on the port: skills_update
   nemia catalogs add <source> [--ref <ref>] [--name <name>] [--trust <trust>]
                                a catalog added: a repository read for its items, a Claude Code plugin
                                marketplace or a repository of skills. The source is owner/repo on GitHub,
                                a git URL, or the absolute path of a git repository on this machine.
                                It starts unreviewed unless you say --trust official, trusted or unreviewed
-                               CLI only: the api serves it as the Catalog's `add` verb of `objects`' Api (`POST /api/catalogs`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#catalogs_add
+                               on the port: catalogs_add
   nemia catalogs update <name>
                                a catalog's repository read again at the tip of its ref: its items are
                                listed again and its trust label kept
-                               CLI only: the api serves it as the Catalog's `update` verb of `objects`' Api (`POST /api/catalogs/:name/update`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#catalogs_update
+                               on the port: catalogs_update
   nemia catalogs trust <name> <trust>
                                the trust label of a catalog set to official, trusted or unreviewed. It is
                                shown on the catalog and on each skill installed from it. A factory upgrade
                                that takes code to run from an unreviewed catalog is filed by a person alone
-                               CLI only: the api serves it as the Catalog's `put` verb of `objects`' Api (`PUT /api/catalogs/:name`), which calls this entry's handler: no route of its own
+                               on the port: through apply
   nemia plugins add <plugin>@<catalog>
                                a plugin of a marketplace catalog installed into your library: its skills and
                                the remote MCP servers the library takes, each pinned at one commit with its
                                origin. Its hooks, commands, agents, language servers and the rest are not
                                installed, and each is named with its reason. Add the catalog first with
                                nemia catalogs add <source>
-                               CLI only: the api serves it as the Catalog's `install` verb of `objects`' Api (`POST /api/catalogs/:name/install`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#plugins_add
+                               on the port: plugins_add
   nemia plugins update [<plugin>@<catalog>] [--dry-run] [--discard-edits]
                                an installed plugin updated to what its catalog holds now (move the catalog
                                with nemia catalogs update), part by part. A part you edited is kept, and the
                                update refused, unless you add --discard-edits. --dry-run says what each part
                                would do and writes nothing, as does an update with no id, for every plugin
-                               CLI only: the api serves it as the Catalog's `updatePlugin` verb of `objects`' Api (`POST /api/catalogs/:name/plugins/:plugin/update`), which calls this entry's handler: no route of its own
+                               each tool's words: tools.md#plugins_update
+                               on the port: plugins_update
   nemia agents run user <name> --brief <words>
                                an agent of the user library tried on a short brief, in a folder of its own,
                                capped at $1
@@ -513,6 +555,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                end recorded.
                                Pausing: N sessions finishing a tool call, cut in M min while they
                                do, Paused once none does; nemia get runs says each step paused.
+                               The server's own jobs still start: an upgrade, and a need's fix.
                                nemia start still writes a run, and approvals, retries and answers are
                                kept, not acted on: the pass after nemia resume files what waits. nemia get runs,
                                nemia watch --once, nemia start and nemia up say it, and nemia get runs names what finishes.
@@ -556,7 +599,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                copy a builtin item into the person's library, by its name (nemia copy --help)
                                each tool's words: tools.md#copy
                                on the port: copy
-  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]
                                propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
                                each tool's words: tools.md#propose, tools.md#propose_undo
                                on the port: propose, propose_undo
@@ -625,15 +668,15 @@ Each asks the person at a prompt every time it runs: say what it does before you
   nemia template export <folder> --from <repo> [--factory <name>]
                                write a template from a repository and a factory, and say where each
                                part came from
-                               CLI only: a template is a folder on the machine nemia runs on; the board reads none yet
+                               CLI only: it reads and writes folders of the machine it is typed on
   nemia template pack <folder> [--out <file>]
                                pack a template's folder that passes its check into one archive, and print
                                the digest of its content
-                               CLI only: a template is a folder on the machine nemia runs on; the board reads none yet
+                               CLI only: it reads and writes folders of the machine it is typed on
   nemia template unpack <archive> <dir>
                                write the folder a template's archive holds at <dir>/<name>, each file's
                                bytes and mode as packed
-                               CLI only: a template is a folder on the machine nemia runs on; the board reads none yet
+                               CLI only: it reads and writes folders of the machine it is typed on
   nemia cancel <runId>
                                stop what it has in flight; file nothing more
                                each tool's words: tools.md#cancel
@@ -700,12 +743,12 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                (NEMIA_BIND_PUBLIC=1); nemia service addresses lists this machine's.
                                --name: the service name (nemia; required for a store that is not
                                the default)
-                               CLI only: it writes or reads the person's login services, on the machine the command runs on
+                               CLI only: it runs or measures the daemon itself, which a call of the port already goes through
   nemia service uninstall [--name <name>]
                                stop the login service, disable it and remove its file and the
                                sessions' slice --size auto wrote; a daemon started by hand is left
                                alone
-                               CLI only: it writes or reads the person's login services, on the machine the command runs on
+                               CLI only: it runs or measures the daemon itself, which a call of the port already goes through
   nemia service restart [--name <name>] [--timeout <d>]
                                restart the service's daemon on the code it runs: pause the store, give
                                the daemon's sessions up to the timeout to end their tool calls
@@ -720,7 +763,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                own ends with the command: killed, the next pass of the daemon lifts it.
                                Starts the service where nothing ticks; a daemon started by hand is
                                named with --take-over's line
-                               CLI only: it restarts the person's login service, on the machine the command runs on
+                               CLI only: it runs or measures the daemon itself, which a call of the port already goes through
   nemia upgrade [<tag>] [--repo <path>] [--name <name>] [--timeout <d>]
                                on an archive install, download the tag's archive (the newest where
                                none is named), check it against its SHA256SUMS and run its nemia
@@ -751,7 +794,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                rewrite as YAML each markdown file's frontmatter still in the former
                                line form, under the folders given or the store's own. --check: write
                                nothing, and exit 1 where a rewrite is due
-                               CLI only: it rewrites files on the machine nemia runs on, folders a person names among them
+                               CLI only: it reads and writes folders of the machine it is typed on
   nemia apply -f <file|-> [-n <namespace>] [--no-trust] [--dry-run]
                                write the objects a file holds whole, each as the api serves its kind;
                                --dry-run checks the file and writes nothing (nemia apply --help)
@@ -759,9 +802,40 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                each tool's words: tools.md#apply
                                on the port: apply
   nemia delete <resource>[/<name>] [<name>] [-n <namespace>]
-                               remove one object of a resource the api serves, by its name (nemia delete --help)
+                               remove one object of a resource the api serves, by its name; a run is
+                               forgotten whole, with every step's tries (nemia delete --help)
                                each tool's words: tools.md#delete
                                on the port: delete
+  nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
+                               move a factory to the store another context names: its file, its tree's
+                               edits and its unstarted cards; its volumes given there, left
+                               untrusted; the source kept until nemia delete factories/<name>. Over MCP it is
+                               two tools: factory_export on the server it leaves, whose link gives the file,
+                               then upload_link and factory_import on the server it goes to
+                               each tool's words: tools.md#factory_export, tools.md#factory_import
+                               on the port: factory_export, factory_import
+  nemia skills use <name> --gets <every-run|one-repository|named> [--repository <volume>] --factory <factory>
+                               say who gets a skill in a factory: every-run, one-repository (with
+                               --repository <volume>, for a skill no repository stores) or named, which only
+                               a step or an agent that names it gets. A library or Nemia's own skill is
+                               added to the factory's list by it; a skill of its folders is there already
+                               on the port: through apply
+  nemia skills drop <name> --factory <factory>
+                               forget a factory's row of a skill: an added skill leaves its list, and a
+                               skill of its folders goes back to its starting value
+                               on the port: through delete
+  nemia library add <Agent|McpServer> <name> --factory <factory>
+                               add an item of the library to a factory, which resolves it from then on
+                               on the port: through apply
+  nemia library rm <Agent|McpServer> <name> --factory <factory>
+                               take an add off a factory: the item stays in the library
+                               on the port: through delete
+  nemia edit <resource>[/<name>] [<name>] [-n <namespace>]
+                               open one object in your editor, and apply what you leave in it (nemia edit --help)
+                               CLI only: it opens a session or an editor on the person's machine
+  nemia server upgrade [<tag> | --back]
+                               upgrade the server the context in use names, through its api, or take it back a release
+                               CLI only: it upgrades the server a context names; the port's `upgrade` tool upgrades the server it is on
 ```
 
 ## Answers what waits
@@ -827,9 +901,14 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                decide lists them), by the node that applies it and its name; once for
                                each. Every change not declined stands as a yes; declining all of them
                                still approves the step.
+                               A step may ask you to wait on other work: approving it while a wait is
+                               open holds the run until that work succeeds, as nemia hold --until
+                               does; the changes you accepted are filed at once. nemia hold <runId>
+                               --off lets it go on now.
                                --off: take back the approval of a step that stands approved while
                                nothing it approved has been filed — an ending waiting on the base
-                               branch, held, or not yet ticked. The step waits at its gate again.
+                               branch, held, or not yet ticked. The step waits at its gate again, and
+                               the hold that approval put is lifted with it.
                                Of a loop ended as it stands, while nothing waiting on its step is
                                filed: that acceptance taken back, and the loop waits on you again
                                each tool's words: tools.md#approve

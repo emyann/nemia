@@ -31,6 +31,7 @@
 @import './components/look/grain.css';
 @import './components/look/pulse.css';
 @import './components/look/reading.css';
+@import './components/look/rolling.css';
 
 /*
  * Dark follows the system, as React Flow's `colorMode="system"` does below. The CLI declares `dark`

@@ -175,8 +175,6 @@ test("the help of the commands this CLI still serves — the machine's and those
       "                               install, at this release's pins, each harness the store has activated",
       '                               or a release of it carries: what nemia upgrade runs of the new release',
       '                               before it switches',
-      '  nemia readiness',
-      '                               retired: nemia doctor reads what it read',
       '  nemia claude-token set',
       '                               keep your subscription token, the one claude setup-token prints, in the',
       "                               store's claude-token file, readable by you alone (0600): typed at the",
@@ -585,6 +583,18 @@ test("a link's tool carries the query values its link sends where a call gives n
       ['inbox_card', {}],
     ],
   );
+});
+
+test("a link's `as` names its tool, the first link's too, which else takes the verb's name", () => {
+  const linked = (served: Parameters<typeof toolsOf>[0]['served']) => toolsOf({ name: 'factory move', served }).map((t) => t.tool);
+  assert.deepEqual(
+    linked([
+      { endpoint: 'factories.exportLink', as: 'factory_export' },
+      { endpoint: 'factories.import', as: 'factory_import' },
+    ]),
+    ['factory_export', 'factory_import'],
+  );
+  assert.deepEqual(linked([{ endpoint: 'factories.export', tool: false }, { endpoint: 'factories.import' }]), ['factory_move']);
 });
 
 test("a budget's dollars read as the command line's parser reads an amount: keys' dollarsOf and objects' agree", () => {

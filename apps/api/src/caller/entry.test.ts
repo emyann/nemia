@@ -115,6 +115,18 @@ describe('entryOf: the PUTs apply reaches are reads under dryRun=All, and asked 
       });
 });
 
+describe("entryOf: a read of a factory by a verb asked of the person, or out of an agent's reach, is held", () => {
+  for (const [endpoint, name] of [
+    ['factories.home', 'factory home'],
+    ['factories.export', 'factory move'],
+  ] as const)
+    test(`GET ${endpoint}`, () => {
+      const request = { method: 'GET' };
+      const entry = entryOf(endpoint, request);
+      assert.deepEqual([entry.name, heldBy(requestClassOf(entry, request))], [name, true]);
+    });
+});
+
 test("a get of a factory's words is the entry `factory words`, a read", () => {
   const request = { method: 'GET' };
   const entry = entryOf('factories.words', request);
@@ -214,10 +226,12 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'POST agents.read',
       'POST factories.adopt',
       'POST factories.create',
+      'POST factories.exportLink',
       'POST factories.import',
       'POST factories.resolve',
       'POST factories.trust',
       'POST factories.upgrade',
+      'POST files.link',
       'POST files.upload',
       'POST folders.make',
       'POST folders.repository',

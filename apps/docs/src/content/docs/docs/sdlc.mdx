@@ -28,8 +28,8 @@ factory's file records that name. Its folder is in the templates workspace, `pac
 | Agora  | code reviewer           |
 
 Agora, Iris, and Usher are told to read the repository and never write to it. Seldon writes only what his step asks for, such as the
-contracts the implementation must meet. Grace writes the change, and can't push. Every agent's
-fence blocks edits to your store's factories, workflows, and inbox.
+contracts the implementation must meet. Grace writes the change, and can't push. The
+[wall](/docs/install/) each session runs behind keeps it out of your store.
 
 ## Its workflows
 
@@ -41,7 +41,9 @@ fence blocks edits to your store's factories, workflows, and inbox.
   together at `next`: take both with `nemia approve <run> next`; change the intent with `nemia retry <run> intake --message "<what to change>"`;
   change the route and keep the intent with `nemia route <run> next <build|quick|end>`, then approve.
 - **build** takes an intent to your base branch: a design you approve, an implementation in rounds, then a review whose approval lands
-  it, with no gate at the landing. To approve before it lands, start the run with `--gate review`.
+  it, with no gate at the landing. To approve before it lands, start the run with `--gate review`. At design's gate, Seldon can also
+  propose follow-up cards, which are filed when you approve unless you decline them, and ask for a run or a card to finish first or for
+  something only you can do.
 - **quick** takes a card that fully specifies its change to your base branch: an implementation, then a review whose approval lands
   it, with no gate.
 
@@ -79,7 +81,6 @@ default. sdlc groups its settings under Checks, Landing, Labels, Review, and Mac
 | roundCheck     | with github-landing: the command implement's check runs after each round, before CI                                    | npm run --if-present check                                                               |
 | implementCheck | in both modes: your own command, which implement's check runs after sdlc's scripts, before the push or the local check | true (checks nothing)                                                                    |
 | areas          | the areas of the repository a card names, in the factory's rules                                                       | the top-level folders of the repository                                                  |
-| storeRoot      | the store the agents' fences keep them out of                                                                          | ~/.agent-workflows                                                                       |
 
 A factory lands by one of two add-ons, which hold the settings only their way reads: github-landing (ciCheck, roundCheck, landingRefresh, landingDerives, landingInstall, landingParallel, landingWaitsOnCi and pullRequestLabels) and local-landing (none). A factory whose first writable volume was cloned from github.com starts with github-landing, and any other with local-landing. A factory uses localCheck where nothing else judges it, and ciCheck and roundCheck with github-landing. It uses implementCheck in both cases. Set implementCheck to add your own check to implement's
 check in build and quick, instead of editing their check lines. That way, an upgrade that changes those lines merges without a
@@ -88,10 +89,6 @@ conflict on them.
 On the board, the welcome flow that creates a factory from sdlc asks nothing: sdlc marks no setting `ask: true`, so its settings
 sit under More parameters, each at its default. The landing add-on isn't asked: the factory's first writable volume picks it. A field you
 leave empty or at its default sends no `--set`.
-
-Write storeRoot the way Claude Code reads a path in a permission rule: `~/` for a store under your home folder, and two slashes for
-any other absolute path, such as `--set storeRoot=//srv/nemia` for a store at `/srv/nemia`. With one slash, Claude Code reads the path
-relative to the settings folder, so the fence would block nothing.
 
 To change a setting later without a new version of sdlc, preview the change with `nemia factory upgrade --dry-run`, passing `--to` the version
 the factory is on and a `--set` for each setting. Then run the upgrade command it prints
@@ -261,6 +258,51 @@ nemia factory upgrade myapp --to 19.0.0 --dry-run
 
 Then run the command the preview prints.
 
+## Upgrading to 20.0.0
+
+Wall the machine first, then upgrade the factory:
+
+1. Run `nemia bare` on the server. It says whether sessions run behind a wall.
+2. If they run without one, install the wall it names ([install Nemia](/docs/install/)), then run `nemia bare` again.
+3. Only when it says sessions run behind a wall, upgrade the factory.
+
+Without a wall, nothing keeps a session from your store and your tokens once the factory is on 20.0.0. Nemia doesn't check this for you.
+
+In version 20.0.0, the agents no longer carry the deny rules the wall replaces: the `nemia` commands that change the machine, your
+store's credential and definitions, the `nemia` client's config, and the browser tool `browser_run_code_unsafe`. They still refuse a push, `gh`, killing processes by name, starting
+a session by hand, and changing Claude Code's settings, because the wall doesn't stop those on every machine.
+
+- The storeRoot setting is gone. If you set it, the preview lists it as `removed:`. If a rule you wrote reads `${{ settings.storeRoot }}`, replace it
+  with the path.
+- If you changed an agent's deny rules, the upgrade asks which side to keep. Keeping your own rules breaks nothing.
+- github-landing and local-landing move to 2.1.0, approve-candidates to 2.2.0 and security-review to 2.3.0. Each needs sdlc 20.
+- Runs already started keep the rules they began with.
+
+```bash
+nemia factory upgrade myapp --to 20.0.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 20.1.0
+
+In version 20.1.0, build's design step says what it needs from you as data, not in its text:
+
+- **Cards to file.** Seldon lists follow-up cards, and you can decline any of them at the gate. A new step, `file-cards`, files the rest as
+  soon as you approve, whether design hands on a spec or splits the work into parts. It starts none of them.
+- **Waits and things to do.** A wait holds the next step until the run or card it names succeeds. A thing to do is yours to tick off.
+- **A shorter gate.** It shows the approach, how many files, steps and tests the spec lists, and the first three risks, or the parts of a
+  split.
+
+Runs already started keep the steps and fields they began with. If you replaced Seldon's output schema with your own, add the two
+required fields `asks` (`"x-shape": "asks"`) and `cards` (`"x-shape": "changes"`) to it: `file-cards` reads `cards`.
+
+```bash
+nemia factory upgrade myapp --to 20.1.0 --dry-run
+```
+
+Then run the command the preview prints.
+
 ## Moving onto it from another template
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two
@@ -294,9 +336,8 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
   their instructions say so, and Seldon writes nothing but what his step asks for. No rule refuses it: like Grace, they have every tool and run in `auto` mode, where Claude Code judges
   each call. So they run your checks as they need them, with no list to keep. To hold one of
   them harder, deny what you want on its step.
-- **Every agent has the same short deny list.** It stops what would reach past the step: a `git push`, a merge, killing other processes by
-  name, starting a session by hand, changing Claude Code's settings, and the `nemia` commands that change this machine or would act
-  as you. Seldon, Agora, and Grace are also refused `gh`, and read GitHub through the factory's `github` MCP server.
+- **Every agent has the same short deny list.** It stops what would reach past the step and the wall doesn't: a `git push`, a merge,
+  killing other processes by name, starting a session by hand, and changing Claude Code's settings. Seldon, Agora, and Grace are also refused `gh`, and read GitHub through the factory's `github` MCP server.
 - **Commit before a landing.** In both modes, the landing runs in your checkout, on your base branch. It refuses a checkout with
   uncommitted changes before merging anything, and leaves those changes as they are. On GitHub, the program only fast-forwards your checkout
   where it is clean and leaves it as it is otherwise. In your checkout, the landing waits and says what is in the way, without staging anything. Commit the changes or set them aside, and it carries on by itself. A run starts from your checkout's last commit, so

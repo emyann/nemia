@@ -4,7 +4,7 @@
  * a name the verifier does not read (`digestFieldOf`, `partTitle`), which the rows of test/closeout-digest.test.ts hold.
  */
 import type { DigestField, DigestOf, OutlineOf } from '../../contracts/closeout-digest.contract.ts';
-import type { FieldWidget } from 'objects';
+import { holdsNothing, type FieldWidget } from 'objects';
 import { reasonWords } from './waitLine.ts';
 
 export type { ReaderOutline, ReaderPart } from '../../contracts/closeout-digest.contract.ts';
@@ -44,14 +44,6 @@ export const outlineOf: OutlineOf = (fields, replies, values) => ({
   missing: fields.filter((f) => !f.given).map((f) => f.name),
 });
 
-/** Whether a value holds nothing: null, a blank string, an empty list, an object with no keys. */
-const emptyValue = (value: unknown) =>
-  value === null ||
-  value === undefined ||
-  (typeof value === 'string' && value.trim() === '') ||
-  (Array.isArray(value) && value.length === 0) ||
-  (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
-
 /**
  * A declared field as the digest and the outline read it.
  * @param field The field: its name, its widget, whether it was given and its value.
@@ -61,7 +53,7 @@ export const digestFieldOf = (field: { name: string; widget: FieldWidget; given:
     name: field.name,
     widget: field.widget,
     given: field.given,
-    empty: emptyValue(field.value),
+    empty: holdsNothing(field.value),
     text: typeof field.value === 'string' ? field.value : null,
     count: Array.isArray(field.value) ? field.value.length : null,
   }) satisfies DigestField;

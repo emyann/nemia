@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { filled } from '@/lib/meaning';
 import { cn } from '@/components/ui/ds/utils';
-import { Headline, Label } from '@/components/ui/ds';
+import { Headline, Label, Title } from '@/components/ui/ds';
 
 /** Bars of the plate's own ink, `widths` in pixels, an inked bar and a gap in turn, repeated along the barcode. */
 function bars(widths: readonly number[]) {
@@ -60,9 +60,31 @@ const LIT: CSSProperties = { backgroundColor: 'var(--md-sys-color-on-surface)' }
  * A page's name in the look: the brand face in capitals, as the page's `h1`, 18 pixels over its rule; a display's size in a page's column
  * of 512 pixels or more, a headline's in a narrower one, the column beside a factory's pane at 768 among them, so a long name stays in it.
  * The rule is a line of its own nobody reads, under the name, so the name keeps a ground a contrast measure can read: lit in the name's own
- * ink exactly as wide as the name, whatever its length, and a hairline on to the end of the `h1`.
+ * ink exactly as wide as the name, whatever its length, and a hairline on to the end of the `h1`. In the frame's head, one line tall, a
+ * name of several words is `inHead`: it never wraps, and is a title's size in a head under 448 pixels, a phone's, so it is read whole.
  */
-export function PageName({ children }: { children: ReactNode }) {
+export function PageName({ inHead = false, children }: { inHead?: boolean; children: ReactNode }) {
+  const name = (
+    <>
+      <span aria-hidden="true" data-page-rule className="absolute inset-x-0 bottom-0 h-px" style={HAIRLINE} />
+      <span data-page-name-text className="relative block w-fit">
+        {children}
+        <span aria-hidden="true" data-page-rule-lit className="absolute inset-x-0 -bottom-4.5 h-px" style={LIT} />
+      </span>
+    </>
+  );
+  if (inHead)
+    return (
+      <Title
+        size="medium"
+        component="h1"
+        colorRole="on-surface"
+        data-page-name
+        className="relative m-0 pb-4.5 font-brand whitespace-nowrap uppercase @md/head:text-headline-small @md/head:font-headline-small"
+      >
+        {name}
+      </Title>
+    );
   return (
     <Headline
       size="small"
@@ -71,11 +93,7 @@ export function PageName({ children }: { children: ReactNode }) {
       data-page-name
       className="relative m-0 pb-4.5 font-brand uppercase @lg/page:text-display-small @lg/page:font-display-small"
     >
-      <span aria-hidden="true" data-page-rule className="absolute inset-x-0 bottom-0 h-px" style={HAIRLINE} />
-      <span data-page-name-text className="relative block w-fit">
-        {children}
-        <span aria-hidden="true" data-page-rule-lit className="absolute inset-x-0 -bottom-4.5 h-px" style={LIT} />
-      </span>
+      {name}
     </Headline>
   );
 }

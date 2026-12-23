@@ -25,6 +25,8 @@ import {
   StepFiled,
   StepGate,
   StepUsed,
+  StepAsk,
+  StepAsking,
 } from './run-step.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
@@ -261,25 +263,31 @@ export const StepRaise = Schema.Struct({
 }).annotate({ identifier: 'StepRaise' });
 export type StepRaise = typeof StepRaise.Type;
 
+/** A filed task's wait for the machine's memory: its need, the room left to it and the memory kept from it, each in bytes. */
+export const WaitForMemory = Schema.Struct({
+  for: Schema.Literal('memory').annotate({ description: "The machine's memory has no room for the task." }),
+  needBytes: describedNumber('What the task needs of the memory, in bytes: its request, else its limit.'),
+  roomBytes: describedNumber('The room the machine has left to it, in bytes, at least nothing.'),
+  keptBytes: Schema.NullOr(Schema.Number).annotate({
+    description: "The memory kept free for a person's turn and withheld from this task, in bytes; null where none is withheld.",
+  }),
+});
+
+/** A filed task's wait for a slot: its pool, at its ceiling. */
+export const WaitForSlot = Schema.Struct({
+  for: Schema.Literal('slot').annotate({ description: 'Its pool has as many sessions at work as its ceiling allows.' }),
+  pool: Schema.String.annotate({ description: 'The pool whose ceiling it waits under.' }),
+  ceiling: describedNumber('The sessions the pool may have at work at once (WF_MAX_CONCURRENT).'),
+});
+
 /**
  * Why a task filed to start has not, as the engine last judged it: the machine's memory has no room for it (its need, the room left to
  * it and the memory kept for a person's turn, each in bytes), its pool is at its ceiling (the pool and the ceiling), or the server is
- * paused. Served on a step (`RunStepStatus.queuedFor`) and on an upgrade (`Upgrade.queuedFor`).
+ * paused. Served on a step (`RunStepStatus.queuedFor`); an upgrade, which no pause holds, takes the first two (`Upgrade.queuedFor`).
  */
 export const QueuedFor = Schema.Union([
-  Schema.Struct({
-    for: Schema.Literal('memory').annotate({ description: "The machine's memory has no room for the task." }),
-    needBytes: describedNumber('What the task needs of the memory, in bytes: its request, else its limit.'),
-    roomBytes: describedNumber('The room the machine has left to it, in bytes, at least nothing.'),
-    keptBytes: Schema.NullOr(Schema.Number).annotate({
-      description: "The memory kept free for a person's turn and withheld from this task, in bytes; null where none is withheld.",
-    }),
-  }),
-  Schema.Struct({
-    for: Schema.Literal('slot').annotate({ description: 'Its pool has as many sessions at work as its ceiling allows.' }),
-    pool: Schema.String.annotate({ description: 'The pool whose ceiling it waits under.' }),
-    ceiling: describedNumber('The sessions the pool may have at work at once (WF_MAX_CONCURRENT).'),
-  }),
+  WaitForMemory,
+  WaitForSlot,
   Schema.Struct({
     for: Schema.Literal('paused').annotate({ description: 'The server is paused: nothing filed starts until it resumes.' }),
   }),
@@ -456,6 +464,12 @@ export const RunStepStatus = Schema.Struct({
   budget: Schema.NullOr(StepBudget).annotate({
     description: 'Its cap in dollars and what its tries have cost of it, and whether they are over; null for a step with no budget.',
   }),
+  stepAsks: Schema.optionalKey(
+    List(StepAsk).annotate({
+      description:
+        'What the step asks of the person around its gate, as its closeout declares it: waits on other work, and things to do; absent where it asks nothing.',
+    }),
+  ),
   /** How many questions its closeout asks, on a step waiting on a person whose closeout asks some (`Listing`'s `asks`); left out else. */
   asks: Schema.optionalKey(
     Schema.Finite.annotate({
@@ -518,6 +532,15 @@ export const RunHolding = Schema.Struct({
     description:
       'The runs the hold waits for, each with why it never succeeds on its own where it will not, and whether it released the hold; empty for a hold that names none.',
   }),
+  cards: Schema.optionalKey(
+    Strings.annotate({ description: 'The cards the hold waits for, by name, each until its work succeeds; absent where it names none.' }),
+  ),
+  gate: Schema.optionalKey(
+    Schema.Struct({
+      step: Schema.String.annotate({ description: 'The step whose approval put the hold.' }),
+      try: Schema.Finite.annotate({ description: 'The try that was approved.' }),
+    }).annotate({ description: 'The approval that put the hold; absent on one a person put themselves (nemia hold).' }),
+  ),
   word: Schema.String.annotate({
     description: "What nemia get runs prints under the run for its hold, with the person's why and name where the hold has them.",
   }),
@@ -737,6 +760,12 @@ export const RunStatus = Schema.Struct({
   }),
   waitingOnYou: Strings.annotate({ description: 'The steps a person has to act on, by name; empty where none waits on one.' }),
   waitingOnYouWords: Strings.annotate({ description: 'What each of those steps waits on a person for, in words, one line a step.' }),
+  asking: Schema.optionalKey(
+    List(StepAsking).annotate({
+      description:
+        'What each step at its gate asks besides a yes, as counts; no row for a step that asks nothing more, and absent where none asks more.',
+    }),
+  ),
   gates: List(RunGate).annotate({
     description: "The steps of the run that are gates, in the order they run: each waits for a person's approval after it has signed off.",
   }),
@@ -809,6 +838,17 @@ export const RunStatus = Schema.Struct({
   .check(RUN_CODES)
   .annotate({ identifier: 'RunStatus' });
 export type RunStatus = typeof RunStatus.Type;
+
+/**
+ * What waits on a person besides what `toDecide` already says: `waitingOnYouWords` without the step whose approval it names, so a printer
+ * that says both names that step once. The step is found by its name in `waitingOnYou`, whose order the words keep, never by its words,
+ * which say more where its gate asks more than a yes. Shared by the runs' table and the client's lines of one run.
+ * @param status The run's status: the steps that wait on a person, the words of each, and what is to be decided.
+ */
+export const waitingBesides = (status: Pick<RunStatus, 'waitingOnYou' | 'waitingOnYouWords' | 'toDecide'>) => {
+  const { waitingOnYou, waitingOnYouWords, toDecide } = status;
+  return toDecide?.kind === 'approve' ? waitingOnYouWords.filter((_, at) => waitingOnYou[at] !== toDecide.step) : waitingOnYouWords;
+};
 
 /** The run as one object: `nemia/v1`'s `Run`. */
 export const Run = Schema.Struct({

@@ -194,6 +194,34 @@ describe("gateBudgets: a gate's budgets, proposed before its approval and approv
       ],
     );
   });
+  test('what recent runs measured of a step is laid on its row, and null on a row none measured', () => {
+    const costs = [{ step: 'implement', runs: 4, median: 7.5, p90: 12.75, tries: { median: 2, max: 6 } }];
+    assert.deepEqual(
+      gateBudgets(gated(), DESIGN, STEPS, said, spent, costs)?.steps.map((b) => b.measured),
+      [{ runs: 4, median: 7.5, p90: 12.75 }, null],
+    );
+  });
+  test("a row says what its step's tries have cost, and the whole what the run has spent", () => {
+    const ran = run({ intake: 'i1', design: 'd1', implement: 'm1', review: null });
+    const at = gateBudgets(ran, DESIGN, STEPS, said, spent);
+    assert.deepEqual(
+      at?.steps.map((b) => b.spent),
+      [1.5, 0],
+    );
+    assert.deepEqual(at?.spent, { usd: 4.5, said: '$4.50' });
+  });
+  test('the rest: what each later session with no row may still spend, never below nothing, one with no cap named, no other node', () => {
+    const one = proposing([{ step: 'implement', usd: 5, why: 'w' }]);
+    const more: StepSpec[] = [
+      ...STEPS,
+      { name: 'over', kind: 'step', after: ['implement'], body: 'x', budget: 1 },
+      { name: 'open', kind: 'step', after: ['implement'], body: 'x' },
+      { name: 'cards', kind: 'card', after: ['design'], body: '' },
+      { name: 'apart', kind: 'step', after: ['intake'], body: 'x', budget: 90 },
+    ];
+    const ran = run({ intake: 'i1', design: 'd1', implement: null, review: 'r1', over: 'o1', open: null, cards: null, apart: null });
+    assert.deepEqual(gateBudgets(ran, DESIGN, more, one, spent)?.rest, { usd: 8.5, uncapped: ['open'] });
+  });
   test('none for a step with no gate, or a closeout whose budgets the run refuses', () => {
     assert.equal(gateBudgets(gated(), IMPLEMENT, STEPS, said, spent), undefined);
     assert.equal(gateBudgets(gated(), DESIGN, STEPS, proposing([{ step: 'design', usd: 5, why: 'w' }]), spent), undefined);

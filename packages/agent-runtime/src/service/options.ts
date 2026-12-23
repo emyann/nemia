@@ -46,12 +46,19 @@ import {
  *
  * Each counts its sessions under the engine's ceiling (`maxConcurrent`, or its pool's own, `poolCeilings`) in a pool of its own,
  * named as the harness is; one brought as
- * an object may name a `pool` instead (`Pooled`), so two harnesses under one rate limit share one ceiling.
+ * an object may name a `pool` instead (`Pooled`), so two harnesses under one rate limit share one ceiling. A `HarnessSpec` may be marked
+ * `privileged` (`Privileged`), and its tasks then run on the host whatever the engine's backend walls.
  */
-export type HarnessConfig = 'claude' | (HarnessSpec & Pooled) | (RemoteAgent & Pooled) | (RunnerOps & Pooled);
+export type HarnessConfig = 'claude' | (HarnessSpec & Pooled & Privileged) | (RemoteAgent & Pooled) | (RunnerOps & Pooled);
 
 /** The pool a harness brought as an object counts its sessions in, when not its own: a name of one or more characters. */
 export type Pooled = { pool?: string };
+
+/**
+ * Whether a harness's tasks run on the host, outside the wall the engine puts its other sessions behind: a privileged container's word, set
+ * here on the harness and never on a task, since whoever files a task could then ask to leave the wall (`docs/backends.md`).
+ */
+export type Privileged = { privileged?: true };
 
 /** The room an engine keeps for the turns of a priority or higher (`EngineOptions.keptRoom`). */
 export type KeptRoomOption = { priority: number; sessions: number; memory?: string };
@@ -125,8 +132,8 @@ export type EngineOptions = {
    * `reads`, folders and files every session may read (the layer above's own, such as the file a client finds its daemon by), and
    * `denied`, folders no session may read. Each an absolute path, as `path.resolve` gives it. Absent: none.
    *
-   * `bare`, whether a session may run with no wall on a machine that cannot make one: `allowed`, asked at each start with the task's
-   * harness, and `words`, what a session refused for it is told to do after what the machine lacks. A machine that can wall always walls,
+   * `bare`, whether a session may run with no wall on a machine that cannot make one: `allowed`, asked at each start,
+   * and `words`, what a session refused for it is told to do after what the machine lacks. A machine that can wall always walls,
    * allowed or not. Absent: every session may run bare.
    */
   wall?: { reads?: string[]; denied?: string[]; bare?: BareLeave };
@@ -148,10 +155,11 @@ export type EngineOptions = {
    */
   keptRoom?: KeptRoomOption;
   /**
-   * Asked on every pass before it admits: while it says true the pass admits no queued task, as a node marked `unschedulable` takes no
-   * new Pod; what is at work goes on, `admit` still admits, and a task filed unqueued still starts. Absent: always schedulable.
+   * Asked on every pass before it admits, of each pool a queued task waits in: while it says true of a pool the pass admits no queued
+   * task of it, as a node marked `unschedulable` takes no new Pod but those that tolerate it (a DaemonSet's); what is at work goes on,
+   * `admit` still admits, and a task filed unqueued still starts. Absent: every pool is always schedulable.
    */
-  unschedulable?: () => boolean;
+  unschedulable?: (pool: string) => boolean;
   /**
    * Where the file-backed store lives. Required, and with no default: an engine made with no root would write into the person's own
    * `~/.agent-engine`, so the caller that knows where the store is says so (`AE_ROOT`, read in `src/cli/main.ts` alone). Ignored when
@@ -374,7 +382,7 @@ export const handleOf = (events: readonly Event[], attempt: number) => {
  * A harness given as a spec: an object that names its `command`.
  * @param h The harness as configured.
  */
-export const isSpec = (h: HarnessConfig): h is HarnessSpec => typeof h === 'object' && 'command' in h;
+export const isSpec = (h: HarnessConfig): h is HarnessSpec & Pooled & Privileged => typeof h === 'object' && 'command' in h;
 /**
  * A remote A2A agent: an object that is neither a spec (`command`) nor a runner (`spawn`).
  * @param h The harness as configured.
@@ -415,6 +423,8 @@ type RunnersGiven = {
   harnessBin?: string;
   /** Where each session runs, chosen at each start (`chosenBackend`). Absent: the host's, in the user manager's own slice. */
   backend?: Backend;
+  /** Where a privileged harness's tasks run (`Privileged`), the host's backend. Absent: the host's, in the user manager's own slice. */
+  host?: Backend;
 };
 
 /**
@@ -424,10 +434,11 @@ type RunnersGiven = {
  * @param given What every runner is made with: the store's root, the credentials, the telemetry and where programs are found.
  */
 export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: RunnersGiven) => {
-  const backend = given.backend ?? hostBackend();
+  const host = given.host ?? hostBackend();
+  const backend = given.backend ?? host;
   return Object.fromEntries(
     Object.entries(harnesses).map(([name, h]) => {
-      const ops = runnerOf(name, h, given, backend);
+      const ops = runnerOf(name, h, given, isSpec(h) && h.privileged ? host : backend);
       const telemetry = given.telemetry ? telemetered(ops, given.telemetry) : ops;
       return [name, tokened(secreted(telemetry, given.secrets), given.root)] satisfies [string, RunnerOps];
     }),
@@ -481,12 +492,17 @@ const RETIRED_SPEC_FIELDS = ['claudeFlags', 'codexArgs', 'commandArgs', 'env', '
 
 /**
  * Why a spec's declaration cannot be read, or `undefined`: a boolean `can` replaced, which would be read as nothing; a `can` that is no
- * list of capability words; a range of windows with no `contextTokens` in `can`, or that word with no range.
+ * list of capability words; a `privileged` other than `true`; a range of windows with no `contextTokens` in `can`, or that word with no
+ * range.
  */
-const specRefusalOf = (name: string, h: HarnessSpec) => {
+const specRefusalOf = (name: string, h: HarnessSpec & Privileged) => {
   const retired = RETIRED_SPEC_FIELDS.find((field) => Object.hasOwn(h, field));
   if (retired !== undefined) {
     return `the \`${name}\` harness's spec carries \`${retired}\`, which a spec no longer says what it takes by: list it in \`can\` instead (\`can: ['${retired === 'mounts' ? 'readOnlyMount' : retired}', ...]\`, the words of \`CAPABILITIES\`), and take \`${retired}\` off.`;
+  }
+  const privileged: unknown = h.privileged;
+  if (privileged !== undefined && privileged !== true) {
+    return `the \`${name}\` harness's spec has \`privileged: ${JSON.stringify(privileged) ?? typeof privileged}\`. Give \`privileged: true\` to run its tasks on the host, outside the wall, or leave it out.`;
   }
   const can: unknown = h.can;
   const stray = Array.isArray(can) ? can.find((word) => !(CAPABILITIES as readonly unknown[]).includes(word)) : undefined;
@@ -583,7 +599,7 @@ const wallRefusalOf = (wall: unknown) => {
     !sane(given.reads) ||
     !sane(given.denied)
   ) {
-    return `\`wall: ${JSON.stringify(wall) ?? typeof wall}\` is not what the wall takes. Give \`{ reads: ['/abs/path'], denied: ['/abs/path'], bare: { allowed: (harness) => boolean, words: '…' } }\`, each optional and each path absolute, or leave it out.`;
+    return `\`wall: ${JSON.stringify(wall) ?? typeof wall}\` is not what the wall takes. Give \`{ reads: ['/abs/path'], denied: ['/abs/path'], bare: { allowed: () => boolean, words: '…' } }\`, each optional and each path absolute, or leave it out.`;
   }
   return undefined;
 };
@@ -668,7 +684,7 @@ export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   const holders = holdersRefusalOf(options);
   if (holders) return holders;
   if (options.unschedulable !== undefined && typeof options.unschedulable !== 'function') {
-    return '`unschedulable` is a function, `() => boolean`, asked on every pass: give one, or leave it out.';
+    return '`unschedulable` is a function, `(pool) => boolean`, asked on every pass: give one, or leave it out.';
   }
   if (options.credentials !== undefined && typeof options.credentials !== 'function') {
     return '`credentials` is a function, `(scheme, agentUrl, harness) => secret | undefined`: give one, or leave it out.';

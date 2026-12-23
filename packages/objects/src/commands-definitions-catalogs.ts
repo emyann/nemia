@@ -20,7 +20,7 @@ const addFlag = (flag: '--ref' | '--name' | '--trust', key: string, takes: strin
 /** `nemia catalogs add <source>`: a catalog added, its repository read for its items. */
 export const CATALOGS_ADD_WORDS = {
   name: 'catalogs add',
-  served: [{ endpoint: 'catalogs.add', tool: false }],
+  served: [{ endpoint: 'catalogs.add' }],
   usage: '<source> [--ref <ref>] [--name <name>] [--trust <trust>]',
   help: [
     'a catalog added: a repository read for its items, a Claude Code plugin',
@@ -50,7 +50,7 @@ export const CATALOGS_ADD_WORDS = {
 /** `nemia catalogs update <name>`: the catalog's repository read again at the tip of its ref. */
 export const CATALOGS_UPDATE_WORDS = {
   name: 'catalogs update',
-  served: [{ endpoint: 'catalogs.update', tool: false }],
+  served: [{ endpoint: 'catalogs.update' }],
   usage: '<name>',
   help: ["a catalog's repository read again at the tip of its ref: its items are", 'listed again and its trust label kept'],
   spec: writerSpec('catalogs update', '<name>', [{ key: 'name', takes: 'required', kind: 'name' }], []),
@@ -66,6 +66,7 @@ export const CATALOGS_UPDATE_WORDS = {
 export const CATALOGS_TRUST_WORDS = {
   name: 'catalogs trust',
   served: [{ endpoint: 'catalogs.put', tool: false }],
+  port: { through: 'apply' },
   usage: '<name> <trust>',
   help: [
     'the trust label of a catalog set to official, trusted or unreviewed. It is',
@@ -77,7 +78,7 @@ export const CATALOGS_TRUST_WORDS = {
     '<name> <trust>',
     [
       { key: 'name', takes: 'required', kind: 'name' },
-      { key: 'trust', takes: 'required', kind: 'name' },
+      { key: 'trust', takes: 'required', kind: 'name', port: { keys: ['spec'] } },
     ],
     [],
   ),

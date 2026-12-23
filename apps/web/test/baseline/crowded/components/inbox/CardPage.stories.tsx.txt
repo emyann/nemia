@@ -1,0 +1,16 @@
+apps/web/src/components/inbox/CardPage.stories.tsx#Filed
+apps/web/src/components/inbox/CardPage.stories.tsx#Working
+apps/web/src/components/inbox/CardPage.stories.tsx#Waiting
+apps/web/src/components/inbox/CardPage.stories.tsx#Done
+apps/web/src/components/inbox/CardPage.stories.tsx#Refused
+apps/web/src/components/inbox/CardPage.stories.tsx#NotACard
+apps/web/src/components/inbox/CardPage.stories.tsx#SentBack
+apps/web/src/components/inbox/CardPage.stories.tsx#FilesTree
+apps/web/src/components/inbox/CardPage.stories.tsx#FilesMarkdown
+apps/web/src/components/inbox/CardPage.stories.tsx#FilesPicture
+apps/web/src/components/inbox/CardPage.stories.tsx#FilesCss
+apps/web/src/components/inbox/CardPage.stories.tsx#FilesBinary
+apps/web/src/components/inbox/CardPage.stories.tsx#FilesNotKept
+apps/web/src/components/inbox/CardPage.stories.tsx#FilesOfAStartedCard
+apps/web/src/components/inbox/CardPage.stories.tsx#Narrow
+apps/web/src/components/inbox/CardPage.stories.tsx#Wide

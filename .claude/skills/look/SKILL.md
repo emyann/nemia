@@ -99,8 +99,8 @@ side by side with the light. Do not restyle a page from `browser_evaluate` to fa
 would stay light, and you would be judging your own stylesheet.
 
 **Never `browser_run_code_unsafe`.** It runs code of your choosing in the browser server's own process,
-past every fence the other tools keep. Every shipped step that could reach it is denied it by name, in its
-agent's `disallowedTools:`; a job in `dontAsk` is refused it because no allow reaches it.
+past every fence the other tools keep. Not every step is denied it by name, so keeping off it is yours to do;
+a job in `dontAsk` is refused it because no allow reaches it.
 
 **When the browser is denied.** A step in `permissionMode: dontAsk` runs only what an allow reaches: its
 agent's `allowedTools:`, or `.claude/settings.json`. One whose agent allows no `browser_*` tool, or that
@@ -109,6 +109,8 @@ is allowed. Then the pictures are the pages: read them, say in what you report t
 screenshots, and do not guess at what a page does when pressed.
 
 ## 3. Judge what you see
+
+Where a part lives, and whether it owes a story, is `apps/web/CLAUDE.md`, *The ladder*.
 
 Judge the pages against what was asked for:
 

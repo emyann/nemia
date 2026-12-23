@@ -1,8 +1,8 @@
 /**
- * What the welcome's template form asks of a template's parameters, off `Template.spec.parameters` as the api serves it: where each is
+ * What the form that creates a factory asks of a template's parameters, off `Template.spec.parameters` as the api serves it: where each is
  * drawn (`parameterFieldOf`) and the `--set` word each field sends (`setWordOf`), both proved by
  * `contracts/template-parameters.contract.ts`; each of a template's parameters as the form reads it (`parameterReadsOf`), and the words
- * a form sends (`setsOf`). Pure: the drawing is components/welcome/TemplateParameters.tsx.
+ * a form sends (`setsOf`). Pure: the drawing is components/factory/TemplateParameters.tsx.
  */
 import type { TemplateParameter } from 'objects';
 import type { ParameterFieldOf, ParameterRead, SetWordOf } from '../../contracts/template-parameters.contract.ts';

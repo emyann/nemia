@@ -143,7 +143,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
       'audit',
       'security',
       'before: review',
-      '---\nkind: step\nconsumes: change\nproduces: risks\nplace: folder\noutput: security.schema.json\nview: security.view.json\n---\nWork.\n',
+      '---\nkind: step\nconsumes: change\nproduces: risks\nplace: folder\noutput: security.schema.json\nview: security.view.json\ngateView: security.gate-view.json\n---\nWork.\n',
     );
     const text = textOf(audit as never, 'nemia.yaml');
     const files = audit.files.filter((f) => f.path !== 'nemia.yaml');
@@ -155,6 +155,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
           'nemia.yaml': `${text}  extend:\n    dev/review:\n      consumes: [risks]\n`,
           'steps/security.schema.json': schema('risks'),
           'steps/security.view.json': VIEW,
+          'steps/security.gate-view.json': `${VIEW}\n`,
         }).files,
       ],
     };
@@ -164,6 +165,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
     assert.deepEqual(afterOf(made, 'review'), [], 'what it consumes says it waits on security');
     assert.equal(textOf(made, 'workflows/dev/security.schema.json'), schema('risks'));
     assert.equal(textOf(made, 'workflows/dev/security.view.json'), VIEW);
+    assert.equal(textOf(made, 'workflows/dev/security.gate-view.json'), `${VIEW}\n`);
   });
   test("an extension adds a closeout field, words, a check, a deny and a setting, beside the step's own", () => {
     const made = assemble(

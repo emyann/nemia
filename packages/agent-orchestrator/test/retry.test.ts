@@ -42,6 +42,7 @@ import type { RepositoryRun, Run, StepRecord } from '../src/run.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
+import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
 import { decidedOn } from './screens.ts';
 import { askedQuestions, closeoutRefusals, questionLines } from '../src/question/index.ts';
@@ -61,6 +62,7 @@ import {
   runWith,
 } from '../src/runner.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
+import { PlaceService } from '../src/place/place.store.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
 import { frozenDir } from '../src/record/places.store.ts';
 import { checkOutputFile } from '../src/check/check.store.ts';
@@ -617,6 +619,11 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
         },
         secretEnv: { WF_SESSION_TOKEN: SESSION_SECRET },
         niceness: 10,
+        mounts: [
+          { path: path.join(ROOT, 'runs', id(), 'artifacts', 'implement'), readOnly: false, backendOnly: true },
+          { path: path.join(ROOT, 'checks', `${check1()}.closeout.json`), readOnly: true, backendOnly: true },
+          { path: frozenDir(ROOT, String(runRecord(ROOT, id()).workflowFiles)), readOnly: true, backendOnly: true },
+        ],
       });
       assert.equal(readToken(ROOT, token)?.task, check1(), "the check acts as its step's agent, under a token minted for its own task");
       assert.ok(fs.statSync(path.join(ROOT, 'runs', id(), 'artifacts', 'implement')).isDirectory(), 'its files have somewhere to go');
@@ -1071,8 +1078,17 @@ describe("`nemia retry --recheck --check <name>` runs that refused check alone, 
     );
     assert.deepEqual(retryAsks(run.id), []);
   });
-  s.test("--check b: the next pass files b's task alone, a's kept on the record", async () => {
+  s.test('--check b, on a pass whose place does not say what the workspace needs: nothing filed, and the ask stands', async () => {
     await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'recheck', check: 'b' }));
+    const unheard = placeOver(stage.place().place, { beside: () => unreadBy('beside', 'fatal: broke') });
+    const before = runRecord(ROOT, run.id).steps.implement;
+    const { tried } = await stage.runWith(b.e, advanceRun(runRecord(ROOT, run.id)).pipe(Effect.provide(PlaceService.layer(unheard))));
+    assert.deepEqual(tried, []);
+    assert.equal(b.tasks.has(checkTask('b', '-try2')), false);
+    assert.deepEqual(runRecord(ROOT, run.id).steps.implement, before);
+    assert.equal(retryAsks(run.id).length, 1);
+  });
+  s.test("the next pass files b's task alone, a's kept on the record", async () => {
     await tick(run.id);
     const tasks = runRecord(ROOT, run.id).steps.implement?.check?.tasks ?? {};
     assert.deepEqual([tasks.a, tasks.b], [checkTask('a'), checkTask('b', '-try2')]);
@@ -1755,15 +1771,17 @@ describe('REFUSED: `nemia say` — exit 2, by kind and cause; nothing said and n
       return true as const satisfies true;
     };
   const saying = (step: string, words = 'Widen the scope.') => stage.runWith(e, sayRun(run.id, step, words, { caller: OWNER }));
-  test('by the engine, in its words: a task filed with no attempt started', () =>
-    assert.rejects(saying('implement'), refusedFor('Conflict', 'WrongState')));
+  test('by the package, before the engine is asked: a task filed with no attempt started', async () => {
+    await assert.rejects(saying('implement'), detailed('Conflict', 'NoSession', 'steps[implement]', 'Run'));
+    assert.deepEqual(asked, [], 'the engine was not asked');
+  });
   for (const words of [[''], [' \n '], []])
     test(`by the engine, in its words: empty words, typed ${JSON.stringify(words)}`, async () => {
       ended(taskId, 'working');
       await assert.rejects(saying('implement', words.join(' ')), refusedFor('Invalid', 'BadArgument'));
     });
-  test("each of those was the engine's to answer: it was asked once for each", () => {
-    assert.deepEqual(asked, [taskId, taskId, taskId, taskId]);
+  test("empty words were the engine's to answer: it was asked once for each", () => {
+    assert.deepEqual(asked, [taskId, taskId, taskId]);
     asked.length = 0;
   });
   test('by the package, before the engine is asked: a step the run does not have', () =>

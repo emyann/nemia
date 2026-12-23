@@ -120,6 +120,9 @@ follows the spec.
   around the kit.
 - **Elevation:** a hairline where Material has a two-layer shadow. On a
   ground nearly black a shadow is not seen, and height says no meaning.
+- **A cap in a table row** (the gate's Budgets) is the filled field at 32
+  pixels tall with no floating label, where Material's is 56: its column's
+  head and its name to a reader say what it is, and a row stays a row.
 - **Secondary and tertiary** are written as neutral ink, not derived from
   accent keys. So selection, state and the kit's tonal parts are ink, and
   colour is kept for the four meanings.
@@ -562,6 +565,8 @@ parts: `ListItem` for a line, `Menu` for the account, `NavigationDrawer` for the
 - **Lines are 36 px tall, 32 px for a place of the open factory, and 48 px in the drawer.** The kit's list item is 56 px, which
   holds six factories on a window; the sidebar holds a dozen. It is a departure from the design system, taken for the density of
   a list a person scans, and the drawer keeps a finger's 48 px.
+- **The + that creates a factory** ends the Factories caption's row, 32 px docked and 48 px in the drawer, outside the list, so it
+  never scrolls away; folded, it is a mark over the factories' own. It is lit on its page, as a line is.
 - **Ink on neutral.** A line rests on the surface, and the open one is turned over as the kit's selected parts are. The only colour is
   a count in the kit's primary, the yellow of what asks something of the person, and the at-work sign.
 - **Text is 13 px or more**, the floor of *Sizes*; the role line under her name is drawn, never a link.

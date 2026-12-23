@@ -3,7 +3,7 @@
  * the level its status asks for, and the HTTP attributes the line and its span both carry. Read off a logger of the test's own, merged
  * over the app's layer after it (`Layer.merge` keeps the later), so the lines of the app under test are kept rather than printed.
  */
-import { root } from './harness.ts';
+import { NO_TOKEN, root } from './harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -73,6 +73,13 @@ describe(
         'url.path': '/api/nothing-is-here',
         'http.response.status_code': 404,
       });
+    });
+    test('a file sent to an upload link says its path alone: neither the line nor what it carries holds the secret', async () => {
+      const { app, said } = appSaying();
+      await app.request('/api/namespaces/default/files?link=a-secret-of-a-link', { method: 'POST', headers: NO_TOKEN });
+      assert.equal(said[0]?.annotations['url.path'], '/api/namespaces/default/files');
+      assert.equal(said[0]?.annotations['http.response.status_code'], 404);
+      assert.ok(!JSON.stringify(said).includes('a-secret-of-a-link'), JSON.stringify(said));
     });
     test('a failure is a line at Error with 500 in it, and beside it, at Error, the cause it was answered for', async () => {
       fs.mkdirSync(path.join(root, 'daemon.json'), { recursive: true });

@@ -26,7 +26,7 @@ import { instantWhole, instantWords } from '../../src/lib/instant.ts';
 import { partTitle } from '../../src/lib/closeoutDigest.ts';
 import { attachedFiles, attachedRun, DIAMOND } from './seed.ts';
 import { measure } from './contrast.ts';
-import { seated } from './served.ts';
+import { bearer, seated } from './served.ts';
 import {
   API,
   dropStoredUngranted,
@@ -712,6 +712,27 @@ export async function openFold(scope: Locator, name: string) {
   return fold;
 }
 
+/**
+ * The gate's Send back pressed, and its panel waited for until it is open whole: until it has a height and no transition of it runs. The
+ * panel opens by growing, and Playwright scrolls a button under its edge into view inside it; each frame it then grows takes that scroll
+ * back and moves the button, so a press made meanwhile can be let go beside the button, which sends nothing.
+ * @param gate The gate whose send-back is closed.
+ */
+export async function openSendBack(gate: Locator) {
+  await gate.getByRole('button', { name: 'Send back', exact: true }).click();
+  const panel = gate.locator('[data-fold="send-back"] [data-slot="disclosure-panel"]');
+  await expectVisible(panel, 'Send back opens its panel in place');
+  try {
+    await gate
+      .page()
+      .waitForFunction((box) => box !== null && box.clientHeight > 0 && box.getAnimations().length === 0, await panel.elementHandle(), {
+        timeout: WAIT_MS,
+      });
+  } catch {
+    throw new Refused(`the send-back's panel opens whole — it was still opening after ${WAIT_MS} ms`);
+  }
+}
+
 /** The run page's menu of actions on `page`, opened: its button pressed and the kit's menu that holds Remove, Hold or Lift, and Prune. */
 export async function openRunMenu(page: Page) {
   const menu = page.getByRole('menu', { name: /^Actions on / });
@@ -1367,3 +1388,26 @@ export async function unbindNemiaIn(page: Page, factory: string) {
   if (!answer.ok() && answer.status() !== 404)
     throw new Refused(`the binding of Nemia in ${factory} is taken back — the api answered ${answer.status()}: ${await answer.text()}`);
 }
+
+/**
+ * `method` of the api at `route`, from Node, presenting the seat's token: its status and its JSON, none where it answered none.
+ * @param page A page of the seat, whose address the api shares.
+ * @param method What is asked of the route.
+ * @param route The route, from `/api`.
+ */
+export async function asked(page: Page, method: 'GET' | 'DELETE', route: string) {
+  const res = await fetch(
+    new URL(route, page.url()),
+    method === 'GET' ? { headers: bearer() } : { method, headers: { ...bearer(), 'content-type': 'application/json' }, body: '{}' },
+  );
+  return { status: res.status, body: (await res.json().catch(() => undefined)) as unknown };
+}
+
+/**
+ * The folder the store keeps beside the factory `name`'s file: its rendered tree, which its removal leaves.
+ * @param name The factory's name.
+ */
+export const factoryFolder = (name: string) => {
+  if (store === undefined) throw new Refused("the worker's store is not known, so the made factory's folder cannot be named");
+  return path.join(store, 'factories', name);
+};

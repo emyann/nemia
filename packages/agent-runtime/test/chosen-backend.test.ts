@@ -1,8 +1,8 @@
 /**
  * Where a session starts is chosen at each start (`chosenBackend`; the choice itself is proved, `contracts/wall-start.contract.ts`): an
  * engine built where the machine cannot wall, and given a wall while it runs, walls its next session; and the leave to run bare is
- * asked at every start. A walled start is refused the folder Claude Code keeps its sign-ins in, and a walled Claude Code reads a copy of its
- * login. On Linux the wall's program is a stand-in on PATH, which refuses, then notes that it was run and runs its command.
+ * asked at every start. A walled start is refused the folder Claude Code keeps its sign-ins in, and a walled Claude Code reads a copy of
+ * its login. On Linux the wall's program is a stand-in on PATH, which refuses, then notes that it was run and runs its command.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -35,6 +35,18 @@ const planted = (bin: string, noted: string) => {
   fs.writeFileSync(path.join(bin, 'true'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
 };
 
+/** Claude Code's credentials folder planted with a login, the engine's own for the step `sub`, whose PATH finds the wall in `bin`. */
+const signedIn = (sub: TestContext, bin: string) => {
+  const store = scratch('ae-chosen-store-');
+  const login = { accessToken: 'login-1', refreshToken: 'planted-refresh', expiresAt: 4_102_444_800_000 };
+  fs.writeFileSync(path.join(store, '.credentials.json'), JSON.stringify({ claudeAiOauth: login }));
+  vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
+  vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', store);
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
+  sub.onTestFinished(() => void vi.unstubAllEnvs());
+  return store;
+};
+
 /** A command task filed on `engine` and ticked until it settles: its state. */
 const ran = async (sub: Parameters<typeof until>[0], engine: EngineShape, cwd: string) => {
   const id = await Effect.runPromise(engine.file({ brief: 'run it', cwd, harness: 'command', config: { command: ['true'] } }));
@@ -57,7 +69,7 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
   const cwd = scratch('ae-chosen-cwd-');
   const bin = scratch('ae-chosen-bin-');
   const noted = path.join(bin, 'noted');
-  const asked: (string | undefined)[] = [];
+  let asked = 0;
   const leave = { given: true };
   const LEAVE_WORDS = 'ask-the-layer-above';
   const engine = builtEngine(
@@ -66,8 +78,8 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
       harnesses: { command: commandHarness },
       wall: {
         bare: {
-          allowed: (harness) => {
-            asked.push(harness);
+          allowed: () => {
+            asked += 1;
             return leave.given;
           },
           words: LEAVE_WORDS,
@@ -76,9 +88,9 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
     }),
   );
 
-  s.test('starts a session bare on leave, asked with its harness', async (sub) => {
+  s.test('starts a session bare on leave, asked at its start', async (sub) => {
     assert.equal((await ran(sub, engine, cwd)).settled, 'succeeded');
-    assert.deepEqual([...new Set(asked)], ['command']);
+    assert.ok(asked > 0);
   });
 
   s.test('refuses the next once the leave is taken back, naming what mends the machine, and writes no run file', async (sub) => {
@@ -103,25 +115,13 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
     if (process.platform !== 'darwin') assert.equal(fs.readFileSync(noted, 'utf8'), 'walled\n');
   });
 
-  /** Claude Code's credentials folder planted with a login, the engine's own for the step `sub`. */
-  const signedIn = (sub: TestContext) => {
-    const store = scratch('ae-chosen-store-');
-    const login = { accessToken: 'login-1', refreshToken: 'planted-refresh', expiresAt: 4_102_444_800_000 };
-    fs.writeFileSync(path.join(store, '.credentials.json'), JSON.stringify({ claudeAiOauth: login }));
-    vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
-    vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', store);
-    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
-    sub.onTestFinished(() => void vi.unstubAllEnvs());
-    return store;
-  };
-
   s.test('refuses, walled, a session of any harness the folder Claude Code keeps its sign-ins in', async (sub) => {
-    const state = await ran(sub, engine, signedIn(sub));
+    const state = await ran(sub, engine, signedIn(sub, bin));
     assert.deepEqual([state.settled, state.attempts[0]?.reason], ['failed', 'unstartable']);
   });
 
   s.test('starts a walled Claude Code on the copy of the login, under a config folder of its own', async (sub) => {
-    signedIn(sub);
+    signedIn(sub, bin);
     const [own, dir] = [scratch('ae-chosen-claude-'), scratch('ae-chosen-claude-cwd-')];
     const claude = builtEngine(Engine.layer({ root: own, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN }));
     const env = { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify({ output: { done: 1 } }) };

@@ -4,7 +4,8 @@
  * and path, which keys fill the path and the query, whether it answers a `Table`, the defaults its link sends, what the endpoint and each
  * key say) and described as `toolDescriptionOf` joins them, which Nemia's verbs skill says to her shell seat too. What is the port's own
  * is added here: the hints of its verb's class and its endpoint's method (`toolHints`), the `answerPart` key of a read of text or a dry run
- * (`withParts`), and a card's files given inline (`inlineInput`, files.ts). What `toolWordsOf` throws is thrown as the tools are built.
+ * (`withParts`), and a card's files and a start's inputs given inline (`inlineInput`, files.ts). What `toolWordsOf` throws is thrown as the
+ * tools are built.
  */
 import { type CommandSpec, type GrantReach } from 'agent-orchestrator';
 import { type DescribedApi, type GeneralWords, type LinkWords, READS, REQUEST_ATTRIBUTES, toolDescriptionOf, toolWordsOf } from 'objects';
@@ -18,7 +19,7 @@ export type PortVerb = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | '
 
 /**
  * A tool of the port that calls one endpoint, as a call of it asks the api: its words, and `fileKeys`, the keys of its input that name a
- * card's files, each of which may be given inline (files.ts).
+ * card's files or a start's inputs, each of which may be given inline (files.ts).
  */
 export type CalledTool = Omit<LinkWords, 'said' | 'keys'> & { readonly fileKeys: readonly string[] };
 
@@ -53,19 +54,24 @@ function withParts<I extends { readonly properties: Readonly<Record<string, unkn
 
 /**
  * Whether `tool` answers JSON or lines that can be too long and that a second call can ask again: a GET that is not a file's bytes, a
- * write that takes a dry run, or the general `get` and `apply`.
+ * write that takes a dry run, in its query or its body, or the general `get` and `apply`.
  * @param tool The tool, as `toolWordsOf` words it.
  */
 const readsText = (
   tool:
-    | { readonly kind: 'link'; readonly method: string; readonly endpoint: string; readonly queryKeys: readonly string[] }
+    | {
+        readonly kind: 'link';
+        readonly method: string;
+        readonly endpoint: string;
+        readonly inputSchema: { readonly properties: Readonly<Record<string, unknown>> };
+      }
     | { readonly kind: 'general'; readonly verb: string },
 ) =>
   tool.kind === 'general'
     ? tool.verb === 'get' || tool.verb === 'apply'
     : tool.method === 'GET'
       ? (READS as Readonly<Record<string, { readonly shape: string } | undefined>>)[tool.endpoint]?.shape !== 'bytes'
-      : tool.queryKeys.includes('dryRun');
+      : 'dryRun' in tool.inputSchema.properties;
 
 /**
  * The port's tools: one per link of `table`'s verbs then of `verbs`' (the verbs the CLI runs by hand, `CLI_VERBS`), in their order, each

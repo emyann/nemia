@@ -7,29 +7,32 @@ import { shapedRun } from '../../../.storybook/fixtures/viewParts';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutReader } from './CloseoutReader';
 
+/** The closeout a story opens, and the field it opens it at. */
+type Opened = { run: ReturnType<typeof closeoutRun>; at?: string };
+
 /**
  * A step's closeout read whole in the kit's modal side sheet: an outline of its own fields, each with its count, one part at a time,
  * and a note naming the fields left empty or not given. The outline is a column of tabs beside the part where the sheet has room, and
  * the kit's select above the part where it has not. Nothing moves but what the sheet does as the viewer's does.
  */
-const meta: Meta<{ run: ReturnType<typeof closeoutRun> }> = {
+const meta: Meta<Opened> = {
   title: 'Run/CloseoutReader',
   tags: ['overlay'],
   args: { run: closeoutRun() },
-  render: ({ run }) => (
+  render: ({ run, at }) => (
     <Unread>
       <div style={{ height: 640 }}>
         <Body size="medium" component="p">
           The page, under the sheet.
         </Body>
-        <CloseoutReader step={run.step} gave={run.gave} isOpen onClose={() => undefined} />
+        <CloseoutReader step={run.step} gave={run.gave} at={at ?? null} isOpen onClose={() => undefined} />
       </div>
     </Unread>
   ),
 };
 export default meta;
 
-type Story = StoryObj<{ run: ReturnType<typeof closeoutRun> }>;
+type Story = StoryObj<Opened>;
 
 /** The sheet, once opened. */
 const opened = () => screen.findByRole('dialog');
@@ -171,8 +174,8 @@ const FINDINGS = [
 ];
 
 const CORRECTIONS = [
-  { name: 'ship', action: 'update', title: 'The implement step says the run pushes', labels: ['area=team'] },
-  { name: 'reviewer', action: 'update', title: 'The instructions name the skill that replaced it', labels: ['area=team', 'work=fix'] },
+  { name: 'ship', action: 'update', body: 'The implement step says the run pushes', labels: ['area=team'] },
+  { name: 'reviewer', action: 'update', body: 'The instructions name the skill that replaced it', labels: ['area=team', 'work=fix'] },
 ];
 
 const REPORT =
@@ -209,16 +212,16 @@ const AUTHORED = {
     root: 'root',
     elements: {
       root: { type: 'Stack', props: {}, children: ['field:report', 'found', 'corrections', 'asked', 'field:spend', 'field:notes'] },
-      'field:report': { type: 'Prose', props: { text: REPORT }, children: [] },
+      'field:report': { type: 'Prose', props: { text: { $state: '/output/report' } }, children: [] },
       found: { type: 'Group', props: { title: 'What disagrees' }, children: ['word', 'field:findings'] },
       word: { type: 'Tag', props: { word: 'two rules' }, children: [] },
-      'field:findings': { type: 'Table', props: { rows: FINDINGS }, children: [] },
+      'field:findings': { type: 'Table', props: { rows: { $state: '/output/findings' } }, children: [] },
       corrections: { type: 'Group', props: { title: 'Corrections' }, children: ['field:changes'] },
-      'field:changes': { type: 'Changes', props: { items: CORRECTIONS }, children: [] },
+      'field:changes': { type: 'Changes', props: { items: { $state: '/output/changes' } }, children: [] },
       asked: { type: 'Group', props: { title: 'Open questions' }, children: ['field:open'] },
       'field:open': { type: 'Questions', props: { field: 'open' }, children: [] },
       'field:spend': { type: 'Budgets', props: {}, children: [] },
-      'field:notes': { type: 'Prose', props: { text: NOTES }, children: [] },
+      'field:notes': { type: 'Prose', props: { text: { $state: '/output/notes' } }, children: [] },
     },
   },
 };
@@ -270,5 +273,33 @@ export const AuthoredNarrow: Story = {
     const sheet = await authored();
     const box = sheet.querySelector('[data-table]')?.closest('.overflow-x-auto');
     await expect(box?.scrollWidth, 'the table scrolls in its box').toBeGreaterThan(box?.clientWidth ?? 0);
+  },
+};
+
+/** Opened at a field, as the gate's way to the whole of a list does: that field's tab is the one picked. */
+export const AtAField: Story = {
+  args: { at: 'constraints' },
+  play: async () => {
+    const sheet = await opened();
+    await waitFor(() => expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', 'constraints'));
+    await waitFor(() => expect(within(sheet).getByRole('tab', { name: /Constraints/ })).toHaveAttribute('aria-selected', 'true'));
+  },
+};
+
+/** The same where the author wrote the closeout's view, in a low window: it is drawn whole, scrolled to the field. */
+export const AuthoredAtAField: Story = {
+  args: { run: closeoutRun(AUTHORED), at: 'open' },
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(1024, 480);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  play: async () => {
+    const sheet = await authored();
+    const from = () => sheet.querySelector('[data-view-field="open"]')!.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+    await waitFor(() => expect(from()).toBeLessThan(160));
+    await expect(from(), 'under the sheet’s own title').toBeGreaterThan(40);
   },
 };

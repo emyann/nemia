@@ -61,7 +61,7 @@ test('every command the CLI serves her is listed, and none out of her reach nor 
     [],
   );
   for (const name of ['tick', 'up']) assert.ok(!lists(text, name), `${name} is not listed`);
-  for (const verb of CLI_VERBS) assert.ok(lists(text, verb.name), `${verb.name} is listed`);
+  for (const verb of CLI_VERBS) assert.equal(lists(text, verb.name), verb.class !== 'none', `${verb.name}, classed ${String(verb.class)}`);
   for (const verb of CLI_VERBS.filter((v) => v.class === 'read')) {
     assert.ok(lists(sectionOf(text, 'Reads'), verb.name), `${verb.name} is listed as a read`);
   }
@@ -90,11 +90,24 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['explain', 'read'],
       ['record', 'read'],
       ['step', 'read'],
+      ['watch', 'read'],
       ['server', 'read'],
       ['factory commands', 'read'],
       ['factory permissions', 'read'],
       ['factory server sign-in', 'read'],
+      ['factory move', 'ask'],
+      ['factory home', 'none'],
       ['workflows keys', 'read'],
+      ['inbox files', 'read'],
+      ['skills use', 'ask'],
+      ['skills drop', 'ask'],
+      ['library add', 'ask'],
+      ['library rm', 'ask'],
+      ['edit', 'ask'],
+      ['channel', 'read'],
+      ['config', 'none'],
+      ['pair', 'none'],
+      ['server upgrade', 'ask'],
     ],
   );
   assert.deepEqual(
@@ -152,14 +165,17 @@ const portSaid = (c: {
   general?: string;
   served?: Parameters<typeof toolsOf>[0]['served'];
   only?: { side: string; why: string };
+  port?: object;
 }) => {
   const tools = [...toolsOf(c).map((t) => t.tool), ...('general' in c && c.general !== undefined ? [c.name] : [])];
-  return tools.length > 0 ? `on the port: ${tools.join(', ')}` : `CLI only: ${c.only?.why}`;
+  const off = c.port !== undefined && 'off' in c.port ? c.port.off : c.only?.why;
+  if (c.port !== undefined && 'through' in c.port) return `on the port: through ${String(c.port.through)}`;
+  return tools.length > 0 ? `on the port: ${tools.join(', ')}` : off === undefined ? '' : `CLI only: ${off}`;
 };
 
 test('each listed verb names its tools on the port, or why the command line alone runs it', () => {
   const text = verbsSkill();
-  const listed = [...TABLE.filter((c) => c.only?.side !== 'api' && c.class !== 'none'), ...CLI_VERBS];
+  const listed = [...TABLE.filter((c) => c.only?.side !== 'api' && c.class !== 'none'), ...CLI_VERBS.filter((c) => c.class !== 'none')];
   assert.ok(listed.some((c) => toolsOf(c).length > 1) && listed.some((c) => toolsOf(c).length === 0), 'both kinds are listed');
   const says = (c: (typeof listed)[number]) =>
     blockOf(text, c.name)
@@ -359,7 +375,7 @@ test("a key is spelled as a shell types it where the verb's spec says, and an ap
   const text = toolsReference();
   assert.match(toolSectionOf(text, 'wait'), /^- from \(--from at a shell\): /m);
   assert.match(toolSectionOf(text, 'step'), /^- runId \(<runId> at a shell\): /m);
-  assert.match(toolSectionOf(text, 'get'), /^- fieldSelector: /m, 'a key the spec does not say is given with no shell spelling');
+  assert.match(toolSectionOf(text, 'delete'), /^- allNamespaces: /m, 'a key the spec does not say is given with no shell spelling');
   assert.match(toolSectionOf(text, 'step_file'), /the port's alone: no `nemia` verb runs it at a shell/);
   assert.doesNotMatch(toolSectionOf(text, 'get'), /the port's alone/);
 });

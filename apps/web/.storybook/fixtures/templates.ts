@@ -1,8 +1,9 @@
 /**
- * The factory step's reads and writes as the api answers them, for its stories (`Pages/Welcome factory` and its parts): the templates
- * Nemia builds in typed by `objects`' own `Template` and `TemplateList`, a filing, from a template or by hand, answered by its
- * `FactoryCreated`, so a key the api renames fails the typecheck here; and the MSW handlers a story names in `parameters.msw`, each
- * write's body kept in `sent` for its play to read; and the factories listed, the default one and those a person made (`factoriesHeld`).
+ * The reads and writes of the form that creates a factory as the api answers them, for the stories of the New factory page and of the
+ * welcome's factory step: the templates Nemia builds in typed by `objects`' own `Template` and `TemplateList`, a filing, from a template
+ * or by hand, answered by its `FactoryCreated`, so a key the api renames fails the typecheck here; and the MSW handlers a story names in
+ * `parameters.msw`, each write's body kept in `sent` for its play to read; and the factories listed, the default one and those a person
+ * made (`factoriesHeld`).
  */
 import { delay, http, HttpResponse } from 'msw';
 import type { Factory, FactoryList, Template, TemplateList } from 'objects';
@@ -80,8 +81,29 @@ export const sent: { route: string; body: unknown }[] = [];
 /** The words the api refuses a name taken with. */
 export const TAKEN = 'a factory named my-app is already filed: choose another name, or remove it with nemia delete factories/my-app';
 
-/** The handlers of a store that serves `items` and answers each write, or refuses each with `TAKEN` (409) where `refuse`. */
-const answering = (items: readonly Template[], refuse = false) => [
+/** A name the api does not take. */
+export const MISNAMED = 'My App';
+
+/** The words the api refuses `MISNAMED` with. */
+export const BAD_NAME = 'My App is no name for a factory: use lowercase letters, digits and dashes, such as my-app';
+
+/** The words the api refuses a template's setting with: it names no cause, as every refusal of a template. */
+export const BAD_SETTING = 'the template sdlc has no value "x y" for frontDoorLabel: give a label key, such as route';
+
+/** The words the api refuses a person whose role may not create a factory with. */
+export const NOT_ALLOWED = 'the user you may not create factories: ask an owner of this server for the role';
+
+/** A create refused: its status and its body. */
+type RefusedWith = { status: number; body: object };
+
+/** How `name` is refused: `MISNAMED` as no name, its cause naming the field, and any other as taken, a conflict that names no cause. */
+const nameRefusal = (name: string) =>
+  name === MISNAMED
+    ? { status: 422, body: refusal(422, BAD_NAME, { causes: [{ reason: 'FieldValueInvalid', field: 'payload.name' }] }) }
+    : { status: 409, body: refusal(409, TAKEN) };
+
+/** The handlers of a store that serves `items` and answers each write, or, given `refusedFor`, refuses each as it says of the name. */
+const answering = (items: readonly Template[], refusedFor?: (name: string) => RefusedWith) => [
   http.get('/api/templates', () => HttpResponse.json(listOf(items))),
   http.post('/api/factories', async ({ request }) => {
     const body: unknown = await request.json();
@@ -89,18 +111,23 @@ const answering = (items: readonly Template[], refuse = false) => [
     await delay(150);
     const name = typeof body === 'object' && body !== null ? String(Reflect.get(body, 'name')) : '';
     const made = typeof body === 'object' && body !== null && Reflect.has(body, 'template');
-    return refuse ? HttpResponse.json(refusal(409, TAKEN), { status: 409 }) : HttpResponse.json(created(name, made));
+    const refused = refusedFor?.(name);
+    return refused ? HttpResponse.json(refused.body, { status: refused.status }) : HttpResponse.json(created(name, made));
   }),
 ];
 
 /** sdlc served, and every write answered. */
 export const templatesServed = answering([SDLC]);
 
-/** sdlc served, and every write refused: the name is taken. */
-export const writesRefused = answering([SDLC], true);
+/** sdlc served, and every write refused for its name: taken, or, for `MISNAMED`, one the api does not take. */
+export const writesRefused = answering([SDLC], nameRefusal);
 
-/** sdlc and a template Nemia cannot read. */
-export const oneBroken = answering([SDLC, BROKEN]);
+/** sdlc served, and every write refused: the template or its settings, with no cause. */
+export const templateRefused = answering([SDLC], () => ({ status: 422, body: refusal(422, BAD_SETTING) }));
+
+/** sdlc served, and every write refused: the person's role may not create a factory. */
+export const createRefused = answering([SDLC], () => ({ status: 403, body: refusal(403, NOT_ALLOWED) }));
+
 
 /** The factory `name` as the api serves it, on no volume. */
 const factoryNamed = (name: string) => ({

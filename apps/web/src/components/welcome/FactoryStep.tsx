@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { Milestone } from 'objects';
 import { CutButton, PageName, TextLink, CutPress } from '@/components/look';
 import { useHerSheet } from '@/components/frame/HerSheet';
@@ -8,23 +8,21 @@ import { milestonesQuery } from '@/lib/api/readiness';
 import { templatesQuery } from '@/lib/api/templates';
 import { factoryStepOf, type FactoryMade, type FactoryWay } from '@/lib/factoryStep';
 import { MILESTONE_LINKS, MILESTONE_NAMES } from '@/lib/gettingStarted';
+import { FactoryForm } from '../factory/FactoryForm';
 import { FactoryGuide } from './FactoryGuide';
 import { FactoryWays } from './FactoryWays';
-import { ScratchForm } from './ScratchForm';
-import { TemplateForm } from './TemplateForm';
 
 /** How often the milestones are read while her chat may be filing the factory. */
 const WATCH_EVERY_MS = 3_000;
 
 /**
- * The welcome's factory step, at `/welcome/factory`: one question, how to make a first factory, three tiles (Talk to Nemia, From a
- * template, From scratch) and the chosen way's panel; once the store holds a factory, the factory made and Next to the next milestone,
- * and after an empty one made here, the short guide. What it shows is `factoryStepOf`, over the store's milestones as the api reads them
- * (read every few seconds while her chat is the way, so a factory she files moves the step on) and the write this page made. Its skip
- * leaves for the board on every screen.
+ * The welcome's factory step, at `/welcome/factory`: one question, how to make a first factory, two tiles (Talk to Nemia, Use a
+ * form) and the chosen way's panel, the form the one that creates any factory (`FactoryForm`); once the store holds a factory, the
+ * factory made and Next to the next milestone, and after an empty one made here, the short guide. What it shows is `factoryStepOf`, over
+ * the store's milestones as the api reads them (read every few seconds while her chat is the way, so a factory she files moves the step
+ * on) and the write this page made. Its skip leaves for the board on every screen.
  */
 export function FactoryStep() {
-  const queryClient = useQueryClient();
   const her = useHerSheet();
   const [way, setWay] = useState<FactoryWay | undefined>(undefined);
   const [made, setMade] = useState<{ how: FactoryMade; name: string } | undefined>(undefined);
@@ -40,11 +38,6 @@ export function FactoryStep() {
     (m) => m.name !== 'harness' && m.name !== 'factory' && m.state !== 'done',
   )?.name;
   const nextLink = next === undefined ? undefined : MILESTONE_LINKS[next];
-  const madeBy = (how: FactoryMade) => (name: string) => {
-    setMade({ how, name });
-    void queryClient.invalidateQueries({ queryKey: ['factories'] });
-    void queryClient.invalidateQueries({ queryKey: ['readiness'] });
-  };
   const done = screen === 'made' || screen === 'guide';
   return (
     <article data-factory-step={screen} className="flex flex-col gap-8">
@@ -68,14 +61,9 @@ export function FactoryStep() {
               </CutPress>
             </section>
           )}
-          {screen === 'template' && (
-            <section data-factory-panel="template">
-              <TemplateForm templates={templates} onMade={madeBy('template')} />
-            </section>
-          )}
-          {screen === 'scratch' && (
-            <section data-factory-panel="scratch">
-              <ScratchForm onMade={madeBy('scratch')} />
+          {screen === 'form' && (
+            <section data-factory-panel="form">
+              <FactoryForm templates={templates} onMade={(name, how) => setMade({ how, name })} />
             </section>
           )}
         </>

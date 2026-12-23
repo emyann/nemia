@@ -87,8 +87,8 @@ export type Pass = {
   forgetting?: ForgettingLine[];
   /**
    * The store's pause as the pass read it (`readPause`), while one stands; each task still finishing under it, read off the views the
-   * runtime reported on this pass (`finishingOf`); and each check it holds (`heldRead`): the
-   * pass admitted no queued task and started no queued card, and filed nothing new of any run (`assess`). Absent while the store is not
+   * runtime reported on this pass (`finishingOf`); and each check it holds (`heldRead`): the pass admitted no queued task but the
+   * server's own (`MACHINE_HARNESS`), started no queued card, and filed nothing new of any run (`assess`). Absent while the store is not
    * paused.
    */
   pause?: PauseStanding;
@@ -185,20 +185,18 @@ export const ENGINE_KEY = '~engine';
 const ENGINE_AGAIN = 2;
 
 /**
- * What a pass moved, as `passMoved` reads it: the runtime's actions and admitted tasks, the tasks the runs filed, and whether the store
- * was paused.
+ * What a pass moved, as `passMoved` reads it: the runtime's actions and admitted tasks, and the tasks the runs filed.
  * @param runtime What the runtime's pass moved (`Pass.runtime`), where it did.
  * @param filed The tasks the runs filed.
- * @param paused Whether the store was paused.
  */
-const movesOf = (runtime: Pass['runtime'], filed: number, paused: boolean) =>
-  ({ actions: runtime?.actions ?? 0, admitted: runtime?.admitted ?? 0, filed, paused }) satisfies PassMoves;
+const movesOf = (runtime: Pass['runtime'], filed: number) =>
+  ({ actions: runtime?.actions ?? 0, admitted: runtime?.admitted ?? 0, filed }) satisfies PassMoves;
 
 /**
  * Whether the step ticks the runtime again before it ends, rather than wait for a wake: what `contracts/pass-moved.contract.ts` proves.
  * @public
  */
-export const passMoved: PassMovedOf = ({ actions, admitted, filed, paused }) => actions > 0 || filed > 0 || (admitted > 0 && !paused);
+export const passMoved: PassMovedOf = ({ actions, admitted, filed }) => actions > 0 || filed > 0 || admitted > 0;
 
 /**
  * Every run the store marks open, reconciled once after one engine tick, and the step across runs after it: what `nemia tick` and a test
@@ -334,13 +332,11 @@ const tickedOnce = Effect.fnUntraced(function* (engine: Engine, ws: WorkingSet) 
  * @param engine The engine to tick.
  * @param ws The working set, whose feed cursor and views the ticks move.
  * @param before What the step's ticks so far left: the last report, the instant the runtime's next move falls at, the actions taken.
- * @param paused Whether the store was paused.
  */
 const handedOff = Effect.fnUntraced(function* (
   engine: Engine,
   ws: WorkingSet,
   before: { report: TickReport | undefined; engineDue: number | undefined; acted: number; moved: boolean },
-  paused: boolean,
 ) {
   const door = (yield* RunDoor).runs;
   const named = new Set<string>();
@@ -352,7 +348,7 @@ const handedOff = Effect.fnUntraced(function* (
     engineDue = report.dueInMs === undefined ? undefined : next.at + report.dueInMs;
     const known = new Set([...(yield* door.opened()), ...ws.runs.keys()]);
     for (const id of yield* followedEngine(reportedEngine(engine, ws.views), ws, known)) named.add(id);
-    moved = passMoved(movesOf(passOf(report, [], ws).runtime, 0, paused));
+    moved = passMoved(movesOf(passOf(report, [], ws).runtime, 0));
   }
   return { report, engineDue, acted, moved, named: [...named] };
 });
@@ -375,11 +371,10 @@ const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet,
   const store: StoreStepped = plan.store || reconcile.signal ? yield* storeStep(e, ws, given) : {};
   ws.stood = undefined;
   const filed = [...ws.reported.values()].reduce((n, r) => n + r.filed.length, 0);
-  const paused = store.pause !== undefined;
   const report = first?.ticked;
-  const moved = passMoved(movesOf(report ? passOf(report, [], ws).runtime : undefined, filed, paused));
+  const moved = passMoved(movesOf(report ? passOf(report, [], ws).runtime : undefined, filed));
   const start = { report, engineDue: dueAt(first), acted: report?.actions ?? 0, moved };
-  const handed = yield* handedOff(engine, ws, start, paused);
+  const handed = yield* handedOff(engine, ws, start);
   const runs = [...ws.reported.values()].sort((a, b) => a.run.id.localeCompare(b.run.id));
   ws.reported.clear();
   const pass = { ...ranOver(passOf(handed.report, runs, ws), handed.acted), ...store } satisfies Pass;

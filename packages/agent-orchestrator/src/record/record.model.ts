@@ -103,6 +103,7 @@ const ConditionWritten = Schema.Struct({
   at: Schema.String,
   transitionedAt: Schema.String,
   by: Schema.NullOr(Schema.String),
+  actor: Schema.optionalKey(Actor),
   unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)),
   reason: Schema.optionalKey(Schema.toType(ConditionReason)),
 });
@@ -140,6 +141,7 @@ export const Step = Schema.Struct({
   tries: Schema.optional(Schema.Array(Try)),
   handedOff: Schema.optional(TaskId.OnRead),
   filesRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, lacked: Schema.Record(Schema.String, Schema.String) })),
+  asksRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, refused: Schema.Record(Schema.String, Schema.String) })),
   closeoutHash: Schema.optional(Schema.String),
   declared: Schema.optional(Schema.Array(Schema.String)),
   pictures: Schema.optional(
@@ -233,6 +235,8 @@ const Acceptance = Schema.Struct({
 const Hold = Schema.Struct({
   at: Schema.String,
   until: Schema.Array(Schema.String),
+  cards: Schema.optional(Schema.Array(Schema.String)),
+  gate: Schema.optional(Schema.Struct({ step: Schema.String, try: Schema.Number })),
   why: Schema.optional(Schema.String),
   by: Schema.optional(Schema.String),
   actor: Schema.optional(Actor),

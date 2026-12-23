@@ -42,7 +42,7 @@ import { budgetWord, dollars } from '../money/money.ts';
 import { loopSpan } from '../workflow/index.ts';
 import type { EarlierTry, TryCause } from '../retry/index.ts';
 import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
-import { holdWord } from '../wait/wait.ts';
+import { heldOn, holdWord } from '../wait/wait.ts';
 import type { Decision } from '../decide/decide.ts';
 import { followersOf, mergeDue, mergeDueNote, mergeNote, mergeSpent, mergeWaits, stepWorking } from '../merge/merge.ts';
 import type { Verdict } from '../check/index.ts';
@@ -156,7 +156,7 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
   const next = { ...run.steps };
   const cause: TryCause = r.by === 'merge' ? 'merge' : 'round';
   for (const name of looping ? loopSpan(steps, looping) : []) {
-    const { check, tries = [], handedOff: _, filesRead: __, ...rest } = run.steps[name] ?? { taskId: null };
+    const { check, tries = [], handedOff: _, filesRead: __, asksRead: ___, ...rest } = run.steps[name] ?? { taskId: null };
     const raised = r.budget !== undefined && r.raise?.includes(name) ? { budget: r.budget } : {};
     const over: EarlierTry[] = rest.taskId ? [{ taskId: rest.taskId, ...(check ? { check } : {}), cause, ...raised }] : [];
     next[name] = { ...rest, taskId: name === r.target ? taskId : null, tries: [...tries, ...over] };
@@ -164,7 +164,7 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
   if (r.by === 'merge' && looping) {
     for (const { step, act } of followersOf(steps, run, looping, () => false)) {
       if (act !== 'moved') continue;
-      const { check, tries = [], handedOff: _, filesRead: __, taskId, ...rest } = run.steps[step.name] ?? { taskId: null };
+      const { check, tries = [], handedOff: _, filesRead: __, asksRead: ___, taskId, ...rest } = run.steps[step.name] ?? { taskId: null };
       next[step.name] = { ...rest, taskId: null, tries: [...tries, { taskId, ...(check ? { check } : {}), cause }] };
     }
   }
@@ -663,11 +663,7 @@ const noMoreRounds = (pruned: Pruned) => `no round more, since the run was ${pru
  * @param hold The hold on the run: the runs it waits on, why, and by whom.
  * @param what What would be offered, said in its place: `once more`, `its approval`.
  */
-export const heldLater = (hold: Hold, what: string) =>
-  `${holdWord(
-    hold.until.map((run) => ({ run })),
-    hold,
-  )}; ${what} is asked once the hold lifts`;
+export const heldLater = (hold: Hold, what: string) => `${holdWord(heldOn(hold), hold)}; ${what} is asked once the hold lifts`;
 
 /** The steps of a loop over their budget, in words: `implement has cost $4.20 of its $3 budget`. */
 const overWords = (over: ReadonlyArray<{ name: string; spent: Spend; cap: number }>) =>

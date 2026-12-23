@@ -1,10 +1,10 @@
 /**
  * The catalogs over the api, from scratch git repositories for real: `POST /api/catalogs` adds a skill repository and a marketplace, the
  * list answers them (and the same page as a Table), one is read, its trust label is written at its resourceVersion and read back, a write
- * naming another source is a 422, a stale resourceVersion a 409, a skill installed from the repository carries `status.installed.catalog`,
- * and a catalog removed leaves the skill with no catalog. Statuses and fields are asserted, never a sentence.
+ * naming another source is a 422, a stale resourceVersion a 409, a dry run writes nothing, a skill installed from the repository carries
+ * `status.installed.catalog`, and a catalog removed leaves the skill with no catalog. Statuses and fields are asserted, never a sentence.
  */
-import { root } from '../../test/harness.ts';
+import { PERSON_TOKEN, root } from '../../test/harness.ts';
 import { test } from 'vitest';
 import { Layer, Schema } from 'effect';
 import assert from 'node:assert/strict';
@@ -24,6 +24,7 @@ import {
 } from 'objects';
 import { app, appOf, liveOf } from '../app.ts';
 import { Beats } from '../layer.ts';
+import { askedOver } from '../../test/general-call.ts';
 import { until } from '../../test/waits.ts';
 import { definitionsIndexed } from 'agent-orchestrator/testing';
 
@@ -59,6 +60,21 @@ const send = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unk
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
+test("a catalog's trust is written through the port's apply, and a dry run of it writes nothing", async () => {
+  const labelled = repository('labelled', { 'fold/SKILL.md': '---\nname: fold\ndescription: Folds.\n---\nFold.\n' });
+  assert.equal((await send('POST', '/api/catalogs', { source: labelled })).status, 201);
+  const asked = askedOver(() => app, PERSON_TOKEN);
+  const read = async () => (await (await send('GET', '/api/catalogs/labelled')).json()) as Catalog;
+  const catalog = await read();
+  const object = { ...catalog, spec: { ...catalog.spec, trust: 'trusted' } };
+  await asked('apply', { object, dryRun: true });
+  assert.equal((await read()).spec.trust, 'unreviewed');
+  const { result } = await asked('apply', { object });
+  assert.notEqual(result.isError, true, JSON.stringify(result.content));
+  assert.equal((await read()).spec.trust, 'trusted');
+  assert.equal((await send('DELETE', '/api/catalogs/labelled')).status, 200);
+});
+
 test('a catalog added with a trailing slash is the repository a skill installed without one is from, and is held once', async () => {
   const sweeps = repository('sweeps', { 'sweep/SKILL.md': '---\nname: sweep\ndescription: Sweeps up.\n---\nSweep.\n' });
   const added = await send('POST', '/api/catalogs', { source: `${sweeps}/`, trust: 'trusted' });
@@ -77,6 +93,21 @@ test('a catalog added with a trailing slash is the repository a skill installed 
     [true],
   );
   assert.equal((await send('DELETE', '/api/catalogs/sweeps')).status, 200);
+});
+
+test('a trust label put with ?dryRun=All answers the new label and leaves the catalog as it was; a stale one is refused as the real write is', async () => {
+  const brooms = repository('brooms', { 'broom/SKILL.md': '---\nname: broom\ndescription: Brooms.\n---\nBroom.\n' });
+  assert.equal((await send('POST', '/api/catalogs', { source: brooms, trust: 'trusted' })).status, 201);
+  const read = async () => (await (await send('GET', '/api/catalogs/brooms')).json()) as Catalog;
+  const before = await read();
+  const spec = { ...before.spec, trust: 'official' };
+  const { resourceVersion } = before.metadata;
+  const dry = await send('PUT', '/api/catalogs/brooms?dryRun=All', { metadata: { resourceVersion }, spec });
+  assert.equal(dry.status, 200, await dry.clone().text());
+  assert.equal(((await dry.json()) as Catalog).spec.trust, 'official');
+  assert.deepEqual(await read(), before);
+  assert.equal((await send('PUT', '/api/catalogs/brooms?dryRun=All', { metadata: { resourceVersion: '0' }, spec })).status, 409);
+  assert.equal((await send('DELETE', '/api/catalogs/brooms')).status, 200);
 });
 
 test('a catalog is added, listed, read and given a trust label, which an installed skill then carries, until the catalog is removed', async () => {

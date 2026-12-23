@@ -1,0 +1,11 @@
+apps/web/src/components/run/WaitingCard.stories.tsx#Narrow
+apps/web/src/components/run/WaitingCard.stories.tsx#Wide
+apps/web/src/components/run/WaitingCard.stories.tsx#LongStepName
+apps/web/src/components/run/WaitingCard.stories.tsx#Answer
+apps/web/src/components/run/WaitingCard.stories.tsx#WaitsOnARun
+apps/web/src/components/run/WaitingCard.stories.tsx#LocalFailedNarrow
+apps/web/src/components/run/WaitingCard.stories.tsx#LocalFailedWide
+apps/web/src/components/run/WaitingCard.stories.tsx#CiFailedNarrow
+apps/web/src/components/run/WaitingCard.stories.tsx#CiFailedWide
+apps/web/src/components/run/WaitingCard.stories.tsx#TurnFailedNarrow
+apps/web/src/components/run/WaitingCard.stories.tsx#TurnFailedWide

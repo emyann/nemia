@@ -48,9 +48,9 @@ test("an actor is drawn in objects' words, its kind marked, whole on hover; none
 
 test("a gate's approval says who approved it, and an approval of an older record says no one", () => {
   const approval = { try: 1, at, message: null, actor: ACTORS[0] };
-  const html = renderToStaticMarkup(createElement(Approved, { step: 'plan', approval }));
+  const html = renderToStaticMarkup(createElement(Approved, { run: 'r-1', step: 'plan', approval }));
   assert.deepEqual(actorsIn(html), [['user', 'owner, on laptop']]);
-  const older = renderToStaticMarkup(createElement(Approved, { step: 'plan', approval: { try: 1, at, message: null } }));
+  const older = renderToStaticMarkup(createElement(Approved, { run: 'r-1', step: 'plan', approval: { try: 1, at, message: null } }));
   assert.deepEqual(actorsIn(older), []);
 });
 

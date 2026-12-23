@@ -10,20 +10,32 @@ import { ViewNode, type Made } from './ViewNode';
 const RUN = shapedRun();
 const CLOSEOUT = RUN.step.closeout!;
 
-/** The view of the reviewing step's closeout, which holds a node of every part. */
-const VIEW = CLOSEOUT.view as unknown as View;
+/** The default view of the reviewing step's closeout, which holds a node of every part a field is drawn by. */
+const BY_FIELD = CLOSEOUT.view as unknown as View;
 
-/** What the machinery made of the reviewing step's shaped fields, for the node of the field `field`. */
-const madeOf = (field: string) =>
-  ({
-    step: RUN.step.name,
-    awaiting: true,
-    questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
-    budgets: RUN.step.gate?.budgets ?? null,
-    changes: RUN.step.gate?.changes ?? null,
-    value: CLOSEOUT.output[field],
-    headed: false,
-  }) satisfies Made;
+/** That view with the two parts only an author places, a count and the first few of a list: a node of every part. */
+const VIEW = {
+  root: 'root',
+  elements: {
+    ...BY_FIELD.elements,
+    root: { type: 'Stack', props: {}, children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'count', 'first'] },
+    count: { type: 'Count', props: { items: { $state: '/output/evidence' }, one: 'run', many: 'runs' }, children: [] },
+    first: { type: 'First', props: { title: 'Evidence', items: { $state: '/output/evidence' }, most: 2 }, children: [] },
+  },
+} as unknown as View;
+
+/** What the machinery made of the reviewing step's shaped fields, and what it gave. */
+const MADE = {
+  step: RUN.step.name,
+  awaiting: true,
+  questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
+  budgets: RUN.step.gate?.budgets ?? null,
+  changes: RUN.step.gate?.changes ?? null,
+  asks: RUN.step.stepAsks ?? null,
+  output: CLOSEOUT.output,
+  headed: false,
+  drawn: 'part',
+} satisfies Made;
 
 /** A view's nodes drawn by the board's registry: the board's own component for each part the catalog names. */
 const meta: Meta<{ view: View }> = {
@@ -37,7 +49,7 @@ const meta: Meta<{ view: View }> = {
             <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
               {view.elements[key]?.type}
             </Label>
-            <ViewNode view={view} at={key} made={madeOf(key.replace(/^field:/, ''))} />
+            <ViewNode view={view} at={key} made={MADE} />
           </section>
         ))}
       </div>
@@ -52,7 +64,7 @@ type Story = StoryObj<{ view: View }>;
 export const Catalog: Story = {
   play: async ({ canvasElement }) => {
     const parts = [...canvasElement.querySelectorAll('[data-view-part]')].map((part) => part.getAttribute('data-view-part'));
-    await expect(new Set(parts).size).toBe(14);
+    await expect(new Set(parts).size).toBe(17);
     await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-change-object]').length).toBe(2);
   },

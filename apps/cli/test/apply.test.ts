@@ -1,12 +1,13 @@
 /**
  * `nemia apply -f` against a served store (`served.ts`): a Workflow of yours made, then left alone, then written after an edit; a Card
- * written whole with a new `spec.from`; and the refusals, each exit 2 naming the command to type: a missing Card (`nemia inbox add`), a
- * changed Run, which the api writes no way (`nemia explain`), an `apiVersion` other than `nemia/v1`, and a list's objects, which lack
- * their files (`nemia get <resource> <name> -o yaml`).
+ * written whole with a new `spec.from`, and a Catalog with a new trust label; and the refusals, each exit 2 naming the command to type: a
+ * missing Card (`nemia inbox add`), a changed Run, which the api writes no way (`nemia explain`), an `apiVersion` other than `nemia/v1`,
+ * and a list's objects, whole or one cut out of it, which lack their files (`nemia get <resource> <name> -o yaml`).
  */
 import { cardText, keepSteps, plantFactory, plantRun } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { servedStore, write } from './served.ts';
@@ -175,4 +176,35 @@ test('REFUSED: the List `nemia get workflows -o yaml` prints is applied as nothi
   assert.match(applied.err, /nemia get workflows kept -o yaml/);
   const read = await store.nemia(['get', 'workflow', 'kept', '-o', 'yaml']);
   assert.match(read.out, /body: Keep it\./, 'the workflow as it was');
+});
+
+test('REFUSED: one item cut out of a printed list exits 2 naming `nemia get`, and the workflow keeps its notes', async () => {
+  fs.writeFileSync(path.join(store.home, 'cut.yaml'), workflow('Hold it.').replace('name: tidy', 'name: cut'));
+  const made = await store.nemia(['apply', '-f', path.join(store.home, 'cut.yaml')]);
+  assert.equal(made.code, 0, made.err);
+  const listed = await store.nemia(['get', 'workflows', '-o', 'json']);
+  const { items } = JSON.parse(listed.out) as { items: { metadata: { name: string } }[] };
+  const item = items.find((w) => w.metadata.name === 'cut');
+  const refused = await store.nemia(['apply', '-f', '-'], JSON.stringify(item));
+  assert.equal(refused.code, 2, refused.err);
+  assert.match(refused.err, /nemia get workflows cut -o yaml/);
+  assert.match((await store.nemia(['get', 'workflow', 'cut', '-o', 'yaml'])).out, /body: Hold it\./);
+});
+
+test("a Catalog's trust label is written: configured, then read back", async () => {
+  const repo = path.join(store.home, 'skillbox');
+  write(path.join(repo, 'tidy', 'SKILL.md'), '---\nname: tidy\ndescription: Tidies a folder.\n---\nTidy it.\n');
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo });
+  git('init', '-q', '-b', 'main');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'first');
+  const added = await store.nemia(['catalogs', 'add', repo]);
+  assert.equal(added.code, 0, added.err);
+  const read = await store.nemia(['get', 'catalog', 'skillbox', '-o', 'yaml']);
+  const official = read.out.replace('trust: unreviewed', 'trust: official');
+  assert.notEqual(official, read.out);
+  const applied = await store.nemia(['apply', '-f', '-'], official);
+  assert.equal(applied.code, 0, applied.err);
+  assert.equal(applied.out, 'catalogs/skillbox configured\n');
+  assert.match((await store.nemia(['get', 'catalog', 'skillbox', '-o', 'yaml'])).out, /trust: official/);
 });

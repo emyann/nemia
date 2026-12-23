@@ -14,6 +14,7 @@ import { CheckOutput, StepLog } from './run.ts';
 import { StepTry } from './run-tries.ts';
 import { StepTold } from './run-told.ts';
 import { describedNumber, describedOne } from './meta.ts';
+import { PartialAnswer } from './partial.ts';
 import { LIFECYCLE_STATES, OUTPUT_STREAMS, SAID_AFTER, TRANSCRIPT_ORIGINS, TRANSCRIPT_ROLES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -275,8 +276,11 @@ const checkOutputQuery = {
 /** Where a step's file is read from: its files directory, or a folder step's own folder. */
 export const STEP_FILE_FROM = ['artifacts', 'folder'] as const;
 
-/** The parts of the step read (`GET /api/runs/:runId/steps/:step?include=`): its tries, what it was told and its path. */
-export const STEP_PARTS = ['tries', 'told', 'path'] as const;
+/**
+ * The parts of the step read (`GET /api/runs/:runId/steps/:step?include=`): its tries, the files each closeout of them handed on
+ * (`artifacts`, which asks the tries too), what it was told and its path.
+ */
+export const STEP_PARTS = ['tries', 'artifacts', 'told', 'path'] as const;
 
 /** What `GET /api/runs/:runId/steps/:step` answers: each part asked, and none other. */
 export const StepRead = Schema.Struct({
@@ -314,16 +318,23 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
       ),
       include: Schema.optionalKey(
         Schema.String.annotate({
-          description: 'The parts the read answers, comma-separated: tries, told, path; tries where none is named.',
+          description:
+            'The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), told, path; tries where none is named, each closeout saying how many files it left out.',
+        }),
+      ),
+      keys: Schema.optionalKey(
+        Schema.String.annotate({
+          description:
+            "The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers its number beside them. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.",
         }),
       ),
       ...closeoutQuery,
     },
-    success: StepRead,
+    success: [PartialAnswer, StepRead],
     error: [...subResourceErrors, BadRequest, ReadFailed],
   }).annotate(
     OpenApi.Description,
-    "Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked and its body a page at a time) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead.",
+    "Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.",
   ),
   HttpApiEndpoint.get('checkOutput', '/api/runs/:runId/steps/:step/tries/:try/check/output', {
     params: tryParams,

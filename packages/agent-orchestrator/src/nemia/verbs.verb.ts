@@ -6,7 +6,7 @@
  * as `nemia/skills/verbs/SKILL.md` and `tools.md`, and held to the table by `test/verbs-skill.test.ts`, which names `REGENERATE` when
  * either drifts.
  */
-import { Api, type DescribedApi, shellGuidance, type Spec, toolLinesOf, toolWordsOf } from 'objects';
+import { Api, type DescribedApi, offPortWhy, shellGuidance, throughOf, type Spec, toolLinesOf, toolWordsOf, wordKeysOf } from 'objects';
 import { agentClassOf, PROPOSED_INSTEAD, type CommandClass } from '../admission/index.ts';
 import { CLI_VERBS, helpOf, toolsOf, type CommandSpec } from '../command/command.ts';
 import { renderFrontmatter } from '../frontmatter/frontmatter.ts';
@@ -20,11 +20,11 @@ const regenerating = (fn: string, file: string) =>
 /** The command that writes the skill's two files again from the table, from the repository's root. */
 export const REGENERATE = `${regenerating('verbsSkill', 'SKILL.md')} && ${regenerating('toolsReference', 'tools.md')}`;
 
-/** An entry as the skill reads it: its name, usage, help, class, the side it is served on alone, its endpoints and its spec. */
-type Entry = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'only' | 'class' | 'served' | 'general'> & { readonly spec?: Spec };
+/** An entry as the skill reads it: its name, usage, help, class, the side it is served on alone, its endpoints, its spec and its port. */
+type Entry = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'only' | 'class' | 'served' | 'general' | 'port'> & { readonly spec?: Spec };
 
-/** A verb the CLI runs by a hand of its own: its name, usage, help, class, its endpoints, the side it is served on alone and its spec. */
-type CliVerb = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general'> & { readonly spec?: Spec };
+/** A verb the CLI runs by a hand of its own, as the skill reads it. */
+type CliVerb = Entry;
 
 /** The skill's sections, in order: the class each lists, its heading, and what it tells her of every verb under it; none lists `none`. */
 const SECTIONS: readonly { readonly class: 'read' | 'act' | 'ask' | 'answer'; readonly heading: string; readonly says: string }[] = [
@@ -61,11 +61,17 @@ const toolNamesOf = (entry: Entry) => [
   ...(entry.general === undefined ? [] : [entry.name.replaceAll(' ', '_')]),
 ];
 
-/** Where an entry is served besides the shell: its tools on the MCP port (`toolsOf`), or why the command line alone runs it. */
+/**
+ * Where an entry is served besides the shell: its tools on the MCP port (`toolsOf`), the general tool that does it (`throughOf`), or why
+ * the command line alone runs it.
+ */
 function servedLine(entry: Entry) {
   const tools = toolNamesOf(entry);
   if (tools.length > 0) return [`on the port: ${tools.join(', ')}`];
-  return entry.only?.side === 'cli' ? [`CLI only: ${entry.only.why}`] : [];
+  const through = throughOf(entry.port);
+  if (through !== undefined) return [`on the port: through ${through}`];
+  const why = offPortWhy(entry.port) ?? (entry.only?.side === 'cli' ? entry.only.why : null);
+  return why === null ? [] : [`CLI only: ${why}`];
 }
 
 /** Where the words of each tool of an entry are, by its section's heading in `tools.md`: none where no tool serves it. */
@@ -146,11 +152,16 @@ export function verbsSkillOf(table: readonly Entry[], cliVerbs: readonly CliVerb
 /** The `verbs` skill as the command table says it today: what `nemia/skills/verbs/SKILL.md` holds. */
 export const verbsSkill = () => verbsSkillOf(TABLE, CLI_VERBS);
 
-/** How a shell types the key `key` of `spec`: `<key>` for a positional, its flags for the flags that set it; none where nothing does. */
+/**
+ * How a shell types the key `key` of `spec`, by the words that give it (`wordKeysOf`): the positional of its own name, else the
+ * one that gives it first, else any that gives it, else each flag that does; none where nothing does.
+ */
 function spelledAt(spec: Spec | undefined, key: string) {
   if (spec === undefined) return undefined;
-  if (spec.positionals.some((p) => p.key === key)) return `<${key}>`;
-  const flags = spec.flags.filter((f) => f.key === key || (f.sets !== undefined && key in f.sets)).map((f) => f.flag);
+  const words = spec.positionals.filter((p) => wordKeysOf(p).includes(key));
+  const word = words.find((p) => p.key === key) ?? words.find((p) => wordKeysOf(p)[0] === key) ?? words[0];
+  if (word !== undefined) return `<${word.key}>`;
+  const flags = spec.flags.filter((f) => wordKeysOf(f).includes(key)).map((f) => f.flag);
   return flags.length > 0 ? flags.join(', ') : undefined;
 }
 

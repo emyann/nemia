@@ -140,6 +140,22 @@ test('with neither -n nor -A a definition kind is read in default as before, and
   assert.match(factories.out.split('\n')[1] ?? '', /^default /);
 });
 
+test('REFUSED: an option of a verb on objects typed twice, given another option for its value, or undeclared exits 2, asking nothing', async () => {
+  for (const argv of [
+    ['get', 'runs', '-n', 'f', '-n', 'g'],
+    ['get', 'runs', '-n', '-A'],
+    ['get', 'runs', '--planted'],
+    ['delete', 'runs/r-1', '-n', '-n'],
+    ['label', 'runs/r-1', 'team=core', '--planted'],
+    ['copy', 'agents/a', '--file', 'a.md', '--file', 'b.md'],
+    ['edit', 'factories/f', '-n', '-x'],
+  ]) {
+    const refused = await store.nemia(argv);
+    assert.equal(refused.code, 2, `${argv.join(' ')}: ${refused.err}`);
+    assert.equal(refused.out, '', argv.join(' '));
+  }
+});
+
 test('REFUSED: `-A` of a kind the api lists one namespace at a time exits 2 naming -n', async () => {
   const refused = await store.nemia(['get', 'volumes', '-A']);
   assert.equal(refused.code, 2, refused.err);

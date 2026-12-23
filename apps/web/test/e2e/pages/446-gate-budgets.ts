@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord, dollars } from '../../../src/lib/money.ts';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
@@ -24,8 +24,11 @@ async function expectUnderTheLine(page: Page) {
   await page.goto(new URL(`/runs/${underId}`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
   await openedPart(page, gated);
-  const proposed = page.locator(`section[aria-label="The gate of ${gated}"] section[data-gate-budgets="proposed"]`);
-  await expectVisible(proposed.locator('[data-said]'), `under its line of $${BUDGETING.line.under}, ${gated}'s gate draws the run's line`);
+  const proposed = page.locator(`section[aria-label="The gate of ${gated}"] [data-gate-section="budgets"]`);
+  await expectVisible(
+    proposed.locator('[data-still-to-spend]'),
+    `under its line of $${BUDGETING.line.under}, ${gated}'s gate draws the run's line`,
+  );
   await expectCount(proposed.locator('[data-past-line]'), 0, 'and says nothing of a cost line its caps do not pass');
 }
 
@@ -39,24 +42,18 @@ async function expectRows(budgets: Locator, usd: { above: string; under: string 
     high.locator('[data-above-words]', { hasText: `above the workflow's ${budgetWord(above.budget)}` }),
     `${when}: ${above.step}'s ${usd.above} is said above the workflow's own $${above.budget}, never applied silently`,
   );
-  await expectVisible(high.locator('[data-own]', { hasText: `its own budget ${budgetWord(above.budget)}` }), `${when}: its own budget`);
-  await expectVisible(high.locator('[data-why]', { hasText: above.why }), `${when}: and why the step proposed it`);
-  await expectVisible(
-    low.locator('[data-own]', { hasText: `its own budget ${budgetWord(under.budget)}` }),
-    `${when}: ${under.step}'s own budget`,
-  );
   await expectCount(low.locator('[data-above-words]'), 0, `${when}: ${under.step}'s ${usd.under} is under it, and says nothing above`);
-  await expectVisible(budgets.locator('[data-said]'), `${when}: the run's line, what it spent and the most it may cost under these caps`);
 }
 
 export default {
   /**
-   * A gate whose step proposes the budgets of the steps after it as data: drawn beside Approve, a row a step — its amount in a field, its
-   * own budget, `above the workflow's $40` where it is above it, why — and the run's line. Review's amount changed from $8 to $6,
-   * Approve sends that change alone (`budgets: [{ step: 'review', usd: 6 }]`); the api writes the caps into the approval, and the step,
-   * read again, shows the caps its approval set (`gate.budgets.from === 'approved'`), implement's $60 still said above. The run was
-   * started under a cost line of $20, which the most it may cost under the proposal passes: under the run's line, the gate says so in
-   * the api's words; a second run, under a line of $500, says nothing of it. Taken back, and the runs with it.
+   * A gate whose step proposes the budgets of the steps after it as data: a table, a row a step — its cap in a field, `above
+   * the workflow's $40` where it is above it — and a line of the most the run can still spend, which follows the cap typed.
+   * Review's amount changed from $8 to $6, Approve sends that change alone (`budgets: [{ step: 'review', usd: 6 }]`); the api writes the
+   * caps into the approval, and the step, read again, shows the caps its approval set (`gate.budgets.from === 'approved'`),
+   * implement's $60 still said above. The run was started under a cost line of $20, which the most it may cost under the proposal
+   * passes: under the run's line, the gate says so in the api's words; a second run, under a line of $500, says nothing of it. Taken
+   * back, and the runs with it.
    */
   name: 'gate-budgets',
   route: '/runs',
@@ -72,10 +69,14 @@ export default {
       const theme = await themeOf(page);
       await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
-      const proposed = gate.locator('section[data-gate-budgets="proposed"]');
+      const proposed = gate.locator('[data-gate-section="budgets"]');
       await expectVisible(proposed, `${gated}'s gate draws the budgets it proposes`);
       await expectRows(proposed, { above: `$${above.usd}`, under: `$${under.usd}` }, 'proposed');
-      const past = proposed.locator('[data-said] + [data-past-line]');
+      await expectVisible(
+        proposed.locator('[data-still-to-spend]'),
+        'and under them the most the run can still spend, and what it has spent',
+      );
+      const past = proposed.locator('[data-still-to-spend] + [data-past-line]');
       await expectVisible(
         past,
         `the most the run may cost under the proposal passes the cost line of $${line.past} it was started under, said under the run's line`,
@@ -91,7 +92,10 @@ export default {
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-budgets-proposed-${theme}.png`));
 
+      const before = await proposed.locator('[data-still-to-spend]').textContent();
       await field(under.step).fill(String(under.given));
+      if ((await proposed.locator('[data-still-to-spend]').textContent()) === before)
+        throw new Refused(`the most still to spend follows the cap as it is typed — it still says ${before}`);
       const approve = gate.getByRole('button', { name: 'Approve', exact: true });
       const [approved] = await Promise.all([page.waitForResponse(approving, { timeout: WAIT_MS }), approve.click()]);
       const sent = approved.request().postDataJSON() as { budgets?: unknown };
@@ -104,11 +108,12 @@ export default {
         throw new Refused(`the approval holds the proposal's caps with the person's over them — it holds ${JSON.stringify(file)}`);
 
       const caps = (await openedPart(page, gated)).locator(
-        `[data-part-detail] section[aria-label="The approval of ${gated}"] section[data-gate-budgets="approved"]`,
+        `section[aria-label="The approval of ${gated}"] section[data-gate-budgets="approved"]`,
       );
-      await openFold(await openedPart(page, gated), 'detail');
-      await expectVisible(caps, `read again, ${gated}'s approval, in its Detail, shows the caps it set`);
+      await expectVisible(caps, `read again, ${gated}'s approval shows the caps it set`);
       await expectRows(caps, { above: `$${above.usd}`, under: `$${under.given}` }, 'approved');
+      await expectVisible(caps.locator('[data-why]', { hasText: above.why }), 'approved: and why the step proposed it');
+      await expectVisible(caps.locator('[data-said]'), "approved: the run's line, what it spent and the most it may cost under these caps");
       await expectVisible(
         caps.locator(`[data-budget="${under.step}"] [data-amount]`, { hasText: `$${under.given.toFixed(2)}` }),
         `${under.step}'s cap is the amount the person gave`,

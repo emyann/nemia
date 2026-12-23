@@ -4,7 +4,9 @@
  * given no args (`argless`), a title outside the board's categories (`offCategory`), an import of a second component system
  * (`secondSystem`), a control drawn by hand (`handDrawn`), a story whose axe only warns (`a11yTodos`), a play that reads a part visible
  * the moment it is found (`seenOnceFound`), and where the map of destinations (`destinations.ts`) falls short of what the board takes
- * (`mapGaps`).
+ * (`mapGaps`). And what a story is for (`apps/web/CLAUDE.md`, *The ladder*): a story file beside a feature that only composes parts
+ * (`composed`), a file that holds more stories than a part's states come to (`crowdedStories`), and a story named by our own team
+ * (`teamNamed`).
  * Paths are from the workspace root.
  */
 import path from 'node:path';
@@ -39,21 +41,39 @@ import {
   isVariableStatement,
 } from 'tsrs/ast';
 import type { Expression, JsxOpeningElement, JsxSelfClosingElement, Node, ObjectLiteralExpression, SourceFile } from 'tsrs/ast';
+import { sanitize, storyNameFromExport } from 'storybook/internal/csf';
 import { parsed } from 'test-kit/compiler';
+import { owesAStory, rungOf } from '../.storybook/ladder.ts';
 import type { MapGaps } from '../contracts/destinations.contract.ts';
+import type { Crowded, TeamNamesIn } from '../contracts/story-ladder.contract.ts';
 import type * as Classes from '../src/lib/classes.ts';
-import { owesAStory } from './e2e/stories/touched.ts';
 
 /** The categories a story's title opens with: the look, the frame, the store's level, a factory's, a run's, and a page body. */
 const CATEGORIES = ['Look/', 'Frame/', 'Store/', 'Factory/', 'Run/', 'Pages/'] as const;
 
+/** The story file beside the component `file`. */
+const storyOf = (file: string) => file.replace(/\.tsx$/, '.stories.tsx');
+
 /**
  * Every file among `files` that owes a story (`owesAStory`) and has no `<Part>.stories.tsx` beside it.
  * @param files Every file of the board, by its path from the workspace root.
+ * @param composing Those of `files` that only compose parts and hold no state (`composesOnly`, `composes.ts`).
  */
-export const storyless = (files: readonly string[]) => {
+export const storyless = (files: readonly string[], composing: readonly string[]) => {
   const all = new Set(files);
-  return files.filter((file) => owesAStory(file) && !all.has(file.replace(/\.tsx$/, '.stories.tsx'))) satisfies string[];
+  return files.filter((file) => owesAStory(rungOf(file), composing.includes(file)) && !all.has(storyOf(file))) satisfies string[];
+};
+
+/**
+ * Every story file among `files` beside a feature that owes none, since it only composes parts and holds no state.
+ * @param files Every file of the board, by its path from the workspace root.
+ * @param composing Those of `files` that only compose parts and hold no state (`composesOnly`, `composes.ts`).
+ */
+export const composed = (files: readonly string[], composing: readonly string[]) => {
+  const all = new Set(files);
+  return files
+    .filter((file) => rungOf(file) === 'feature' && !owesAStory('feature', composing.includes(file)) && all.has(storyOf(file)))
+    .map(storyOf) satisfies string[];
 };
 
 /** One story of a module: its export's name, whether it or its meta gives args, and whether its axe only warns. */
@@ -141,6 +161,45 @@ export const offCategory = (module: StoryModule) =>
  */
 export const a11yTodos = (file: string, module: StoryModule) =>
   module.stories.filter((story) => story.todo).map((story) => `${file}#${story.name}`) satisfies string[];
+
+/** The most stories a file holds before each is taken for a data example until shown to be a state: a story a state, size or variant. */
+const MOST_STORIES = 10;
+
+/**
+ * `stories` where they are more than `most`, each to be told from the others by a state; none where they are not.
+ * @param stories The stories of one file, in its order.
+ * @param most The most a file may hold.
+ */
+export const crowded: Crowded = (stories, most) => (stories.length > most ? stories : []);
+
+/**
+ * Each story of `module` where it holds more than `MOST_STORIES`, by its file and name (`<file>#<Story>`).
+ * @param file The story file, from the workspace root.
+ * @param module What `storyModuleOf` read of it.
+ */
+export const crowdedStories = (file: string, module: StoryModule) =>
+  crowded(
+    module.stories.map((story) => `${file}#${story.name}`),
+    MOST_STORIES,
+  );
+
+/**
+ * The names among `names` that stand whole in `story`, between its ends and its dashes.
+ * @param story A story's name in kebab case, as its address spells it (`build-m`).
+ * @param names A team's names: its workflows, steps and agents.
+ */
+export const teamNamesIn: TeamNamesIn = (story, names) => names.filter((name) => ('-' + story + '-').includes('-' + name + '-'));
+
+/**
+ * Each story of `module` named by one of `names`, by its file and name (`<file>#<Story>`): the board draws any team's workflows.
+ * @param file The story file, from the workspace root.
+ * @param module What `storyModuleOf` read of it.
+ * @param names A team's names: its workflows, steps and agents.
+ */
+export const teamNamed = (file: string, module: StoryModule, names: readonly string[]) =>
+  module.stories
+    .filter((story) => teamNamesIn(sanitize(storyNameFromExport(story.name)), names).length > 0)
+    .map((story) => `${file}#${story.name}`) satisfies string[];
 
 /** The board's source folder, from the workspace root. */
 const SRC = 'apps/web/src';

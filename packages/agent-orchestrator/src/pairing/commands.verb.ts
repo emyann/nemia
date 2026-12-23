@@ -6,12 +6,16 @@
  * a link minted ends in a person's token. No command prints a token: a token is minted at a ticket's claim and handed to the client that
  * claims it: by the claims the api serves alone (`pairingClaimed`, `linkClaimed`), which mint it through the token store once the store's
  * tickets have marked the claim.
+ *
+ * And `upload link` (`UPLOAD_LINK`), which the api alone serves, the MCP port's `upload_link`: a one-use link that uploads a file as
+ * whoever asks for it. And the program behind the port's `factory_export` (`factoryExportLinked`): a one-use link that reads a factory's
+ * export as whoever asks for it.
  */
-import { Effect } from 'effect';
+import { Clock, Effect, Schema } from 'effect';
 import { OPEN_WORDS, OWNER_USER, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
-import type { LinkMinted, Pairing, PairingClaimed, PairingList } from 'objects';
+import type { FactoryExport, FactoryExportLink, LinkMinted, MoveCards, Pairing, PairingClaimed, PairingList, UploadLink } from 'objects';
 import type { Args } from '../command/command.ts';
-import type { Served } from '../command/entry.verb.ts';
+import type { Command, Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import type { Env } from '../config/config.store.ts';
 import { apiUrlOn } from '../daemon/daemon.store.ts';
@@ -19,7 +23,18 @@ import { tried } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { fromThrow } from '../door/door.store.ts';
-import { linkMarked, linkMinted, pairingApproved, pairingMarked, pairingsListed, type Marked } from './pairing.store.ts';
+import { factoryExported } from '../factory/move/move.verb.ts';
+import {
+  exportLinkMinted,
+  LinkAsker,
+  linkMarked,
+  linkMinted,
+  pairingApproved,
+  pairingMarked,
+  pairingsListed,
+  uploadLinkMinted,
+  type Marked,
+} from './pairing.store.ts';
 
 /**
  * A token for the user who approved the ticket, minted at `nowMs` for the claim `marked`, under its name or the first free after it. The
@@ -130,6 +145,70 @@ const linkHandler = (args: Args) =>
 
 /** `nemia open [--base <url>] [--no-browser]`: a link, which the client opens in this machine's browser or prints. */
 const OPEN: Served<LinkMinted> = { ...OPEN_WORDS, handler: linkHandler };
+
+/**
+ * What an upload link is asked with: the namespace its file goes to, the address the api is reached at, which its url is made under, and
+ * who asks, as whom the file is uploaded.
+ */
+export const UploadLinkInput = Schema.Struct({ namespace: Schema.String, base: Schema.String, by: LinkAsker });
+export type UploadLinkInput = typeof UploadLinkInput.Type;
+
+/**
+ * A one-use link that uploads one file to a namespace (`uploadLinkMinted`), which the api alone serves: its url, its lapse and its command.
+ */
+export const UPLOAD_LINK: Command<UploadLink, UploadLinkInput> = {
+  name: 'upload link',
+  served: [{ endpoint: 'files.link' }],
+  usage: '',
+  help: [
+    'a one-use link that sends one file, of 64 MiB at most, to a namespace,',
+    'for a card (inbox_add, inbox_attach) or a start (start, inbox_start) to',
+    'name by the id the upload answers',
+  ],
+  spec: { positionals: [], flags: [], unknown: (arg) => `an upload link takes no ${arg}.` },
+  writes: true,
+  class: 'act',
+  only: {
+    side: 'api',
+    why: 'at a shell nothing needs a link: nemia inbox add --file, nemia inbox attach and nemia start --input send each file themselves',
+  },
+  input: UploadLinkInput,
+  handler: Effect.fnUntraced(function* ({ namespace, base, by }: UploadLinkInput) {
+    const home = yield* StoreRoot;
+    const nowMs = yield* Clock.currentTimeMillis;
+    return yield* tried(() => uploadLinkMinted(home, base, namespace, by, nowMs));
+  }),
+  print: () => [],
+};
+
+/**
+ * What an export link is asked with: the factory whose export it reads, whether its cards follow it, the address the api is reached at,
+ * which its url is made under, and who asks, as whom the export is read.
+ */
+export type ExportLinkInput = {
+  readonly factory: string;
+  readonly cards: MoveCards | undefined;
+  readonly base: string;
+  readonly by: LinkAsker;
+};
+
+/**
+ * A one-use link that reads a factory's export (`exportLinkMinted`), beside what stays on this store. The export is made first and let go,
+ * so whatever the read would refuse is refused here, and no ticket is kept of it.
+ * @param input The factory, how its cards go, the address and who asks.
+ * @param judged Refuses, by throwing, an export its caller could not answer when the link is read.
+ */
+export const factoryExportLinked = Effect.fn('factoryExportLinked')(function* (
+  { factory, cards, base, by }: ExportLinkInput,
+  judged: (exported: FactoryExport) => void,
+) {
+  const home = yield* StoreRoot;
+  const exported = yield* factoryExported(factory, cards === undefined ? {} : { cards });
+  yield* fromThrow(() => judged(exported));
+  const nowMs = yield* Clock.currentTimeMillis;
+  const link = yield* fromThrow(() => exportLinkMinted(home, base, factory, cards, by, nowMs));
+  return { ...link, left: exported.left, stays: exported.stays } satisfies FactoryExportLink;
+});
 
 /** The pairing commands, in the order `nemia`'s help lists them. */
 export const PAIRING_COMMANDS: readonly Served[] = [PAIRINGS_LS, PAIRINGS_APPROVE, OPEN] as readonly Served[];

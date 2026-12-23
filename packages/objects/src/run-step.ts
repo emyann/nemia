@@ -7,6 +7,7 @@ import { Schema } from 'effect';
 import { Actor } from './token.ts';
 import { ChatSpeaker } from './nemia.ts';
 import {
+  RUN_STATUSES,
   ACCESS_CHANGES,
   CHANGE_ACTIONS,
   CHANGE_KINDS,
@@ -26,6 +27,9 @@ import {
   SKILL_HELD_IN,
   SKILL_LOADED_BY,
   SPAN_AT,
+  STEP_ASK_KINDS,
+  STEP_ASK_STATES,
+  STEP_ASK_TARGETS,
   WRITTEN_CONDITION_STATUSES,
 } from './words.ts';
 
@@ -270,6 +274,7 @@ export const StepCondition = Schema.Struct({
     description:
       "What the writer said unblocks a False: recheck (run the check again), retry (try the step again) or person (a person's own fix first); null where it said none, or wrote none.",
   }),
+  by: Schema.optionalKey(Actor),
 }).annotate({
   identifier: 'StepCondition',
   description:
@@ -506,7 +511,8 @@ export const StepArtifact = Schema.Union([
 /**
  * The budgets a gated step proposes for the steps after it, or the caps its approval set (`GateBudgets`, tries.verb.ts): per step, the
  * amount and its words, why the step proposed it (null where it did not say, or the person gave it), the step's own `budget:` (null
- * where it has none) and whether the amount is above it; then the run's line in a person's words, what it has spent and the most it may
+ * where it has none), whether the amount is above it, what recent runs measured of the step and what it has cost this one; then what the
+ * run has spent, what the steps not here may still spend, and the run's line in a person's words, what it has spent and the most it may
  * cost under these caps; and, where that most passes the cost line the run froze from its factory, the line and its sentence.
  */
 const GateBudgets = Schema.Struct({
@@ -523,11 +529,30 @@ const GateBudgets = Schema.Struct({
         description: "The step's own budget: in its workflow, in dollars; null where it has none.",
       }),
       above: Schema.Boolean.annotate({ description: "Whether the amount is above the step's own budget." }),
+      measured: Schema.NullOr(
+        Schema.Struct({
+          runs: Schema.Finite.annotate({ description: 'How many of those runs measured a cost of the step.' }),
+          median: Schema.Finite.annotate({ description: 'The median of what the step cost one of them, every try summed, in dollars.' }),
+          p90: Schema.Finite.annotate({ description: 'The 90th percentile of the same, in dollars.' }),
+        }),
+      ).annotate({
+        description:
+          'What the step cost recent finished runs of the workflow; null where none measured it, in a list, and once the gate is approved.',
+      }),
+      spent: Schema.Finite.annotate({ description: "What the step's tries have cost this run so far, in dollars." }),
     }),
   ).annotate({ description: 'The budget of each step after the gate.' }),
   said: Schema.String.annotate({
     description: "The run's line in a person's words: what it has spent and the most it may cost under these caps.",
   }),
+  spent: Schema.Struct({
+    usd: Schema.Finite.annotate({ description: 'What the run has cost so far, in dollars.' }),
+    said: Schema.String.annotate({ description: 'That amount, in words, which say where a session was not measured.' }),
+  }).annotate({ description: 'What the run has spent so far.' }),
+  rest: Schema.Struct({
+    usd: Schema.Finite.annotate({ description: 'The most those steps may still spend under their caps in force, in dollars.' }),
+    uncapped: List(Schema.String).annotate({ description: 'Those of them with no cap, by name, whose spend nothing bounds.' }),
+  }).annotate({ description: 'What the later steps with no budget here may still spend.' }),
   line: Schema.optionalKey(
     Schema.Struct({
       usd: Schema.Finite.annotate({ description: 'The cost line the run froze from its factory, in dollars.' }),
@@ -660,3 +685,85 @@ export const StepBudget = Schema.Struct({
   of: NullString.annotate({ description: 'What its tries have cost of the cap, in words; null where none was measured.' }),
   over: Schema.Boolean.annotate({ description: 'Whether its tries have cost more than the cap.' }),
 });
+
+/** Where what a wait is on stands (`StepAsk`'s `on`): a run, or a card by the run its work stands at. */
+const StepAskOn = Schema.Struct({
+  kind: Schema.Literals(STEP_ASK_TARGETS).annotate({ description: 'Whether it waits on a run or on a card.' }),
+  name: Schema.String.annotate({ description: "The run's id, or the card's name." }),
+  run: NullString.annotate({
+    description: "The run waited on, or the one the card's work stands at; null where no run was started from it.",
+  }),
+  title: NullString.annotate({
+    description: "The first line of the run's brief or of the card, for a person to read; null where unknown.",
+  }),
+  status: Schema.NullOr(Schema.Literals(RUN_STATUSES)).annotate({
+    description: 'The run in one word, as nemia get runs says it; null where there is none to say.',
+  }),
+  step: NullString.annotate({ description: 'The step of that run at work now; null where none is, and where the read is a list.' }),
+  costUsd: Schema.NullOr(Schema.Finite).annotate({
+    description: 'What that run has cost so far, in dollars; null where none was measured, and where the read is a list.',
+  }),
+  needsYou: Schema.Boolean.annotate({
+    description: 'Whether it waits on a person: the run asks one, or never succeeds without one.',
+  }),
+  never: Schema.Boolean.annotate({
+    description: 'Whether its work cannot succeed without a person: it failed, was cancelled, or is no longer in the store.',
+  }),
+  message: Schema.String.annotate({ description: 'Where it stands, in words, with why it is never met on its own where it is not.' }),
+});
+
+/**
+ * One thing a step asks of the person around its gate (`stepAsksServed`, served.verb.ts): a wait on other work, or a thing only a person
+ * can do outside Nemia. It never blocks the approval.
+ */
+export const StepAsk = Schema.Struct({
+  name: Schema.String.annotate({ description: "The ask's name, unique among the step's asks." }),
+  field: Schema.String.annotate({ description: "The field of the step's closeout that asks it." }),
+  kind: Schema.Literals(STEP_ASK_KINDS).annotate({
+    description: 'What is asked: wait, on a run or a card to succeed; or do, a thing only a person can do outside Nemia.',
+  }),
+  words: Schema.String.annotate({ description: 'What is asked, in one line.' }),
+  why: Schema.String.annotate({ description: 'Why the step asks it, in its own words.' }),
+  state: Schema.Literals(STEP_ASK_STATES).annotate({ description: 'Whether it is still open or met.' }),
+  metAt: NullString.annotate({
+    description:
+      'When it was met, an ISO 8601 time: the tick, the release, or the end of the run that succeeded; null while it is open, and where that run was pruned.',
+  }),
+  metBy: Schema.NullOr(Actor).annotate({
+    description: 'Who met it: who ticked the thing to do, or released the run waited on; null while it is open, and where nobody is named.',
+  }),
+  on: Schema.NullOr(StepAskOn).annotate({ description: 'What a wait is on and where it stands; null for a thing to do.' }),
+  before: Strings.annotate({
+    description:
+      "The steps the gate's approval holds first while a wait is open, by name; empty where it would hold none, and for a thing to do.",
+  }),
+  holds: Schema.Boolean.annotate({ description: "Whether the step's approval holds the run until it is met, and it is not met yet." }),
+  command: NullString.annotate({ description: 'The command that meets it by hand; null once it is met, and where none does.' }),
+}).annotate({
+  identifier: 'StepAsk',
+  description: 'One thing a step asks of the person around its gate: a wait on a run or a card, or a thing to do outside Nemia.',
+});
+export type StepAsk = typeof StepAsk.Type;
+
+/** What a step at its gate asks besides a yes, as counts (`RunStatus.asking`), which `askingWords` says. */
+export const StepAsking = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The step at its gate.' }),
+  waits: Schema.Finite.annotate({ description: 'How many waits it asks are still open.' }),
+  toDo: Schema.Finite.annotate({ description: 'How many things to do it asks are still open.' }),
+  toFile: Schema.Finite.annotate({ description: 'How many changes its approval carries out, those not declined.' }),
+});
+export type StepAsking = typeof StepAsking.Type;
+
+/**
+ * What a gate's waiting line says besides the approval, only the counts that are not zero: `1 wait, 1 to do, 2 to file`; empty for none.
+ * Shared by the package's list and the board, so both say it alike.
+ * @param asking The counts of the step at its gate.
+ */
+export const askingWords = (asking: Omit<StepAsking, 'step'>) =>
+  [
+    asking.waits ? `${asking.waits} wait${asking.waits === 1 ? '' : 's'}` : '',
+    asking.toDo ? `${asking.toDo} to do` : '',
+    asking.toFile ? `${asking.toFile} to file` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');

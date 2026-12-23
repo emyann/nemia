@@ -1,360 +1,221 @@
-import { useContext, useId, useState, type ReactNode } from 'react';
+/**
+ * A step waiting at its gate, as the one component every place draws it with: who asks and what it cost, the step's one line, what there
+ * is to do, the questions, what it hands on, the budgets, the person's earlier answer, what the steps after it wait for, then their word
+ * and the one press, with Send back beside it. The place says only which of those sections it draws (`SECTIONS`), so no page composes a
+ * gate of its own.
+ *
+ * Approve files the steps after the gate, each handed the words under `## Approved` (the CLI's `approve --message`), with the answers to
+ * what the step asks, the caps the person changed and the changes they declined or, of those that widen access, accepted
+ * (`approvalBody`). Send back asks the gated step's next try with an objection, continuing its session or in a new one (the CLI's `retry
+ * --message`, `sendBackBody`). Each is the api's (`approveStep`, `askTry`); its refusal shows beside the button that made it, verbatim,
+ * the words still in the box. Once the api has taken either, the gate says what the next pass does with it (`takenOf`).
+ *
+ * The recommended option of each question is chosen as the gate opens, so a person who agrees answers with the press; a question that
+ * recommends none holds it. A send-back carries the answers once the person has changed one, and none until then: what they never touched
+ * is not their word on a try they refuse. What was typed belongs to one try: the next one opens a gate of its own.
+ */
+import { useContext, useState, type ReactNode } from 'react';
 import { type Question } from '../../lib/api/tries.ts';
 import { type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
-import type { StepView } from '../../lib/runView';
-import { askedSaid } from '../../lib/asks';
-import { cn } from '../../lib/utils';
-import { Answered, MODES, Refusal, useAsk } from './Ask';
-import { QuestionSeries, RecommendButton } from './Questions';
-import { answersFrom, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
+import type { RunDetail, StepView } from '../../lib/runView';
+import { askedIn, askedSaid } from '../../lib/asks';
+import { titleOf } from '../../lib/factory';
+import { pressOf, standingOf } from '../../lib/gatePress.ts';
+import { stepPartOf } from '../../lib/stepPart';
+import { useNow } from '../../lib/useNow';
+import { useUnchecked } from '../../lib/useUnchecked';
+import { Answered, useAsk } from './Ask';
+import { QuestionSeries } from './Questions';
+import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import { when } from '../step/Facts';
 import { useApprove } from '../../lib/useApprove';
+import type { AskPlace, AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';
-import { budgetsGiven, GateBudgetFields, GateBudgetRows, type Amounts, type GateBudgets, type GivenBudget } from './GateBudgets';
-import { acceptedOf, declinedOf, GateChangeRows, unansweredOf, type GateChanges, type Unchecked } from './GateChanges';
-import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { budgetsGiven, GateBudgetRows, GateBudgetTable, type Amounts, type GateBudgets, type GivenBudget } from './GateBudgets';
+import { acceptedOf, declinedOf, GateChangeRows, keyOf, unansweredOf, widens, type GateChanges, type Unchecked } from './GateChanges';
+import { WaitRow, DoRow } from './AskRows';
+import { GateAnswer } from './GateAnswer';
+import { GateHandsOn } from './GateHandsOn';
+import { GateHead } from './GateHead';
+import { GateSection } from './GateSection';
+import { GateToDo } from './GateToDo';
+import { GateWord } from './GateWord';
+import { Body, Label } from '@/components/ui/ds';
 import { Actor } from '../actor/Actor';
-import { Pending, CutPress } from '@/components/look';
 
 /** A gated step's gate, as its object's status holds it. */
 type StepGate = NonNullable<StepView['gate']>;
 /** A person's approval of the try a gated step is on. */
 type StepApproval = NonNullable<StepGate['approval']>;
 
+/** Where a gate is drawn: the Approve sheet, the run's page, Nemia's chat, or the step's own part. */
+export type GatePlace = 'sheet' | 'page' | 'chat' | 'part';
+
+/** The parts of a gate a place may leave out, since it says them already. */
+type Told = 'head' | 'title' | 'hands-on' | 'answer';
+
+/** What each place draws beside what every gate asks: the run's page has the title, and the step's part all four. */
+const SECTIONS: Record<GatePlace, ReadonlySet<Told>> = {
+  sheet: new Set(['head', 'title', 'hands-on', 'answer']),
+  page: new Set(['head', 'hands-on', 'answer']),
+  chat: new Set(['head', 'title', 'hands-on', 'answer']),
+  part: new Set(),
+};
+
+type GateProps = {
+  run: RunDetail;
+  step: StepView;
+  place: GatePlace;
+  /** What closes the sheet the gate is in, drawn in its head; none on a page. */
+  onClose?: () => void;
+  /** The instant its waiting is said at, else the clock, read again every 30 seconds. */
+  now?: Date;
+};
+
 /**
- * A step waiting at its gate, beside the closeout it handed on: the two things the CLI's `ls` says a person can do. Approve, with a box for
- * the words every step after the gate is handed under `## Approved` — the CLI's `approve --message`, which may be left empty. And Send
- * back, the answer box: an objection the step's next try is told, continuing its session or in a new one — the CLI's `retry --message`,
- * which needs words. Each is the api's (`approveStep`, `askTry`), through the package, which writes a person's file and nothing else; its
- * refusal shows beside the button that made it, verbatim, the words still in the box. Once the api has taken either, what the tick does
- * with it, until the run is read again and the step says it: approved under the step, or the try asked in its note.
- *
- * `back` are the steps a send-back names, as the package names them (`sendBackTo`): the gated step itself. Empty where there is
- * nothing to send back, and then approving is the only word there is to say.
- *
- * What is being approved — the step's summary and each field it declared — is its part's Said and Gave, drawn beside the gate in the
- * step's part (`components/step/part`), so the gate draws none of it.
- *
- * `questions` are what the step's closeout asks as data, each of its question fields in turn: answered by choosing, above Approve
- * (`GateQuestions`). Approve waits until every one
- * has a choice or words, and sends the answers with its words as their note (`approvalBody`); Send back to the gated step carries them
- * too, all or none (`sendBackBody`). The api checks them against what the step asks now and writes them in the package's words.
- *
- * `budgets` are the caps the step proposes for the steps after it, where its closeout gives any (`GateBudgets`, `from: 'proposed'`):
- * drawn beside Approve, each with an amount field holding the proposal (`GateBudgetRows`). Approve sends the amounts the person changed
- * as `budgets`, and none where nothing changed, so the proposal is what the package writes (`approvalBody`, `budgetsGiven`); it waits
- * while a field holds no amount above zero.
- *
- * `changes` are the changes the applying nodes behind the gate will carry out, where its closeout lists any (`GateChanges`): drawn above
- * Approve, each a yes; Approve sends the ones unchecked as `declined` (`declinedOf`), and declining every one still approves.
- *
- * The words of either answer go as they were typed, as `--message` takes them: none with an approval where nothing was written, and a
- * send-back with none is the package's to refuse.
+ * The gate of `step` in `run`, as `place` draws it, a new one for each try.
+ * @param props The run's view and its gated step, the place that draws the gate, what closes the sheet it is in, where it is in one, and
+ *   the instant its waiting is said at, the clock where none is given.
  */
-export function Gate({
-  runId,
-  step,
-  approveLine,
-  back = [step],
-  framed = true,
-  questions = [],
-  budgets,
-  changes,
-}: {
-  runId: string;
-  step: string;
-  /** The line that approves the step from a terminal, as the api answers it (`commands.approve` on the step). */
-  approveLine: string;
-  back?: readonly string[];
-  /** False where what the gate asks is said above it already (the inspector's brief): no sentence of its own, and no box around it. */
-  framed?: boolean;
-  questions?: readonly Frozen<Question>[];
-  /** The step's gate's budgets (`step.gate.budgets`): drawn with a field each while they are its proposal. */
-  budgets?: Frozen<GateBudgets> | null;
-  /** The step's gate's changes (`step.gate.changes`): drawn with a checkbox each, a yes until unchecked. */
-  changes?: Frozen<GateChanges> | null;
-}) {
-  const [draft, setDraft] = useState<Draft>({});
+export function Gate(props: GateProps) {
+  return <GateOfTry key={`${props.step.name}/${props.step.current?.try ?? 0}`} {...props} />;
+}
+
+/** The steps that wait on the gate, filed or routed to once it is approved. */
+const nextOf = (run: RunDetail, step: string) =>
+  run.graph.edges.filter((e) => (e.kind === 'after' || e.kind === 'route') && e.from === step).map((e) => e.to);
+
+/** Why Approve waits, a line each: the questions not answered, the caps with no amount, and the changes that widen access unanswered. */
+const approveWaits = (left: readonly string[], unread: readonly string[], open: readonly string[]) => [
+  ...(left.length > 0 ? [`Not answered: ${left.join(' · ')}`] : []),
+  ...(unread.length > 0 ? [`No amount above $0 for: ${unread.join(' · ')}`] : []),
+  ...(open.length > 0 ? [`Say yes or no to what widens access: ${open.join(' · ')}`] : []),
+];
+
+/** What the questions' section says beside its heading. */
+const decideNote = (questions: readonly Frozen<Question>[]) => {
+  if (questions.length === 0) return 'Nothing open: it asks you nothing';
+  const count = `${questions.length} question${questions.length === 1 ? '' : 's'}`;
+  return questions.some((q) => recommendedOf(q).length > 0) ? `${count} · its picks are marked` : count;
+};
+
+/** The questions the step asks, or that it asks none. */
+function Decide({ questions, draft, onDraft }: { questions: readonly Frozen<Question>[]; draft: Draft; onDraft: (next: Draft) => void }) {
+  return (
+    <GateSection name="decide" title="Decide" note={decideNote(questions)}>
+      {questions.length > 0 && (
+        <div data-gate-questions className="space-y-6">
+          <QuestionSeries plain questions={questions} draft={draft} onDraft={onDraft} />
+        </div>
+      )}
+    </GateSection>
+  );
+}
+
+/** The changes as the press reads them: what each does, and how it stands as the person has answered so far. */
+const pressChanges = (changes: Frozen<GateChanges>, unchecked: Unchecked, accepted: Unchecked) =>
+  changes.map((c) => ({
+    kind: c.kind,
+    action: c.action,
+    standing: standingOf(widens(c), unchecked.has(keyOf(c)), accepted.has(keyOf(c))),
+  }));
+
+/** The asks of one kind, in the order the step wrote them. */
+const asksOf = (asks: readonly AskView[] | undefined, kind: AskView['kind']) => (asks ?? []).filter((ask) => ask.kind === kind);
+
+/** The waits of a step, a line each. */
+function Waits({ waits, place }: { waits: readonly AskView[]; place: AskPlace }) {
+  return (
+    <ul className="space-y-3">
+      {waits.map((ask) => (
+        <li key={ask.name}>
+          <WaitRow ask={ask} place={place} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The gate of one try: what the person has answered so far, and what each press sends of it. */
+function GateOfTry({ run, step, place, onClose, now }: GateProps) {
+  const questions = askedIn(step.closeout);
+  const budgets = step.gate?.budgets?.from === 'proposed' ? step.gate.budgets : null;
+  const changes = step.gate?.changes ?? [];
+  const things = asksOf(step.stepAsks, 'do');
+  const waits = asksOf(step.stepAsks, 'wait');
+  const [draft, setDraft] = useState<Draft>(() => recommendedDraft(questions, {}));
+  const [touched, setTouched] = useState(false);
   const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
   const [accepted, setAccepted] = useState<Unchecked>(new Set());
   const [amounts, setAmounts] = useState<Amounts>({});
-  const field = useId();
   const answered = useContext(Answered);
-  const forget = () => {
-    setDraft({});
-    setAmounts({});
-    setUnchecked(new Set());
-    setAccepted(new Set());
-    answered?.();
-  };
-  const approval = useApprove(runId, step, { onApproved: forget });
-  const sendBack = useAsk(runId, step, () => setDraft({}));
-  const busy = approval.isPending || sendBack.isPending;
-  const answering = { questions, draft, left: unanswered(questions, draft) };
-  const taken = approval.isSuccess
-    ? takenOf({ approved: approval.data.try }, step)
-    : sendBack.isSuccess
-      ? takenOf({ asked: sendBack.data, step }, step)
-      : null;
-  if (taken) return <GateTaken step={step} taken={taken} />;
+  const approval = useApprove(run.id, step.name, { onApproved: () => answered?.() });
+  const sendBack = useAsk(run.id, step.name, () => undefined);
+  const ticking = useNow(30_000);
+  const part = stepPartOf(run, step.name, now ?? new Date(ticking), undefined, useUnchecked());
+  if (approval.isSuccess) return <GateTaken step={step.name} taken={takenOf({ approved: approval.data.try }, step.name)} />;
+  if (sendBack.isSuccess) return <GateTaken step={step.name} taken={takenOf({ asked: sendBack.data, step: step.name }, step.name)} />;
+
+  const shows = SECTIONS[place];
+  const { given, unread } = budgetsGiven(budgets, amounts);
+  const press = pressOf(questions.length > 0, pressChanges(changes, unchecked, accepted), waits);
+  const open = new Set(unansweredOf(changes, unchecked, accepted));
+  const said = { step: step.name, to: step.name, questions, draft: touched ? draft : {} };
   return (
     <Body size="medium" component="div" className="contents">
-      <section
-        aria-label={`The gate of ${step}`}
-        data-gate="awaiting"
-        className={cn('space-y-4', framed && 'border border-yours bg-surface-container-low p-3')}
-      >
-        {framed && <GateSentence step={step} />}
-        <div className="min-w-0 space-y-4">
-          {questions.length > 0 && <GateQuestions step={step} questions={questions} draft={draft} onDraft={setDraft} />}
-          <GateBudgetFields step={step} budgets={budgets} amounts={amounts} onAmounts={setAmounts} />
-          {changes && changes.length > 0 && (
-            <GateChangeRows
-              step={step}
-              changes={changes}
-              unchecked={unchecked}
-              onUnchecked={setUnchecked}
-              accepted={accepted}
-              onAccepted={setAccepted}
-            />
-          )}
-          <ApproveForm
-            step={step}
-            approveLine={approveLine}
-            approval={approval}
-            busy={busy}
-            budgeting={budgetsGiven(budgets, amounts)}
-            declined={declinedOf(changes, unchecked)}
-            accepted={acceptedOf(changes, accepted)}
-            unanswered={unansweredOf(changes, unchecked, accepted)}
-            {...answering}
+      <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
+        {shows.has('head') && <GateHead step={step} head={part.head} title={shows.has('title') ? titleOf(run) : null} onClose={onClose} />}
+        {changes.length + things.length > 0 && (
+          <GateToDo
+            things={things}
+            at={{ run: run.id, step: step.name, try: step.current?.try ?? 1 }}
+            changes={changes}
+            unchecked={unchecked}
+            accepted={accepted}
+            onAnswer={(no, yes) => {
+              setUnchecked(no);
+              setAccepted(yes);
+            }}
           />
-          {back.length > 0 && <SendBackForm step={step} field={field} sendBack={sendBack} busy={busy} {...answering} />}
-        </div>
+        )}
+        <Decide
+          questions={questions}
+          draft={draft}
+          onDraft={(next) => {
+            setDraft(next);
+            setTouched(true);
+          }}
+        />
+        {shows.has('hands-on') && part.gave !== 'none' && <GateHandsOn step={step} gave={part.gave} next={nextOf(run, step.name)} />}
+        {budgets && <GateBudgetTable budgets={budgets} amounts={amounts} onAmounts={setAmounts} />}
+        {shows.has('answer') && <GateAnswer step={step} />}
+        {waits.length > 0 && (
+          <GateSection name="waits" title="What it waits for" quiet>
+            <Waits waits={waits} place="gate" />
+          </GateSection>
+        )}
+        <GateWord
+          step={step.name}
+          press={press}
+          waits={approveWaits(
+            unanswered(questions, draft),
+            unread,
+            changes.filter((c) => open.has(keyOf(c))).map((c) => c.title),
+          )}
+          declined={changes.filter((c) => unchecked.has(keyOf(c))).map((c) => c.title)}
+          approving={approval}
+          onApprove={(words) =>
+            approval.mutate(approvalBody(questions, draft, words, given, declinedOf(changes, unchecked), acceptedOf(changes, accepted)))
+          }
+          back={{
+            waits: sendBackWaits(said),
+            bare: sendBackBody({ ...said, mode: 'continue', objection: '' }).answers !== undefined,
+            sending: sendBack,
+            onSend: (objection, mode) => sendBack.mutate(sendBackBody({ ...said, mode, objection })),
+          }}
+        />
       </section>
     </Body>
-  );
-}
-
-/** What a gate asks of a person, said above it where nothing else says it. */
-function GateSentence({ step }: { step: string }) {
-  return (
-    <p className="break-words">
-      <strong>{step}</strong> waits for your approval.
-    </p>
-  );
-}
-
-/** The questions a gated step asks, to answer before approving it: the fields `QuestionsForm` draws, and the recommended answers. */
-function GateQuestions({
-  step,
-  questions,
-  draft,
-  onDraft,
-}: {
-  step: string;
-  questions: readonly Frozen<Question>[];
-  draft: Draft;
-  onDraft: (next: Draft) => void;
-}) {
-  return (
-    <section aria-label={`What ${step} asks`} data-gate-questions className="space-y-2">
-      <p data-said>
-        <strong>{step}</strong> asks {questions.length === 1 ? 'a question' : `${questions.length} questions`}: answer before you approve.
-      </p>
-      <QuestionSeries questions={questions} draft={draft} onDraft={onDraft} />
-      <RecommendButton questions={questions} draft={draft} onDraft={onDraft} />
-    </section>
-  );
-}
-
-/** What a gate's form is given of the questions: those asked, what the person has said of them, and those not answered yet. */
-type Answering = { questions: readonly Frozen<Question>[]; draft: Draft; left: readonly string[] };
-
-const notAnswered = (left: readonly string[]) => (left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined);
-
-/** Why Approve waits, on hover: the questions not answered, then the budgets whose field holds no amount above zero. */
-const approveWaits = (left: readonly string[], unread: readonly string[], unanswered: readonly string[] = []) =>
-  [
-    notAnswered(left),
-    unread.length > 0 ? `No amount above $0 for: ${unread.join(' · ')}` : undefined,
-    unanswered.length > 0 ? `Say yes or no to what widens access: ${unanswered.join(' · ')}` : undefined,
-  ]
-    .filter(Boolean)
-    .join(' — ') || undefined;
-
-/** Approve, with a box for the words — the note beside the answers where the step asks questions, and held until each has one. */
-function ApproveForm({
-  step,
-  approveLine,
-  approval,
-  busy,
-  budgeting,
-  declined,
-  accepted,
-  unanswered,
-  questions,
-  draft,
-  left,
-}: Answering & {
-  /** The changes that widen access the person said yes to, each by its node and name. */
-  accepted: readonly { node: string; name: string }[];
-  /** The changes that widen access no one has answered, each `<node>/<name>`: Approve waits while any is left. */
-  unanswered: readonly string[];
-  /** The changes the person unchecked, each by its node and name. */
-  declined: readonly { node: string; name: string }[];
-  step: string;
-  approveLine: string;
-  approval: ReturnType<typeof useApprove>;
-  busy: boolean;
-  /** The budgets the person changed, and those whose field holds no amount (`budgetsGiven`). */
-  budgeting: { given: readonly GivenBudget[]; unread: readonly string[] };
-}) {
-  const [words, setWords] = useState('');
-  const hint = questions.length ? 'Note (optional)' : 'Your words (optional)';
-  return (
-    <form
-      aria-label={`Approve ${step}`}
-      className="space-y-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        approval.mutate(approvalBody(questions, draft, words, budgeting.given, declined, accepted));
-      }}
-    >
-      <TextField
-        aria-label={questions.length ? `Note to ${step}` : `Words to ${step}`}
-        multiline
-        value={words}
-        onChange={setWords}
-        placeholder={hint}
-        supportingText="Every later step is told it."
-      />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span title={approveWaits(left, budgeting.unread, unanswered)} className="inline-flex">
-          <CutPress
-            pending={approval.isPending}
-            type="submit"
-            isDisabled={busy || left.length > 0 || budgeting.unread.length > 0 || unanswered.length > 0}
-          >
-            {approval.isPending ? 'Approving…' : 'Approve'}
-          </CutPress>
-        </span>
-        <Body size="small">
-          as <code>{approveLine}</code> approves it: the next tick files what waits on it
-        </Body>
-      </div>
-      {approval.isError && <Refusal error={approval.error} not="Not approved" />}
-    </form>
-  );
-}
-
-/**
- * Send back, the answer box: an objection the next try is told, continuing its session or in a new one, to the gated step.
- * Where it asks questions, it carries the answers, all or none: held, naming those left, while only some are answered.
- */
-const SEND_BACK_HINT = 'What to change';
-
-function SendBackForm({
-  step,
-  field,
-  sendBack,
-  busy,
-  questions,
-  draft,
-}: Answering & {
-  step: string;
-  field: string;
-  sendBack: ReturnType<typeof useAsk>;
-  busy: boolean;
-}) {
-  const [objection, setObjection] = useState('');
-  const [mode, setMode] = useState<RetryMode>('continue');
-  const body = sendBackBody({ step, to: step, mode, objection, questions, draft });
-  const waits = sendBackWaits({ step, to: step, questions, draft });
-  return (
-    <form
-      aria-label={`Send ${step} back`}
-      className="space-y-2 border-t border-outline-variant pt-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        sendBack.mutate(body);
-      }}
-    >
-      <TextField
-        aria-label={`What to change, sent back to ${step}`}
-        multiline
-        value={objection}
-        onChange={setObjection}
-        placeholder={SEND_BACK_HINT}
-        supportingText="Its next try is told it."
-      />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span title={notAnswered(waits)} className="inline-flex">
-          <Button
-            icon={sendBack.isPending ? Pending : undefined}
-            type="submit"
-            variant="tonal"
-            isDisabled={busy || waits.length > 0 || !(body.message?.trim() || body.answers)}
-          >
-            {sendBack.isPending ? 'Sending back…' : 'Send back'}
-          </Button>
-        </span>
-        <Choice
-          legend={`How to send ${step} back`}
-          name={`${field}-mode`}
-          options={GATE_MODES}
-          value={mode}
-          onChange={setMode}
-          label={modeLabel}
-        />
-      </div>
-      {sendBack.isError && <Refusal error={sendBack.error} />}
-    </form>
-  );
-}
-
-/** The modes a send-back offers, in its radios' order. */
-const GATE_MODES: readonly RetryMode[] = ['continue', 'fresh'];
-
-/** A send-back's mode as its radio says it: what it does, and the CLI's flag for it. */
-const modeLabel = (m: RetryMode) =>
-  (
-    <>
-      {MODES[m]} <code className="text-on-surface-variant">--{m}</code>
-    </>
-  ) satisfies ReactNode as ReactNode;
-
-/** A row of radios, each option drawn by `label`: a retry's mode with its flag, or the step a send-back names. */
-function Choice<T extends string>({
-  legend,
-  name,
-  options,
-  value,
-  onChange,
-  label,
-}: {
-  legend: string;
-  name: string;
-  options: readonly T[];
-  value: T;
-  onChange: (next: T) => void;
-  label: (option: T) => ReactNode;
-}) {
-  return (
-    <RadioGroup
-      aria-label={legend}
-      name={name}
-      orientation="horizontal"
-      value={value}
-      onChange={(next) => onChange(next as T)}
-      className="gap-x-3 gap-y-1"
-    >
-      {options.map((o) => (
-        <Radio key={o} value={o}>
-          {label(o)}
-        </Radio>
-      ))}
-    </RadioGroup>
   );
 }
 
@@ -444,7 +305,7 @@ export const sendBackBody = ({
 function GateTaken({ step, taken }: { step: string; taken: { named: string; said: string } }) {
   return (
     <Body size="medium" component="div" className="contents">
-      <section aria-label={`The gate of ${step}`} data-gate="taken" className="border border-outline-variant px-3 py-2">
+      <section aria-label={`The gate of ${step}`} data-gate="taken" className="py-2">
         <strong>{taken.named}</strong>{' '}
         <Body size="small" component="span" data-note className="font-mono">
           {taken.said}
@@ -475,47 +336,86 @@ export const takenOf = (taken: { approved: number } | { asked: { try: number; st
 export const gateWord = (gate: StepGate) =>
   gate.approval ? `approved, try ${gate.approval.try}` : gate.awaiting ? 'awaiting approval' : 'holds once it has signed off';
 
+/** What an approval's asks are headed by, parted from what is above them by a hairline. */
+function AskedAfter({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="space-y-3 border-t border-outline-variant pt-3">
+      <Label size="medium" component="h3" colorRole="on-surface-variant">
+        {title}
+      </Label>
+      {children}
+    </section>
+  );
+}
+
 /**
  * A gated step's approval, under the step: the try approved, when, and the words given with it, as the person wrote them — what every step
- * after the gate is handed under `## Approved`.
- *
- * `budgets`, where the step's gate carries the caps its approval set (`from: 'approved'`), are drawn under the words, read only.
+ * after the gate is handed under `## Approved` — then what the step asks around its gate as it stands now, a thing still to do ticked here
+ * as at the gate, then the caps the approval set and the changes it left. One slot of what holds it, with no box of its own.
+ * @param props.run The run's id, where a thing to do is ticked.
+ * @param props.step The step's name.
+ * @param props.approval The approval.
+ * @param props.asks What the step asks around its gate; none where it asks nothing.
+ * @param props.budgets The step's gate's budgets: drawn once they are the caps the approval set (`from: 'approved'`).
+ * @param props.changes The step's gate's changes, each declined one said so.
  */
 export function Approved({
+  run,
   step,
   approval,
+  asks,
   budgets,
   changes,
 }: {
+  run: string;
   step: string;
   approval: StepApproval;
-  /** The step's gate's changes: drawn under the approval, each declined one said so. */
-  changes?: Frozen<GateChanges> | null;
-  /** The step's gate's budgets: drawn under the approval once they are the caps it set (`from: 'approved'`). */
+  asks?: readonly AskView[] | undefined;
   budgets?: Frozen<GateBudgets> | null;
+  changes?: Frozen<GateChanges> | null;
 }) {
+  const things = asksOf(asks, 'do');
+  const waits = asksOf(asks, 'wait');
   return (
     <Body size="medium" component="div" className="contents">
       <section
         aria-label={`The approval of ${step}`}
         data-approval={approval.try}
-        className="space-y-1 border border-sage bg-surface-container px-3 py-2 text-on-surface-variant"
+        className="@container/gate min-w-0 space-y-3 text-on-surface-variant"
       >
-        <p>
-          <span className="font-medium text-on-surface">Approved</span>{' '}
-          <span className="text-on-surface-variant">
-            try {approval.try}, {when(approval.at)} · {approval.message === null ? 'handed the approval' : 'handed your words'}
-          </span>
-        </p>
-        <Actor actor={approval.actor} />
-        {approval.message === null ? (
-          <p data-words="none" className="text-on-surface-variant">
-            with no words
+        <div className="space-y-1">
+          <p>
+            <span className="font-medium text-on-surface">Approved</span>{' '}
+            <span className="text-on-surface-variant">
+              try {approval.try}, {when(approval.at)} · {approval.message === null ? 'handed the approval' : 'handed your words'}
+            </span>
           </p>
-        ) : (
-          <p data-words className="whitespace-pre-wrap break-words">
-            {approval.message}
-          </p>
+          <Actor actor={approval.actor} />
+          {approval.message === null ? (
+            <p data-words="none" className="text-on-surface-variant">
+              with no words
+            </p>
+          ) : (
+            <p data-words className="whitespace-pre-wrap break-words">
+              {approval.message}
+            </p>
+          )}
+        </div>
+        {things.length > 0 && (
+          <AskedAfter title="For you to do">
+            <ul className="space-y-4">
+              {things.map((ask) => (
+                <li key={ask.name}>
+                  <DoRow ask={ask} at={{ run, step, try: approval.try }} />
+                </li>
+              ))}
+            </ul>
+          </AskedAfter>
+        )}
+        {waits.length > 0 && (
+          <AskedAfter title="It waits for">
+            <Waits waits={waits} place="after" />
+          </AskedAfter>
         )}
         {budgets?.from === 'approved' && <GateBudgetRows step={step} budgets={budgets} />}
         {changes && changes.length > 0 && <GateChangeRows step={step} changes={changes} />}

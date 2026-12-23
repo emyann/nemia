@@ -1,6 +1,7 @@
 /**
  * A factory moved from one store to another, as two programs the api serves: the export (`factoryExported`), a read of the source whole,
- * and the import (`factoryImported`), the target's filing of what the export answered, all or nothing. Runs never move. Each yields the
+ * and the import (`factoryImported`), the target's filing of what the export answered, all or nothing, read first from the File it was sent
+ * here as (`factoryExportSent`). Runs never move. Each yields the
  * Factory, Card and Run doors and the place, given the store's root (`StoreRoot`); what each decides is `move.ts`'s, pure.
  *
  * The import refuses every refusal before it writes anything — the name taken, the file sent that does not read as a factory, every
@@ -10,9 +11,9 @@
  */
 import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';
-import type { FactoryExport, FactoryImported, FactoryImportWrite, MoveCards } from 'objects';
+import { FactoryExport, type FactoryImported, type FactoryImportWrite, type MoveCards } from 'objects';
 import { brokenBy, fromThrow as tried } from '../../door/door.store.ts';
-import { AlreadyExists, Conflict, Invalid, isRefusal } from '../../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, isRefusal, NotFound } from '../../refusal/refusal.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryDoor, refuseName, volumesGiven } from '../door/factories.store.ts';
 import { Factory as FactoryModel, FactoryName, isDefaultFactory } from '../factory.model.ts';
@@ -31,6 +32,7 @@ import { cloneTarget } from '../clones/clones.ts';
 import { volumeRefusal } from '../volume/volume.ts';
 import { isDirectory, runId } from '../../record/record.store.ts';
 import { firstPiece } from '../../piece/piece.ts';
+import { FileDoor, fileText } from '../../start/files.store.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import {
   FOLDER_STAYS,
@@ -120,6 +122,41 @@ const cardsOf = Effect.fn('cardsOf')(function* (name: string) {
     left: mine.filter((card) => card.startedAs.length).map((card) => ({ name: card.name, why: leftWhy(card.startedAs) })),
   };
 });
+
+/** The namespace an export is sent to: the one every store has, since the factory's own is not there until it is imported. */
+const SENT_TO = 'default';
+
+/** What a caller whose `file` holds no export does next. */
+const SEND_AGAIN = `save the export of the other store (its factory_export, or nemia factory move sends it for you), send that file to the namespace ${SENT_TO} here (the tool upload_link), and give the id it answers as file. Nothing was filed`;
+
+/**
+ * The export kept here as the File `file` of the namespace `default`, for an import to file. Refused, naming `file`: an id no File of that
+ * namespace has (`NotFound`), and a File that reads as no export (`Invalid`).
+ * @param file The File's id, as its upload answered it.
+ */
+export const factoryExportSent = Effect.fn('factoryExportSent')(function* (file: string) {
+  const held = yield* (yield* FileDoor).files.read(SENT_TO, file);
+  if (held === undefined)
+    return yield* Effect.fail(
+      new NotFound({
+        message: `no file ${file} is kept in the namespace ${SENT_TO}: ${SEND_AGAIN}.`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'payload.file' }] },
+      }),
+    );
+  const text = yield* tried(() => fileText(held.path));
+  const sent = Schema.decodeUnknownOption(Schema.fromJsonString(FactoryExport))(text);
+  if (Option.isNone(sent))
+    return yield* Effect.fail(
+      new Invalid({
+        message: `the file ${file} (${held.file.name}) is no factory's export: ${SEND_AGAIN}.`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.file' }] },
+      }),
+    );
+  return sent.value;
+});
+
+/** What an import files: the export read from the File it was sent as, and the volumes and the store's name the request gives. */
+export type FactoryImportGiven = Omit<FactoryImportWrite, 'file'> & { readonly export: FactoryExport };
 
 /**
  * The file `raw` an export carries, in one list of volumes: one an earlier release wrote, its repositories under `repos` and their URLs
@@ -219,7 +256,7 @@ function readOnlyCloned(home: string, source: Factory, key: string, url: string,
  * read-only one given a git URL cloned (`readOnlyCloned`) and any other mounted at a folder (`volumeOnTarget` over `volumeRefusal`),
  * what `write` typed for each by its key; a key typed that names none of them refused too.
  */
-function decided(home: string, source: Factory, write: FactoryImportWrite) {
+function decided(home: string, source: Factory, write: FactoryImportGiven) {
   const out: Decided = { writable: {}, clonedFrom: {}, volumes: {}, refused: [] };
   const typedVolumes = write.volumes ?? {};
   writableDecided(home, source, typedVolumes, out);
@@ -312,7 +349,7 @@ const filedHere = (name: string) =>
  */
 export const factoryImported = Effect.fn('factoryImported')(function* (
   name: string,
-  write: FactoryImportWrite,
+  write: FactoryImportGiven,
   template: string | undefined,
 ) {
   const home = yield* StoreRoot;

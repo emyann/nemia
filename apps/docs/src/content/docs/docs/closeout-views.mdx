@@ -1,6 +1,6 @@
 ---
 title: Closeout views
-description: How to write how a step's closeout reads on the board.
+description: How to write how a step's closeout reads on the board, and what its gate shows.
 ---
 
 A step's closeout shows each field its `output` declares, in the order of its schema. To arrange them yourself, write a view: a JSON file named by a `view:` line beside the `output:` line, on the agent or on the step.
@@ -37,13 +37,50 @@ The workflow is refused, where it is checked, with the node and the fix, when a 
 - has an element without its `type`, its `props` or its list of `children`, or with any other key (`visible` and `repeat` could hide a field);
 - names a part the catalog does not, leaves out a prop the part needs, or gives one it does not take;
 - computes a prop: a prop is a plain value, or the whole of it is `{ "$state": "/output/<field>" }`;
-- writes out `Parts`, `Changes`, `Questions` or `Budgets`: place that field by name, and Nemia draws it;
+- writes out `Parts`, `Changes`, `Questions`, `Budgets` or `Asks`: place that field by name, and Nemia draws it;
 - puts children under a part that holds none, or names a child that is no node and no declared field;
 - holds a node inside itself;
 - acts or watches (a view is read-only);
 - draws or binds a field the step does not declare.
 
 A run keeps the view it started with. A closeout with no view reads as it always has.
+
+## A view for the gate
+
+When a step waits for your approval, **It hands on** shows the start of its closeout. To say what matters there, write a second, short view and name it with `gateView:`:
+
+```yaml
+output: themis.schema.json
+view: themis.view.json
+gateView: themis.gate-view.json
+```
+
+It has the same format and the same parts. Two of them suit a gate: `Count` says how many items a list holds, and `First` shows the first few. A cut list ends with a link to all of it.
+
+```json
+{
+  "root": "root",
+  "elements": {
+    "root": { "type": "Stack", "props": {}, "children": ["field:report", "files", "risks"] },
+    "files": { "type": "Count", "props": { "items": { "$state": "/output/files" }, "one": "file", "many": "files" }, "children": [] },
+    "risks": { "type": "First", "props": { "title": "Risks", "items": { "$state": "/output/risks" }, "most": 3 }, "children": [] }
+  }
+}
+```
+
+It differs from a closeout's view in three ways:
+
+- You may leave fields out. Nemia adds none, and the whole closeout is one press away.
+- A part whose fields are all empty is not shown, so an empty list is not counted. If nothing is left, the gate shows what it shows without a view.
+- It may not read a field the gate already has a section for: questions, changes, asks and budgets. The refusal names the section.
+
+A `Count` or a `First` needs a list, in either view. In a closeout's view, neither can stand in for a field: write it under a key of its own, and Nemia still shows the whole field.
+
+In a template, an agent's gate view is `agents/<name>/gate-view.json`. A step's own replaces its agent's, and leaves the agent's `view:` as it is.
+
+## Read one from the API
+
+A step read with `fields=*` serves its closeout's `view`, and its `gateView` where the step has one, beside its `output`. Neither repeats the output: a prop filled by a field is `{ "$state": "/output/<field>" }`, a JSON Pointer to the value in that same `output`.
 
 ## The catalog
 

@@ -1,0 +1,14 @@
+apps/web/src/components/look/Chart.stories.tsx#SparklineWide
+apps/web/src/components/look/Chart.stories.tsx#SparklineNarrow
+apps/web/src/components/look/Chart.stories.tsx#SparklineEmpty
+apps/web/src/components/look/Chart.stories.tsx#SplitBarWide
+apps/web/src/components/look/Chart.stories.tsx#SplitBarNarrow
+apps/web/src/components/look/Chart.stories.tsx#CompareBarsWide
+apps/web/src/components/look/Chart.stories.tsx#CompareBarsNarrow
+apps/web/src/components/look/Chart.stories.tsx#CompareBarsLongNames
+apps/web/src/components/look/Chart.stories.tsx#CompareBarsMany
+apps/web/src/components/look/Chart.stories.tsx#RuleBarsWide
+apps/web/src/components/look/Chart.stories.tsx#RuleBarsNarrow
+apps/web/src/components/look/Chart.stories.tsx#RangeBarsWide
+apps/web/src/components/look/Chart.stories.tsx#RangeBarsNarrow
+apps/web/src/components/look/Chart.stories.tsx#RangeBarPast

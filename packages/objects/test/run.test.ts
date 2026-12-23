@@ -78,7 +78,21 @@ test("a step's gate decodes with its budgets and without them; REFUSED: budgets 
   const gate = { awaiting: true, approval: null };
   const budgets = {
     from: 'proposed',
-    steps: [{ step: 'implement', usd: 60, said: '$60.00', why: 'p90 $19', workflow: 40, above: true }],
+    steps: [
+      {
+        step: 'implement',
+        usd: 60,
+        said: '$60.00',
+        why: 'p90 $19',
+        workflow: 40,
+        above: true,
+        measured: { runs: 3, median: 12, p90: 19 },
+        spent: 0,
+      },
+      { step: 'review', usd: 5, said: '$5.00', why: null, workflow: null, above: false, measured: null, spent: 0 },
+    ],
+    spent: { usd: 3, said: '$3.00' },
+    rest: { usd: 2, uncapped: ['land'] },
     said: 'spent $3.00 of at most $63.00 under these caps',
   };
   const withGate = (g: unknown) => ({ ...run, status: { ...run.status, steps: [{ ...step, gate: g }, ...run.status.steps.slice(1)] } });

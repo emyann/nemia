@@ -29,3 +29,26 @@ const holdKeepsOutSpec = spec<(run: HeldRun) => boolean>({
   },
 });
 export type HoldKeepsOut = Implementation<typeof holdKeepsOutSpec>;
+
+/**
+ * What of a run at a gate the wait clause reads: whether a step waits at its gate with a wait of its asks open (`openWait`), and whether
+ * the run was cancelled.
+ */
+export type AskingRun = { openWait: boolean; cancelled: boolean };
+
+const askWaitKeepsOutSpec = spec<(run: AskingRun) => boolean>({
+  ensures: {
+    anOpenWaitAtAGateKeepsOut: {
+      description:
+        'A run at a gate whose step waits on other work is kept out of rest: whether that work succeeds is theirs, read on every pass',
+      condition: ({ input: [run], output }) => !(run.openWait && !run.cancelled) || output === true,
+    },
+    nothingElseDoes: {
+      description:
+        'A cancelled run, or one with no open wait at a gate, is kept out of rest by no ask: a thing left to do moves by a write to the run',
+      condition: ({ input: [run], output }) => (run.openWait && !run.cancelled) || output === false,
+    },
+  },
+});
+/** `askWaitKeepsOut`'s type, which src/rest/rest.ts takes: the `ask` clause of `restBlockers`. */
+export type AskWaitKeepsOut = Implementation<typeof askWaitKeepsOutSpec>;

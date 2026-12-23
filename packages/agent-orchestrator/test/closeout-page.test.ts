@@ -9,6 +9,7 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { closeoutNarrowed } from 'objects';
 import { artifactsDir } from '../src/record/record.store.ts';
 import type { Views } from '../src/summary/reads.verb.ts';
 import type { Run } from '../src/run.ts';
@@ -346,7 +347,7 @@ describe("closeoutIn: a step's closeout view", () => {
     assert.equal(view?.source, 'authored');
     assert.deepEqual(view?.elements.root?.children, ['group', 'field:extra']);
     assert.equal(view?.elements.group?.type, 'Group');
-    assert.deepEqual(view?.elements['field:report']?.props, { text: 'all of it' });
+    assert.deepEqual(view?.elements['field:report']?.props, { text: { $state: '/output/report' } });
   });
   test('a group whose title is bound to a field that holds nothing is left out, and the field it held closes the root', () => {
     const root = { type: 'Stack', props: {}, children: ['group'] };
@@ -357,11 +358,88 @@ describe("closeoutIn: a step's closeout view", () => {
     });
     assert.equal(view?.source, 'authored');
     assert.deepEqual(view?.elements.root?.children, ['field:extra', 'field:report']);
-    assert.deepEqual(view?.elements['field:report']?.props, { text: 'all of it' });
+    assert.deepEqual(view?.elements['field:report']?.props, { text: { $state: '/output/report' } });
   });
   test("a step that wrote none, as every run frozen before views is, is served the default view, source 'default'", () => {
     const view = viewOf({ ...STEP, output: OUTPUT });
     assert.equal(view?.source, 'default');
     assert.deepEqual(view?.elements.root?.children, ['field:report', 'field:extra']);
+  });
+});
+
+describe("closeoutIn: a step's gate view", () => {
+  const text = { type: 'string' };
+  const list = { type: 'array', items: text };
+  const OUTPUT = {
+    file: 'x.schema.json',
+    schema: {
+      type: 'object' as const,
+      properties: { report: text, risks: list, tests: list, cost: { type: 'number' } },
+      required: ['report', 'risks', 'tests', 'cost'],
+      additionalProperties: false as const,
+    },
+  };
+  const count = (field: string) => ({
+    type: 'Count',
+    props: { items: { $state: `/output/${field}` }, one: 'one', many: 'many' },
+    children: [],
+  });
+  const gateOf = (elements: Record<string, unknown>, given: Record<string, unknown>) => {
+    const step = { ...STEP, output: { ...OUTPUT, gateView: { file: 'x.gate-view.json', spec: { root: 'root', elements } } } } as StepSpec;
+    const said = {
+      apiVersion: 'nemia/v1',
+      outcome: 'done',
+      summary: 's',
+      artifacts: [],
+      report: null,
+      risks: [],
+      tests: [],
+      cost: 0,
+      ...given,
+    };
+    return closeoutIn(
+      STORE,
+      RUN,
+      'implement',
+      step,
+      't1',
+      new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views,
+      [step],
+      new Map(),
+    );
+  };
+  const root = (...children: string[]) => ({ type: 'Stack', props: {}, children });
+
+  test('is served short, its props bound and no value repeated, an empty field left out and none added', () => {
+    const served = gateOf(
+      { root: root('field:report', 'risks', 'tests'), risks: count('risks'), tests: count('tests') },
+      { report: 'all of it', risks: ['a', 'b'] },
+    );
+    assert.deepEqual(served?.gateView, {
+      root: 'root',
+      elements: {
+        root: root('field:report', 'risks'),
+        'field:report': { type: 'Prose', props: { text: { $state: '/output/report' } }, children: [] },
+        risks: count('risks'),
+      },
+    });
+    assert.equal(served?.view?.source, 'default', 'the closeout keeps its own view');
+  });
+  test('is absent where every field it reads is empty', () =>
+    assert.equal(gateOf({ root: root('risks'), risks: count('risks') }, { report: 'x' })?.gateView, undefined));
+  test('leaves out a part handed a value it does not take, with the group that held it alone', () => {
+    const group = { type: 'Group', props: { title: 'Cost' }, children: ['figure'] };
+    const figure = { type: 'Prose', props: { text: { $state: '/output/cost' } }, children: [] };
+    const served = gateOf({ root: root('field:report', 'group'), group, figure }, { report: 'x', cost: 3 });
+    assert.deepEqual(Object.keys(served?.gateView?.elements ?? {}).sort(), ['field:report', 'root']);
+    assert.equal(gateOf({ root: root('group'), group, figure }, { cost: 3 })?.gateView, undefined);
+  });
+  test('a step that wrote none, as every run frozen before is, serves none', () =>
+    assert.equal(read({ outcome: 'done', summary: 's', artifacts: [] })?.gateView, undefined));
+  test('a read that names no field, or not every one, leaves it out', () => {
+    const served = gateOf({ root: root('field:report') }, { report: 'x' }) as unknown as Parameters<typeof closeoutNarrowed>[0];
+    assert.equal(closeoutNarrowed(served, undefined).gateView, undefined);
+    assert.equal(closeoutNarrowed(served, ['report']).gateView, undefined);
+    assert.notEqual(closeoutNarrowed(served, ['*']).gateView, undefined);
   });
 });

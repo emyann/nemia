@@ -13,11 +13,14 @@ export {
   StepRaise,
   TryShort,
   RunUnjudged,
+  waitingBesides,
 } from './run.ts';
 export { CONDITION_REASON_FORM, ConditionReason, isConditionReason } from './run-step.ts';
 export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
+export { askingWords, StepAsk, StepAsking } from './run-step.ts';
 export {
   CloseoutView,
+  GateView,
   StepCloseout,
   type BodyPage,
   closeoutNarrowed,
@@ -38,6 +41,7 @@ export {
   RunApproved,
   RunAsked,
   RunCancelled,
+  RUN_INPUT_REF,
   RunInput,
   RunPrune,
   RunPruned,
@@ -92,5 +96,16 @@ export { RUN_PHASE_OF, runCodesLegal, STEP_PHASE_OF, stepCodesLegal, tryCodesLeg
 export type { RunCodes, StepCodes, TryCodes } from './codes.ts';
 export { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
 export { authoredViewOf } from './authored-view.ts';
+export { gateViewOf } from './gate-view.ts';
 export type { FieldNode } from '../contracts/authored-view.contract.ts';
-export { defaultViewOf, fieldKey, fieldNodeOf, fieldPartOf, type ViewElement, type ViewPartProps } from './view.ts';
+export {
+  defaultViewOf,
+  fieldKey,
+  fieldNodeOf,
+  fieldPartOf,
+  holdsNothing,
+  partPropsOf,
+  type ViewElement,
+  type ViewField,
+  type ViewPartProps,
+} from './view.ts';

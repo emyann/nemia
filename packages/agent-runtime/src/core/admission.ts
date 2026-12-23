@@ -213,17 +213,17 @@ export type AdmissionView = {
 };
 
 /**
- * What the engine admits under: `ceiling`, the sessions at work at once in each pool; `unschedulable`, asked on every pass, true while
- * the engine admits nothing, as a node marked `unschedulable` takes no new Pod; `poolOf`, the pool a harness's sessions count
- * against; and `machine`, asked once per pass, the machine's memory and the floor kept off it (`MachineMemory`), or `undefined` where
- * it could not be read — absent, or answering nothing, the ceiling alone admits. No ceiling admits nothing: a task filed `queued`
- * then waits for `admit`.
+ * What the engine admits under: `ceiling`, the sessions at work at once in each pool; `unschedulable`, asked on every pass of each pool a
+ * task waits in, true while the engine admits nothing into it, as a node marked `unschedulable` takes no new Pod but those that tolerate
+ * it; `poolOf`, the pool a harness's sessions count against; and `machine`, asked once per pass, the machine's memory and the floor kept
+ * off it (`MachineMemory`), or `undefined` where it could not be read — absent, or answering nothing, the ceiling alone admits. No
+ * ceiling admits nothing: a task filed `queued` then waits for `admit`.
  */
 export type AdmissionRule = {
   ceiling?: number;
   /** The pools that have a ceiling of their own, in place of `ceiling`, or none (null): a pool with none never waits for a slot. */
   ceilings?: Readonly<Record<string, PoolCeiling>>;
-  unschedulable?: () => boolean;
+  unschedulable?: (pool: string) => boolean;
   poolOf: (harness: string | undefined) => string;
   machine?: () => MachineMemory | undefined;
   /**
@@ -346,8 +346,8 @@ const NONE_KEPT = { priority: Infinity, slots: 0, bytes: 0 };
  * (`working`, `quiescent`, or `stopping`, whose stop starts no process, so its memory is already in what the kernel reports
  * available) and whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), and the waiting tasks
  * in turn (`byTurn`), handed to `admitting` with the machine as `rule.machine` reads it once and the room `rule.kept` keeps. Nothing
- * running is stopped for a waiting task. No ceiling admits nothing and says no wait; a rule `unschedulable` says true of as the pass
- * asks it admits nothing and says of every queued task that it waits for that (`unschedulable`).
+ * running is stopped for a waiting task. No ceiling admits nothing and says no wait. A queued task in a pool `rule.unschedulable` says
+ * true of, asked once a pass of each, is not judged: it is said to wait for that (`unschedulable`), and holds no memory for its turn.
  * @param views Every task's view off the pass's one observation.
  * @param rule What the engine admits under: the ceiling, the pools, the machine's memory, the defaults and the room kept.
  */
@@ -355,10 +355,11 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
   const { ceiling, poolOf } = rule;
   if (ceiling === undefined) return { admit: [], waits: [] };
   const queued = views.filter((w) => w.admission === 'queued');
-  if (rule.unschedulable?.()) {
-    const wait: AdmissionWait = { for: 'unschedulable' };
-    return { admit: [], waits: queued.map((v) => ({ id: v.id, wait })) };
-  }
+  const pools = new Set(queued.map((v) => poolOf(v.state.harness)));
+  const closed = new Set([...pools].filter((pool) => rule.unschedulable?.(pool)));
+  const isClosed = (v: AdmissionView) => closed.has(poolOf(v.state.harness));
+  const wait: AdmissionWait = { for: 'unschedulable' };
+  const unschedulable = queued.filter(isClosed).map((v) => ({ id: v.id, wait }));
   const kept = rule.kept?.() ?? NONE_KEPT;
   const holders = views.filter(holdsSlot).map((v) => ({
     pool: poolOf(v.state.harness),
@@ -366,14 +367,15 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
     running: RUNS_IN[v.phase],
     kept: turnPriority(v) >= kept.priority,
   }));
-  const waiting = queued.sort(byTurn).map((v) => ({
+  const open = queued.filter((v) => !isClosed(v));
+  const waiting = open.sort(byTurn).map((v) => ({
     id: v.id,
     pool: poolOf(v.state.harness),
     needBytes: needOf(v, rule),
     kept: turnPriority(v) >= kept.priority,
     priority: turnPriority(v),
   }));
-  return admitting({
+  const judged = admitting({
     ceiling,
     ceilings: rule.ceilings ?? {},
     kept: { slots: kept.slots, bytes: kept.bytes },
@@ -381,4 +383,5 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
     holders,
     waiting,
   });
+  return { admit: judged.admit, waits: [...unschedulable, ...judged.waits] };
 }

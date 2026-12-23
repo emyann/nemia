@@ -22,7 +22,7 @@
     },
     {
       "term": "Queued for",
-      "meaning": "why a task filed to start has not, as the engine last judged it: the machine's memory (its need, the room left to it and the memory kept for a person's turn), a slot (its pool at its ceiling), or the server paused; served on a step, naming its session or its check, and on an upgrade (`QueuedFor`, `packages/objects/src/run.ts`).",
+      "meaning": "why a task filed to start has not, as the engine last judged it: the machine's memory (its need, the room left to it and the memory kept for a person's turn), a slot (its pool at its ceiling), or the server paused; served on a step, naming its session or its check, and, for memory or a slot alone since no pause holds it, on an upgrade (`QueuedFor`, `packages/objects/src/run.ts`).",
       "type": "QueuedFor"
     },
     {
@@ -36,8 +36,18 @@
     },
     {
       "term": "General verb",
-      "meaning": "a verb of the command table that acts on any kind by its plural, `get`, `apply`, `delete`, `label` or `copy`, said on its table entry (`general`): its tool on the MCP port is one with a fixed input, and the endpoint it calls is found for the kind a call names, at call time, among the routes discovery reads off the `Api` (`kindRouteOf`, `packages/objects/src/kind-route.ts`, proved by `packages/objects/contracts/kind-route.contract.ts`).",
+      "meaning": "a verb of the command table that acts on any kind, `get`, `apply`, `delete`, `label` or `copy`, said on its table entry (`general`): its tool on the MCP port is one with a fixed input, and the endpoint it calls is found for the kind a call names, at call time, among the routes discovery reads off the `Api` (`kindRouteOf`, `packages/objects/src/kind-route.ts`, proved by `packages/objects/contracts/kind-route.contract.ts`); `apply` names no plural, and finds its own by the kind of the object it is given.",
       "type": "GeneralVerb"
+    },
+    {
+      "term": "Apply rule",
+      "meaning": "what apply does with an object of a kind, written once for the command line and the MCP port (`APPLY_RULES`, `packages/objects/src/apply.ts`): how its spec is read, whether apply makes one, writes one or both, whether the write carries labels, and the command that makes one where apply cannot.",
+      "type": "ApplyRule"
+    },
+    {
+      "term": "Apply plan",
+      "meaning": "what apply does with one object beside the one served: nothing, a refusal by its reason, or one write, the endpoint and what it is sent, which each seat sends its own way (`applyPlanOf`, `packages/objects/src/apply.ts`; what is done is proved by `packages/objects/contracts/apply.contract.ts`).",
+      "type": "ApplyPlan"
     },
     {
       "term": "Link task",
@@ -105,6 +115,14 @@
             {
               "path": "packages/objects/src/commands-flags.ts",
               "why": "another sense: what a command line's `-l` takes, kubectl's word for it, and the key its words parse it under; the query key a client sends it as is `labelSelector`"
+            },
+            {
+              "path": "packages/objects/src/commands-general-get.ts",
+              "why": "another sense: what `nemia get -l` takes, kubectl's word for it, its long flag `--selector` and `--field-selector` as a person types them; the key each fills is `labelSelector` or `fieldSelector`"
+            },
+            {
+              "path": "packages/objects/src/commands-client.ts",
+              "why": "another sense: what `nemia channel -l` takes, kubectl's word for it, in the usage a person reads"
             },
             {
               "path": "packages/objects/src/guidance.ts",
@@ -563,8 +581,13 @@
     },
     {
       "term": "Command words",
-      "meaning": "a command said once as data, which every layer above the runtime reads (`CommandWords`, `packages/objects/src/command.ts`): its name, usage, help, the spec a command line is parsed by (`parseArgv`, refusing with `CommandRefused`), its class, the side it is served on alone and the endpoints that serve it. `COMMAND_WORDS` (`packages/objects/src/commands.ts`) holds those of the commands the client holds; the orchestrator's table spreads them under each command's handler.",
+      "meaning": "a command said once as data, which every layer above the runtime reads (`CommandWords`, `packages/objects/src/command.ts`): its name, usage, help, the spec a command line is parsed by (`parseArgv`, refusing with `CommandRefused`), its class, the side it is served on alone, the endpoints that serve it, and what it is on the MCP port or why it is not there (`port`). `COMMAND_WORDS` (`packages/objects/src/commands.ts`) holds those of the commands the client holds; the orchestrator's table spreads them under each command's handler.",
       "type": "CommandWords"
+    },
+    {
+      "term": "Port pairing",
+      "meaning": "how a verb, a flag or a positional of the command line stands beside the MCP port's tools and their keys, and each of those beside it (`portBreaks`, `packages/objects/src/port-words.ts`): `said` where its counterpart is there or a reason says why there is none, `unsaid` where neither is, `blank` where the reason says nothing, `stale` where a reason stands beside a counterpart. A verb a general tool serves names it (`through`, `apply` or `delete`), `said` only where that tool reaches the verb's endpoint. Anything but `said` is refused, on whichever seat it is.",
+      "type": "PairVerdict"
     },
     {
       "term": "Definition files",
@@ -573,8 +596,37 @@
     },
     {
       "term": "Field shape",
-      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, changes for an applying node to carry out, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
+      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, changes for an applying node to carry out, asks of the person around its gate, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
       "type": "FieldShape"
+    },
+    {
+      "term": "Step ask",
+      "meaning": "one thing a step asks of the person around its gate, beside the yes: a wait on a run or a card, or a thing only a person can do outside Nemia; served on the step with its state, what it waits on and whether that can never succeed without a person (`never`), the steps an approval holds for it first (`before`), and the command that meets it (`stepAsks`). It never blocks the approval. A choice between options is a question, and a card to file is a change.",
+      "type": "StepAsk"
+    },
+    {
+      "term": "Step asking",
+      "meaning": "what a step at its gate asks besides the yes, as counts: the open waits, the open things to do, and the changes its approval carries out; served on the run (`status.asking`) and said by `askingWords`, one wording for the runs list, the feed and the board.",
+      "type": "StepAsking"
+    },
+    {
+      "term": "Step ask kind",
+      "meaning": "which of the two a step ask is: `wait`, met when the run or the card's work succeeds, or `do`, met when a person says it is done.",
+      "type": "StepAskKind"
+    },
+    {
+      "term": "Step ask state",
+      "meaning": "where a step ask stands: `open` or `met`.",
+      "type": "StepAskState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out at each read from the awaited run or the written condition, never written down"
+      }
+    },
+    {
+      "term": "Step ask target",
+      "meaning": "what a wait names: a `Run` or a `Card`.",
+      "type": "StepAskTarget"
     },
     {
       "term": "Field widget",
@@ -583,13 +635,27 @@
     },
     {
       "term": "View part",
-      "meaning": "what one node of a closeout's view is drawn by: a stack of nodes, a group of them under a title, or the part a field's widget picks (prose, a tag, a figure, a yes or no, a list, a table, an object's rows, a link, a copied id, a step's parts, its changes, its questions, its budgets, or its JSON); each surface draws a part with its own component (`VIEW_PARTS`, `packages/objects/src/words.ts`).",
+      "meaning": "what one node of a closeout's view is drawn by: a stack of nodes, a group of them under a title, or the part a field's widget picks (prose, a tag, a figure, a yes or no, a list, a count of a list, the first few of a list, a table, an object's rows, a link, a copied id, a step's parts, its changes, its questions, its budgets, or its JSON); a node names its field and holds no copy of its value, which a surface reads from the closeout's `output` (`partPropsOf`, `packages/objects/src/view.ts`) and draws with its own component (`VIEW_PARTS`, `packages/objects/src/words.ts`).",
       "type": "ViewPart"
+    },
+    {
+      "term": "Gate view",
+      "meaning": "what a step's gate shows of its closeout, written by the step's author as a second, short view (`gateView:`) and served beside the closeout's own as `gateView`: it may leave fields out, and what reads only empty fields is not drawn (`gateViewOf`, `packages/objects/src/gate-view.ts`); a step with none shows the plain form.",
+      "type": "GateView"
     },
     {
       "term": "View source",
       "meaning": "who wrote a closeout's view: Nemia's default, a stack of its fields, or the step's author, whose view is filled for each closeout (`authoredViewOf`, `packages/objects/src/authored-view.ts`) with every field that holds something drawn (`VIEW_SOURCES`, `packages/objects/src/words.ts`).",
       "type": "ViewSource"
+    },
+    {
+      "term": "Partial answer",
+      "meaning": "a run's or a step's read narrowed by its `keys`: the keys asked, and under `answer` those alone of what the whole read answers, each row of a list keeping the name that says which it is (`keysPicked`, `packages/objects/src/keys-asked.ts`).",
+      "type": "PartialAnswer"
+    },
+    {
+      "term": "Artifacts part",
+      "meaning": "the part of a step's read that lists the files each closeout handed on, given only where `include` or a key names it; without it a closeout lists none and says how many it left out (`artifactsLeftOut`, `STEP_PARTS`, `packages/objects/src/step-api.ts`)."
     },
     {
       "term": "Card act",
@@ -648,8 +714,18 @@
     },
     {
       "term": "File",
-      "meaning": "a file a factory keeps for a start to hand its run's steps, as the model APIs' Files API keeps one: uploaded once, its own request, as a form of one part (`POST /api/namespaces/<namespace>/files`), 64 MiB at most (`FILE_LIMIT`) and kept a day from its last write (`FILE_KEPT_FOR`), or while an inbox card names it, and answered as its file object, whose id (`file_…`) a start in the same namespace names as an input's `file` (`FileObject`, `packages/objects/src/file.ts`); its bytes streamed again at `GET /api/namespaces/<namespace>/files/<id>/content`; its `digest` is sha256 of its bytes, `sha256:<hex>` (`FILE_DIGEST`).",
+      "meaning": "a file a factory keeps for a start to hand its run's steps, as the model APIs' Files API keeps one: uploaded once, its own request, as a form of one part (`POST /api/namespaces/<namespace>/files`), 64 MiB at most (`FILE_LIMIT`) and kept a day from its last write (`FILE_KEPT_FOR`), or while an inbox card names it, and answered as its file object, whose id (`file_…`) a start in the same namespace names as an input's `file` (and a factory's import, in `default`, as the export it files), and sent with a token or by an upload link (`FileObject`, `packages/objects/src/file.ts`); its bytes streamed again at `GET /api/namespaces/<namespace>/files/<id>/content`; its `digest` is sha256 of its bytes, `sha256:<hex>` (`FILE_DIGEST`).",
       "type": "FileObject"
+    },
+    {
+      "term": "Upload link",
+      "meaning": "a one-use link by which a client that holds no token uploads one File to one namespace (`POST /api/namespaces/<namespace>/files/link`, the MCP port's `upload_link`): its url, which carries its own secret, when it lapses, ten minutes after it was asked, and the command line that sends a file to it (`UploadLink`, `packages/objects/src/file-api.ts`). The upload is recorded as made by whoever asked for the link, and judged by the roles they hold as it is used. A ticket of the store, which keeps its secret's digest alone (`packages/agent-orchestrator/src/pairing/upload-link.ts`).",
+      "type": "UploadLink"
+    },
+    {
+      "term": "Export link",
+      "meaning": "a one-use link by which a client that holds no token reads one factory's export (`POST /api/factories/<name>/export/link`, the MCP port's `factory_export`): its url, which carries its own secret, when it lapses, ten minutes after it was asked, the command line that saves the export as a file, and what stays on the source (`FactoryExportLink`, `packages/objects/src/factory-move.ts`). The export is made once before the link is, so what refuses it refuses the call. Read as whoever asked for the link, by the roles they hold as it is used. A ticket of the store, as an upload link is (`packages/agent-orchestrator/src/pairing/pairing.store.ts`).",
+      "type": "FactoryExportLink"
     },
     {
       "term": "File pointer",
@@ -882,6 +958,7 @@
           "packages/objects/src/words.ts",
           "packages/agent-orchestrator/contracts/ticket.contract.ts",
           "packages/agent-orchestrator/contracts/ticket-machine.contract.ts",
+          "packages/agent-orchestrator/contracts/upload-link.contract.ts",
           "packages/agent-orchestrator/src/pairing/ticket.ts",
           "packages/agent-orchestrator/src/pairing/pairing.store.ts"
         ],
@@ -1406,7 +1483,7 @@
     },
     {
       "term": "NoSession",
-      "meaning": "no session of a step or of the chat is filed to hear anything: a step between tries, or the chat before its first task.",
+      "meaning": "no session of a step or of the chat is there to hear anything: a step between tries or filed and not begun, or the chat before its first task.",
       "type": "CauseCode"
     },
     {

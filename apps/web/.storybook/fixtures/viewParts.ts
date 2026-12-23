@@ -2,9 +2,10 @@
  * What the stories of a field's parts read (`components/closeout/ViewNode`, the closeout reader): a reviewing step's closeout with a
  * field of every kind a schema can say, so its view holds every part the catalog names, and what its gate made of its shaped fields.
  */
-import { defaultViewOf, fieldChanges, proposedOf, type FieldShape } from 'objects';
+import { defaultViewOf, fieldChanges, proposedOf, type FieldShape, type StepAsk } from 'objects';
 import type { StepView } from '../../src/lib/runView';
 import { closeoutRun } from './closeout';
+import { ASKS } from './gate';
 import { definitionsNow, reviewGrown, toolsChanged } from './proposals';
 
 /** The one question the reviewing step leaves open. */
@@ -32,10 +33,12 @@ const SHAPED_GATE = {
   budgets: {
     from: 'proposed' as const,
     steps: [
-      { step: 'review', usd: 60, said: '$60.00', why: 'Five parts, as the two wide runs took.', workflow: 40, above: true },
-      { step: 'land', usd: 8, said: '$8.00', why: null, workflow: 16, above: false },
+      { step: 'review', usd: 60, said: '$60.00', why: 'Five parts, as the two wide runs took.', workflow: 40, above: true, measured: null, spent: 0 },
+      { step: 'land', usd: 8, said: '$8.00', why: null, workflow: 16, above: false, measured: null, spent: 0 },
     ],
     said: 'spent $3.10 so far; at most $71.10 under these caps',
+    spent: { usd: 3.1, said: '$3.10' },
+    rest: { usd: 0, uncapped: [] },
   },
   changes: [
     {
@@ -55,6 +58,9 @@ const SHAPED_GATE = {
     },
   ],
 };
+
+/** What the reviewing step asks around its gate: a wait at work, one met, one never met on its own, a thing to do open and one done. */
+const ASKED: readonly StepAsk[] = [ASKS.open, ASKS.met, ASKS.never, ASKS.toDo, ASKS.done];
 
 /** A reviewing step's closeout with a field of every kind a schema can say, shaped or plain, and no view of its author's. */
 const SHAPED = {
@@ -81,6 +87,7 @@ const SHAPED = {
       { step: 'review', usd: 60, why: 'Five parts, as the two wide runs took.' },
       { step: 'land', usd: 8 },
     ],
+    asks: ASKED.map(({ name, kind, words, why }) => ({ name, kind, what: words, why })),
     odd: [1, 'two', { three: 3 }],
   },
   schema: {
@@ -97,9 +104,10 @@ const SHAPED = {
     open: { type: 'array' },
     changes: { type: 'array' },
     budgets: { type: 'array' },
+    asks: { type: 'array' },
     odd: { type: 'array' },
   },
-  shapes: { pr: 'link', head: 'commit', cut: 'parts', open: 'questions', changes: 'changes', budgets: 'budgets' },
+  shapes: { pr: 'link', head: 'commit', cut: 'parts', open: 'questions', changes: 'changes', budgets: 'budgets', asks: 'asks' },
   questions: [{ field: 'open', questions: [SPLIT] }],
   thing: 'corrections',
 };
@@ -119,5 +127,5 @@ const SHAPED_VIEW = defaultViewOf(
 export const shapedRun = () => {
   const run = closeoutRun(SHAPED);
   const closeout = { ...run.step.closeout, view: SHAPED_VIEW };
-  return { ...run, step: { ...run.step, closeout, gate: SHAPED_GATE } as unknown as StepView };
+  return { ...run, step: { ...run.step, closeout, gate: SHAPED_GATE, stepAsks: ASKED } as unknown as StepView };
 };

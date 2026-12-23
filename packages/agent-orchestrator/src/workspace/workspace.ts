@@ -458,8 +458,9 @@ export function givenPlan(run: Pick<Run, 'place' | 'isolate' | 'inputs' | 'cards
 
 /**
  * Which workspace a step needs (`WorkspacePlan`). Pure. A fan-in
- * merges onto the first of its parents by name. Followers that a condition routes apart (`routedApart`) are one line, which `ranShape`
- * has already made of them: the one a run takes is its parent's only follower, and inherits.
+ * merges onto the first of its parents by name. Followers that can never work beside each other (`routedApart`: a condition routes them
+ * apart, or one of them has no workspace) are one line, which `ranShape` has already made of them: the one that works is its parent's only
+ * follower, and inherits.
  * @param steps The workflow's steps.
  * @param step The step asked about.
  */
@@ -474,19 +475,27 @@ export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
 }
 
 /**
- * Whether two followers can never both run in one run: routes of one and the same condition start both, and no route starts
- * both. A run takes one route of a condition, so such followers are no siblings at work beside each other. A follower no route
- * starts is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
- * @param a One follower: the condition whose routes start it and the routes that do.
+ * Whether two followers can never work beside each other in one run: one of them works in no workspace, so it is no line of work; or
+ * routes of one and the same condition start both, and no route starts both, since a run takes one route of a condition. Of two that
+ * both work, one no route starts is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
+ * @param a One follower: whether it works in a workspace, the condition whose routes start it and the routes that do.
  * @param b The other follower.
  * @public
  */
 export const routedApart: RoutedApart = (a, b) =>
-  a.condition !== null &&
-  a.condition === b.condition &&
-  a.routes !== null &&
-  b.routes !== null &&
-  !a.routes.some((route) => b.routes?.includes(route));
+  !a.works ||
+  !b.works ||
+  (a.condition !== null &&
+    a.condition === b.condition &&
+    a.routes !== null &&
+    b.routes !== null &&
+    !a.routes.some((route) => b.routes?.includes(route)));
+
+/**
+ * Whether a node works in a workspace, as a session and a command do; a card, a workflow and a wait node have none. A node frozen before
+ * nodes had kinds is known as a workflow node by the workflow it names.
+ */
+const works = (s: StepSpec) => s.kind !== 'card' && s.kind !== 'workflow' && s.kind !== 'wait' && s.workflow === undefined;
 
 /** The leaf a run's own line of work is cut under: `worktrees/<run>/run`, on the branch its place names for that leaf. */
 export const LINE_NAME = 'run';
@@ -517,9 +526,9 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
 /**
  * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
  * instead, its own workspace being that parent's; and `step` waiting only on the parents that ran — filed, or a condition's first parent
- * that was — so a skipped one, never filed, is no line of work to merge. A follower the condition routes apart from `step` (`routedApart`:
- * both run on routes of one condition, sharing none) is left out too, since a run takes one of them: `step` is then its parent's only
- * follower and continues its worktree and branch. A workflow with no condition is the workflow. Pure.
+ * that was — so a skipped one, never filed, is no line of work to merge. A follower that can never work beside `step` (`routedApart`: both
+ * run on routes of one condition, sharing none, or one of them has no workspace) is left out too: `step` is then its parent's only
+ * follower and continues its worktree and branch. A workflow of steps with no condition is the workflow. Pure.
  * @param run The run's steps, which say which were filed.
  * @param steps The run's workflow.
  * @param step The step whose workspace is cut.
@@ -536,7 +545,7 @@ export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], st
   const parents = (s: StepSpec) => [...new Set(s.after.flatMap((a) => through(a)))];
   const routedOf = (s: StepSpec) => {
     const condition = conditionOf(s, steps);
-    return { condition: condition?.name ?? null, routes: condition === undefined ? null : routesTo(condition, s.name) };
+    return { works: works(s), condition: condition?.name ?? null, routes: condition === undefined ? null : routesTo(condition, s.name) };
   };
   const shaped = steps
     .filter((s) => s.routes === undefined && (s.name === step.name || !routedApart(routedOf(s), routedOf(step))))

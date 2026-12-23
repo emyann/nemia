@@ -1,0 +1,11 @@
+{
+  "root": "root",
+  "elements": {
+    "root": { "type": "Stack", "props": {}, "children": ["approach", "files", "steps", "tests", "risks", "field:parts"] },
+    "approach": { "type": "Prose", "props": { "text": { "$state": "/output/approach" } }, "children": [] },
+    "files": { "type": "Count", "props": { "items": { "$state": "/output/changes" }, "one": "file", "many": "files" }, "children": [] },
+    "steps": { "type": "Count", "props": { "items": { "$state": "/output/steps" }, "one": "step", "many": "steps" }, "children": [] },
+    "tests": { "type": "Count", "props": { "items": { "$state": "/output/tests" }, "one": "test", "many": "tests" }, "children": [] },
+    "risks": { "type": "First", "props": { "title": "Risks", "items": { "$state": "/output/risks" }, "most": 3 }, "children": [] }
+  }
+}

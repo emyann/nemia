@@ -39,7 +39,7 @@ import { MEMORY } from '../nemia/memory.verb.ts';
 import { SERVICE_COMMANDS } from '../service/restart.verb.ts';
 import { AUDIT_COMMANDS } from '../audit/commands.verb.ts';
 import { TOKEN_COMMANDS } from '../token/commands.verb.ts';
-import { PAIRING_COMMANDS } from '../pairing/commands.verb.ts';
+import { PAIRING_COMMANDS, UPLOAD_LINK } from '../pairing/commands.verb.ts';
 import { NEEDS_COMMANDS } from '../needs/commands.verb.ts';
 import { CLAUDE_TOKEN_COMMANDS } from '../sign-in/sign-in.verb.ts';
 import { RELEASES } from '../release/upgrade.verb.ts';
@@ -100,6 +100,7 @@ export const COMMANDS: readonly (Command | Served)[] = [
   ...TOKEN_COMMANDS,
   ...AUDIT_COMMANDS,
   ...PAIRING_COMMANDS,
+  tableEntry(UPLOAD_LINK),
   ...CLAUDE_TOKEN_COMMANDS,
   ...RELEASES,
   ...VERSIONS,

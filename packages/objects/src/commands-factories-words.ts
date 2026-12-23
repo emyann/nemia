@@ -11,6 +11,12 @@ const textOf = (args: Args, key: string) => {
   return typeof value === 'string' ? value : undefined;
 };
 
+/** The tool each flag that writes picks: bare, the verb is the read. */
+const PUT = 'factory_words_put';
+
+/** What each flag that says where the instruction is kept is on the port. */
+const PLACE = { tool: PUT, keys: ['place'] } as const;
+
 /** `flag`, the words of one part to write from a file the command line reads, or `-` for stdin. */
 const fileFlag = (flag: '--rules' | '--instruction', key: 'rulesFile' | 'instructionFile', part: string) =>
   ({
@@ -19,7 +25,7 @@ const fileFlag = (flag: '--rules' | '--instruction', key: 'rulesFile' | 'instruc
     key,
     takes: `${flag} takes the file whose words to write as ${part}, or - to read them from stdin: nemia factory words <name> ${flag} <path>`,
     twice: `nemia factory words takes ${flag} once: a factory keeps one ${part}.`,
-    only: { side: 'cli', why: 'the api is sent the words themselves, never a path to read' },
+    port: { tool: PUT, keys: [flag === '--rules' ? 'rules' : 'instruction'] },
   }) satisfies Flag;
 
 const RULES = fileFlag('--rules', 'rulesFile', 'file of rules');
@@ -30,6 +36,7 @@ const PATH = {
   flag: '--path',
   kind: 'text',
   key: 'path',
+  port: PLACE,
   takes: "--path takes a file's path from the factory's first folder: nemia factory words <name> --path docs/NEMIA.md",
   twice: 'nemia factory words takes --path once: a factory reads one instruction.',
 } satisfies Flag;
@@ -39,15 +46,15 @@ const FLAGS = ['--rules', '--clear-rules', '--instruction', '--clear-instruction
 
 /** `nemia factory words`'s spec: the factory's name, then at most one flag, each writing one part. */
 const WORDS_SPEC: Spec = {
-  positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
+  positionals: [{ key: 'factory', takes: 'required', kind: 'name', port: { keys: ['name'] } }],
   flags: [
     RULES,
-    { flag: '--clear-rules', kind: 'switch', key: 'clearRules' },
+    { flag: '--clear-rules', kind: 'switch', key: 'clearRules', port: { tool: PUT, keys: ['rules'] } },
     INSTRUCTION,
-    { flag: '--clear-instruction', kind: 'switch', key: 'clearInstruction' },
+    { flag: '--clear-instruction', kind: 'switch', key: 'clearInstruction', port: { tool: PUT, keys: ['instruction'] } },
     PATH,
-    { flag: '--store', kind: 'switch', key: 'store' },
-    { flag: '--clear-place', kind: 'switch', key: 'clearPlace' },
+    { flag: '--store', kind: 'switch', key: 'store', port: PLACE },
+    { flag: '--clear-place', kind: 'switch', key: 'clearPlace', port: PLACE },
   ],
   unknown: (arg) =>
     `nemia factory words takes one factory's name, then at most one of ${FLAGS.join(', ')}, not ${arg}: nemia factory words <name> [--rules <path>|- | --clear-rules | --instruction <path>|- | --clear-instruction | --path <path> | --store | --clear-place].`,

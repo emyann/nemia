@@ -140,8 +140,9 @@ install. You upgrade the server from your laptop with a different command (see [
 
 ## Connect a coding agent
 
-A coding agent on your laptop can operate the store through its MCP port, `/mcp`. Every command is a tool, and the port also provides
-instructions and Nemia's skills, which explain how to operate it. `nemia pair` prints the command that connects Claude Code to it,
+A coding agent on your laptop can operate the store through its MCP port, `/mcp`. What you do to the store from the command line, it does
+with the port's tools. Commands for the machine itself, such as the service's, stay in your shell. The port also provides
+instructions and Nemia's skills, which explain how to operate the store. `nemia pair` prints the command that connects Claude Code to it,
 once for all projects:
 
 ```bash
@@ -165,6 +166,13 @@ instructions:
 [mcp_servers.nemia]
 url = "http://<address>:8787/mcp"
 ```
+
+An agent can attach files to a card or give them to a run. Up to 1 MiB, a file goes in the call itself. For a larger one, up to
+64 MiB, the agent asks for a link with the `upload_link` tool and sends the file to it. Each link takes one file and expires after ten
+minutes. An agent reads a file a card carries the same way, from a link instead of in the call.
+
+An agent can also install skills, catalogs, and plugins, read the audit record if its role allows it, and
+[move a factory to another store](/docs/factories/#from-an-agent).
 
 ## What is in place
 
@@ -218,7 +226,8 @@ nemia bare allow
 nemia bare off
 ```
 
-`nemia bare` shows where the server stands, and `off` takes your word back. Only a person can change it, never an agent.
+`nemia bare` shows where the server stands, and `off` takes your word back. Only a person can change it, never an agent. The board's
+Setup page shows the same and has the switch. While sessions run without a wall, every page shows **Bare** at its foot.
 
 ## Activate a harness
 
@@ -335,7 +344,7 @@ Set `NEMIA_RELEASE_CHECK=off` in its environment to turn this off. A checkout of
 
 The board's _Settings_ page opens on the server's release: the one it runs and, once the daemon has found a newer one, that release
 with a link to its notes and an _Upgrade_ button. Clicking it asks for confirmation, then runs `nemia upgrade <tag>` on the server,
-exactly as if you typed it there. Its output streams as it runs. Partway through, the daemon restarts on the new release. The page
+exactly as if you typed it there. It runs while the server is paused too, and the pause stays on. Its output streams as it runs. Partway through, the daemon restarts on the new release. The page
 says so, and reads the output again once the daemon is back. It then shows the release the server now runs, or the upgrade's error
 and its log, with the server still on its previous release. Anything the new release needs before runs can start is shown next to
 it, with its fix.

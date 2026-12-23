@@ -15,7 +15,10 @@ export const FACTORY_SERVER_SIGN_IN_WORDS = {
   served: [{ endpoint: 'mcpservers.signInState' }],
   usage: SIGN_IN_USAGE,
   help: ["where the sign-in of a factory's MCP server stands, as YAML;", '--json: as JSON'],
-  spec: answerSpec('factory server sign-in', SIGN_IN_USAGE, ['factory', 'server']),
+  spec: answerSpec('factory server sign-in', SIGN_IN_USAGE, ['factory', 'server'], [], {
+    factory: { keys: ['namespace'] },
+    server: { keys: ['name'] },
+  }),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;

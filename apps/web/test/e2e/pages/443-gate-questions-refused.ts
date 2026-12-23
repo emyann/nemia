@@ -42,10 +42,9 @@ export default {
       await idle(refused);
       await openedPart(refused, gated);
       const gate = refused.locator(`section[aria-label="The gate of ${gated}"]`);
-      const asked = gate.locator(`section[aria-label="What ${gated} asks"]`);
-      await asked.getByRole('button', { name: 'Use recommended' }).click();
+      const asked = gate.locator('[data-gate-questions]');
       await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[0].label}"]`).click();
-      const approve = gate.getByRole('button', { name: 'Approve', exact: true });
+      const approve = gate.getByRole('button', { name: 'Answer and approve', exact: true });
       await expectVisible(
         gate.locator('form[aria-label^="Approve"] button[type="submit"]:enabled'),
         `${cut.title} and ${where.title} answered`,
@@ -70,7 +69,7 @@ export default {
         throw new Refused(
           `the api refuses answers to a step that asks none now, in answerRefusal's words — it answered ${answered.status()}: ${JSON.stringify(error)}`,
         );
-      const refusal = gate.locator('form[aria-label^="Approve"] [data-refused]');
+      const refusal = gate.locator('[data-refused]');
       await expectVisible(refusal.getByText('Not approved. The api refused it:'), 'the refusal is shown beside Approve, not swallowed');
       const shown = await refusal.locator('p.font-mono').textContent();
       if (shown !== error)

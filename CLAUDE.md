@@ -145,11 +145,11 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   precedence, and the routing rule that says which layer owns a new instruction (*Where a new instruction goes*).
 - An agent's questions are an output field `{ "x-shape": "questions" }`, expanded by `packages/agent-orchestrator/src/question/question.ts`.
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
-- **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all five: what reaches past the step is in
-  `packages/templates/sdlc/fences/`, each rule with its reason beside it (`every-agent.deny.yaml`: a push, a kill by name, a session by
-  hand, the harness's settings, GitHub's merge; `machine.deny.yaml`: what nemia does on this machine without its api, or as the person),
-  and each denies an edit of the store's definitions; Seldon, Agora and Grace deny `gh` whole besides. **Add a deny only for harm outside the step's
-  own workspace**: a rule that stops ordinary work costs more than it saves, and isolation is to carry the rest. Iris, Agora
+- **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all five: what reaches past the step and the wall does not hold is in
+  `packages/templates/sdlc/fences/every-agent.deny.yaml`, each rule with its reason beside it (a push, a kill by name, a session by
+  hand, the harness's settings, GitHub's merge); Seldon, Agora and Grace deny `gh` whole besides. The store, its definitions and the client's config are the wall's to
+  hold (`packages/agent-orchestrator/test/check-wall.boundary.test.ts`), and no fence names them. **Add a deny only for harm outside the step's
+  own workspace that the wall lets through**: a rule that stops ordinary work costs more than it saves. Iris, Agora
   and Usher are read-only, and Seldon writes only what his step names (a contract), by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
   `packages/templates/test/fences.test.ts` proves on their rendered fences, through the test kit's matcher (`test-kit/fence`), that ordinary work
   runs and each call past the step is refused; `packages/agent-orchestrator/test/agent-fences.test.ts` proves what such rules reach

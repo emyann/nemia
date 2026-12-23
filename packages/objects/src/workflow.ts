@@ -64,6 +64,7 @@ export const NODE_KEYS = [
   'produces',
   'output',
   'view',
+  'gateView',
   'tally',
   'loop',
   'rounds',
@@ -150,6 +151,7 @@ export const NODE_KEY_FORM = {
   produces: 'text',
   output: 'schema',
   view: 'text',
+  gateView: 'text',
   tally: 'list',
   loop: 'step',
   rounds: 'count',
@@ -205,6 +207,7 @@ export const NODE_KIND_KEYS = {
     'produces',
     'output',
     'view',
+    'gateView',
     'tally',
     'loop',
     'rounds',
@@ -239,6 +242,7 @@ export const NODE_KIND_KEYS = {
     'produces',
     'output',
     'view',
+    'gateView',
     'tally',
   ],
   workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
@@ -252,6 +256,7 @@ export const NODE_KIND_KEYS = {
     'produces',
     'output',
     'view',
+    'gateView',
     'retries',
     'checkFailurePolicy',
     'deadlineSeconds',
@@ -444,6 +449,11 @@ const stepKeyFields = {
   view: Schema.optionalKey(
     Text.annotate({
       description: 'A json-render file beside the step: how its closeout reads, placing the fields its output declares by name.',
+    }),
+  ),
+  gateView: Schema.optionalKey(
+    Text.annotate({
+      description: 'A json-render file beside the step: what its gate shows of its closeout, short, in place of the plain form.',
     }),
   ),
   tally: Schema.optionalKey(

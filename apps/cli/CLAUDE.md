@@ -100,14 +100,16 @@ this machine's daemon, reached through its api. It sits beside the board, above 
 - **`nemia decide` is a verb of the client's own** (`src/objects/decide.ts`, the untangle intent's Q14): it prints the screen of the
   api's one decide read model and, at a terminal, runs the `nemia` command a person picks as this client runs it; a `git` command it
   prints and never runs. The client judges nothing: `nemia apply -f`
-  (`src/objects/apply.ts`, resource-objects' decision 5), which writes each object a file holds through the typed client as its kind
-  takes it (`applyOf`, proved by `contracts/apply.contract.ts`), and `nemia propose` (`src/objects/propose.ts`) and `nemia proposals approve|decline`
+  (`src/objects/apply.ts`, resource-objects' decision 5), which writes each object a file holds as its kind
+  takes it, by the rule the MCP port shares (`objects`' `applyPlanOf`, `packages/objects/src/apply.ts`, proved by its contract) and
+  sent through the typed client (`src/objects/writes.ts`), and `nemia propose` (`src/objects/propose.ts`) and `nemia proposals approve|decline`
   (`src/commands/rest/proposals.ts`, their words `objects`' own), which ask the api to make and judge a proposal; the api judges who may. A command's name is the longest of
   `MOVED_COMMANDS` its words open with, else its first word (`nameOf`, after `objects`' `renamedIn`): `inbox add` over `inbox`, and a
   word a command does not take refused by its words (`apps/cli/test/route.test.ts`).
-- **The client's own verbs, `get`, `apply` and `explain`, call each kind through `KIND_CALLS`** (`src/objects/kinds.ts`), a table total
-  over `objects`' `KINDS`: a kind added to the package fails the typecheck here until it is mapped. Each says its own `--help`. A word names a resource by discovery (`GET /api`,
-  `resourceNamed`), and `explain` reads the fields off `OpenApi.fromApi(Api)`, the document the api serves, computed here. YAML is read
+- **The client's own verbs read, delete, label and copy each kind through `KIND_CALLS`** (`src/objects/kinds.ts`), a table total
+  over `objects`' `KINDS`, and write one by `objects`' `APPLY_RULES`: a kind added to the package fails the typecheck here until it is mapped. Their words, spec and `--help` are `objects`' (`GET_WORDS` and its
+  neighbours, `manual`), read by `typedOf` (`src/objects/typed.ts`) through `parseArgv`: an option is added to the spec, never read by hand. A word names a resource by discovery (`GET /api`,
+  `resourceNamed`), and `explain` reads the fields by `objects`' `fieldRowsOf`, off the document the api serves, computed here. YAML is read
   and written with `yaml`.
 - **Every request carries the session's token** where `WF_SESSION_TOKEN` is set and not empty, as `Authorization: Bearer <token>`
   (`callerToken` and `sessionHeaders`, `src/client.ts`), on the typed client, the readiness probe and the feed's stream alike; else the

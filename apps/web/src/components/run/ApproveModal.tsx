@@ -1,14 +1,16 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { IconButton, ModalDialog, Title } from '@/components/ui/ds';
+import { Dialog, IconButton, Modal, Title } from '@/components/ui/ds';
 import { CutFrame, CutPress, type FrameHue } from '@/components/look';
 import { agentsQuery } from '@/lib/api/agents';
-import { CUT_MODAL } from '@/lib/classes';
+import { CUT_MODAL, GROWS_FROM_PRESS } from '@/lib/classes';
+import { gateOfStep } from '@/lib/gate';
 import { useStepView } from '@/lib/runView';
 import { WAIT_ACTIONS } from '@/lib/words';
 import type { WaitAction as Action } from '../../../contracts/wait-action.contract.ts';
 import { Answered } from '../gate/Ask';
+import { Gate } from '../gate/Gate';
 import { StepPart } from '../step/part/StepPart';
 import { Unread } from '../step/StepBar';
 
@@ -34,9 +36,20 @@ function Framed({ hue, said, onClose, children }: { hue: FrameHue; said: string;
   );
 }
 
+/** The sheet of a gate: one cut frame that waits on you, which scrolls inside when the gate is taller than the window. */
+function Sheet({ children }: { children: ReactNode }) {
+  return (
+    <CutFrame hue="yours" size={24} className="w-[min(46rem,calc(100vw-2rem))]">
+      <div data-approve-modal className="@container/sheet max-h-[calc(100dvh-2rem-2px)] overflow-y-auto">
+        <div className="p-4 @lg/sheet:p-6">{children}</div>
+      </div>
+    </CutFrame>
+  );
+}
+
 /**
- * The step `step` of the run `run` read once the modal opens (it and the steps that hand it what it got, no other), and the agents:
- * the step's part at M, which holds the gate's own approve and send back, or
+ * The step `step` of the run `run` read once the modal opens (it and the steps that hand it what it got, no other), and the agents: where
+ * the step waits at its gate, the gate (`Gate`), its close in its own head; else the step's part at M, or
  * the step's questions and its answer, as the run's page offers them, its body drawn in the modal's one frame, in the step's hue, under
  * the title `said` and its close.
  */
@@ -48,6 +61,13 @@ function Opened({ run, step, said, onClose }: { run: string; step: string; said:
       <Framed hue="none" said={said} onClose={onClose}>
         <Unread id={run} error={error} />
       </Framed>
+    );
+  const own = view.steps.find((s) => s.name === step);
+  if (own && gateOfStep(view, own))
+    return (
+      <Sheet>
+        <Gate run={view} step={own} place="sheet" onClose={onClose} />
+      </Sheet>
     );
   return (
     <StepPart
@@ -73,18 +93,27 @@ function markOf({ verb, step }: Action) {
   return { 'data-fix': step };
 }
 
+/** Where the modal grows from: the middle of what was pressed, from the middle of the window, where the kit centres its panel. */
+const pressOf = (pressed: Element) => {
+  const at = pressed.getBoundingClientRect();
+  return {
+    '--press-x': `${at.left + at.width / 2 - window.innerWidth / 2}px`,
+    '--press-y': `${at.top + at.height / 2 - window.innerHeight / 2}px`,
+  } as CSSProperties;
+};
+
 /**
  * A waiting card's button, `action`: its verb alone on its face, Approve or Answer, whatever the step's name, and the verb with the step
- * as its name and its hover (`WAIT_ACTIONS`); and the modal it opens, named so too: the step's part at M, as the run's page draws it.
- * At an approval's gate, the closeout it asks to approve, its questions, budgets, round and checks, ending in Approve and Send back, both
- * the gate's own; at a step that waits on an answer, what it needs, its questions and the answer that asks its next try. The part's own
- * cut frame is the modal's one frame, the title and its close inside it: the kit's dialog draws no surface of its own around it, and
- * keeps the scrim, the focus trap and Escape. The modal closes once the api has taken the answer (`Answered`).
+ * as its name and its hover (`WAIT_ACTIONS`); and the modal it opens, named so too. At an approval's gate, the whole gate; at a step that
+ * waits on an answer, its part at M: what it needs, its questions and the answer that asks its next try. What it holds draws the modal's
+ * one cut frame: the kit's dialog draws no surface of its own around it, and keeps the scrim, the focus trap and Escape. The modal
+ * grows out of the press that opened it and shrinks back into it, and closes once the api has taken the answer (`Answered`).
  * @param props.run The run's id.
  * @param props.action What the button does, and the name of the step that waits.
  */
 export function WaitAction({ run, action }: { run: { id: string }; action: Action }) {
   const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState<CSSProperties>({});
   const close = () => setOpen(false);
   const { face, named } = WAIT_ACTIONS[action.verb];
   const said = named(action.step);
@@ -92,17 +121,24 @@ export function WaitAction({ run, action }: { run: { id: string }; action: Actio
   return (
     <>
       <span title={said} className="inline-flex">
-        <CutPress {...marked} aria-label={said} onPress={() => setOpen(true)}>
+        <CutPress
+          {...marked}
+          aria-label={said}
+          onPress={(event) => {
+            setFrom(pressOf(event.target));
+            setOpen(true);
+          }}
+        >
           {face}
         </CutPress>
       </span>
-      <ModalDialog isOpen={open} onClose={close} title={said} className={CUT_MODAL}>
-        {open && (
+      <Modal isOpen={open} onOpenChange={setOpen} style={from} isAnimated={false} className={GROWS_FROM_PRESS}>
+        <Dialog title={said} className={CUT_MODAL}>
           <Answered.Provider value={close}>
             <Opened run={run.id} step={action.step} said={said} onClose={close} />
           </Answered.Provider>
-        )}
-      </ModalDialog>
+        </Dialog>
+      </Modal>
     </>
   );
 }

@@ -234,7 +234,7 @@ rm "$S"/node_modules; git worktree remove "$S"
      **On a machine that cannot wall its sessions** (`nemia bare` says), the first upgrade onto a release that walls them is refused once,
      before the switch, with what to install. Install it and type the upgrade again. To go on with no wall instead, type these in order:
      `nemia pause` (each session parks at its next tool call), the same `nemia upgrade <tag>` (it goes on this time, and a person's pause stands
-     through it), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
+     through it; asked through the api, `nemia server upgrade <tag>`, it starts under the pause too), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
      session the restart parks ends unstartable on the new release, for a person to retry.
   3. Jobs and their checks are not paused, nor waited for — a landing's check waiting on CI among them: they run on, on the release
      they started on, since the take-over's pause has no timeout and the restart signals the daemon alone (`KillMode=process`), and
@@ -333,6 +333,11 @@ rm "$S"/node_modules; git worktree remove "$S"
   (`nemia get runs` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the setting
   `landingCheckMemory`, which sdlc no longer has, and keep `landingRefresh`, `landingDerives` and `landingInstall` (the program reads them). The
   `localCheck` the program is handed holds no single quote.
+- **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
+  credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
+  `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then
+  `nemia factory upgrade <factory> --to 20.0.0`. Nothing in the machinery holds the order, and a factory on an sdlc before 20 goes straight there
+  at its next upgrade.
 - **Never touch the main checkout** (npm, git, a file) while a landing is checking in it.
 
 ### A harness update

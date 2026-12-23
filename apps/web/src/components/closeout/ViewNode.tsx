@@ -1,23 +1,31 @@
 /**
- * The board's drawing of a node of a view (`lib/viewParts.ts`): the component its registry holds for the node's part (`PARTS`), taken
- * through the catalog's door (`components/catalog`). A part of a shaped field is drawn from what the machinery made of the field,
- * which the board reads where it is served: the questions of the closeout, the gate's budgets, the gate's changes with each
- * definition's diff; where there is none, the step's own list, or the field's JSON. A part the board has no component for is a
- * quiet line saying so.
+ * The board's drawing of a node of a view (`lib/viewParts.ts`): the component its registry holds for the node's part (`PARTS`),
+ * taken through the catalog's door (`components/catalog`). A node names its field and holds no value: its props are read from
+ * the closeout's output (objects' `partPropsOf`), and where the output holds none for them the field's JSON is drawn. A part of
+ * a shaped field is drawn from what the machinery made of the field, which the board reads where it is served: the questions of
+ * the closeout, the gate's budgets, the step's asks with their state, the gate's changes with each definition's diff; where there is
+ * none, the step's own list, or the field's JSON. A part the board has no component for is a quiet line saying so. Counts that stand next
+ * to one another share a line that wraps; at a gate a text and a list's items are cut to a few lines, the whole one press away.
  */
 import type { ReactNode } from 'react';
+import { unescapeToken } from 'effect/JsonPointer';
+import { isObject } from 'effect/Predicate';
 import type { Question } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
-import type { ViewElement } from 'objects';
-import type { View, ViewBudgets, ViewChanges, ViewPart } from '@/lib/viewParts';
+import { partPropsOf, type ViewPartProps } from 'objects';
+import type { View, ViewAsks, ViewBudgets, ViewChanges, ViewPart } from '@/lib/viewParts';
 import { Body, Label, Tag } from '@/components/ui/ds';
 import { partTitle } from '@/lib/closeoutDigest';
+import { cn } from '@/lib/utils';
 import {
+  Asks,
   Budgets,
   ChangeList,
   Changes,
   CopyId,
+  Count,
   Figure,
+  First,
   Json,
   Link,
   List,
@@ -30,8 +38,9 @@ import {
 } from '@/components/catalog';
 
 /**
- * What the machinery made of a step's shaped fields, and what the field holds: the step's name, whether its gate waits, the
- * questions read of each field, the gate's budgets and changes, the field's value, and whether its part is headed.
+ * What a view is drawn from beside its nodes: the step's name, whether its gate waits, the questions read of each field, the gate's
+ * budgets and changes, the step's asks, the closeout's output, which every node reads its field from, whether a part of questions is
+ * headed, and what the view is drawn as.
  */
 export type Made = {
   step: string;
@@ -39,27 +48,61 @@ export type Made = {
   questions: (field: string) => readonly Frozen<Question>[] | null;
   budgets: ViewBudgets | null;
   changes: ViewChanges | null;
-  value: unknown;
+  asks: ViewAsks | null;
+  output: Readonly<Record<string, unknown>>;
   headed: boolean;
-  /** Each field's value by its name, for a view that draws several fields: a node `field:<name>` reads its own field's value. */
-  values?: Readonly<Record<string, unknown>>;
-  /** Whether a node `field:<name>` is headed by its field's title, as in a view drawn whole. */
-  titled?: boolean;
+  /** One field's node alone (`part`), a closeout's view whole (`whole`), or a gate's (`gate`): the last two head a field by its title. */
+  drawn: 'part' | 'whole' | 'gate';
+  /** Opens the closeout at a field, from a gate's list that is cut; none where the closeout is already open. */
+  openField?: (field: string) => void;
 };
 
-/** What a part's component is handed: its props, what the machinery made of the step, and the nodes it holds, drawn. */
-type Drawn<K extends ViewPart> = { props: Extract<ViewElement, { type: K }>['props']; made: Made; children: ReactNode };
+/**
+ * What a part's component is handed: its props, its field's value, the field its list is read from, what the machinery made of the
+ * step, and the nodes it holds, drawn.
+ */
+type Drawn<K extends ViewPart> = { props: ViewPartProps[K]; value: unknown; listed: string | null; made: Made; children: ReactNode };
+
+/** The first items of a list; at a gate each is cut short, and a list cut there is pressed open at its field. */
+function FirstPart({ props, listed, made }: Drawn<'First'>) {
+  const { openField } = made;
+  const onAll = openField === undefined || listed === null ? undefined : () => openField(listed);
+  return <First {...props} clamped={made.drawn === 'gate'} onAll={onAll} />;
+}
+
+/** A group's nodes under its title, nearer one another at a gate, where the section's own heading stands over it. */
+function GroupPart({ props, made, children }: Drawn<'Group'>) {
+  const gate = made.drawn === 'gate';
+  return (
+    <section className={cn('flex min-w-0 flex-col', gate ? 'gap-1.5' : 'gap-3')} data-view-group={props.title}>
+      <Label size="medium" component={gate ? 'h4' : 'h3'} colorRole="on-surface-variant" className="uppercase">
+        {props.title}
+      </Label>
+      <div className={cn('flex min-w-0 flex-col', gate ? 'gap-3' : 'gap-4')}>{children}</div>
+    </section>
+  );
+}
+
+/** A text as its markdown, cut at four lines at a gate. */
+const ProsePart = ({ props, made }: Drawn<'Prose'>) =>
+  made.drawn === 'gate' ? (
+    <Body size="medium" component="div" data-gate-text className="line-clamp-4 break-words">
+      <Prose>{props.text}</Prose>
+    </Body>
+  ) : (
+    <Prose>{props.text}</Prose>
+  );
 
 /** The changes of a step: as its gate judged them where it lists any, read only; else the step's own list, or the field's JSON. */
-function ChangesPart({ props, made }: Drawn<'Changes'>) {
+function ChangesPart({ props, value, made }: Drawn<'Changes'>) {
   if (made.changes !== null && made.changes.length > 0) return <Changes step={made.step} changes={made.changes} proposed={made.awaiting} />;
-  return props.items === null ? <Json value={made.value} /> : <ChangeList items={props.items} />;
+  return props.items === null ? <Json value={value} /> : <ChangeList items={props.items} />;
 }
 
 /** The questions read of a field, each with its options; the field's JSON where none was read. */
-function QuestionsPart({ props, made }: Drawn<'Questions'>) {
+function QuestionsPart({ props, value, made }: Drawn<'Questions'>) {
   const questions = made.questions(props.field);
-  if (questions === null || questions.length === 0) return <Json value={made.value} />;
+  if (questions === null || questions.length === 0) return <Json value={value} />;
   return <Questions field={props.field} headed={made.headed} questions={questions} />;
 }
 
@@ -68,16 +111,9 @@ function QuestionsPart({ props, made }: Drawn<'Questions'>) {
  * component here, or one handed props its part does not take, does not compile.
  */
 const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
-  Stack: ({ children }) => <div className="flex min-w-0 flex-col gap-6">{children}</div>,
-  Group: ({ props, children }) => (
-    <section className="flex min-w-0 flex-col gap-3" data-view-group={props.title}>
-      <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
-        {props.title}
-      </Label>
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
-    </section>
-  ),
-  Prose: ({ props }) => <Prose>{props.text}</Prose>,
+  Stack: ({ made, children }) => <div className={cn('flex min-w-0 flex-col', made.drawn === 'gate' ? 'gap-3' : 'gap-6')}>{children}</div>,
+  Group: GroupPart,
+  Prose: ProsePart,
   Tag: ({ props }) => (
     <Tag color="neutral" variant="outlined" data-words className="font-mono">
       {props.word}
@@ -85,7 +121,9 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   ),
   Figure: ({ props }) => <Figure {...props} />,
   YesNo: ({ props }) => <YesNo {...props} />,
-  List: ({ props }) => <List items={props.items} />,
+  List: ({ props, made }) => <List items={props.items} clamped={made.drawn === 'gate'} />,
+  Count: ({ props }) => <Count {...props} />,
+  First: FirstPart,
   Table: ({ props }) => <Table rows={props.rows} />,
   Rows: ({ props }) => <Rows value={props.value} />,
   Link: ({ props }) => <Link {...props} />,
@@ -93,7 +131,9 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   Parts: ({ props }) => <Parts {...props} />,
   Changes: ChangesPart,
   Questions: QuestionsPart,
-  Budgets: ({ made }) => (made.budgets === null ? <Json value={made.value} /> : <Budgets step={made.step} budgets={made.budgets} />),
+  Budgets: ({ value, made }) => (made.budgets === null ? <Json value={value} /> : <Budgets step={made.step} budgets={made.budgets} />),
+  Asks: ({ props, value, made }) =>
+    made.asks === null ? <Json value={value} /> : <Asks asks={made.asks.filter((ask) => ask.field === props.field)} />,
   Json: ({ props }) => <Json value={props.value} />,
 };
 
@@ -106,14 +146,64 @@ const WIDE: ReadonlySet<string> = new Set<ViewPart>(['Table', 'Rows', 'Json', 'C
 /** The parts that hold others, each of which has a width of its own. */
 const HOLDERS: ReadonlySet<string> = new Set<ViewPart>(['Stack', 'Group']);
 
+/** The parts that say in words of their own what they show, so no field's title heads them. */
+const WORDED: ReadonlySet<string> = new Set<ViewPart>(['Count', 'First']);
+
 /**
- * The box a held node of the part `type` is drawn in, null for none: an inline part's own width; and in a view drawn whole
- * (`whole`), a wide part's scroll and any other part's reading column, as the reader gives a part drawn alone.
+ * The box a held node of the part `type` is drawn in, null for none: an inline part's own width; and in a view drawn whole or at a gate, a
+ * wide part's scroll and any other part's reading column, as the reader gives a part drawn alone, or the gate's whole width.
  */
-function boxOf(type: string, whole: boolean) {
+function boxOf(type: string, drawn: Made['drawn']) {
   if (INLINE.has(type)) return 'flex min-w-0 max-w-full';
-  if (!whole || HOLDERS.has(type)) return null;
-  return WIDE.has(type) ? 'min-w-0 max-w-full overflow-x-auto' : 'min-w-0 w-full max-w-lg';
+  if (drawn === 'part' || HOLDERS.has(type)) return null;
+  if (WIDE.has(type)) return 'min-w-0 max-w-full overflow-x-auto';
+  return drawn === 'whole' ? 'min-w-0 w-full max-w-lg' : 'min-w-0 w-full';
+}
+
+/** The output's field a node's list (`items`) is bound to, null where it has none or its author wrote it out. */
+function listedOf(node: View['elements'][string]) {
+  const items: unknown = 'items' in node.props ? node.props.items : undefined;
+  const token = isObject(items) && typeof items.$state === 'string' ? items.$state.split('/')[2] : undefined;
+  return token === undefined ? null : unescapeToken(token);
+}
+
+/** The keys a node holds, each run of counts that stand next to one another together, and any other key alone. */
+function runsOf(view: View, keys: readonly string[]) {
+  const runs: { counts: boolean; keys: string[] }[] = [];
+  for (const key of keys) {
+    const counts = view.elements[key]?.type === 'Count';
+    const last = runs.at(-1);
+    if (counts && last?.counts) last.keys.push(key);
+    else runs.push({ counts, keys: [key] });
+  }
+  return runs;
+}
+
+/** The nodes `keys` of a view, drawn in order under the node that holds them: a run of counts as one list, on a line that wraps. */
+function Held({ view, keys, made }: { view: View; keys: readonly string[]; made: Made }) {
+  return runsOf(view, keys).map((run) =>
+    run.counts ? (
+      <ul key={run.keys[0]} data-view-counts className="flex min-w-0 flex-wrap gap-x-5 gap-y-1">
+        {run.keys.map((key) => (
+          <li key={key} className="min-w-0">
+            <ViewNode view={view} at={key} made={made} />
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <ViewNode key={run.keys[0]} view={view} at={run.keys[0] ?? ''} made={made} held />
+    ),
+  );
+}
+
+/**
+ * What `node` is drawn by, its props read from `output`: its own part, or, where the output holds nothing its part takes, the JSON of
+ * its field's `value`; a node that holds others is then a plain column of them, so none is lost with it.
+ */
+function drawnBy(node: View['elements'][string], output: Made['output'], value: unknown) {
+  const props = partPropsOf(node, output);
+  if (props !== null) return { type: node.type, props };
+  return node.children.length > 0 ? { type: 'Stack' as const, props: {} } : { type: 'Json' as const, props: { value } };
 }
 
 /**
@@ -121,7 +211,7 @@ function boxOf(type: string, whole: boolean) {
  * part, as a part a newer Nemia names would be, and nothing where the view holds no such node.
  * @param props.view The view.
  * @param props.at The node's key.
- * @param props.made What the machinery made of the step's shaped fields.
+ * @param props.made What the view is drawn from: the closeout's output, and what the machinery made of the step's shaped fields.
  * @param props.held Whether another node holds this one, which then keeps the width its part reads at (`boxOf`).
  */
 export function ViewNode({ view, at, made, held = false }: { view: View; at: string; made: Made; held?: boolean }) {
@@ -133,22 +223,27 @@ export function ViewNode({ view, at, made, held = false }: { view: View; at: str
         The board draws no `{node.type}` yet.
       </Body>
     );
-  const Part = PARTS[node.type] as (drawn: { props: unknown; made: Made; children: ReactNode }) => ReactNode;
   const field = at.startsWith('field:') ? at.slice('field:'.length) : null;
-  const mine = field !== null && made.values !== undefined ? { ...made, value: made.values[field] } : made;
+  const value = field === null ? undefined : made.output[field];
+  const { type, props } = drawnBy(node, made.output, value);
+  const Part = PARTS[type] as (drawn: {
+    props: unknown;
+    value: unknown;
+    listed: string | null;
+    made: Made;
+    children: ReactNode;
+  }) => ReactNode;
   const part = (
-    <Part props={node.props} made={mine}>
-      {node.children.map((key) => (
-        <ViewNode key={key} view={view} at={key} made={made} held />
-      ))}
+    <Part props={props} value={value} listed={listedOf(node)} made={made}>
+      <Held view={view} keys={node.children} made={made} />
     </Part>
   );
-  const box = held ? boxOf(node.type, made.titled === true) : null;
+  const box = held ? boxOf(type, made.drawn) : null;
   const drawn = box === null ? part : <div className={box}>{part}</div>;
-  if (field === null || !made.titled) return drawn;
+  if (field === null || made.drawn === 'part' || WORDED.has(type)) return drawn;
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-2" data-view-field={field}>
-      <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+      <Label size="medium" component={made.drawn === 'gate' ? 'h4' : 'h3'} colorRole="on-surface-variant" className="uppercase">
         {partTitle(field)}
       </Label>
       {drawn}

@@ -17,10 +17,10 @@ import { type Implementation, spec } from '@emyann/tsverify';
 import type { CallerKind } from 'objects';
 
 /**
- * Where the token a request was judged by came from: `bearer`, its `Authorization: Bearer <token>`; `cookie`, the board's cookie, read
- * where it presents no bearer; `none`, neither.
+ * What a request was judged by: `bearer`, its `Authorization: Bearer <token>`; `link`, a one-use link's secret, read on a file's upload
+ * or a factory's export where it presents no bearer; `cookie`, the board's cookie, read where it presents neither; `none`, none of them.
  */
-export type Presented = 'bearer' | 'cookie' | 'none';
+export type Presented = 'bearer' | 'link' | 'cookie' | 'none';
 
 /** The method a read is sent with: the only one that renews. */
 const READ = 'GET';
@@ -32,7 +32,7 @@ const cookieRenewedSpec = spec<(method: string, presented: Presented, caller: Ca
       condition: ({ input: [, , caller], output }) => !output || caller === 'user',
     },
     onlyTheCookieIsRenewed: {
-      description: 'A request signed in by a bearer, or by nothing, sets no cookie: only the cookie the browser sent is renewed',
+      description: 'A request signed in by a bearer, an upload link or nothing sets no cookie: only the cookie the browser sent is renewed',
       condition: ({ input: [, presented], output }) => !output || presented === 'cookie',
     },
     onlyAReadRenews: {

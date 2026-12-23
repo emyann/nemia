@@ -17,7 +17,18 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Effect, Exit, Option } from 'effect';
 import { DEFAULT_HARNESS, HARNESS_DECLARATIONS, memoryBytesOf } from 'agent-runtime/vocabulary';
-import type { HarnessCheck, Need, NeedState, Readiness, ReadinessCost, ReadinessFix, ReadinessPiece, ReadinessState, Wall } from 'objects';
+import {
+  type HarnessCheck,
+  type Need,
+  type NeedState,
+  type Readiness,
+  type ReadinessCost,
+  type ReadinessFix,
+  type ReadinessPiece,
+  type ReadinessState,
+  type Wall,
+  WALL_NEED,
+} from 'objects';
 import { pathLedByTools, StoreRoot, toolsBinDir, toolsDir } from '../config/root.store.ts';
 import {
   cgroupParent,
@@ -43,7 +54,7 @@ import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { EngineService, tried, trustedFolder, wallNow } from '../runtime-client.ts';
 import { readBare } from '../wall/bare.store.ts';
-import { ALLOW_LINE, bareWarning, WALL_NEED, wallNeedState, wallServed } from '../wall/wall.ts';
+import { ALLOW_LINE, bareWarning, wallNeedState, wallServed } from '../wall/wall.ts';
 import { wallOf } from '../wall/read.verb.ts';
 import { latestTurnCheck, turnHarnesses } from '../harness-turn/harness-turn.verb.ts';
 import { nemiaDir, readUntrusted } from '../nemia/nemia.store.ts';

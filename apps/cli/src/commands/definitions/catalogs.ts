@@ -71,6 +71,7 @@ export async function catalogsTrust(args: Args) {
   const done = await asked(CATALOGS_TRUST_WORDS.name, (c) =>
     c.catalogs.put({
       params: { name },
+      query: {},
       payload: { metadata: { name, resourceVersion: read.metadata.resourceVersion }, spec: { ...read.spec, trust } },
     }),
   );

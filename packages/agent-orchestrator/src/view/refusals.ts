@@ -3,7 +3,7 @@
  * Proved by `contracts/view-refusals.contract.ts`; `viewChecked` (view.ts) reads a view's file into the list it takes and adds what the
  * catalog says of each part's props.
  */
-import type { DeclaredField, NodeRefusals, RootRefusals, WrittenView } from '../../contracts/view-refusals.contract.ts';
+import type { DeclaredField, NodeRefusals, RootRefusals, WrittenNode, WrittenView } from '../../contracts/view-refusals.contract.ts';
 
 /** Every part the catalog names, as objects' `VIEW_PARTS` lists them (view.ts holds the catalog, and a test holds the two equal). */
 const PARTS = [
@@ -14,6 +14,8 @@ const PARTS = [
   'Figure',
   'YesNo',
   'List',
+  'Count',
+  'First',
   'Table',
   'Rows',
   'Link',
@@ -22,14 +24,18 @@ const PARTS = [
   'Changes',
   'Questions',
   'Budgets',
+  'Asks',
   'Json',
 ];
 
 /** The parts whose node Nemia makes from what the machinery read of a shaped field. */
-const SHAPED = ['Parts', 'Changes', 'Questions', 'Budgets'];
+const SHAPED = ['Parts', 'Changes', 'Questions', 'Budgets', 'Asks'];
 
 /** The parts that hold other nodes. */
 const HOLDERS = ['Stack', 'Group'];
+
+/** The parts that show only some of the list they read. */
+const PARTIAL = ['Count', 'First'];
 
 /** The key of the node that draws a field. */
 const keyOf = (name: string) => 'field:' + name;
@@ -44,8 +50,54 @@ const declaredKey = (fields: readonly DeclaredField[], key: string) => fields.so
 const declaredPath = (fields: readonly DeclaredField[], path: string) =>
   fields.some((field) => path === '/output/' + field.name || path.startsWith('/output/' + field.name + '/'));
 
+/** Whether a `$state` path is `field`'s, or a value's under it. */
+const underField = (field: DeclaredField, path: string) =>
+  path === '/output/' + field.name || path.startsWith('/output/' + field.name + '/');
+
+/** Whether `node` reads `field`: it is keyed to draw it, places it by name, or binds a prop to it or to a value under it. */
+const reads = (node: WrittenNode, field: DeclaredField) =>
+  node.key === keyOf(field.name) || node.children.includes(keyOf(field.name)) || node.bound.some((path) => underField(field, path));
+
+/** Whether `node` reads a field the gate draws in a section of its own. */
+const readsSection = (fields: readonly DeclaredField[], node: WrittenNode) =>
+  fields.some((field) => field.section !== null && reads(node, field));
+
 /** Whether the view has a node keyed `key`. */
 const hasNode = (view: WrittenView, key: string) => view.nodes.some((node) => node.key === key);
+
+/** The refusals a node earns by the list it counts or cuts, and by what the view is drawn for. */
+const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => [
+  ...(node.listed.every((path) => !fields.some((field) => !field.list && path === '/output/' + field.name))
+    ? []
+    : [
+        {
+          key: node.key,
+          reason: 'ListUnknown' as const,
+          message: `node \`${node.key}\` counts or cuts a field that holds no list: bind \`items\` to a field whose schema is an \`array\`, or place the field by name (a child \`field:<name>\`).`,
+        },
+      ]),
+  ...(view.use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type)
+    ? []
+    : [
+        {
+          key: node.key,
+          reason: 'PartPartial' as const,
+          message: `node \`${node.key}\` draws its field by a \`${node.type}\`, which shows only some of it, and a closeout's view shows each field whole: give the node a key of its own, and the field is drawn beside it.`,
+        },
+      ]),
+  ...(view.use !== 'gate' || !readsSection(fields, node)
+    ? []
+    : [
+        {
+          key: node.key,
+          reason: 'SectionDrawn' as const,
+          message: `node \`${node.key}\` reads ${fields
+            .filter((field) => field.section !== null && reads(node, field))
+            .map((field) => `\`${field.name}\`, which the gate draws under "${field.section}"`)
+            .join(', and ')}: take it out of the gate's view.`,
+        },
+      ]),
+];
 
 /**
  * The refusals one node earns.
@@ -117,6 +169,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
           message: `node \`${node.key}\` binds a \`$state\` path under no declared field: a path is \`/output/<field>\` of a field the step declares.`,
         },
       ]),
+  ...listRefusals(view, fields, node),
 ];
 
 /**
@@ -138,7 +191,7 @@ export const rootRefusals: RootRefusals = (view) => [
     .map(() => ({
       key: null,
       reason: 'RootNotHolder' as const,
-      message: `the view's root \`${view.root}\` is no \`Stack\` or \`Group\`: make it a \`Stack\` holding the rest, since the fields you do not place are added under it.`,
+      message: `the view's root \`${view.root}\` is no \`Stack\` or \`Group\`, or draws a field: make it a \`Stack\` with a key of its own, holding the rest.`,
     })),
 ];
 

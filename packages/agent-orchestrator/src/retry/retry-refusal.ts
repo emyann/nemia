@@ -3,7 +3,7 @@
  * a person is told them. Pure; what may be tried is `retry.ts`'s (`retryable`, `retriesDue`).
  */
 import type { StepSpec } from '../step/step.ts';
-import { lackedOf, tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
+import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import {
   aboveWord,
@@ -21,7 +21,7 @@ import { approvalOf } from '../wait-point/wait-point.ts';
 import { budgetWord } from '../money/money.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Verdict } from '../check/index.ts';
-import { messageRefusal, modeWord, retriesSpent, type RetryAsk, type RetryHow } from './retry-ask.ts';
+import { messageRefusal, modeWord, retriesSpent, signoffWhy, type RetryAsk, type RetryHow } from './retry-ask.ts';
 import { carries, heard, pauseAskVoid, retriesDue, retryable, type CheckKillOf } from './retry.ts';
 import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-recheck.ts';
 import { remoteRetryRefusal } from '../harness/harness.ts';
@@ -434,9 +434,7 @@ function runTriesItself(c: Judged) {
     (r) => r.step === name,
   );
   if (itself?.by === 'signoff') {
-    const why = lackedOf(run.steps[name]).length
-      ? 'its closeout named a file the run does not have'
-      : 'its session ended without the closeout it was asked for';
+    const why = signoffWhy(run.steps[name], 'its session ended without the closeout it was asked for');
     return `the run continues ${name} itself: ${why}, once a round, told to sign off, before it waits on you — the next tick files try ${next}. Wait for it: nemia get runs ${run.id}.`;
   }
   if (itself?.mode === 'recheck') {

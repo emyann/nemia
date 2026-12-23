@@ -3,10 +3,10 @@
  * `pausedLines`), and after the table how old what it shows of where the result branches stand is, where the server says so
  * (`Daemon.branchesLine`), a line per schedule of each factory (`GET /api/namespaces/<factory>/schedules`, `scheduleLines`) and the
  * daemon's line last, the server's own (`GET /api/daemon`). One run named is read as its object and printed a step a line (`oneRun`),
- * under any context.
+ * under any context, or asked for some of its keys alone (`runKeys`).
  */
 import { Effect } from 'effect';
-import { type Table, type TableAsked, tableLines } from 'objects';
+import { type Table, type TableAsked, tableLines, wholeOf } from 'objects';
 import { asked, everyPage, type ObjectsClient, pageOf } from '../objects.ts';
 import { runLines } from '../reads/run-lines.ts';
 import { pausedLines, scheduleLines } from '../reads/standing.ts';
@@ -54,7 +54,7 @@ const standing = (client: ObjectsClient) =>
  */
 export async function oneRun(name: string, how: TableAsked, env: NodeJS.ProcessEnv = process.env) {
   const [run, around] = await Promise.all([
-    asked('get', (client) => client.runs.show({ params: { name } }), env),
+    asked('get', (client) => client.runs.show({ params: { name }, query: {} }).pipe(Effect.map(wholeOf)), env),
     asked('get', (client) => Effect.all({ paused: pausedOf(client), daemon: daemonOf(client) }, { concurrency: 'unbounded' }), env),
   ]);
   for (const line of [
@@ -66,6 +66,19 @@ export async function oneRun(name: string, how: TableAsked, env: NodeJS.ProcessE
     process.stdout.write(`${line}\n`);
   return 0;
 }
+
+/**
+ * What the api answers of the run `name` asked for `keys` alone (`?keys=`, its `PartialAnswer`), in its namespace where one is named.
+ * @param name The run's id.
+ * @param keys The keys asked, comma-separated, as `--keys` was given them.
+ * @param namespace The namespace `-n` names, none for the run's own wherever it is.
+ */
+export const runKeys = (name: string, keys: string, namespace: string | undefined) =>
+  asked('get', (client) =>
+    namespace === undefined
+      ? client.runs.show({ params: { name }, query: { keys } })
+      : client.runs.get({ params: { namespace, name }, query: { keys } }),
+  );
 
 /**
  * Prints the runs' table with the pause before it and the branches, schedules and daemon lines after it; answers 0.

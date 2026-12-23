@@ -263,14 +263,27 @@ export type HandedHow = (typeof HANDED_HOW)[number];
 
 /**
  * What a field of a step's declared output stands for, by its `x-shape` marker (`SHAPES`, question.ts): questions to a person, budgets
- * for the steps after it, parts to start as runs, changes for an applying node to carry out, a link, or a commit. The board
- * draws each by a widget of its own.
+ * for the steps after it, parts to start as runs, changes for an applying node to carry out, what the step asks a person for around its
+ * gate, a link, or a commit. The board draws each by a widget of its own.
  */
-export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'link', 'commit'] as const;
+export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'asks', 'link', 'commit'] as const;
 
 /**
- * What one node of a closeout's view is drawn by (`CloseoutView`, run-tries.ts): a stack of nodes, or the part a field's widget picks
- * (`defaultViewOf`, view.ts). Each surface draws a part with its own component.
+ * What a step asks around its gate (`StepAsk`, run-step.ts): a `wait`, on a run or a card, met when that work succeeds; a `do`, something
+ * only a person can do outside Nemia, met when a person says so.
+ */
+export const STEP_ASK_KINDS = ['wait', 'do'] as const;
+
+/** Where a step's ask stands: open, or met. */
+export const STEP_ASK_STATES = ['open', 'met'] as const;
+
+/** What a step's wait names, as the store's kinds say it: a run by its id, or a card by its name. */
+export const STEP_ASK_TARGETS = ['Run', 'Card'] as const;
+
+/**
+ * What one node of a closeout's view or its gate's is drawn by (`CloseoutView`, `GateView`, run-tries.ts): a stack of nodes, the part a
+ * field's widget picks (`defaultViewOf`, view.ts), or a part an author alone writes: how many items a list holds (`Count`), its first few
+ * (`First`). Each surface draws a part with its own component.
  */
 export const VIEW_PARTS = [
   'Stack',
@@ -280,6 +293,8 @@ export const VIEW_PARTS = [
   'Figure',
   'YesNo',
   'List',
+  'Count',
+  'First',
   'Table',
   'Rows',
   'Link',
@@ -288,6 +303,7 @@ export const VIEW_PARTS = [
   'Changes',
   'Questions',
   'Budgets',
+  'Asks',
   'Json',
 ] as const;
 
@@ -329,6 +345,15 @@ export type CardAct = (typeof CARD_ACTS)[number];
 
 /** One of `FIELD_SHAPES`. */
 export type FieldShape = (typeof FIELD_SHAPES)[number];
+
+/** One of `STEP_ASK_KINDS`. */
+export type StepAskKind = (typeof STEP_ASK_KINDS)[number];
+
+/** One of `STEP_ASK_STATES`. */
+export type StepAskState = (typeof STEP_ASK_STATES)[number];
+
+/** One of `STEP_ASK_TARGETS`. */
+export type StepAskTarget = (typeof STEP_ASK_TARGETS)[number];
 
 /** Who wrote a closeout's view: Nemia's default one, or the step's author. */
 export const VIEW_SOURCES = ['default', 'authored'] as const;
@@ -965,7 +990,8 @@ export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 /**
  * Why a call is refused where the caller may not make it: a proposal's (a 403), or a run step's that is not waiting (`NotWaiting`, a
  * 409: an approval, retry, round, acceptance or merge of a step that does not wait for it). A proposal's: an approval refused
- * (`proposalApproval`), a proposal in another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant
+ * (`proposalApproval`), a proposal in another factory than the caller's (`mayPropose`; `OtherFactory` says an upload link sent to another
+ * factory's files, and an export link read for another factory, too), an approval the caller's roles do not grant
  * (`Ungranted`), or one that would grant a Role or a binding past what the caller holds (`Escalates`).
  */
 export const PROPOSAL_REFUSALS = ['NotWaiting', 'OtherFactory', 'OwnAgent', 'Ungranted', 'NoRule', 'Escalates'] as const;
@@ -1003,8 +1029,8 @@ export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
 
 /**
  * Why a say or a chat turn is refused where a field alone does not tell: the run was cancelled (`RunCancelled`) or pruned (`RunPruned`),
- * so nothing more is filed; the step has no session filed between tries (`NoSession`), so say it once the next try runs; an interrupt
- * was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
+ * so nothing more is filed; the step has no session, between tries or filed and not begun (`NoSession`), so say it once it runs; an
+ * interrupt was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
  */
 export const SESSION_REFUSALS = ['RunCancelled', 'RunPruned', 'NoSession', 'Unsent'] as const;
 
@@ -1168,6 +1194,9 @@ export type LessonState = (typeof LESSON_STATES)[number];
 /** What still finishes under a pause: a step's session or its check. */
 export const FINISHING_KINDS = ['session', 'check'] as const;
 export type FinishingKind = (typeof FINISHING_KINDS)[number];
+
+/** The name of the need for the machine's wall: a run waits on it, and the readiness read lists it, by this name. */
+export const WALL_NEED = 'wall';
 
 /** Whether the machine walls its sessions, or cannot (`missing`). */
 export const WALL_STATES = ['walls', 'missing'] as const;
@@ -1444,8 +1473,9 @@ export const MILESTONE_STATES = ['done', 'next', 'later'] as const;
 export type MilestoneState = (typeof MILESTONE_STATES)[number];
 
 /**
- * Where a ticket stands (`ticketState`, agent-orchestrator's src/pairing/ticket.ts) — a pairing, or a first-visit link: waiting on the
- * person's approval, claimable, claimed for good, or past its time unclaimed.
+ * Where a ticket stands (`ticketState`, agent-orchestrator's src/pairing/ticket.ts) — a pairing, a first-visit link, an upload link
+ * or an export link:
+ * waiting on the person's approval, claimable, claimed for good, or past its time unclaimed.
  */
 export const TICKET_STATES = ['waiting', 'claimable', 'claimed', 'expired'] as const;
 

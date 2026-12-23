@@ -1,14 +1,15 @@
 /**
  * The runner of `nemia factory move`: a factory read whole from the store one context names (`--from`, the context in use where none is
- * typed) and filed on the store another names (`--to`), each daemon asked by its own context, the export of the one sent as it was
- * answered to the other's import. Neither daemon is asked to write the other, and nothing of the source is removed: the lines it prints
- * end on the trust to give the factory there and, once it runs there, its removal here.
+ * typed) and filed on the store another names (`--to`), each daemon asked by its own context: the export of the one uploaded as it was
+ * answered to the other's files, in `default`, since the factory is not there yet, then named by its id to the other's import. Neither
+ * daemon is asked to write the other, and nothing of the source is removed: the lines it prints end on the trust to give the factory there
+ * and, once it runs there, its removal here.
  *
  * A context is judged as every command's is (`contextOf` over the client's config), refused naming `nemia config get-contexts` where the
  * config holds none of its name, and where the two name one store. A `--volume` is split at its first `=`, the value sent as the
  * target's machine reads it (`repoSent` under the target's context: a git URL as typed, a folder by its whole path).
  */
-import type { Args, FactoryExport, FactoryImported } from 'objects';
+import { type Args, DEFAULT_NAMESPACE, type FactoryExport, type FactoryImported, uploadBoundMs } from 'objects';
 import { CONTEXT_VARIABLE, configRead, contextOf, inUse, unheld } from '../../context.ts';
 import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
@@ -83,7 +84,12 @@ export async function factoryMove(args: Args, env: NodeJS.ProcessEnv = process.e
   const query = cards === 'follow' || cards === 'stay' ? { cards } : {};
   const exp = await asked('factory move', (c) => c.factories.export({ params: { name }, query }), fromEnv);
   const volumes = volumesOf(args, (value) => repoSent(value, toEnv));
-  const payload = { export: exp, from, ...(volumes === undefined ? {} : { volumes }) };
+  const text = new Blob([JSON.stringify(exp)], { type: 'application/json' });
+  const form = new FormData();
+  form.append('file', text, `${exp.name}.json`);
+  const upload = { params: { namespace: DEFAULT_NAMESPACE }, query: {}, payload: form };
+  const sent = await asked('factory move', (c) => c.files.upload(upload), toEnv, uploadBoundMs(text.size));
+  const payload = { file: sent.id, from, ...(volumes === undefined ? {} : { volumes }) };
   const filed = await asked('factory move', (c) => c.factories.import({ params: { name: exp.name }, payload }), toEnv);
   said(movedLines(from, to, exp, filed));
   return 0;

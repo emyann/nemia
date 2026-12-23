@@ -5,7 +5,7 @@
  */
 import { INBOX_MANUAL } from './commands-reads-inbox.ts';
 import { CLI, type Args, type CommandWords, type Flag, type Spec } from './command.ts';
-import { leftOut } from './commands-flags.ts';
+import { NAMESPACE_FOUND, leftOut, RETIRED_KEY } from './commands-flags.ts';
 
 /** What one of `nemia inbox add`'s value flags names, once per card. */
 const ADD_NAMES: Readonly<Record<string, string>> = { '--workflow': 'workflow', '--factory': 'factory' };
@@ -23,7 +23,10 @@ const addFlag = (flag: string, takes: string) =>
 /** `nemia inbox add`'s flags: `--workflow` and `--factory`, once each, `--after`, once per card, and `--label`, once per label. */
 const ADD_FLAGS: readonly Flag[] = [
   addFlag('--workflow', `the workflow to start the card on, by its name: ${CLI} inbox add "<idea>" --workflow <name>`),
-  addFlag('--factory', `the factory that processes the card: ${CLI} inbox add "<idea>" --factory <name>`),
+  {
+    ...addFlag('--factory', `the factory that processes the card: ${CLI} inbox add "<idea>" --factory <name>`),
+    port: { keys: ['factory', 'namespace'] },
+  },
   {
     flag: '--label',
     kind: 'text',
@@ -44,6 +47,7 @@ const ADD_FLAGS: readonly Flag[] = [
     key: 'file',
     many: true,
     takes: `--file takes a file for the card to carry, read where the command is typed and uploaded first: ${CLI} inbox add "<idea>" --file ./shot.png`,
+    port: { keys: ['files'] },
   },
 ];
 
@@ -52,7 +56,7 @@ const ADD_REPO_REFUSAL = `${CLI} inbox add does not take --repo: a card names it
 
 /** `nemia inbox add`'s spec: the idea, then its flags; `--repo` refused (`ADD_REPO_REFUSAL`). */
 const ADD_SPEC: Spec = {
-  positionals: [{ key: 'idea', takes: 'required', kind: 'text' }],
+  positionals: [{ key: 'idea', takes: 'required', kind: 'text', port: { keys: ['body'] } }],
   flags: ADD_FLAGS,
   unknown: (arg) =>
     arg === '--repo' || arg.startsWith('--repo=')
@@ -78,6 +82,7 @@ export const INBOX_ADD_WORDS = {
   spec: ADD_SPEC,
   check: (args) => leftOut(ADD_SPEC, args),
   manual: INBOX_MANUAL,
+  port: { own: { from: RETIRED_KEY, repo: RETIRED_KEY } },
   writes: true,
   class: 'act',
   only: {
@@ -100,7 +105,7 @@ const QUEUE_SPEC: Spec = {
       takes: QUEUE_WORKFLOW_TAKES,
       twice: `${CLI} inbox queue takes --workflow once: a card starts on one workflow.`,
     },
-    { flag: '--off', kind: 'switch', key: 'off' },
+    { flag: '--off', kind: 'switch', key: 'off', port: { tool: 'inbox_unqueue' } },
   ],
   unknown: (arg) =>
     arg.startsWith('-')
@@ -113,6 +118,7 @@ const QUEUE_SPEC: Spec = {
 /** `nemia inbox queue`: a card marked to start on its own, or with `--off` the mark taken back. */
 export const INBOX_QUEUE_WORDS = {
   name: 'inbox queue',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'cards.queue' }, { endpoint: 'cards.unqueue', as: 'inbox_unqueue' }],
   usage: '<name> [--workflow <w>] [--off]',
   help: ['mark a card to start on its own: the tick starts the oldest queued', 'card once a run slot is free; --off takes the mark back'],
@@ -159,6 +165,7 @@ const RESEND_SPEC: Spec = {
  */
 export const INBOX_RESEND_WORDS = {
   name: 'inbox resend',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'cards.resend' }],
   usage: '<name> [--workflow <w>]',
   help: [
@@ -186,6 +193,7 @@ export const filesNamed = (args: Args) => (Array.isArray(args.files) ? args.file
 /** `nemia inbox attach`: files uploaded, then carried by a card no run was started from. */
 export const INBOX_ATTACH_WORDS = {
   name: 'inbox attach',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'cards.attach' }],
   usage: '<name> <path>...',
   help: [
@@ -213,13 +221,14 @@ export const INBOX_ATTACH_WORDS = {
 /** `nemia inbox detach`: files a card carries taken off it, by their names in the card, before a run is started from it. */
 export const INBOX_DETACH_WORDS = {
   name: 'inbox detach',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'cards.detach' }],
   usage: '<name> <file>...',
   help: ['take files off a card no run was started from, by their names', `in the card, as ${CLI} inbox files lists them`],
   spec: {
     positionals: [
       { key: 'name', takes: 'required', kind: 'name' },
-      { key: 'files', takes: 'many', kind: 'text' },
+      { key: 'files', takes: 'many', kind: 'text', port: { keys: ['file'] } },
     ],
     flags: [],
     unknown: (arg) => `${CLI} inbox detach does not take ${arg}. It takes the card's name, then the names of its files to take off.`,
@@ -236,25 +245,37 @@ export const INBOX_DETACH_WORDS = {
 /** `nemia inbox files`: the files a card carries, as the card's read says them, and one of them written out with `--get`. */
 export const INBOX_FILES_WORDS = {
   name: 'inbox files',
-  served: [{ endpoint: 'cards.getAll' }],
+  served: [{ endpoint: 'cards.getAll', tool: false }, { endpoint: 'files.content' }],
+  port: { own: NAMESPACE_FOUND },
   usage: '<name> [--get <file> [--out <path>]]',
   help: [
     'list the files a card carries; --get writes one of them out,',
-    'to --out or to a file of its own name where the command is typed',
+    'to --out or to a file of its own name where the command is typed.',
+    'Over MCP, get of the card lists each file and its id in status.files, and',
+    'inbox_files answers a link to the one whose id it is given, never its bytes',
   ],
   spec: {
-    positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
+    positionals: [
+      {
+        key: 'name',
+        takes: 'required',
+        kind: 'name',
+        port: { off: "get reads the card, whose status.files lists each file's name and id" },
+      },
+    ],
     flags: [
       {
         flag: '--get',
         kind: 'text',
         key: 'get',
+        port: { keys: ['id'] },
         takes: `--get takes the name of a file of the card: ${CLI} inbox files <name> --get shot.png`,
       },
       {
         flag: '--out',
         kind: 'text',
         key: 'out',
+        port: { off: 'the port answers a link to the file, and writes nothing on your machine' },
         takes: `--out takes the path to write the file to: ${CLI} inbox files <name> --get shot.png --out ./shot.png`,
       },
     ],
@@ -267,7 +288,7 @@ export const INBOX_FILES_WORDS = {
   class: 'read',
   only: {
     side: 'cli',
-    why: "the client reads the card (the Card's `getAll`) and a file's bytes (the files' `content`, a stream no tool answers), and writes them where it is typed: no route of its own",
+    why: "the client reads the card (the Card's `getAll`) and a file's bytes (the files' `content`), and writes them where it is typed: no route of its own",
   },
 } as const satisfies CommandWords;
 

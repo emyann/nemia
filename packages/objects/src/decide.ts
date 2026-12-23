@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { RunHolding, RunWaiting, StepUsed } from './run.ts';
-import { GateChanges, LoadedSkill } from './run-step.ts';
+import { GateChanges, LoadedSkill, StepAsk } from './run-step.ts';
 import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -266,6 +266,12 @@ export const StepQuestions = Schema.Struct({
 });
 export type StepQuestions = typeof StepQuestions.Type;
 
+/** What a step waiting at its gate asks of the person around it (`StepAsk`). */
+const StepAsksAtGate = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The step waiting at its gate.' }),
+  asks: List(StepAsk).annotate({ description: 'Its waits and its things to do, in the order it asked them.' }),
+}).annotate({ identifier: 'StepAsksAtGate' });
+
 /** The changes behind the gate of a step waiting on a person, which its approval carries out except those declined. */
 export const StepChangesAtGate = Schema.Struct({
   step: Schema.String.annotate({ description: 'The step waiting at its gate.' }),
@@ -326,6 +332,12 @@ export const Decidable = Schema.Struct({
     List(StepQuestions).annotate({
       description:
         'The questions each step waiting on a person asks now, which an answer names back by title and label; absent where none asks.',
+    }),
+  ),
+  asks: Schema.optionalKey(
+    List(StepAsksAtGate).annotate({
+      description:
+        'What each step at its gate asks of the person besides a yes, each with its state and the command that meets it; absent where none asks.',
     }),
   ),
   changes: Schema.optionalKey(

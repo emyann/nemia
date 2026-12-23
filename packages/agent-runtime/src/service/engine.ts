@@ -121,6 +121,7 @@ import { answerOptionsRefusalOf } from './answer-options.ts';
 import { TaskId } from '../core/model.ts';
 import { wallLast, wallNow, type WallRead } from '../harness/wall-backend.ts';
 import { chosenBackend } from '../harness/chosen-backend.ts';
+import { hostBackend } from '../harness/host.ts';
 
 /** Options an engine cannot be built from (`optionsRefusalOf`), and why. Nothing was built. */
 export class EngineRefused extends Schema.TaggedError<EngineRefused>()('EngineRefused', {
@@ -986,15 +987,17 @@ const wallAsked = Effect.suspend(() => (wallLast() === undefined ? Effect.asVoid
 
 /**
  * The backend that chooses at each start where a session runs, and the sessions Claude Code holds attached on it: the engine's other
- * runners are handed the same backend (`runnersOf`). The folder Claude Code keeps every sign-in in is kept from each walled session,
- * whatever its harness, asked at each start since the file may appear while the engine runs (`claudeKeepsFile`).
+ * runners are handed the same backend, but for a privileged harness's, which is handed the host's (`host`, `runnersOf`). The folder
+ * Claude Code keeps every sign-in in is kept from each walled session, whatever its harness, asked at each start since the file may appear
+ * while the engine runs (`claudeKeepsFile`).
  * @param options The engine's options: where its store is, the Claude Code it runs, the slice its scopes are made in and its `wall`.
  */
 const heldOf = (options: EngineOptions) => {
+  const host = hostBackend({ cgroupParent: options.cgroupParent });
   const denied = () => [...(options.wall?.denied ?? []), ...(claudeKeepsFile() ? [claudeCredentialsHome()] : [])];
   const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall, denied });
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
-  return { backend, attached };
+  return { backend, host, attached };
 };
 
 /**
@@ -1049,8 +1052,8 @@ const make = (options: EngineOptions) =>
     const observed: Record<string, ObserveCount> = {};
     const counted = countedInto(observed);
     const observedNow = () => copyOf(observed);
-    const { backend, attached } = heldOf(options);
-    const made = runnersOf(harnesses, { ...options, root, attached, backend });
+    const { backend, host, attached } = heldOf(options);
+    const made = runnersOf(harnesses, { ...options, root, attached, backend, host });
     const runners = Object.fromEntries(Object.entries(made).map(seamOf(harnesses, events, counted, options)));
     const byName = harnessedOf(harnesses, runners);
     const declared = Object.values(byName);

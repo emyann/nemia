@@ -5,6 +5,7 @@
  * needs of the orchestrator (a message's or a budget's own refusal) is the handler's to refuse. Pure.
  */
 import { type Args, type CommandWords, commandLine, type Flag } from './command.ts';
+import { NAMESPACE_FOUND, RETIRED_KEY, RUN_NAMED } from './commands-flags.ts';
 
 /** What `nemia retry`'s and `nemia approve`'s help say of `--answer`. */
 const ANSWER_HELP = [
@@ -26,8 +27,8 @@ const answerFlag = (verb: 'retry' | 'approve') =>
     kind: 'text',
     key: 'answer',
     many: true,
+    port: { keys: ['answers'] },
     takes: `--answer takes a question's number and the letter of its option, as nemia decide <runId> prints them: nemia ${verb} <runId> <step> --answer 1=a`,
-    only: { side: 'cli', why: 'the api takes the answers as data, by question title and option label (`answers`)' },
   }) satisfies Flag;
 
 /** The `--answer` values typed, in the order given: none where none were. */
@@ -110,6 +111,7 @@ export const retryRefusal = (args: Args) =>
 /** `nemia retry`: another try of a step, or with `--round` another round of a loop out of rounds. */
 export const RETRY_WORDS = {
   name: 'retry',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.retry' }],
   usage:
     '<runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off',
@@ -137,7 +139,7 @@ export const RETRY_WORDS = {
   ],
   spec: {
     positionals: [
-      { key: 'runId', takes: 'required', kind: 'name' },
+      { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
       { key: 'step', takes: 'optional', kind: 'name' },
     ],
     flags: [
@@ -214,6 +216,7 @@ export const approveRefusal = (args: Args): string | null => {
 /** `nemia approve`: a step's try approved at its gate, or a loop out of rounds ended as it stands. */
 export const APPROVE_WORDS = {
   name: 'approve',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.approve' }],
   usage:
     '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off',
@@ -242,15 +245,20 @@ export const APPROVE_WORDS = {
     'decide lists them), by the node that applies it and its name; once for',
     'each. Every change not declined stands as a yes; declining all of them',
     'still approves the step.',
+    'A step may ask you to wait on other work: approving it while a wait is',
+    'open holds the run until that work succeeds, as nemia hold --until',
+    'does; the changes you accepted are filed at once. nemia hold <runId>',
+    '--off lets it go on now.',
     '--off: take back the approval of a step that stands approved while',
     'nothing it approved has been filed — an ending waiting on the base',
-    'branch, held, or not yet ticked. The step waits at its gate again.',
+    'branch, held, or not yet ticked. The step waits at its gate again, and',
+    'the hold that approval put is lifted with it.',
     'Of a loop ended as it stands, while nothing waiting on its step is',
     'filed: that acceptance taken back, and the loop waits on you again',
   ],
   spec: {
     positionals: [
-      { key: 'runId', takes: 'required', kind: 'name' },
+      { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
       { key: 'step', takes: 'optional', kind: 'name' },
     ],
     flags: [
@@ -260,27 +268,27 @@ export const APPROVE_WORDS = {
         kind: 'text',
         key: 'budget',
         many: true,
+        port: { keys: ['budgets'] },
         takes:
           '--budget takes a step after the gate and its cap in dollars: nemia approve <runId> <step> --budget <step>=<amount>, like --budget implement=60',
-        only: { side: 'cli', why: 'the api takes the budgets as data, by step and dollars (`budgets`)' },
       },
       {
         flag: '--accept',
         kind: 'text',
         key: 'accept',
         many: true,
+        port: { keys: ['accepted'] },
         takes:
           '--accept takes the node that applies a change and its name, as nemia decide lists them: nemia approve <runId> <step> --accept <node>/<name>',
-        only: { side: 'cli', why: 'the api takes the answers as data, by node and name (`accepted`)' },
       },
       {
         flag: '--decline',
         kind: 'text',
         key: 'decline',
         many: true,
+        port: { keys: ['declined'] },
         takes:
           '--decline takes the node that applies a change and its name, as nemia decide lists them: nemia approve <runId> <step> --decline <node>/<name>',
-        only: { side: 'cli', why: 'the api takes the declines as data, by node and name (`declined`)' },
       },
       {
         flag: '--message',
@@ -329,7 +337,7 @@ export const SAY_WORDS = {
   ],
   spec: {
     positionals: [
-      { key: 'runId', takes: 'required', kind: 'name' },
+      { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
       { key: 'step', takes: 'required', kind: 'name' },
       { key: 'text', takes: 'rest', kind: 'text' },
     ],
@@ -339,6 +347,7 @@ export const SAY_WORDS = {
         kind: 'name',
         key: 'as',
         takes: SAY_AS_RETIRED,
+        port: { off: 'retired: the caller is who its token says' },
       },
     ],
     unknown: (arg) => `nemia say does not take ${arg}.`,
@@ -346,5 +355,6 @@ export const SAY_WORDS = {
   check: (args) => (args['as'] === undefined ? null : SAY_AS_RETIRED),
   writes: true,
   class: 'act',
+  port: { own: { ...NAMESPACE_FOUND, from: RETIRED_KEY } },
   only: { side: 'cli', why: "the api serves it as the Run's `say` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;

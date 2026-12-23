@@ -13,7 +13,19 @@ import { KINDS, RESOURCE_VERBS, type ResourceVerb } from './words.ts';
 
 export type { ApiRoute, KindPlural, Resource, RouteMethod } from '../contracts/discovery.contract.ts';
 
-/** One resource the api serves: its name (a plural, or `<plural>/<sub>`), its singular, its scope, its kind and its verbs. */
+/** One field of a kind, as `explain` says it: its path, its type, whether it is required, and what it means. */
+export const ServedField = Schema.Struct({
+  path: Schema.String.annotate({ description: "The field's path from the object's root, dot-separated (spec.from)." }),
+  type: Schema.String.annotate({ description: 'Its type: string, []string, map[string]string, Object, or several joined by |.' }),
+  required: Schema.Boolean.annotate({ description: 'Whether the object that holds it must carry it.' }),
+  description: Schema.NullOr(Schema.String).annotate({ description: 'What it means; null where nothing says.' }),
+}).annotate({ description: "One field of a resource's object." });
+export type ServedField = typeof ServedField.Type;
+
+/**
+ * One resource the api serves: its name (a plural, or `<plural>/<sub>`), its singular, its scope, its kind and its verbs, and its fields
+ * where it is asked alone.
+ */
 export const APIResource = Schema.Struct({
   name: Schema.String.annotate({ description: 'The resource: a kind under its plural (runs), or a sub-resource of one (runs/hold).' }),
   singularName: Schema.String.annotate({ description: "The kind's singular, in lower case (run)." }),
@@ -22,6 +34,11 @@ export const APIResource = Schema.Struct({
   verbs: Schema.Array(Schema.Literals(RESOURCE_VERBS)).annotate({
     description: "What can be done to it, in Kubernetes' words (get, list, create…).",
   }),
+  fields: Schema.optionalKey(
+    Schema.Array(ServedField).annotate({
+      description: 'Its fields, at and under the one asked; present only where ?resource= names one resource.',
+    }),
+  ),
 });
 export type APIResource = typeof APIResource.Type;
 

@@ -5,7 +5,7 @@
  * `nemia get`, which has no words here. Pure.
  */
 import { CLI, type Args, type CommandWords, type Flag } from './command.ts';
-import { answerSpec } from './commands-flags.ts';
+import { answerSpec, RUN_NAMED } from './commands-flags.ts';
 import { WATCH_WORDS } from './commands-reads-watch.ts';
 
 /** A read's refusal of a word or a flag it does not take: `nemia record takes one run's id, and --include: not --x.` */
@@ -49,27 +49,34 @@ export const RECORD_WORDS = {
     '<runId> [--include <parts>] [--json]',
     ['runId'],
     [includeFlag('record', 'record, lines, concluded, timeline')],
+    { runId: RUN_NAMED },
   ),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;
 
 /**
- * `nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]`: what a try of a step signed off with, its latest
+ * `nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>]
+ * [--json]`: what a try of a step signed off with, its latest
  * by default, and, by `--include`, what the step was told and the path its task walked through the runtime's lifecycle. `--fields` names
- * the output fields answered whole however long, where the parts are read (`--json`, `--include`), which leave a long one out otherwise.
+ * the output fields answered whole however long, where the parts are read (`--json`, `--include`), which leave a long one out otherwise,
+ * `--body-from` and `--body-limit` the page of the body, and `--keys` the keys of the answer to give alone.
  */
 export const STEP_WORDS = {
   name: 'step',
   served: [{ endpoint: 'steps.step', query: { fields: '' } }],
-  usage: '<runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]',
+  usage: '<runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]',
   help: [
     "what a step's try signed off with: its latest, or --try <n>; --include <parts>,",
-    'comma-separated: tries (the default), told (what the step was told, its brief',
+    'comma-separated: tries (the default), artifacts (the tries, with the files',
+    'each handed on, counted alone otherwise), told (what the step was told, its brief',
     'by layer and its task by part) and path (the path its task walked through the',
     "runtime's lifecycle); the other parts as YAML, --json: all as JSON;",
     'with either, --fields <names>, comma-separated: the closeout fields to answer,',
-    '* for all, where a long one is left out otherwise',
+    '* for all, where a long one is left out otherwise; --body-from <n> and',
+    '--body-limit <n>: the characters of its body to answer;',
+    '--keys <names>, comma-separated: those keys of the answer alone, as',
+    'tries.check or tries.closeout.summary, as YAML, or JSON with --json',
   ],
   spec: {
     positionals: [
@@ -78,7 +85,14 @@ export const STEP_WORDS = {
     ],
     flags: [
       { flag: '--try', kind: 'text', key: 'try', takes: "a try's number", twice: `${CLI} step takes --try once.` },
-      includeFlag('step', 'tries, told, path'),
+      includeFlag('step', 'tries, artifacts, told, path'),
+      {
+        flag: '--keys',
+        kind: 'text',
+        key: 'keys',
+        takes: `--keys takes the keys of the answer to give alone, comma-separated: ${CLI} step <runId> <step> --keys tries.check`,
+        twice: `${CLI} step takes --keys once: list the keys comma-separated.`,
+      },
       {
         flag: '--fields',
         kind: 'text',
@@ -86,9 +100,26 @@ export const STEP_WORDS = {
         takes: `--fields takes the closeout fields to answer, comma-separated, * for all: ${CLI} step <runId> <step> --fields <names> --json`,
         twice: `${CLI} step takes --fields once: list the fields comma-separated.`,
       },
+      {
+        flag: '--body-from',
+        kind: 'text',
+        key: 'bodyFrom',
+        takes: 'the character the body starts at',
+        twice: `${CLI} step takes --body-from once.`,
+      },
+      {
+        flag: '--body-limit',
+        kind: 'text',
+        key: 'bodyLimit',
+        takes: 'how many characters of the body',
+        twice: `${CLI} step takes --body-limit once.`,
+      },
       { flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } },
     ],
-    unknown: takesNo('step', "one run's id, one step's name, --try <n>, --include <parts>, --fields <names> and --json"),
+    unknown: takesNo(
+      'step',
+      "one run's id, one step's name, --try <n>, --include <parts>, --keys <names>, --fields <names>, --body-from <n>, --body-limit <n> and --json",
+    ),
   },
   writes: false,
   class: 'read',

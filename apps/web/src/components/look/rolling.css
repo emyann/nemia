@@ -1,0 +1,34 @@
+/*
+ * How a `RollingCount` moves: the figure that leaves and the one that arrives cross over the same line, up where the count rose and down
+ * where it fell, once. Under reduced motion the part puts neither class on, and the new figure is drawn at once.
+ */
+@keyframes rolling-in {
+  from {
+    transform: translateY(var(--rolling-from));
+    opacity: 0;
+  }
+}
+
+@keyframes rolling-out {
+  to {
+    transform: translateY(calc(var(--rolling-from) * -1));
+    opacity: 0;
+  }
+}
+
+[data-rolling-count] {
+  --rolling-from: 100%;
+}
+
+[data-rolling-count='down'] {
+  --rolling-from: -100%;
+}
+
+.rolling-in {
+  animation: rolling-in var(--md3-duration-medium-2) var(--ease-standard);
+}
+
+.rolling-out {
+  grid-area: 1 / 1;
+  animation: rolling-out var(--md3-duration-medium-2) var(--ease-standard) forwards;
+}

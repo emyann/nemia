@@ -1,6 +1,6 @@
 /**
  * A step of a run her message links to (`/runs/<run>?step=<step>`), drawn under her words as the run's page's own part for it: its gate
- * (`GateBrief`), the Decide section's row for its answer (`AnswerRow`), the banner's Continue for a session the harness blocked, the note
+ * (`Gate`), the Decide section's row for its answer (`AnswerRow`), the banner's Continue for a session the harness blocked, the note
  * of a try asked already (`AskedRow`), or its state alone — the one `broughtPart` names off the run as it is read now. The answer goes to
  * the step through the run's page's own routes, and a step answered anywhere else reads as answered the next time the feed moves the run.
  * Her words above it are hers; nothing here is a copy of what the step asks.
@@ -12,9 +12,9 @@ import { broughtFacts, broughtPart, type BroughtPart } from '@/lib/brought';
 import { titleOf } from '@/lib/factory';
 import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { AnswerRow, Continue } from '@/components/gate/Decide';
-import { Approved } from '@/components/gate/Gate';
-import { GateBrief } from '@/components/gate/GateBrief';
+import { Approved, Gate } from '@/components/gate/Gate';
 import { AskedRow } from '@/components/gate/Questions';
+import { CutFrame } from '@/components/look';
 import { RunGone } from '@/components/run/RunGone';
 import { StatusChip, StepNote } from '@/components/step/StatusChip';
 import { Unread } from '@/components/step/StepBar';
@@ -56,7 +56,15 @@ function Frame({ part, run, step, children }: { part: BroughtPart | 'reading'; r
 
 /** The run's page's part `part` for `step` of `run`. */
 function Part({ part, run, step }: { part: BroughtPart; run: RunDetail; step: StepView }) {
-  if (part === 'gate') return <GateBrief run={run} step={step} />;
+  if (part === 'gate') {
+    return (
+      <CutFrame hue="yours" size={24} className="w-full">
+        <div className="p-4">
+          <Gate run={run} step={step} place="chat" />
+        </div>
+      </CutFrame>
+    );
+  }
   if (part === 'continue') return <Continue runId={run.id} step={step.name} line={step.commands.retry} />;
   if (part === 'answer') {
     const offer = offersOf(run).find((o): o is Answer => o.step === step.name && o.case !== 'continue');
@@ -92,7 +100,16 @@ function Settled({ run, step }: { run: RunDetail; step: StepView }) {
         <StatusChip codes={step} runCancelled={run.cancelledAt !== null} runHeld={run.holding != null} />
         <StepNote note={step.note} />
       </div>
-      {step.gate?.approval && <Approved step={step.name} approval={step.gate.approval} />}
+      {step.gate?.approval && (
+        <Approved
+          run={run.id}
+          step={step.name}
+          approval={step.gate.approval}
+          asks={step.stepAsks}
+          budgets={step.gate.budgets}
+          changes={step.gate.changes}
+        />
+      )}
     </div>
   );
 }

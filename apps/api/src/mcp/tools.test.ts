@@ -31,9 +31,15 @@ const streams = (schema: unknown) => {
 /**
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off. Raised from 79 to 81 once, by the card that asked
- * the port for the approval and the decline of a proposal, which no tool served (`proposals_approve`, `proposals_decline`).
+ * the port for the approval and the decline of a proposal, which no tool served (`proposals_approve`, `proposals_decline`); and from 81 to
+ * 82 once, for `upload_link`, a one-use link that uploads a file past what a call can carry: no general verb serves it, since asking for a
+ * link neither reads nor writes an object of a kind. And from 82 to 93 once, for the CLI's last store verbs, each of which no general tool
+ * serves: the six installs (`skills_add`, `skills_update`, `catalogs_add`, `catalogs_update`, `plugins_add`, `plugins_update`) fetch a
+ * repository, where `apply` writes the object it is sent; `auth_whoami` and `audit` read what is no kind of the general tools;
+ * `inbox_files` answers a file's bytes as a link, where `get` answers an object; and `factory_export` and `factory_import` are the two
+ * halves of a move, a link asked for and a factory filed from a File.
  */
-const TOOL_CEILING = 81;
+const TOOL_CEILING = 93;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
@@ -80,7 +86,8 @@ test('each general verb is one tool, whatever kinds the Api serves, hinted by th
       ['copy', false],
     ],
   );
-  for (const t of general) assert.ok(t.inputSchema.required?.includes('resource'), `${t.name} takes a resource`);
+  for (const t of general)
+    assert.ok(t.inputSchema.required?.includes(t.name === 'apply' ? 'object' : 'resource'), `${t.name} takes a resource, or an object`);
 });
 
 test('no tool name is served twice', () => {
@@ -317,11 +324,17 @@ test('upgrade follows the upgrade it starts through GET /api/upgrades/:id, and w
     '/api/upgrades/:id',
     'id',
   ]);
-  assert.deepEqual(tool('wait').task, { kind: 'again', cursor: 'cursor', from: 'from', until: { key: 'ended', value: 'matched' } });
+  assert.deepEqual(tool('wait').task, {
+    kind: 'again',
+    cursor: 'cursor',
+    from: 'from',
+    until: { key: 'ended', value: 'matched' },
+    check: { key: 'dryRun', value: 'All' },
+  });
   assert.equal(tool('record').task, null, 'a link that says no task has none');
 });
 
-test("REFUSED: a link's task the port could not answer: a follow of a POST, a stream or a read of no id; an again with no from", () => {
+test("REFUSED: a link's task the port could not answer: a follow of a POST, a stream or a read of no id; an again with no from, or whose check its query lacks", () => {
   const entry = { name: 'probe', usage: '', help: ['a probe'], class: 'read' as const };
   const follow = { kind: 'follow', idKey: 'id', phaseKey: 'phase', sinceKey: 'startedAt', succeeded: ['succeeded'], failed: [] } as const;
   for (const read of ['upgrades.start', 'upgrades.output', 'server.server'] as const)
@@ -330,7 +343,14 @@ test("REFUSED: a link's task the port could not answer: a follow of a POST, a st
       Error,
       read,
     );
-  const again = { kind: 'again', cursor: 'cursor', until: { key: 'ended', value: 'matched' } } as const;
+  const again = {
+    kind: 'again',
+    cursor: 'cursor',
+    until: { key: 'ended', value: 'matched' },
+    check: { key: 'dryRun', value: 'All' },
+  } as const;
+  const unchecked = { ...again, from: 'from', check: { key: 'preview', value: 'All' } } as const;
+  assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'server.wait', task: unchecked }] }], Api), Error);
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'server.wait', task: { ...again, from: 'since' } }] }], Api), Error);
   assert.throws(
     () => portTools([], [{ ...entry, served: [{ endpoint: 'upgrades.start', task: { ...again, from: 'from' } }] }], Api),

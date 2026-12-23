@@ -180,6 +180,7 @@ erDiagram
     object check "optional"
     TaskId handedOff FK "optional"
     object filesRead "optional"
+    object asksRead "optional"
     string closeoutHash "optional"
     list declared "optional"
     object pictures "optional"

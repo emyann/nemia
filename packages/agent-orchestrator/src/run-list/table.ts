@@ -17,6 +17,7 @@ import {
   type RunUnjudged,
   type Table,
   type TableColumnDefinition,
+  waitingBesides,
 } from 'objects';
 import { ranOnWords } from '../release/index.ts';
 
@@ -123,7 +124,7 @@ const resultNamed = ({ result = [], toDecide }: Run['status']) =>
  */
 const waitsCell = ({ metadata: { name }, status }: Run) => {
   const { toDecide, waiting, holding, assignee } = status;
-  const asked = status.waitingOnYouWords.filter((said) => !(toDecide?.kind === 'approve' && said === `approve ${toDecide.step}`));
+  const asked = waitingBesides(status);
   const of = assignee ? `asked of ${assigneeName(assignee)}` : 'waiting on you';
   return [
     ...(toDecide ? [`to decide: ${toDecide.said}`] : []),

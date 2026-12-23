@@ -1,7 +1,8 @@
 /**
  * A factory moved between two stores through two apps, each over a scratch store of its own (`storeConfigLayer`) and its own builtin
- * templates, on the stand-ins and one test place, whose world holds the repository both clone: `GET /api/factories/:name/export` on the
- * source, its answer sent whole as `POST /api/factories/:name/import` to the target, as `nemia factory move` sends it.
+ * templates, on the stand-ins and one test place, whose world holds the repository both clone. The move goes through the two MCP ports:
+ * `factory_export` on the source, its link read with no token, `upload_link` on the target, the file sent to it, and `factory_import`
+ * naming that file.
  *
  * The person's case, a factory moved by hand, in its shape: a factory made from a builtin template at an older version than the one
  * the target ships, edits made in its tree since, rules of its own, a schedule, a cost line and a recorded MCP server, a
@@ -13,9 +14,13 @@
  * factory's clone, which lives inside the store: given the target's clone of `quarry`, the import is refused naming `--volume`, as
  * `nemia apply -f volume.yaml -n <factory>` refuses any folder inside the store. Refused too: a session's token whose session
  * has ended, as create
- * refuses it, and a name the target holds, each leaving the target with no factory file, folder or card of it.
+ * refuses it, and a name the target holds, each leaving the target with no factory file, folder or card of it. The file sent outlives a
+ * refused import, so the same call with a right volume succeeds.
+ *
+ * And the export's link: read twice, past its time or for another factory it is refused and nothing is exported; what the export itself
+ * refuses, and an export longer than the api answers, is refused as the link is asked for, and no ticket is kept of it.
  */
-import { root, seatPerson } from '../../test/harness.ts';
+import { NO_TOKEN, PERSON_TOKEN, root, seatPerson } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -36,13 +41,20 @@ import {
   runText,
   testPlace,
 } from 'agent-orchestrator/testing';
-import { reconcileOnce, StoreRoot, storeConfigLayer, TokenDoor, tokenDoorAt, volumeBase } from 'agent-orchestrator';
+import { CLI_VERBS, reconcileOnce, StoreRoot, storeConfigLayer, TABLE, TokenDoor, tokenDoorAt, volumeBase } from 'agent-orchestrator';
+import { Api } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOver, eachTest } from '../../test/placed.ts';
+import { called } from '../mcp/port.ts';
+import { portTools } from '../mcp/tools.ts';
+import { AnswerBound } from '../layer.ts';
 
 type FactoryMade = Required<import('objects').FactoryCreated>;
 type FactoryExport = import('objects').FactoryExport;
+type FactoryExportLink = import('objects').FactoryExportLink;
+type FileObject = import('objects').FileObject;
+type UploadLink = import('objects').UploadLink;
 type FactoryImported = import('objects').FactoryImported;
 type FactoryObject = import('objects').Factory;
 type FactoryInstruction = import('objects').FactoryInstruction;
@@ -115,6 +127,37 @@ const json = { 'content-type': 'application/json' };
 /** `method` on `url` of `s`'s app, `body` sent as JSON, `headers` beside it. */
 const send = (s: Store, method: string, url: string, body: unknown = {}, headers: Record<string, string> = {}) =>
   s.app().request(url, { method, headers: { ...json, ...headers }, ...(method === 'GET' ? {} : { body: JSON.stringify(body) }) });
+
+/** What the tool `name` of `s`'s MCP port answers the person given `args`, a refusal answered as the tool's error. */
+async function ported(s: Pick<Store, 'app'>, name: string, args: Record<string, unknown>) {
+  const tool = portTools(TABLE, CLI_VERBS, Api).find((t) => t.name === name);
+  assert.ok(tool?.kind === 'link', name);
+  const from = new Request('http://localhost/mcp', { method: 'POST', headers: { authorization: `Bearer ${PERSON_TOKEN}` } });
+  return called(tool, args, from, { fetch: (r) => s.app().fetch(r) });
+}
+
+/** The object the tool `name` answered, no refusal. */
+async function portAnswered<T>(s: Pick<Store, 'app'>, name: string, args: Record<string, unknown>) {
+  const result = await ported(s, name, args);
+  assert.notEqual(result.isError, true, JSON.stringify(result.content));
+  return result.structuredContent as T;
+}
+
+/** The api's code in the refusal the tool `name` answered, which it is asserted to be. */
+async function portRefused(s: Pick<Store, 'app'>, name: string, args: Record<string, unknown>) {
+  const result = await ported(s, name, args);
+  assert.equal(result.isError, true, `${name} is refused`);
+  return (result.structuredContent as { code?: number }).code;
+}
+
+/** The link `url` read on `s` by a client that presents no token. */
+const linkRead = (s: Store, url: string) => s.app().request(url, { headers: NO_TOKEN });
+
+/** The export links `s` keeps, by their files. */
+const exportLinks = (s: Pick<Store, 'home'>) => {
+  const dir = path.join(s.home, 'export-links');
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')) : [];
+};
 
 /** What the request answered, its status asserted. */
 async function answered<T>(res: Response | Promise<Response>, status = 200) {
@@ -247,6 +290,8 @@ describe("a templated factory moved to a store of a later install: its lineage, 
   let clone!: string;
   let before!: Record<string, string>;
   let exp!: FactoryExport;
+  let link!: FactoryExportLink;
+  let file!: string;
   let key!: string;
   let filed!: FactoryImported;
   beforeAll(async () => {
@@ -284,8 +329,21 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     plantCard(source.home, 'pressed', '---\nworkflow: press\nfactory: mill\n---\n\nPress it.\n', SINCE);
     runFrom(source, 'run-pressed', 'pressed', clone);
     key = fileOf(source, 'mill').volumes?.find((v) => v.readOnly)?.name ?? other;
+    const unread = digestsOf(source.home);
+    const plain = await answered<FactoryExport>(send(source, 'GET', '/api/factories/mill/export'));
+    assert.deepEqual(digestsOf(source.home), unread, 'an export read writes nothing');
+    link = await portAnswered<FactoryExportLink>(source, 'factory_export', { name: 'mill' });
+    const saved = await linkRead(source, link.url);
+    assert.equal(saved.status, 200);
+    assert.equal(saved.headers.get('cache-control'), 'no-store');
+    const bytes = await saved.text();
+    exp = JSON.parse(bytes) as FactoryExport;
+    assert.deepEqual(exp, plain, 'the link answers the export the person reads');
     before = digestsOf(source.home);
-    exp = await answered<FactoryExport>(send(source, 'GET', '/api/factories/mill/export'));
+    const to = await portAnswered<UploadLink>(target, 'upload_link', { namespace: 'default' });
+    const form = new FormData();
+    form.append('file', new Blob([bytes], { type: 'application/json' }), 'mill.json');
+    ({ id: file } = await answered<FileObject>(target.app().request(to.url, { method: 'POST', headers: NO_TOKEN, body: form }), 201));
     return t.end;
   });
   const s = story(test);
@@ -300,6 +358,8 @@ describe("a templated factory moved to a store of a later install: its lineage, 
       ['pressed'],
     );
     assert.ok(exp.left[0]?.why.includes('run-pressed'), 'why names the run');
+    assert.deepEqual([link.left, link.stays], [exp.left, exp.stays], 'the link says what stays, before the export is read');
+    assert.deepEqual(Object.keys(link).sort(), ['command', 'expiresAt', 'left', 'stays', 'url'], 'and carries nothing else of the export');
   });
   s.test(
     "REFUSED: the volume given the target's clone of another factory, inside its store, is a 422 naming --volume, nothing filed",
@@ -314,7 +374,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
       assert.ok(quarryClone.startsWith(path.join(target.home, 'clones')), quarryClone);
       const clones = filesOf(path.join(target.home, 'clones'));
       const res = await send(target, 'POST', '/api/factories/mill/import', {
-        export: exp,
+        file,
         from: 'laptop',
         volumes: { [key]: quarryClone },
       });
@@ -328,7 +388,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
   s.test("REFUSED: a session's token whose session has ended is a 401 on the import as on a create, nothing filed", async () => {
     const bearer = { authorization: `Bearer ${endedToken(target)}` };
     const create = await send(target, 'POST', '/api/factories', { name: 'mill', volumes: [`${otherThere}:ro`], noTrust: true }, bearer);
-    const imp = await send(target, 'POST', '/api/factories/mill/import', { export: exp, from: 'laptop' }, bearer);
+    const imp = await send(target, 'POST', '/api/factories/mill/import', { file, from: 'laptop' }, bearer);
     assert.deepEqual([imp.status, imp.status], [create.status, 401]);
     const reasons = [
       ((await create.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
@@ -339,16 +399,22 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     assert.deepEqual(reasons, ['SessionEnded', 'SessionEnded']);
     assert.deepEqual(heldOf(target, 'mill'), NOTHING);
   });
-  s.test('the import clones the repository under the target and trusts none of its places', async () => {
-    filed = await answered<FactoryImported>(
-      send(target, 'POST', '/api/factories/mill/import', { export: exp, from: 'laptop', volumes: { [key]: otherThere } }),
-    );
-    assert.deepEqual(filed.cloned, [origin]);
-    const [there = ''] = filed.repos;
-    assert.ok(there.startsWith(path.join(target.home, 'clones')), there);
-    assert.equal(stand().world.head(there), stand().world.head(originDir));
-    assert.deepEqual(filed.untrusted, filed.repos);
-  });
+  s.test(
+    'the file still there after the refusals, the import clones the repository under the target and trusts none of its places',
+    async () => {
+      filed = await portAnswered<FactoryImported>(target, 'factory_import', {
+        name: 'mill',
+        file,
+        from: 'laptop',
+        volumes: { [key]: otherThere },
+      });
+      assert.deepEqual(filed.cloned, [origin]);
+      const [there = ''] = filed.repos;
+      assert.ok(there.startsWith(path.join(target.home, 'clones')), there);
+      assert.equal(stand().world.head(there), stand().world.head(originDir));
+      assert.deepEqual(filed.untrusted, filed.repos);
+    },
+  );
   s.test("the factory reads there as here: its template's source, version and parameters, its rules and its instruction", async () => {
     const here = await answered<FactoryObject>(send(source, 'GET', '/api/factories/mill'));
     const there = await answered<FactoryObject>(send(target, 'GET', '/api/factories/mill'));
@@ -405,7 +471,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
   s.test('REFUSED: a second import of it is a 409, and the target holds what it held', async () => {
     const held = filesOf(path.join(target.home, 'factories'));
     const cards = cardsOf(target.home);
-    const res = await send(target, 'POST', '/api/factories/mill/import', { export: exp, from: 'laptop', volumes: { [key]: otherThere } });
+    const res = await send(target, 'POST', '/api/factories/mill/import', { file, from: 'laptop', volumes: { [key]: otherThere } });
     assert.equal(res.status, 409, await res.text());
     assert.deepEqual(filesOf(path.join(target.home, 'factories')), held);
     assert.deepEqual(cardsOf(target.home), cards);
@@ -434,4 +500,65 @@ test('REFUSED: the export of a factory the store does not hold is a 404, and of 
   assert.equal((await send(source, 'GET', '/api/factories/ghost/export')).status, 404);
   assert.equal((await send(source, 'GET', '/api/factories/default/export')).status, 409);
   assert.equal(root === source.home, false, "the harness's own store is not the one asked");
+});
+
+describe("an export's link reads one factory's export once, before it lapses", () => {
+  const asked = async () => {
+    await send(source, 'POST', '/api/factories', { name: 'linked', volumes: [`${scratch('nemia-api-move-linked-')}:ro`], noTrust: true });
+    return portAnswered<FactoryExportLink>(source, 'factory_export', { name: 'linked' });
+  };
+  const refusedAt = async (url: string) => {
+    const res = await linkRead(source, url);
+    assert.equal('folder' in ((await res.json()) as object), false, 'nothing is exported');
+    return res.status;
+  };
+
+  test('REFUSED: read for another factory a 403 which leaves it unspent, and read twice a 409', async () => {
+    const { url } = await asked();
+    assert.equal(await refusedAt(url.replace('/factories/linked/', '/factories/other/')), 403);
+    assert.equal((await linkRead(source, url)).status, 200);
+    assert.equal(await refusedAt(url), 409);
+  });
+
+  const askedThen = async (change: (filed: { createdAtMs: number; ttlMs: number }) => object) => {
+    const kept = exportLinks(source);
+    const { url } = await asked();
+    const [made = ''] = exportLinks(source).filter((f) => !kept.includes(f));
+    const at = path.join(source.home, 'export-links', made);
+    const filed = JSON.parse(fs.readFileSync(at, 'utf8')) as { createdAtMs: number; ttlMs: number };
+    fs.writeFileSync(at, JSON.stringify({ ...filed, ...change(filed) }));
+    return url;
+  };
+
+  test('REFUSED: past its time, a 409', async () => {
+    assert.equal(await refusedAt(await askedThen(({ createdAtMs, ttlMs }) => ({ createdAtMs: createdAtMs - ttlMs }))), 409);
+  });
+
+  test('read as whoever asked for it: REFUSED, a 403, where that user is granted no factory', async () => {
+    assert.equal(await refusedAt(await askedThen(() => ({ by: { kind: 'user', name: 'unbound' } }))), 403);
+  });
+
+  test('beside a bearer it is left unspent: the request is judged by its token', async () => {
+    const { url } = await asked();
+    const bearing = (token: string) => source.app().request(url, { headers: { authorization: `Bearer ${token}` } });
+    assert.equal((await bearing('no-such-token')).status, 401);
+    assert.equal((await bearing(PERSON_TOKEN)).status, 200);
+    assert.equal((await linkRead(source, url)).status, 200);
+  });
+
+  test('REFUSED at the call, no link kept: a factory the store does not hold, the default one, and an export past what the api answers', async () => {
+    await asked();
+    const kept = exportLinks(source);
+    assert.equal(await portRefused(source, 'factory_export', { name: 'ghost' }), 404);
+    assert.equal(await portRefused(source, 'factory_export', { name: 'default' }), 409);
+    const small = appOver(
+      standIn(),
+      stand(),
+      storeConfigLayer({ ...process.env, WF_ROOT: source.home }),
+      Layer.succeed(BuiltinTemplates)(OLDER),
+      Layer.succeed(AnswerBound)(64),
+    );
+    assert.equal(await portRefused({ app: () => small }, 'factory_export', { name: 'linked' }), 422);
+    assert.deepEqual(exportLinks(source), kept);
+  });
 });

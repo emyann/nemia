@@ -83,6 +83,7 @@ export const PAUSE_WORDS = {
     'end recorded.',
     'Pausing: N sessions finishing a tool call, cut in M min while they',
     'do, Paused once none does; nemia get runs says each step paused.',
+    "The server's own jobs still start: an upgrade, and a need's fix.",
     'nemia start still writes a run, and approvals, retries and answers are',
     'kept, not acted on: the pass after nemia resume files what waits. nemia get runs,',
     'nemia watch --once, nemia start and nemia up say it, and nemia get runs names what finishes.',
@@ -130,7 +131,7 @@ export const pauseTimeoutCheck = (args: Args) => {
 /** `nemia pause-timeout`: the store's pause timeout, read bare and written given a duration. */
 export const PAUSE_TIMEOUT_WORDS = {
   name: 'pause-timeout',
-  served: [{ endpoint: 'server.setPauseTimeout', as: 'pause_timeout_set' }],
+  served: [{ endpoint: 'server.setPauseTimeout' }],
   usage: '[<d>]',
   help: [
     "the store's pause timeout: how long nemia pause, nemia service restart and",
@@ -216,4 +217,5 @@ export const BARE_WORDS = {
   writes: true,
   ticks: true,
   class: 'none',
+  port: { off: 'it lets every session run with no wall, so the person alone sets it' },
 } as const satisfies CommandWords;

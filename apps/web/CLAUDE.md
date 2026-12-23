@@ -69,6 +69,33 @@ root.
 - The shadcn skill's CLI runs from `apps/web` (where `components.json` is), and `@/` is declared once, in `tsconfig.json`'s `paths`;
   Vite reads it from there (`resolve.tsconfigPaths` in `vite.config.ts`).
 
+## The ladder
+
+Where a part lives, and whether it owes a story. Three rungs, each drawing with those below it (`rungOf`, `.storybook/ladder.ts`, proved
+by `contracts/story-ladder.contract.ts`):
+
+- **The kit**, `src/components/ui/ds`: the design system's own primitives. A generic part it lacks is asked for upstream.
+- **The look**, `src/components/look`: Nemia's own parts, drawn from their props alone, which ask the api and the router nothing and name no
+  workflow, step or agent. A feature's part that is so drawn and that three or more files import belongs here.
+- **A feature**, every other folder of `src/components`: what may read the api. A shared part that reads it stays in its feature.
+
+shadcn's `components/ui/*` and `components/ai-elements` are vendored, and no rung to build on.
+
+- **Storybook's sidebar shows the building blocks alone**, the look's stories and the kit's own Storybook. Every other story is taken off it
+  by its folder (`shelved`, which `.storybook/main.ts` wraps Storybook's indexers with, gives it `!dev` as its last tag), so no story file
+  says whether it is shown. It still runs, with its play, axe and its approved picture, and opens by its address
+  (`iframe.html?id=<story id>`). `test/e2e/shelf.test.ts` holds it on the static build.
+- **A part of the look always owes a story. A feature owes one unless it only composes parts and holds no state** (`owesAStory`), read from
+  its source (`composesOnly`, `test/composes.ts`): it calls no hook but `useId`, `useMemo`, `useCallback`, `useNavigate` and `useRouter`, and
+  never chooses what to draw (an `if`, or JSX on a side of `? :`, `&&`, `||` or `??` or in a `switch`); a chosen word or class is no such
+  choice. A story beside a feature that owes none is refused (`composed`).
+- **A story is a state, a size or a variant, never a data example**: the same drawing over other data is a row of a test. A file of more
+  than ten stories is refused (`crowded`, every story of it an entry); a data example in a smaller file is review's to see.
+- **No story is named by our team's workflows, steps or agents** (`teamNamed`, the names read from `packages/templates/sdlc`), with no
+  baseline: name it by the state it shows, and draw it on a made-up workflow, as `GraphMark`'s are.
+
+`test/stories.test.ts` holds the last three, `composed` and `crowded` each against its baseline, which only shrinks.
+
 ## The look's parts
 
 The look's own parts, for a cut, a plate, a tile or a rail, are in `apps/web/src/components/look`, taken through its door (`@/components/look`), never from a part's own file. `CutFrame` for a card
@@ -90,8 +117,8 @@ for what a page or a part draws while its first read is out, the kit's `Skeleton
 lines of text; `Pending` for a wait still out drawn small, the kit's circular `ProgressIndicator` in the ink of what holds it: a kit
 `Button`'s `icon` while its press is out (`CutPress` takes `pending`), or a tag's glyph while a fix or an upgrade is at work;
 `ScanLines` for the ground of a page; `Pager`, `TextLink` and `CopyId`; `HeldTooltip` in place of the kit's `Tooltip` inside a
-`TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands, once it has stood still two frames (a scroll that follows the focus would close it) and, with `repeats`, only while the text it says again is cut; `RadioTileGroup` and `RadioTile` for one choice among a few, each a tile with its title and its line (the kit's `radio-tile-block`, copied in); `CheckTileGroup` and `CheckTile` for several choices among a few, their twin on the kit's checkbox; `FileView` for any file a page holds, the app's one file reader, handed one `content` in the form the file opens as (`fileFormOf`, `lib/fileForms.ts`, proved by `contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes read as text is read — markdown with Read and Source, any other text as its source, highlighted by its extension through `lib/highlight.ts`, the one highlighter, which the transcript's code block shares — and anything else is said by its type and size with a Download link), under a header (its glyph, its name cut in its middle by `FileName`, a kind word, its `about` parts and line count, the page's `actions`, and Read/Source for markdown only); for markdown, in Read a Keys table of only the keys the file sets, each `FileKey` typed by `lib/fileKeys.ts` so a kind, chips, a file link or text is drawn, a list past 12 folded behind its count, a key's meaning on hover, then the body the page hands it as `read`; in Source the file as written by `fileLines` and `frontmatterLines`, `lib/fileLines.ts`, proved by `contracts/frontmatter-lines.contract.ts`), which names no workflow or agent: a page builds its rows (`cardKeysOf`, `stepFileKeys`, `agentFileKeys`, `pageFileKeys`); `FileName` for a file's name too long for its place, cut in its middle with its extension and the six characters before it whole and the full name on hover (`nameCut`, `contracts/file-form.contract.ts`); `FileTree` for a folder's files as a dense tree on the kit's `Tree`, handed its rows whole (`FileTreeRow`: id, name, glyph, one word, depth; its `foot` stands under the tree and the picker), every level open and the open file selected, which folds into a File picker (the kit's `Select`) below the page's `@3xl` (the workflow page's Files tab draws it, `workflowFilesTree`, `lib/workflowFiles.ts`); `Glyph` for one of the navigation's glyphs by its `GlyphName` (with `folder`, `schema`, braces for a schema file, `picture`, `doc` and `code` for a file's row, `packet`, a page with a folded corner, for a handoff's chip, and `trigger` and `schedule`, the bolt and the clock the Automation tab's cards open with), `FactoryMark` for a factory's mark, 24 pixels in the sidebar, 36 in a row of Home, 56 on the identity sheet (its letters from `markLetters`, `lib/factoryMark.ts`, proved by `contracts/factory-mark.contract.ts`) and `AtWorkSign` for the square that says a session is at work; `Trace` for
-`TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands, once it has stood still two frames (a scroll that follows the focus would close it) and, with `repeats`, only while the text it says again is cut; `RadioTileGroup` and `RadioTile` for one choice among a few, each a tile with its title and its line (the kit's `radio-tile-block`, copied in); `CheckTileGroup` and `CheckTile` for several choices among a few, their twin on the kit's checkbox; `FileView` for any markdown file with frontmatter, the app's one file reader (a header with its glyph, name, kind word, path and line count, and Read/Source as its only control; in Read a Keys table of only the keys the file sets, each `FileKey` typed by `lib/fileKeys.ts` so a kind, chips, a file link or text is drawn, a list past 12 folded behind its count, a key's meaning on hover, then the body the page hands it as children; in Source the file as written by `fileLines` and `frontmatterLines`, `lib/fileLines.ts`, proved by `contracts/frontmatter-lines.contract.ts`), which names no workflow or agent: a page builds its rows (`cardKeysOf`, `stepFileKeys`, `agentFileKeys`, `pageFileKeys`); `FileTree` for a folder's files as a dense tree on the kit's `Tree`, handed its rows whole (`FileTreeRow`: id, name, glyph, one word, depth), every level open and the open file selected, which folds into a File picker (the kit's `Select`) below the page's `@3xl` (the workflow page's Files tab draws it, `workflowFilesTree`, `lib/workflowFiles.ts`); `MarkdownEditor` for a markdown file with frontmatter edited, on CodeMirror 6 themed to the kit's roles (the problems of a check on their lines, the frontmatter on its own ground, a changed line barred, a pattern boxed, Write and Read): its door export is a `lazy` wrapper (`look/MarkdownEditor.tsx`), and `look/MarkdownEditorView.tsx` is the one file that imports `@codemirror/*`, reached only by `import()`, so Home's first load and the step page name no editor chunk (`test/e2e/pages/008-home-files.ts`); it names no workflow, and the check is its caller's; `Sparkline` and `CompareBars` for a series (a number card's two weeks, the window before in grey; bars now against the window before, a dashed tick for it), `SplitBar` for one bar split by its parts, `RuleBar` for a figure on a 6 px track with a tick, and `RangeBar` for a median to the slowest tenth on a fixed axis: the charts of the Stats boards, in two inks and no hue (`DESIGN.md`, *A chart's two inks*), drawing nothing that moves, from the figures and words their caller hands them (`look/Chart.tsx`, the one file of `src` that imports Recharts, whose series each set `isAnimationActive={false}`; the three rules are CSS at percent widths, so a table's row carries no chart; a figure falls by `shareOf`, `spanOf` and `sparkPoint` of `lib/chart.ts`, in whole thousandths of the axis, proved by `contracts/chart-scale.contract.ts`, so a caller hands whole figures in a unit of its own, cents or milliseconds); `Glyph` for one of the navigation's glyphs by its `GlyphName` (with `folder` and `schema`, braces for a schema file), `FactoryMark` for a factory's mark, 24 pixels in the sidebar, 36 in a row of Home, 56 on the identity sheet (its letters from `markLetters`, `lib/factoryMark.ts`, proved by `contracts/factory-mark.contract.ts`) and `AtWorkSign` for the square that says a session is at work; `Trace` for
+`TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands, once it has stood still two frames (a scroll that follows the focus would close it) and, with `repeats`, only while the text it says again is cut; `RadioTileGroup` and `RadioTile` for one choice among a few, each a tile with its title and its line (the kit's `radio-tile-block`, copied in); `CheckTileGroup` and `CheckTile` for several choices among a few, their twin on the kit's checkbox (either group in columns with `layout="grid"`); `RollingCount` for a count a person's press moves, which rolls once; `FileView` for any file a page holds, the app's one file reader, handed one `content` in the form the file opens as (`fileFormOf`, `lib/fileForms.ts`, proved by `contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes read as text is read — markdown with Read and Source, any other text as its source, highlighted by its extension through `lib/highlight.ts`, the one highlighter, which the transcript's code block shares — and anything else is said by its type and size with a Download link), under a header (its glyph, its name cut in its middle by `FileName`, a kind word, its `about` parts and line count, the page's `actions`, and Read/Source for markdown only); for markdown, in Read a Keys table of only the keys the file sets, each `FileKey` typed by `lib/fileKeys.ts` so a kind, chips, a file link or text is drawn, a list past 12 folded behind its count, a key's meaning on hover, then the body the page hands it as `read`; in Source the file as written by `fileLines` and `frontmatterLines`, `lib/fileLines.ts`, proved by `contracts/frontmatter-lines.contract.ts`), which names no workflow or agent: a page builds its rows (`cardKeysOf`, `stepFileKeys`, `agentFileKeys`, `pageFileKeys`); `FileName` for a file's name too long for its place, cut in its middle with its extension and the six characters before it whole and the full name on hover (`nameCut`, `contracts/file-form.contract.ts`); `FileTree` for a folder's files as a dense tree on the kit's `Tree`, handed its rows whole (`FileTreeRow`: id, name, glyph, one word, depth; its `foot` stands under the tree and the picker), every level open and the open file selected, which folds into a File picker (the kit's `Select`) below the page's `@3xl` (the workflow page's Files tab draws it, `workflowFilesTree`, `lib/workflowFiles.ts`); `Glyph` for one of the navigation's glyphs by its `GlyphName` (with `folder`, `schema`, braces for a schema file, `picture`, `doc` and `code` for a file's row, `packet`, a page with a folded corner, for a handoff's chip, and `trigger` and `schedule`, the bolt and the clock the Automation tab's cards open with), `FactoryMark` for a factory's mark, 24 pixels in the sidebar, 36 in a row of Home, 56 on the identity sheet (its letters from `markLetters`, `lib/factoryMark.ts`, proved by `contracts/factory-mark.contract.ts`) and `AtWorkSign` for the square that says a session is at work; `Trace` for
+`TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands, once it has stood still two frames (a scroll that follows the focus would close it) and, with `repeats`, only while the text it says again is cut; `RadioTileGroup` and `RadioTile` for one choice among a few, each a tile with its title and its line (the kit's `radio-tile-block`, copied in); `CheckTileGroup` and `CheckTile` for several choices among a few, their twin on the kit's checkbox (either group in columns with `layout="grid"`); `RollingCount` for a count a person's press moves, which rolls once; `FileView` for any markdown file with frontmatter, the app's one file reader (a header with its glyph, name, kind word, path and line count, and Read/Source as its only control; in Read a Keys table of only the keys the file sets, each `FileKey` typed by `lib/fileKeys.ts` so a kind, chips, a file link or text is drawn, a list past 12 folded behind its count, a key's meaning on hover, then the body the page hands it as children; in Source the file as written by `fileLines` and `frontmatterLines`, `lib/fileLines.ts`, proved by `contracts/frontmatter-lines.contract.ts`), which names no workflow or agent: a page builds its rows (`cardKeysOf`, `stepFileKeys`, `agentFileKeys`, `pageFileKeys`); `FileTree` for a folder's files as a dense tree on the kit's `Tree`, handed its rows whole (`FileTreeRow`: id, name, glyph, one word, depth), every level open and the open file selected, which folds into a File picker (the kit's `Select`) below the page's `@3xl` (the workflow page's Files tab draws it, `workflowFilesTree`, `lib/workflowFiles.ts`); `MarkdownEditor` for a markdown file with frontmatter edited, on CodeMirror 6 themed to the kit's roles (the problems of a check on their lines, the frontmatter on its own ground, a changed line barred, a pattern boxed, Write and Read): its door export is a `lazy` wrapper (`look/MarkdownEditor.tsx`), and `look/MarkdownEditorView.tsx` is the one file that imports `@codemirror/*`, reached only by `import()`, so Home's first load and the step page name no editor chunk (`test/e2e/pages/008-home-files.ts`); it names no workflow, and the check is its caller's; `Sparkline` and `CompareBars` for a series (a number card's two weeks, the window before in grey; bars now against the window before, a dashed tick for it), `SplitBar` for one bar split by its parts, `RuleBar` for a figure on a 6 px track with a tick, and `RangeBar` for a median to the slowest tenth on a fixed axis: the charts of the Stats boards, in two inks and no hue (`DESIGN.md`, *A chart's two inks*), drawing nothing that moves, from the figures and words their caller hands them (`look/Chart.tsx`, the one file of `src` that imports Recharts, whose series each set `isAnimationActive={false}`; the three rules are CSS at percent widths, so a table's row carries no chart; a figure falls by `shareOf`, `spanOf` and `sparkPoint` of `lib/chart.ts`, in whole thousandths of the axis, proved by `contracts/chart-scale.contract.ts`, so a caller hands whole figures in a unit of its own, cents or milliseconds); `Glyph` for one of the navigation's glyphs by its `GlyphName` (with `folder` and `schema`, braces for a schema file), `FactoryMark` for a factory's mark, 24 pixels in the sidebar, 36 in a row of Home, 56 on the identity sheet (its letters from `markLetters`, `lib/factoryMark.ts`, proved by `contracts/factory-mark.contract.ts`) and `AtWorkSign` for the square that says a session is at work; `Trace` for
 what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` and `TraceDescription`; `TraceCollapsible`, its
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
@@ -137,8 +164,8 @@ here.
   e2e`, build Storybook static once, then run them, two files at a time (`LOOK_TESTS`, `e2e/look.ts`), and a whole run then every
   story (`npm run stories`, `Plan.stories`, `e2e/pages.ts`), `--look` none; `--pages` and `--shard` run none. A web test that needs
   no browser sits in `test/`.
-- The stories are the one place the parts are shown, and where a step builds and judges a visual change: write or extend the story
-  first, then the part. They draw under one decorator (`.storybook/preview.tsx`: the look's ground, a router of the story's own in
+- The stories are where a step builds and judges a visual change: write or extend the story first, then the part; which part owes one,
+  and which of them Storybook's sidebar shows, is *The ladder*. They draw under one decorator (`.storybook/preview.tsx`: the look's ground, a router of the story's own in
   memory, `data-at` where it stands, a query client of its own that retries nothing, MSW's loader, axe as `error`, and a story the
   holder caught throwing failed after it draws). Storybook's addons are the docs, the accessibility panel, the Vitest addon, the theme switch and MSW;
   the ds kit's own published Storybook is composed beside ours (`refs`), loaded from its site in a person's browser, and no check runs
@@ -180,7 +207,8 @@ here.
   The stories' stage (`.storybook/stage.tsx`: the ground, the router, the query client) is the producer's `NemiaRoot` too.
 - `test/stories.test.ts` holds the stories (`test/stories.ts`, the rules): a title opens with `Look/`, `Frame/`, `Store/`,
   `Factory/`, `Run/` or `Pages/`, by where the part sits, with no exception; and, each against the baseline, whose
-  lists only shrink, a component or page body of `src/components` with no story beside it (never `ui/` or `ai-elements/`), a story
+  lists only shrink, a component or page body of `src/components` that owes a story and has none beside it (`storyless`), a story beside a
+  feature that owes none (`composed`), each story of a file of more than ten (`crowded`; *The ladder*), a story
   given no args, each name a file takes from shadcn's `components/ui/*` or React Aria outside the kit and the look
   (`<file>#<module>:<name>`), each control a file draws by hand (a raw `<button>`, `<input>`, `<select>` or `<textarea>`, or an
   import of `lib/classes.ts`'s control strings, `handDrawn`; an input whose literal `type` is `checkbox` or `radio` is keyed by it, the kit
@@ -209,14 +237,14 @@ here.
   `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), the same for each candidate the tree holds (`candidates`
   in `--list` and `approved.json`), and `approved.json`; it draws no story.
   Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-` and `match-*.png`, and
-  `approved.json`). A changed part no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
+  `approved.json`). A changed part that owes a story (*The ladder*) and that no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
   `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--list` prints the stories the change reaches, the bare parts
   and the pictures as JSON; `--changed <path>…` names the paths instead of git. `--targets <dir>` sets each
   `target-<story id>[-light|-dark].png` there beside its story's approved picture, one height, captioned, as `match-<id>-<theme>.png`
   (`e2e/stories/targets.ts`): a light target only of a canary, the others refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `.storybook/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
-  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`), each story opened
+  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
   click and a play function's keys never do (`e2e/keys.ts`), CSS's `:hover`, reduced motion and the dark theme. `node
@@ -283,8 +311,8 @@ here.
 - `npm run e2e -- --pages` runs none of `test/e2e/*.test.ts`: a change to a part of the look, its stories, `test/e2e/stories/`, or the
   runner's `visit.ts`, `checks.ts` or `contrast.ts` runs `npm run e2e -- --look` (with `--pages` when pages are due too).
 - A story of a part lays out with inline styles, never a class of its own, and a node test imports a part by its own file: the look's door
-  loads the kit's folder, which Node refuses. A component of the board that needs a state proven in a browser has its stories beside it
-  too (`apps/web/src/components/<noun>/<Name>.stories.tsx`, `run/WaitingCard`'s): both hosts read every folder under `components/` but `ui/` and `ai-elements/`.
+  loads the kit's folder, which Node refuses. A feature with a state to prove in a browser has its stories beside it, out of the sidebar
+  (*The ladder*; `apps/web/src/components/<noun>/<Name>.stories.tsx`, `run/WaitingCard`'s): both hosts read every folder under `components/` but `ui/` and `ai-elements/`.
 
 ## Where a thing is written
 
@@ -297,6 +325,9 @@ here.
 - The feed's status has one copy and one writer, `moveFeed` in `lib/feed.ts`, which asks `feedMove` (`lib/feedMove.ts`, proved by
   `contracts/feed-move.contract.ts`); `useFeed` reads it by `useSyncExternalStore`, and the polls and the footer's words read tables over
   it (`FEED_READS`, `FEED_WORDS`). What each pause state offers is `PAUSE_OFFERS` (`lib/pause.ts`), read by `PauseButton`.
+- The machine's wall in a word (Walled, Missing, Bare) and what the person's switch does have one writer, `wallShown` (`lib/wall.ts`,
+  proved by `contracts/wall-shown.contract.ts`), and one table of how a word is drawn, `WALL_WORDS`: Setup's row reads both
+  (`components/setup/WallRow.tsx`), and the standing mark in the machine bar (`components/frame/WallMark.tsx`) is drawn at Bare alone.
 - A failed read has one writer: a page draws it with `ReadTrouble` (`components/frame/ReadTrouble.tsx`), and a string or a frame of its
   own takes `troubleLine` or `troubleOf` (`lib/api/read.ts`, its words `troubleWords`, proved by `contracts/read-trouble.contract.ts`),
   by the kind of failure: the api's words where it refused, the answer's message where it answered what the board does not read, and
@@ -398,8 +429,8 @@ here.
   conversation's alone stays in that conversation's folder: hers is `components/nemia/chat/` (her kept message, her asks), a step's session's
   is `components/step/session/` (its brief, its told turns, its closeout, its bands, its composer).
 - The frame is a row over the machine bar (`components/frame/MachineBar.tsx`, `--frame-foot` tall: the gauges, the version, the
-  pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory, the open
-  factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
+  pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory under a + that opens the
+  New factory page, `/new-factory`, the open factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
   page's column (`main[data-frame-page]`) is its one scroller, between a head and the bar that never scroll, so the window has no scroll
   lane for a menu's lock to take and nothing moves when one opens; a full-window height subtracts `--frame-top` and `--frame-foot`
   (`staleFrameHeights`, `lib/footer.ts`). A page takes the grid (`FrameGrid`, `--frame-gutter`, `--frame-measure`, edges `FRAME_EDGE`) by
@@ -422,8 +453,13 @@ here.
   cookie; the sheet is `components/frame/FrameSheet.tsx`, a bar's panel in it
   `components/frame/BarPanel.tsx`, her face `components/nemia/NemiaRailFace.tsx`, her sheet's state and panel
   `components/frame/HerSheet.tsx`, and her presence for both `useNemiaPresence`.
+- A step waiting at its gate is answered through one component, `components/gate/Gate.tsx`, in each `place` that draws it: `sheet` (the
+  Approve modal, whole), `page` (the run's page, whose head has the run's title), `chat` (Nemia's chat, whole) and `part` (the step's
+  part, which says the head, what is handed on and the earlier answer itself). `SECTIONS` there says what each draws, so no page
+  composes a gate; what its press says is `pressOf` (`lib/gatePress.ts`, proved by `contracts/gate-press.contract.ts`). What a step asks around
+  its gate (`stepAsks`) is drawn by `components/gate/AskRows.tsx` everywhere, its case by `askStandsOf` (`lib/askStands.ts`).
 - A step her message links to (`/runs/<run>?step=<step>`, read by `broughtOf` in `lib/stepLink.ts`) is drawn under her words by
-  `components/nemia/chat/ChatBrought.tsx` from the run's page's own parts, never a copy: `GateBrief`, Decide's `AnswerRow`, `Continue`,
+  `components/nemia/chat/ChatBrought.tsx` from the run's page's own parts, never a copy: `Gate`, Decide's `AnswerRow`, `Continue`,
   `AskedRow`. Which one is `broughtPart` (`lib/brought.ts`, proved by `contracts/brought.contract.ts`), off the run's page's own reads.
 - A proposal her message links to (`/factories/<factory>/proposals/<name>`, read by `proposalLinkOf` in `lib/proposalLink.ts`, held to
   the link `nemia.md` teaches by `tools/guards/test/proposal-link.test.ts`) is drawn under her words by `components/nemia/chat/ChatProposal.tsx`
@@ -481,8 +517,8 @@ here.
   A run is drawn from its view (`lib/runView.ts`): `useRunView` on a route whose loader read it (`loadRun`), `useRunRead` where none
   did (a bar, a preview, a try), undefined until the object, the lines and the timeline are in: three reads, whatever the number of steps.
   Its steps are closed rows (`StepView.read` false: no tries, no closeout, no brief; `current` says its try, round and one-line sign-off).
-  A step's tries and told are read only by `useStepsRead(run, view, names)` for the steps a surface names (the asks' waiting steps, a
-  gate's loops, the result's final steps) and `useStepView` for a step opened (it and its givers, `giversOf`): the view they return is
+  A step's tries and told are read only by `useStepsRead(run, view, names)` for the steps a surface names (the asks' waiting steps, the
+  result's final steps) and `useStepView` for a step opened (it and its givers, `giversOf`): the view they return is
   undefined until those reads are in, so the surface draws the look's `Reading` meanwhile. A packet's counts are null for a giver not read.
   A step's pictures load lazily (`loading="lazy"`).
 - `refetchInterval` is read again only when the query changes: `useFeed` reads the active polled queries once whenever the feed's stream
@@ -583,6 +619,9 @@ e2e page*.
 - `hasText` reads `textContent`, which puts no space between elements: put `{' '}` between a label and what follows it.
 - A React Aria switch, checkbox or radio is clicked through its `<label>`; a sheet is closed with its
   Close button, not Escape.
+- A kit `DisclosurePanel` opens by growing for 300 ms, and a button Playwright scrolls into view inside it moves at each frame it grows: a
+  press then can be let go beside the button and do nothing. Wait until the panel is open whole first (`openSendBack`,
+  `apps/web/test/e2e/board.ts`).
 - A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: watch a
   frame's size on both axes (`useFrameSize`) before aiming a view at it.
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove

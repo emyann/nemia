@@ -1,11 +1,14 @@
 /**
- * A closeout's default view (`defaultViewOf`): each field of a step's output that holds something as a node of the part its widget
- * picks (`widgetOf`, field-widget.ts), with the part's props filled, under one stack. It is a view like one a step's author would
- * write, built of the catalog's parts alone (`VIEW_PARTS`, words.ts; `ViewPartProps`, the props each takes), so the orchestrator
- * checks and serves it as it would theirs, and every surface draws a field the same way. A part of a shaped field names the field
- * and leaves what the machinery made of it (its questions, the gate's changes and budgets) to the surface, which reads it where it
+ * A closeout's default view (`defaultViewOf`): each field of a step's output that holds something as a node of the part its
+ * widget picks (`widgetOf`, field-widget.ts), under one stack. A node names its field and carries no copy of what the field
+ * holds: a prop the field fills is bound to it (`{ "$state": "/output/<field>" }`, json-render's own form), and whoever draws
+ * the node reads it from the closeout's `output` (`partPropsOf`). It is a view like one a step's author would write, built of
+ * the catalog's parts alone (`VIEW_PARTS`, words.ts; `ViewPartProps`, the props each takes), so the orchestrator checks and
+ * serves it as it would theirs, and every surface draws a field the same way. A part of a shaped field names the field and
+ * leaves what the machinery made of it (its questions, the gate's changes and budgets) to the surface, which reads it where it
  * is served. Pure.
  */
+import { escapeToken, unescapeToken } from 'effect/JsonPointer';
 import { isObject } from 'effect/Predicate';
 import { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
 import type { FieldShape, ViewPart } from './words.ts';
@@ -18,8 +21,9 @@ type ListedChange = { name: string; action: string; title: string; labels: reado
 
 /**
  * The props each part takes. A stack holds nodes and takes none, a group holds them under a title; `Changes` takes the step's own list
- * where it reads as one, null where it does not; `Questions` names the field they were asked under; `Budgets` takes none: the gate
- * holds them.
+ * where it reads as one, null where it does not; `Count` takes the list it counts and the words for one item and for any other number;
+ * `First` takes the list's title, the list whole and the most items it shows; `Questions` and `Asks` name the field they were asked
+ * under; `Budgets` takes none: the gate holds them.
  */
 export type ViewPartProps = {
   Stack: Record<string, never>;
@@ -29,6 +33,8 @@ export type ViewPartProps = {
   Figure: { value: string };
   YesNo: { value: boolean; note: string | null };
   List: { items: readonly unknown[] };
+  Count: { items: readonly unknown[]; one: string; many: string };
+  First: { title: string; items: readonly unknown[]; most: number };
   Table: { rows: readonly unknown[] };
   Rows: { value: Record<string, unknown> };
   Link: { href: string };
@@ -37,11 +43,17 @@ export type ViewPartProps = {
   Changes: { items: readonly ListedChange[] | null };
   Questions: { field: string };
   Budgets: Record<string, never>;
+  Asks: { field: string };
   Json: { value: unknown };
 };
 
-/** A node of a view: a part, its props, and the keys of the nodes it holds. */
-export type ViewElement = { [K in ViewPart]: { type: K; props: ViewPartProps[K]; children: string[] } }[ViewPart];
+/** A prop bound to a value of the closeout's output: its path is a JSON Pointer, `/output/<field>` or one under it. */
+type Bound = { $state: string };
+
+/** A node of a view: a part, its props, each written out or bound to the output, and the keys of the nodes it holds. */
+export type ViewElement = {
+  [K in ViewPart]: { type: K; props: { [P in keyof ViewPartProps[K]]: ViewPartProps[K][P] | Bound }; children: string[] };
+}[ViewPart];
 
 /** A field of a step's output as its part is picked from: its name, its JSON Schema, the shape its `x-shape` named, what it holds. */
 export type ViewField = { name: string; schema: unknown; shape: FieldShape | null; value: unknown };
@@ -82,40 +94,131 @@ const each = <T>(value: unknown, read: (item: unknown) => T | null) => {
   return items.every((item): item is T => item !== null) ? items : null;
 };
 
-/** The node of the part `type` with `props`, or null where there are none. */
-const node = <K extends ViewPart>(type: K, props: ViewPartProps[K] | null) =>
-  props === null ? null : ({ type, props, children: [] } as ViewElement);
+/** `props` where `fits` holds of what a part needs, null where it does not. */
+const when = <T>(fits: boolean, props: () => T) => (fits ? props() : null);
 
-/** Each widget's part with its props, or null where what the field holds is not what that part takes. */
-const PICKS: Record<FieldWidget, (field: ViewField, asked: readonly string[]) => ViewElement | null> = {
-  prose: ({ value }) => node('Prose', typeof value === 'string' ? { text: value } : null),
-  words: ({ value }) => node('Tag', { word: textOf(value) }),
-  number: ({ value }) => node('Figure', { value: textOf(value) }),
-  yesNo: ({ value, schema }) => node('YesNo', { value: Boolean(value), note: noteOf(schema) }),
-  list: ({ value }) => node('List', Array.isArray(value) ? { items: value } : null),
-  table: ({ value }) => node('Table', Array.isArray(value) ? { rows: value } : null),
-  record: ({ value }) => node('Rows', isObject(value) ? { value: { ...value } } : null),
-  link: ({ value }) => node('Link', typeof value === 'string' ? { href: value } : null),
-  commit: ({ value }) => node('CopyId', typeof value === 'string' ? { id: value } : null),
-  parts: ({ value }) => {
-    const parts = each(value, cutOf);
-    return node('Parts', parts && { parts });
+/** Whether `value` is something: not null, not left out. */
+const held = (value: unknown) => value !== null && value !== undefined;
+
+/** What each part takes, read from its props once their bindings are read; null where they are not what the part takes. */
+const READS: { [K in ViewPart]: (given: Readonly<Record<string, unknown>>) => ViewPartProps[K] | null } = {
+  Stack: () => ({}),
+  Group: ({ title }) => (typeof title === 'string' ? { title } : null),
+  Prose: ({ text }) => (typeof text === 'string' ? { text } : null),
+  Tag: ({ word }) => when(held(word), () => ({ word: textOf(word) })),
+  Figure: ({ value }) => when(held(value), () => ({ value: textOf(value) })),
+  YesNo: ({ value, note }) => when(held(value), () => ({ value: Boolean(value), note: typeof note === 'string' ? note : null })),
+  List: ({ items }) => (Array.isArray(items) ? { items } : null),
+  Count: ({ items, one, many }) =>
+    Array.isArray(items) && typeof one === 'string' && typeof many === 'string' ? { items, one, many } : null,
+  First: ({ title, items, most }) =>
+    Array.isArray(items) && typeof title === 'string' && typeof most === 'number' ? { title, items, most } : null,
+  Table: ({ rows }) => (Array.isArray(rows) ? { rows } : null),
+  Rows: ({ value }) => (isObject(value) ? { value: { ...value } } : null),
+  Link: ({ href }) => (typeof href === 'string' ? { href } : null),
+  CopyId: ({ id }) => (typeof id === 'string' ? { id } : null),
+  Parts: ({ parts }) => {
+    const read = each(parts, cutOf);
+    return read && { parts: read };
   },
-  questions: ({ name }, asked) => node('Questions', asked.includes(name) ? { field: name } : null),
-  changes: ({ value }) => node('Changes', { items: each(value, listedOf) }),
-  budgets: () => node('Budgets', {}),
-  json: () => null,
+  Changes: ({ items }) => ({ items: each(items, listedOf) }),
+  Questions: ({ field }) => (typeof field === 'string' ? { field } : null),
+  Budgets: () => ({}),
+  Asks: ({ field }) => (typeof field === 'string' ? { field } : null),
+  Json: ({ value }) => ({ value }),
+};
+
+/** The value at the JSON Pointer `path` of `{ output }`; undefined where there is none. */
+const readAt = (path: string, output: Readonly<Record<string, unknown>>) =>
+  path
+    .split('/')
+    .slice(1)
+    .map(unescapeToken)
+    .reduce<unknown>(
+      (at, token) =>
+        typeof at === 'object' && at !== null && Object.hasOwn(at, token) ? (at as Record<string, unknown>)[token] : undefined,
+      { output },
+    );
+
+/**
+ * Whether a value a closeout gave holds nothing: null, not given, a blank text, an empty list, an object with no keys. A zero and a no
+ * hold something.
+ * @param value The value, as the closeout's output holds it.
+ */
+export const holdsNothing = (value: unknown) =>
+  value === null ||
+  value === undefined ||
+  (typeof value === 'string' && value.trim() === '') ||
+  (Array.isArray(value) && value.length === 0) ||
+  (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
+
+/**
+ * What each bound prop of a node finds in the closeout's output, in the props' order; empty for a node whose props are all written out.
+ * @param props The node's props, each written out or bound.
+ * @param output The closeout's output, by field.
+ */
+export const boundValuesOf = (props: object, output: Readonly<Record<string, unknown>>) =>
+  Object.values(props).flatMap((prop: unknown) => {
+    const path = pathOf(prop);
+    return path === undefined ? [] : [readAt(path, output)];
+  });
+
+/** The path a prop is bound to; undefined for a prop written out. */
+const pathOf = (prop: unknown) =>
+  isObject(prop) && '$state' in prop && typeof prop.$state === 'string' && Object.keys(prop).length === 1 ? prop.$state : undefined;
+
+/**
+ * What the part of `node` takes, each bound prop read from the closeout's output; null where the output does not hold it, or holds what
+ * the part does not take, which a surface draws as the JSON of the node's field.
+ * @param node The node, as the view serves it.
+ * @param output The closeout's output, by field.
+ */
+export function partPropsOf(node: { type: ViewPart; props: object }, output: Readonly<Record<string, unknown>>) {
+  const given = Object.entries(node.props).map(([name, prop]: [string, unknown]) => {
+    const path = pathOf(prop);
+    return [name, path === undefined ? prop : readAt(path, output)];
+  });
+  return READS[node.type](Object.fromEntries(given) as Record<string, unknown>);
+}
+
+/** Each widget's part and the prop its field fills; `questions`, `budgets` and `asks` are read where the machinery serves them. */
+const PICKS = {
+  prose: ['Prose', 'text'],
+  words: ['Tag', 'word'],
+  number: ['Figure', 'value'],
+  yesNo: ['YesNo', 'value'],
+  list: ['List', 'items'],
+  table: ['Table', 'rows'],
+  record: ['Rows', 'value'],
+  link: ['Link', 'href'],
+  commit: ['CopyId', 'id'],
+  parts: ['Parts', 'parts'],
+  changes: ['Changes', 'items'],
+  json: ['Json', 'value'],
+} as const satisfies Record<Exclude<FieldWidget, 'questions' | 'budgets' | 'asks'>, readonly [ViewPart, string]>;
+
+/** The node of the part `widget` picks for `field`, the field's value bound and never copied. */
+const pickedNode = (widget: FieldWidget, { name, schema }: ViewField) => {
+  if (widget === 'questions') return { type: 'Questions', props: { field: name }, children: [] } satisfies ViewElement;
+  if (widget === 'budgets') return { type: 'Budgets', props: {}, children: [] } satisfies ViewElement;
+  if (widget === 'asks') return { type: 'Asks', props: { field: name }, children: [] } satisfies ViewElement;
+  const [type, prop] = PICKS[widget];
+  const bound = { [prop]: { $state: `/output/${escapeToken(name)}` } };
+  return { type, props: type === 'YesNo' ? { ...bound, note: noteOf(schema) } : bound, children: [] } as unknown as ViewElement;
 };
 
 /**
- * The node that draws `field` by `widget`: the widget's part with its props, or the JSON part where the field holds what that part
+ * The node that draws `field` by `widget`: the widget's part bound to the field, or the JSON part where the field holds what that part
  * does not take.
  * @param widget The widget the field's schema picked (`widgetOf`).
  * @param field The field: its name, its schema, what it holds.
  * @param asked The fields the closeout's questions were read from.
  */
-export const fieldPartOf = (widget: FieldWidget, field: ViewField, asked: readonly string[]) =>
-  PICKS[widget](field, asked) ?? ({ type: 'Json', props: { value: field.value }, children: [] } satisfies ViewElement);
+export const fieldPartOf = (widget: FieldWidget, field: ViewField, asked: readonly string[]) => {
+  const node = pickedNode(widget, field);
+  const read = widget !== 'questions' || asked.includes(field.name);
+  return read && partPropsOf(node, { [field.name]: field.value }) !== null ? node : pickedNode('json', field);
+};
 
 /**
  * The node Nemia draws `field` by: the part its widget picks, null where the field holds nothing.

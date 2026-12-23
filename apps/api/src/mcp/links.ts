@@ -41,19 +41,36 @@ const BYTES_PATHS: readonly RegExp[] = Object.values(Api.groups).flatMap((group)
 const isText = (mimeType: string) => /^text\/|[/+](json|yaml|xml)\b|^application\/(javascript|x-yaml|x-sh)\b|charset=/i.test(mimeType);
 
 /**
+ * The file name an answer's `content-disposition` says (RFC 6266), its `filename*` in UTF-8, as the api writes every one, or undefined
+ * where it says none that reads.
+ */
+const dispositionName = (header: string | null) => {
+  const said = /(?:^|;)\s*filename\*=UTF-8''([^;\s]+)/i.exec(header ?? '')?.[1];
+  if (said === undefined) return undefined;
+  try {
+    return decodeURIComponent(said);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * The resource link a file the api answered is handed over as: its `nemia://` URI (its path and query under the scheme), its name (the
- * path's last segment), its media type and, where the answer says it, its size in bytes.
+ * one the answer's `content-disposition` says, else the path's last segment), its media type and, where the answer says it, its size in
+ * bytes.
  * @param url The URL the file was read at.
  * @param headers The headers the api answered it with.
  */
 export const linkOf = (url: URL, headers: Headers) => {
   const size = Number(headers.get('content-length') ?? Number.NaN);
-  const name = decodeURIComponent(
-    url.pathname
-      .split('/')
-      .filter((part) => part !== '')
-      .at(-1) ?? url.pathname,
-  );
+  const name =
+    dispositionName(headers.get('content-disposition')) ??
+    decodeURIComponent(
+      url.pathname
+        .split('/')
+        .filter((part) => part !== '')
+        .at(-1) ?? url.pathname,
+    );
   return {
     type: 'resource_link' as const,
     uri: `${SCHEME}://${url.pathname}${url.search}`,

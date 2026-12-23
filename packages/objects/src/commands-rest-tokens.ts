@@ -42,6 +42,7 @@ export const TOKEN_ADD_WORDS = {
         kind: 'text',
         key: 'expires',
         takes: `--expires takes when the token stops working: 30d, 90d, <n>d, YYYY-MM-DD or never: ${ADD_SHAPE}.`,
+        port: { keys: ['expiresAt'] },
       },
     ],
     unknown: (arg) => `nemia token add takes the token's name and --user, not ${arg}: ${ADD_SHAPE}.`,
@@ -102,9 +103,9 @@ export const AUTH_WHOAMI_WORDS = {
   class: 'read',
   only: {
     side: 'cli',
-    why: 'it answers who the caller of the api is, which the command line prints; a session has no use for the words',
+    why: "the api serves it as the caller's own review, `GET /api/selfsubjectreview`, with a handler of its own",
   },
-  served: [{ endpoint: 'auth.whoami', tool: false }],
+  served: [{ endpoint: 'auth.whoami' }],
 } as const satisfies CommandWords;
 
 /** The token words, and who-am-I beside them, in the order the help lists them. */

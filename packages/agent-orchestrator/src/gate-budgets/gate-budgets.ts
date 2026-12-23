@@ -3,7 +3,7 @@
  * caps the approval set — each with the step's own `budget:` and whether the amount is above it — and the run's line: what it has spent,
  * and the most it may cost under these caps — and, where that most passes the cost line its factory set for its workflow (`Run.costLine`,
  * `pastTheLine`), the line in a sentence a person reads as it is. Read by the Run object's gate (`gateOf`, tries.verb.ts) and by `nemia
- * decide`. Pure.
+ * decide`. What recent runs of the workflow cost is handed in (`StepCost`), read by the Run object alone while a gate waits. Pure.
  */
 import type { Closeout } from '../closeout/index.ts';
 import type { Run } from '../record/record.ts';
@@ -11,15 +11,26 @@ import { budgetOf, hasGate, runSpend, spentWord, stepSpend, type SpendOf } from 
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { dollars } from '../money/money.ts';
 import type { StepSpec } from '../step/step.ts';
-import { aboveTheWorkflow, budgetRefusals, ceilingsOf, pastTheLine, proposedBudgets } from '../budget/budget.ts';
+import { aboveTheWorkflow, budgetRefusals, ceilingsOf, laterSteps, pastTheLine, proposedBudgets } from '../budget/budget.ts';
+import type { StepCost } from '../costs/index.ts';
 import { basename } from 'node:path';
 import type { GateBudgetsFrom } from 'objects';
 
 /**
  * One budget at a gate: the step, the amount and its words, why the step proposed it (null where the person gave the amount), the step's
- * own `budget:` (null where it has none), and whether the amount is above it.
+ * own `budget:` (null where it has none), whether the amount is above it, what recent runs of the workflow measured of the step (null
+ * where none did, or none was read), and what its tries have cost this run in dollars.
  */
-export type GateBudget = { step: string; usd: number; said: string; why: string | null; workflow: number | null; above: boolean };
+export type GateBudget = {
+  step: string;
+  usd: number;
+  said: string;
+  why: string | null;
+  workflow: number | null;
+  above: boolean;
+  measured: Pick<StepCost, 'runs' | 'median' | 'p90'> | null;
+  spent: number;
+};
 
 /**
  * The run's cost line where the most it may cost under a gate's caps passes it: the line in dollars, and a sentence naming the most, the
@@ -28,10 +39,18 @@ export type GateBudget = { step: string; usd: number; said: string; why: string 
 type GateLine = { usd: number; said: string };
 
 /**
- * The budgets at a gate (`GateBudget`), where they come from, the run's line in a person's words, and its cost line where the caps pass it
- * (`GateLine`), absent otherwise.
+ * The budgets at a gate (`GateBudget`), where they come from, the run's line in a person's words, what the run has spent, what the later
+ * steps with no budget here may still spend under their caps in force (`rest`, naming those with no cap), and its cost line where the caps
+ * pass it (`GateLine`), absent otherwise.
  */
-export type GateBudgets = { from: GateBudgetsFrom; steps: GateBudget[]; said: string; line?: GateLine };
+export type GateBudgets = {
+  from: GateBudgetsFrom;
+  steps: GateBudget[];
+  said: string;
+  spent: { usd: number; said: string };
+  rest: { usd: number; uncapped: string[] };
+  line?: GateLine;
+};
 
 /**
  * The budgets at `step`'s gate, or undefined for a step with no gate, an approval that set no cap, or a closeout that proposes none or
@@ -44,6 +63,7 @@ export type GateBudgets = { from: GateBudgetsFrom; steps: GateBudget[]; said: st
  * @param steps The workflow's steps.
  * @param said The step's closeout, an error where it did not read, or undefined where it has none.
  * @param spendOf What each try of a step has cost, read from its task.
+ * @param costs What recent runs of the workflow cost, a line per step measured; none where nobody read them.
  */
 export function gateBudgets(
   run: Run,
@@ -51,6 +71,7 @@ export function gateBudgets(
   steps: readonly StepSpec[],
   said: Closeout | { error: string } | undefined,
   spendOf: SpendOf,
+  costs: readonly StepCost[] = [],
 ) {
   if (!hasGate(step, run)) return undefined;
   const proposed = proposedBudgets(step, said);
@@ -72,14 +93,53 @@ export function gateBudgets(
     why: r.why,
     workflow: steps.find((s) => s.name === r.step)?.budget ?? null,
     above: above.includes(r.step),
+    measured: measuredOf(costs, r.step),
+    spent: stepSpend(run, r.step, spendOf).usd,
   }));
   const bound = runBound(run, steps, budgets, spendOf);
-  const runSaid = `the run has spent ${spentWord(runSpend(run, spendOf))}; ${boundWords(bound)}`;
+  const spend = runSpend(run, spendOf);
   const line = run.costLine;
-  return line !== undefined && pastTheLine(bound.most, line)
-    ? { from, steps: budgets, said: runSaid, line: { usd: line, said: lineWords(run, bound.most, line) } }
-    : { from, steps: budgets, said: runSaid };
+  return {
+    from,
+    steps: budgets,
+    said: `the run has spent ${spentWord(spend)}; ${boundWords(bound)}`,
+    spent: { usd: spend.usd + (spend.live?.usd ?? 0), said: spentWord(spend) },
+    rest: restOf(run, step, steps, budgets, spendOf),
+    ...(line !== undefined && pastTheLine(bound.most, line) ? { line: { usd: line, said: lineWords(run, bound.most, line) } } : {}),
+  };
 }
+
+/** What recent runs measured of `step`, or null where none did. */
+const measuredOf = (costs: readonly StepCost[], step: string) => {
+  const cost = costs.find((c) => c.step === step);
+  return cost ? { runs: cost.runs, median: cost.median, p90: cost.p90 } : null;
+};
+
+/**
+ * What the sessions after the gate that have no budget in `budgets` may still spend: each one's cap in force less what its tries have cost,
+ * never below nothing, and the names of those with no cap. A node that runs no session spends nothing and is not named.
+ */
+function restOf(run: Run, step: StepSpec, steps: readonly StepSpec[], budgets: readonly GateBudget[], spendOf: SpendOf) {
+  const later = laterSteps(steps, step.name);
+  const uncapped: string[] = [];
+  let usd = 0;
+  for (const s of steps) {
+    if (s.kind !== 'step' || !later.includes(s.name) || budgets.some((b) => b.step === s.name)) continue;
+    const cap = budgetOf(s, run);
+    if (cap === undefined) uncapped.push(s.name);
+    else usd += Math.max(cap - stepSpend(run, s.name, spendOf).usd, 0);
+  }
+  return { usd, uncapped };
+}
+
+/**
+ * Whether a gate of `run` proposes budgets no one has approved yet: the one time what recent runs cost is worth reading beside them.
+ * @param run The run whose gates are read.
+ * @param steps The workflow's steps.
+ * @param said A step's closeout, by its name, or undefined where it has none.
+ */
+export const budgetsAwait = (run: Run, steps: readonly StepSpec[], said: (step: string) => Closeout | { error: string } | undefined) =>
+  steps.some((s) => hasGate(s, run) && !approvalOf(run, s.name) && proposedBudgets(s, said(s.name)).length > 0);
 
 /** The most the run may cost under `budgets` and the caps in force on every other step, and the steps with no cap, which bound nothing. */
 type RunBound = { most: number; uncapped: string[] };

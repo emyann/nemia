@@ -2,8 +2,9 @@
  * A step's part: one model (`stepPartOf`, lib/stepPart.ts) drawn at three sizes — on the graph's node (S), in the waiting card's
  * modal (M), and
  * whole in the ledger, the step bar and the step's page (L) — by leaving slots out, never by reordering them (`slotsOf`): its head, what
- * it asks of you, what it got, what it said, what it gave, and its detail. So the node, the card, the ledger's row, the bar and the step's
- * page cannot disagree. Each step keeps its own try picker, the address keeping the choice (`?try=`), and every slot is of that try.
+ * it asks of you, its approval, what it got, what it said, what it gave, and its detail. So the node, the card, the ledger's row, the bar
+ * and the step's page cannot disagree. Each step keeps its own try picker, the address keeping the choice (`?try=`), and every slot is
+ * of that try.
  */
 import type { ReactNode } from 'react';
 import type { AgentListing } from '@/lib/api/agents';
@@ -13,6 +14,7 @@ import { slotsOf, stepPartOf, type PartSize, type StepPartModel } from '@/lib/st
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { CutFrame, type FrameHue } from '../../look';
+import { Approved } from '../../gate/Gate';
 import { PartAsks } from './PartAsks';
 import { PartDetail } from './PartDetail';
 import { PartGave } from './PartGave';
@@ -30,6 +32,13 @@ const WIDTH: Record<PartSize, string> = { S: 'w-56', M: 'w-[416px] max-w-full', 
 /** The space inside each size's frame. */
 const INSIDE: Record<PartSize, string> = { S: 'gap-1.5 p-2.5', M: 'gap-3.5 p-4', L: 'gap-4 p-4' };
 
+/** The approval of a step, where it has one, with what it asks around its gate, the caps it set and the changes it left. */
+function PartApproved({ run, step, approval }: { run: RunDetail; step: StepView; approval: StepPartModel['approved'] }) {
+  if (approval === 'none') return null;
+  const { budgets, changes } = step.gate ?? {};
+  return <Approved run={run.id} step={step.name} approval={approval} asks={step.stepAsks} budgets={budgets} changes={changes} />;
+}
+
 /** One slot of the part but its head, drawn where the step holds something for it. */
 function Slot({
   slot,
@@ -45,6 +54,7 @@ function Slot({
   size: PartSize;
 }) {
   if (slot === 'asks') return part.asks === 'none' ? null : <PartAsks run={run} step={step} asks={part.asks} size={size} />;
+  if (slot === 'approved') return <PartApproved run={run} step={step} approval={part.approved} />;
   if (slot === 'got') return part.got === 'none' ? null : <PartGot run={run} got={part.got} />;
   if (slot === 'said') return part.said === 'none' ? null : <PartSaid step={step} said={part.said} />;
   if (slot === 'gave') return part.gave === 'none' ? null : <PartGave step={step} gave={part.gave} size={size} />;

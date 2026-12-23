@@ -40,6 +40,9 @@ orchestrator counts; it imports nothing, as the rest does.
   otherwise, and the write way `library`). From then on a key added to an object is optional, and no key changes its meaning or its
   type under the same `apiVersion`: a reader of an older store, or an older client, reads the object still, and a change that breaks a
   reader is a new version beside this one, never an edit of it.
+- **No module does anything when it is imported** but define what it exports: `package.json` says `"sideEffects": false`, so a bundler
+  drops each module whose names nobody takes (the command words, from the board's and the Design System artifact's scripts). One that
+  registered or changed something at import would be dropped with it.
 - **It imports `effect` and nothing else**: no workspace package, no node built-in, no path out of `src` but a contract's type
   (`import type` of `../contracts/<name>.contract.ts`, which the verifier proves the function by: `discovery.ts`'s `resourcesOf`). The
   board runs it in a browser, and the layers above share it, so a reach to any of them would be a cycle. The lint block for
@@ -49,7 +52,14 @@ orchestrator counts; it imports nothing, as the rest does.
   file (`src/commands-<group>.ts`, cut by concept past ~450 lines, the flags several share in `commands-flags.ts`, the former names
   in `commands-renamed.ts`, `MACHINE_VERBS` and `STREAM_COMMANDS` in `commands-machine.ts`), with its parser (`src/command.ts`); the
   client runs them and the orchestrator's entries spread them, so a word changed here changes what admission and the MCP port read.
-  Their refusals are held in `test/commands-*.test.ts`.
+  Their refusals are held in `test/commands-*.test.ts`. The general verbs' words are here too (`commands-general.ts` and its neighbours), and
+  those of the verbs the client alone runs (`commands-client.ts`): neither is in `COMMAND_WORDS`, whose names the client's route runs.
+- **A new verb, flag or key declares its counterpart on the MCP port** (`port`, `VerbPort` and `WordPort` in `src/command.ts`): nothing where
+  the flag's key is the tool's, else the tool's key or the tool it picks, else why there is none (`off`); a tool or a key no flag gives
+  says why in the verb's `port.own`. A verb whose endpoint `apply` or `delete` already calls gets no tool: it says so, `port: { through:
+  'apply' }`, and is refused where that general tool does not reach the endpoint. `portBreaks` (`src/port-words.ts`) judges it, and
+  `agent-orchestrator/test/port-words.test.ts` refuses a gap on either seat, with no exception. The rule pairs names, not
+  meanings: read what the key takes before you name it.
 - **One entry.** Every name another layer needs is listed by name in the door file of its concept (`src/door-runs.ts` and its neighbours), which `src/index.ts` re-exports whole and alone (`test/layout.test.ts`); a name is added to its concept's door, never to `index.ts`; `objects/src/...` is refused by the
   `exports` map, by the web's and the client's lint blocks, and by `agent-orchestrator/test/contract.test.ts`.
 - **Plain Schemas of JSON**: strings, numbers, booleans, literals, records, arrays and structs, with no brand, no check and no

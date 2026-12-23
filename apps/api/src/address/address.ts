@@ -1,7 +1,7 @@
 /**
  * The addresses the api judges, read by the bind (`port.ts`) and the write guard (`guard.ts`) and by their contracts
- * (`contracts/bind.contract.ts`, `contracts/write-guard.contract.ts`): pure, so a contract imports them and no source imports a value of a
- * contract.
+ * (`contracts/bind.contract.ts`, `contracts/write-guard.contract.ts`), and the one a one-use link is made under (`reachedAt`): pure, so a
+ * contract imports them and no source imports a value of a contract.
  */
 
 /** The address the api listens on where no other is asked for: this machine's loopback. */
@@ -65,4 +65,27 @@ export const nameOf = (host: string) => {
 export const servedAt = (host: string, names: readonly string[]) => {
   const name = nameOf(host);
   return name !== '' && names.includes(name);
+};
+
+/** The first value of `header`, a proxy's list (`https, http`) read at its first, the white space around it left out. */
+const firstOf = (header: string | undefined) => (header ?? '').split(',')[0]?.trim() ?? '';
+
+/** A host as a header names one: a name or an address, an IPv6 one in brackets, with or without its port. */
+const HOST_TEXT = /^(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
+
+/**
+ * The address a request reached the api by, as its caller typed it: the scheme and the host a proxy in front says it was sent to
+ * (`X-Forwarded-Proto`, `X-Forwarded-Host`), each read at its first value, and each the request's own url's where it is absent or does not
+ * read as one. An origin, with no path and no slash at its end.
+ * @param proto The request's `X-Forwarded-Proto` header, or undefined where it sends none.
+ * @param host The request's `X-Forwarded-Host` header, or undefined where it sends none.
+ * @param url The request's url, whole, as it reached the api.
+ */
+export const reachedAt = (proto: string | undefined, host: string | undefined, url: string) => {
+  const own = new URL(url);
+  const scheme = firstOf(proto).toLowerCase();
+  const named = firstOf(host);
+  const under = `${scheme === 'https' || scheme === 'http' ? scheme : own.protocol.slice(0, -1)}://`;
+  const forwarded = HOST_TEXT.test(named) ? URL.parse(`${under}${named}`) : null;
+  return (forwarded ?? new URL(`${under}${own.host}`)).origin;
 };

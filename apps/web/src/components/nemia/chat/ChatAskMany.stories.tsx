@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import type { ChatAsk } from '@/lib/chatFollowing';
+import { onlyWaits } from '../../../../.storybook/waits';
 import { ChatAskMany } from './ChatAskMany';
 
 /** Her several questions in her chat: a tab each and Submit, numbered choices, a field for the person's own words, and the recap. */
@@ -107,6 +108,20 @@ export const Refused: StoryObj<typeof ChatAskMany> = {
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('The ask was answered already.');
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatAskMany {...args} />
+    </div>
+  ),
+};
+
+/** The answers being sent: Submit answers alone waits, and Back is off, so the press that waits stays in view. */
+export const Sending: StoryObj<typeof ChatAskMany> = {
+  args: { ask: ASK, answering: { picks: [], write: { kind: 'out' }, tries: 1 } },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(canvasElement.querySelector('[data-chat-qtab]:last-child')!);
+    await onlyWaits(canvasElement, 'Submit answers', ['Back']);
   },
   render: (args) => (
     <div style={SHEET}>

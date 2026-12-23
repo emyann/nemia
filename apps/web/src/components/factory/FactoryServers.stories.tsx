@@ -1,10 +1,14 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { http, HttpResponse } from 'msw';
+import type { McpServer, McpServerList, SignedOut, SignInState } from 'objects';
+import { expect, waitFor, within } from 'storybook/test';
 import type { FactoryServer, BuiltinServer } from '@/lib/api/factories';
 import { FactoryServers, ServerForm, ServerRow, ServerState } from './FactoryServers';
 import { SignInView } from './ServerSignIn';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 import { saysReading, Unread } from '../../../.storybook/unread';
+import { onlyWaits } from '../../../.storybook/waits';
 
 /**
  * A factory's MCP servers: every state a chip carries, a row in each of them, and the form that records a remote one. The colour of a
@@ -103,5 +107,130 @@ export const Reading: StoryObj = {
   play: async (context) => {
     await saysReading('Reading servers…')(context);
     await expect(context.canvasElement.querySelector('[data-plate]'), 'its head counts nothing yet').toHaveTextContent(/^MCP servers$/);
+  },
+};
+
+/** The reads of the record a story made: how many, and what answers each it holds. */
+const reads = { made: 0, held: [] as (() => void)[] };
+
+/** A page of servers holding `items`. */
+const page = (items: readonly McpServer[]) =>
+  HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'McpServerList', metadata: {}, items } satisfies McpServerList);
+
+/** github as the factory records it, its sign-in Nemia's, in the state `state`. */
+const github = (state: 'connected' | 'needs-auth') =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'McpServer',
+    metadata: { name: 'github', namespace: 'nemia', creationTimestamp: '2026-10-22T12:00:00.000Z', resourceVersion: '1' },
+    spec: { type: 'http', url: 'https://api.githubcopilot.com/mcp/', oauth: { clientId: 'Iv1.b507a08c87ecfe98' } },
+    status: { state },
+  }) satisfies McpServer;
+
+/** The record's reads: the first answered by `first`, each later one held until the story answers it with github needing a sign-in. */
+const record = (first: () => Response) => [
+  http.get('/api/mcpservers', () => page([])),
+  http.get('/api/namespaces/:namespace/mcpservers', async () => {
+    reads.made += 1;
+    if (reads.made === 1) return first();
+    await new Promise<void>((resolve) => reads.held.push(resolve));
+    return page([github('needs-auth')]);
+  }),
+];
+
+/** Starts a story's reads over. */
+const readsAnew = () => {
+  reads.made = 0;
+  reads.held.length = 0;
+};
+
+/** Answers the read `canvas` holds, and waits until no press of it waits. */
+const answered = async (canvas: HTMLElement) => {
+  for (const answer of reads.held.splice(0)) answer();
+  await waitFor(() => expect(canvas.querySelector('button [data-pending]')).toBeNull());
+};
+
+/** The section over the record the story's handlers serve. */
+const section = () => (
+  <div style={BOX}>
+    <FactoryServers name="nemia" />
+  </div>
+);
+
+/** Check again pressed after a first read the api refused: the press waits though nothing was read yet, and the servers come. */
+export const CheckedAfterARefusal: StoryObj = {
+  args: {},
+  tags: ['network'],
+  parameters: { msw: record(() => HttpResponse.json(refusal(500, 'the harness did not answer'), { status: 500 })) },
+  beforeEach: readsAnew,
+  render: section,
+  play: async ({ canvasElement, userEvent }) => {
+    const again = within(canvasElement).getByRole('button', { name: 'Check again' });
+    await waitFor(() => expect(again).toBeEnabled());
+    await userEvent.click(again);
+    await waitFor(() => expect(reads.held).toHaveLength(1));
+    await onlyWaits(canvasElement, 'Check again', []);
+    await answered(canvasElement);
+    await expect(within(canvasElement).getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  },
+};
+
+/** Sign out pressed, the servers being read again after it: Sign out alone waits, and Check again is off with no wait. */
+export const SignedOutOf: StoryObj = {
+  args: {},
+  tags: ['network'],
+  parameters: {
+    msw: [
+      ...record(() => page([github('connected')])),
+      http.get('/api/namespaces/:namespace/mcpservers/:name/sign-in', () => HttpResponse.json({ state: 'none' } satisfies SignInState)),
+      http.delete('/api/namespaces/:namespace/mcpservers/:name/sign-in', () =>
+        HttpResponse.json({ ended: 'signed-out' } satisfies SignedOut),
+      ),
+    ],
+  },
+  beforeEach: readsAnew,
+  render: section,
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(reads.held).toHaveLength(1));
+    await onlyWaits(canvasElement, 'Sign out', ['Check again']);
+    await answered(canvasElement);
+    await expect(within(canvasElement).getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  },
+};
+
+/** Whether the waiting sign-in a story holds was cancelled. */
+const cancel = { asked: false };
+
+/** A waiting sign-in cancelled, its state read before the servers are: the Sign in that takes its place is off until they are. */
+export const SignInCancelled: StoryObj = {
+  args: {},
+  tags: ['network'],
+  parameters: {
+    msw: [
+      ...record(() => page([github('needs-auth')])),
+      http.get('/api/namespaces/:namespace/mcpservers/:name/sign-in', () => {
+        const until = '2026-10-22T12:05:00.000Z';
+        const started = { route: 'device', userCode: 'WDJB-MJHT', verificationUri: 'https://github.com/login/device', until } as const;
+        return HttpResponse.json((cancel.asked ? { state: 'none' } : { state: 'waiting', until, started }) satisfies SignInState);
+      }),
+      http.delete('/api/namespaces/:namespace/mcpservers/:name/sign-in', () => {
+        cancel.asked = true;
+        return HttpResponse.json({ ended: 'cancelled' } satisfies SignedOut);
+      }),
+    ],
+  },
+  beforeEach: () => {
+    readsAnew();
+    cancel.asked = false;
+  },
+  render: section,
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Cancel' }));
+    const signIn = await within(canvasElement).findByRole('button', { name: 'Sign in' });
+    await expect(reads.held).not.toHaveLength(0);
+    await expect(signIn).toBeDisabled();
+    await answered(canvasElement);
+    await waitFor(() => expect(signIn).toBeEnabled());
   },
 };

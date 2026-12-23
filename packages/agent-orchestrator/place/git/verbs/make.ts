@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { failedWords, git, gitSays, isDirectory, readInclude, refusalLines, refused, runBranch } from '../git.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
-import { worktreeMake, type BranchFound, type WorktreeFound } from '../../../src/place/worktree-make.ts';
+import { worktreeMake, type BranchFound, type WorktreeFound } from '../../../src/place/worktree-make/worktree-make.ts';
 
 /** The identity a merge commit of the run's is made under. */
 const AS_RUN = ['-c', 'user.email=wf@local', '-c', 'user.name=wf'];

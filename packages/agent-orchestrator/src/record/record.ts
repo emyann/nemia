@@ -547,6 +547,16 @@ export const prunedWords = (pruned: Pruned) => {
 };
 
 /**
+ * What a person does first on a pruned run for a verb that takes none of it: bring its worktree back by a retry, or start a new run where
+ * its files are gone. Pure.
+ * @param run The pruned run.
+ */
+export const pastPrune = (run: Pick<Run, 'id' | 'pruned'>) =>
+  run.pruned?.artifacts
+    ? 'Start a new run for the work with nemia start.'
+    : `Retry a step of it first, which brings its worktree back: nemia retry ${run.id} <step>.`;
+
+/**
  * That `nemia prune --artifacts` removed a run's files, and when, as every surface that reads a pruned run says it: `nemia decide`, a
  * refusal, and the api's answer for a file that was there. Pure.
  * @param files What the marker says of the files removed: when, empty where it no longer says.

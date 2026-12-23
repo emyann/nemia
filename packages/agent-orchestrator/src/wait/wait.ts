@@ -2,8 +2,7 @@
  * What a run waits on before its steps are filed: the runs it follows (`waitsOf`, `runReady`) and the holds a person put on it
  * (`holdsOf`), with their words, their advice and the refusals they give (`holdRefusal`, `afterRefusal`). Pure.
  */
-import { pastPrune } from '../forget/prune/prune.ts';
-import { prunedWords, type Hold, type Run } from '../record/record.ts';
+import { pastPrune, prunedWords, type Hold, type Run } from '../record/record.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import type { HoldLifts, HoldNeedsYou, HoldStop, HoldStopOf } from '../../contracts/hold.contract.ts';
 import type { WaitStanding, WaitStandingOf } from '../../contracts/waited-run.contract.ts';

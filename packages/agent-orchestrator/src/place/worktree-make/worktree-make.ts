@@ -2,9 +2,9 @@
  * What a place that keeps workspaces on branches does when it is asked for one (`make`), read off what stands at the path and what the
  * branch is (`contracts/worktree-make.contract.ts`): the git place and the test place both ask it, so they answer alike. Pure.
  */
-import type { WorktreeMake } from '../../contracts/worktree-make.contract.ts';
+import type { WorktreeMake } from '../../../contracts/worktree-make.contract.ts';
 
-export type { BranchFound, WorktreeFound } from '../../contracts/worktree-make.contract.ts';
+export type { BranchFound, WorktreeFound } from '../../../contracts/worktree-make.contract.ts';
 
 /**
  * What the place does for the workspace asked: takes up the one there, makes one on a new branch, on the branch as it stands or on the

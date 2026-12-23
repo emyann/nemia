@@ -712,7 +712,7 @@ const placeSources = () => {
 const isBuiltin = (m: string) => m.startsWith('node:') || builtinModules.includes(m);
 
 /** The files of `src` a place's code may import: what a place is, its contract, its service and the one judgement every place asks. */
-const PLACE_REACHES = ['src/place/place.ts', 'src/place/place.store.ts', 'src/place/worktree-make.ts'];
+const PLACE_REACHES = ['src/place/place.ts', 'src/place/place.store.ts', 'src/place/worktree-make/worktree-make.ts'];
 
 /**
  * A contract of the package (`contracts/<name>.contract.ts`), which a place's pure code takes its type from with `import type`, as

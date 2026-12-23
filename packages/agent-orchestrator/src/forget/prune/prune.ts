@@ -53,16 +53,6 @@ export function filesGoneRefusal(run: Run, what: string) {
 }
 
 /**
- * What a person does first on a pruned run for a verb that takes none of it: bring its worktree back by a retry, or start a new run where
- * its files are gone. Pure.
- * @param run The pruned run.
- */
-export const pastPrune = (run: Pick<Run, 'id' | 'pruned'>) =>
-  run.pruned?.artifacts
-    ? 'Start a new run for the work with nemia start.'
-    : `Retry a step of it first, which brings its worktree back: nemia retry ${run.id} <step>.`;
-
-/**
  * Why a verb that would release work on a held run is refused — or null, for a run nobody holds. Pure. The hold is a person's word that
  * nothing more of the run is filed until other runs land (`Run.hold`); an approval, a try, a round or an acceptance each file work, or
  * release it, and taking one now would be a second word against the first. The question a step asked stays on its record, and is asked

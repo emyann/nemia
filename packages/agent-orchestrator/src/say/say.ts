@@ -3,7 +3,6 @@
  * refuses before the engine is asked (`sayRefusal`), when the words are kept for a step's first try instead (`saidAhead`), and how
  * `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
-import { pastPrune } from '../forget/prune/prune.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { fenced, prunedWords, tryOf, type Run } from '../record/record.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';

@@ -11,7 +11,7 @@ import { isDirectory, OWN, real, SELF_IGNORED, writeChanges } from './disk.ts';
 import { noRepository, refused, runBranch, type Reply } from './reads.ts';
 import { commitAt, commitOf, within, type Held, type Repository } from './world.ts';
 import type { Made, PlaceRequests } from '../../src/place/place.ts';
-import { worktreeMake, type BranchFound } from '../../src/place/worktree-make.ts';
+import { worktreeMake, type BranchFound } from '../../src/place/worktree-make/worktree-make.ts';
 
 /**
  * `follow`: a checkout of a repository the test place cloned brought up to the branch it follows in the repository it was cloned from,

@@ -46,7 +46,7 @@
         "test/e2e/look-photos.ts",
         "src/components/look/index.ts"
       ],
-      // The `designmd` linter the kit's `ds-theme` skill runs on DESIGN.md (`npx designmd lint`).
+      // The `designmd` linter the kit's `ds-identity` skill runs on DESIGN.md (`npx designmd lint`).
       "ignoreDependencies": ["@google/design.md"]
     },
     "tools/guards": {

@@ -26,7 +26,7 @@ const schemes = (theme: string) => {
   const dark = rolesOf(theme.slice(at));
   const names = Object.keys(light);
   if (names.length !== Object.keys(dark).length || names.some((name) => !dark[name]))
-    throw new Error('theme/theme.css names other roles in its light and dark schemes: generate the theme again (ds-theme)');
+    throw new Error('theme/theme.css names other roles in its light and dark schemes: generate the theme again (ds-identity)');
   return { light, dark, names };
 };
 

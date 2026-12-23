@@ -35,16 +35,17 @@ root.
    of the registry's item for its style, which writes nothing, and the one form of the CLI a step that designs or reviews may run.
 5. **The project they speak of is `apps/web`**, not the repository's root: their `DESIGN.md`, `theme/` and `components.json` are the
    ones there, and their `<kit>` is `apps/web/src/components/ui/ds`. From the root, `ds-spec`'s command is
-   `node apps/web/.claude/skills/ds-spec/md3.mjs <command>`, typed whole and alone, which a fenced step may run too; the kit ships
-   `ds-spec`, and no step is given it. A fenced step runs none of the commands
-   `ds-theme` and `ds-build` name: it reads what they say and the files they point at.
+   `node apps/web/.claude/skills/ds-spec/md3.mjs <command>`, typed whole and alone, which a fenced step may run too. The kit ships
+   four skills: `ds-identity` (the look, `DESIGN.md` and the theme), `ds-build` (building with its parts), `ds-spec` (what Material says)
+   and `ds-update` (taking a release); no step is given the last two. A fenced step runs none of the commands
+   `ds-identity`, `ds-build` and `ds-update` name: it reads what they say and the files they point at.
 6. **For a part the kit ships, the reference is `ds-build` and the part's own file** under `apps/web/src/components/ui/ds/components`,
    its doc comment first. `shadcn` stays the reference for the board's shadcn components (`apps/web/src/components/ui/*.tsx`) and for
    the CLI that installs either family.
 
 ## The design system kit
 
-- `src/components/ui/ds` and `.claude/skills/ds-{theme,build,spec}` are another repository's files, as its registry ships them (`@ds`
+- `src/components/ui/ds` and `.claude/skills/ds-{identity,build,spec,update}` are another repository's files, as its registry ships them (`@ds`
   in `components.json`). The kit's `RELEASE.json` pins the skills with the kit: its version, and the digests of each skill file under
   `project`, which `test/kit-skills.test.ts` holds the folder to, file for file.
 - `node src/components/ui/ds/changed.mjs`, from `apps/web`, says whether a kit file differs from the release's record (`RELEASE.json`):

@@ -1,12 +1,21 @@
 ---
 name: ds-build
-description: "Use when writing, changing or reviewing any UI in this project, which has a design system: the Material 3 (MD3) components copied into the ds folder under its ui folder (src/components/ui/ds). Load it before adding a screen, a table, a form or a button, before choosing a colour, type or shape class, and before editing a file in ds/. Gives the rules for the role utilities, the type primitives and state layers, where the project's real values are, and what a project may change."
+description: "Use when writing, changing or reviewing any UI in this project, which has a design system: the kit's components, with Material 3 (MD3) as their default design, copied into the ds folder under its ui folder (src/components/ui/ds). Load it before adding a screen, a table, a form or a button, before choosing a colour, type or shape class, and before editing a file in ds/. Gives the rules for the role utilities, the type primitives and state layers, where the project's real values are, and the order in which a project changes a look: token, recipe, class, wrapper, kit edit."
 ---
 
 # ds-build: building with the kit
 
-The kit is Material Design 3 components on React Aria and Tailwind v4, copied
-into this project. Its files are in the project's tree: an edit of one is
+**The kit is three layers.** *Behaviour*: React Aria's keyboard, focus and
+accessibility, kept as it is. *Philosophy*: a design system's spec as the
+defaults, Material 3 today. *Identity*: this project's own look on top, said
+in its `DESIGN.md`. The philosophy says that something happens and gives a
+default; the identity says what it looks like, or turns it off.
+This skill is for building screens on all three: use the components as they
+are, and where the project must look different, change the identity, never
+the component.
+
+The kit is components on React Aria and Tailwind v4, with Material Design 3
+as their default design, copied into this project. Its files are in the project's tree: an edit of one is
 allowed, has a price at every update, and is rarely needed. The rule is the
 last section.
 
@@ -20,7 +29,8 @@ last section.
 | The project's real values                 | `theme/DESIGN.resolved.md` if the project generated a theme, else `<kit>/tokens/DESIGN.resolved.md` |
 | Which utilities exist                     | `<kit>/tokens/theme.v4.css`                                          |
 | What Material says a component should do  | the `ds-spec` skill (`.claude/skills/ds-spec/SKILL.md`)            |
-| How to change the look                    | the `ds-theme` skill (`.claude/skills/ds-theme/SKILL.md`)          |
+| How to change the look                    | the `ds-identity` skill (`.claude/skills/ds-identity/SKILL.md`)          |
+| How to take a new release of the kit      | the `ds-update` skill (`.claude/skills/ds-update/SKILL.md`)            |
 
 ## Read values from the resolved file, never guess them
 
@@ -240,7 +250,8 @@ opacity follows the state.
 - Content that is loading and whose shape is known: `Skeleton`, in a
   `SkeletonGroup` that says "Loading" once. Its size is a `className`, and
   so is another corner (`rounded-shape-full` for what stands for a button).
-  An action in progress: `LoadingIndicator` or `ProgressIndicator`.
+  An action in progress: `LoadingIndicator` or `ProgressIndicator`, whose
+  `shape="wavy"` is the expressive form; a very small circle stays flat.
 - A button whose action runs takes `isLoading`: it takes no second press
   and says "Loading" to a screen reader, or its `loadingLabel` ("Saving").
   What comes of the action is the page's to say: a snackbar, or a
@@ -276,24 +287,52 @@ body, where the next Tab starts from the top:
 
 ## What a project may change
 
+**A project's look is changed in this order**, and the first that reaches
+it is the one to use:
+
+1. **A token**, in `DESIGN.md` (the `ds-identity` skill): colours, type,
+   corners, elevation, motion, state opacities. Free at every update.
+2. **A component token** there, for one part that must take another role.
+3. **A value in the component's recipe**, where it exports one: a shape, a
+   variant, a default, what a press does. In the project's own file.
+4. **A `className`**, or a class on a named part through `classNames`, for
+   one instance.
+5. **A wrapper** in the project, or a new component beside the kit.
+6. **An edit of a kit file**: allowed, priced, rarely needed (below).
+
 **Check a part against the spec before you restyle it.** Keep Material's
-guidance and own the identity: follow Material's structure (which part does
-which job, its anatomy, its states, which role goes on which surface), and
-make the values the project's own. So before a kit part is drawn any other
-way than it is:
+structure (which part does which job, its anatomy, its states, which role
+goes on which surface) and make the values the project's own. Material is
+the default, not the law: a departure is the identity's right, once it is
+named. So before a kit part is drawn any other way than it is:
 
 1. Read its spec (the `ds-spec` skill: its `specs` and `guidelines` pages)
    and say which of Material's tokens the change departs from.
-2. If the kit has a component token for it (the `ds-theme` skill lists
+2. If the kit has a component token for it (the `ds-identity` skill lists
    them, and `COMPONENT_TOKENS` in `<kit>/tokens/design-md.mjs`), point the token at the role in `DESIGN.md`'s reference
    block, and write the departure under `## Where we differ from Material`:
    the part, the token, the role and why.
-3. If it has none, write the departure there as wanted, and ask the kit for
-   a general seam whose default is Material's, never for one app's look.
+3. If it has none and the component exports a recipe, write the value
+   there (below).
+4. If it has neither, write the departure there as wanted, and ask the kit
+   for a general seam whose default is Material's, never for one app's look.
    Until then it is written down, not patched with CSS.
 
 Never restyle a part quietly: no CSS laid over a kit part's markup, and no
 departure that `## Where we differ from Material` does not name.
+
+**A component with a recipe is restyled through it.** A component that
+exports `extend<Name>Recipe` has one: look for it in the component's file,
+never in a list, since each release opens more. Today `Button` exports
+`buttonRecipe`, `extendButtonRecipe` and `ButtonRecipeContext`: a shape or a
+variant of the project's, another default, a pressed shape or none, and the
+dip under a press are values the project adds to the recipe in a file of its
+own, given once at the root. Never copy the component for its look, and never
+write the same classes on every instance. Use the names the project's recipe
+has (read its file, and its `## Shapes and variants` in `DESIGN.md`); a name
+it lacks is an error in the console. How a recipe is written: the `ds-identity`
+skill, "What tokens cannot say", and the comment on `extendButtonRecipe` in
+`<kit>/components/Button.tsx`.
 
 One rule: **an edit of a kit file is allowed, priced and rarely needed.**
 
@@ -305,8 +344,9 @@ One rule: **an edit of a kit file is allowed, priced and rarely needed.**
   `node <kit>/changed.mjs`, run before the update, lists the kit files the
   project changed; it puts nothing back.
 - **Rarely needed.** First try, in order: a token in `DESIGN.md` (the
-  `ds-theme` skill), a component token there for a part that must take
-  another role, a `className` on the component, a class on one of its
+  `ds-identity` skill), a component token there for a part that must take
+  another role, a value in the component's recipe where it exports one, a
+  `className` on the component, a class on one of its
   named parts through `classNames` (on a component whose doc comment lists
   its parts: `Tooltip`, `Card`, `Carousel` and `CarouselItem`, `Table`'s
   `Column` and `Cell`, `IconButton`;
@@ -321,7 +361,7 @@ and the project's identity lives in the first two.
 
 | Layer             | Files                                                                                         | The project may                                              | A kit update                                                  |
 | :---------------- | :-------------------------------------------------------------------------------------------- | :----------------------------------------------------------- | :------------------------------------------------------------ |
-| **Tokens**        | the project's `DESIGN.md` and its generated `theme/`                                          | change anything, through `DESIGN.md` (the `ds-theme` skill) | never touches them                                            |
+| **Tokens**        | the project's `DESIGN.md` and its generated `theme/`                                          | change anything, through `DESIGN.md` (the `ds-identity` skill) | never touches them                                            |
 | **Style modules** | `<kit>/components/field-styles.ts`, the field container behind every text-like field          | edit the file                                                | replaces it, keeping slot and variant names; the edit is put back by hand |
 | **Behaviour**     | every other kit file: the components, `<kit>/utils.ts`, `<kit>/render-props.ts`, `<kit>/motion.ts`, `<kit>/icons.tsx` | edit a file, at the price above                              | replaces them, with Material's and accessibility's fixes, keeping no name; the edit is put back by hand |
 
@@ -356,9 +396,9 @@ npx shadcn add @ds/button    # one component and what it needs
 `@ds/ds` writes nothing into the project's CSS, and no `add` writes a colour
 there or touches `DESIGN.md` or `theme/`.
 
-**Updating is three commands**, from a clean working tree, with each adapter
-or preset the project added by name written after `@ds/ds` on all three
-(`@ds/ds` alone leaves it at the old release):
+**Updating is the `ds-update` skill**: load it before taking a release. In
+short, from a clean working tree, with each adapter or preset the project
+added by name written after `@ds/ds` on all three lines:
 
 ```bash
 npx shadcn add @ds/ds --dry-run          # what the release would change, file by file; writes nothing
@@ -366,21 +406,7 @@ npx shadcn add @ds/ds --diff <path>      # the change itself, in one file the dr
 npx shadcn add @ds/ds --overwrite -y     # take it
 ```
 
-then read `git diff`. A plain `add` over an existing install is not an
-update: it asks about each kit file that differs, defaulting to No, even
-under `-y`, and with no one to answer it writes nothing, or waits for ever.
-`--diff` with no path shows the first five files, not the changed ones:
-name the file.
-
-**A project that edits kit files** runs `node <kit>/changed.mjs` before the
-dry run. The dry run marks a file the project edited `~ overwrite` exactly as
-a file the kit changed, and the overwrite removes the edit; the check
-compares with the release the project installed and names its edits alone,
-to put back from `git diff` (exit 0: none; 1: the files listed, changed or
-missing; 2: it cannot tell, as for a kit installed before 0.3.0). Its last
-line is the update command for what the project holds.
-
-The steps are in the `ds-theme` skill, "Taking a kit update": steps 1 to 4
-for every project,
-steps 5 and 6 (regenerate, lint) only when the project generated a theme of
-its own.
+A plain `add` over an existing install is not an update: it asks about each
+kit file that differs, defaulting to No, even under `-y`. A project that
+edits kit files runs `node <kit>/changed.mjs` first, which names its edits
+before the overwrite removes them.

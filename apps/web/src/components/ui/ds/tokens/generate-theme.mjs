@@ -22,8 +22,8 @@
 
    The front matter gives the colours, the type and the corners; the `:root`
    rule of the body's `## Reference CSS` block gives the rest. The derivation
-   is tokens/design-md.mjs; the names it reads are in the `ds-theme` skill,
-   skills/ds-theme/design-md.md. Warnings go to stderr and into
+   is tokens/design-md.mjs; the names it reads are in the `ds-identity` skill,
+   skills/ds-identity/design-md.md. Warnings go to stderr and into
    DESIGN.resolved.md, and the theme is still written. A file the kit refuses
    exits 1 and writes nothing.
 

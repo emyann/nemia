@@ -713,9 +713,9 @@ export async function openFold(scope: Locator, name: string) {
 }
 
 /**
- * The gate's Send back pressed, and its panel waited for until it is open whole: until it has a height and no transition of it runs. The panel opens
- * by growing, and Playwright scrolls a button under its edge into view inside it; each frame it then grows takes that scroll back and
- * moves the button, so a press made meanwhile can be let go beside the button, which sends nothing.
+ * The gate's Send back pressed, and its panel waited for until it is open whole: until it has a height and no transition of it runs. The
+ * panel opens by growing, and Playwright scrolls a button under its edge into view inside it; each frame it then grows takes that scroll
+ * back and moves the button, so a press made meanwhile can be let go beside the button, which sends nothing.
  * @param gate The gate whose send-back is closed.
  */
 export async function openSendBack(gate: Locator) {

@@ -28,9 +28,9 @@ import { PlaceService } from '../src/place/place.store.ts';
 import { TEARDOWN_A_SWEEP, teardown, teardownOnce } from '../src/teardown/teardown.verb.ts';
 import { TEARDOWN_AGAIN } from '../src/teardown/teardown.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
-import { RunDoor } from '../src/runs/runs.store.ts';
+import { RunDoor, type RunDoorShape } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
-import { prune } from '../src/forget/prune/prune.verb.ts';
+import { freeingMany, judgingMany, prune } from '../src/forget/prune/prune.verb.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
 import { up } from '../src/daemon/up.verb.ts';
 import { recentPasses } from '../src/daemon/daemon.store.ts';
@@ -143,6 +143,9 @@ const counting = (asked: Asked, instead: Instead) =>
 
 const tick = () => stage.runWith(engine(), tickRun({ repo: ROOT }));
 
+/** One pass over a place that answers `instead` for the verbs it names. */
+const tickOver = (instead: Instead) => stage.runWith(engine(), tickRun({ repo: ROOT }).pipe(Effect.provide(counting([], instead))));
+
 /** Passes until `ok` holds of one, a dozen at most. */
 async function ticked(ok: (pass: Pass) => boolean, what: string) {
   for (let k = 0; k < 12; k++) {
@@ -161,19 +164,36 @@ const DAY = 24 * 60 * 60 * 1000;
 /** `days` from now, by the clock a sweep is given. */
 const inDays = (days: number) => STARTED + days * DAY;
 
+/** The Run door, with `first` run once before the first read of a pruned mark, which a prune makes right before it puts its own. */
+const askedFirst = (door: RunDoorShape, first?: () => Promise<unknown>) => {
+  let left = first;
+  return {
+    ...door,
+    runs: {
+      ...door.runs,
+      pruned: (id) => {
+        const now = left;
+        left = undefined;
+        return now === undefined ? door.runs.pruned(id) : Effect.andThen(Effect.promise(now), door.runs.pruned(id));
+      },
+    },
+  } satisfies RunDoorShape;
+};
+
 /**
  * One sweep of the store at `at`, after the passes that let each run at rest leave the working set as the daemon's do, with what it
- * logged and what it asked of the place: refused here, for every checkpoint, when a question went through `askNow`.
+ * logged and what it asked of the place; `beforeMark` runs once, right before the first mark is put, as the worktrees were just measured.
+ * Refused here, for every checkpoint, when a question went through `askNow`.
  */
-async function sweep(at: number = Date.now(), instead: Instead = {}) {
-  await tick();
-  await tick();
+async function sweep(at: number = Date.now(), instead: Instead = {}, beforeMark?: () => Promise<unknown>) {
+  await tickOver(instead);
+  await tickOver(instead);
   const asked: Asked = [];
   const logged: string[] = [];
   const keeper = Logger.make(({ message }) => void logged.push((Array.isArray(message) ? message : [message]).join(' ')));
   const done = await runEngine(
     engine(),
-    teardownOnce().pipe(
+    Effect.flatMap(RunDoor, (door) => Effect.provideService(teardownOnce(), RunDoor, askedFirst(door, beforeMark))).pipe(
       Effect.provide(configGiven(ROOT, ENV)),
       Effect.provide(counting(asked, instead)),
       Effect.provide(Logger.layer([keeper])),
@@ -507,6 +527,35 @@ describe('an ended run gives back its worktree once it is due, and says what it 
       assert.equal(fs.existsSync(besideOf(id)), false, 'nemia prune --artifacts removes them with the rest');
     },
   );
+  s.test('a prune moves what is in a folder of worktrees with none listed only once the run is over and not held', async () => {
+    const { id } = await started(WORK);
+    const log = path.join(ROOT, 'worktrees', id, 'check.log');
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    fs.writeFileSync(log, 'a log');
+    const pruned = async () => {
+      const did = await stage.runWith(engine(), prune(id, { yes: true }));
+      return [did.kind, did.beside?.entries, fs.existsSync(log)];
+    };
+    assert.deepEqual(await pruned(), ['nothing', undefined, true], 'still going');
+    await stage.runWith(engine(), hold(id, []));
+    await stage.runWith(engine(), cancelRun(id));
+    await tick();
+    await tick();
+    assert.deepEqual(await pruned(), ['nothing', undefined, true], 'cancelled, and held');
+    await stage.runWith(engine(), unhold(id));
+    await tick();
+    assert.deepEqual([await pruned(), besideFiles(id)], [['nothing', 1, false], ['check.log: a log']], 'over, it is moved and said');
+  });
+  s.test('a prune of many says what it moved of a run another prune freed since the listing', async () => {
+    const { id } = await unmerged();
+    const listed = await stage.runWith(engine(), judgingMany([id], { unmerged: true }));
+    await stage.runWith(engine(), prune(id, { unmerged: true, yes: true }));
+    fs.mkdirSync(path.join(ROOT, 'worktrees', id), { recursive: true });
+    fs.writeFileSync(path.join(ROOT, 'worktrees', id, 'check.log'), 'a log');
+    const [done] = await stage.runWith(engine(), freeingMany(listed, { unmerged: true }));
+    assert.equal(done && 'pruning' in done && done.pruning.beside?.entries, 1);
+    assert.deepEqual([gone(id), besideFiles(id)], [true, ['check.log: a log']]);
+  });
   s.test('where the place does not answer, nothing is moved or removed and the run says so', async () => {
     const { id } = await landed();
     const log = path.join(ROOT, 'worktrees', id, 'check.log');
@@ -537,6 +586,39 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     await tick();
     await sweep(inDays(7.1));
     assert.ok(gone(id));
+  });
+  s.test('work a refused hand-off left uncommitted never lets the run rest: it is looked at, kept as unsaved and counted', async () => {
+    const refusing: Instead = { handoff: () => Effect.succeed({ refused: 'the hook of the repository failed' }) };
+    const { id } = await started(WORK);
+    await ticked(() => atWork(id), 'at work');
+    fs.writeFileSync(path.join(lane(id), 'half-done.txt'), 'not committed\n');
+    stage.board().settle(tasksOf(id)[0][0], 'failed', {});
+    for (let k = 0; k < 4; k++) await tickOver(refusing);
+    assert.equal((await endedRow(id))?.closed, false, 'its row is open: the run never comes to rest');
+
+    const swept = await sweep(inDays(7.1), refusing);
+    assert.deepEqual([await stands(id), whole(id)], [['kept', 'Unsaved'], true]);
+    assert.ok(swept.logged.some((line) => line.startsWith(`${id}  not torn down: `)));
+    const count = () =>
+      stage.runWith(
+        engine(),
+        Effect.flatMap(RunDoor, (door) => door.runs.unsaved()),
+      );
+    const kept = await count();
+    assert.ok(kept.runs >= 1 && kept.bytes > 0);
+
+    await sweep(inDays(7.2));
+    await sweep(inDays(15));
+    assert.deepEqual([gone(id), (await count()).runs], [true, kept.runs - 1], 'handed off, it goes in its turn');
+  });
+  s.test('a retry asked while the worktrees are measured keeps its worktree: the mark is not put over it', async () => {
+    const { id } = await failed();
+    await sweep(inDays(7.1), {}, () => stage.runWith(engine(), retryRun(id, 'work', { mode: 'continue' })));
+    assert.deepEqual([whole(id), runRecord(ROOT, id).pruned], [true, undefined]);
+    await ticked(() => atWork(id), 'tried again');
+    assert.ok(whole(id));
+    sign(id);
+    await ticked((pass) => rests(pass, id, 'succeeded'), 'succeeded on its second try');
   });
   s.test('a run in a folder is done as it ends, with no duty', async () => {
     const run = await runPlaced(startRun({ brief: 'do it', workflowDir: FOLDER }));

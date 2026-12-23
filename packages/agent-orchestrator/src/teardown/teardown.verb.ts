@@ -104,7 +104,7 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
   const nothing = !('ready' in judged) && judged.pruning.kind === 'nothing';
   const dueAt = dueOf(row, judged.facts?.decided === 'merged', sweep);
   const holders = sweep.holds.get(row.id);
-  const read = nothing ? { settled: true, locked: false, work: 'saved' as const } : readOfFacts(judged.facts);
+  const read = nothing ? { settled: judged.left !== undefined, locked: false, work: 'saved' as const } : readOfFacts(judged.facts);
   const stands = teardownStanding({
     stands: true,
     held: false,
@@ -115,7 +115,7 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
     ...read,
   });
   if (stands.state === 'owed') {
-    if ('ready' in judged) return { row, ready: judged.ready } satisfies Looked;
+    if ('ready' in judged) return { row, ready: { ...judged.ready, stamp: row.stamp } } satisfies Looked;
     if (judged.left) return { row, gone: judged.left } satisfies Looked;
   }
   const message =
@@ -152,14 +152,10 @@ const offTheRow = (row: EndedRow, sweep: Sweep) => {
   return wroteOf(row, sweep.now, dueAt, { ...stands, message });
 };
 
-/** The rows whose stamp still is the one they were read at: a run written since is looked at again by a later sweep. */
-const unmoved = Effect.fnUntraced(function* (rows: readonly EndedRow[]) {
-  const now = yield* (yield* RunDoor).runs.ended(rows.map((row) => row.id));
-  const stamps = new Map(now.map((row) => [row.id, row.stamp]));
-  return new Set(rows.filter((row) => stamps.get(row.id) === row.stamp).map((row) => row.id));
-});
-
-/** What each removal did, by run: the worktrees of those ready through one `remove` a repository, then the folders of those with none. */
+/**
+ * What each removal did, by run: the worktrees of those ready measured, then through one `remove` a repository, each marked only while its
+ * row is at the stamp it was judged at; then the folders of those with none. A run written since is left out, and looked at again.
+ */
 const removed = Effect.fnUntraced(function* (looks: readonly Looked[]) {
   const done = new Map<string, Pick<Pruning, 'id' | 'worktrees' | 'left'>>();
   const ready = yield* Effect.forEach(
@@ -170,6 +166,7 @@ const removed = Effect.fnUntraced(function* (looks: readonly Looked[]) {
   for (const { group, exit } of yield* freedByRepo(ready, TEARDOWN_A_SWEEP))
     group.forEach((r, k) => {
       const pruning = Exit.isSuccess(exit) ? exit.value[k] : undefined;
+      if (pruning?.kind === 'refused') return;
       const failed = Exit.isSuccess(exit) ? 'the removal answered nothing of it' : whyOf(exit.cause);
       done.set(r.run.id, pruning ?? { id: r.run.id, worktrees: [], left: [{ path: r.within, unread: failed }] });
     });
@@ -214,7 +211,7 @@ const written = Effect.fnUntraced(function* (looks: ReadonlyArray<{ readonly row
  * - those with no folder of worktrees are done, written together, and never looked at again until the run is written;
  * - those held, kept by `WF_KEEP_WORKTREES`, or failed or cancelled and inside their delay are written off their row;
  * - up to `TEARDOWN_A_SWEEP` of the rest are judged, each repository's branches read once, and those due with their work saved have their
- *   worktrees removed, once their row is found unmoved; what the removal did is written over the row as it reads then.
+ *   worktrees removed, once measured and only while their row is unmoved; what the removal did is written over the row as it reads then.
  *
  * What it writes is no activity of the run and never moves its stamp, and is dropped where the run moved while it was judged: its row is
  * due still. Answers what it tore down, and the lines it said of what it left.
@@ -255,8 +252,7 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
   const branches = yield* standingLive(runs);
   const looks = yield* Effect.forEach(asked, (row) => lookedAt(row, sweep, branches), { concurrency: TEARDOWN_A_SWEEP });
 
-  const still = yield* unmoved(looks.map((l) => l.row));
-  const toRemove = looks.filter((l) => l.wrote === undefined && still.has(l.row.id));
+  const toRemove = looks.filter((l) => l.wrote === undefined);
   const did = yield* removed(toRemove);
   const tried = yield* Effect.forEach(toRemove, ({ row }) => {
     const one = did.get(row.id);

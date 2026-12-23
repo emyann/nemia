@@ -97,7 +97,8 @@ export const endingOf = (row: Pick<EndedRow, 'cancelled' | 'outcome'>) => {
 
 /**
  * What a prune's judgement says of what keeps a worktree: whether something of the run is still to settle, whether one is locked, and
- * whether its work is saved. A judgement that got no further than the place not answering read nothing. Pure.
+ * whether its work is saved. A hand-off still owed is something to settle, unless what it is to commit is there, unsaved. A judgement that
+ * got no further than the place not answering read nothing. Pure.
  * @param facts The facts of the judgement, or undefined where the place did not answer.
  */
 export const readOfFacts = (facts: PruneFacts | undefined) => {
@@ -106,7 +107,8 @@ export const readOfFacts = (facts: PruneFacts | undefined) => {
   const unsaved = facts.worktrees.some((w) => w.offBranch !== undefined || (w.changes?.length ?? 0) > 0);
   const work: TeardownWork = unread ? 'unread' : unsaved ? 'unsaved' : 'saved';
   return {
-    settled: facts.decided !== undefined && facts.decided !== 'running' && facts.held === null && facts.owed.length === 0,
+    settled:
+      facts.decided !== undefined && facts.decided !== 'running' && facts.held === null && (facts.owed.length === 0 || work === 'unsaved'),
     locked: facts.worktrees.some((w) => w.heldBy !== undefined),
     work,
   };

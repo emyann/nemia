@@ -871,7 +871,10 @@ const Sized = Schema.Struct({
  */
 export const RunPruned = Schema.Struct({
   id: Schema.String.annotate({ description: "The run's id." }),
-  pruned: Schema.Boolean.annotate({ description: 'Whether it was pruned.' }),
+  pruned: Schema.Boolean.annotate({
+    description:
+      'Whether it was pruned; false where no worktree of it was left and what was beside them was moved into its files, or kept, as `lines` say.',
+  }),
   lines: Strings.annotate({ description: "nemia prune's lines about it." }),
   worktrees: Schema.Array(Sized).annotate({ description: 'The worktrees removed, each with the bytes it held.' }),
   artifacts: Schema.NullOr(Sized).annotate({

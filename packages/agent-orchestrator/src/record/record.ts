@@ -847,8 +847,8 @@ export type RunStore = {
     /** The ended runs among `ids` by their rows' columns alone: succeeded, failed or cancelled, as the run controller observed them. */
     readonly ended: (ids: readonly string[]) => readonly EndedRow[];
     /**
-     * The ended runs at rest whose teardown is due for a look at `now`, the one due longest first, `limit` at most: one read of an index,
-     * so a run that waits out its delay costs no pass anything.
+     * The ended runs whose teardown is due for a look at `now`, the one due longest first, `limit` at most, those at rest and those that a
+     * minute after their last activity still are not: one read of an index, so a run that waits out its delay costs no pass anything.
      */
     readonly teardownDue: (now: number, limit: number) => readonly EndedRow[];
     /** How many ended runs keep their worktrees because their work is unsaved, and the bytes those took when they were last looked at. */
@@ -907,8 +907,11 @@ export type RunStore = {
     readonly keepBeside: (id: string, within: string, at: string) => Beside;
     /** What was left beside the run's worktrees and is kept with its files; undefined where nothing is. */
     readonly keptBeside: (id: string) => Beside | undefined;
-    /** Write the prune marker a person's `nemia prune` puts on the run, whole over the one there; `undefined` takes the marker away. */
-    readonly prune: (id: string, marker: Pruned | undefined) => void;
+    /**
+     * Write the prune marker a prune or the teardown puts on the run, whole over the one there; `undefined` takes the marker away. With a
+     * `stamp`, only while the run's row is at it, in one transaction. Answers whether it wrote.
+     */
+    readonly prune: (id: string, marker: Pruned | undefined, stamp?: string) => boolean;
     /** The prune marker as its file reads now, with no read of the record: undefined for a run with none. */
     readonly pruned: (id: string) => Pruned | undefined;
   };

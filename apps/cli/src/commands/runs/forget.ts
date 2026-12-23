@@ -104,13 +104,13 @@ async function removing(args: Args, ready: readonly Ready[], named: boolean) {
   return false;
 }
 
-/** Each run of `ready` pruned, its lines said, a run not pruned or with something left tallied. */
+/** Each run of `ready` pruned, its lines said, a run refused or with something left tallied. */
 async function removed(ready: readonly Ready[], payload: object, tally: Tally) {
   for (const { name, namespace } of ready) {
     try {
       const done = await asked(PRUNE_WORDS.name, (c) => c.runs.prune({ params: { namespace, name }, payload }));
       said(done.lines);
-      if (!done.pruned || done.left.length) tally.left.push(name);
+      if (done.left.length) tally.left.push(name);
     } catch (err) {
       leftLine(name, 'pruned', err, tally);
     }

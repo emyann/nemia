@@ -710,6 +710,20 @@ const RUNS: Record<string, Walk[]> = {
       },
       says: [{ at, worktrees: [{ path: '/w/implement', bytes: 12 }], artifacts: { at, bytes: 3 } }, undefined],
     },
+    {
+      name: 'a prune marker for a stamp is put while the row is at it, and not once the run was written since',
+      walk: ({ door }) => {
+        const id = idOf('w-prune-stamp');
+        made(door, 'w-prune-stamp');
+        const stampNow = () => act(door.runs.stamp(id)) as string;
+        const judged = stampNow();
+        act(door.holds.put(id, ['other-run'], {}));
+        const late = act(door.runs.prune(id, { at, worktrees: [] }, judged));
+        const none = act(door.runs.pruned(id));
+        return [late, none, act(door.runs.prune(id, { at, worktrees: [] }, stampNow()))];
+      },
+      says: [false, undefined, true],
+    },
   ],
   'runs.pruned': [
     {

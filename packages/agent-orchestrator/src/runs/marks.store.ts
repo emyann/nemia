@@ -422,10 +422,27 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
           return at;
         }),
       ),
-    prune: (id, marker?: Pruned) => inside((tx) => prunedPutIn(tx, id, marker)),
+    prune: (id, marker?: Pruned, stamp?: string) =>
+      inside((tx) =>
+        Effect.gen(function* () {
+          if (stamp !== undefined && !(yield* standsAt(tx, id, stamp))) return false;
+          yield* prunedPutIn(tx, id, marker);
+          return true;
+        }),
+      ),
     pruned: (id) =>
       Effect.map(markerHeld(held, id, 'pruned'), (there) => (there === undefined ? undefined : (prunedIn(there) as Pruned | undefined))),
   }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'pruned'>;
+
+/** Whether the row of the run `id` still is at `stamp`, as `tx` reads it. */
+const standsAt = (tx: KeyTxn, id: string, stamp: string) =>
+  Effect.map(
+    tx.rows.all<{ readonly n: number }>("SELECT COUNT(*) AS n FROM runs WHERE namespace = '' AND name = ? AND stamp_revision = ?", [
+      id,
+      Number(stamp),
+    ]),
+    ([row]) => (row?.n ?? 0) > 0,
+  );
 
 /**
  * What the teardown sweep found of each run it looked at, written in one transaction: only while the run's row is at the stamp it was

@@ -4953,11 +4953,11 @@ below. Beside it, in the same loop:
   too, or that failed once its teardown is due, ends each one still running — SIGTERM, then SIGKILL after `LEFT_GRACE` (2 seconds) — whatever
   `WF_KEEP_WORKTREES` says, and writes one `left running, ended` line a run on the feed (`endLeftBehind`,
   `src/forget/prune/left-behind.verb.ts`; `leftBehindOf`, proved by `contracts/left-behind.contract.ts`).
-  A failed run's are not: it may be tried again. The daemon's own process is never ended, nor a process
+  Until then a failed run's are left: it may be tried again. The daemon's own process is never ended, nor a process
   no session of the run started.
-- **A worktree another process works in is not freed.** A process of no session of the run's — a person's
-  shell, an editor, another run's session — whose working folder is in a finished run's worktree holds it:
-  the sweep leaves that run, unjudged, and `nemia up` warns `<id>  not freed: pid … (…) works in …` once
+- **A worktree another process works in is not removed.** A process of no session of the run's — a person's
+  shell, an editor, another run's session — whose working folder is in an ended run's worktree holds it: once the run is due, the
+  sweep reads it `kept` / `InUse` on its row, and `nemia up` warns `<id>  not torn down: pid … (…) works in …` once
   while the same processes hold it.
 
 A retry, a round, an approval or a merge of a run whose worktree was removed brings it back (*A run's setup*, below).
@@ -5023,6 +5023,9 @@ remote. A sweep looks every 5 seconds at the rows that are due, and at no others
 | succeeded, every result branch on its base | at once |
 | succeeded, not merged | 3 days after its last activity (`WF_TEARDOWN_SUCCEEDED_DAYS`) |
 | failed or cancelled, merged or not | 7 days after its last activity (`WF_TEARDOWN_FAILED_DAYS`) |
+
+A run whose row is closed, held or already pruned is looked at as soon as it is due; one that ended and never comes to rest, as where the
+repository refused to commit what a step left, is looked at from a minute after its last activity, so its unsaved work is said and counted.
 
 Both settings are whole numbers of days from 0, read when the daemon starts. The last activity is the last thing written of the run: a step's
 end, a retry, an approval, a condition. What a prune or the teardown writes is none. A run tried again starts its delay anew at its next end.

@@ -38,6 +38,12 @@ export const teardownIn = (text: string | null) => {
  */
 export const ENDED = "(state = 'finished' OR phase IN ('failed', 'stopped'))";
 
+/**
+ * How long after its last activity an ended run whose row is still open is due for a look all the same, in milliseconds: something keeps it
+ * from coming to rest (a hand-off its place refuses, a record that froze no steps), and what it holds is said rather than waited on.
+ */
+const RESTLESS = 60_000;
+
 /** The columns an ended run is read by. */
 const ENDED_COLUMNS = `name, stamp_revision AS stamp, outcome, open, hold IS NOT NULL AS held, cancelled IS NOT NULL AS cancelled,
   pruned IS NOT NULL AS pruned, COALESCE(active_ms, 0) AS active, teardown`;
@@ -94,9 +100,9 @@ const endedListsOf = (held: Held) =>
           : Effect.map(
               ks.rows.all<EndedRead>(
                 `SELECT ${ENDED_COLUMNS} FROM runs
-                  WHERE teardown_due IS NOT NULL AND teardown_due <= ? AND ${ENDED} AND (open = 0 OR hold IS NOT NULL OR outcome = 'pruned')
+                  WHERE teardown_due IS NOT NULL AND teardown_due <= ? AND ${ENDED} AND (open = 0 OR hold IS NOT NULL OR outcome = 'pruned' OR COALESCE(active_ms, 0) <= ?)
                   ORDER BY teardown_due, name LIMIT ?`,
-                [now, limit],
+                [now, now - RESTLESS, limit],
               ),
               (rows) => rows.map(endedOf),
             ),

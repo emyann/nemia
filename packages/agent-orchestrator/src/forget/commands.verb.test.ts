@@ -64,5 +64,8 @@ test('REFUSED on the api (`refuses`): a prune that removed nothing is thrown as 
     tag: 'Conflict',
     details: { kind: 'Run', name: 'r-1', causes: [{ reason: 'NothingToPrune' }] },
   });
+  const beside = pruning({ kind: 'nothing', nothing: 'no worktree of it is left', beside: { entries: 1, at: '/r/beside' } });
+  assert.equal(refusalOf(beside), null, 'files were moved, so it is answered');
+  assert.equal(refusalOf(pruning({ kind: 'nothing', left: [{ path: '/w/r-1', beside: 'a process works in it' }] })), null);
   assert.equal(refusalOf(pruning({ kind: 'pruned', worktrees: [{ path: '/w/r-1/plan', bytes: 10 }] })), null);
 });

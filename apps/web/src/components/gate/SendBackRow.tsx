@@ -35,7 +35,7 @@ export function SendBackRow({ runId, offer }: { runId: string; offer: Extract<An
       data-offer={offer.case}
       data-kind={offer.kind}
       data-step={offer.step}
-      className="@container space-y-2 border border-yours bg-surface-container-low p-3"
+      className="@container space-y-2 border border-yours bg-surface-container-low p-3 [--md3-field-notch:var(--md-sys-color-surface-container-low)]"
     >
       <p>
         <strong>{offer.step}</strong> {words.said}
@@ -52,7 +52,7 @@ export function SendBackRow({ runId, offer }: { runId: string; offer: Extract<An
           back.mutate(message.trim() === '' ? offer.said : message);
         }}
       >
-        <TextField aria-label={words.field()} multiline value={message} onChange={setMessage} placeholder={words.placeholder} />
+        <TextField label={words.field()} multiline value={message} onChange={setMessage} placeholder={words.placeholder} />
         <div className="flex flex-col gap-2 @sm:flex-row">
           <Button icon={back.isPending ? Pending : undefined} variant="outlined" type="submit" isDisabled={pending}>
             {back.isPending ? 'Asking…' : words.button}

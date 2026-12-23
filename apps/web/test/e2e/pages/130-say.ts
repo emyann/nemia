@@ -45,7 +45,30 @@ export default {
       if (await sendOf(page).isEnabled()) throw new Refused('Send is disabled while there is nothing to send');
       await fieldOf(page).fill(SAYING.words);
       const before = heard.length;
-      const [response] = await Promise.all([page.waitForResponse(said, { timeout: WAIT_MS }), sendOf(page).click()]);
+      const isSay = (url: URL) => isRunAction(url.pathname, SAYING.run, `/steps/${SAYING.step}/say`);
+      let release = () => {};
+      const released = new Promise<void>((done) => {
+        release = done;
+      });
+      let asked = 0;
+      await page.route(isSay, async (route) => {
+        asked += 1;
+        await released;
+        await route.continue();
+      });
+      const answered = page.waitForResponse(said, { timeout: WAIT_MS });
+      try {
+        await sendOf(page).click();
+        await expectVisible(boxOf(page).locator('[data-pending]'), 'while the api has not answered, the send waits');
+        if ((await fieldOf(page).inputValue()) !== SAYING.words) throw new Refused('and the words stay in the box');
+        if (await fieldOf(page).isEditable()) throw new Refused('which takes no others meanwhile');
+        await fieldOf(page).press('Enter');
+      } finally {
+        release();
+      }
+      const response = await answered;
+      await page.unroute(isSay);
+      if (asked !== 1) throw new Refused(`Enter sends nothing more while the send is out — it was sent ${asked} times`);
       if (response.status() !== 202)
         throw new Refused(
           `the api takes the words, through the board's proxy — it answered ${response.status()}: ${await response.text()}`,

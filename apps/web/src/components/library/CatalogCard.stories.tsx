@@ -145,7 +145,7 @@ export const UpdateRefused: Story = {
   parameters: {
     msw: [
       http.post('/api/catalogs/acme-market/update', () =>
-        HttpResponse.json(refusal(422, 'https://github.com/acme/claude-plugins could not be fetched.'), { status: 422 }),
+        HttpResponse.json(refusal(422, 'The repository could not be fetched.'), { status: 422 }),
       ),
     ],
   },

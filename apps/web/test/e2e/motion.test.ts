@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
 import { scratch } from 'test-kit/scratch';
 import { WAITED } from '../waits.ts';
+import { boxOf, caught, same } from './caught.ts';
 import { builtIds, openStory, serveBuilt, storybookFor } from './stories/built.ts';
 
 let browser: Browser;
@@ -371,70 +372,6 @@ test(
     }
   },
 );
-
-/** A box in the window, as a move starts from it or ends on it. */
-type At = { left: number; top: number; width: number; height: number };
-
-/** Whether two boxes are the same to the pixel. */
-const same = (a: At, b: At) => (['left', 'top', 'width', 'height'] as const).every((side) => Math.abs(a[side] - b[side]) <= 1);
-
-/** The box of what `selector` finds first. */
-const boxOf = (page: Page, selector: string) =>
-  page
-    .locator(selector)
-    .first()
-    .evaluate((element) => {
-      const { left, top, width, height } = element.getBoundingClientRect();
-      return { left, top, width, height };
-    });
-
-/** What a caught move of a part is: how long it takes, and the part's box at the move's first and last instants. */
-type Move = { ms: number; from: At; to: At };
-
-/**
- * Presses `press`, by its selector or the function that does it, and catches the move of what `part` finds first at its first frame: held
- * still by the page itself, so that no loaded machine misses it, read at its two ends and let go. Where the part never moves, none.
- */
-async function caught(page: Page, press: string | (() => Promise<void>), part: string) {
-  const move = page.evaluate(
-    (part) =>
-      new Promise<{ ms: number; from: At; to: At } | null>((done) => {
-        const box = (element: Element) => {
-          const { left, top, width, height } = element.getBoundingClientRect();
-          return { left, top, width, height };
-        };
-        let frames = 0;
-        const look = () => {
-          const element = document.querySelector(part);
-          const moves = (element?.getAnimations() ?? []).filter((one) =>
-            (one.effect as KeyframeEffect).getKeyframes().some((frame) => 'transform' in frame),
-          );
-          if (!element || moves.length === 0) return (frames += 1) > 60 ? done(null) : requestAnimationFrame(look);
-          const all = element.getAnimations();
-          const ms = Number(moves[0].effect?.getComputedTiming().duration);
-          const at = moves[0].currentTime;
-          const read = (time: number) => {
-            for (const one of all) {
-              one.pause();
-              one.currentTime = time;
-            }
-            return box(element);
-          };
-          const [from, to] = [read(0), read(ms - 0.001)];
-          for (const one of all) {
-            one.currentTime = at;
-            one.play();
-          }
-          return done({ ms, from, to });
-        };
-        look();
-      }),
-    part,
-  );
-  if (typeof press === 'string') await page.locator(press).first().click();
-  else await press();
-  return move satisfies Promise<Move | null>;
-}
 
 /** How much of its press's yellow the panel shows at each of `times` of its growth, in milliseconds, once it is caught growing. */
 const yellowAt = (page: Page, times: readonly number[]) =>

@@ -599,7 +599,7 @@ press: a step that newly waits on the person, and a count that changed.
 | A dialog or a side sheet opens | out of its press, in the press's colour for the first quarter | 300 | emphasized decelerate |
 | It closes | back into its press | 200 | emphasized accelerate |
 | A menu or a list of options | unrolls from its control | 200, and 150 to close | the kit's |
-| A card becomes the run it started | from the card's box to the run's head | 300 | emphasized decelerate |
+| A card becomes the run it started | from the card's box to the run's head | 300 | emphasized |
 | A card or a row comes | up 8 pixels, fading in | 180 | standard decelerate |
 | It goes, and its gap closes | fades, then the others travel | 110, then 180 | standard accelerate, then decelerate |
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |

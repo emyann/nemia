@@ -52,7 +52,7 @@ function play(head: HTMLElement, from: Left, since: number) {
 
 /**
  * The head of the run `run`, which its card becomes where it left for it (`travelFrom`). Drawn again while it moves, as the router
- * settles, it goes on from where it was.
+ * settles, it goes on from where it was. It is measured once the whole page is drawn and its scroll is back at the top, before it is seen.
  * @param props.as The element it is.
  * @param props.run The run's id.
  */
@@ -61,8 +61,18 @@ export function Travelled({ as: As = 'div', run, ...rest }: { as?: 'div' | 'head
   useLayoutEffect(() => {
     const at = now();
     if (left === null || head.current === null || stillAsked() || !leftStands(left, run, at)) return undefined;
-    left = { ...left, takenAt: left.takenAt ?? at };
-    return play(head.current, left, at - (left.takenAt ?? at));
+    const taken = { ...left, takenAt: left.takenAt ?? at };
+    left = taken;
+    const on = head.current;
+    let stop: (() => void) | null = null;
+    let gone = false;
+    queueMicrotask(() => {
+      if (!gone) stop = play(on, taken, at - taken.takenAt);
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
   }, [run]);
   return <As ref={head} data-travelled {...rest} />;
 }

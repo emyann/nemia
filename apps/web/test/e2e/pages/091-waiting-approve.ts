@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, isRunAction, photograph, themeOf } from '../board.ts';
+import { fed, isRunAction, openSendBack, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -77,7 +77,7 @@ export default {
       fed(id, gated, 'awaiting approval');
       await expectVisible(button, `with the approval taken back, ${gated} waits at its gate again`);
       await open('opened again');
-      await gateOf().getByRole('button', { name: 'Send back', exact: true }).click();
+      await openSendBack(gateOf());
       await gateOf().getByRole('textbox', { name: 'What to change' }).fill(GATED.objection);
       const [sent] = await Promise.all([
         page.waitForResponse(retried, { timeout: WAIT_MS }),

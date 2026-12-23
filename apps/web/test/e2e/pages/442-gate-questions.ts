@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, photograph, readCloseout, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, photograph, readCloseout, themeOf, isRunAction, openedPart, openSendBack } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -111,7 +111,7 @@ export default {
       await openedPart(page, gated);
       await expectVisible(asked, `with the approval taken back, ${gated} asks its questions again`);
       await answer(page, gate);
-      await gate.getByRole('button', { name: 'Send back', exact: true }).click();
+      await openSendBack(gate);
       await gate.getByRole('textbox', { name: 'What to change' }).fill(ASKING.objection);
       const sendBack = gate.getByRole('button', { name: 'Send it back', exact: true });
       const [sent] = await Promise.all([page.waitForResponse(posted('retry'), { timeout: WAIT_MS }), sendBack.click()]);

@@ -1,11 +1,13 @@
 import { useState, type ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { delay, http } from 'msw';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { delay, http, HttpResponse } from 'msw';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { refusal } from '../../../.storybook/fixtures/refusal';
+import { saysReading, Unread } from '../../../.storybook/unread';
 import { settled } from '../../../.storybook/play';
 import { onlyWaits } from '../../../.storybook/waits';
 import { CardFilesTab } from './CardFilesTab';
@@ -112,6 +114,37 @@ export const PressARow: Story = {
     const row = (id: string) => canvasElement.querySelector(`[data-file-tree] [data-file-row="${id}"]`) as HTMLElement;
     await userEvent.click(row('file:page.css'));
     await expect(args.onOpen).toHaveBeenLastCalledWith('page.css');
+    await settled(canvasElement);
+  },
+};
+
+/** An attached file opened, its text still read: the shape of its lines in the reader. */
+export const Reading: Story = {
+  args: { open: 'page.css' },
+  render: (args) => (
+    <Unread>
+      <div className="@container/page" style={{ width: 1040 }}>
+        <CardFilesTab {...args} />
+      </div>
+    </Unread>
+  ),
+  play: saysReading('Reading page.css…'),
+};
+
+/** An attached file whose read is refused: said under its name, and never as a file that is not shown. */
+export const Refused: Story = {
+  args: { open: 'page.css' },
+  parameters: { msw: { handlers: [http.get('/api/*', () => HttpResponse.json(refusal(404, 'no such file'), { status: 404 }))] } },
+  render: (args) => (
+    <QueryClientProvider client={seeded([])}>
+      <div className="@container/page" style={{ width: 1040 }}>
+        <CardFilesTab {...args} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-file-view] [data-read-trouble]')).toHaveTextContent('page.css'));
+    await expect(within(canvasElement).queryByText(/not shown here/)).toBeNull();
     await settled(canvasElement);
   },
 };

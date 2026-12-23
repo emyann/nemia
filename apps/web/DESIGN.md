@@ -645,7 +645,7 @@ moving and at rest.
 
 ## Waits
 
-Whatever a person waits for shows that it is working. There are five kinds of
+Whatever a person waits for shows that it is working. There are seven kinds of
 wait, and each is drawn one way.
 
 | The wait | What it shows | The part |
@@ -653,6 +653,8 @@ wait, and each is drawn one way.
 | A first read | the shape of what is coming, and no count, no zero and no "nothing" until the read is in | `Reading` |
 | A re-read of content already shown | the old content, in its own ink, under a thin line | `Rereading` |
 | A press still out | its control keeps its look and the focus, draws the wait's glyph and takes no second press | `CutPress`, `CutIconPress`, `PendingButton`, `PendingIconButton` (a menu's own button too), `PendingSwitch`, and `pending` on `CutSelect`, `CutComboBox` and `RadioTile` |
+| A short read: one answered in a line, or one that asks a harness or git | the wait's glyph with its words | `PendingLine` |
+| A picture still loading | its place, held | `Picture` |
 | A result that arrives later | the thing asked for stands in its place at once, with the wait's glyph and a word for what is under way | `Pending` |
 | A page on its way | the page before stays, under a thin line along its top | `ProgressLine`, in the frame |
 
@@ -678,6 +680,12 @@ so what answers sooner draws nothing. A press shows its wait at once.
 
 **Never dimmed.** Content being read again keeps its ink, since text at 60 % of
 it falls under 4.5:1.
+
+**Old content says what it is of.** While another range, search or page is read,
+the words beside the old content (a range's name, a count, the words searched)
+stay those it was read with, never those just asked. A "nothing" or a "None" is
+said only of what is asked now, once it is read; a read that failed is said as
+failed.
 
 **What it says.** "Reading", the noun, and an ellipsis: "Reading path…", with no
 article. A screen reader hears the same words, or "Working…" for a press.

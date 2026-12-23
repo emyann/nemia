@@ -1,10 +1,10 @@
 /**
  * The words and the pure deciders of a factory's Stats page: the UTC day an instant falls on, the days a range holds, how a number card
- * says its change, and the tabs and ranges the address keeps. `utcDayOf`, `statsRangeOf` and `changeOf` are proved by
- * `contracts/stats-range.contract.ts`.
+ * says its change, and the tabs and ranges the address keeps. `utcDayOf`, `statsRangeOf`, `rangeOfDays` and `changeOf` are proved
+ * by `contracts/stats-range.contract.ts`.
  */
 import type { StatsView } from 'objects';
-import type { Change, ChangeOf, StatsRange, StatsRangeOf, UtcDayOf } from '../../contracts/stats-range.contract.ts';
+import type { Change, ChangeOf, RangeOfDays, StatsRange, StatsRangeOf, UtcDayOf } from '../../contracts/stats-range.contract.ts';
 
 export type { StatsRange };
 
@@ -47,6 +47,15 @@ export const utcDayOf: UtcDayOf = (ms) => Math.floor(ms / DAY_MS);
  * @param range How many days the range holds.
  */
 export const statsRangeOf: StatsRangeOf = (today, range) => ({ from: today - range + 1, to: today });
+
+/**
+ * The range of the page an answer's days are, or null where they are of none.
+ * @param days The first and last day the answer holds, both included, in whole UTC days since the epoch.
+ */
+export const rangeOfDays: RangeOfDays = (days) => {
+  const long = days.to - days.from + 1;
+  return long === 7 || long === 14 || long === 30 ? long : null;
+};
 
 /**
  * How a number card says its change against the figure before.

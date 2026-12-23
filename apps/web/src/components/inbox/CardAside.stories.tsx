@@ -5,6 +5,7 @@ import { cardQuery, chainCardQuery } from '@/lib/api/inbox';
 import { runObjectQuery } from '@/lib/api/run';
 import { card, neighbour, run } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { saysReading } from '../../../.storybook/unread';
 import { settled } from '../../../.storybook/play';
 import { CardAside } from './CardAside';
 
@@ -59,5 +60,20 @@ export const OnlyThen: Story = {
     await expect(within(canvasElement).queryByRole('heading', { name: 'Runs' })).toBeNull();
     await expect(within(canvasElement).getByRole('heading', { name: 'Then' })).toBeVisible();
     await settled(canvasElement);
+  },
+};
+
+/** Its runs and the cards around it still read: each name is there, and the place of its tag is held. */
+export const Reading: Story = {
+  render: (args) => (
+    <QueryClientProvider client={seeded([[cardQuery(args.card.name).queryKey, args.card]])}>
+      <div style={{ width: 320 }}>
+        <CardAside {...args} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async (context) => {
+    await saysReading('Reading run…')(context);
+    await saysReading('Reading card…')(context);
   },
 };

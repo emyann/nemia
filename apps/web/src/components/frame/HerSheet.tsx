@@ -20,6 +20,7 @@ import { askWords } from '@/lib/askNemia';
 import { frameFold, sidebarCookie, sidebarOpenOf } from '@/lib/frameFold';
 import { useMedia } from '@/lib/useMedia';
 import { useBar } from '@/lib/useBar';
+import { SheetReading } from './SheetReading';
 import type { AskAbout } from '../../../contracts/ask-nemia.contract.ts';
 import { useNemiaChat } from '@/lib/useNemiaChat';
 import { useNow } from '@/lib/useNow';
@@ -178,7 +179,7 @@ export function HerPanel({ path, onClose }: { path: string; onClose: () => void 
   const now = new Date(useNow(30_000));
   const presence = useNemiaPresence(path);
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<SheetReading label="Reading chat…" />}>
       <ChatPanel
         chat={chat}
         nemia={nemia}

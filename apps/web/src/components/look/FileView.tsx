@@ -10,6 +10,7 @@ import { cn } from '@/components/ui/ds/utils';
 import { FileName } from './FileName';
 import { Glyph } from './Glyph';
 import { MarkOutline } from './GraphMark';
+import { Picture } from './Picture';
 
 /** How many names a list shows whole: a longer one is folded behind its count. */
 const FOLDED_AFTER = 12;
@@ -200,7 +201,8 @@ export type FileContent =
   | { form: 'markdown'; source: string; keys: readonly FileKey[]; read: ReactNode }
   | { form: 'source'; source: string; language: SourceLanguage }
   | { form: 'picture'; src: string; alt: string }
-  | { form: 'other'; href: string; size: string | null; mediaType: string | null };
+  | { form: 'other'; href: string; size: string | null; mediaType: string | null }
+  | { form: 'unread'; trouble: ReactNode };
 
 /** The one line a file's header says of it beside its name: what it is, then its line count where it is text. */
 const linesOf = (content: FileContent) => {
@@ -209,11 +211,11 @@ const linesOf = (content: FileContent) => {
   return [`${count} ${count === 1 ? 'line' : 'lines'}`];
 };
 
-/** A picture, contained in a box that scrolls on its own, never taller than most of the window. */
-function Picture({ src, alt }: { src: string; alt: string }) {
+/** A picture, contained in a box that scrolls on its own, never taller than most of the window, its place held while it is read. */
+function Pictured({ name, src, alt }: { name: string; src: string; alt: string }) {
   return (
     <div data-picture className="flex justify-center overflow-auto border border-outline-variant bg-surface-container p-2">
-      <img src={src} alt={alt} className="max-h-[70vh] max-w-full object-contain" />
+      <Picture src={src} alt={alt} label={`Reading ${name}…`} className="max-h-[70vh] max-w-full object-contain" />
     </div>
   );
 }
@@ -237,8 +239,8 @@ function Other({ name, href, size, mediaType }: { name: string; href: string; si
  * The board's one file reader, for any file a page holds: a header (its glyph, its name cut in the middle where it is long, a word for its
  * kind, the parts of `about` with its line count where it is text, then Read/Source for a markdown file and the caller's `actions`),
  * then the file in the form it opens as (`content`): markdown read, with a Keys table of the keys it sets and its body, or as written;
- * source, highlighted; a picture; or a download. It names no kind of file: the caller hands it each key typed (`FileKey`). It is its own
- * container, so it stacks when narrow whatever the window is.
+ * source, highlighted; a picture; a download; or why it could not be read. It names no kind of file: the caller hands it each key typed
+ * (`FileKey`). It is its own container, so it stacks when narrow whatever the window is.
  * @param props.glyph The file's glyph, drawn as the caller wants.
  * @param props.name The file's name, which names the region too.
  * @param props.kind One word for what the file is: card, step, agent, file.
@@ -301,8 +303,9 @@ export function FileView({
           </>
         ))}
       {content.form === 'source' && <Source name={name} source={content.source} language={content.language} frontmatter={false} />}
-      {content.form === 'picture' && <Picture src={content.src} alt={content.alt} />}
+      {content.form === 'picture' && <Pictured name={name} src={content.src} alt={content.alt} />}
       {content.form === 'other' && <Other name={name} href={content.href} size={content.size} mediaType={content.mediaType} />}
+      {content.form === 'unread' && content.trouble}
       {note !== undefined && (
         <Body size="small" colorRole="on-surface-variant" component="div">
           {note}

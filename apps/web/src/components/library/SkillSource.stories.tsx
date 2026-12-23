@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { saysPending } from '../../../.storybook/unread';
 import { PlanFacts } from './SkillSource';
 
 /** What a look at a skill's source found, before it is added: here one whose repository says no license. */
@@ -37,3 +38,6 @@ export const NoLicense: Story = {
     await expect(within(canvasElement).getByText(/No license found/)).toBeVisible();
   },
 };
+
+/** The source looked at: the wait's glyph and what it reads. */
+export const Looking: Story = { args: { state: { kind: 'reading' } }, play: saysPending('Reading source…') };

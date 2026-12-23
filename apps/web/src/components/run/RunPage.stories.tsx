@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { RunOverview } from './RunPage';
 import type { RunDetail } from '@/lib/runView';
 import { clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, HANDS_ON, IN_FLIGHT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
@@ -61,7 +61,7 @@ export const EndsOnItsCloseout: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-run-line="made"]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-at-rest="sent"]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-at-rest="changed"]')).toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-at-rest="changed"]')).toBeNull());
   },
 };
 

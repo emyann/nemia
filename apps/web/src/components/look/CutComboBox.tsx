@@ -3,6 +3,7 @@ import { ComboBox, Input, Label as FieldLabel, ListBox, ListBoxItem, Popover } f
 import { Body, Label } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
 import { CutField } from './CutField';
+import { SuggestionsWait } from './CutSearchPanel';
 import { CHOICE, CHOICES } from './CutSelect';
 import { FIELD_LABEL } from './CutTextField';
 import { Pending } from './Pending';
@@ -11,17 +12,33 @@ import { useWaitSaid, WORKING } from './pressOut';
 /** A suggestion of a combo box: the key it is picked by, its words, and a note beside them (how many hold it). */
 export type CutSuggestion = { id: string; label: string; hint?: string };
 
+/** One suggestion's row in the list: its words, and its note beside them. */
+const suggested = (suggestion: CutSuggestion) => (
+  <ListBoxItem id={suggestion.id} textValue={suggestion.label} className={CHOICE}>
+    <Body size="medium" component="span" className="flex-1">
+      {suggestion.label}
+    </Body>
+    {suggestion.hint && (
+      <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono">
+        {suggestion.hint}
+      </Body>
+    )}
+  </ListBoxItem>
+);
+
 /**
  * A line of text with suggestions under it, in the look's one field, the cut field: the label above, the suggestions in a list beside
- * the field as the text is typed. `suggestions` is what the caller offers for `text` (it filters); picking one is `onPick`, and Enter
- * on text no suggestion is highlighted for is `onSubmit`, so a value no suggestion holds can be given.
- * While what was given is `pending` the look's wait stands at the field's end, and no pick and no submit is heard; typing stays open.
+ * the field as the text is typed. `suggestions` is what the caller offers for `text` (it filters), and `reading` says those for it are
+ * still being read; picking one is `onPick`, and Enter on text no suggestion is highlighted for is `onSubmit`, so a value no suggestion
+ * holds can be given. While what was given is `pending` the look's wait stands at the field's end, and no pick and no submit is heard;
+ * typing stays open.
  */
 export function CutComboBox({
   label,
   text,
   onText,
   suggestions,
+  reading = false,
   onPick,
   onSubmit,
   pending = false,
@@ -32,6 +49,7 @@ export function CutComboBox({
   text: string;
   onText: (text: string) => void;
   suggestions: readonly CutSuggestion[];
+  reading?: boolean;
   onPick: (id: string) => void;
   onSubmit: (text: string) => void;
   pending?: boolean;
@@ -78,20 +96,8 @@ export function CutComboBox({
         </Body>
       </CutField>
       <Popover className={CHOICES}>
-        <ListBox className="max-h-72 overflow-auto outline-none">
-          {(suggestion: CutSuggestion) => (
-            <ListBoxItem id={suggestion.id} textValue={suggestion.label} className={CHOICE}>
-              <Body size="medium" component="span" className="flex-1">
-                {suggestion.label}
-              </Body>
-              {suggestion.hint && (
-                <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono">
-                  {suggestion.hint}
-                </Body>
-              )}
-            </ListBoxItem>
-          )}
-        </ListBox>
+        {reading && <SuggestionsWait held={suggestions.length > 0} />}
+        <ListBox className="max-h-72 overflow-auto outline-none">{suggested}</ListBox>
       </Popover>
     </ComboBox>
   );

@@ -30,9 +30,10 @@ export function pickedOf(open: OpenRuns, pages: readonly FinishedPage[]) {
 }
 
 /**
- * The runs a picker offers while it is open: `open` and `finished` as `pickedOf` orders them, each empty until both reads answer;
- * `more` while the finished runs have an older page, and `older()` asks for it; `reading` until both answer; `error` the first read's
- * refusal. The open runs are read as the picker opens, not on the list's beat; the feed and a write read both again.
+ * The runs a picker offers while it is open: `open` and `finished` as `pickedOf` orders them, each empty until both reads answer; `more`
+ * while the finished runs have an older page, and `older()` asks for it, `olderReading` while it is read; `reading` until both answer;
+ * `error` the first read's refusal. The open runs are read as the picker opens, not on the list's beat; the feed and a write read both
+ * again.
  */
 export function usePickerRuns() {
   const open = useQuery({ ...openRunsQuery(), refetchInterval: false });
@@ -44,6 +45,7 @@ export function usePickerRuns() {
     older: () => {
       if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
     },
+    olderReading: pages.isFetchingNextPage,
     reading: !open.data || !pages.data,
     error: open.error ?? pages.error,
   };

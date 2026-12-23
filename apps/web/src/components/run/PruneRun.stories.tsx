@@ -6,13 +6,13 @@ import { PruneQuestion } from './PruneRun';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, NOW, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 import { snackbarShown } from '../../../.storybook/play';
-import { saysReading, Unread } from '../../../.storybook/unread';
+import { saysPending, Unread } from '../../../.storybook/unread';
 
 /** A run that ended, its worktrees still on disk: one a prune is offered on. */
 const ENDED = runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, null)]));
 
 /**
- * A run's Prune…, asked once its menu's press was made: while whether it was merged is read, the shape of its form; and, for a run
+ * A run's Prune…, asked once its menu's press was made: while whether it was merged is read, the wait's glyph and its words; and, for a run
  * called off, the form itself; and, pruned, the frame's snackbar that says so.
  */
 const meta: Meta<typeof PruneQuestion> = {
@@ -33,7 +33,7 @@ export default meta;
 export const Reading: StoryObj<typeof meta> = {
   tags: ['network'],
   play: async (context) => {
-    await saysReading('Reading merge state…')(context);
+    await saysPending('Reading merge state…')(context);
   },
 };
 

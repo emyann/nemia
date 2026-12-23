@@ -14,15 +14,18 @@ import { standsOf } from '@/lib/runResult';
 import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
 import { stepPartOf } from '@/lib/stepPart';
-import { Body, Label, Pressable } from '@/components/ui/ds';
+import { readShown } from '@/lib/readShown';
+import { cn } from '@/lib/utils';
+import { Body, Label } from '@/components/ui/ds';
 import { CloseoutReader } from '../closeout/CloseoutReader';
-import { CutTag, DiffCount, RuleBar, TextLink } from '../look';
+import { ReadTrouble } from '../frame/ReadTrouble';
+import { CutTag, DiffCount, PendingButton, Reading, ReadingLines, Rereading, RuleBar, TextLink } from '../look';
 import { CardsDone } from './CardsDone';
 
-/** A block of the panel: its name over what it holds. */
-function Block({ name, children }: { name: string; children: React.ReactNode }) {
+/** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */
+function Block({ name, reading = false, children }: { name: string; reading?: boolean; children: React.ReactNode }) {
   return (
-    <section aria-label={name} data-at-rest={name.toLowerCase()} className="min-w-0 space-y-2">
+    <section aria-label={name} data-at-rest={name.toLowerCase()} className={cn('min-w-0 space-y-2', reading && 'reading-late')}>
       <Label size="large" component="h2" colorRole="on-surface-variant">
         {name}
       </Label>
@@ -31,51 +34,76 @@ function Block({ name, children }: { name: string; children: React.ReactNode }) 
   );
 }
 
-/** The branch's files by folder, where the decision read has them. */
+/**
+ * The branch's files by folder, where the decision read has them: their shape while it is out, and those of the run's state before marked
+ * while it is read again. A decision that cannot be read is said by Decide, on the same page.
+ */
 function Changed({ run }: { run: RunDetail }) {
-  const { data } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: decidableRun(run) });
-  if (!isDecidable(data)) return null;
+  const asked = decidableRun(run);
+  const { data, error, isPlaceholderData } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: asked });
   const seen = new Map<string, { path: string; added: number; removed: number }>();
-  for (const t of data.touched) {
+  for (const t of isDecidable(data) ? data.touched : []) {
     if ('error' in t.radius) continue;
     for (const c of t.radius.changes) seen.set(c.path, { path: c.path, added: c.added ?? 0, removed: c.removed ?? 0 });
   }
+  const answer = data ? { content: seen.size > 0, current: !isPlaceholderData } : null;
+  const shown = readShown({ asked, failed: error !== null, answer });
+  if (shown === 'nothing' || shown === 'trouble') return null;
+  if (shown === 'reading')
+    return (
+      <Block name="Changed" reading>
+        <Reading label="Reading files…">
+          <Body size="medium" component="div">
+            <ReadingLines widths={['w-16', 'w-full', 'w-5/6']} className="gap-2" />
+          </Body>
+        </Reading>
+      </Block>
+    );
   const folders = changedByFolder([...seen.values()]);
-  if (folders.length === 0) return null;
   return (
     <Block name="Changed">
-      <Body size="medium" colorRole="on-surface-variant">
-        {seen.size} {seen.size === 1 ? 'file' : 'files'}
-      </Body>
-      <ul className="space-y-1">
-        {folders.map((f) => (
-          <Body key={f.folder} size="small" component="li" data-changed-folder={f.folder} className="flex min-w-0 items-baseline gap-3">
-            <span className="min-w-0 flex-1 truncate font-mono" title={f.folder}>
-              {f.folder}
-            </span>
-            <span className="text-on-surface-variant">{f.files}</span>
-            <DiffCount added={f.added} removed={f.removed} />
-          </Body>
-        ))}
-      </ul>
+      <Rereading rereading={shown === 'rereading'} label="Reading files…" className="space-y-2">
+        <Body size="medium" colorRole="on-surface-variant">
+          {seen.size} {seen.size === 1 ? 'file' : 'files'}
+        </Body>
+        <ul className="space-y-1">
+          {folders.map((f) => (
+            <Body key={f.folder} size="small" component="li" data-changed-folder={f.folder} className="flex min-w-0 items-baseline gap-3">
+              <span className="min-w-0 flex-1 truncate font-mono" title={f.folder}>
+                {f.folder}
+              </span>
+              <span className="text-on-surface-variant">{f.files}</span>
+              <DiffCount added={f.added} removed={f.removed} />
+            </Body>
+          ))}
+        </ul>
+      </Rereading>
     </Block>
   );
 }
 
-/** The closeout of the step `step`, read once it is pressed for, in the reader. */
-function Reader({ run, step, onClose }: { run: string; step: string; onClose: () => void }) {
-  const { view } = useStepView(run, step);
+/** The closeout of the step `step` of the run read, `view`, in the reader. */
+function Reader({ view, step, onClose }: { view: RunDetail; step: string; onClose: () => void }) {
   const [now] = useState(() => new Date());
-  const own = view?.steps.find((s) => s.name === step);
-  if (!view || !own) return null;
+  const own = view.steps.find((s) => s.name === step);
+  if (!own) return null;
   const { gave } = stepPartOf(view, step, now);
   if (gave === 'none') return null;
   return <CloseoutReader step={own} gave={gave} isOpen onClose={onClose} />;
 }
 
-/** What the done step `step` made: the thing's tag, what it hands to, its line, and Read the thing. */
+/**
+ * What the done step `step` made: the thing's tag, what it hands to, its line, and Read the thing, which waits until the step is read. A
+ * read that fails ends the press and is said under it, so nothing opens later by itself and the next press reads again.
+ */
 function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: string }) {
-  const [reading, setReading] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const { view, error } = useStepView(run.id, step.name, pressed);
+  if (pressed && !view && error !== null) {
+    setPressed(false);
+    setFailed(error);
+  }
   const to = [...new Set((run.graph.handoffs ?? []).filter((h) => h.from === step.name).map((h) => h.to))];
   return (
     <li data-made={step.name} className="min-w-0 space-y-1">
@@ -99,10 +127,22 @@ function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: 
           {step.current.summary}
         </Body>
       )}
-      <Pressable data-read-made={step.name} data-closeout-read className="underline underline-offset-2" onPress={() => setReading(true)}>
+      <PendingButton
+        variant="text"
+        size="xsmall"
+        data-read-made={step.name}
+        data-closeout-read
+        className="-ml-3"
+        pending={pressed && !view}
+        onPress={() => {
+          setFailed(null);
+          setPressed(true);
+        }}
+      >
         Read the {thing}
-      </Pressable>
-      {reading && <Reader run={run.id} step={step.name} onClose={() => setReading(false)} />}
+      </PendingButton>
+      {failed !== null && <ReadTrouble what={`the ${thing}`} error={failed} size="small" />}
+      {pressed && view && <Reader view={view} step={step.name} onClose={() => setPressed(false)} />}
     </li>
   );
 }

@@ -302,13 +302,14 @@ export function useStepsRead(id: string, run: RunDetail | undefined, names: read
 
 /**
  * The detail of the run `id` with the step `step` opened, and the steps that hand it what it got (`giversOf`): what a bar, a page, a
- * modal or a sheet of one step draws. Undefined until the run and those steps are read.
+ * modal or a sheet of one step draws. Undefined until the run and those steps are read; not asked, no step is read and it is the run's own.
  * @param id The run's id.
  * @param step The step's name.
+ * @param asked Whether the step is to be read yet: false until a press asks for it.
  */
-export function useStepView(id: string, step: string) {
+export function useStepView(id: string, step: string, asked = true) {
   const { view: run, error } = useRunRead(id);
-  const read = useStepsRead(id, run, run ? [step, ...giversOf(run, step)] : []);
+  const read = useStepsRead(id, run, run && asked ? [step, ...giversOf(run, step)] : []);
   return { run, view: read.view, error: error ?? read.error };
 }
 

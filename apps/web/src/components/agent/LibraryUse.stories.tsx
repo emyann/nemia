@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { librarySkillQuery, type LibrarySkill } from '@/lib/api/skills';
 import { LibraryUse } from './LibraryUse';
+import { saysReading, Unread } from '../../../.storybook/unread';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 
@@ -57,4 +58,14 @@ export const RemoveRefused: Story = {
     await waitFor(() => expect(part.getByText(/used by forge/)).toBeVisible());
     await expect(args.onRemoved).not.toHaveBeenCalled();
   },
+};
+
+/** Who uses it still read. */
+export const Reading: Story = {
+  render: (args) => (
+    <Unread>
+      <LibraryUse {...args} />
+    </Unread>
+  ),
+  play: saysReading('Reading factories…'),
 };

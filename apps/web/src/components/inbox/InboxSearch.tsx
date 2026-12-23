@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { CutSearch, type CutSearchItem, type CutSearchSection } from '@/components/look';
 import { searchQuery, type InboxEntry, type InboxPage, type InboxSearched } from '@/lib/api/inbox';
+import { troubleLine } from '@/lib/api/read';
 import { cardTag, PHASE_WORDS, type InboxView } from '@/lib/inbox';
 import { filled } from '@/lib/meaning';
 import { readStored, store } from '@/lib/stored';
@@ -151,13 +152,19 @@ const waysOut = (side: 'open' | 'closed', scoped: boolean) =>
     ...(scoped ? [{ id: 'out:every', label: 'Every factory', look: 'button' as const }] : []),
   ] satisfies CutSearchItem[];
 
-/** What the panel holds: with nothing typed the keys and Recent; with words, the filters they match and the cards they find. */
+/**
+ * What the panel holds: with nothing typed the keys and Recent; with words, the filters they match and the cards they find, or why those
+ * could not be read. A count and that nothing is found are said only where `found` is of the words typed now, not while theirs is
+ * still `reading`.
+ */
 function panelOf({
   typed,
   keys,
   picked,
   recent,
   found,
+  reading,
+  error,
   side,
   scoped,
 }: {
@@ -166,6 +173,8 @@ function panelOf({
   picked: readonly string[];
   recent: readonly string[];
   found: InboxSearched | undefined;
+  reading: boolean;
+  error: unknown;
   side: 'open' | 'closed';
   scoped: boolean;
 }) {
@@ -187,21 +196,35 @@ function panelOf({
               ...cardRows(found.entries, typed),
               {
                 id: 'all',
-                label: `Show all ${found.total} ${found.total === 1 ? 'card' : 'cards'} matching “${typed}”`,
+                label: `Show all ${reading ? '' : `${found.total} `}${!reading && found.total === 1 ? 'card' : 'cards'} matching “${typed}”`,
                 quiet: true,
               },
             ],
           },
         ];
   const nothing =
-    found !== undefined && found.total === 0 && offers.length === 0
+    !reading && found !== undefined && found.total === 0 && offers.length === 0
       ? [{ id: 'out', title: 'Nothing found', note: `No ${side} card matches “${typed}”.`, items: waysOut(side, scoped) }]
       : [];
   return [
     ...(offers.length === 0 ? [] : [{ id: 'filter', title: 'Filter', items: offerRows(offers, typed) }]),
     ...shown,
     ...nothing,
+    ...(error === null ? [] : [{ id: 'unread', title: 'Cards not read', note: troubleLine('the cards', error), items: [] }]),
   ] satisfies CutSearchSection[];
+}
+
+/**
+ * The cards the words `typed` find, with the filters of `view`: those held, `reading` while they are of the words before or none is in
+ * yet, and why they could not be read. A key and its colon asks for none.
+ */
+function useFound(view: InboxView, typed: string, keys: ReturnType<typeof searchKeys>) {
+  const asking = typed !== '' && !keyed(typed, keys);
+  const { data, error, isPending, isPlaceholderData } = useQuery({
+    ...searchQuery(suggestedAsk(view, typed), view.factory),
+    enabled: asking,
+  });
+  return asking ? { found: data, error, reading: isPending || isPlaceholderData } : { found: undefined, error: null, reading: false };
 }
 
 /**
@@ -229,8 +252,7 @@ export function InboxSearch({
   const keys = searchKeys(labels, counts);
   const chips = barChips(view);
   const picked = chips.map((chip) => chip.id).filter((id) => id !== 'q');
-  const asking = typed !== '' && !keyed(typed, keys);
-  const found = useQuery({ ...searchQuery(suggestedAsk(view, typed), view.factory), enabled: asking }).data;
+  const search = useFound(view, typed, keys);
   const filters = (patch: Partial<InboxView>) => {
     setText('');
     onSearch({ ...patch, older: undefined });
@@ -239,7 +261,7 @@ export function InboxSearch({
   const wordsWith = (words: string) => [view.search, words].filter(Boolean).join(' ');
   const submit = (words: string) => filters({ search: wordsWith(words) });
   const side = view.cards === 'closed' ? 'closed' : 'open';
-  const sections = panelOf({ typed, keys, picked, recent, found: asking ? found : undefined, side, scoped: scopeOf(view) !== undefined });
+  const sections = panelOf({ typed, keys, picked, recent, ...search, side, scoped: scopeOf(view) !== undefined });
   const pick = (id: string) => {
     if (id.endsWith(':')) return setText(id);
     if (id === 'all') return submit(typed);
@@ -274,6 +296,7 @@ export function InboxSearch({
       text={text}
       onText={setText}
       sections={sections}
+      reading={search.reading}
       onPick={pick}
       onSubmit={submit}
       onClear={() => {

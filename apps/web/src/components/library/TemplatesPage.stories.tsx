@@ -3,6 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import { saysReading } from '../../../.storybook/unread';
+import { addOnsQuery } from '@/lib/api/addOns';
 import { DOCS_PAGES } from '@/lib/docs';
 import { TemplatesPage } from './TemplatesPage';
 
@@ -49,4 +51,28 @@ export const Narrow: Story = {
       </div>
     </Suspense>
   ),
+};
+
+/** The Library's reads but the add-ons, which are still out. */
+const addOnsOut = () => {
+  const client = packagesSeeded();
+  client.removeQueries({ queryKey: addOnsQuery.queryKey });
+  return client;
+};
+
+/** The add-ons still read: their fact holds its place, and does not say there are none. */
+export const AddOnsReading: Story = {
+  render: () => (
+    <QueryClientProvider client={addOnsOut()}>
+      <Suspense>
+        <div style={{ width: 960 }}>
+          <TemplatesPage />
+        </div>
+      </Suspense>
+    </QueryClientProvider>
+  ),
+  play: async (context) => {
+    await saysReading('Reading add-ons…')(context);
+    await expect(context.canvasElement.querySelector('[data-template-fact="Add-ons"]')).not.toHaveTextContent('None');
+  },
 };

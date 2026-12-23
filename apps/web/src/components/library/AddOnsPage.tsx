@@ -8,7 +8,7 @@ import { factoriesQuery } from '@/lib/api/factories';
 import { broughtOf, fitOf, havingAddOn, placesOf, type Place } from '@/lib/packages';
 import { store } from '@/lib/stored';
 import { LayoutChoice, keptLayout } from './LayoutChoice';
-import { BroughtLine, CatalogLine, OfficialTag, PackageProblems } from './PackageParts';
+import { BroughtLine, CatalogLine, OfficialTag, PackageProblems, ReadBeside, type BesideRead } from './PackageParts';
 
 /** The key the browser keeps the layout under: Grid until a person picks List. */
 const LAYOUT_KEY = 'nemia.addons.layout';
@@ -30,14 +30,14 @@ function WorksWith({ addOn }: { addOn: AddOn }) {
   );
 }
 
-/** The factories that have an add-on, or None; `…` while they are read. */
-function Having({ names }: { names: readonly string[] | undefined }) {
+/** The factories that have an add-on, or None, once they are read. */
+function Having({ names }: { names: BesideRead<readonly string[]> }) {
   return (
-    <Body size="medium" component="span" className="inline-flex items-center gap-1.5" data-add-on-factories>
+    <Body size="medium" component="div" className="inline-flex items-center gap-1.5" data-add-on-factories>
       <Glyph name="factory" size={18} className="text-on-surface-variant" />
-      <span className={names?.length ? undefined : 'text-on-surface-variant'}>
-        {names === undefined ? '…' : names.join(', ') || 'None'}
-      </span>
+      <ReadBeside read={names} label="Reading factories…">
+        {(read) => <span className={read.length ? undefined : 'text-on-surface-variant'}>{read.join(', ') || 'None'}</span>}
+      </ReadBeside>
     </Body>
   );
 }
@@ -62,7 +62,7 @@ function NameLine({ addOn }: { addOn: AddOn }) {
 }
 
 /** One add-on as a card: its name, what it is, where its steps go, what it brings, what it works with and the factories that have it. */
-function AddOnCard({ addOn, having }: { addOn: AddOn; having: readonly string[] | undefined }) {
+function AddOnCard({ addOn, having }: { addOn: AddOn; having: BesideRead<readonly string[]> }) {
   return (
     <CutFrame className="h-full">
       <article data-add-on={addOn.metadata.name} className="flex h-full flex-col gap-4 p-5">
@@ -97,7 +97,7 @@ function AddOnCard({ addOn, having }: { addOn: AddOn; having: readonly string[] 
 }
 
 /** One add-on as a row of the list: its name and line, what it adds, what it works with and the factories that have it. */
-function AddOnRow({ addOn, having }: { addOn: AddOn; having: readonly string[] | undefined }) {
+function AddOnRow({ addOn, having }: { addOn: AddOn; having: BesideRead<readonly string[]> }) {
   return (
     <div
       role="row"
@@ -136,9 +136,13 @@ function AddOnRow({ addOn, having }: { addOn: AddOn; having: readonly string[] |
  */
 export function AddOnsPage() {
   const { data } = useSuspenseQuery(addOnsQuery);
-  const factories = useQuery(factoriesQuery).data;
+  const factories = useQuery(factoriesQuery);
   const [layout, setLayout] = useState(() => keptLayout(LAYOUT_KEY));
-  const having = (addOn: AddOn) => factories && havingAddOn(addOn.metadata.name, factories);
+  const having = (addOn: AddOn) => ({
+    isError: factories.isError,
+    error: factories.error,
+    data: factories.data && havingAddOn(addOn.metadata.name, factories.data),
+  });
   return (
     <article className="flex flex-col gap-6" data-add-ons-page data-layout={layout}>
       <div className="flex flex-wrap items-center gap-4">

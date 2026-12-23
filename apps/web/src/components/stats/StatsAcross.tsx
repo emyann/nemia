@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import type { StatsFactories } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, Reading, TextLink } from '@/components/look';
+import { CutFrame, Reading, Rereading, TextLink } from '@/components/look';
 import { Body, Headline, Label, Skeleton } from '@/components/ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
-import { statsFactoriesQuery } from '@/lib/api/stats';
 import { durationWords } from '@/lib/duration';
 import { dollars } from '@/lib/money';
 import { statsRangeSearch } from '@/lib/routeLoads';
 import { changeOf, changeWords, RANGE_WORDS, statsSpanOf, type StatsRange } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
+import { useStatsAcross } from '@/lib/useStatsView';
 import { RangeButtons } from './StatsRange';
 import { cardsOf, NumberCard, QuotaMeter } from './StatsShared';
 
@@ -155,14 +155,14 @@ function AcrossReading() {
  * before, and the machine beside them where the page has room, under them where it has not. It reads one view for the range.
  * It takes the range the address names.
  */
-export function StatsAcross({ range }: { range: StatsRange }) {
-  const span = statsSpanOf(useNow(60_000), range);
-  const read = useQuery({ ...statsFactoriesQuery(span), placeholderData: (previous) => previous });
+export function StatsAcross({ range: asked }: { range: StatsRange }) {
+  const read = useStatsAcross({ range: asked, span: statsSpanOf(useNow(60_000), asked) });
+  const { range, span } = read.held;
   const data = read.data;
   return (
     <div data-stats-across className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-        <RangeButtons range={range} className="w-auto" />
+        <RangeButtons range={asked} className="w-auto" />
       </div>
       {read.isError && data === undefined ? (
         <ReadTrouble what="the stats of every factory" error={read.error} />
@@ -171,7 +171,7 @@ export function StatsAcross({ range }: { range: StatsRange }) {
           <AcrossReading />
         </div>
       ) : (
-        <div className="grid gap-6 pt-3 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+        <Rereading rereading={read.rereading} label="Reading stats…" className="grid gap-6 pt-3 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="@container/stats grid min-w-0 content-start gap-6">
             <div className="grid grid-cols-1 gap-3 @lg/stats:grid-cols-2 @3xl/stats:grid-cols-4">
               {cardsOf(data, range).map((card) => (
@@ -197,7 +197,7 @@ export function StatsAcross({ range }: { range: StatsRange }) {
                 <CutFrame size={16}>
                   <ul data-stats-factories className="m-0 list-none p-0">
                     {data.factories.map((row) => (
-                      <FactoryRow key={row.factory} row={row} range={range} />
+                      <FactoryRow key={row.factory} row={row} range={asked} />
                     ))}
                   </ul>
                 </CutFrame>
@@ -205,7 +205,7 @@ export function StatsAcross({ range }: { range: StatsRange }) {
             </section>
           </div>
           <MachinePanel machine={data.machine} range={range} />
-        </div>
+        </Rereading>
       )}
     </div>
   );

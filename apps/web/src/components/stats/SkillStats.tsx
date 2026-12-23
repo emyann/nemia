@@ -1,12 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import type { StatsSkills as SkillsRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutPress, Sticker } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
-import { statsViewQuery } from '@/lib/api/stats';
 import { loadChangeOf, loadPercentOf } from '@/lib/skillLoad';
 import { RANGE_WORDS, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
+import { useStatsView } from '@/lib/useStatsView';
 import { StatsSection } from './StatsRange';
 
 /** A skill's row of the view. */
@@ -109,11 +108,8 @@ export function SkillStats({
  * @param props.range The range the address holds.
  */
 export function SkillStatsSection({ skill, factory, range }: { skill: string; factory: string; range: StatsRange }) {
-  const span = statsSpanOf(useNow(60_000), range);
-  const read = useQuery({
-    ...statsViewQuery('skills', factory, span),
-    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
-  });
+  const read = useStatsView('skills', factory, { range, span: statsSpanOf(useNow(60_000), range) });
+  const { held } = read;
   const row = read.data?.skills.find((one) => one.skill === skill);
   return (
     <StatsSection
@@ -123,9 +119,9 @@ export function SkillStatsSection({ skill, factory, range }: { skill: string; fa
       range={range}
       row={row !== undefined && row.loaded > 0 ? skill : undefined}
       read={read}
-      empty={`Not offered ${RANGE_WORDS[range].now}.`}
+      empty={`Not offered ${RANGE_WORDS[held.range].now}.`}
     >
-      {row === undefined ? undefined : <SkillStats row={row} factory={factory} range={range} span={span} />}
+      {row === undefined ? undefined : <SkillStats row={row} factory={factory} range={held.range} span={held.span} />}
     </StatsSection>
   );
 }

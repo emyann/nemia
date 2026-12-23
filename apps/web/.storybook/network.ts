@@ -40,4 +40,5 @@ export const straysSaid = (strays: readonly string[]) =>
   strays.length === 0
     ? undefined
     : `the story asked the network for what no handler of its own answers: ${strays.join(', ')}; ` +
-      "answer each with a handler in the story's parameters.msw, over the fixtures of .storybook/fixtures/";
+      "answer each with a handler in the story's parameters.msw, over the fixtures of .storybook/fixtures/. Where this story asks none of " +
+      'it, a story before it on the page ended with the request still to send: have that one wait for its answer';

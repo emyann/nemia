@@ -209,7 +209,8 @@ here.
   written by `npx msw init .storybook/public --no-save` and served to Storybook alone. No story reaches the network: a request no
   handler of its story answers, to the api or to another origin, is answered with a network error by the preview's fallback and fails
   the story after it draws, naming each (`strayHandler`, `straysSaid`, `.storybook/network.ts`, which strays proved by
-  `contracts/story-stray.contract.ts`): answer it with a handler in the story's `parameters.msw`.
+  `contracts/story-stray.contract.ts`): answer it with a handler in the story's `parameters.msw`. A handler's address starts at `/api/`,
+  never `*/api/`, which answers the next story file's `src/lib/api/` modules too.
 - A story that reads the api, through MSW handlers or with none, is tagged `network` (Storybook's `tags`, at its meta or on itself), and
   one that opens a layer over the whole window at rest `overlay`: the design system's producer (`tools/design-system/README.md`)
   draws neither in a card, refuses a story with handlers and no tag, and its CI job names a story that waits on the api untagged.

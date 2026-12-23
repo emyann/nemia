@@ -43,6 +43,8 @@ export type StepFiledView = NonNullable<RunStepStatus['filed']>;
  */
 export type RunStep = Omit<RunStepStatus, 'status' | 'filed' | 'current'> & {
   readonly current?: RunStepStatus['current'];
+  /** An earlier read of what its session holds, which its CPU rate is taken from (`followed`, followed.ts): the board's, never served. */
+  readonly inUseBefore?: RunStepStatus['inUse'];
   readonly spec: StepSpecView | null;
   readonly filed: StepFiledView | null;
 };

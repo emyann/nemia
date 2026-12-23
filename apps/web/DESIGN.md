@@ -311,7 +311,8 @@ tints a diff, a fence's rules and a measure's move by what they mean for a perso
 ink. So money is no meaning: a cost's sticker keeps its shape, rounded
 and mono, on the Control rung with plain ink, and takes a colour only
 when the cost becomes a state: over its budget it is `failure`, and a
-spend that needs a person's word is `yours`.
+spend that needs a person's word is `yours`. A session's memory is the
+same: plain ink, and `failure` from 90% of its limit, which it then names.
 
 - **Yours** is the acid yellow, the seed, and it says your move: what
   waits on a person (the tag "waiting", a count of what waits, a

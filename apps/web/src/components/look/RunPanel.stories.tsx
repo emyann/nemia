@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test';
 import { runViewOf } from '@/lib/api/judged';
 import { nowOf } from '@/lib/runWords';
 import { Facts, PanelFoot, RunsWaiting } from './RunPanel';
+import { ASKED, IN_USE } from '../../../.storybook/fixtures/inUse';
 import { READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 
 /** The instant the stories' answer was read at. */
@@ -52,6 +53,25 @@ export const AtWork: Story = {
       TARGET_RUNS.c7un.metadata.name,
     );
     await expect(box.getByText('npx tsrs --noEmit -p apps/cli')).toBeVisible();
+  },
+};
+
+/** A run whose session at work is measured: its step's memory and CPU join the facts. */
+const MEASURED = {
+  ...RUN('1sw7'),
+  steps: RUN('1sw7').steps.map((step) =>
+    step.name === nowOf(RUN('1sw7'))?.step
+      ? { ...step, ...IN_USE.within, filed: { ...step.filed, memory: ASKED } as typeof step.filed }
+      : step,
+  ),
+};
+
+/** At work and measured: the memory with what the step asked, and its CPU. */
+export const Measured: Story = {
+  args: { run: MEASURED, now: nowOf(MEASURED), clock: '1h 02m', asOf: AS_OF, className: GRID },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('asked 4Gi')).toBeVisible();
+    await expect(within(canvasElement).getByText('1.4 cores')).toBeVisible();
   },
 };
 

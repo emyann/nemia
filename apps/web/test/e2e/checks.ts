@@ -19,6 +19,7 @@ export type Finding =
   | { kind: 'NetworkBusy'; timeout: number; open: string[] }
   | { kind: 'NotVisible'; timeout: number }
   | { kind: 'NotLoaded'; timeout: number }
+  | { kind: 'NotAtRest'; why: 'gone' | 'reading' | 'moving' }
   | { kind: 'NoFrame' }
   | { kind: 'Outside'; names: string[] }
   | { kind: 'WrongPreference'; found: 'dark' | 'light' }
@@ -68,6 +69,12 @@ export function said(finding: Finding) {
       return `not visible after ${finding.timeout} ms`;
     case 'NotLoaded':
       return `the image did not load: no pixels after ${finding.timeout} ms`;
+    case 'NotAtRest':
+      return {
+        gone: 'it is not on the page',
+        reading: 'the page still draws what it reads',
+        moving: 'it still moves',
+      }[finding.why];
     case 'NoFrame':
       return 'the frame is not on the page';
     case 'Outside':
@@ -313,6 +320,48 @@ export async function expectVisible(locator: Locator, assertion: string, timeout
   } catch {
     throw refusedBy(assertion, { kind: 'NotVisible', timeout });
   }
+}
+
+/**
+ * `part` stands at rest, within `timeout`: what a helper waits for before it presses, or before it hands over a part it opened to be
+ * pressed in. Playwright presses what has kept its box for two frames, and a part does between two moves: the pointer then goes down on it
+ * and comes up beside it, which presses nothing. At rest is, over three frames in a row: on the page with a size, in the same box and
+ * as open or closed as it was (`aria-expanded`); no animation or transition of it, of what it holds or of what holds it running, but
+ * those that never end (a face's, a skeleton's); and nothing the page draws while a read is out (`Reading`'s skeletons), since what
+ * the read brings moves what stands beside it.
+ * @param part The part, the first of those matched.
+ * @param assertion What the page asserts by it, for the refusal.
+ * @param timeout How long it has to come to rest.
+ */
+export async function atRest(part: Locator, assertion: string, timeout = WAIT_MS) {
+  await expectNone(
+    async () => {
+      const why = await part.first().evaluateAll(async ([own]) => {
+        if (!own) return 'gone';
+        const box = () => own.getBoundingClientRect();
+        const stands = () => [box().x, box().y, box().width, box().height, own.getAttribute('aria-expanded')].join();
+        const reading = () => [...document.querySelectorAll('[data-slot="skeleton-group"]')].some((group) => group.checkVisibility());
+        const moving = () =>
+          document.getAnimations().some(({ effect, playState, timeline }) => {
+            const target = effect instanceof KeyframeEffect ? effect.target : null;
+            if (!target || playState !== 'running' || timeline !== document.timeline) return false;
+            return effect?.getTiming().iterations !== Infinity && (target.contains(own) || own.contains(target));
+          });
+        const was = stands();
+        for (let frame = 0; frame < 3; frame += 1) {
+          if (reading()) return 'reading';
+          if (box().width === 0 || box().height === 0 || moving()) return 'moving';
+          await new Promise(requestAnimationFrame);
+          if (!own.isConnected) return 'gone';
+          if (stands() !== was) return 'moving';
+        }
+        return null;
+      });
+      return why === null ? null : ({ kind: 'NotAtRest', why } satisfies Finding);
+    },
+    assertion,
+    timeout,
+  );
 }
 
 /**

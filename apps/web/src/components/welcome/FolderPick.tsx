@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CutPress } from '@/components/look';
 import { Button, ComboBox, ComboBoxItem } from '@/components/ui/ds';
 import { folderNamesQuery } from '@/lib/api/folders';
@@ -25,7 +25,7 @@ const joined = (dir: string, name: string) => (dir.endsWith('/') ? `${dir}${name
  * The folder way's field: a path typed, the api offering the folders under what is typed as the person goes (names alone, under the
  * folders the server lists), a pick of one putting its whole path in the field. "Use this folder" hands on the path and whether the
  * listing found it a git repository (`undefined` where it could not tell: a path outside what it lists is still added, and judged then).
- * `pending` while the volume is being added; `refused`, the api's words on an add it refused.
+ * The press waits through that look-up, then while the volume is being added (`pending`); `refused`, the api's words on an add it refused.
  */
 export function FolderPick({
   onUse,
@@ -42,6 +42,12 @@ export function FolderPick({
   const listed = useQuery(folderNamesQuery(settled));
   const read = settled === typed ? listed.data : undefined;
   const offered = read === undefined ? [] : read.names.map((name) => ({ id: joined(read.path, name), name }));
+  const lookUp = useMutation({
+    mutationFn: (asked: string) => queryClient.fetchQuery(folderNamesQuery(asked)),
+    onSuccess: (found, asked) => onUse(asked, found.folder ? found.repository : undefined),
+    onError: (_, asked) => onUse(asked, undefined),
+  });
+  const out = pending || lookUp.isPending;
   const path = typed.replace(/(.)\/+$/, '$1');
   return (
     <form
@@ -49,11 +55,7 @@ export function FolderPick({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!path.startsWith('/')) return;
-        void queryClient.fetchQuery(folderNamesQuery(path)).then(
-          (asked) => onUse(path, asked.folder ? asked.repository : undefined),
-          () => onUse(path, undefined),
-        );
+        if (path.startsWith('/') && !out) lookUp.mutate(path);
       }}
     >
       <ComboBox
@@ -86,7 +88,7 @@ export function FolderPick({
         </p>
       )}
       <div>
-        <CutPress type="submit" data-folder-use isDisabled={!path.startsWith('/')} pending={pending}>
+        <CutPress type="submit" data-folder-use isDisabled={!path.startsWith('/')} pending={out}>
           Use this folder
         </CutPress>
       </div>

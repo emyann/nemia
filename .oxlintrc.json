@@ -685,12 +685,6 @@
       }
     },
     {
-      "files": ["apps/web/src/components/agent/SkillForm.tsx"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 90, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
       "files": ["apps/web/src/components/step/StepForm.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 151, "skipBlankLines": true, "skipComments": true }],
@@ -714,7 +708,7 @@
     {
       "files": ["apps/web/src/components/agent/SkillPage.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 98, "skipBlankLines": true, "skipComments": true }]
       }
     },
     {

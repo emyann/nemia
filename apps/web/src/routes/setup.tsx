@@ -108,7 +108,7 @@ function Pairings() {
   const pairings = useQuery(pairingsQuery);
   const approve = useMutation({
     mutationFn: ({ code }: { id: string; code: string }) => approvePairing(code),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: pairingsQuery.queryKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pairingsQuery.queryKey }),
   });
   return (
     <section aria-labelledby="setup-pairings" className="flex flex-col gap-4">

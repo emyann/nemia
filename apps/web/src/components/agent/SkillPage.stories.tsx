@@ -1,11 +1,13 @@
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { delay, http } from 'msw';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { librarySkillQuery, skillQuery, type LibrarySkill, type SkillDetail } from '@/lib/api/skills';
 import { statsViewQuery } from '@/lib/api/stats';
 import { statsSpanOf } from '@/lib/stats';
 import { SkillPage } from './SkillPage';
+import { atRest } from '../../../.storybook/play';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
 import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -49,14 +51,22 @@ const over = (detail: SkillDetail, factories: string[] = ['forge']) =>
     ),
   }) satisfies Story;
 
-/** Yours, named: the switch off and free to press. */
+/** Yours, named: the switch off and free to press. Pressed and still out, it shows what was asked and waits, and Save draws no wait. */
 export const Named: Story = {
   ...over(skillDetail),
+  tags: ['network'],
+  parameters: { msw: [http.all('/api/*', () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await expect(canvasElement.querySelector('[data-skill-stats]')).toBeNull();
     await expect(await page.findByRole('switch', { name: /Load every turn/ })).not.toBeChecked();
-    await expect(page.getByRole('switch', { name: /Load every turn/ })).toBeEnabled();
+    const load = page.getByRole('switch', { name: /Load every turn/ });
+    await expect(load).toBeEnabled();
+    await userEvent.click(load.closest('label')!);
+    await waitFor(() => expect(load.closest('label')!.querySelector('[data-pending]')).not.toBeNull());
+    await expect(load).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Save' }).querySelector('[data-pending]')).toBeNull();
+    atRest();
   },
 };
 

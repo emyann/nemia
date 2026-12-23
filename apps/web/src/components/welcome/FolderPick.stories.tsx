@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { http, HttpResponse } from 'msw';
+import type { FolderNames } from 'objects';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { volumeStore } from '../../../.storybook/fixtures/folders';
 import { FolderPick, InitOffer } from './FolderPick';
@@ -22,6 +24,9 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** Answers each listing the story holds back, in the order they were asked. */
+const lookUps: (() => void)[] = [];
+
 /** Nothing typed: Use waits on an absolute path. */
 export const Blank: Story = {
   play: async ({ canvasElement }) => {
@@ -38,6 +43,36 @@ export const Used: Story = {
     await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: 'Use this folder' }));
     await waitFor(() => expect(args.onUse).toHaveBeenCalledWith('/home/you/code/acme', true));
+  },
+};
+
+/** The look-up of the folder still out: the press waits and takes no other, by the pointer or Enter; answered, it is handed on once. */
+export const LookingUp: Story = {
+  parameters: {
+    msw: [
+      http.get('/api/folders', async () => {
+        await new Promise<void>((resolve) => lookUps.push(resolve));
+        return HttpResponse.json({ path: '/srv', names: [], more: false, folder: true, repository: true } satisfies FolderNames);
+      }),
+    ],
+  },
+  play: async ({ args, canvasElement, userEvent }) => {
+    lookUps.length = 0;
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('combobox', { name: /Folder/ });
+    const use = canvas.getByRole('button', { name: 'Use this folder' });
+    await userEvent.type(field, '/srv/app');
+    await userEvent.click(use);
+    await waitFor(() => expect(use.querySelector('[data-pending]')).not.toBeNull());
+    await userEvent.click(use);
+    await userEvent.type(field, '{Enter}');
+    await expect(args.onUse).not.toHaveBeenCalled();
+    await waitFor(() => {
+      for (const answer of lookUps.splice(0)) answer();
+      return expect(args.onUse).toHaveBeenCalledWith('/srv/app', true);
+    });
+    await expect(args.onUse).toHaveBeenCalledOnce();
+    await waitFor(() => expect(use.querySelector('[data-pending]')).toBeNull());
   },
 };
 

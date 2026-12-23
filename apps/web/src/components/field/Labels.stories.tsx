@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, within } from 'storybook/test';
+import { onlyWaits } from '../../../.storybook/waits';
 import { LabelTags, Labels } from './Labels';
 
 /** A run's labels: as a row's tags, and edited on its page, the store's `factory` and `workflow` shown and never removed. */
@@ -22,6 +24,25 @@ export const Edited: StoryObj = {
       <Labels labels={MAP} edit={() => Promise.resolve()} />
     </div>
   ),
+};
+
+/** An Add still out: it waits and is sent once however often it is pressed, and no label can be removed. */
+export const Adding: StoryObj<{ edit: (edits: readonly string[]) => Promise<unknown> }> = {
+  args: { edit: fn(() => new Promise<never>(() => undefined)) },
+  render: ({ edit }) => (
+    <div style={BOX}>
+      <Labels labels={MAP} edit={edit} />
+    </div>
+  ),
+  play: async ({ args, canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Add a label' }), 'team-{Enter}');
+    await onlyWaits(canvasElement, 'Add', ['Remove team', 'Remove size']);
+    await userEvent.click(canvas.getByRole('button', { name: 'Add' }));
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Add a label' }), '{Enter}');
+    await expect(args.edit).toHaveBeenCalledOnce();
+    await expect(args.edit).toHaveBeenCalledWith(['team-']);
+  },
 };
 
 /** Add a changed value: the api's refusal is said under the field. */

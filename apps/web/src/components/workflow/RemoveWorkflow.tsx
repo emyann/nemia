@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/ds';
 import { removeWorkflow, type WorkflowRow } from '../../lib/api/workflows.ts';
 import { rereadWorkflows } from '../../lib/placed';
-import { Pending } from '@/components/look';
+import { PendingButton } from '@/components/look';
 
 /**
  * Remove, on a workflow of yours, asked twice: the first press asks, saying what goes — the folder, its steps and every file in it — and
@@ -35,16 +35,9 @@ export function RemoveWorkflow({ workflow, onRemoved }: { workflow: WorkflowRow;
       <p className="min-w-0 basis-full">
         Remove <code className="font-mono break-all">{dir}</code>, {held}? Started runs go on; new cards naming it fail.
       </p>
-      <Button
-        icon={remove.isPending ? Pending : undefined}
-        variant="tonal"
-        color="error"
-        size="xsmall"
-        onPress={() => remove.mutate()}
-        isDisabled={remove.isPending}
-      >
+      <PendingButton pending={remove.isPending} variant="tonal" color="error" size="xsmall" onPress={() => remove.mutate()}>
         {remove.isPending ? 'Removing…' : 'Remove'}
-      </Button>
+      </PendingButton>
       <Button
         variant="outlined"
         size="xsmall"

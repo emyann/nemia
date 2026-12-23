@@ -33,7 +33,7 @@ import { Markdown } from '../markdown/Markdown';
 import type { Frozen } from '../../lib/frozen';
 import { Body, Button, Checkbox, Radio, RadioGroup, TextField, Title } from '@/components/ui/ds';
 import { cn } from '../../lib/utils';
-import { CheckTile, CheckTileGroup, Pending, RadioTile, RadioTileGroup } from '@/components/look';
+import { CheckTile, CheckTileGroup, RadioTile, RadioTileGroup, PendingButton } from '@/components/look';
 
 /** The value a way out's tile holds in its question's group; an option's is `option:<its place>`, so no label an agent wrote meets it. */
 const WAY_VALUE: Record<WayOut, string> = { else: 'way:else', none: 'way:none' };
@@ -352,14 +352,9 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span title={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined} className="inline-flex">
-            <Button
-              icon={ask.isPending ? Pending : undefined}
-              variant="outlined"
-              type="submit"
-              isDisabled={ask.isPending || left.length > 0}
-            >
+            <PendingButton pending={ask.isPending} variant="outlined" type="submit" isDisabled={left.length > 0}>
               {ask.isPending ? 'Asking…' : OFFERS.answer.button}
-            </Button>
+            </PendingButton>
           </span>
           <RecommendButton questions={offer.questions} draft={draft} onDraft={setDraft} />
           <ModeChoice name={`${field}-mode`} step={offer.step} mode={mode} onMode={setMode} />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { PageName, RadioTile, RadioTileGroup, TextLink, CutPress } from '@/components/look';
 import { TextField } from '@/components/ui/ds';
@@ -30,17 +30,34 @@ const factoryFiledIn = (factories: readonly Factory[], chosen: string | undefine
 };
 
 /**
- * The start of a first card: file it labelled as the first card, start it gated at its ending (`firstGatesOf`), and open the run's page.
+ * The gates the first card's run is started with (`firstGatesOf`), read off the factory's listing of its workflow, which says its ending
+ * step. A workflow the factory wires to no one repository, or a listing that does not answer, gives none known, and the start says the
+ * api's refusal.
+ */
+const readFirstGates = async (queryClient: QueryClient, factory: Factory, workflow: string) => {
+  const on = startRepo(factory, workflow);
+  if (!('repo' in on)) return firstGatesOf(undefined);
+  const listed = await queryClient.ensureQueryData(factoryWorkflowsQuery({ factory: factory.name, repo: on.repo })).catch(() => []);
+  return firstGatesOf(listed.find((w) => w.name === workflow && w.error === null)?.steps);
+};
+
+/**
+ * The start of a first card: read the gates of its workflow (`readFirstGates`), file it labelled as the first card, start it gated at its
+ * ending, and open the run's page. It is `pending` from the press until the page opens or the api refuses.
  */
 function useFirstStart() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [refused, setRefused] = useState<string | undefined>(undefined);
-  const start = (factory: string, workflow: string, body: string, gates: readonly string[]) => {
+  const start = (factory: Factory, workflow: string, body: string) => {
     setPending(true);
     setRefused(undefined);
-    fileCard({ factory, body, workflow, label: [FIRST_CARD_LABEL] })
-      .then((card) => startCard({ name: card.name, factory }, { workflow, brief: body, ...(gates.length ? { gates } : {}) }))
+    readFirstGates(queryClient, factory, workflow)
+      .then(async (gates) => {
+        const card = await fileCard({ factory: factory.name, body, workflow, label: [FIRST_CARD_LABEL] });
+        return startCard({ name: card.name, factory: factory.name }, { workflow, brief: body, ...(gates.length ? { gates } : {}) });
+      })
       .then(
         (started) => void navigate({ to: '/runs/$runId', params: { runId: started.id } }),
         (err: unknown) => {
@@ -56,9 +73,8 @@ function useFirstStart() {
  * The welcome's fourth milestone, "What first?", at `/welcome/card`: the factory it is filed in (a choice where the store holds several),
  * three suggested small changes that fill the card's words, which the person may replace with their own, the workflow it runs in
  * (`firstWorkflowOf`: the one the factory names where it offers it, else a choice of the factory's own), the cost line above Start, and
- * Start, which
- * files the card labelled `FIRST_CARD_LABEL` and starts it, gated at its workflow's ending, then opens the run's page, where the hints are.
- * A refusal is said in the api's words; a skip leads to the board.
+ * Start, which files the card labelled `FIRST_CARD_LABEL` and starts it, gated at its workflow's ending, then opens the run's page, where
+ * the hints are. A refusal is said in the api's words; a skip leads to the board.
  */
 export function FirstCard() {
   const { data: factories } = useSuspenseQuery(factoriesQuery);
@@ -69,7 +85,6 @@ export function FirstCard() {
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const workflow = first ?? (picked !== undefined && offered.includes(picked) ? picked : undefined);
   const [body, setBody] = useState('');
-  const gates = useFirstGates(factory, workflow);
   const { pending, refused, start } = useFirstStart();
   const own = factories.filter((f) => !f.default);
   return (
@@ -109,8 +124,8 @@ export function FirstCard() {
           <CutPress
             data-first-start
             pending={pending}
-            isDisabled={workflow === undefined || gates === undefined || body.trim() === ''}
-            onPress={() => workflow !== undefined && gates !== undefined && start(factory.name, workflow, body.trim(), gates)}
+            isDisabled={workflow === undefined || body.trim() === ''}
+            onPress={() => workflow !== undefined && start(factory, workflow, body.trim())}
           >
             Start
           </CutPress>
@@ -118,24 +133,6 @@ export function FirstCard() {
       </footer>
     </article>
   );
-}
-
-/**
- * The gates the first card's run is started with (`firstGatesOf`): once the factory's listing of its workflow is read, which says its
- * ending step; undefined while it is read. A workflow the factory wires to no one repository is started with none,
- * and the start says the api's refusal.
- */
-function useFirstGates(factory: Factory | undefined, workflow: string | undefined) {
-  const on = factory !== undefined && workflow !== undefined ? startRepo(factory, workflow) : undefined;
-  const repo = on !== undefined && 'repo' in on ? on.repo : undefined;
-  const listed = useQuery({
-    ...factoryWorkflowsQuery({ factory: factory?.name ?? '', repo: repo ?? '' }),
-    enabled: repo !== undefined,
-  });
-  if (workflow === undefined) return undefined;
-  if (repo === undefined || listed.isError) return firstGatesOf(undefined);
-  if (!listed.data) return undefined;
-  return firstGatesOf(listed.data.find((w) => w.name === workflow && w.error === null)?.steps);
 }
 
 /** The card's words: the three suggestions, a press filling the field, and the field the person may write in. */

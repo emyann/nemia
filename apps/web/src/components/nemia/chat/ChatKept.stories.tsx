@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
+import { onlyWaits } from '../../../../.storybook/waits';
 import { ChatKeptMessage } from './ChatKept';
 
 /** The message this browser kept because the api did not take it, and the three things the person may do with it. */
 const meta: Meta<typeof ChatKeptMessage> = {
   title: 'Frame/ChatKept',
-  args: { onAgain: () => undefined, onEdit: () => undefined, onDiscard: () => undefined },
+  args: { sending: false, onAgain: () => undefined, onEdit: () => undefined, onDiscard: () => undefined },
 };
 export default meta;
 
@@ -32,6 +33,13 @@ export const Refused: StoryObj<typeof ChatKeptMessage> = {
       <ChatKeptMessage {...args} />
     </div>
   ),
+};
+
+/** Sent again and still out: that press waits, and the message can be neither changed nor thrown away. */
+export const SendingAgain: StoryObj<typeof ChatKeptMessage> = {
+  ...Lost,
+  args: { ...Lost.args, sending: true },
+  play: async ({ canvasElement }) => onlyWaits(canvasElement, 'Send again', ['Edit', 'Discard']),
 };
 
 /** Its words being changed: the kit's text field, multiline, holding them, and Keep the change. */

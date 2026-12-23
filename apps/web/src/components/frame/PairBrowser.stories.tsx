@@ -43,7 +43,7 @@ export const Asking: Story = {
   parameters: { msw: [http.post('/api/pairings', async () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair browser' }));
-    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Asking…' })).toBeDisabled());
+    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Asking…' })).toHaveAttribute('aria-disabled', 'true'));
   },
 };
 

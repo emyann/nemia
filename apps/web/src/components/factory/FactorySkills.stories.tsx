@@ -154,6 +154,7 @@ export const Mixed: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
     await expect(canvasElement.querySelector('[data-factory-skill="old-habit"] [data-skill-note]')).not.toBeNull();
+    await expect(within(canvasElement).getByRole('button', { name: /Who gets old-habit/ })).toBeDisabled();
     await expect(canvasElement.querySelector('[data-factory-skill="lost-skill"] [data-skill-missing]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-missing]')).toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="judge-the-instructions"] [data-skill-missing]')).toBeNull();
@@ -261,17 +262,29 @@ export const Chosen: Story = {
   },
 };
 
-/** A skill the home turns off has its choice held. */
-export const Held: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: /Who gets old-habit/ })).toBeDisabled();
-  },
-};
-
 /** A factory that uses no skill is told what a skill is and where it goes. */
 export const None: Story = {
   args: { skills: [] },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-skills-none]')).not.toBeNull();
+  },
+};
+
+/** One choice still out: it shows what was asked and waits, and every other choice and Remove is off. */
+export const ChoiceOut: Story = {
+  args: {
+    skills: SKILLS.filter((one) => ['review-a-change', 'shell-tips'].includes(one.name)),
+    pending: true,
+    asked: { skill: 'shell-tips', gets: 'named' },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const out = page.getByRole('button', { name: /Who gets shell-tips/ });
+    await expect(out).toHaveTextContent('Only where named');
+    await expect(out.querySelector('[data-pending]')).not.toBeNull();
+    const other = page.getByRole('button', { name: /Who gets review-a-change/ });
+    await expect(other).toBeDisabled();
+    await expect(other.querySelector('[data-pending]')).toBeNull();
+    await expect(page.getByRole('button', { name: 'Remove shell-tips' })).toBeDisabled();
   },
 };

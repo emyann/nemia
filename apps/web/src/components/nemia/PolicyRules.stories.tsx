@@ -1,9 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { delay, http } from 'msw';
 import { expect, within } from 'storybook/test';
 import { policyQuery, type PolicyList } from '@/lib/api/policy';
 import { PolicyRules } from './PolicyRules';
 import { policyList, RETRY_RULE } from '../../../.storybook/fixtures/agents';
+import { atRest } from '../../../.storybook/play';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
@@ -32,14 +34,25 @@ const over = (list: PolicyList) =>
     ),
   }) satisfies Story;
 
-/** The default in force, a Drop beside it, and a proposed rule waiting on Confirm. */
+/**
+ * The default in force, a Drop beside it, and a proposed rule waiting on Confirm. The Drop pressed and still out waits alone: every other
+ * press of the rules is off.
+ */
 export const Proposed: Story = {
   ...over(policyList),
-  parameters: { a11y: { test: 'todo' } },
-  play: async ({ canvasElement }) => {
+  tags: ['network'],
+  parameters: { a11y: { test: 'todo' }, msw: [http.all('/api/*', () => delay('infinite'))] },
+  play: async ({ canvasElement, userEvent }) => {
     const rules = within(canvasElement);
     await expect(rules.getByText('Default')).toBeVisible();
-    await expect(rules.getByRole('button', { name: 'Confirm' })).toBeVisible();
+    const confirm = rules.getByRole('button', { name: 'Confirm' });
+    await expect(confirm).toBeVisible();
+    const drop = canvasElement.querySelector<HTMLElement>('[data-auto-drop]')!;
+    await userEvent.click(drop);
+    await expect(drop.querySelector('[data-pending]')).not.toBeNull();
+    await expect(confirm).toBeDisabled();
+    await expect(confirm.querySelector('[data-pending]')).toBeNull();
+    atRest();
   },
 };
 

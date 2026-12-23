@@ -17,8 +17,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, Button, TextField } from '@/components/ui/ds';
-import { Pending, TEXT_LINK } from '@/components/look';
+import { Body, TextField } from '@/components/ui/ds';
+import { TEXT_LINK, PendingButton } from '@/components/look';
 import { Instant } from '../time/Instant';
 import { SIGN_IN_HELD } from '../../lib/api/signInHeld.ts';
 import {
@@ -54,6 +54,9 @@ type Pasting = {
   readonly onComplete: () => void;
 };
 
+/** Which press of a sign-in is still out: signing in, signing out (or cancelling, the same call), or completing with a pasted address. */
+type SignInOut = 'sign-in' | 'sign-out' | 'complete';
+
 /** No paste field's state: a view drawn where no sign-in waits, which shows no field, is given this. */
 const NOT_PASTING: Pasting = { pasted: '', onPasted: () => {}, onComplete: () => {} };
 
@@ -61,7 +64,7 @@ const NOT_PASTING: Pasting = { pasted: '', onPasted: () => {}, onComplete: () =>
  * The field a waiting sign-in takes the address the browser was sent to in, for a browser that runs on another machine than the daemon,
  * and the press that hands it on: pressed only once something is pasted.
  */
-function PasteBack({ pending, pasting }: { pending: boolean; pasting: Pasting }) {
+function PasteBack({ out, pasting }: { out: SignInOut | null; pasting: Pasting }) {
   return (
     <div data-sign-in-paste className="flex flex-wrap items-start gap-3">
       <TextField
@@ -76,16 +79,16 @@ function PasteBack({ pending, pasting }: { pending: boolean; pasting: Pasting })
         inputClassName="font-mono"
         className="min-w-64 flex-1"
       />
-      <Button
+      <PendingButton
+        pending={out === 'complete'}
         variant="outlined"
         size="xsmall"
-        icon={pending ? Pending : undefined}
-        isDisabled={pending || pasting.pasted.trim() === ''}
+        isDisabled={out !== null || pasting.pasted.trim() === ''}
         onPress={pasting.onComplete}
         className="mt-2"
       >
         Complete
-      </Button>
+      </PendingButton>
     </div>
   );
 }
@@ -96,19 +99,19 @@ function PasteBack({ pending, pasting }: { pending: boolean; pasting: Pasting })
  */
 function Waiting({
   started,
-  pending,
+  out,
   pasting,
   onCancel,
 }: {
   started: SignInStarted;
-  pending: boolean;
+  out: SignInOut | null;
   pasting: Pasting;
   onCancel: () => void;
 }) {
   const cancel = (
-    <Button variant="outlined" size="xsmall" icon={pending ? Pending : undefined} isDisabled={pending} onPress={onCancel}>
+    <PendingButton pending={out === 'sign-out'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onCancel}>
       Cancel
-    </Button>
+    </PendingButton>
   );
   if (started.route === 'device') {
     return (
@@ -146,7 +149,7 @@ function Waiting({
         </a>
         . Approve there. Expires <Instant at={started.until} />.
       </p>
-      <PasteBack pending={pending} pasting={pasting} />
+      <PasteBack out={out} pasting={pasting} />
       <div>{cancel}</div>
     </>
   );
@@ -155,20 +158,19 @@ function Waiting({
 /**
  * What a sign-in of a server shows, in each place it stands: the press that starts one, the code or the link to open while one waits
  * with its Cancel, why the last one ended with the press to try again, and the press that signs out of a connected server; and the api's
- * own words where it refused. One press is drawn at a time, so the one shown is the one `pending`
- * is of, and it draws the kit's small ProgressIndicator while it is. Exported for its stories.
+ * own words where it refused. `out` is the press still out, which draws its wait while the other is off. Exported for its stories.
  */
 export function SignInView({
   shown,
   refused,
-  pending,
+  out,
   pasting = NOT_PASTING,
   onSignIn,
   onSignOut,
 }: {
   shown: SignInShown;
   refused: string | null;
-  pending: boolean;
+  out: SignInOut | null;
   pasting?: Pasting;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -177,17 +179,17 @@ export function SignInView({
     <div data-server-sign-in={shown.at} className="flex flex-col gap-2">
       {shown.at === 'connected' ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outlined" size="xsmall" icon={pending ? Pending : undefined} isDisabled={pending} onPress={onSignOut}>
+          <PendingButton pending={out === 'sign-out'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignOut}>
             Sign out
-          </Button>
+          </PendingButton>
         </div>
       ) : shown.at === 'waiting' ? (
-        <Waiting started={shown.started} pending={pending} pasting={pasting} onCancel={onSignOut} />
+        <Waiting started={shown.started} out={out} pasting={pasting} onCancel={onSignOut} />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outlined" size="xsmall" icon={pending ? Pending : undefined} isDisabled={pending} onPress={onSignIn}>
+          <PendingButton pending={out === 'sign-in'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignIn}>
             {shown.at === 'ended' ? 'Sign in again' : 'Sign in'}
-          </Button>
+          </PendingButton>
           {shown.at === 'ended' && <span className="text-body-small text-on-surface-variant">{shown.why}</span>}
         </div>
       )}
@@ -225,20 +227,18 @@ export function ServerSignIn({ factory, server, state, oauth }: { factory: strin
   const queryClient = useQueryClient();
   const servers = factoryServersQuery(factory);
   const stateQuery = signInStateQuery(factory, server);
-  const reread = () => {
-    void queryClient.invalidateQueries({ queryKey: stateQuery.queryKey, exact: true });
-    void queryClient.invalidateQueries({ queryKey: servers.queryKey, exact: true });
-  };
+  const rereadState = () => queryClient.invalidateQueries({ queryKey: stateQuery.queryKey, exact: true });
+  const reread = () => Promise.all([rereadState(), queryClient.invalidateQueries({ queryKey: servers.queryKey, exact: true })]);
   const signIn = useMutation({
     mutationFn: () => signInServer(factory, server),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: stateQuery.queryKey, exact: true }),
+    onSuccess: rereadState,
   });
   const signOut = useMutation({ mutationFn: () => signOutServer(factory, server), onSuccess: reread });
   const [pasted, setPasted] = useState('');
   const complete = useMutation({
     mutationFn: (url: string) => completeSignIn(factory, server, url),
     onSuccess: () => setPasted(''),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: stateQuery.queryKey, exact: true }),
+    onSettled: rereadState,
   });
   const held = useQuery({ ...stateQuery, enabled: oauth }).data;
   const heldState = held?.state;
@@ -259,7 +259,7 @@ export function ServerSignIn({ factory, server, state, oauth }: { factory: strin
     <SignInView
       shown={shown}
       refused={failed === null ? null : failed instanceof Error ? failed.message : String(failed)}
-      pending={signIn.isPending || signOut.isPending || complete.isPending}
+      out={signIn.isPending ? 'sign-in' : signOut.isPending ? 'sign-out' : complete.isPending ? 'complete' : null}
       pasting={{
         pasted,
         onPasted: setPasted,

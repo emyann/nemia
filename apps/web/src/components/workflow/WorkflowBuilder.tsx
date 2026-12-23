@@ -34,7 +34,7 @@ import { SpecNode, type SpecFlowNode } from '../step/StepNode';
 import { ringed } from '../../lib/meaning';
 import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
-import { Pending, Reading, CutPress } from '@/components/look';
+import { Reading, CutPress, PendingButton } from '@/components/look';
 import { Button, Skeleton, TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { troubleLine } from '@/lib/api/read';
@@ -468,9 +468,9 @@ export function SaveRefused({ refusal, rereading, onReread }: { refusal: BuildRe
       <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{refusal.message}</p>
       {(!nothingWritten || refusal.status === 409) && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button icon={rereading ? Pending : undefined} variant="outlined" size="xsmall" isDisabled={rereading} onPress={onReread}>
+          <PendingButton pending={rereading} variant="outlined" size="xsmall" onPress={onReread}>
             {rereading ? 'Reading…' : 'Read again'}
-          </Button>
+          </PendingButton>
           <span className="text-body-small text-yours">Your edits here are lost. Copy them first.</span>
         </div>
       )}

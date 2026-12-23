@@ -8,9 +8,9 @@ import { AddServer } from './AddServer';
 import { ServerState } from './FactoryServers';
 import { ServerSignIn } from './ServerSignIn';
 import { Refusal } from '@/components/gate/Ask';
-import { CutFrame, CutPress, Reading, ReadingLines } from '@/components/look';
+import { CutFrame, CutPress, Reading, ReadingLines, PendingButton } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Body, Button, Label, Tag, Title } from '@/components/ui/ds';
+import { Body, Label, Tag, Title } from '@/components/ui/ds';
 import { factoryServersQuery, type FactoryServer } from '@/lib/api/factories';
 import { libraryAddsQuery, removeFromFactory, type FactoryAdd } from '@/lib/api/storeLibrary';
 
@@ -75,17 +75,17 @@ function AddedServer({
             {add.state}
           </Tag>
         )}
-        <Button
+        <PendingButton
+          pending={removing}
           variant="outlined"
           size="xsmall"
           aria-label={`Remove ${add.item}`}
           data-server-remove={add.item}
-          isPending={removing}
           isDisabled={pending}
           onPress={onRemove}
         >
           Remove
-        </Button>
+        </PendingButton>
       </div>
       {listed !== undefined && <ServerSignIn factory={factory} server={add.item} state={listed.state} oauth={listed.oauth !== undefined} />}
     </li>

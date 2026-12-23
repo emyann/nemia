@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useNow } from '@/lib/useNow';
 import type { Actor as ActorRead } from 'objects';
 import { Actor } from '../actor/Actor';
-import { Pending, Reading, ReadingLines, CutPress } from '@/components/look';
+import { Reading, ReadingLines, CutPress, PendingButton } from '@/components/look';
 import { troubleLine } from '@/lib/api/read';
 
 /** The trigger's icon for each icon the pause's state offers (`PAUSE_OFFERS`). */
@@ -193,16 +193,16 @@ function PauseFacts({
         )}
         {offers.resume && (
           <li>
-            <Button
+            <PendingButton
+              pending={isPending}
               variant="outlined"
               size="xsmall"
-              icon={isPending ? Pending : Play}
+              icon={Play}
               className="w-full justify-start"
               onPress={onResume}
-              isDisabled={isPending}
             >
               Resume
-            </Button>
+            </PendingButton>
           </li>
         )}
       </ul>

@@ -13,7 +13,7 @@
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
 import { Refusal } from '@/components/gate/Ask';
-import { Pending } from '@/components/look';
+import { PendingButton } from '@/components/look';
 import { Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
 import type { AskPick, AskQuestion } from '@/lib/api/chat';
 import { askAnswered, askLeft, askState, type ChatAsk as Ask } from '@/lib/chatFollowing';
@@ -117,17 +117,10 @@ function Recap({ ask, picks, out, onBack, onSubmit }: { ask: Ask; picks: Picks; 
         })}
       </dl>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          data-chat-submit
-          variant="outlined"
-          size="xsmall"
-          icon={out ? Pending : undefined}
-          isDisabled={open > 0 || out}
-          onPress={onSubmit}
-        >
+        <PendingButton pending={out} data-chat-submit variant="outlined" size="xsmall" isDisabled={open > 0} onPress={onSubmit}>
           Submit answers
-        </Button>
-        <Button size="xsmall" variant="outlined" onPress={onBack}>
+        </PendingButton>
+        <Button size="xsmall" variant="outlined" isDisabled={out} onPress={onBack}>
           Back
         </Button>
         <span data-chat-left className="ml-auto text-body-small text-on-surface-variant">

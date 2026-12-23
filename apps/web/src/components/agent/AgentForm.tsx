@@ -64,6 +64,7 @@ export function AgentForm({
   keyForm,
   models,
   saving,
+  held = false,
   refusal,
   onSave,
   onSkillCopied,
@@ -74,6 +75,8 @@ export function AgentForm({
   /** The models each harness lists, as the api serves them: the model is picked from its harness's, free text where none is recorded. */
   models?: HarnessModels | undefined;
   saving: boolean;
+  /** Whether another write of the page is out, a removal: Save and Discard are off until it is done. */
+  held?: boolean;
   refusal: ReactNode;
   onSave: (draft: ReturnType<typeof draftOf>) => void;
   /** Called once a skill is copied into your library, before the board reads anything again: an agent that names it moves its version. */
@@ -126,13 +129,11 @@ export function AgentForm({
 
       <Identity form={form} setForm={setForm} listing={listing} />
 
-      <fieldset className="space-y-3">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Capabilities</legend>
+      <Section legend="Capabilities" className="space-y-3">
         <GeneratedCard listing={listing} />
-      </fieldset>
+      </Section>
 
-      <fieldset className="space-y-3">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Sessions</legend>
+      <Section legend="Sessions" className="space-y-3">
         <div className="grid gap-4 @md/page:grid-cols-2 @3xl/page:grid-cols-3">
           {choice('harness')}
           <ModelField ids={modelIds} value={form.keys.model} onChange={(v) => setKey('model', v)} />
@@ -152,19 +153,18 @@ export function AgentForm({
             placeholder={listing ? undefined : 'playwright'}
           />
         </div>
-      </fieldset>
+      </Section>
 
       <ResultSchema form={form} setForm={setForm} listing={listing} />
 
-      <fieldset className="space-y-4">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Prompt</legend>
+      <Section legend="Prompt" className="space-y-4">
         <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
         <SkillToolNote form={form} setKey={setKey} />
         <HarnessPrompt
           value={form.harnessPrompt}
           onChange={(picked) => setForm((f) => ({ ...f, harnessPrompt: pickHarnessPrompt(picked, listing?.harnessPrompt ?? '') }))}
         />
-      </fieldset>
+      </Section>
 
       <Field
         label="Instructions"
@@ -178,6 +178,7 @@ export function AgentForm({
 
       <SaveRow
         saving={saving}
+        held={held}
         isNew={!listing}
         changed={changed}
         onDiscard={listing ? () => setForm(formOf(listing)) : undefined}
@@ -215,12 +216,14 @@ function AgentSkills({
 /** The row under the form: Save (or Create agent), Discard where the agent is written and changed, and what a save does. */
 function SaveRow({
   saving,
+  held,
   isNew,
   changed,
   onDiscard,
   footer,
 }: {
   saving: boolean;
+  held: boolean;
   isNew: boolean;
   changed: boolean;
   onDiscard: (() => void) | undefined;
@@ -228,11 +231,11 @@ function SaveRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <CutPress pending={saving} type="submit" isDisabled={!changed}>
+      <CutPress pending={saving} type="submit" isDisabled={held || !changed}>
         {saving ? 'Saving…' : isNew ? 'Create agent' : 'Save'}
       </CutPress>
       {onDiscard && changed && (
-        <Button variant="outlined" onPress={onDiscard} isDisabled={saving}>
+        <Button variant="outlined" onPress={onDiscard} isDisabled={saving || held}>
           Discard changes
         </Button>
       )}
@@ -286,8 +289,7 @@ export function GeneratedCard({ listing }: { listing: AgentListing | null }) {
  */
 function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatch<SetStateAction<Form>>; listing: AgentListing | null }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Result schema</legend>
+    <Section legend="Result schema" className="space-y-3">
       <div className="grid gap-4 @md/page:grid-cols-3">
         <Field
           label="Schema file"
@@ -307,7 +309,7 @@ function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatc
           area="min-h-24"
         />
       </div>
-    </fieldset>
+    </Section>
   );
 }
 
@@ -527,5 +529,15 @@ function HarnessPrompt({ value, onChange }: { value: string; onChange: (value: s
         </DisclosurePanel>
       </Disclosure>
     </RadioGroup>
+  );
+}
+
+/** A part of the form under its legend. */
+function Section({ legend, className, children }: { legend: string; className: string; children: ReactNode }) {
+  return (
+    <fieldset className={className}>
+      <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">{legend}</legend>
+      {children}
+    </fieldset>
   );
 }

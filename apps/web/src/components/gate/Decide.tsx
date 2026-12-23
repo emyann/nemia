@@ -27,8 +27,8 @@ import { RaiseRow } from './Raise';
 import { SendBackRow } from './SendBackRow';
 import { container, dashed, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
-import { Body, Button, Radio, RadioGroup, Tag, TextField } from '@/components/ui/ds';
-import { DiffBar, DiffCount, DiffLines, Pending, Reading, ReadingLines, Rereading } from '@/components/look';
+import { Body, Radio, RadioGroup, Tag, TextField } from '@/components/ui/ds';
+import { DiffBar, DiffCount, DiffLines, Reading, ReadingLines, Rereading, PendingButton } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -613,11 +613,11 @@ export function Commands({ commands, moving }: { commands: readonly DecideComman
   );
 }
 
-/** An ask's submit: `Asking…` while its press is out, the kit's small ProgressIndicator in it, else its words; disabled then or `held`. */
+/** An ask's submit: `Asking…` while its press is out, which takes no second one, else its words; disabled while `held`. */
 function AskPress({ pending, held, children }: { pending: boolean; held: boolean; children: string }) {
   return (
-    <Button icon={pending ? Pending : undefined} variant="outlined" type="submit" isDisabled={pending || held}>
+    <PendingButton pending={pending} variant="outlined" type="submit" isDisabled={held}>
       {pending ? 'Asking…' : children}
-    </Button>
+    </PendingButton>
   );
 }

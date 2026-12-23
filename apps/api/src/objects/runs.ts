@@ -101,8 +101,8 @@ type ListQuery = {
 
 /**
  * Each run of `list` as the `Api` serves a `Run` (`fittedTo`): a run whose recorded status was written before a key the `Run` gained since
- * is served with it null, and one that does not fit even so is left out of `items` and named in `unjudged` with where it does not fit,
- * so one run's record never fails the page.
+ * is served with it null, or empty where it is a list, and one that does not fit even so is left out of `items` and named in `unjudged`
+ * with where it does not fit, so one run's record never fails the page.
  * @param list The page as the orchestrator read it off the runs' records.
  */
 const fittedList = (list: RunList) => {

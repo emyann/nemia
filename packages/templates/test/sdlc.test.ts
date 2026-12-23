@@ -925,7 +925,13 @@ test("REFUSED: Seldon's gate view with a field misspelt, which names no field of
   fs.writeFileSync(view, fs.readFileSync(view, 'utf8').replace('/output/risks', '/output/riskz'));
   assert.throws(
     () => designIn(tree),
-    (e: unknown) => e instanceof Error && e.message.includes('seldon.gate-view.json') && e.message.includes('risks'),
+    (e: Error & { details?: { causes?: readonly { reason: string; field?: string }[] } }) => {
+      assert.deepEqual(
+        e.details?.causes?.map(({ reason, field }) => [reason, field]),
+        [['FieldValueInvalid', 'gateView']],
+      );
+      return true;
+    },
   );
 });
 

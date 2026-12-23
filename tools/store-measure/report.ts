@@ -48,8 +48,8 @@
  *   (`?limit=25&orderBy=metadata.creationTimestamp desc&fieldSelector=status.inPlay=true,status.chained=false`), and a page of one
  *   card, for its counts (`?limit=1`), over apps as `inbox` is. The intent holds the first near a run page's cost, 0.15 s warm.
  * - `chatHistory`, `chatBeatBefore`, `chatFoldStep`: her chat, at the place the copy's level file names (`nemiaChatPlace`), each over an
- *   engine (`passEngine`) and reads (`ChatReads`: the informer and the filings an app keeps) built afresh for each cold call and kept for
- *   the warm ones. `chatHistory` is `chatHistory(place, {})`, what a reader lists on joining and what the board's dock read every 5 s
+ *   engine (`passEngine`) built afresh for each cold call and kept for the warm ones. `chatHistory` is `chatHistory(place, {})`, what a
+ *   reader lists on joining and what the board's dock read every 5 s
  *   before her chat was followed. `chatBeatBefore` is `followChat`'s `first` from the cursor that history gave, its follow none: the same
  *   reads and the same answer as the old stream's beat, the whole re-projection it paid every 2 s per open stream. `chatFoldStep` is
  *   what a follower pays now for one moment of her session (`chatFold`): `followChat`'s `rest`, after a listing not timed, run until the
@@ -92,7 +92,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Duration, Effect, Layer, Logger, Option, Stream } from 'effect';
-import type { ChatFollow, ChatFollowed, ChatReads, Pass } from 'agent-orchestrator';
+import type { ChatFollow, ChatFollowed, Pass } from 'agent-orchestrator';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, placeRefused, readOnlyPlace, type Fence } from './fence.ts';
 import { passEngine, recordsReadBy } from './reads.ts';
 import { removedStore } from './clean.ts';
@@ -453,8 +453,8 @@ const CARD_COUNTS_URL = '/api/cards?limit=1';
 /** How long `chatFold` waits for the moment it hands to be sent: a fold that sends nothing (no session of hers to fold into) is null. */
 const FOLD_BOUND_MS = 10_000;
 
-/** What `chatMeasured` reads with: a fresh engine on the copy and fresh reads, as a new app's are, or those kept between calls. */
-type ChatOver = { e: ReturnType<Orchestrator['engine']>; reads: ChatReads };
+/** What `chatMeasured` reads with: a fresh engine on the copy, as a new app's is, or one kept between calls. */
+type ChatOver = { e: ReturnType<Orchestrator['engine']> };
 
 /**
  * One moment of her session folded by a follower that has listed: `followChat`'s `rest` run until the first thing it sends, its follow
@@ -469,21 +469,19 @@ const chatFold = <R>(rest: Stream.Stream<unknown, never, R>) =>
 
 /**
  * Her chat measured on the copy at the place its level file names: the history, the old beat (`followChat`'s `first` from the history's
- * cursor) and the fold of one moment (`chatFold`), each cold over an engine and reads built afresh per call and warm over one kept.
+ * cursor) and the fold of one moment (`chatFold`), each cold over an engine built afresh per call and warm over one kept.
  */
 async function chatMeasured(orch: Orchestrator, place: Place, fence: Fence, env: CopyEnv, repeat: number) {
   const placed = Layer.merge(orch.PlaceService.layer(place), orch.storeConfigLayer(env));
   const root = orch.wfRoot(env);
   const fresh = () => ({
     e: passEngine(orch.engine(env), fence),
-    reads: { runs: orch.informerMemo() },
   });
-  const history = (at: ChatOver) =>
-    orch.runWith(at.e, orch.chatHistory(orch.nemiaChatPlace(root), {}, at.reads).pipe(Effect.provide(placed)));
+  const history = (at: ChatOver) => orch.runWith(at.e, orch.chatHistory(orch.nemiaChatPlace(root), {}).pipe(Effect.provide(placed)));
   const listed = await history(fresh());
   const none: ChatFollow = () => Stream.empty;
   const followed = (at: ChatOver, follow: ChatFollow) =>
-    orch.runWith(at.e, orch.followChat(() => orch.nemiaChatPlace(root), listed.cursor, at.reads, follow).pipe(Effect.provide(placed)));
+    orch.runWith(at.e, orch.followChat(() => orch.nemiaChatPlace(root), listed.cursor, follow).pipe(Effect.provide(placed)));
   type Rest = Awaited<ReturnType<typeof followed>>['rest'];
   let n = 0;
   const moment: ChatFollow = () => {

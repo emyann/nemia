@@ -48,7 +48,8 @@ const stand = () => place;
 const runWith = runOver(runEngine, () => stand().layer, ENV);
 const runPlaced = runGiven(() => stand().layer, ENV);
 
-const T0 = Date.parse('2026-09-25T08:00:00.000Z');
+/** A minute ago: every filing is recent, so none has waited long enough to be raised (`RAISED_AFTER_MS`). */
+const T0 = Date.now() - 60_000;
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 
 /**

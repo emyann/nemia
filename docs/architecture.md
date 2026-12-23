@@ -169,10 +169,12 @@ no round: the loop's target is filed again to merge the base at the commit a tri
 `baseRef` moves to that commit, and the reviewer after it reads the merge; a finding of it with `again: true` is a round, counted as any
 (`test/merge-round-walk.boundary.test.ts`, *a merge send-back leaves the round count unchanged*). A merge may be asked by any caller its role allows, after the loop's later steps were filed: each that is filed and not at work, a wait node among them,
 is moved behind with `cause: 'merge'` and runs again once the loop is verified after the merge, and only one still at work holds the merge off until it ends
-(`followerHold`, proved by `contracts/merge-follower.contract.ts`). A merge of work that merges cleanly is refused, pointed to
-`nemia decide`, which says how the branch merges by hand. A merge is asked only where the trial merge collides (`src/merge/merge.ts`, its target handed the
-conflict). While a merge is asked, `nemia retry --round` and
+(`followerHold`, proved by `contracts/merge-follower.contract.ts`). A merge of work that merges cleanly is refused where nothing is
+said with it, pointed to `nemia decide`, which says how the branch merges by hand. With words (`--message`), the work is sent back even then: the target is
+handed them under `## Sent back`, and the reviewer the commits since the head it read (`mergeTaken`, `contracts/merge-taken.contract.ts`). While a merge is asked, `nemia retry --round` and
 `nemia approve` of its loop out of rounds are refused, since either would drop it; `nemia decide` offers the merge wherever the verb would take it.
+A check that waits on a condition is judged again by the tick once that condition is written again (`conditionRejudged`,
+`contracts/condition-rejudged.contract.ts`): the program that writes it never asks a try, which is a person's.
 
 **In the runtime since platform slice 3**: session admission and pools. The runtime admits a queued task under the engine's ceiling
 and its harness's pool, the highest priority first (`agent-runtime/src/core/admission.ts`); the orchestrator hands it the ceiling

@@ -87,7 +87,7 @@ tokens included, in one `.credentials.json`, which no path of a wall can split. 
 writes what one session may read under the runtime's store (`src/harness/claude/handed.ts`): the login without its refresh token
 (`claude-login`, `SpawnRequest.credentialsFolder`), and the access token of each server the task names (`claude-tokens`,
 `SpawnRequest.mcpTokenFiles`). Each is granted to read. What is due is refreshed by Claude Code itself, run outside the wall on its own
-file, before a session starts and on the engine's tick while it runs; with no engine running, a session's login and tokens lapse. A walled
+file and under a config folder no session is granted, before a session starts and on the engine's tick while it runs; with no engine running, a session's login and tokens lapse. A walled
 task that names no harness folder runs under `claude-folder` in the store, since Claude Code's own config folder is the one that holds the
 file. On macOS the sign-ins are in the Keychain, and where there is no file nothing is copied.
 

@@ -752,8 +752,8 @@ key, the refresh on connect and the login's copy on the bundled binary.
   recovered from a refused token once a new file came 1.5 s later; a longer gap is unmeasured. The folder was made read-only by its mode, not
   by a wall. There a server that is not signed in takes about 15 s to read `needs-auth`, not 0.5 s.
 - **The usage question asks the login's token host for a refresh** where the login has lapsed or has 4 minutes left, and not with 20.
-  A refresh the token host refuses (a login planted with a made-up refresh token) is answered in under a second: Claude Code takes the login
-  out of its file, and the copy goes with it. **A refresh of a real login that succeeds is unmeasured**: no signed-in machine has run it yet.
+  A refresh the token host refuses (a login planted with a made-up refresh token) is answered in under a second: Claude Code empties the
+  login in its file, and the copy is taken back. **A refresh of a real login that succeeds is unmeasured**: no signed-in machine has run it yet.
 - **macOS** keeps these in the Keychain: nothing there is read, copied or measured.
 
 ## Installing a harness

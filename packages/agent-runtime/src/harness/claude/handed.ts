@@ -45,10 +45,14 @@ export const handedStepOf: HandedStepOf = (kept, handed, now, marginMs) => {
   return kept.agrees ? 'keep' : 'write';
 };
 
-/** The folders under the engine's root: the login's copy, the servers' copies, and the config folder of a walled task that names none. */
+/**
+ * The folders under the engine's root: the login's copy, the servers' copies, the config folder of a walled task that names none, and the
+ * one a refresh runs under outside the wall, which no session is granted, so none can plant what that Claude Code reads.
+ */
 const LOGIN_FOLDER = 'claude-login';
 const TOKENS_FOLDER = 'claude-tokens';
 const CONFIG_FOLDER = 'claude-folder';
+const REFRESH_FOLDER = 'claude-refresh';
 
 /** How long one refresh by Claude Code may take before it is given up on, in milliseconds. */
 const RENEW_MS = 20_000;
@@ -87,7 +91,7 @@ const folderMade = (...parts: readonly string[]) => {
 /** Claude Code asked as the engine's sessions run it, outside any wall. */
 const ASKS: ClaudeAsks = {
   server: (at, name, server, stop) => {
-    const folder = folderMade(at.root, CONFIG_FOLDER);
+    const folder = folderMade(at.root, REFRESH_FOLDER);
     forgetHeldNeedsAuth(folder, [name]);
     return claudeMcpStatus(
       { [name]: server },

@@ -87,7 +87,7 @@ export type FactorySkillRow = {
   origin: DefinitionOrigin | null;
   storedIn: SkillHeldIn | null;
   volume: string | null;
-  /** The repository's folder it is read from, for one named with it (`<folder>:<name>`): got only where it is named; null for any other. */
+  /** The repository's folder of skills it is read from, for one named with its folder (`<folder>:<name>`); null for any other. */
   folder: string | null;
   gets: SkillGets;
   repository: string | null;

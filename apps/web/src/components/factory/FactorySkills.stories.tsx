@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { SkillsTable } from './FactorySkills';
+import { ROOT_FOLDER } from '../../../.storybook/fixtures/reviewer';
 import type { FactorySkillRow } from '../../lib/api/skills';
 
 /** What an installed skill's pin holds, the fields a story does not set left as an unedited install of a MIT skill. */
@@ -50,7 +51,7 @@ const SKILLS = [
   skill('apps/site:set-type', {
     storedIn: 'repository',
     volume: '/srv/api',
-    folder: 'apps/site',
+    folder: `apps/site/${ROOT_FOLDER}`,
     origin: 'repo',
     gets: 'named',
     namedBy: ['typeset/compose', 'typesetter'],
@@ -58,7 +59,7 @@ const SKILLS = [
   skill('apps/site:lost-type', {
     origin: null,
     storedIn: null,
-    folder: 'apps/site',
+    folder: `apps/site/${ROOT_FOLDER}`,
     gets: 'named',
     namedBy: ['typesetter'],
     missing: true,
@@ -164,11 +165,11 @@ export const Mixed: Story = {
       'href',
       expect.stringMatching(/\/factories\/acme\/skills\/apps%2Fsite(:|%3A)set-type\?/),
     );
-    await expect(nested?.querySelector('[data-skill-folder]')).toHaveTextContent('apps/site');
+    await expect(nested?.querySelector('[data-skill-folder]')).toHaveTextContent(`apps/site/${ROOT_FOLDER}`);
     await expect(nested?.querySelector('[data-skill-gets-control]')).toHaveTextContent('Only where named');
     await expect(nested?.querySelector('[data-skill-gets-control] button')).toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="apps/site:lost-type"] [data-skill-missing]')).toHaveTextContent(
-      'Write it in apps/site, or take it off typesetter.',
+      `Write it in apps/site/${ROOT_FOLDER}, or take it off typesetter.`,
     );
     const removes = [...canvasElement.querySelectorAll('[data-skill-remove]')].map((one) => one.getAttribute('data-skill-remove'));
     await expect(removes.sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['grilling', 'shell-tips']);

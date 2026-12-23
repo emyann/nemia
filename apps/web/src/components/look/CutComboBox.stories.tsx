@@ -39,3 +39,27 @@ export const Suggesting: Story = {
     await expect(args.onPick).toHaveBeenCalledWith('area=board');
   },
 };
+
+/** What was given is still out: the look's wait stands at the field's end, typing goes on, and no Enter and no pick is heard. */
+export const GivenOut: Story = {
+  args: { label: 'Labels', onPick: fn(), onSubmit: fn(), pending: true },
+  render: (args) => {
+    const [text, setText] = useState('area=board');
+    return (
+      <div style={{ ...ON_PLAIN, width: 280, minHeight: 240 }}>
+        <CutComboBox {...args} text={text} onText={setText} suggestions={[{ id: 'area=board-two', label: 'area: board-two' }]} />
+      </div>
+    );
+  },
+  play: async ({ args, canvasElement, userEvent }) => {
+    const field = within(canvasElement).getByRole('combobox', { name: 'Labels' });
+    await userEvent.type(field, 's');
+    await userEvent.click(await within(document.body).findByRole('option', { name: /board-two/ }));
+    await userEvent.keyboard('{Enter}');
+    await expect(field).toHaveValue('area=boards');
+    await expect(args.onSubmit).not.toHaveBeenCalled();
+    await expect(args.onPick).not.toHaveBeenCalled();
+    await expect(field).toHaveFocus();
+    await expect(canvasElement.querySelector('[data-pending]')).not.toBeNull();
+  },
+};

@@ -1,6 +1,7 @@
 /**
  * How a button of the look holds a press that is still out: it takes no second one, keeps its look, its place in the tab order and the
- * focus, and is said to be waiting. For the look's own parts (`CutPress`, `PendingButton`), which a page takes instead.
+ * focus, and is said to be waiting. For the look's own parts (`CutPress`, `PendingButton`), which a page takes instead. The saying alone
+ * (`useWaitSaid`) serves those that refuse a second change some other way (`PendingSwitch`, `CutComboBox`, `RadioTileGroup`).
  */
 import { useEffect, useRef, type MouseEvent, type RefObject } from 'react';
 import { announce } from '@/components/ui/ds/utils';
@@ -26,6 +27,20 @@ const OUT = {
 } as const;
 
 /**
+ * Says a wait to a screen reader once, as it starts, if what waits has the focus.
+ * @param held What waits, or holds it: read for whether the focus is in it.
+ * @param pending Whether the wait is still out.
+ * @param said What a screen reader hears.
+ */
+export function useWaitSaid(held: RefObject<HTMLElement | null>, pending: boolean, said: string) {
+  const was = useRef(false);
+  useEffect(() => {
+    if (pending && !was.current && held.current?.contains(document.activeElement)) announce(said);
+    was.current = pending;
+  }, [held, pending, said]);
+}
+
+/**
  * What a button wears, after its own props, by whether its press is out: nothing at rest. A submit button stays one, since a form of one
  * field with no submit button is submitted by Enter all the same. The wait is announced once, as it starts, if the button has the focus.
  * @param button The button, read for whether it has the focus.
@@ -33,10 +48,6 @@ const OUT = {
  * @param said What a screen reader hears as the wait starts.
  */
 export function usePressOut(button: RefObject<HTMLButtonElement | null>, pending: boolean, said: string) {
-  const was = useRef(false);
-  useEffect(() => {
-    if (pending && !was.current && button.current?.contains(document.activeElement)) announce(said);
-    was.current = pending;
-  }, [button, pending, said]);
+  useWaitSaid(button, pending, said);
   return pending ? OUT : {};
 }

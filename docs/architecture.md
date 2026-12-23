@@ -204,8 +204,8 @@ read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admissi
 holds `daemon.json` (its pid, `by` and the `url` an api serves at) and ticks. The api's process is that daemon unless started with
 `--no-tick` (`apps/api/src/main.ts`), and `wf up` is it on a machine that serves no board; each refuses the other while it ticks. A board
 served by the daemon keeps its store ticking; a board served with `--no-tick` ticks nothing, and a run filed on it moves on the daemon's
-next pass. Beside its passes it frees the worktrees of finished runs (`free` in `src/forget/prune/free.verb.ts`, forked by `up`), asking
-`nemia prune`'s own judgement of each, a few runs a sweep; and it measures what the store takes on the disk, part by part and by factory
+next pass. Beside its passes it tears ended runs down (`teardown` in `src/teardown/teardown.verb.ts`, forked by `up`), reading the rows
+that are due and no others and asking `nemia prune`'s own judgement of each, a few runs a sweep; and it measures what the store takes on the disk, part by part and by factory
 (`disk` in `src/disk/disk.verb.ts`, forked by `up`: a sweep of its own after the first pass and every ten minutes, whose reading each
 pass keeps in the series and no pass walks; it asks the runtime what it keeps by task, `kept`, and says the engine's folder and the
 sessions' records by the factory of the run that filed each task). A person may run it as a login service (`nemia service install`, `src/service/`), which runs the same daemon and hands the
@@ -529,9 +529,9 @@ Every loop keeps one rule, Kubernetes' (an informer's event puts a key on a work
 2. **The loop reads the current state and acts on that alone** (level-triggered): a pass carries nothing from the one before, and a burst of events is one pass. The run controller reconciles one run at a time, from a work queue of run keys (`src/workqueue/workqueue.store.ts`, whose moves `contracts/work-queue.contract.ts` proves: no key twice, never two reconciles of one run at once, a key added while it is processed runs again, a failing key backs off): a write names a run (`runOfKey`) and puts its key on the queue, and nothing else is read. The step ticks the runtime again before it ends while it moved something (`passMoved`, proved by `packages/agent-orchestrator/contracts/pass-moved.contract.ts`), so a filed task is admitted and started in the step that filed it.
 3. **A timer is the backstop.** Each loop passes at its pace whatever came. A write from another process (`--local`, a `nemia tick` by hand, a file edited by hand), the pause file reach a loop by its backstop alone; the run controller's is every thirty seconds, naming each run not finished. A session's end reaches it on the runtime's stream of ended task ids (`Engine.ended`), and the runtime's look at the live sessions every five seconds (`Engine.look`) finds an end whose message was lost; each names the run the task belongs to. And each key's next due instant arms one timer for that key (`armAt`, `nextWake`, proved by `packages/agent-orchestrator/contracts/next-wake.contract.ts`): a condition's overdue time, an assignee's return, a pause's timeout, a schedule's fire, and the runtime's own next move by its clock (`TickReport.dueInMs`, from `dueIn`, proved by `packages/agent-runtime/contracts/due.contract.ts`). No loop polls for what is due.
 
-`paced` (`src/forget/prune/free.verb.ts`, beside the signal `StoreWrites` of `src/pace/pace.store.ts`) is that rule as one helper, with a floor of a second between two passes. A loop left on a timer alone says why in its doc, by its pace: a sweep reads what no key of the store says (the disk, the machine, a folder), or what only time moves.
+`paced` (`src/pace/paced.verb.ts`, beside the signal `StoreWrites` of `src/pace/pace.store.ts`) is that rule as one helper, with a floor of a second between two passes. A loop left on a timer alone says why in its doc, by its pace: a sweep reads what no key of the store says (the disk, the machine, a folder), or what only time moves.
 
-Any other loop is a **sweep**: it keeps the machine or the store in order and owns no kind's status. A sweep runs on `paced` (`src/forget/prune/free.verb.ts`) in its feature's folder and is no controller. A future loop is judged by that test: a kind it owns and a status it writes make a controller in `src/controller/`.
+Any other loop is a **sweep**: it keeps the machine or the store in order and owns no kind's status. A sweep runs on `paced` (`src/pace/paced.verb.ts`) in its feature's folder and is no controller. A future loop is judged by that test: a kind it owns and a status it writes make a controller in `src/controller/`.
 
 | Controller | Reconciles | Writes | Wakes on | Backstop | File | Its pass |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -547,7 +547,7 @@ The sweeps `up` forks, none of them a controller:
 
 | Sweep | What it keeps | Wakes on | Pace | File |
 | --- | --- | --- | --- | --- |
-| `free` | frees the worktrees of finished runs | each run pass: it reads the runs that pass answered | 5 s | `src/forget/prune/free.verb.ts` |
+| `teardown` | gives back the worktrees of ended runs once they are due, and is the one writer of where each run's teardown stands (`runs.looked`) | a run that ends: it reads the rows due for a look | 5 s | `src/teardown/teardown.verb.ts` |
 | `clones` | clones a factory's volume again where its folder is gone; it writes no status | the timer alone: a clone is a folder a person or another process removes | 30 s | `src/factory/clones/clones.verb.ts` |
 | `disk` | measures what the store takes on disk | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
@@ -892,7 +892,7 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
 - **verb** uses the runtime through the client: runner.ts, the package's root, which re-exports by name; the tick
   (tick.verb, advance.verb) and the verbs beneath it, one feature each (views.verb, file.verb, cap.verb,
   meter.verb, start.verb, plan.verb, inbox.verb, cancel.verb, retry.verb, gate.verb, say.verb, wait.verb, round.verb,
-  merge.verb, list.verb, decide.verb, forget.verb, prune.verb, free.verb, disk.verb); and src/cli/ and the bins,
+  merge.verb, list.verb, decide.verb, forget.verb, prune.verb, teardown.verb, disk.verb); and src/cli/ and the bins,
   bin/nemia.ts and its alias bin/wf.ts, above it. A verb reaches the client itself or through a verb it imports.
   src/cli/ reaches the package only through runner.ts, workflow.ts and its own files, and each bin only through cli/main.ts
   and cli/exit.ts. The client and

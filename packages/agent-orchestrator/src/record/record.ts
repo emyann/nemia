@@ -768,7 +768,8 @@ export type RunStore = {
     /**
      * The pass's writes, in one transaction: the record written back where `spent.write` says so, as `rewrite` writes it, and each ask,
      * approval and acceptance the record answers, and each ask of `spent.voided`, set aside under `done/` — consumed, never edited. False,
-     * with nothing written, where the record is gone.
+     * with nothing written, where the record is gone. A record that says what its open row says already is not written: its stamp does not
+     * move, and no pass is woken by it.
      */
     readonly settle: (run: Run, spent: Spent) => boolean;
     /**

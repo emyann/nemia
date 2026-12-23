@@ -10,6 +10,7 @@ import { RunDoor, runDoorKeyspace } from './runs.store.ts';
 import { doorFrom, done } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { RunId } from '../record/record.model.ts';
+import type { Run } from '../record/record.ts';
 import { StoreWrites } from '../pace/pace.store.ts';
 import { runKey, runOfKey, runStatusKey } from './run-keys.ts';
 import fs from 'node:fs';
@@ -179,4 +180,17 @@ describe('a run kept at its row stamp is handed back with no record parsed, whic
     assert.equal(await records(async () => verified(door.runs.find(id))), 1);
     assert.equal(await records(async () => verified(door.runs.list())), 3);
   });
+});
+
+test('a pass that writes back a run as its row says it already moves no stamp, and one that changed it does', () => {
+  const door = doorFrom(RunDoor, runDoorKeyspace(scratch('wf-records-same-')));
+  const id = RunId.read('r-same');
+  done(door.runs.create(aRun('r-same')));
+  const settle = (run: Run) => done(door.runs.settle(run, { asks: [], rounds: [], write: true }));
+  settle(done(door.runs.read(id)));
+  const stamp = done(door.runs.stamp(id));
+  assert.equal(settle(done(door.runs.read(id))), true, 'the run is there');
+  assert.equal(done(door.runs.stamp(id)), stamp);
+  settle({ ...done(door.runs.read(id)), slotHeldAt: '2026-12-23T08:00:00.000Z' });
+  assert.notEqual(done(door.runs.stamp(id)), stamp);
 });

@@ -8,6 +8,7 @@
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { Effect } from 'effect';
 import { asked, over, type Engine } from '../runtime-client.ts';
 import {
@@ -625,7 +626,11 @@ function roundSpec(
   } satisfies Spec as Spec;
 }
 
-/** File the checks of these steps, in order, until the pass may file no more: answers with the steps whose checks are on the record. */
+/**
+ * File the checks of these steps, in order, until the pass may file no more: answers with the steps the pass filed a check of or wrote the
+ * check record of. A step that only waits on a condition not written yet is not among them: nothing moved, so its run is not written
+ * again, which would wake the pass that waits.
+ */
 export const fileChecks = Effect.fn('fileChecks')(function* (f: Filing, names: readonly string[]) {
   const checked: string[] = [];
   for (const name of names) {
@@ -641,10 +646,11 @@ export const fileChecks = Effect.fn('fileChecks')(function* (f: Filing, names: r
  * and put it on the record: the step's worktree is brought to its lockfile first (`depsBefore`), and where that install failed the check
  * runs no command and ends
  * with no verdict (`checkArgv`'s `unprovisioned`).
- * Answers whether it did: where the place did not say what the workspace needs besides itself, no check is filed or put on the record,
- * since a step's one check on it is never filed again, and the next pass asks again. A check filed is noted to the pass's meter by what it
- * belongs to (`noteFiledCheck`), never its run, and records the commit the step's branch was at as the pass
- * read it (`CheckTask.tip`), which a recheck of a blocked step compares against (`blockedRecheck`).
+ * Answers whether it filed a check or changed the step's record: false where every check due waits on a condition not written yet and the
+ * record names its tasks already, and where the place did not say what the workspace needs besides itself: no check is then filed or put
+ * on the record, since a step's one check on it is never filed again, and the next pass asks again. A check filed is noted to the pass's
+ * meter by what it belongs to (`noteFiledCheck`), never its run, and records the commit the step's branch was at as the pass read it
+ * (`CheckTask.tip`), which a recheck of a blocked step compares against (`blockedRecheck`).
  */
 const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
   const { run } = f;
@@ -658,14 +664,14 @@ const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
   const filing = plan.filter((c) => due.includes(c.name));
   const beside = yield* besideChecks(f, name, filing);
   if (!beside) return false;
-  for (const check of filing) yield* fileOneCheck(f, name, check, beside);
+  let filed = false;
+  for (const check of filing) if (yield* fileOneCheck(f, name, check, beside)) filed = true;
   const tasks = Object.fromEntries(plan.map((c) => [c.name, currentCheckTask(run, name, c.name)]));
   const shorthand = plan.length === 1 && first.name === SHORTHAND_CHECK;
   const tip = record.check?.tip ?? (record.branch ? f.heads?.()?.[record.branch] : undefined);
-  run.steps[name] = {
-    ...record,
-    check: { taskId: tasks[first.name] ?? checkTaskId(run, name), ...(tip ? { tip } : {}), ...(shorthand ? {} : { tasks }) },
-  };
+  const check = { taskId: tasks[first.name] ?? checkTaskId(run, name), ...(tip ? { tip } : {}), ...(shorthand ? {} : { tasks }) };
+  if (!filed && isDeepStrictEqual(record.check, check)) return false;
+  run.steps[name] = { ...record, check };
   return true;
 });
 
@@ -709,7 +715,7 @@ const keptChecks = (f: Filing, step: StepSpec, record: StepRecord, behind: StepR
  * File one of a step's checks where the engine does not hold it, as its own task (`currentCheckTask`), its environment naming it
  * (`WF_CHECK`) and carrying a token minted for its task under the step's agent (`stepToken`), so a `nemia` it calls acts as the step's
  * agent while the check runs and is refused once it settles; and mounted what its environment names and what its step was given
- * (`checkMountsOf`), `beside` being what its workspace needs besides itself.
+ * (`checkMountsOf`), `beside` being what its workspace needs besides itself. Answers whether it filed one.
  */
 const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check: CheckSpec, beside: readonly Beside[]) {
   const home = yield* StoreRoot;
@@ -718,7 +724,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
   const record = recordNamed(run, name);
   const workspace = record.workspace ?? run.workspace;
   const taskId = currentCheckTask(run, name, check.name);
-  if ((yield* asked('view', e.view(taskId))).state.brief) return;
+  if ((yield* asked('view', e.view(taskId))).state.brief) return false;
   if (check.condition !== undefined) return yield* fileConditionCheck(f, name, check.condition, taskId);
   const command = check.run;
   fs.mkdirSync(path.dirname(checkCloseout(home, taskId)), { recursive: true });
@@ -759,6 +765,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
   );
   const { factory, workflow } = keysOf(run);
   noteFiledCheck({ factory, workflow, step: name, agent: step.agent?.name ?? '' });
+  return true;
 });
 
 /**
@@ -766,12 +773,12 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
  * its own that prints the writer's message and exits 0 where it was written True, 1 where False, so every reader of a check's task (its
  * verdict, its output handed to the next try, `retries:`) reads it as it reads any check. Filed nothing while it is not written, written
  * Unknown, or written for another try: the step stays checking, and its row says what it waits on (`conditionWaitWords`,
- * `src/condition/condition.ts`).
+ * `src/condition/condition.ts`). Answers whether it filed one.
  */
 const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string, condition: string, taskId: string) {
   const { e, run } = f;
   const standing = standingOfCondition(run, name, condition);
-  if (standing === 'running') return;
+  if (standing === 'running') return false;
   const written = writtenFor(run, name, condition);
   yield* asked(
     'file',
@@ -790,6 +797,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
       },
     }),
   );
+  return true;
 });
 
 /**

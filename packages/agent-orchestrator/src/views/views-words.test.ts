@@ -5,7 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { killedMemoryOf, type AttemptMemory, type WordAttempt, type WordView } from './views-words.ts';
+import { doneWith, killedMemoryOf, type AttemptMemory, type WordAttempt, type WordView } from './views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
 import { memoryBytesWord as objectsBytesWord } from 'objects';
 
@@ -43,6 +43,22 @@ describe('killedMemoryOf reads the kill off the current turn’s attempts', () =
     assert.deepEqual(killedMemoryOf(view([attempt(KILLED), attempt({ limitBytes: 4 * GI, oomKills: 0 })])), KILLED));
   test('a held task killed in an earlier turn, clean in the one it is on: none', () =>
     assert.equal(killedMemoryOf(view([attempt(KILLED, 0), attempt({ limitBytes: 4 * GI, oomKills: 0 }, 1)], 1)), undefined));
+});
+
+describe('doneWith says whether a task of a run still owes anything', () => {
+  const task = (state: object) => ({ phase: 'x', state: { attempts: [], ...state } }) as unknown as WordView;
+  test('settled: done, whether or not the run is over', () => {
+    assert.equal(doneWith(view([attempt()]), false), true);
+    assert.equal(doneWith(view([attempt()]), true), true);
+  });
+  test('never filed: done once the run is over, and owed until then', () => {
+    assert.equal(doneWith(task({}), true), true);
+    assert.equal(doneWith(task({}), false), false);
+  });
+  test('REFUSED: filed or at work and not settled is owed, the run over or not', () => {
+    assert.equal(doneWith(task({ brief: 'b' }), true), false);
+    assert.equal(doneWith(task({ brief: 'b', attempts: [attempt()] }), true), false);
+  });
 });
 
 describe('memoryBytesWord prints a quantity memory: takes back', () => {

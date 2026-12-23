@@ -136,6 +136,46 @@ test("report answers each path's diff it was asked, a rename's two ends as one, 
   assert.match(diffs['docs/old.md'], /rename from docs\/old\.md\nrename to docs\/new\.md/);
 });
 
+/** What git prints of `paths` alone on the branch: what the answer has to say of them, however git was asked. */
+const alone = (dir: string, ...paths: string[]) =>
+  execFileSync('git', ['-c', 'core.quotePath=false', 'diff', '--no-color', '--find-renames', 'main...wf/x/a', '--', ...paths], {
+    cwd: dir,
+    env: ENV,
+    encoding: 'utf8',
+  });
+
+test("each path's diff is its own whatever else is asked with it: a line that reads as a diff's head, a file that became a link, a quoted name", () => {
+  const dir = repository();
+  git(dir, 'switch', '-q', 'wf/x/a');
+  write(dir, 'a-patch.txt', 'before\ndiff --git a/x b/x\nit\rdiff --git a/y b/y\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'a patch as a file');
+  git(dir, 'switch', '-q', 'main');
+  const plain = ['src/a.ts', 'NOTES.md', 'a-patch.txt', 'dropped.txt', 'shot.png', 'out/x.txt'];
+  for (const asked of [plain, [...plain, 'link'], [...plain, 'src/café\tx.ts']]) {
+    const diffs = answerOf(report(request(dir, { diffOf: asked }))).diffs['wf/x/a'];
+    assert.deepEqual(diffs, Object.fromEntries(asked.map((p) => [p, alone(dir, p)])));
+  }
+});
+
+test('git is started as often for the diffs of 30 files as for the diff of one', () => {
+  const dir = repository();
+  git(dir, 'switch', '-q', 'wf/x/a');
+  const many = Array.from({ length: 30 }, (_, i) => `many/${i}.txt`);
+  for (const file of many) write(dir, file, `${file}\n`);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'many');
+  git(dir, 'switch', '-q', 'main');
+  const startsFor = (diffOf: string[]) => {
+    let starts = 0;
+    const counting = gitPlace({ env: ENV, started: () => (starts += 1) });
+    assert.equal(Object.keys(answerOf(counting.askNow('report', request(dir, { diffOf }))).diffs['wf/x/a']).length, diffOf.length);
+    assert.ok(starts > 0, 'the starts are counted');
+    return starts;
+  };
+  assert.equal(startsFor(many), startsFor(['many/0.txt']));
+});
+
 test("REFUSED: report on no directory, and against a base git cannot read, in the place's words", () => {
   const dir = repository();
   const gone = path.join(scratch('wf-report-gone-'), 'gone');

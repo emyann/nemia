@@ -33,7 +33,8 @@ export const teardownIn = (text: string | null) => {
 };
 
 /**
- * The runs that have ended, by their rows, as SQL: the state of one that failed or was stopped is `waiting`, on the person, so its phase says it.
+ * The runs that have ended, by their rows, as SQL: the state of one that failed or was stopped is `waiting`, on the person, so its phase
+ * says it.
  */
 export const ENDED = "(state = 'finished' OR phase IN ('failed', 'stopped'))";
 

@@ -153,11 +153,28 @@ function startServer(name: string, args: string[], cwd: string, env: NodeJS.Proc
   }) satisfies Promise<string>;
 }
 
-/** Each server's last lines, for a failure. */
+/** A line of the api's that says it answered a request 5xx: `12:27:34  GET /api/runs 500 3ms`. */
+const ANSWERED_5XX = / \/\S* 5\d\d /;
+
+/** How many lines of what a server printed are shown from its end, and on each side of a request it failed. */
+const SHOWN = 15;
+
+/**
+ * What a failure shows of a server's `lines`: the last ones, and before them each request answered 5xx with the lines about it, since a
+ * page can go on for more than `SHOWN` lines after the request it fails for. A gap is a line of its own.
+ * @param lines What the server printed.
+ */
+export const shownOf = (lines: readonly string[]) => {
+  const failed = lines.flatMap((line, at) => (ANSWERED_5XX.test(line) ? [at] : []));
+  const shown = lines.flatMap((_, at) => (at >= lines.length - SHOWN || failed.some((bad) => Math.abs(at - bad) <= SHOWN) ? [at] : []));
+  return shown.flatMap((at, n) => (n > 0 && shown[n - 1] !== at - 1 ? ['…', lines[at]] : [lines[at]]));
+};
+
+/** What each server printed that a failure shows (`shownOf`). */
 export const tails = () =>
   servers
     .map(({ name, output }) => {
-      const tail = output().trimEnd().split('\n').slice(-15).join('\n    ');
+      const tail = shownOf(output().trimEnd().split('\n')).join('\n    ');
       return tail ? `\n\n  ${name} printed:\n    ${tail}` : '';
     })
     .join('');

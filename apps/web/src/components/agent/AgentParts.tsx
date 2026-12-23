@@ -350,7 +350,7 @@ export function SkillLink({ from, name, className, place }: { from: SkillSource;
 /**
  * Where a skill an agent is given is found: your library, the repository, Nemia's builtin ones — or nowhere, which the package refuses on
  * save. `foundIn` is the folder the repository has a skill in, a root one's included; one with no page found there all the same (a skill
- * named with its folder) is the repository's too, marked `folder`.
+ * its dependencies ship) is the repository's too, marked `folder`.
  */
 export function SkillSourceBadge({ from, foundIn = null }: { from: SkillSource | null; foundIn?: string | null }) {
   const folder = from === null && foundIn !== null;
@@ -374,8 +374,8 @@ export function SkillSourceBadge({ from, foundIn = null }: { from: SkillSource |
 }
 
 /**
- * The skills an agent gives, one row each in its order: its name, linked to its page where it has one and as its line writes it where
- * it has none, where it is found — for one named with its folder, the folder it is read from — what it is for, and what it costs a
+ * The skills an agent gives, one row each in its order: its name as its line writes it, linked to its page where it has one, where it is
+ * found — for one with no page, the folder it is read from — what it is for, and what it costs a
  * turn — or why no session can be given it, in the package's words. `action` draws what a row offers beside it (the picker's Remove);
  * read-only, nothing.
  */

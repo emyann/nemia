@@ -248,7 +248,7 @@ describe('where a skill on an agent page comes from', () => {
   });
 
   test('a skill named with its folder is shown by its own name, from the repository and that folder of skills', () => {
-    assert.deepEqual(tiles([skill('apps/web:ds-build', null, 'apps/web/.claude/skills/ds-build')]), [
+    assert.deepEqual(tiles([skill('apps/web:ds-build', 'repo', 'apps/web/.claude/skills/ds-build')]), [
       ['ds-build', 'From the repository, apps/web/.claude/skills'],
     ]);
   });
@@ -266,7 +266,7 @@ describe('where a skill on an agent page comes from', () => {
       step: 'review',
       added: ['apps/web:ds-spec', 'gone'],
       found: [
-        { name: 'apps/web:ds-spec', from: null, foundIn: 'apps/web/.claude/skills/ds-spec', description: 'Reads the spec.' },
+        { name: 'apps/web:ds-spec', from: 'repo', foundIn: 'apps/web/.claude/skills/ds-spec', description: 'Reads the spec.' },
         { name: 'gone', from: null, foundIn: null, description: null },
       ],
       mcp: [],

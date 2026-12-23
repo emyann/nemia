@@ -11,8 +11,11 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { addFactoryAt, attachWorkflowAt } from '../../testing.ts';
 import { definitionJudged, definitionKey, definitionRevisionNow, indexSweep } from './definition-index.store.ts';
 import { tableKeyOf } from '../keyspace/keyspace.store.ts';
+import { REPO_SCOPE } from '../list-watch/index.ts';
+import { REPOSITORY_HOLDER } from '../skills/read.store.ts';
 
 /** A store of its own, with the library's skill `tidy` in it, swept. */
 const swept = async () => {
@@ -96,6 +99,40 @@ test('a writer that names the revision it read is refused Conflict where a hand 
     Effect.flip(definitionJudged('Agent', undefined, 'coder', read, 'write')).pipe(Effect.provide(StoreRoot.layer(s.home))),
   );
   assert.equal(refused._tag, 'Conflict');
+});
+
+test('a skill a step names with its folder is numbered by that name once its workflow is attached, an edit of it moves it, and one written after the sweep is found', async () => {
+  const s = stored();
+  const repo = scratch('nemia-index-repo-');
+  const put = (at: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(repo, at)), { recursive: true });
+    fs.writeFileSync(path.join(repo, at), text);
+  };
+  const skillAt = (name: string) => `apps/site/${REPOSITORY_HOLDER}/skills/${name}/SKILL.md`;
+  put('workflows/dev/draft.md', '---\nkind: step\nplace: git\nskills: [apps/site:set-type, apps/site:late]\n---\nDraft it.\n');
+  for (const name of ['set-type', 'trim', 'unnamed']) put(skillAt(name), `---\nname: ${name}\ndescription: Does it.\n---\nDo it.\n`);
+  put('workflows/agents/binder.md', '---\nharness: claude\nskills: apps/site:trim\n---\nFills no step.\n');
+  addFactoryAt(s.home, { name: 'nested', volumes: [`${repo}:rw`] });
+  const held = (name: string) =>
+    s.run(
+      Effect.flatMap(keyspaceAt(keyspaceFile(s.home)), (k) =>
+        k.docGet(tableKeyOf('definitions', '', definitionKey(`${REPO_SCOPE}nested`, 'skill', name))),
+      ),
+    );
+  await s.run(indexSweep());
+  assert.ok((await held('apps/site:trim')) !== undefined, 'one an agent names is indexed, though the agent fills no step');
+  assert.equal(await held('apps/site:set-type'), undefined, 'no attached workflow names it yet');
+  attachWorkflowAt(s.home, { factory: 'nested', workflow: 'dev' });
+  await s.run(indexSweep());
+  const first = await held('apps/site:set-type');
+  assert.ok(first !== undefined, 'the skill the step names is indexed');
+  assert.equal(await held('apps/site:unnamed'), undefined, 'one nothing names is not');
+  assert.equal(await held('apps/site:late'), undefined, 'nor one its folder does not hold');
+  fs.appendFileSync(path.join(repo, skillAt('set-type')), 'More.\n');
+  put(skillAt('late'), '---\nname: late\ndescription: Came late.\n---\nDo it.\n');
+  await s.run(indexSweep());
+  assert.ok(((await held('apps/site:set-type'))?.revision ?? 0) > first.revision, 'an edit moves its revision');
+  assert.ok((await held('apps/site:late')) !== undefined, 'one written where its name says is indexed');
 });
 
 test("a catalog's record moves the revision of every skill, a catalog removed by the revision of its removal,, and no agent's", async () => {

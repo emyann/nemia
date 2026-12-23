@@ -15,16 +15,17 @@ import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
 import { stepPartOf } from '@/lib/stepPart';
 import { readShown } from '@/lib/readShown';
+import { cn } from '@/lib/utils';
 import { Body, Label } from '@/components/ui/ds';
 import { CloseoutReader } from '../closeout/CloseoutReader';
 import { ReadTrouble } from '../frame/ReadTrouble';
 import { CutTag, DiffCount, PendingButton, Reading, ReadingLines, Rereading, RuleBar, TextLink } from '../look';
 import { CardsDone } from './CardsDone';
 
-/** A block of the panel: its name over what it holds. */
-function Block({ name, children }: { name: string; children: React.ReactNode }) {
+/** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */
+function Block({ name, reading = false, children }: { name: string; reading?: boolean; children: React.ReactNode }) {
   return (
-    <section aria-label={name} data-at-rest={name.toLowerCase()} className="min-w-0 space-y-2">
+    <section aria-label={name} data-at-rest={name.toLowerCase()} className={cn('min-w-0 space-y-2', reading && 'reading-late')}>
       <Label size="large" component="h2" colorRole="on-surface-variant">
         {name}
       </Label>
@@ -50,7 +51,7 @@ function Changed({ run }: { run: RunDetail }) {
   if (shown === 'nothing' || shown === 'trouble') return null;
   if (shown === 'reading')
     return (
-      <Block name="Changed">
+      <Block name="Changed" reading>
         <Reading label="Reading files…">
           <Body size="medium" component="div">
             <ReadingLines widths={['w-16', 'w-full', 'w-5/6']} className="gap-2" />

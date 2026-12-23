@@ -4,7 +4,7 @@ import { expect, fn, userEvent } from 'storybook/test';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { saysReading } from '../../../.storybook/unread';
+import { saysReading, Unread } from '../../../.storybook/unread';
 import { settled } from '../../../.storybook/play';
 import { CardFilesTab } from './CardFilesTab';
 
@@ -71,11 +71,11 @@ export const PressARow: Story = {
 export const Reading: Story = {
   args: { open: 'page.css' },
   render: (args) => (
-    <QueryClientProvider client={seeded([])}>
+    <Unread>
       <div className="@container/page" style={{ width: 1040 }}>
         <CardFilesTab {...args} />
       </div>
-    </QueryClientProvider>
+    </Unread>
   ),
   play: saysReading('Reading page.css…'),
 };

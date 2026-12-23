@@ -62,6 +62,13 @@ export const ChoosingEnforce: Story = {
 /** Enforce chosen, what it would refuse still read: the dialog says so. */
 export const ReadingCalls: Story = {
   tags: ['network', 'overlay'],
+  render: (args) => (
+    <QueryClientProvider client={seeded([])}>
+      <div style={{ width: 480, minHeight: 640 }}>
+        <AccessCard {...args} />
+      </div>
+    </QueryClientProvider>
+  ),
   parameters: {
     msw: {
       handlers: [

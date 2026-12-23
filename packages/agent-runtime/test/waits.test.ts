@@ -249,6 +249,10 @@ type Allowance = { count: number; not: string };
  * package's tests, each no wait; a file not here has none. A count only shrinks.
  */
 const DEADLINES: Readonly<Record<string, Allowance>> = {
+  'test/claude-handed.boundary.test.ts': {
+    count: 1,
+    not: "a planted token's expiry, 4 minutes ahead: inside the margin Claude Code refreshes in",
+  },
   'test/remote-agent.test.ts': { count: 1, not: "a send's `until` a minute ahead, written into a run file" },
   'test/detached.test.ts': {
     count: 2,

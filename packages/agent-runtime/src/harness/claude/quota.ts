@@ -158,7 +158,7 @@ const subscriptionOf = (usage: Record<string, unknown>) => (typeof usage.subscri
  * alone, and answers `get_usage` with `rate_limits_available: false` without asking the usage endpoint, since it lacks `user:profile`
  * (read off 2.1.322 and measured: `docs/harness.md`, *The quota of a token*) — the same answer as no subscription at all.
  */
-const TOKEN_VARIABLE = 'CLAUDE_CODE_OAUTH_TOKEN';
+export const TOKEN_VARIABLE = 'CLAUDE_CODE_OAUTH_TOKEN';
 
 /**
  * What the SDK's usage answer says, asked in `env`: the plan's limits and its subscription, no plan, a token that cannot read the plan

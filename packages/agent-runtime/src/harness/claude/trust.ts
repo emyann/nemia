@@ -110,10 +110,25 @@ const acceptedIn = (file: string) => {
   }
 };
 
-/** The bytes of `file`, or null where there is none. */
+/**
+ * The bytes of the regular file at `file`, or undefined for anything else there. Opened without blocking, so a FIFO a session left there
+ * never holds the engine. `flags` are the open's own besides.
+ */
+const regularBytes = (file: string, flags = 0) => {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | flags);
+  try {
+    return fs.fstatSync(fd).isFile() ? fs.readFileSync(fd) : undefined;
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+/** The bytes of `file`, a link followed, or null where there is none. Throws for what is no regular file. */
 const bytesOf = (file: string) => {
   try {
-    return fs.readFileSync(file);
+    const bytes = regularBytes(file);
+    if (bytes === undefined) throw new Error(`${file} is no regular file: remove it, and ask again`);
+    return bytes;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw err;
@@ -224,6 +239,66 @@ export const claudeSeeded = (file: string) => {
       }
       const next = claudeSeededText(was.toString('utf8'), Object.keys(projects));
       if (next === undefined || replaced(target, was, next, bytesOf)) return;
+    }
+  } catch {
+    return;
+  }
+};
+
+/**
+ * The bytes of the file `file` itself, in a folder sessions can write, or null where there is none or it is no regular file: a link is
+ * never followed, and a FIFO or a socket never waited on.
+ * @param file The file to read.
+ */
+export const ownBytesOf = (file: string) => {
+  try {
+    return regularBytes(file, fs.constants.O_NOFOLLOW) ?? null;
+  } catch (err) {
+    if (['ENOENT', 'ELOOP', 'ENXIO'].includes((err as NodeJS.ErrnoException).code ?? '')) return null;
+    throw err;
+  }
+};
+
+/**
+ * The text of a `.claude.json` whose `projects` are the folders `keys` and no other, each trusted, what the text says of them besides and
+ * every other key kept; a text that is no JSON object is written anew. Undefined where it says so already. Pure.
+ */
+const claudeFollowedText = (text: string, keys: readonly string[]) => {
+  const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
+  const config = (Option.isSome(json) ? record(json.value) : undefined) ?? {};
+  const projects = record(config.projects) ?? {};
+  const said = Object.keys(projects).filter((key) => keys.includes(key));
+  const next = Object.fromEntries(
+    [...new Set([...said, ...keys])].map((key) => [key, { ...record(projects[key]), hasTrustDialogAccepted: true }]),
+  );
+  if (JSON.stringify(config.projects ?? {}) === JSON.stringify(next)) return undefined;
+  return `${JSON.stringify({ ...config, projects: next }, null, 2)}\n`;
+};
+
+/**
+ * Makes the `.claude.json` at `file`, in a config folder of the runtime's own, trust the folders the engine's own file trusts now and no
+ * other: what a trust given or taken back there asks of the folder walled sessions with none of their own run under. An entry of a folder
+ * the engine's file does not trust is removed whole. The sessions can write the folder, so what is no regular file there is
+ * replaced: a link never followed, a FIFO never waited on, a folder removed first.
+ * Left as it is where the engine's file does not read. Never throws.
+ * @param file The `.claude.json` to write.
+ */
+export const claudeTrustFollowed = (file: string) => {
+  try {
+    const engines = bytesOf(claudeConfigFile());
+    const read = engines === null ? Option.some({ projects: {} }) : projectsIn(engines.toString('utf8'));
+    if (Option.isNone(read)) return;
+    const keys = Object.entries(read.value.projects ?? {}).flatMap(([key, entry]) => (accepted(entry) ? [key] : []));
+    for (let attempt = 0; attempt < WRITES; attempt += 1) {
+      const was = ownBytesOf(file);
+      const next = claudeFollowedText(was?.toString('utf8') ?? '{}', keys);
+      if (next === undefined) return;
+      const still = () => {
+        const now = ownBytesOf(file);
+        return was === null ? now === null : now !== null && now.equals(was);
+      };
+      if (was === null && fs.lstatSync(file, { throwIfNoEntry: false })?.isDirectory()) fs.rmSync(file, { recursive: true, force: true });
+      if (replaceFile(file, next, { mode: 0o600, still })) return;
     }
   } catch {
     return;

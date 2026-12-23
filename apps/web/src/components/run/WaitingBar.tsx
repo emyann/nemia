@@ -9,16 +9,19 @@ import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { RouteLink } from '../agent/AgentParts';
 import { FactoryTag } from '../factory/FactoryTag';
 import { BarPanel } from '../frame/BarPanel';
-import { Moving, MovingGroup, Reading, useEmptied } from '@/components/look';
+import { Moving, MovingGroup, Reading, RollingCount, useArrivals, useEmptied } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { troubleOf } from '@/lib/api/read';
 import { cn } from '@/lib/utils';
 import { focusRing } from '@/components/ui/ds/utils';
 
-/** One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none. */
-function WaitingRow({ row }: { row: BellRow }) {
+/**
+ * One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none, its
+ * yellow edge at its left, drawn down where it newly `arrives`.
+ */
+function WaitingRow({ row, arrives }: { row: BellRow; arrives: boolean }) {
   return (
-    <Moving as="li" moved="row">
+    <Moving as="li" moved="row" data-wait-edge data-arrives={arrives ? '' : undefined}>
       <RouteLink
         to="/runs/$runId"
         params={{ runId: row.run }}
@@ -32,7 +35,7 @@ function WaitingRow({ row }: { row: BellRow }) {
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-on-surface-variant">
           <FactoryTag name={row.factory} />{' '}
-          <span data-waits-for className="text-yours">
+          <span data-waits-for data-wait-ring className="text-yours">
             {row.waitsFor.join(' · ')}
           </span>{' '}
           <span className="font-mono">{row.run}</span>
@@ -42,8 +45,14 @@ function WaitingRow({ row }: { row: BellRow }) {
   );
 }
 
-/** How many runs wait on you, said in the bar's description. */
-const countWords = (count: number) => `${count} ${count === 1 ? 'run' : 'runs'}, across every factory`;
+/** How many runs wait on you, said in the bar's description, the count rolling as it changes. */
+function CountWords({ count }: { count: number }) {
+  return (
+    <>
+      <RollingCount value={count} /> {count === 1 ? 'run' : 'runs'}, across every factory
+    </>
+  );
+}
 
 /**
  * The runs waiting on you, read as the rail's count reads them (`openRunsQuery`): a row each, or a line saying nothing waits on you; a read
@@ -53,14 +62,15 @@ export function WaitingBar() {
   const runs = useQuery(openRunsQuery());
   const rows = runs.data ? bellRows(runs.data.waiting) : null;
   const emptied = useEmptied(rows?.length ?? 0);
+  const arrives = useArrivals(rows?.map((row) => row.run) ?? null);
   return (
-    <BarPanel title="Waiting on you" description={rows ? countWords(rows.length) : 'Across every factory'}>
+    <BarPanel title="Waiting on you" description={rows ? <CountWords count={rows.length} /> : 'Across every factory'}>
       {rows ? (
         !emptied.drawn ? (
           <ul data-waiting className="space-y-2">
             <MovingGroup onExited={emptied.onExited}>
               {rows.map((row) => (
-                <WaitingRow key={row.run} row={row} />
+                <WaitingRow key={row.run} row={row} arrives={arrives(row.run)} />
               ))}
             </MovingGroup>
           </ul>

@@ -43,7 +43,7 @@ function Section({
 }) {
   return (
     <section data-section={name} id={anchor} aria-label={word} className="flex flex-col gap-4">
-      <SectionHead count={count} word={word} tone={tone} />
+      <SectionHead key={waiting ? 'reading' : 'read'} count={count} word={word} tone={tone} />
       {error ? <ReadTrouble what={`the ${word.toLowerCase()}`} error={error} /> : waiting ? <SectionReading label={label} /> : children}
     </section>
   );

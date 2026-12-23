@@ -473,11 +473,13 @@ const counter = classes(
  *
  * The control does not clip, or its `::before` is cut at the dipped edge.
  */
+const box =
+  "before:absolute before:-inset-[var(--press-outline,0px)] before:rounded-[inherit] before:content-['']";
+
 export const pressArea = {
-  own: classes(
-    "before:absolute before:-inset-[var(--press-outline,0px)] before:rounded-[inherit] before:content-['']",
-    counter,
-    rounding,
-  ),
+  own: classes(box, counter, rounding),
   target: classes(counter, rounding),
+  /** `own`'s `::before` alone, for a control whose dip, and the growth that
+      answers it (`target`), are a value of its recipe. */
+  box,
 };

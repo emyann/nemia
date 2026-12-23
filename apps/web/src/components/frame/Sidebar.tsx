@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { AtWorkSign, FactoryMark, Glyph } from '@/components/look';
+import { AtWorkSign, CountBadge, FactoryMark, Glyph, RollingCount } from '@/components/look';
 import {
   Avatar,
-  Badge,
   Body,
   Button,
   IconButton,
@@ -146,7 +145,7 @@ function StoreLine({ line, lit, count, where }: { line: (typeof STORE_LINES)['to
         <Label component="span" size="large" className="min-w-0 flex-1 truncate">
           {line.label}
         </Label>
-        {count ? <Badge value={count} color="primary" /> : null}
+        {count ? <CountBadge value={count} /> : null}
       </Line>
     </div>
   );
@@ -171,11 +170,11 @@ function Places({
   const counts: Partial<Record<FactoryPlace, ReactNode>> = {
     inbox: inbox ? (
       <Body component="span" size="medium" colorRole="on-surface-variant" className="font-mono">
-        {inbox}
+        <RollingCount value={inbox} />
       </Body>
     ) : undefined,
-    runs: runs > 0 ? <Badge value={runs} color="primary" /> : undefined,
-    proposals: proposals ? <Badge value={proposals} color="primary" /> : undefined,
+    runs: runs > 0 ? <CountBadge value={runs} /> : undefined,
+    proposals: proposals ? <CountBadge value={proposals} /> : undefined,
   };
   return (
     <nav
@@ -237,7 +236,7 @@ function FactoryLine({
           {factory.name}
         </Label>
         {signs.alive && <AtWorkSign />}
-        {signs.waiting > 0 && !open && <Badge value={signs.waiting} color="primary" />}
+        {signs.waiting > 0 && !open && <CountBadge value={signs.waiting} />}
       </Line>
       {open && (
         <Link
@@ -467,7 +466,7 @@ function RailMark({
         {children}
         {count ? (
           <span className="absolute top-0 right-0">
-            <Badge value={count} color="primary" />
+            <CountBadge value={count} />
           </span>
         ) : null}
       </Link>

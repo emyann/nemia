@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
 import { scratch } from 'test-kit/scratch';
 import { WAITED } from '../waits.ts';
+import { boxOf, caught, same } from './caught.ts';
 import { builtIds, openStory, serveBuilt, storybookFor } from './stories/built.ts';
 
 let browser: Browser;
@@ -145,6 +146,11 @@ const pressed = (page: Page, press: string, watch: string, box: string, count: n
     { press, watch, box, count },
   );
 
+/** How far right of its place, and how far below it, a computed `transform` (`matrix(a, b, c, d, x, y)`) draws a part, in pixels. */
+const offsetOf = (transform = 'none') => transform.slice(7, -1).split(', ').slice(4).map(Number);
+const slid = (transform?: string) => offsetOf(transform)[0] ?? 0;
+const risen = (transform?: string) => offsetOf(transform)[1] ?? 0;
+
 /** A story opened, as the browser draws motion or told nothing may move, given to `run` and closed after. */
 async function opened(id: string, still: boolean, run: (page: Page) => Promise<void>) {
   const page = await openStory(browser, served.at, 'dark', id, { still });
@@ -161,7 +167,7 @@ async function opened(id: string, still: boolean, run: (page: Page) => Promise<v
   }
 }
 
-test('a card that leaves fades in place and is out of reach, the others closing the gap; a card that comes fades in', WAITED, async () => {
+test('a card that leaves fades in place and is out of reach, the others closing the gap; a card that comes rises in', WAITED, async () => {
   await opened('look-moving--cards', false, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 40);
     assert.ok(
@@ -187,6 +193,11 @@ test('a card that leaves fades in place and is out of reach, the others closing 
       came.some((frame) => frame.opacity.some((opacity) => opacity < 1)),
       'the card that comes fades in',
     );
+    assert.ok(
+      came.some((frame) => risen(frame.transform.at(-1)) > 0),
+      `and rises to its place: ${came.map((frame) => frame.transform.at(-1))}`,
+    );
+    assert.equal(came.at(-1)?.transform.at(-1), 'none', 'where it rests');
     assert.equal(came.at(-1)?.count, 4);
   });
   await opened('look-moving--cards', true, async (page) => {
@@ -279,28 +290,43 @@ test('the first page of a window is drawn whole at once, not faded in', WAITED, 
   });
 });
 
-test("a page's content fades in under a head that does not, and under reduced motion is drawn at once", WAITED, async () => {
-  await opened('look-moving--page', false, async (page) => {
-    const frames = await pressed(page, 'Next page', '[data-page-fade], [data-page-head]', '[data-page-fade]', 40);
-    const fades = frames.map((frame) => frame.opacity);
-    assert.ok(
-      fades.some(([, fade]) => (fade ?? 1) < 1),
-      'the page fades in',
-    );
-    assert.ok(
-      fades.every(([head]) => head === 1),
-      'the head never fades',
-    );
-    assert.equal(fades.at(-1)?.[1], 1, 'and the page is whole by half a second');
-  });
-  await opened('look-moving--page', true, async (page) => {
-    const frames = await pressed(page, 'Next page', '[data-page-fade]', '[data-page-fade]', 20);
-    assert.ok(
-      frames.every((frame) => frame.opacity.every((opacity) => opacity === 1)),
-      'the page is drawn whole at once',
-    );
-  });
-});
+test(
+  "a page's content comes in under a head that does not move, rising or along its tabs, and under reduced motion is drawn at once",
+  WAITED,
+  async () => {
+    await opened('look-moving--page', false, async (page) => {
+      const frames = await pressed(page, 'Next page', '[data-page-fade], [data-page-head]', '[data-page-fade]', 40);
+      const fades = frames.map((frame) => frame.opacity);
+      assert.ok(
+        fades.some(([, fade]) => (fade ?? 1) < 1),
+        'the page fades in',
+      );
+      assert.ok(
+        fades.every(([head]) => head === 1),
+        'the head never fades',
+      );
+      assert.equal(fades.at(-1)?.[1], 1, 'and the page is whole by half a second');
+      const ways = async (press: string) =>
+        (await pressed(page, press, '[data-page-fade]', '[data-page-fade]', 40)).map((frame) => frame.transform[0]);
+      const rises = frames.map((frame) => frame.transform[1]);
+      assert.ok(rises.some((at) => risen(at) > 0) && rises.every((at) => slid(at) === 0), `it rises: ${rises}`);
+      const forward = await ways('Tab after');
+      assert.ok(
+        forward.some((at) => slid(at) > 0) && forward.every((at) => slid(at) >= 0 && risen(at) === 0),
+        `from the right: ${forward}`,
+      );
+      const back = await ways('Tab before');
+      assert.ok(back.some((at) => slid(at) < 0) && back.every((at) => slid(at) <= 0 && risen(at) === 0), `from the left: ${back}`);
+    });
+    await opened('look-moving--page', true, async (page) => {
+      const frames = await pressed(page, 'Next page', '[data-page-fade]', '[data-page-fade]', 20);
+      assert.ok(
+        frames.every((frame) => frame.opacity.every((opacity) => opacity === 1)),
+        'the page is drawn whole at once',
+      );
+    });
+  },
+);
 
 /** What a chart has drawn at this frame: each bar's height and the sparkline's lines' paths. */
 const drawn = (page: Page) =>
@@ -347,53 +373,208 @@ test(
   },
 );
 
-/** The Approve sheet once pressed open: what its panel moves by, whether it moves again after, from where, and the middle of its press. */
-const sheetOf = async (page: Page) => {
-  const press = (await page.locator('[data-approve]').boundingBox())!;
-  await page.locator('[data-approve]').click();
-  const panel = page.locator('[data-slot="modal"]');
-  await panel.waitFor();
-  const moves = await panel.evaluate((element) =>
-    element.getAnimations().map((animation) => Number(animation.effect?.getComputedTiming().duration ?? 0)),
+/** How much of its press's yellow the panel shows at each of `times` of its growth, in milliseconds, once it is caught growing. */
+const yellowAt = (page: Page, times: readonly number[]) =>
+  page.evaluate(
+    (times) =>
+      new Promise<{ colour: string; shown: number[] }>((done) => {
+        const look = () => {
+          const layer = document.querySelector('[data-morph] > [data-slot="morph-layer"]');
+          const fade = layer
+            ?.getAnimations({ subtree: true })
+            .find(
+              (one) =>
+                (one.effect as KeyframeEffect).pseudoElement === '::before' && (one as CSSTransition).transitionProperty === 'opacity',
+            );
+          if (!layer || !fade) return requestAnimationFrame(look);
+          fade.pause();
+          const shown = times.map((time) => {
+            fade.currentTime = time;
+            return Number(getComputedStyle(layer, '::before').opacity);
+          });
+          fade.play();
+          return done({ colour: getComputedStyle(layer, '::before').backgroundColor, shown });
+        };
+        look();
+      }),
+    times,
   );
-  await panel.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
-  const again = await panel.evaluate(
-    (element) =>
-      new Promise<number>((done) =>
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => done([element, ...element.children].flatMap((one) => one.getAnimations()).length)),
-        ),
-      ),
-  );
-  const box = (await panel.boundingBox())!;
-  const [x, y] = (await panel.evaluate((element) => getComputedStyle(element).transformOrigin)).split(' ').map(parseFloat);
-  return { moves, again, from: [box.x + x, box.y + y], press: [press.x + press.width / 2, press.y + press.height / 2] };
-};
 
-test('REFUSED: the Approve sheet grows once from the middle of its press, and is drawn at once under reduced motion', WAITED, async () => {
-  const id = ids.find((one) => one === 'run-approvemodal--button');
-  assert.ok(id, 'the story of the button that opens the sheet is built');
-  for (const still of [false, true]) {
+/** The panel of what a press opens: the gate's modal, or a modal side sheet. */
+const PANEL = '[data-slot="modal"], [data-slot="side-sheet-overlay"] > *';
+
+/** The presses that open a sheet, each by its story and what is pressed in it; `yours` where the press is the yellow one. */
+const SHEETS = [
+  { id: 'run-approvemodal--button', press: '[data-approve]', yours: true },
+  { id: 'store-newcardsheet--closed', press: '[data-new-card]', yours: true },
+  { id: 'store-cardchain--two', press: 'button:has-text("Start chain")', yours: false },
+] as const;
+
+test(
+  'REFUSED: a sheet grows out of its press and shrinks back into it, once, and is drawn at once under reduced motion',
+  WAITED,
+  async () => {
+    for (const { id, press, yours } of SHEETS) {
+      assert.ok(ids.includes(id), `the story ${id} is built`);
+      const page = await openStory(browser, served.at, 'dark', id);
+      try {
+        const from = await boxOf(page, press);
+        const yellow = yours ? yellowAt(page, [0, 40, 75]) : null;
+        const grown = await caught(page, press, PANEL);
+        assert.ok(grown && grown.ms === 300, `${id} grows in 300 ms: ${grown?.ms}`);
+        assert.ok(same(grown.from, from), `${id} starts on its press: ${JSON.stringify([grown.from, from])}`);
+        if (yellow) {
+          const { colour, shown } = await yellow;
+          const ground = await page.locator(`${press} [data-cut-shape]`).evaluate((shape) => getComputedStyle(shape).backgroundColor);
+          assert.equal(colour, ground, `${id} starts in its press's yellow`);
+          assert.ok(shown[0] === 1 && shown[1] < 1 && shown[2] === 0, `and it is gone by 75 ms: ${shown}`);
+        }
+        await page.waitForFunction((panel) => document.querySelector(panel)?.getAnimations({ subtree: true }).length === 0, PANEL);
+        const back = await caught(page, () => page.keyboard.press('Escape'), PANEL);
+        assert.ok(
+          back && back.ms === 200 && same(back.to, from),
+          `${id} goes back to its press in 200 ms: ${JSON.stringify([back, from])}`,
+        );
+      } finally {
+        await page.context().close();
+      }
+      const held = await openStory(browser, served.at, 'dark', id, { still: true });
+      try {
+        assert.equal(await caught(held, press, PANEL), null, `${id} does not move for a person who asked for that`);
+      } finally {
+        await held.context().close();
+      }
+    }
+  },
+);
+
+test('REFUSED: a card becomes the head of the run it started, once, and of no other, its page whole around it', WAITED, async () => {
+  const start = '[data-travels] button';
+  for (const [id, press, moves, still] of [
+    ['look-travelled--card', start, true, false],
+    ['look-travelled--card-narrow', start, true, false],
+    ['look-travelled--card', 'button:has-text("Open the run")', false, false],
+    ['look-travelled--card', 'button:has-text("Start another")', false, false],
+    ['look-travelled--card', start, false, true],
+  ] as const) {
     const page = await openStory(browser, served.at, 'dark', id, { still });
     try {
-      const { moves, again, from, press } = await sheetOf(page);
-      assert.equal(again, 0, "once whole it does not move again, by its own growth or the kit dialog's");
-      if (still) {
-        assert.deepEqual(moves, [], 'nothing moves for a person who asked for that');
+      const from = await boxOf(page, '[data-travels]');
+      const move = await caught(page, press, '[data-travelled]');
+      if (!moves) {
+        assert.equal(move, null, `${press} of ${id}, still ${still}, moves no head`);
         continue;
       }
-      assert.ok(moves.length > 0 && moves.every((ms) => ms <= 350), `it grows, in 350 ms at most: ${moves}`);
-      for (const axis of [0, 1]) assert.ok(Math.abs(from[axis] - press[axis]) <= 1, `it grows from ${from}, its press is at ${press}`);
+      assert.ok(move && move.ms === 300, `the head travels in 300 ms: ${move?.ms}`);
+      assert.ok(same(move.from, from), `it starts on its card: ${JSON.stringify([move.from, from])}`);
+      const around = await page
+        .locator('[data-page-fade]')
+        .evaluate((element) => [getComputedStyle(element).opacity, element.getAnimations().length]);
+      assert.deepEqual(around, ['1', 0], 'the page around it is whole and does not move');
+      await page.waitForFunction(() => document.querySelector('[data-travelled]')?.getAnimations({ subtree: true }).length === 0);
+      assert.ok(same(move.to, await boxOf(page, '[data-travelled]')), 'and it ends in its own place');
     } finally {
       await page.context().close();
     }
   }
 });
 
-test('REFUSED: the count in a press rolls once when a press changes it, and changes at once under reduced motion', WAITED, async () => {
-  const id = ids.find((one) => one === 'look-rollingcount--still');
-  assert.ok(id, 'the story of the count is built');
-  for (const still of [false, true]) {
+/** Every animation a stylesheet names in what `within` finds, its own layers and pseudo-elements too: which, for how long, how often. */
+const named = (page: Page, within: string) =>
+  page.locator(within).evaluateAll((all) =>
+    all
+      .flatMap((element) => element.getAnimations({ subtree: true }))
+      .filter((one) => one instanceof CSSAnimation)
+      .map((one) => {
+        const { duration, iterations } = one.effect!.getComputedTiming();
+        return `${one.animationName} ${Number(duration)} ${iterations}`;
+      })
+      .sort(),
+  );
+
+test(
+  'REFUSED: what newly waits draws its edge and one ring, once, in an empty list too, and what waited already does not',
+  WAITED,
+  async () => {
+    for (const [id, press, edge] of [
+      ['look-arriving--waiting', 'One more waits', 'wait-edge 240 1'],
+      ['look-arriving--none-yet', 'One more waits', 'wait-edge 240 1'],
+      ['look-arriving--no-ask', 'It asks', 'wait-frame 240 1'],
+    ] as const) {
+      for (const still of [false, true]) {
+        const page = await openStory(browser, served.at, 'dark', id, { still });
+        try {
+          assert.deepEqual(await named(page, 'body'), [], 'what waited at the first read does not move');
+          const rings = await page.locator('[data-wait-ring]').count();
+          const came = page.evaluate(
+            ([still, rings]) =>
+              new Promise<void>((done) => {
+                const look = () => {
+                  const there = still
+                    ? document.querySelectorAll('[data-wait-ring]').length > Number(rings)
+                    : document.querySelector('[data-arrives]');
+                  if (!there) return requestAnimationFrame(look);
+                  for (const one of document.getAnimations()) if (one instanceof CSSAnimation) one.pause();
+                  return done();
+                };
+                look();
+              }),
+            [still, rings] as const,
+          );
+          await page.getByRole('button', { name: press }).click();
+          await came;
+          assert.deepEqual(
+            await named(page, still ? 'body' : '[data-arrives]'),
+            still ? [] : [edge, 'wait-ring 320 1'],
+            `${id}, still ${still}`,
+          );
+          assert.deepEqual(await named(page, '[data-wait-edge]:not([data-arrives])'), [], 'and no other row moves');
+          await page.evaluate(() => document.getAnimations().forEach((one) => one.finish()));
+          await page.locator('[data-arrives]').waitFor({ state: 'detached' });
+          await page.evaluate(() =>
+            document.querySelectorAll('[data-wait-ring]').forEach((ring) => ring.replaceWith(ring.cloneNode(true))),
+          );
+          assert.deepEqual(await named(page, 'body'), [], 'then it is still, what is drawn again in it too');
+        } finally {
+          await page.context().close();
+        }
+      }
+    }
+  },
+);
+
+test(
+  'REFUSED: the look’s cut button dips to 97 % while it is held, its own box unchanged, and not under reduced motion',
+  WAITED,
+  async () => {
+    for (const still of [false, true]) {
+      const page = await openStory(browser, served.at, 'dark', 'run-approvemodal--button', { still });
+      try {
+        const button = page.locator('[data-approve]');
+        const rest = await boxOf(page, '[data-approve]');
+        await button.hover();
+        await page.mouse.down();
+        await page.locator('[data-approve][data-pressed]').waitFor();
+        await page.waitForFunction(() => document.querySelector('[data-approve]')?.getAnimations({ subtree: true }).length === 0);
+        const shape = await boxOf(page, '[data-approve] [data-cut-shape]');
+        assert.ok(Math.abs(shape.width / rest.width - (still ? 1 : 0.97)) < 0.002, `the shape is drawn at ${shape.width / rest.width}`);
+        assert.ok(same(await boxOf(page, '[data-approve]'), rest), 'what takes the press keeps its box');
+        await page.mouse.up();
+      } finally {
+        await page.context().close();
+      }
+    }
+  },
+);
+
+test('REFUSED: a count rolls once when it changes, on a badge too, and changes at once under reduced motion', WAITED, async () => {
+  for (const [id, still, left] of [
+    ['look-rollingcount--still', false, '9'],
+    ['look-rollingcount--still', true, '9'],
+    ['look-countbadge--still', false, '2'],
+    ['look-countbadge--still', true, '2'],
+  ] as const) {
+    assert.ok(ids.includes(id), 'the story of the count is built');
     const page = await openStory(browser, served.at, 'dark', id, { still });
     try {
       const count = page.locator('[data-rolling-count]');
@@ -405,9 +586,9 @@ test('REFUSED: the count in a press rolls once when a press changes it, and chan
       await page.getByRole('button', { name: 'One less' }).click();
       const rolled = await moves();
       if (still) assert.deepEqual(rolled, [], 'nothing moves for a person who asked for that');
-      else assert.ok(rolled.length === 2 && rolled.every((ms) => ms <= 350), `the figure that leaves and the one that comes: ${rolled}`);
+      else assert.ok(rolled.length === 2 && rolled.every((ms) => ms === 160), `the figure that leaves and the one that comes: ${rolled}`);
       await count.and(page.locator('[data-rolling-count="still"]')).waitFor();
-      assert.equal(await count.textContent(), '9');
+      assert.equal(await count.textContent(), left);
     } finally {
       await page.context().close();
     }
@@ -438,6 +619,57 @@ test('REFUSED: a thing to do says it is done by one line that comes with its tic
       else assert.ok(came.length > 0 && came.every((ms) => ms <= 350), `the line comes in, in 350 ms at most: ${came}`);
       for (const wait of ['waits', 'met', 'never'])
         assert.deepEqual(await moves(`[data-ask-stands="${wait}"]`), [], `a wait that ${wait} does not move with it`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+/** Loads the story `id` again and waits for its play to end, the CSS animations that start from its first frame on kept for `played`. */
+const playedAgain = async (page: Page, id: string) => {
+  await page.addInitScript(() => {
+    const played: string[] = [];
+    Object.assign(window, { played });
+    addEventListener('animationstart', (event) => played.push(event.animationName), { capture: true });
+  });
+  await page.reload();
+  await page.locator(`body[data-story-finished="${id}"]`).waitFor({ state: 'attached' });
+};
+
+/** The counts that rolled and the arrivals that played since `playedAgain`, in order. */
+const played = async (page: Page) =>
+  (await page.evaluate(() => (window as unknown as { played: string[] }).played)).filter((name) => /^(rolling|wait)-/.test(name));
+
+test(
+  'REFUSED: a try the person asked for announces nothing on its run, and the step does once it waits on them again',
+  WAITED,
+  async () => {
+    const id = 'run-runask--asked-for-again';
+    await opened(id, false, async (page) => {
+      await playedAgain(page, id);
+      await page.getByRole('button', { name: 'Read again' }).click();
+      await page.locator('[data-run-ask="asked"]').waitFor();
+      await framesFor(page, 100);
+      assert.deepEqual(await played(page), [], 'the step stopped waiting on them');
+      await page.getByRole('button', { name: 'Read again' }).click();
+      await page.locator('[data-run-ask="gate"]').waitFor();
+      await framesFor(page, 100);
+      assert.ok((await played(page)).includes('wait-frame'), 'it waits on them again');
+    });
+  },
+);
+
+test('REFUSED: a page read for the first time rolls none of its counts', WAITED, async () => {
+  for (const [id, head] of [
+    ['pages-home--first-read', '[data-home-waiting]'],
+    ['pages-rolespage--store', '[data-rolling-count]'],
+    ['pages-factory-agent--first-read', '[data-skill-tile]'],
+  ] as const) {
+    const page = await openStory(browser, served.at, 'dark', id);
+    try {
+      await playedAgain(page, id);
+      await page.locator(head).first().waitFor();
+      assert.deepEqual(await played(page), [], `${id} is drawn as it was read`);
     } finally {
       await page.context().close();
     }

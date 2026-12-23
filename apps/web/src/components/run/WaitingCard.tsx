@@ -39,11 +39,13 @@ function UnjudgedCard({ run }: { run: UnjudgedRun }) {
         classNames={{ content: 'gap-3 p-6' }}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <CutTag>
-            <Tag data-wait-tag variant="filled" color="primary" className="uppercase">
-              {ANY_WAIT.tag({ step: null, done: 0 })}
-            </Tag>
-          </CutTag>
+          <span data-wait-ring className="inline-flex">
+            <CutTag>
+              <Tag data-wait-tag variant="filled" color="primary" className="uppercase">
+                {ANY_WAIT.tag({ step: null, done: 0 })}
+              </Tag>
+            </CutTag>
+          </span>
           <Tag data-factory={namespaceOf(run.factory)} variant="outlined" className="uppercase">
             {namespaceOf(run.factory)}
           </Tag>

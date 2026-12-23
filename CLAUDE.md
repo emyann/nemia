@@ -172,10 +172,10 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   loaded from the root it refuses with `monorepo_root`), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx
   skills add emyann/tsverify -a claude-code --copy -y`, given to build's and quick's steps by the nemia factory's overlays).
 - `apps/web/src/components/ui/ds` — the design system kit (french-tech-homies/design-system, the `@ds` registry), vendored as shipped
-  and credited in `THIRD_PARTY_NOTICES.md`, with its skills `ds-theme`, `ds-build` and `ds-spec` in `apps/web/.claude/skills/`, pinned
-  with it: the kit's `RELEASE.json` records the kit's version and the digests of each skill file (`project`), held by
-  `apps/web/test/kit-skills.test.ts`. A nested folder, `ds-theme` and `ds-build` are given to the build's design, implement and review
-  steps as `apps/web:<name>` by the nemia factory's overlays; the kit ships `ds-spec`, and no step is given it. They are said to a
+  and credited in `THIRD_PARTY_NOTICES.md`, with its four skills, `ds-identity`, `ds-build`, `ds-spec` and `ds-update`, in
+  `apps/web/.claude/skills/`, pinned with it: the kit's `RELEASE.json` records the kit's version and the digests of each skill file (`project`), held by
+  `apps/web/test/kit-skills.test.ts`. A nested folder, `ds-identity` and `ds-build` are given to the build's design, implement and review
+  steps as `apps/web:<name>` by the nemia factory's overlays; the kit ships `ds-spec` and `ds-update` too, and no step is given them. They are said to a
   session outside a run by `apps/web/CLAUDE.md`, *shadcn and the kit's skills*; a kit update that adds or renames one names it there; the board's look
   is `apps/web/DESIGN.md`, its generated theme `apps/web/theme/` (`apps/web/CLAUDE.md`, *The design system kit*).
 - `apps/web/src/components/look` — the look's own parts (the cut frame, tag and button, the plate, the sticker and stat tile, the

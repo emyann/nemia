@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Body, Button } from '@/components/ui/ds';
-import { Moving, MovingGroup, Pager, SectionHead, TextLink, useEmptied } from '@/components/look';
+import { Moving, MovingGroup, Pager, RollingCount, SectionHead, TextLink, useEmptied } from '@/components/look';
 import { chainsQuery, inboxPageQuery, searchQuery } from '@/lib/api/inbox';
 import { trailOf } from '@/lib/finished';
 import { chainsOf, chainsPulled, inboxAskedOf, INBOX_PAGE, TRAIL_MARK, type InboxView } from '@/lib/inbox';
@@ -90,7 +90,7 @@ function FilterLine({ total }: { total: number }) {
   return (
     <div data-filter-count className="flex items-center gap-3">
       <Body size="small" component="span" colorRole="on-surface-variant">
-        {total} {total === 1 ? 'card' : 'cards'}
+        <RollingCount value={total} /> {total === 1 ? 'card' : 'cards'}
       </Body>
       <TextLink to="." search={(prev) => ({ ...prev, search: undefined, l: undefined, phase: undefined, older: undefined })} replace>
         Clear filters

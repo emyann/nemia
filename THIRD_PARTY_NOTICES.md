@@ -44,7 +44,7 @@ release it was taken from; the package this repository pins, `@emyann/tsverify`,
 
 From [french-tech-homies/design-system](https://github.com/french-tech-homies/design-system), through its shadcn registry (`@ds` in
 `apps/web/components.json`). Material Design 3 components on React Aria and Tailwind, their tokens and theme generator, in
-`apps/web/src/components/ui/ds`, and the three skills that come with them, in `apps/web/.claude/skills`. The kit's `RELEASE.json`
+`apps/web/src/components/ui/ds`, and the four skills that come with them, in `apps/web/.claude/skills`. The kit's `RELEASE.json`
 records the release they came with, its version and the digests of each file, the skills' under `project`.
 
 ```

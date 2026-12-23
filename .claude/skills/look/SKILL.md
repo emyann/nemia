@@ -108,7 +108,22 @@ names no `playwright` server, has no browser, and is refused `cp` too; reading a
 is allowed. Then the pictures are the pages: read them, say in what you report that you judged from the
 screenshots, and do not guess at what a page does when pressed.
 
-## 3. Judge what you see
+## 3. Record each motion the change adds
+
+A still cannot show a move. Record each one from the story that shows it, from `apps/web`, moving:
+
+```
+node test/e2e/stories/clip.ts --story <story id> --press '<selector>' [--theme light] --out <your files>
+```
+
+It builds Storybook, or takes the build `LOOK_STORYBOOK` names, presses what the selector finds and writes two files:
+`clip-<story id>-<theme>.gif`, at a quarter of its speed, for the person, and `clip-<story id>-<theme>.png`, its frames side by side, each
+with its milliseconds since the press. Name both in `artifacts`. A step that only reads judges the ones it is handed.
+
+Read the frames against `apps/web/DESIGN.md`, *Motion*. A finding is a move with no cause, one that starts elsewhere than its cause, one
+past 350 ms, a second thing moving that nobody asked for, or a change a person caused that does not move.
+
+## 4. Judge what you see
 
 Where a part lives, and whether it owes a story, is `apps/web/CLAUDE.md`, *The ladder*.
 

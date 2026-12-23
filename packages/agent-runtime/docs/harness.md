@@ -753,7 +753,9 @@ key, the refresh on connect and the login's copy on the bundled binary.
   by a wall. There a server that is not signed in takes about 15 s to read `needs-auth`, not 0.5 s.
 - **The usage question asks the login's token host for a refresh** where the login has lapsed or has 4 minutes left, and not with 20.
   A refresh the token host refuses (a login planted with a made-up refresh token) is answered in under a second: Claude Code empties the
-  login in its file, and the copy is taken back. **A refresh of a real login that succeeds is unmeasured**: no signed-in machine has run it yet.
+  login in its file, and the copy is taken back. A real login's
+  refresh completes (2.1.354, 2026-12-23, unwalled): made due 4 minutes ahead and handed out, its file held a new access token and a new
+  refresh token, its expiry 8 hours on, in 2.2 s, and a turn ran on the copy, which holds no refresh token.
 - **macOS** keeps these in the Keychain: nothing there is read, copied or measured.
 
 ## Installing a harness

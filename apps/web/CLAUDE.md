@@ -456,7 +456,8 @@ here.
 - A step waiting at its gate is answered through one component, `components/gate/Gate.tsx`, in each `place` that draws it: `sheet` (the
   Approve modal, whole), `page` (the run's page, whose head has the run's title), `chat` (Nemia's chat, whole) and `part` (the step's
   part, which says the head, what is handed on and the earlier answer itself). `SECTIONS` there says what each draws, so no page
-  composes a gate; what its press says is `pressOf` (`lib/gatePress.ts`, proved by `contracts/gate-press.contract.ts`).
+  composes a gate; what its press says is `pressOf` (`lib/gatePress.ts`, proved by `contracts/gate-press.contract.ts`). What a step asks around
+  its gate (`stepAsks`) is drawn by `components/gate/AskRows.tsx` everywhere, its case by `askStandsOf` (`lib/askStands.ts`).
 - A step her message links to (`/runs/<run>?step=<step>`, read by `broughtOf` in `lib/stepLink.ts`) is drawn under her words by
   `components/nemia/chat/ChatBrought.tsx` from the run's page's own parts, never a copy: `Gate`, Decide's `AnswerRow`, `Continue`,
   `AskedRow`. Which one is `broughtPart` (`lib/brought.ts`, proved by `contracts/brought.contract.ts`), off the run's page's own reads.

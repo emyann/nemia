@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fed, herChat, openChat, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
-import { ASKING, writeAsking } from '../seed.ts';
-import type { Request } from 'playwright';
+import { AROUND_THE_GATE, ASKING, writeAsking } from '../seed.ts';
+import type { Locator, Request } from 'playwright';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredRun, OUT, store, taskJournalDropped } from '../world.ts';
 
@@ -19,15 +19,16 @@ export default {
    * A step her message links to is drawn under her words as the run's page's own part for it, read live: the gated step's gate, its
    * brief and its questions, and the step held on its budget, the Decide section's raise. Her bubble holds her words and none of the
    * step's questions. Answered in the chat, the approval goes to the step through the run's page's route, and the part then reads the
-   * step as approved. Each part is pictured whole at the dock's width too, in a window tall enough that the dock holds it, since what a
-   * person presses is below the dock's fold. The link's button, hovered, preloads the run it names and no run whose id holds its
-   * query; pressed, it still opens the run's page with the step's bar. Every write is taken
-   * back, and the run with it.
+   * step as approved. What the step asks besides, a thing to do, is a row at the gate and under the approval. Each part is pictured
+   * whole at the dock's width too, in a window tall enough that the dock holds it, since what a person presses is below the dock's
+   * fold. The link's button, hovered, preloads the run it names and no run whose id holds its query; pressed, it still opens the run's
+   * page with the step's bar. Every write is taken back, and the run with it.
    */
   name: 'chat-brought',
   route: '/runs',
   expect: async (page) => {
-    const written = writeAsking(store!);
+    const written = writeAsking(store!, [AROUND_THE_GATE.toDo]);
+    const askedIn = (part: Locator) => part.locator(`[data-ask="${AROUND_THE_GATE.toDo.name}"][data-ask-stands="toDo"]`);
     const back = herChat({ session: 'up', said: [{ text: BRIEF }] });
     const { id, gated, raised, cut, where } = ASKING;
     try {
@@ -39,6 +40,7 @@ export default {
         gate.locator(`section[aria-label="The gate of ${gated}"]`),
         "the gated step's gate, the one the run's page draws",
       );
+      await expectVisible(askedIn(gate), 'and what the step asks besides, a thing to do');
       const asked = gate.locator('[data-gate-questions]');
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question the step asks');
       const bubble = panel.locator('[data-chat-bubble="agent"]');
@@ -81,6 +83,10 @@ export default {
       fed(id, gated, 'approved');
       const settledPart = panel.locator(`[data-chat-brought="settled"][data-step="${gated}"]`);
       await expectVisible(settledPart.locator(`section[aria-label="The approval of ${gated}"]`), 'read again, the step shows its approval');
+      await expectVisible(
+        askedIn(settledPart.locator(`section[aria-label="The approval of ${gated}"]`)),
+        'with the thing to do under it, still open',
+      );
       await expectCount(settledPart.getByRole('button', { name: 'Approve', exact: true }), 0, 'and offers no answer the api would refuse');
       await settledPart.scrollIntoViewIfNeeded();
       await settled(page);

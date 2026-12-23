@@ -601,8 +601,13 @@
     },
     {
       "term": "Step ask",
-      "meaning": "one thing a step asks of the person around its gate, beside the yes: a wait on a run or a card, or a thing only a person can do outside Nemia; served on the step with its state, what it waits on and the command that meets it (`stepAsks`). It never blocks the approval. A choice between options is a question, and a card to file is a change.",
+      "meaning": "one thing a step asks of the person around its gate, beside the yes: a wait on a run or a card, or a thing only a person can do outside Nemia; served on the step with its state, what it waits on and whether that can never succeed without a person (`never`), the steps an approval holds for it first (`before`), and the command that meets it (`stepAsks`). It never blocks the approval. A choice between options is a question, and a card to file is a change.",
       "type": "StepAsk"
+    },
+    {
+      "term": "Step asking",
+      "meaning": "what a step at its gate asks besides the yes, as counts: the open waits, the open things to do, and the changes its approval carries out; served on the run (`status.asking`) and said by `askingWords`, one wording for the runs list, the feed and the board.",
+      "type": "StepAsking"
     },
     {
       "term": "Step ask kind",

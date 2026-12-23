@@ -157,7 +157,7 @@ export function GateChangeRows({ step, changes, proposed = false }: { step: stri
     <section
       aria-label={`The changes behind ${step}'s gate`}
       data-gate-changes={proposed ? 'proposed' : 'approved'}
-      className="space-y-2 border border-outline-variant p-3"
+      className="space-y-2 border-t border-outline-variant pt-3"
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant">
         {proposed ? 'The changes the step proposes' : 'The changes the approval left'}

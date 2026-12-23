@@ -10,7 +10,7 @@ import { titleOf } from '@/lib/factory';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { ink } from '@/lib/meaning';
 import { waitersOf } from '@/lib/nowChip';
-import { assigneeName, nowOf, presentWait, type Now } from '@/lib/runWords';
+import { asksBesides, assigneeName, nowOf, presentWait, type Now } from '@/lib/runWords';
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
 import { stepAnchor } from '@/lib/asks';
 import { CHECK_CAUSES, ENDED, NOW_WORDS, OPENS } from '@/lib/words';
@@ -120,9 +120,9 @@ const saying = (...things: RunSays[]) => ({ 'data-run-says': things.join(' ') })
  * `asOf` is the instant its clock is said at. `pick` makes each node of the panel's graph a button that shows its step (`data-tile`,
  * pressed while it is the step shown); `ringed` draws a band in the cut's shape around a card, the focus colour or yellow. `titleEnd`
  * stands after the title (the card's chevron), `action` before Open the run at lg (the waiting card's Approve or Answer), which then
- * says the wait's words in the line's stead and stands Open the run at its own height (`CutButton`'s `beside`), `children` under
- * what the part says (the card's lines), and `still` is the class of every
- * control the part draws (`nodrag` on a canvas). A finished run is drawn at rest, by its last step and how it ended.
+ * says the wait's words in the line's stead, but where the step asks more (`asksBesides`), and stands Open the run at its own height
+ * (`CutButton`'s `beside`), `children` under what the part says (the card's lines), and `still` is the class of every control the part
+ * draws (`nodrag` on a canvas). A finished run is drawn at rest, by its last step and how it ended.
  * @param props The run, the size to draw it at, and what the surface gives it (`RunProps`).
  */
 export function Run(props: RunProps) {
@@ -501,6 +501,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
   const { s, now } = look;
   const xl = size === 'xl';
   const waiters = waitersOf(among, run.id).length;
+  const worded = xl || action === undefined || look.now.cause !== null || asksBesides(run) !== '';
   return (
     <Framed run={run} look={look} size={xl ? 'xl' : 'lg'} ringed={ringed} className={className}>
       <Typed type={look.type.head} {...saying('id', 'where', 'labels')} className={cn(s.head(), 'flex')}>
@@ -508,9 +509,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
       <span className={s.now()}>
-        {(xl || action === undefined || look.now.cause !== null) && (
-          <WordsSaid run={run} look={look} among={among} cut={look.now.cause !== null} />
-        )}
+        {worded && <WordsSaid run={run} look={look} among={among} cut={look.now.cause !== null} />}
         {look.now.cause && (
           <Tag data-cause={look.now.cause.word} variant="outlined" title={CHECK_CAUSES[look.now.cause.word].meaning} className="uppercase">
             {CHECK_CAUSES[look.now.cause.word].word}

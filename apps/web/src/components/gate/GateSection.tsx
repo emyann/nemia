@@ -10,18 +10,21 @@ import { cn } from '@/lib/utils';
  * A gate's section.
  * @param props.name What the section is, for whoever reads the page (`data-gate-section`).
  * @param props.title Its heading.
+ * @param props.quiet Whether the heading is said to a screen reader alone, for a section whose lines speak for themselves.
  * @param props.yours Whether the heading is in the ink of what waits on a person.
  * @param props.note The words beside its heading.
  */
 export function GateSection({
   name,
   title,
+  quiet = false,
   yours = false,
   note,
   children,
 }: {
   name: string;
   title: string;
+  quiet?: boolean;
   yours?: boolean;
   note?: ReactNode;
   children?: ReactNode;
@@ -32,7 +35,7 @@ export function GateSection({
       aria-label={title}
       className="min-w-0 space-y-3 border-t border-outline-variant py-5 first:border-t-0 first:pt-0 last:pb-0"
     >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className={quiet ? 'sr-only' : 'flex flex-wrap items-baseline gap-x-3 gap-y-1'}>
         <Label size="medium" component="h3" className={cn('uppercase', yours ? 'text-yours' : 'text-on-surface-variant')}>
           {title}
         </Label>

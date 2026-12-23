@@ -706,6 +706,9 @@ const StepAskOn = Schema.Struct({
   needsYou: Schema.Boolean.annotate({
     description: 'Whether it waits on a person: the run asks one, or never succeeds without one.',
   }),
+  never: Schema.Boolean.annotate({
+    description: 'Whether its work cannot succeed without a person: it failed, was cancelled, or is no longer in the store.',
+  }),
   message: Schema.String.annotate({ description: 'Where it stands, in words, with why it is never met on its own where it is not.' }),
 });
 
@@ -730,6 +733,10 @@ export const StepAsk = Schema.Struct({
     description: 'Who met it: who ticked the thing to do, or released the run waited on; null while it is open, and where nobody is named.',
   }),
   on: Schema.NullOr(StepAskOn).annotate({ description: 'What a wait is on and where it stands; null for a thing to do.' }),
+  before: Strings.annotate({
+    description:
+      "The steps the gate's approval holds first while a wait is open, by name; empty where it would hold none, and for a thing to do.",
+  }),
   holds: Schema.Boolean.annotate({ description: "Whether the step's approval holds the run until it is met, and it is not met yet." }),
   command: NullString.annotate({ description: 'The command that meets it by hand; null once it is met, and where none does.' }),
 }).annotate({
@@ -737,3 +744,26 @@ export const StepAsk = Schema.Struct({
   description: 'One thing a step asks of the person around its gate: a wait on a run or a card, or a thing to do outside Nemia.',
 });
 export type StepAsk = typeof StepAsk.Type;
+
+/** What a step at its gate asks besides a yes, as counts (`RunStatus.asking`), which `askingWords` says. */
+export const StepAsking = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The step at its gate.' }),
+  waits: Schema.Finite.annotate({ description: 'How many waits it asks are still open.' }),
+  toDo: Schema.Finite.annotate({ description: 'How many things to do it asks are still open.' }),
+  toFile: Schema.Finite.annotate({ description: 'How many changes its approval carries out, those not declined.' }),
+});
+export type StepAsking = typeof StepAsking.Type;
+
+/**
+ * What a gate's waiting line says besides the approval, only the counts that are not zero: `1 wait, 1 to do, 2 to file`; empty for none.
+ * Shared by the package's list and the board, so both say it alike.
+ * @param asking The counts of the step at its gate.
+ */
+export const askingWords = (asking: Omit<StepAsking, 'step'>) =>
+  [
+    asking.waits ? `${asking.waits} wait${asking.waits === 1 ? '' : 's'}` : '',
+    asking.toDo ? `${asking.toDo} to do` : '',
+    asking.toFile ? `${asking.toFile} to file` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');

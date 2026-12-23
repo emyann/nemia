@@ -3,19 +3,21 @@
  * the runs list, so they cannot say an ask differently. A verb: it reads where each wait stands.
  */
 import { Effect } from 'effect';
-import type { StepAsk } from 'objects';
+import { askingWords, type StepAsk } from 'objects';
 import { inFlight } from '../cap/cap.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { gateChanges } from '../gate-changes/gate-changes.ts';
+import { appliesChanges, gateChanges } from '../gate-changes/gate-changes.ts';
 import { tryOf, type Run, type StepStatus } from '../record/record.ts';
-import { runSpend, spendKnown } from '../status/status.ts';
-import type { StepSpec } from '../step/step.ts';
+import { hasGate, runSpend, spendKnown } from '../status/status.ts';
+import { conditionOf, producerOf, routesTo, routeWords, thingOf, type StepSpec } from '../step/step.ts';
+import { tableRoute } from '../route/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { passParents, spendReader, taskPhasesRead, type Parents } from '../views/views.verb.ts';
 import { holdOf, releasedOf } from '../wait-point/wait-point.ts';
 import { waysOut } from '../wait/wait.ts';
+import { downstreamOf } from '../workspace/workspace.ts';
 import { waitsStood, type WaitStood } from './asks-read.verb.ts';
-import { askStateOf, stepAsksOf, type DoAsk, type GateAsking, type StepAskSaid } from './step-asks.ts';
+import { askStateOf, heldFirst, stepAsksOf, type DoAsk, type GateAsking, type StepAskSaid } from './step-asks.ts';
 
 /** The first line of some words, null where there is none. */
 const firstLine = (words: string | undefined) => {
@@ -44,10 +46,50 @@ function doServed(run: Run, step: string, ask: DoAsk & { field: string }) {
     metAt: state === 'met' ? (word?.transitionedAt ?? null) : null,
     metBy: state === 'met' ? (word?.actor ?? null) : null,
     on: null,
+    before: [],
     holds: false,
     command: state === 'met' ? null : `nemia condition ${run.id} ${step} ${ask.name} --status True`,
   } satisfies StepAsk as StepAsk;
 }
+
+/**
+ * Whether the closeout of `gate` already routes past `node`: the condition that starts it is itself routed past, or is a table over a
+ * field of that closeout whose picked route does not start the node.
+ */
+const routedPast = (node: StepSpec, gate: StepSpec, steps: readonly StepSpec[], said: Closeout | undefined) => {
+  const condition = conditionOf(node, steps);
+  if (condition === undefined) return false;
+  const above: boolean = routedPast(condition, gate, steps, said);
+  if (above) return true;
+  const by = condition.route;
+  if (by?.kind !== 'table' || producerOf(steps, thingOf(by.from))?.name !== gate.name) return false;
+  const answer = tableRoute(by, routeWords(condition), said?.output?.[by.from.split('.').slice(1).join('.')]);
+  return answer.kind === 'route' && !routesTo(condition, node.name).includes(answer.route);
+};
+
+/** The steps an approval of `gate` holds first for an open wait (`heldFirst`): none of a step that is no gate. */
+const beforeOf = (run: Run, gate: StepSpec, steps: readonly StepSpec[], said: Closeout | undefined) => {
+  if (!hasGate(gate, run)) return [];
+  const later = downstreamOf(steps, gate.name);
+  const behind = steps.filter((s) => s.name !== gate.name && later.has(s.name));
+  const roleOf = (s: StepSpec) => {
+    if (appliesChanges(s)) return 'applies';
+    return s.routes === undefined ? 'works' : 'routes';
+  };
+  const after = (role: 'works' | 'routes') =>
+    new Set(behind.filter((s) => roleOf(s) === role).flatMap((s) => [...downstreamOf(steps, s.name)]));
+  const afterWork = after('works');
+  const afterRoute = after('routes');
+  return heldFirst(
+    behind.map((s) => ({
+      name: s.name,
+      role: roleOf(s),
+      passed: routedPast(s, gate, steps, said),
+      afterWork: afterWork.has(s.name),
+      afterRoute: afterRoute.has(s.name),
+    })),
+  );
+};
 
 /** The step at work of the run a wait is on, and what the run has cost: read off its tasks. */
 const atWorkOf = Effect.fnUntraced(function* (record: Run | undefined) {
@@ -109,8 +151,18 @@ const metOf = Effect.fnUntraced(function* ({ met, parent: { record } }: WaitStoo
   return released ? { metAt: released.at, metBy: released.actor ?? null } : { metAt: yield* succeededAt(record), metBy: null };
 });
 
-/** What a wait reads as, with where the work it is on stands; the step at work and the cost only where `detail` asks. */
-const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: WaitStood, field: string, detail: boolean) {
+/**
+ * What a wait reads as, with where the work it is on stands and the steps its gate holds for it (`before`); the step at work and the cost
+ * only where `detail` asks.
+ */
+const waitServed = Effect.fnUntraced(function* (
+  run: Run,
+  step: string,
+  stood: WaitStood,
+  field: string,
+  before: readonly string[],
+  detail: boolean,
+) {
   const { ask, met, parent, card } = stood;
   const { record } = parent;
   const at = ask.on.kind === 'Run' ? ask.on.name : (parent.at ?? '');
@@ -131,8 +183,10 @@ const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: W
       status: statusAt(parent, at),
       ...work,
       needsYou: needsYou(stood),
+      never: parent.standing.kind === 'yours',
       message: stoodWords(stood, at),
     },
+    before: [...before],
     holds: !met && holdsFor(run, step, ask),
     command: waitCommand(stood, at),
   } satisfies StepAsk;
@@ -142,6 +196,7 @@ const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: W
  * Each thing the step asks of the person, in the order its closeout asked it, as it stands now: none where it asks nothing.
  * @param run The run the step is of.
  * @param step The step.
+ * @param steps The run's steps, the step's own among them: what comes after its gate is read off them.
  * @param said The step's closeout, or undefined where it has none.
  * @param parents The runs already read, by id; every run read here is kept in it.
  * @param detail Whether the step at work and the cost of what a wait is on are read too, which a list and the feed leave out.
@@ -149,6 +204,7 @@ const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: W
 export const stepAsksServed = Effect.fnUntraced(function* (
   run: Run,
   step: StepSpec,
+  steps: readonly StepSpec[],
   said: Closeout | undefined,
   parents: Parents = passParents(),
   detail = false,
@@ -158,11 +214,12 @@ export const stepAsksServed = Effect.fnUntraced(function* (
     asks.flatMap((ask) => (ask.kind === 'wait' ? [ask] : [])),
     parents,
   );
+  const before = waits.length ? beforeOf(run, step, steps, said) : [];
   const served: StepAsk[] = [];
   for (const ask of asks) {
     const stood = waits.find((w) => w.ask === ask);
     if (ask.kind === 'do') served.push(doServed(run, step.name, ask));
-    else if (stood !== undefined) served.push(yield* waitServed(run, step.name, stood, ask.field, detail));
+    else if (stood !== undefined) served.push(yield* waitServed(run, step.name, stood, ask.field, before, detail));
   }
   return served;
 });
@@ -186,10 +243,11 @@ export const gatesAsking = Effect.fnUntraced(function* (run: Run, r: Reads, pare
   for (const step of r.steps) {
     const word = r.wordOf(step.name);
     if (word === undefined || !stepMeaningOf(word).atGate) continue;
-    const asks = yield* stepAsksServed(run, step, r.closeoutOf(step.name), parents);
+    const asks = yield* stepAsksServed(run, step, r.steps, r.closeoutOf(step.name), parents);
     const toFile = (gateChanges(run, step, r.steps, r.closeoutOf) ?? []).filter((c) => !c.declined).length;
     const open = (kind: StepAsk['kind']) => asks.filter((a) => a.kind === kind && a.state === 'open').length;
-    if (asks.length || toFile) asking.set(step.name, { asks, waits: open('wait'), toDo: open('do'), toFile });
+    const counts = { waits: open('wait'), toDo: open('do'), toFile };
+    if (asks.length || toFile) asking.set(step.name, { asks, ...counts, words: askingWords(counts) });
   }
   return asking;
 });

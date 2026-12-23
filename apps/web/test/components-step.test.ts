@@ -968,7 +968,7 @@ test('what a step asks around its gate is drawn as the api serves it by the defa
     shapes: { asks: 'asks' as const },
   };
   const run = runWith(null);
-  const served = { metAt: null, metBy: null, on: null, holds: false, command: null };
+  const served = { metAt: null, metBy: null, on: null, before: [], holds: false, command: null };
   const stepAsks = [
     {
       name: 'secret',
@@ -982,7 +982,7 @@ test('what a step asks around its gate is drawn as the api serves it by the defa
   ];
   const step = { ...run.steps[0], closeout, stepAsks, tries: [{ ...run.steps[0].tries[0], closeout }] };
   const reader = await routedWith(createElement(ReaderBody, { step, gave: gaveBy(withStep(run, step)) }));
-  assert.match(reader, /data-ask="secret" data-state="met"/);
+  assert.match(reader, /data-ask="secret" data-ask-stands="done"/);
   assert.doesNotMatch(reader, /<pre/);
 });
 

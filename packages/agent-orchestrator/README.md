@@ -2404,8 +2404,11 @@ names its gate and its cards, and while it stands the card nodes behind that gat
 nothing else is filed. It is lifted as any hold is: by the pass once every wait is met, by `nemia release` of an awaited run, by
 `nemia hold --off`, and by taking the approval back. A wait that can never be met keeps the hold and waits on a person. A person says that a
 thing to do is done with `nemia condition <run> <step> <ask> --status True` (`Unknown` opens it again), at the gate or after, for that try;
-Nemia never says it, and an agent is refused. Each ask is served on its step (`stepAsks`) and by `nemia decide`, with its state and the command
-that meets it, and the runs list and the feed count the open ones on the gate's line. A step with no gate may declare asks: they are served, and
+the board ticks it at the gate and on the step's page. Nemia never says it, and an agent is refused. Each ask is served on its step
+(`stepAsks`) and by `nemia decide`, with its state and the command that meets it, the steps an approval holds for a wait first (`before`: the
+first work behind the gate, leaving out a way the closeout already routes past; `heldFirst`), and whether a wait's work can never succeed
+without a person (`on.never`). The run serves the counts of the open ones (`asking`), which the runs list, the feed and the board say on the
+gate's line (`askingWords`, in `objects`). A step with no gate may declare asks: they are served, and
 hold nothing.
 
 **A gate lists the changes behind it.** The gate of a step whose list is signed off lists the items of every card node behind it

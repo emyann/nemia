@@ -223,7 +223,7 @@ export function GateBudgetRows({ step, budgets }: { step: string; budgets: Froze
     <section
       aria-label={proposed ? `The budgets ${step} proposes` : `The budgets the approval of ${step} set`}
       data-gate-budgets={budgets.from}
-      className="space-y-2 border border-outline-variant p-3"
+      className="space-y-2 border-t border-outline-variant pt-3"
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant">
         {proposed ? (

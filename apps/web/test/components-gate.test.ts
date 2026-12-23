@@ -600,7 +600,7 @@ test("Continue asks the tick for another try of a session the harness blocked: a
 
 test('the approval under a step: the try, when, and the words as they were written — or that there were none', () => {
   const words = 'Ship the second reading.\nKeep the flag <b>off</b> by default.';
-  const html = renderToStaticMarkup(createElement(Gates.Approved, { step: 'plan', approval: { try: 2, at, message: words } }));
+  const html = renderToStaticMarkup(createElement(Gates.Approved, { run: 'r-1', step: 'plan', approval: { try: 2, at, message: words } }));
   assert.match(
     html,
     /^<div data-slot="typography" class="text-body-medium font-body-medium contents"><section aria-label="The approval of plan" data-approval="2"/,
@@ -612,7 +612,7 @@ test('the approval under a step: the try, when, and the words as they were writt
     /<p data-words="true" class="whitespace-pre-wrap break-words">Ship the second reading\.\nKeep the flag &lt;b&gt;off&lt;\/b&gt; by default\.<\/p>/,
     'as text, never as markup',
   );
-  const none = renderToStaticMarkup(createElement(Gates.Approved, { step: 'plan', approval: { try: 1, at, message: null } }));
+  const none = renderToStaticMarkup(createElement(Gates.Approved, { run: 'r-1', step: 'plan', approval: { try: 1, at, message: null } }));
   assert.match(none, /<p data-words="none"[^>]*>with no words<\/p>/);
   assert.ok(textsOf(html).join(' ').includes('handed your words'), `a gate lets what follows through\n${html}`);
   assert.ok(textsOf(none).join(' ').includes('handed the approval'), none);

@@ -284,11 +284,15 @@ const sentOf = (
 };
 
 /** What the step asks of the person as it is served: read whole for one run, and as the pass read it, at a gate alone, for a list. */
-const stepAsksIn = Effect.fnUntraced(function* (name: string, step: StepSpec | undefined, { e, run, views, judged, listed }: StepAt) {
+const stepAsksIn = Effect.fnUntraced(function* (
+  name: string,
+  step: StepSpec | undefined,
+  { e, run, steps, views, judged, listed }: StepAt,
+) {
   const stepAsks =
     listed || !step
       ? (judged.asking.get(name)?.asks ?? [])
-      : yield* stepAsksServed(run, step, closeoutReader(views, run)(name), undefined, true).pipe(over(e));
+      : yield* stepAsksServed(run, step, steps, closeoutReader(views, run)(name), undefined, true).pipe(over(e));
   return stepAsks.length ? { stepAsks } : {};
 });
 

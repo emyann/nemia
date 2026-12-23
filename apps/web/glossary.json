@@ -20,6 +20,11 @@
       "type": "AskAbout"
     },
     {
+      "term": "Ask's stand",
+      "meaning": "how the line of one thing a step asks around its gate reads (`askStandsOf`, `apps/web/src/lib/askStands.ts`, proved by `apps/web/contracts/ask-stands.contract.ts`): a thing to do, open or done; a wait met, never met without the person, on work that asks the person, or going on. Drawn by `apps/web/src/components/gate/AskRows.tsx` at the gate, under the approval and in a closeout's view. Neither a question to Nemia (Ask) nor the run's Asks of you, which is every step of a run that waits on the person.",
+      "type": "AskStands"
+    },
+    {
       "term": "Wait line",
       "meaning": "one condition a wait node waits on, as the step's head and glance draw it: its word, the writer's reason code in words and its whole message, from `apps/web/src/lib/waitLine.ts` (`waitLineOf`), proved by `apps/web/contracts/wait-line.contract.ts`.",
       "type": "WaitLine"
@@ -219,7 +224,7 @@
     },
     {
       "term": "Step part",
-      "meaning": "one step as every size of it is drawn — the graph's node, the waiting card's modal, and whole in the ledger, the bar and the step's page — from one model, `stepPartOf` (`apps/web/src/lib/stepPart.ts`): six slots in an order a size never changes, only leaves some out (head, asks of you, got, said, gave, detail), each `none` where it does not apply, of the try the address shows (`?try=<step>:<n>`, `tryShown`, `apps/web/src/lib/tryAddress.ts`, proved by `apps/web/contracts/try-shown.contract.ts`). Its head is the one writer of the words the step's card says (`headOf`).",
+      "meaning": "one step as every size of it is drawn — the graph's node, the waiting card's modal, and whole in the ledger, the bar and the step's page — from one model, `stepPartOf` (`apps/web/src/lib/stepPart.ts`): seven slots in an order a size never changes, only leaves some out (head, asks of you, approved, got, said, gave, detail), each `none` where it does not apply, of the try the address shows (`?try=<step>:<n>`, `tryShown`, `apps/web/src/lib/tryAddress.ts`, proved by `apps/web/contracts/try-shown.contract.ts`). Its head is the one writer of the words the step's card says (`headOf`).",
       "type": "StepPartModel"
     },
     {

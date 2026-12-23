@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord, dollars } from '../../../src/lib/money.ts';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
@@ -108,10 +108,9 @@ export default {
         throw new Refused(`the approval holds the proposal's caps with the person's over them — it holds ${JSON.stringify(file)}`);
 
       const caps = (await openedPart(page, gated)).locator(
-        `[data-part-detail] section[aria-label="The approval of ${gated}"] section[data-gate-budgets="approved"]`,
+        `section[aria-label="The approval of ${gated}"] section[data-gate-budgets="approved"]`,
       );
-      await openFold(await openedPart(page, gated), 'detail');
-      await expectVisible(caps, `read again, ${gated}'s approval, in its Detail, shows the caps it set`);
+      await expectVisible(caps, `read again, ${gated}'s approval shows the caps it set`);
       await expectRows(caps, { above: `$${above.usd}`, under: `$${under.given}` }, 'approved');
       await expectVisible(caps.locator('[data-why]', { hasText: above.why }), 'approved: and why the step proposed it');
       await expectVisible(caps.locator('[data-said]'), "approved: the run's line, what it spent and the most it may cost under these caps");

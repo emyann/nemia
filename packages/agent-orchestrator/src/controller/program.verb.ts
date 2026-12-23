@@ -8,7 +8,7 @@
  */
 import { Cause, Effect, type Duration } from 'effect';
 import { APPLIED_PREFIX, FACTORIES_PREFIX } from '../factory/door/index.ts';
-import { paced } from '../forget/prune/free.verb.ts';
+import { paced } from '../pace/paced.verb.ts';
 import { programsOnce } from '../program/program.verb.ts';
 
 /** The controller's backstop: how often it reads the factories' programs and the engine again with no write to wake it. */

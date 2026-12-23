@@ -171,7 +171,7 @@ Edit this file, never those.
 
 A project does not edit this file. It copies it to its root when it has no
 DESIGN.md of its own, writes its look there and generates its own theme with
-`--out` (the `ds-theme` skill, which the install brings).
+`--out` (the `ds-identity` skill, which the install brings).
 
 ## Colors
 

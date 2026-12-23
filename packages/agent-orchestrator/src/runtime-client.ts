@@ -358,6 +358,7 @@ export const taskStoreOps = (root: string) => {
   return {
     bodies: filesBodies(engineRoot(root)),
     list: asJournal(rows.list),
+    stamps: asJournal(rows.stamps),
     read: (taskId) => Effect.mapError(rows.read(taskId), (cause) => new JournalError({ taskId, message: cause.message })),
     readOnce: (taskId) => Effect.mapError(rows.readOnce(taskId), (cause) => new JournalError({ taskId, message: cause.message })),
     append: (taskId, entry) =>

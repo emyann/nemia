@@ -30,6 +30,18 @@ export const cardTriggered: CardTriggered = (card, matching) => {
   return { kind: 'queued', workflow: first.target.name, by };
 };
 
+/** Each trigger's selector parsed, once for the many cards a listing asks of it: undefined where it does not read. */
+const PARSED = new WeakMap<SelectingTrigger, { readonly selectors: ReturnType<typeof parseSelectors> | undefined }>();
+
+/** The selector of `trigger`, parsed; undefined where it does not read. */
+const selectorsOf = (trigger: SelectingTrigger) => {
+  const parsed = PARSED.get(trigger);
+  if (parsed !== undefined) return parsed.selectors;
+  const selectors = selectorsRefusal([trigger.selector]) === undefined ? parseSelectors([trigger.selector]) : undefined;
+  PARSED.set(trigger, { selectors });
+  return selectors;
+};
+
 /**
  * The triggers of `triggers` whose selector selects `labels`, a card's map as a selector reads it (`cardLabels`); a selector that does
  * not read selects nothing.
@@ -37,7 +49,10 @@ export const cardTriggered: CardTriggered = (card, matching) => {
  * @param triggers The card triggers of every factory.
  */
 export const matchingTriggers = <T extends SelectingTrigger>(labels: Readonly<Record<string, string>>, triggers: readonly T[]) =>
-  triggers.filter((t) => selectorsRefusal([t.selector]) === undefined && selectsLabels(parseSelectors([t.selector]), labels));
+  triggers.filter((t) => {
+    const selectors = selectorsOf(t);
+    return selectors !== undefined && selectsLabels(selectors, labels);
+  });
 
 /**
  * The card `card` as `cardTriggered` reads it, from what the listing knows of it.

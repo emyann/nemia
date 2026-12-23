@@ -85,6 +85,17 @@ describe("a workflow's needs are its page's frontmatter, which its body leaves o
     assert.deepEqual(workflowNeeds(dir), []);
     assert.equal(workflowBody(dir), '# Build\n');
   });
+  test('a page read again as it was is not parsed again, and one written since, or filled with other settings, is', () => {
+    const page = (check: string) =>
+      `---\ndescription: Builds it.\nsettings:\n  tool:\n    type: string\n    description: The tool.\n    default: one\nneeds:\n  - name: tool\n    message: the tool\n    check: ${check}\n---\n`;
+    const dir = withPage(page('command -v ${{ settings.tool }}'));
+    const { needs } = workflowNeedsRead(dir);
+    assert.equal(needs[0]?.check, 'command -v one');
+    assert.equal(workflowNeedsRead(dir).needs, needs, 'the needs it read before, not a second parse');
+    assert.equal(workflowNeedsRead(dir, { tool: 'two' }).needs[0]?.check, 'command -v two');
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), page('command -v other'));
+    assert.equal(workflowNeedsRead(dir).needs[0]?.check, 'command -v other');
+  });
   test('needs that do not read are none, and say why', () => {
     const read = workflowNeedsRead(withPage('---\nneeds:\n  - name: tool\n---\n'));
     assert.deepEqual(read.needs, []);

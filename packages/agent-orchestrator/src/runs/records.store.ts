@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { Actor } from 'objects';
 import { Effect, Option, Schema } from 'effect';
 import { StoreConfig } from '../config/config.store.ts';
 import { keepRun, keptRun, sweepKept } from './kept-runs.store.ts';
@@ -126,6 +127,9 @@ const MergeAskSchema = Schema.StructWithRest(
     sha: Schema.NonEmptyString,
     at: When,
     conflicts: Schema.optional(Schema.Array(Schema.String)),
+    message: Schema.optional(Schema.String),
+    head: Schema.optional(Schema.String),
+    actor: Schema.optional(Actor),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
 );
@@ -146,10 +150,17 @@ function mergeAskIn(text: string, step: string, n: number) {
     return (read.refused === 'at' ? 'it says no time it was given' : 'it is not an ask nemia refresh --base wrote') satisfies
       | RoundAsk
       | string;
-  const { loop, round, onto, sha, at, conflicts } = read.read;
-  return { step: loop, round, at, merge: { target: step, try: n, onto, sha, ...(conflicts ? { conflicts } : {}) } } satisfies
-    | RoundAsk
-    | string;
+  const { loop, round, onto, sha, at, conflicts, message, head, actor } = read.read;
+  const merge = {
+    target: step,
+    try: n,
+    onto,
+    sha,
+    ...(conflicts ? { conflicts } : {}),
+    ...(message === undefined ? {} : { message }),
+    ...(head === undefined ? {} : { head }),
+  };
+  return { step: loop, round, at, merge, ...(actor === undefined ? {} : { actor }) } satisfies RoundAsk | string;
 }
 
 /** The asks waiting among a run's (`asksIn`), a person's merges among its rounds. */
@@ -168,11 +179,23 @@ function allAsksIn(asks: readonly AskEntry[]) {
   return read;
 }
 
-/** What an ask holds, by its kind: the ask as its verb gave it, but a merge's, which holds its loop, round, base, commit and time. */
+/** What an ask holds, by its kind: the ask as its verb gave it, but a merge's, which holds its loop, round, base, commit and time, and what
+ * was said with it. */
 function askHeld(person: PersonRequest) {
   if (person.of !== 'base') return person.ask;
-  const { step, round, at, merge } = person.ask;
-  return { loop: step, round, onto: merge.onto, sha: merge.sha, at, ...(merge.conflicts ? { conflicts: merge.conflicts } : {}) };
+  const { step, round, at, merge, actor } = person.ask;
+  const { onto, sha, conflicts, message, head } = merge;
+  return {
+    loop: step,
+    round,
+    onto,
+    sha,
+    at,
+    ...(conflicts ? { conflicts } : {}),
+    ...(message === undefined ? {} : { message }),
+    ...(head === undefined ? {} : { head }),
+    ...(actor === undefined ? {} : { actor }),
+  };
 }
 
 /** Each kind of ask's reader: what it holds read as that ask, or why it is not one. */

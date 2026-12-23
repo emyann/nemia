@@ -29,7 +29,8 @@ const mergeTakenSpec = spec<(read: MergeTakenRead) => MergeTakenAct>({
       condition: ({ input: [r], output }) => (output === 'unread') === (r.trial === 'unread'),
     },
     neverWithoutTheBasesCommit: {
-      description: 'Where the trial answered and the commit of the base was not read, the send-back is refused: the work would be told no commit',
+      description:
+        'Where the trial answered and the commit of the base was not read, the send-back is refused: the work would be told no commit',
       condition: ({ input: [r], output }) => (output === 'noBase') === (r.trial !== 'unread' && !r.base),
     },
     sentBackForAConflictOrForWhatTheAskerSaid: {

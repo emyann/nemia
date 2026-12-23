@@ -434,6 +434,21 @@ export const RunStepStatus = Schema.Struct({
   gate: Schema.NullOr(StepGate).annotate({
     description: 'Its gate, awaiting approval or approved, with the budgets it proposes; null for a step that is no gate.',
   }),
+  sendBack: Schema.optionalKey(
+    Schema.Struct({
+      step: Schema.String.annotate({ description: 'The looping step whose loop does the work again, as nemia refresh takes it.' }),
+      command: Schema.String.annotate({ description: 'The command that sends the work back, its words left to write.' }),
+    }).annotate({
+      description:
+        "The loop a failed step's work can be sent back to, and the command that does (nemia refresh --base --message); absent where it cannot.",
+    }),
+  ),
+  now: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'What the step at work is about, in one sentence: the first sentence of the condition its check waits on, where one is written Unknown for its try, or sent back and what for, where its work was sent back; absent otherwise.',
+    }),
+  ),
   said: List(Said).annotate({ description: "Words said to the step's session while it ran (nemia say), as the engine journalled them." }),
   asked: Schema.NullOr(
     Schema.Struct({

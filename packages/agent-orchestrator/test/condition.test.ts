@@ -3,7 +3,9 @@
  * condition `ci-green`, one `retries:`): with nothing written it is checking and files no check, and its row says what it waits on; a
  * True written for its try files the check that passes it and the pass after files the review; a False files the check that refuses it,
  * the next try is filed and handed the writer's message, and once the retries are spent the run waits on a person; and a condition written
- * for an earlier try never decides a later one. The store is the file's own, at `ROOT`.
+ * for an earlier try never decides a later one. A False is said by the row as soon as it is written, whatever room the check's task has;
+ * the
+ * task asks no memory; and a condition written again after its False is judged again on a new try. The store is the file's own, at `ROOT`.
  */
 import { runRecord } from '../testing.ts';
 import { afterEach, test, vi } from 'vitest';
@@ -21,6 +23,7 @@ import { OWNER, advanceRun, CONDITION, decideRun, startRun, tickRun, runWith as 
 import { runsListed } from '../src/list/list.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { isRunLine } from '../src/feed/feed.ts';
+import { retriesSpent } from '../src/retry/retry-ask.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { readFeed } from './feed-sync.ts';
 
@@ -158,11 +161,37 @@ test('a True written for the try files the check that passes the step, and the n
   const spec = w.b.tasks.get(checks(w)[0] ?? '')?.spec;
   assert.deepEqual(
     [spec?.priority, spec?.resources],
-    [2, { requests: { memory: '3Gi' } }],
-    'a condition check goes at the checks’ priority and asks the checks’ default',
+    [2, { requests: { memory: '0' } }],
+    'a condition check goes at the checks’ priority and asks no memory, so no lack of room holds a decided condition',
   );
   w.b.settle(checks(w)[0] ?? '', 'succeeded', { exitCode: 0 });
   assert.deepEqual((await pass(w)).filed, ['review']);
+});
+
+test('a False written for the try is said by the row at once, its check not run yet: failed, naming the condition and its first sentence', async () => {
+  const w = await signedOff();
+  await write(w, 'False', 1, 'the build is red at abc. Its log is long.', 'person');
+  await pass(w);
+  assert.equal(checks(w).length, 1, 'the check is filed, and has not run');
+  const row = await rowOf(w);
+  assert.ok(row && 'reason' in row, JSON.stringify(row));
+  assert.deepEqual([row.message, row.reason, row.phase], ['failed ✗ check (exit 1)', 'CheckFailed', 'failed']);
+  assert.match(row.note ?? '', /ci-green.*the build is red at abc$/);
+});
+
+test('a condition written again after its False refused the step is judged again: one new try, no retries spent, no session filed', async () => {
+  const w = await signedOff();
+  await write(w, 'False', 1, 'the build is red', 'person');
+  await pass(w);
+  w.b.settle(checks(w)[0] ?? '', 'failed', { exitCode: 1 });
+  assert.deepEqual((await pass(w)).tried, []);
+  await write(w, 'Unknown', 1, 'the head moved');
+  assert.deepEqual((await pass(w)).tried, ['implement']);
+  const { tries, taskId } = runRecord(ROOT, w.id).steps.implement;
+  assert.deepEqual([tries?.map((t) => t.cause), taskId], [['condition'], `${w.id}-implement`]);
+  assert.equal(retriesSpent(runRecord(ROOT, w.id).steps.implement), 0);
+  assert.equal((await rowOf(w))?.message, 'checking', 'the False of the try before says nothing of this one');
+  assert.deepEqual((await pass(w)).tried, [], 'a second pass files none');
 });
 
 test('a False files the check that refuses the step, the next try is filed, and once the retries are spent the run waits on a person', async () => {

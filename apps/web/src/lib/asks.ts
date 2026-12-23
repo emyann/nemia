@@ -173,6 +173,8 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  *              signed off blocked the answer to its `needs` beside it (`--message`), or its check again, which needs no raise — or with
  *              its loop's round, the CLI's `retry --round --budget`. `message` is its word, with the amounts; `unfinished` whether its
  *              check did not finish
+ *   send-back  it failed past a loop whose work can be done again (`RunStep.sendBack`): that work sent back with what to fix, or its check
+ *              run again — never a session of its own. `loop` is the step that closes the loop, `said` why it failed, whole
  *   continue   the harness blocked its session, with nothing signed: a continue, with something to say if you like, which the package takes
  *              as the CLI's `retry` does — the tick stops the session, then files the try. Its part offers it, beside what the session
  *              said last
@@ -201,6 +203,7 @@ export type Offer =
       unfinished: boolean;
       questions: readonly Frozen<Question>[];
     } & NonNullable<StepView['raise']>)
+  | { step: string; case: 'send-back'; kind: 'retry'; loop: string; said: string }
   | { step: string; case: 'continue'; kind: 'retry' }
   | { step: string; case: 'enough'; kind: 'approve' };
 
@@ -210,7 +213,10 @@ export type OfferCase = Offer['case'];
 /** What a step's part answers with a row (`AnswerRow`): every offer but `continue`, which its part makes with `Continue`. */
 export type Answer = Exclude<Offer, { case: 'continue' }>;
 
-/** The answers a row of the Decide section asks with: every one but a raise, which has its own row (`RaiseRow`). */
+/**
+ * The answers a row of the Decide section asks with: every one but a raise and a send-back, each with its own row (`RaiseRow`,
+ * `SendBackRow`).
+ */
 export type RowAnswer = Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>;
 
 /**
@@ -255,6 +261,10 @@ export function offersOf(run: Offerable) {
     if (atHarness(step)) return [{ step: step.name, case: 'continue', kind: 'retry' }];
     if (!run.waitingOnYou.includes(step.name)) return [];
     const unfinished = step.check?.verdict?.result === 'unfinished';
+    if (step.sendBack) {
+      const said = failedCheckOf(failedInputOf(step.check))?.whole ?? step.note ?? step.message;
+      return [{ step: step.name, case: 'send-back', kind: 'retry', loop: step.sendBack.step, said }];
+    }
     if (step.raise) {
       const questions = askedIn(step.closeout);
       return [

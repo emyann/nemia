@@ -179,7 +179,20 @@ export function assess(read: AssessRead) {
   if (run.cancelledAt) return { ...nothing, unreachable: [], status: 'cancelled' } satisfies Assessment;
 
   const status = routedWords(steps, run, new Map([...stood].map(([name, st]) => [name, st.status])), closeoutOf);
-  const due = retriesDue(steps, run, phaseOf, closeoutOf, askedCloseout, verdictOf, asks, sessionBlocked, spendOf, checkKillOf, read.tipOf);
+  const due = retriesDue(
+    steps,
+    run,
+    phaseOf,
+    closeoutOf,
+    askedCloseout,
+    verdictOf,
+    asks,
+    sessionBlocked,
+    spendOf,
+    checkKillOf,
+    read.tipOf,
+    roundAsks,
+  );
   for (const r of due) status.set(r.step, 'running');
   const round = roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, roundAsks, spendOf, verdictOf);
   unspent(status, stood, roundSpans(steps, round));

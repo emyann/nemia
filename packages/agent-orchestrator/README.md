@@ -2676,6 +2676,11 @@ written False. A False refuses it as any failed check does and the run waits on 
 It takes `kind:`, `after:`, `gate:` and `place:`; load refuses any other key, an instruction, an empty or repeated list, `check:`
 beside it, and the node inside a loop's span. A factory hires no agent into it.
 
+A condition written again after its check's verdict was recorded is judged again by the tick (`conditionRejudged`, proved by
+`contracts/condition-rejudged.contract.ts`): a step refused by a False that now reads Unknown or True gets its next try, cause
+`condition`, with no `retries:` spent and nothing asked of a person. A row still checking says a False as soon as it is written. The
+check of a condition only prints that verdict, so it asks no memory (`requests.memory: '0'`) and never waits for room.
+
 ## Files a person gives the run: `wf start --input`
 
 A brief is text, and a step can read a screenshot or a spec from disk, but nothing told it where one was. For one run the
@@ -2952,7 +2957,8 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   that holds the old key still reads: the record decodes with the key dropped.
 - **`wf decide <run>` says where the branch stands**: ahead of the base branch, merged, gone or unread, and the commands that merge it.
   Where the trial merge collides it says so, and `wf refresh <run> <step> --base` files the step again to merge the base in
-  (*A loop's rounds*, `docs/architecture.md`). The merge is askable after the steps past the loop were filed, by any caller its role
+  (*A loop's rounds*, `docs/architecture.md`). With `--message "<what to fix>"` the work goes back even where it merges cleanly: the
+  loop's target brings the base in and fixes what the words say, and the reviewer reads only the commits since. The merge is askable after the steps past the loop were filed, by any caller its role
   allows: they run again after it, and only a step past the loop that is at work holds it off until it ends.
 - **A run's result is the work its last steps made** (`resultSteps`): the terminal steps' branches, never `main`, which would answer yes to
   everything. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.

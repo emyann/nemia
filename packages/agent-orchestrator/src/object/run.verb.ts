@@ -29,6 +29,9 @@ import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Retry } from '../retry/index.ts';
 import { stepRaise } from '../retry/index.ts';
 import { gatesOf, stepStatus } from '../status/status.ts';
+import { sendBackOf } from '../merge/merge.ts';
+import { mergeReads } from '../merge/merge.verb.ts';
+import { writtenFor } from '../condition/condition.ts';
 import { budgetWord } from '../money/money.ts';
 import { runInputGraph } from '../summary/graph.ts';
 import { bare, tryOf } from '../summary/reads.verb.ts';
@@ -50,7 +53,8 @@ import { type LastSaid, lastLineOf } from '../resource/checks.verb.ts';
 import { readOf, totalOf, usedOf } from '../resource/index.ts';
 import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold } from './run.model.ts';
 import { runNamespace } from '../run-list/index.ts';
-import { prunedWords } from '../record/record.ts';
+import { firstSentence, prunedWords } from '../record/record.ts';
+import { stepChecks } from '../step/step.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepsReading, triesIn } from './read.verb.ts';
@@ -246,6 +250,35 @@ const stepWord = ({ run, steps, views, judged }: StepAt, name: string) => {
   return stepStatus(bare(name), run, reads.phaseOf, reads.closeoutOf, reads.askedCloseout, steps, judged.spendOf, reads.verdictOf);
 };
 
+/**
+ * The loop a failed step's work can be sent back to, as the step serves it (`sendBackOf`): nothing where the step did not fail, where no
+ * loop is before it, or where a round or a merge of that loop is already due.
+ */
+const sendBackIn = ({ run, steps, views, judged }: StepAt, step: StepSpec | undefined) => {
+  const reason = step && judged.codes.get(step.name)?.reason;
+  if (!step || (reason !== 'CheckFailed' && reason !== 'Failed')) return {};
+  const { phaseOf, closeoutOf, askedCloseout, verdictOf } = raiseReads(run, views, steps);
+  const sendBack = sendBackOf(steps, run, step, mergeReads(steps, run, phaseOf, closeoutOf, askedCloseout, judged.spendOf, verdictOf), []);
+  return sendBack === null || judged.roundDue.has(sendBack.step) ? {} : { sendBack };
+};
+
+/**
+ * What a step at work is about, as the step serves it (`now`): the first sentence of the first condition its check waits on that is
+ * written Unknown for its try, or, while its session runs, what its work was sent back for. Nothing for any other step.
+ */
+const nowIn = ({ run, judged }: StepAt, step: StepSpec | undefined) => {
+  if (!step) return {};
+  const reason = judged.codes.get(step.name)?.reason;
+  if (reason === 'Checking') {
+    const words = stepChecks(step)
+      .flatMap((c) => (c.condition === undefined ? [] : [writtenFor(run, step.name, c.condition)]))
+      .find((c) => c?.status === 'Unknown' && c.message !== '')?.message;
+    return words === undefined ? {} : { now: firstSentence(words) };
+  }
+  const why = reason === 'Running' ? run.steps[step.name]?.tries?.at(-1)?.sentBack?.message : undefined;
+  return why === undefined ? {} : { now: `sent back: ${firstSentence(why)}` };
+};
+
 /** How many questions the step's closeout asks of a person it waits on (`Judged`'s `beside`), where it asks any. */
 const asksOf = (judged: RunReading['judged'], name: string) => {
   const asks = judged.beside.get(name)?.asks;
@@ -340,6 +373,8 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
       at.judgedItems,
       at.costs,
     ),
+    ...sendBackIn(at, judgedStep),
+    ...nowIn(at, judgedStep),
     said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
     asked: askedOf(judged.asked.get(name)),
     check: current.check,

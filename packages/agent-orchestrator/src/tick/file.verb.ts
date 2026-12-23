@@ -268,7 +268,7 @@ const fileRecheck = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried
   if (!beside) return;
   out.tried.push(r.step);
   f.notes.push(said);
-  const next = keptChecks(f, step, nextTry(record, r), record.check, r.check);
+  const next = keptChecks(f, step, nextTry(record, r), record.check, r.check, r.again);
   run.steps[r.step] = isWaitNode(step) && !next.check ? { ...next, check: waitCheck(run, step, (next.tries?.length ?? 0) + 1) } : next;
   out.rechecked.push(r.step);
   if (only) yield* fileOneCheck(f, r.step, only, beside);
@@ -682,8 +682,16 @@ const besideChecks = Effect.fnUntraced(function* (f: Filing, name: string, check
  * @param record The step's record on the new try (`nextTry`).
  * @param behind The check of the try behind it.
  * @param only The one check a person's recheck runs again (`--check`); absent, every one that did not pass.
+ * @param again The checks judged again though one passed, since its condition was written again (`Retry.again`).
  */
-const keptChecks = (f: Filing, step: StepSpec, record: StepRecord, behind: StepRecord['check'], only?: string) => {
+const keptChecks = (
+  f: Filing,
+  step: StepSpec,
+  record: StepRecord,
+  behind: StepRecord['check'],
+  only?: string,
+  again: readonly string[] = [],
+) => {
   const plan = stepChecks(step);
   const first = plan[0];
   if (!behind?.tasks || plan.length < 2 || !first) return record;
@@ -691,7 +699,8 @@ const keptChecks = (f: Filing, step: StepSpec, record: StepRecord, behind: StepR
   const tasks = Object.fromEntries(
     plan.map((c) => {
       const was = behind.tasks?.[c.name];
-      const kept = only === undefined ? was && f.reads.phaseOf(was) === 'succeeded' : c.name !== only;
+      const passed = was && f.reads.phaseOf(was) === 'succeeded' && !again.includes(c.name);
+      const kept = only === undefined ? passed : c.name !== only;
       return [c.name, kept && was ? was : checkTaskId(f.run, step.name, n, c.name)];
     }),
   );
@@ -757,7 +766,8 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
 /**
  * A check that waits on a condition, once its condition is decided for the try the step is on (`conditionStanding`): filed as a task of
  * its own that prints the writer's message and exits 0 where it was written True, 1 where False, so every reader of a check's task (its
- * verdict, its output handed to the next try, `retries:`) reads it as it reads any check. Filed nothing while it is not written, written
+ * verdict, its output handed to the next try, `retries:`) reads it as it reads any check. It asks no memory of the machine, so a verdict
+ * already written never waits for room behind real work. Filed nothing while it is not written, written
  * Unknown, or written for another try: the step stays checking, and its row says what it waits on (`conditionWaitWords`,
  * `src/condition/condition.ts`).
  */
@@ -766,8 +776,6 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
   const standing = standingOfCondition(run, name, condition);
   if (standing === 'running') return;
   const written = writtenFor(run, name, condition);
-  const step = stepNamed(f, name);
-  const byDefault = yield* setting('checkMemoryRequest');
   yield* asked(
     'file',
     e.file({
@@ -777,7 +785,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
       brief: `condition: ${condition}`,
       cwd: recordNamed(run, name).workspace ?? run.workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
-      ...checkRequestOf(step, byDefault),
+      resources: { requests: { memory: '0' } },
       config: {
         command: ['sh', '-c', `printf '%s\\n' "$WF_CONDITION_MESSAGE"; exit ${standing === 'passed' ? 0 : 1}`],
         env: { WF_CONDITION: condition, WF_CONDITION_MESSAGE: written?.message ?? '' },

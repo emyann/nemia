@@ -424,6 +424,15 @@ export const OFFERS = {
     button: 'Raise budget',
     buttons: { round: 'Raise budget', recheck: 'Recheck', answer: 'Raise and answer' },
   },
+  'send-back': {
+    said: 'failed',
+    form: (step: string) => `Send back the work of ${step}`,
+    field: () => 'What to fix (optional)',
+    placeholder: 'What to fix. Empty: what is said above.',
+    button: 'Send back',
+    again: 'Check again',
+    asked: 'sent back; the next tick files it',
+  },
   continue: {
     said: 'is asked to stop; its next try follows',
     form: (step: string) => `Continue ${step}`,

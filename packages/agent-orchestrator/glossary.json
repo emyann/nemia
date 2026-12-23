@@ -1030,7 +1030,7 @@
     },
     {
       "term": "Try cause",
-      "meaning": "why a try was moved behind the next: `retries`, `signoff`, `continue`, `fresh`, `recheck`, `round`, `merge` or `back`, one closed set (`TRY_CAUSES`). A record's former `then` reads as `cause`, and its former `nudge` as `continue`.",
+      "meaning": "why a try was moved behind the next: `retries`, `signoff`, `continue`, `fresh`, `recheck`, `condition` (a check judged again, its condition written again), `round`, `merge` or `back`, one closed set (`TRY_CAUSES`). A record's former `then` reads as `cause`, and its former `nudge` as `continue`.",
       "type": "TryCause",
       "see": {
         "label": "Trying again",
@@ -1041,6 +1041,15 @@
       "term": "Tip",
       "meaning": "the commit a step's branch was at when the run filed its check, as the pass read it (`CheckTask.tip`), kept on the check and on the try it moves behind with. A step that signed off blocked after that check failed may have it run again (`nemia retry --recheck`) only while its branch is still at that commit (`blockedRecheck`).",
       "type": "BlockedRecheck",
+      "see": {
+        "label": "Trying again",
+        "href": "/workflows/#trying-again"
+      }
+    },
+    {
+      "term": "Send-back",
+      "meaning": "a loop's work filed again on its base, on the round it is on, for a conflict or for what the asker said (`nemia refresh --base --message`): the target's session is continued with those words, the reviewer reads the commits since the head it read, and every step past the loop runs again. Who asked it and why are kept on each try it moves behind (`EarlierTry.sentBack`, `packages/agent-orchestrator/src/retry/retry-ask.ts`).",
+      "type": "MergeSaid",
       "see": {
         "label": "Trying again",
         "href": "/workflows/#trying-again"

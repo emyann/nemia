@@ -24,6 +24,7 @@ import { Facts, HEADING, pathRow, readRows, TrialMerges } from '../step/Facts';
 import { AskedRow, Asks, QuestionsForm } from './Questions';
 import { EnoughRow } from '../step/Enough';
 import { RaiseRow } from './Raise';
+import { SendBackRow } from './SendBackRow';
 import { container, dashed, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, Button, Radio, RadioGroup, Tag, TextField } from '@/components/ui/ds';
@@ -190,12 +191,14 @@ export function Offers({
 
 /**
  * One row of the Answer section, for the offer `offer`, whose command's line is `line` (`step.commands[offer.kind]`): a raise with its
- * amount (`RaiseRow`), a step whose closeout asks questions as data answered by choosing (`QuestionsForm`), a loop out of rounds
+ * amount (`RaiseRow`), a failed step's work sent back (`SendBackRow`), a step whose closeout asks questions as data answered by choosing
+ * (`QuestionsForm`), a loop out of rounds
  * approved as it stands (`EnoughRow`), every other a try (`OfferRow`). Drawn wherever a step's answer is: the Decide section, and a
  * step a message links to (`components/nemia/chat/ChatBrought.tsx`). A `<li>`, so its parent is a list.
  */
 export function AnswerRow({ runId, offer, line }: { runId: string; offer: Answer; line: string }) {
   if (offer.case === 'raise') return <RaiseRow runId={runId} offer={offer} />;
+  if (offer.case === 'send-back') return <SendBackRow runId={runId} offer={offer} />;
   if (offer.case === 'answer' && offer.questions.length > 0) return <QuestionsForm runId={runId} offer={offer} />;
   if (offer.case === 'enough') return <EnoughRow runId={runId} offer={offer} line={line} />;
   return <OfferRow runId={runId} offer={offer} />;

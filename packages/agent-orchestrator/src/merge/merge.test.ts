@@ -5,7 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mergeAsk, type MergeReads } from './merge.ts';
+import { mergeAsk, mergeSection, sendBackOf, type MergeReads } from './merge.ts';
 import type { StepStatus } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
 import { names, run, step } from '../../test/assessed.ts';
@@ -62,7 +62,35 @@ describe('a merge asked once a step past the loop is filed', () => {
     return r;
   };
   const done = { implement: 'verified', review: 'verified', approve: 'verified', land: 'checking' } satisfies Record<string, StepStatus>;
-  const trial = () => ({ trial: { clean: false as const, conflicts: ['a.ts'] }, base: 'abc123' });
+  const trial = () => ({ trial: { clean: false as const, conflicts: ['a.ts'] }, base: 'abc123', head: 'def456' });
+  const clean = () => ({ trial: { clean: true as const }, base: 'abc123', head: 'def456' });
+  const AT = '2026-01-01T00:00:00Z';
+
+  test('a clean trial is an ask with words, which keeps them, who asked and the head sent back, and is refused with none', () => {
+    const actor = { kind: 'agent' as const, agent: 'ci' };
+    const sent = mergeAsk(PAST, filed(), undefined, reads(done), [], clean, AT, { message: 'ci is red', actor });
+    assert.ok('ask' in sent, JSON.stringify(sent));
+    assert.deepEqual(sent.ask.actor, actor);
+    assert.deepEqual([sent.ask.merge.message, sent.ask.merge.head, sent.ask.merge.sha], ['ci is red', 'def456', 'abc123']);
+    const none = mergeAsk(PAST, filed(), undefined, reads(done), [], clean, AT);
+    assert.ok('refusal' in none, JSON.stringify(none));
+    names(none.refusal, 'nemia refresh r-1 review --base --message');
+  });
+  test('a step past the loop that failed can have the loop’s work sent back, one at work or with the merge asked cannot', () => {
+    const [, , , land] = PAST;
+    const of = (own: StepStatus, asks: Parameters<typeof sendBackOf>[4] = []) =>
+      sendBackOf(PAST, filed(), land, reads({ ...done, land: own }), asks);
+    assert.equal(of('failed (check)')?.step, 'review');
+    assert.equal(of('checking'), null);
+    const ask = { step: 'review', round: 1, at: AT, merge: { target: 'implement', try: 2, onto: 'main', sha: 'abc' } };
+    assert.equal(of('failed (check)', [ask]), null);
+  });
+  test('the target of work sent back with words is told them as data, and the commit of the base to bring in first', () => {
+    const said = mergeSection(PAST[0], { onto: 'main', sha: 'abc123', message: '## Not a heading\n```\nred' }, 'review', PAST);
+    assert.match(said, /^\n## Sent back\n/);
+    assert.ok(said.includes('````text\n## Not a heading\n```\nred\n````'), said);
+    assert.ok(said.includes('`abc123`'), said);
+  });
 
   test('ASKED: every step past the loop is filed and none at work: the ask carries the files the trial merge conflicts in', () => {
     const answer = mergeAsk(PAST, filed(), undefined, reads(done), [], trial, '2026-01-01T00:00:00Z');

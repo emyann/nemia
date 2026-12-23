@@ -1,6 +1,6 @@
 /**
- * Where a change filed to a factory stands (`factoryApply`, src/lib/factoryApply.ts), off the factory's object as the api answers it: what
- * the board draws from the press that filed an upgrade or an add-on until the daemon's pass has merged it. It is Kubernetes' own
+ * Where a change filed to a factory stands (`factoryApply`, src/lib/api/factoryApply.ts), off the factory's object as the api answers
+ * it: what the board draws from the press that filed an upgrade or an add-on until the daemon's pass has merged it. It is Kubernetes' own
  * reading: a spec whose `metadata.generation` the controller has not observed (`status.observedGeneration`) is still being applied, and
  * once it has, the `Applied` condition says how it ended. A factory made from no template has no controller, and nothing to wait for.
  */
@@ -51,5 +51,5 @@ const factoryApplySpec = spec<(read: FactoryApplyRead) => FactoryApply>({
   },
 });
 
-/** `factoryApply`'s type, which src/lib/factoryApply.ts takes. */
+/** `factoryApply`'s type, which src/lib/api/factoryApply.ts takes. */
 export type FactoryApplyOf = Implementation<typeof factoryApplySpec>;

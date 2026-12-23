@@ -686,7 +686,7 @@ describe('stillSending and herWaitRead: the words sent and not answered, and wha
     const read = (events: readonly ChatEvent[]) => herWaitRead({ ...CHAT_DOWN, up: true }, events, chatItems(events));
     assert.equal(read([mine('p:1', 'go', null)]).undelivered, true);
     assert.equal(read([mine('p:1', 'go')]).undelivered, false);
-    assert.equal(read([{ ...mine('p:1', 'go', null), from: 'peer', name: 'grace' }]).undelivered, false);
+    assert.equal(read([{ ...mine('p:1', 'go', null), from: 'peer', name: 'reviewer' }]).undelivered, false);
   });
   test('a call at work is hers to show only where the talk ends on it', () => {
     const call = { kind: 'call', id: 'c:1', at, tool: 'Read', sentence: 'Read a file', state: 'running' } satisfies ChatEvent;

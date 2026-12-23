@@ -1,4 +1,4 @@
-import type { FactoryApplyOf } from '../../contracts/factory-apply.contract.ts';
+import type { FactoryApplyOf } from '../../../contracts/factory-apply.contract.ts';
 
 /**
  * Where the last change filed to a factory stands, off what its object says: still being applied until the controller has read it,

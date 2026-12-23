@@ -8,7 +8,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { Schema } from 'effect';
 import type { FactoryApply } from '../../../contracts/factory-apply.contract.ts';
-import { factoryApply } from '../factoryApply.ts';
+import { factoryApply } from './factoryApply.ts';
 import { UnreadAnswer } from './read.ts';
 import { SIGN_IN_HELD } from './signInHeld.ts';
 import { askOnMount } from './mounted.ts';

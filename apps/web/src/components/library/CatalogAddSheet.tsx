@@ -304,7 +304,7 @@ function Adding({ factory, item, onClose }: { factory: string; item: string; onC
       {apply === 'held' ? (
         <div role="alert" data-add-held className="flex min-w-0 flex-col gap-1 text-failure">
           <Title size="small" component="h3">
-            Not added to {factory}
+            Not added
           </Title>
           <Body size="medium" component="p" className="break-words">
             {why}

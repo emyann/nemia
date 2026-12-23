@@ -9,8 +9,8 @@ import { cn } from '../../lib/utils';
 import { Refusal } from '../gate/Ask';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
-import { Pending, Reading, ReadingLines } from '@/components/look';
-import { Button, Radio, RadioGroup, Skeleton, Title } from '@/components/ui/ds';
+import { Pending, PendingLine } from '@/components/look';
+import { Button, Radio, RadioGroup, Title } from '@/components/ui/ds';
 import { CHOICE } from '@/lib/classes';
 
 /** What of a run its prune's question reads: whether it may be decided, the stamp of its decision, and what it left on disk. */
@@ -41,10 +41,7 @@ export function PruneQuestion({ run, onClose }: { run: PruneAsked; onClose: () =
   if (decidable && (!data || isPlaceholderData)) {
     return (
       <div data-prune-reading>
-        <Reading label="Reading merge state…" className="flex flex-col gap-3">
-          <ReadingLines widths={['w-full', 'w-2/3']} className="text-body-small" />
-          <Skeleton shape="rectangle" className="h-9 w-24" />
-        </Reading>
+        <PendingLine>Reading merge state…</PendingLine>
       </div>
     );
   }

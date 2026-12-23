@@ -19,7 +19,7 @@ import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from '@/c
  * (`usePickerRuns`) — and the form. `onClose` closes the surface it is asked in, once held or cancelled.
  */
 export function HoldQuestion({ run, onClose }: { run: Pick<RunView, 'id' | 'repo'>; onClose: () => void }) {
-  const { open, finished, more, older, reading, error } = usePickerRuns();
+  const { open, finished, more, older, olderReading, reading, error } = usePickerRuns();
   if (error) {
     return (
       <div className="space-y-3">
@@ -45,14 +45,34 @@ export function HoldQuestion({ run, onClose }: { run: Pick<RunView, 'id' | 'repo
         </Reading>
       </div>
     );
-  return <HoldForm id={run.id} runs={holdCandidates(run, [...open, ...finished])} older={more ? older : null} onClose={onClose} />;
+  return (
+    <HoldForm
+      id={run.id}
+      runs={holdCandidates(run, [...open, ...finished])}
+      older={more ? older : null}
+      olderReading={olderReading}
+      onClose={onClose}
+    />
+  );
 }
 
 /**
  * The runs to wait on, ticked, the why, and Hold. The run is read again once held, its record and the list each alone (`exact`), as a lift
  * reads them, and the popover closes as the frame's snackbar says it is held; a refusal stays in the form until something is changed.
  */
-function HoldForm({ id, runs, older, onClose }: { id: string; runs: RunView[]; older: (() => void) | null; onClose: () => void }) {
+function HoldForm({
+  id,
+  runs,
+  older,
+  olderReading,
+  onClose,
+}: {
+  id: string;
+  runs: RunView[];
+  older: (() => void) | null;
+  olderReading: boolean;
+  onClose: () => void;
+}) {
   const [until, setUntil] = useState<string[]>([]);
   const [why, setWhy] = useState('');
   const queryClient = useQueryClient();
@@ -79,6 +99,7 @@ function HoldForm({ id, runs, older, onClose }: { id: string; runs: RunView[]; o
         runs={runs}
         until={until}
         older={older}
+        olderReading={olderReading}
         isDisabled={hold.isPending}
         onChange={(value) => {
           setUntil(value);
@@ -123,12 +144,14 @@ function WaitFor({
   runs,
   until,
   older,
+  olderReading,
   isDisabled,
   onChange,
 }: {
   runs: RunView[];
   until: string[];
   older: (() => void) | null;
+  olderReading: boolean;
   isDisabled: boolean;
   onChange: (until: string[]) => void;
 }) {
@@ -155,7 +178,7 @@ function WaitFor({
           ))}
         </div>
       )}
-      {older && <ShowOlder onPress={older} />}
+      {older && <ShowOlder pending={olderReading} onPress={older} />}
     </CheckboxGroup>
   );
 }

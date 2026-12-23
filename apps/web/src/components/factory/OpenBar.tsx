@@ -7,6 +7,7 @@ import { barValue } from '@/lib/bar';
 import type { FeedStatus } from '@/lib/feedStatus';
 import { useBar } from '@/lib/useBar';
 import { GaugesBar } from '../frame/GaugesBar';
+import { SheetReading } from '../frame/SheetReading';
 import { StartBar } from './FactoryStart';
 
 const RunBar = lazy(() => import('../run/RunBar').then((m) => ({ default: m.RunBar })));
@@ -19,14 +20,15 @@ const WaitingBar = lazy(() => import('../run/WaitingBar').then((m) => ({ default
 /**
  * The bar the address opens, keyed by what it shows, so a switch to another thing starts from nothing; none while it is closed. A step's
  * is keyed by its run alone, so a switch to another step of the run keeps the tab a person picked. The gauges say `feed`, the workflow
- * feed's state. A bar's code is loaded when it first opens, so no page's first load holds a run's parts it does not draw; the gauges are
- * the frame's own and light, and the start's bar is in the entry beside the button that opens it (`RunsStart`).
+ * feed's state. A bar's code is loaded when it first opens, the shape of a panel standing meanwhile, so no page's first load holds a
+ * run's parts it does not draw; the gauges are the frame's own and light, and the start's bar is in the entry beside the button that
+ * opens it (`RunsStart`).
  */
 export function OpenBar({ feed }: { feed: FeedStatus }) {
   const { open } = useBar();
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<SheetReading label="Reading panel…" />}>
       <Chosen open={open} feed={feed} />
     </Suspense>
   );

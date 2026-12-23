@@ -2,6 +2,7 @@ import { ComboBox, Input, Label as FieldLabel, ListBox, ListBoxItem, Popover } f
 import { Body, Label } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
 import { CutField } from './CutField';
+import { SuggestionsWait } from './CutSearchPanel';
 import { CHOICE, CHOICES } from './CutSelect';
 import { FIELD_LABEL } from './CutTextField';
 
@@ -9,15 +10,17 @@ import { FIELD_LABEL } from './CutTextField';
 export type CutSuggestion = { id: string; label: string; hint?: string };
 
 /**
- * A line of text with suggestions under it, in the look's one field, the cut field: the label above, the suggestions in a list beside
- * the field as the text is typed. `suggestions` is what the caller offers for `text` (it filters); picking one is `onPick`, and Enter
- * on text no suggestion is highlighted for is `onSubmit`, so a value no suggestion holds can be given.
+ * A line of text with suggestions under it, in the look's one field, the cut field: the label above, the suggestions in a list beside the
+ * field as the text is typed. `suggestions` is what the caller offers for `text` (it filters), and `reading` says those for it are still
+ * being read; picking one is `onPick`, and Enter on text no suggestion is highlighted for is `onSubmit`, so a value no suggestion holds can
+ * be given.
  */
 export function CutComboBox({
   label,
   text,
   onText,
   suggestions,
+  reading = false,
   onPick,
   onSubmit,
   placeholder,
@@ -27,6 +30,7 @@ export function CutComboBox({
   text: string;
   onText: (text: string) => void;
   suggestions: readonly CutSuggestion[];
+  reading?: boolean;
   onPick: (id: string) => void;
   onSubmit: (text: string) => void;
   placeholder?: string;
@@ -66,6 +70,7 @@ export function CutComboBox({
         </Body>
       </CutField>
       <Popover className={CHOICES}>
+        {reading && <SuggestionsWait held={suggestions.length > 0} />}
         <ListBox className="max-h-72 overflow-auto outline-none">
           {(suggestion: CutSuggestion) => (
             <ListBoxItem id={suggestion.id} textValue={suggestion.label} className={CHOICE}>

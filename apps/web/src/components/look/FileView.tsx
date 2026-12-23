@@ -10,6 +10,7 @@ import { cn } from '@/components/ui/ds/utils';
 import { FileName } from './FileName';
 import { Glyph } from './Glyph';
 import { MarkOutline } from './GraphMark';
+import { Picture } from './Picture';
 
 /** How many names a list shows whole: a longer one is folded behind its count. */
 const FOLDED_AFTER = 12;
@@ -209,11 +210,11 @@ const linesOf = (content: FileContent) => {
   return [`${count} ${count === 1 ? 'line' : 'lines'}`];
 };
 
-/** A picture, contained in a box that scrolls on its own, never taller than most of the window. */
-function Picture({ src, alt }: { src: string; alt: string }) {
+/** A picture, contained in a box that scrolls on its own, never taller than most of the window, its place held while it is read. */
+function Pictured({ name, src, alt }: { name: string; src: string; alt: string }) {
   return (
     <div data-picture className="flex justify-center overflow-auto border border-outline-variant bg-surface-container p-2">
-      <img src={src} alt={alt} className="max-h-[70vh] max-w-full object-contain" />
+      <Picture src={src} alt={alt} label={`Reading ${name}…`} className="max-h-[70vh] max-w-full object-contain" />
     </div>
   );
 }
@@ -301,7 +302,7 @@ export function FileView({
           </>
         ))}
       {content.form === 'source' && <Source name={name} source={content.source} language={content.language} frontmatter={false} />}
-      {content.form === 'picture' && <Picture src={content.src} alt={content.alt} />}
+      {content.form === 'picture' && <Pictured name={name} src={content.src} alt={content.alt} />}
       {content.form === 'other' && <Other name={name} href={content.href} size={content.size} mediaType={content.mediaType} />}
       {note !== undefined && (
         <Body size="small" colorRole="on-surface-variant" component="div">

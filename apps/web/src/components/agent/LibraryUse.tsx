@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Pending, TextLink } from '@/components/look';
+import { Pending, Reading, ReadingLines, TextLink } from '@/components/look';
 import { Body, Button } from '@/components/ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { librarySkillQuery, removeLibrarySkill, type LibrarySkill } from '@/lib/api/skills';
@@ -103,7 +103,14 @@ export function LibraryUse({
   const { data: skill, error } = useQuery(librarySkillQuery(origin, name));
   if (error instanceof Error && skill === undefined)
     return <ReadTrouble what="who uses it" error={error} className="text-on-surface-variant" />;
-  if (skill === undefined) return null;
+  if (skill === undefined)
+    return (
+      <Reading label="Reading factories…">
+        <Body size="small" component="div">
+          <ReadingLines widths={['w-40']} />
+        </Body>
+      </Reading>
+    );
   return (
     <div data-library-skill-use className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
       <Body size="small" component="p" className="m-0 min-w-0 [overflow-wrap:anywhere]">

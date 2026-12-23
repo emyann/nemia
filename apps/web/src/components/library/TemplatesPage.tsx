@@ -3,13 +3,14 @@ import type { AddOn, Template } from 'objects';
 import { CutFrame, Glyph, TextLink, type GlyphName } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import { addOnsQuery } from '@/lib/api/addOns';
-import { factoriesQuery } from '@/lib/api/factories';
+import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { templatesQuery } from '@/lib/api/templates';
 import { addOnsFor, countWords, madeFrom, offeredTemplates } from '@/lib/packages';
-import { CatalogLine, OfficialTag, PackageProblems } from './PackageParts';
+import type { ReactNode } from 'react';
+import { CatalogLine, OfficialTag, PackageProblems, ReadBeside, type BesideRead } from './PackageParts';
 
 /** One fact of a template's card: its glyph, its heading and what it says. */
-function Fact({ glyph, title, children }: { glyph: GlyphName; title: string; children: string }) {
+function Fact({ glyph, title, children }: { glyph: GlyphName; title: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" data-template-fact={title}>
       <span className="flex items-center gap-2 text-on-surface-variant">
@@ -18,7 +19,7 @@ function Fact({ glyph, title, children }: { glyph: GlyphName; title: string; chi
           {title}
         </Label>
       </span>
-      <Body size="medium" component="span">
+      <Body size="medium" component="div">
         {children}
       </Body>
     </div>
@@ -27,9 +28,17 @@ function Fact({ glyph, title, children }: { glyph: GlyphName; title: string; chi
 
 /**
  * One template, as a card: its name (a link to its page), version and origin, what it is, and what it brings, the add-ons for it and
- * the factories made from it; each problem that stops it being applied.
+ * the factories made from it, once each is read; each problem that stops it being applied.
  */
-function TemplateCard({ template, addOns, factories }: { template: Template; addOns: readonly AddOn[]; factories: number | undefined }) {
+function TemplateCard({
+  template,
+  addOns,
+  factories,
+}: {
+  template: Template;
+  addOns: BesideRead<readonly AddOn[]>;
+  factories: BesideRead<Factory[]>;
+}) {
   const { name } = template.metadata;
   const { status } = template;
   return (
@@ -64,10 +73,21 @@ function TemplateCard({ template, addOns, factories }: { template: Template; add
             {`${countWords(status.agents.length, 'agents')}, ${countWords(status.skills.length, 'skills')}`}
           </Fact>
           <Fact glyph="step" title="Add-ons">
-            {addOns.length === 0 ? 'None' : addOns.map((one) => one.metadata.name).join(', ')}
+            <ReadBeside read={addOns} label="Reading add-ons…">
+              {(read) =>
+                addOnsFor(name, read)
+                  .map((one) => one.metadata.name)
+                  .join(', ') || 'None'
+              }
+            </ReadBeside>
           </Fact>
           <Fact glyph="factory" title="Factories">
-            {factories === undefined ? '…' : factories === 0 ? 'None' : countWords(factories, 'factories')}
+            <ReadBeside read={factories} label="Reading factories…">
+              {(read) => {
+                const made = madeFrom(name, read).length;
+                return made === 0 ? 'None' : countWords(made, 'factories');
+              }}
+            </ReadBeside>
           </Fact>
         </div>
       </article>
@@ -81,18 +101,13 @@ function TemplateCard({ template, addOns, factories }: { template: Template; add
  */
 export function TemplatesPage() {
   const { data } = useSuspenseQuery(templatesQuery);
-  const addOns = useQuery(addOnsQuery).data ?? [];
-  const factories = useQuery(factoriesQuery).data;
+  const addOns = useQuery(addOnsQuery);
+  const factories = useQuery(factoriesQuery);
   return (
     <article className="flex flex-col gap-6" data-templates-page>
       <CatalogLine />
       {offeredTemplates(data).map((template) => (
-        <TemplateCard
-          key={template.metadata.name}
-          template={template}
-          addOns={addOnsFor(template.metadata.name, addOns)}
-          factories={factories && madeFrom(template.metadata.name, factories).length}
-        />
+        <TemplateCard key={template.metadata.name} template={template} addOns={addOns} factories={factories} />
       ))}
       <Body size="medium" component="p" className="text-on-surface-variant">
         A factory is made from one template or from none: <TextLink to="/new-factory">Create a factory</TextLink>.

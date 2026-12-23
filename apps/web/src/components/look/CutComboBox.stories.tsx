@@ -39,3 +39,35 @@ export const Suggesting: Story = {
     await expect(args.onPick).toHaveBeenCalledWith('area=board');
   },
 };
+
+/** The suggestions for what is typed now are still read: the ones of before stay under the thin line. */
+export const ReadingAgain: Story = {
+  args: {
+    label: 'After',
+    text: 'board',
+    reading: true,
+    suggestions: [{ id: 'board-a-card', label: 'board: A card' }],
+    onText: fn(),
+    onPick: fn(),
+    onSubmit: fn(),
+  },
+  render: (args) => (
+    <div style={{ ...ON_PLAIN, width: 360, minHeight: 240 }}>
+      <CutComboBox {...args} />
+    </div>
+  ),
+  play: async ({ args, canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('combobox', { name: 'After' }));
+    const page = within(document.body);
+    if (args.suggestions.length > 0) {
+      await expect(await page.findByRole('progressbar', { name: 'Reading suggestions…' })).toBeInTheDocument();
+      await expect(page.getByRole('option', { name: 'board: A card' })).toBeVisible();
+    } else {
+      await expect(await page.findByText('Reading suggestions…')).toBeInTheDocument();
+      await expect(page.queryByRole('progressbar')).toBeNull();
+    }
+  },
+};
+
+/** None is held yet: the shape of a few. */
+export const ReadingFirst: Story = { ...ReadingAgain, args: { ...ReadingAgain.args, suggestions: [] } };

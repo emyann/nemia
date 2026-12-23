@@ -3,11 +3,12 @@ import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
 import { Body, Button, DropZone, FileTrigger } from '@/components/ui/ds';
-import { FileTree, FileView, Glyph, Pending, type FileContent, type FileTreeRow } from '@/components/look';
+import { FileTree, FileView, Glyph, Pending, Reading, ReadingLines, type FileContent, type FileTreeRow } from '@/components/look';
 import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from '@/lib/fileForms';
 import { startedCard } from '@/lib/inbox';
+import { ReadTrouble } from '../frame/ReadTrouble';
 import { Markdown } from '../markdown/Markdown';
 import { CardFile } from './CardFile';
 
@@ -122,15 +123,15 @@ function NotKept({ name, remove }: { name: string; remove: React.ReactNode }) {
 
 /**
  * An attached file in the reader: a picture previewed from the api; a file kept and small enough read as text, whose bytes decide whether
- * it is read as markdown, as source highlighted by its extension, or said by name, size and type with a download; a file too large said
- * so; and a file no longer kept said so, with nothing to show.
+ * it is read as markdown, as source highlighted by its extension, or said by name, size and type with a download, and why where it
+ * could not be read; a file too large said so; and a file no longer kept said so, with nothing to show.
  */
 function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileStatus; remove: React.ReactNode }) {
   const href = cardFileUrl(card, file.file);
   const mediaType = file.mediaType ?? null;
   const picture = file.kept && fileFormOf({ extension: extensionOf(file.name), mediaType, text: null }) === 'picture';
   const readable = file.kept && !picture && (file.size === undefined || file.size <= READ_MOST);
-  const { data: text, isPending } = useQuery({ ...cardFileTextQuery(card, file.file), enabled: readable });
+  const { data: text, error, isPending } = useQuery({ ...cardFileTextQuery(card, file.file), enabled: readable });
   const header = {
     glyph: <Glyph name={treeWordOf(file.name, mediaType).glyph} size={16} />,
     name: file.name,
@@ -142,12 +143,19 @@ function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileS
   if (picture) return <FileView {...header} about={about} content={{ form: 'picture', src: href, alt: file.name }} />;
   if (readable && isPending)
     return (
-      <Body size="medium" component="p">
-        Reading {file.name}…
-      </Body>
+      <Reading label={`Reading ${file.name}…`}>
+        <Body size="medium" component="div">
+          <ReadingLines widths={['w-1/2', 'w-full', 'w-11/12', 'w-5/6', 'w-full', 'w-2/3']} className="gap-2" />
+        </Body>
+      </Reading>
     );
   const { content, said } = contentOf(file, href, readable ? text : null);
-  const note = said ? `Stored as ${mediaType}; shown as text.` : undefined;
+  const note =
+    readable && text === undefined && error !== null ? (
+      <ReadTrouble what={file.name} error={error} size="small" />
+    ) : said ? (
+      `Stored as ${mediaType}; shown as text.`
+    ) : undefined;
   return <FileView {...header} about={about} content={content} note={note} />;
 }
 

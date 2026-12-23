@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Glyph, TEXT_LINK, type GlyphName } from '@/components/look';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { Glyph, Reading, TEXT_LINK, type GlyphName } from '@/components/look';
 import { ExternalLink } from 'lucide-react';
-import { Body, Title, Label } from '@/components/ui/ds';
+import { Body, Label, Skeleton, Title } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { DOCS_PAGES } from '@/lib/docs';
 import { TrustTag } from './TrustTag';
@@ -128,4 +129,33 @@ export function PackageProblems({ problems }: { problems: readonly string[] | un
       ))}
     </ul>
   );
+}
+
+/** Where a read beside the page's own stands: what it answered, undefined while it is out, and whether and why it failed. */
+export type BesideRead<T> = { readonly data: T | undefined; readonly isError: boolean; readonly error: unknown };
+
+/**
+ * What a page says from a read beside its own: `children` of what it answered, the shape of a line while it is out, and where it failed
+ * why, naming `what` was read, or in the room of one fact (no `what`) that it is not read.
+ */
+export function ReadBeside<T>({
+  read,
+  label,
+  what,
+  children,
+}: {
+  read: BesideRead<T>;
+  label: string;
+  what?: string;
+  children: (data: T) => ReactNode;
+}) {
+  if (read.data !== undefined) return children(read.data);
+  if (!read.isError)
+    return (
+      <Reading label={label}>
+        <Skeleton className="w-24" />
+      </Reading>
+    );
+  if (what === undefined) return <span className="text-on-surface-variant">Not read</span>;
+  return <ReadTrouble what={what} error={read.error} size="small" />;
 }

@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
 import { Body, Button, IconButton, Menu, SideSheet, Checkbox, snackbar } from '@/components/ui/ds';
-import { CutComboBox, CutPress, travelFrom } from '@/components/look';
+import { CutComboBox, CutPress, Reading, ReadingLines, travelFrom } from '@/components/look';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { factoriesQuery } from '@/lib/api/factories';
-import { cardBodyQuery, dropCard, inboxPageQuery, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
+import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
 import { type Started } from '@/lib/api/workflows';
 import { chainOffered, queueable, startedCard, unassigned, type CardRefusal } from '@/lib/inbox';
 import { sayWritten } from '@/lib/written';
@@ -13,6 +14,7 @@ import { copyAndSay, type CopySaid } from '@/lib/useCopy';
 import { FactoryCardStart, UnassignedStart } from '../factory/FactoryCardStart';
 import { ContextPicker } from '../agent/ContextPicker';
 import { ResendCard } from './ResendCard';
+import { useCardsFound } from './useCardsFound';
 
 /** What a card's action was refused with, told to the card to show: none where the action is tried again. */
 type Refused = (refusal: Omit<CardRefusal, 'entry'> | null) => void;
@@ -275,13 +277,7 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
     onSettled: read,
   });
   const [names, setNames] = useState(entry.after ?? []);
-  const found = useQuery({
-    ...inboxPageQuery({ fieldSelector: 'status.inPlay=true', search: text, limit: 8 }),
-    enabled: text.trim() !== '',
-  }).data;
-  const suggestions = (found?.entries ?? [])
-    .filter((e) => e.name !== entry.name && !names.includes(e.name))
-    .map((e) => ({ id: e.name, label: e.title ?? e.name, hint: e.name }));
+  const found = useCardsFound(text, [entry.name, ...names]);
   const change = (next: string[]) => {
     setNames(next);
     write.mutate(next);
@@ -293,7 +289,8 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
         label="Run it after"
         text={text}
         onText={setText}
-        suggestions={suggestions}
+        suggestions={found.suggestions}
+        reading={found.reading}
         onPick={(id) => {
           setText('');
           change([...names, id]);
@@ -304,6 +301,7 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
         }}
         placeholder="Find a card by its words"
       />
+      {found.error !== null && <ReadTrouble what="the cards" error={found.error} size="small" />}
       <ul aria-label="Runs after" className="space-y-1">
         {names.map((name) => (
           <li key={name} className="flex items-center gap-2">
@@ -339,7 +337,17 @@ function ReadsSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
 
 /** A started card's sending on, to a workflow its factory offers or none for its factory's card triggers. */
 function SendSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refused }) {
-  const offered = useQuery(factoriesQuery).data?.find((f) => f.name === entry.factory)?.workflows ?? [];
+  const { data: factories, error } = useQuery(factoriesQuery);
+  if (!factories && error) return <ReadTrouble what="the workflows" error={error} />;
+  if (!factories)
+    return (
+      <Reading label="Reading workflows…">
+        <Body size="medium" component="div">
+          <ReadingLines widths={['w-1/2', 'w-2/3', 'w-1/3']} className="gap-3" />
+        </Body>
+      </Reading>
+    );
+  const offered = factories.find((f) => f.name === entry.factory)?.workflows ?? [];
   return (
     <ResendCard
       entry={entry}

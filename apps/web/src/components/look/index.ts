@@ -40,6 +40,8 @@ export { Pager } from './Pager';
 export { PageName, Plate, type PlateHue } from './Plate';
 export { Pending } from './Pending';
 export { PendingButton } from './PendingButton';
+export { PendingLine } from './PendingLine';
+export { Picture } from './Picture';
 export { ProgressLine } from './ProgressLine';
 export { CheckTile, CheckTileGroup } from './CheckTile';
 export { RadioTile, RadioTileGroup } from './RadioTile';

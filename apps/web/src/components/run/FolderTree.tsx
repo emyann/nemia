@@ -6,6 +6,7 @@ import { folderTreeOf, type FolderTreeNode } from '../../lib/folderTree.ts';
 import { viewOpened } from '../../lib/viewAddress';
 import { Body, Tree, TreeItem, type TreeProps } from '../ui/ds';
 import { when } from '../step/Facts';
+import { Picture } from '@/components/look';
 import { bytesWord } from './Artifacts';
 
 /** A row's key, as the kit's Tree hands it back. */
@@ -31,7 +32,7 @@ function After({ file }: { file: StepArtifact }) {
 function Lead({ file }: { file: StepArtifact }) {
   if ('url' in file && file.kind === 'image')
     return (
-      <img
+      <Picture
         src={file.url}
         alt=""
         loading="lazy"

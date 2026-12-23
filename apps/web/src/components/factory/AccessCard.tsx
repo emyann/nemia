@@ -8,7 +8,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import { Refusal } from '@/components/gate/Ask';
-import { CutFrame, CutPress, RadioTile, RadioTileGroup, TextLink } from '@/components/look';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { CutFrame, CutPress, PendingLine, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
 import { Body, Button, Card, CardContent, IconButton, ModalDialog, Tag, Title } from '@/components/ui/ds';
 import { setAccess, type Factory } from '@/lib/api/factories';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery } from '@/lib/api/roles';
@@ -28,16 +29,22 @@ function Calls({ factory, rows }: { factory: string; rows: Parameters<typeof Ung
         Nothing would be blocked.
       </Body>
     );
-  const waiting = [own, cluster, ownBindings, clusterBindings].some((read) => read.data === undefined);
+  const reads = [own, cluster, ownBindings, clusterBindings];
+  const unread = reads.find((read) => read.data === undefined && read.isError);
+  const waiting = reads.some((read) => read.data === undefined);
   return (
     <div className="flex flex-col gap-3">
       <Body size="medium" data-access-warning>
         Would be blocked. Add a role rule, or enforce anyway.
       </Body>
-      {waiting ? (
-        <Body size="small" colorRole="on-surface-variant">
-          Reading roles…
-        </Body>
+      {unread ? (
+        <ReadTrouble what="the roles" error={unread.error} />
+      ) : waiting ? (
+        <Reading label="Reading roles…">
+          <Body size="medium" component="div">
+            <ReadingLines widths={['w-2/3', 'w-full', 'w-1/2']} className="gap-3" />
+          </Body>
+        </Reading>
       ) : (
         <UngrantedCalls
           rows={rows}
@@ -81,9 +88,7 @@ function EnforceDialog({
             {preview.isError ? (
               <Refusal error={preview.error} not="Not read" />
             ) : preview.data === undefined ? (
-              <Body size="medium" colorRole="on-surface-variant">
-                Reading calls…
-              </Body>
+              <PendingLine at="now">Reading calls…</PendingLine>
             ) : (
               <Calls factory={factory} rows={preview.data.refused} />
             )}

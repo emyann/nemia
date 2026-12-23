@@ -106,6 +106,39 @@ export const Searched: Story = {
   },
 };
 
+/** Lets go of the search `ReadAgain` holds. */
+let letGo = () => {};
+
+/** A search whose read is still out: the lines before stay under the thin line, said as what they are, until its own come. */
+export const ReadAgain: Story = {
+  parameters: {
+    msw: [
+      http.get(OUTPUT, async ({ request }) => {
+        const url = new URL(request.url);
+        if (url.searchParams.has('match')) await new Promise<void>((resolve) => (letGo = resolve));
+        return answered(url);
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await waitFor(() => expect(canvasElement.querySelector('[data-line="450"]')).not.toBeNull());
+    const search = page.getByRole('searchbox', { name: 'Search its lines' });
+    await userEvent.type(search, 'fail{Enter}');
+    await waitFor(() => expect(page.getByRole('progressbar', { name: 'Reading output…' })).toBeInTheDocument());
+    await expect(canvasElement.querySelectorAll('[data-line]').length).toBe(200);
+    const said = () => canvasElement.querySelector('[data-check-output-said]');
+    await expect(said()).toHaveTextContent('Lines 251–450 of its 450');
+    await expect(said()?.closest('[aria-busy="true"]')).not.toBeNull();
+    letGo();
+    await waitFor(() => expect(said()).toHaveTextContent('3 of its 450'));
+    await expect(page.queryByRole('progressbar')).toBeNull();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'ok{Enter}');
+    await waitFor(() => expect(page.getByRole('progressbar', { name: 'Reading output…' })).toBeInTheDocument());
+  },
+};
+
 /**
  * A search that finds more than a page holds: its last 200 matches, then Earlier pressed twice, each page back holding the 200 matches
  * before the page, down to the first match.

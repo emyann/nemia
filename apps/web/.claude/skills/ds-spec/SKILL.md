@@ -1,9 +1,22 @@
 ---
 name: ds-spec
-description: "Use when a design decision in this project's design system needs what Material Design 3 says: before building, reviewing or migrating a component in the ds folder (src/components/ui/ds), and whenever a size, a state, a colour role or a Do and Don't is in question. Reads the current spec, guidelines, accessibility rules and component tokens from m3.material.io, with no browser, cached per site version."
+description: "Use when a design decision in this project's design system needs what its default design, Material Design 3, says: before building, reviewing or migrating a component in the ds folder (src/components/ui/ds), and whenever a size, a state, a colour role or a Do and Don't is in question. Reads the current spec, guidelines, accessibility rules and component tokens from m3.material.io, with no browser, cached per site version."
 ---
 
 # ds-spec — the Material 3 spec on demand
+
+**The kit is three layers.** *Behaviour*: React Aria's keyboard, focus and
+accessibility, kept as it is. *Philosophy*: a design system's spec as the
+defaults, Material 3 today. *Identity*: this project's own look on top, said
+in its `DESIGN.md`. The philosophy says that something happens and gives a
+default; the identity says what it looks like, or turns it off.
+This skill reads the philosophy: what Material says, so that a default is
+understood before it is kept or changed. **It is the default, not the law.**
+Where the project's `DESIGN.md` says otherwise (its tokens, its `## Shapes
+and variants`, its `## Where we differ from Material`), the project's word
+holds, and a departure is named there, never made in silence. What Material
+says of accessibility (a target's size, contrast, a focus that shows) is the
+part to keep whatever the look.
 
 `md3.mjs` next to this file fetches m3.material.io's own JSON (the site is a
 client-rendered app; its content is plain, versioned JSON) and prints

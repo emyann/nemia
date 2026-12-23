@@ -142,7 +142,7 @@ export const heldKeptWords = (id: string) => `it is held, and a held run keeps i
  * @param id The run's id.
  */
 export const keepsWords = (id: string) =>
-  `this server keeps the worktrees of every run (WF_KEEP_WORKTREES=1): unset it and restart the daemon, or remove this one with nemia prune ${id}`;
+  `this server keeps the worktrees of every run (WF_KEEP_WORKTREES=1): unset it and restart the daemon, or remove this one with nemia prune ${id} --unmerged`;
 
 /**
  * What a person reads of files found beside a removed worktree, kept with the run's files: how many and where; null where there are none.

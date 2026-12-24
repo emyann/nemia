@@ -10,7 +10,7 @@ import type { StepSpec } from '../step/step.ts';
 import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { cardsRefused } from '../card-node/listed.verb.ts';
+import { cardsRefused } from '../card-node/listed-cards.store.ts';
 import { asksUnread, waitsRefused, waitsStood } from '../step-asks/asks-read.verb.ts';
 import { approvalHolds, stepAsksOf } from '../step-asks/step-asks.ts';
 import { downstreamOf } from '../workspace/workspace.ts';

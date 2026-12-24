@@ -2397,7 +2397,7 @@ each item is `{ kind, action, name, resourceVersion, body, labels, files }` (`CH
 acts on (`Card`, the one kind so far) and `action` one of `create`, `patch` or `delete`, and sign-off refuses an item whose action cannot be
 carried out, naming the field. `files` names files the run's own card carries, as `nemia get cards` lists them: a card filed carries each under its
 name by the same File id, no bytes copied, and a `patch` naming one replaces the card's files with them (an empty `files` keeps the card's
-own). Sign-off also refuses, back in the step's own session, what the store says of an item (`cardsRefused`, `src/card-node/listed.verb.ts`): a
+own). Sign-off also refuses, back in the step's own session, what the store says of an item (`cardsRefused`, `src/card-node/listed-cards.store.ts`): a
 label value the run's factory does not take, judged of a `patch` by the labels it changes, as `nemia label` judges them, and a file name the
 run's card does not carry, or any name in a run started from no card. It names the field, the card and what to give instead.
 `create` files each card under `<run>-<node>-<name>` with the item's labels and the run as its `from:`, so a name already

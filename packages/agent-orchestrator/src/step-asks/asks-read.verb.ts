@@ -11,7 +11,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { hasGate } from '../status/status.ts';
 import type { StepSpec } from '../step/step.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
-import { cardsRefused } from '../card-node/listed.verb.ts';
+import { cardsRefused } from '../card-node/listed-cards.store.ts';
 import { changeFields } from '../changes/index.ts';
 import { closeoutReader, keptParent, passParents, taskPhasesRead, type Parents } from '../views/views.verb.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';

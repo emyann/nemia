@@ -36,7 +36,7 @@ import {
   relabelled,
   type CardFiles,
   type OwnCard,
-} from './listed.verb.ts';
+} from './listed-cards.store.ts';
 import { itemWidens, proposalAct, type ProposalDone } from './proposal-act.verb.ts';
 
 /** What a card of a list stands as now (`standing`). */

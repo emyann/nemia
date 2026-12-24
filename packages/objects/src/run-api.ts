@@ -21,6 +21,8 @@ import {
   RunCancelled,
   RunConditionWrite,
   RunConditionWritten,
+  RunDutyWrite,
+  RunDutyWritten,
   RunAssign,
   RunAssigned,
   RunHeld,
@@ -43,8 +45,8 @@ import {
 /**
  * The query of a list of runs: a list's (`listQuery`), and `fieldSelector`, the runs in one state, in Kubernetes' spelling:
  * `status.state=<state>` (or `==`), or `status.state!=<state>`, a state of `RUN_STATES`; or the finished runs of one outcome,
- * `status.outcome=<outcome>` (or `==`), or every other run, `status.outcome!=<outcome>`, an outcome of `RUN_OUTCOMES`; one term. Kept
- * as its text, so a
+ * `status.outcome=<outcome>` (or `==`), or every other run, `status.outcome!=<outcome>`, an outcome of `RUN_OUTCOMES`; or the runs that
+ * owe a duty, `status.owes=<duty>` (or `==`), or every other, `status.owes!=<duty>`; one term. Kept as its text, so a
  * wrong one is refused in the package's words, a 422. A list asked by it carries the frame's parts (`RunStatus`, `RunListMeta`).
  */
 const runListQuery = {
@@ -52,7 +54,7 @@ const runListQuery = {
   fieldSelector: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'The runs in one state or outcome, as one term: status.state=<state> or status.state!=<state>, status.outcome=<outcome> or status.outcome!=<outcome>.',
+        'The runs in one state or outcome, or that owe one duty, as one term: status.state=<state> or status.state!=<state>, status.outcome=<outcome> or status.outcome!=<outcome>; or the runs that owe a duty a program answers, status.owes=<duty> or status.owes!=<duty>.',
     }),
   ),
 };
@@ -123,6 +125,12 @@ const runConditionParams = {
   condition: Schema.String.annotate({
     description: "The condition's name, one a check of the step waits on in its condition:, or the name of a thing to do the step asks.",
   }),
+};
+
+/** A duty of a run, by the condition that answers it. */
+const runDutyParams = {
+  ...runParams,
+  condition: Schema.String.annotate({ description: "The duty's name: the condition a program's duties: in its program.yaml names." }),
 };
 
 /** An action's answer, taken and not yet done: a 202. */
@@ -300,6 +308,15 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   }).annotate(
     OpenApi.Description,
     "Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Named as a thing to do the step asks around its gate, True says it is done and any other status that it is not, and only a person writes it. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.",
+  ),
+  HttpApiEndpoint.put('duty', '/api/namespaces/:namespace/runs/:name/conditions/:condition', {
+    params: runDutyParams,
+    payload: RunDutyWrite,
+    success: RunDutyWritten,
+    error: [...runActionErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    "Answers a duty a program holds in the run's setup or teardown, for the asking it is on: True says it is done, False that it failed and Unknown that it is under way. Taken from the program that declares the duty now and from a person, whose True skips it; refused to anyone else (403), for a duty the run has not (422), and before it is asked or for another asking (409). Answers RunDutyWritten: the duty as it stands.",
   ),
   HttpApiEndpoint.post('say', '/api/namespaces/:namespace/runs/:name/steps/:step/say', {
     params: runStepParams,

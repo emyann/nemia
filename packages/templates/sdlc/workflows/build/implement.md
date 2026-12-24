@@ -7,7 +7,8 @@ place: git
 context: 400k
 memoryRequest: ${{ settings.implementMemoryRequest }}
 budget: 50
-checks: [ { name: probe, memoryRequest: 256Mi, run: 'node "${WF_CARRIED_FILES:?nemia check: probe.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/probe.ts" check', after: [] }, { name: parts, memoryRequest: 256Mi, run: 'node "${WF_CARRIED_FILES:?nemia check: parts.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/parts.ts" check', after: [ probe ] }, { name: own, run: "{ ${{ settings.implementCheck }}; }", after: [ parts ] }, { name: local, run: "if [ -f \"$WF_CARRIED_FILES/pull-request.ts\" ] && node \"$WF_CARRIED_FILES/pull-request.ts\" declares-ci; then echo 'nemia ci: the CI context judges this head'; else { ${{ settings.localCheck }}; }; fi", after: [ own ] } ]
+checkMemory: ${{ settings.checkMemoryRequest }}
+checks: [ { name: probe, run: 'node "${WF_CARRIED_FILES:?nemia check: probe.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/probe.ts" check', after: [] }, { name: parts, run: 'node "${WF_CARRIED_FILES:?nemia check: parts.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/parts.ts" check', after: [ probe ] }, { name: own, memoryRequest: "${{ settings.implementCheckMemoryRequest }}", run: "{ ${{ settings.implementCheck }}; }", after: [ parts ] }, { name: local, memoryRequest: "${{ settings.localCheckMemoryRequest }}", run: "if [ -f \"$WF_CARRIED_FILES/pull-request.ts\" ] && node \"$WF_CARRIED_FILES/pull-request.ts\" declares-ci; then echo 'nemia ci: the CI context judges this head'; else { ${{ settings.localCheck }}; }; fi", after: [ own ] } ]
 retries: 2
 checkFailurePolicy:
   rules:

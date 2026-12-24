@@ -426,6 +426,7 @@ export { heldBy, requestClassOf, type AdmissionEntry } from './admission/index.t
 export { CANCEL } from './cancel/commands.verb.ts';
 export { ROUTE } from './gate/route.verb.ts';
 export { CONDITION } from './condition/condition.verb.ts';
+export { dutyAnswered } from './condition/duty.verb.ts';
 export { HOLD, RELEASE } from './wait/commands.verb.ts';
 export { ASSIGN } from './assignee/commands.verb.ts';
 export { WAIT, type WaitInput } from './await/commands.verb.ts';
@@ -747,6 +748,7 @@ export { mintJudged, retireJudged } from './role/role.verb.ts';
 export { ungrantedCallGet, ungrantedCallsList, ungrantedRecorded } from './role/ungranted.verb.ts';
 export { userGet, usersList } from './token/user-list.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
+export { outsideEditsNoticed } from './audit/outside-edit.verb.ts';
 export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
 export { slotsRead } from './cap/slots-read.verb.ts';

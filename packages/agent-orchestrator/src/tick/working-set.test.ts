@@ -36,6 +36,7 @@ import { Engine, Journal, type Sighting } from 'agent-runtime';
 import { asyncOps, plainEngine, type AsyncRunner } from '../../test/promised.ts';
 import type { Run } from '../run.ts';
 import { scratch } from 'test-kit/scratch';
+import { configGiven } from '../../test/config-given.ts';
 import { runGiven, runOver } from '../../test/placed.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { placeOver, unreadBy } from '../../test/place-over.ts';
@@ -558,7 +559,7 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
     const program = Effect.gen(function* () {
       const read = yield* informerReadNow(e, informerMemo(), true, git, sameJudgement);
       const own = (r: Run) =>
-        Effect.map(judgementsOf(e, ROOT, [r], git), (listed) => {
+        Effect.map(Effect.provide(judgementsOf(e, ROOT, [r], git), configGiven(ROOT)), (listed) => {
           const one = listed.runs.get(r.id);
           return one && 'judgement' in one && made === 'planted' ? { judgement: { ...one.judgement, names: ['planted'] } } : one;
         });

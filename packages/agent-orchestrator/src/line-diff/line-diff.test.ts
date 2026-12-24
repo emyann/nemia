@@ -4,7 +4,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { diff2Lines, diff3Lines, linesOf } from './lines.ts';
+import { diff2Lines, diff3Lines, linesOf } from './line-diff.ts';
 
 /** The lines `a b c` as a file holds them, one a line. */
 const file = (...words: string[]) => words.map((w) => `${w}\n`);

@@ -51,6 +51,21 @@ settings:
     description: "The memory the sessions of build's and quick's implement steps ask of the machine, a Kubernetes quantity such as 4Gi, by which the daemon admits them: they build, typecheck and run tests, and peak well above the daemon's default request. Each session keeps its limit, the daemon's default. Set it within the room the machine has when idle, its available memory less the daemon's reserved floor and the room kept for a person's turn: an ask that never fits that room waits in the queue for good. A factory on a smaller machine or repository sets it lower. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
     default: 4Gi
     group: Machine
+  checkMemoryRequest:
+    type: string
+    description: "The memory each check of build's and quick's implement steps asks of the machine where it names no amount of its own, a Kubernetes quantity such as 256Mi, by which the daemon admits it: sdlc's own scripts, and any check an add-on or this factory adds. A check that builds, typechecks or runs tests needs far more: name its own amount (localCheckMemoryRequest, implementCheckMemoryRequest, or memoryRequest: on a check you add). A check may use more than it asks, up to the daemon's limit. Empty asks the daemon's default for a check, 256Mi unless the machine sets another."
+    default: 256Mi
+    group: Machine
+  localCheckMemoryRequest:
+    type: string
+    description: "The memory the check local, which runs localCheck, asks of the machine, a Kubernetes quantity such as 2560Mi, by which the daemon admits it. Set it above the peak your checks and tests reach. With GitHub landing attached and a CI workflow declared, that check only prints a line: set it empty there, so it asks checkMemoryRequest and does not wait for memory it never uses."
+    default: 2560Mi
+    group: Machine
+  implementCheckMemoryRequest:
+    type: string
+    description: "The memory the check own, which runs implementCheck, asks of the machine, a Kubernetes quantity, by which the daemon admits it. Empty (the default) asks checkMemoryRequest, enough for a script that reads files. Set it, to 2560Mi for example, where implementCheck builds, typechecks or runs tests."
+    default: ""
+    group: Machine
   lightMemoryRequest:
     type: string
     description: "The memory the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, and intake's intake. Each keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."

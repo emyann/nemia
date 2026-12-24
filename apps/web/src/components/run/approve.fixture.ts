@@ -89,6 +89,7 @@ export const RUN: WaitingRun = {
   onDisk: { worktrees: true, files: true },
   setup: [],
   teardown: null,
+  owes: [],
   read: null,
   gates: [{ step: 'land' }],
   warning: null,

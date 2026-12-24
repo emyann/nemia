@@ -684,7 +684,7 @@ describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia get runs
       ENV.WF_MAX_RUNS = undefined;
       ENV.WF_MEMORY_RESERVED = undefined;
     }
-    const memory = `   sessions admitted by memory: a session waits until what it asks — its step's memory:, where it names one — fits the machine above the 2Gi kept for the daemon and the machine, and a check waits until what it asks — what a session asks — fits, going before a newer session (WF_MEMORY_REQUEST, WF_CHECK_MEMORY_REQUEST, WF_MEMORY_RESERVED)`;
+    const memory = `   sessions admitted by memory: a session waits until what it asks — its step's memory:, where it names one — fits the machine above the 2Gi kept for the daemon and the machine, and a check waits until what it asks — 256Mi, where neither it nor its step names an amount — fits, going before a newer session (WF_MEMORY_REQUEST, WF_CHECK_MEMORY_REQUEST, WF_MEMORY_RESERVED)`;
     const holds = `   holds ${ROOT} as pid ${process.pid} — a second daemon, the api or a nemia up, or a nemia tick, on this store is refused while it ticks (daemon.json)`;
     const promise = checkoutPromiseLine(runningRelease());
     const promised = promise ? [`   ${promise}`] : [];

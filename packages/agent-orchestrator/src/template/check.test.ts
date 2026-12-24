@@ -840,6 +840,27 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(bound, 'rolebindings/readers/rolebinding.yaml', ['spec', 'subjects', 0, 'namespace'], 'names a namespace');
     assertRefused(bound, 'rolebindings/readers/rolebinding.yaml', ['spec', 'roleRef', 'name'], 'carry roles/absent/role.yaml');
   });
+  test('a duty of a program is taken as one of its writes: names it, and each that names nothing is refused where it stands', () => {
+    const FILE = 'programs/keeper/program.yaml';
+    const duty = (duties: unknown, more: Record<string, unknown> = {}) =>
+      refusalsOf((docs) => {
+        const held: Record<string, unknown> = docs;
+        held[FILE] = doc('Program', 'keeper', { run: 'node keeper.ts', writes: ['ready', 'gone', 'worktree', 'dependencies'], duties });
+        for (const [name, spec] of Object.entries(more)) held[`programs/${name}/program.yaml`] = doc('Program', name, spec as never);
+      });
+    const one = (condition: string, phase = 'setup', rest = {}) => [{ condition, phase, ...rest }];
+    const at = (key: string, i = 0) => ['spec', 'duties', i, key];
+    assert.deepEqual(duty([...one('ready', 'setup', { optional: true }), ...one('gone', 'teardown')]), []);
+    assert.deepEqual(duty(one('${{ settings.check }}')), [], 'a condition a setting writes is read once rendered');
+    assertRefused(duty(one(' ')), FILE, at('condition'), 'writes:');
+    assertRefused(duty(one('other')), FILE, at('condition'), 'writes:');
+    assertRefused(duty(one('ready', 'step')), FILE, at('phase'), 'teardown');
+    assertRefused(duty(one('gone', 'teardown', { optional: true })), FILE, at('optional'), 'teardown');
+    assertRefused(duty([...one('ready'), ...one('ready', 'teardown')]), FILE, at('condition', 1), 'keeper');
+    for (const own of ['worktree', 'dependencies']) assertRefused(duty(one(own)), FILE, at('condition'), own);
+    const second = { run: 'node other.ts', writes: ['ready'], duties: one('ready') };
+    assertRefused(duty(one('ready'), { other: second }), 'programs/other/program.yaml', at('condition'), 'keeper');
+  });
   test('every refusal comes back at once, sorted by file', () => {
     const refusals = refusalsOf(
       (d) => {

@@ -11,6 +11,7 @@ import { SETUP_WAIT } from '../setup/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import { conditionWaitWords, overdueConditions, standingOfCondition, writtenFor } from '../condition/condition.ts';
+import type { RunDuty } from '../duty/index.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
@@ -210,6 +211,11 @@ export interface ListingInput {
    * its writer runs, is not started or is down, with what to type. Left out, it says no more than that its writer runs in the factory.
    */
   readonly writerOf?: ((condition: string) => ConditionWriter) | undefined;
+  /**
+   * What a program's duty of the run's setup says now (`dutyWords`): once it is late, whether the program runs and the command that skips
+   * it. Left out, a step that waits for one says no more than what was asked and answered.
+   */
+  readonly dutyWordsOf?: ((duty: RunDuty) => string | null) | undefined;
   /**
    * The pass's clock, in milliseconds since the epoch. A `checking` step whose check waits on a condition written Unknown for
    * `CONDITION_PATIENCE` or longer says `awaiting condition` (reason `AwaitingCondition`, phase `waiting`). Left out, no row is overdue.
@@ -496,6 +502,7 @@ function listedSteps(
     ranOnOf = () => undefined,
     parkedOf = () => undefined,
     holds,
+    dutyWordsOf,
   }: ListingInput,
   assessed: Assessment,
   stoodOf: (step: StepSpec) => Stood,
@@ -512,7 +519,7 @@ function listedSteps(
   const atGates = new Set<string>();
   const priced = new Set<string>();
   const rows = steps.map((step) => {
-    const row: Listing['steps'][number] = setupRow(run, assessed, step.name) ?? lineOf(step);
+    const row: Listing['steps'][number] = setupRow(run, assessed, step.name, dutyWordsOf) ?? lineOf(step);
     const spent = stepSpend(run, step.name, spendOf);
     const cost = spendKnown(spent) && !priced.has(step.name) ? { cost: spentWord(spent) } : {};
     const retry = due.find((r) => r.step === step.name);
@@ -568,7 +575,6 @@ function listedSteps(
     return { name, ...taskWord(status, taskId, closeoutOf(name), { phaseOf, parkedOf, waitingOf, sessionBlocked }), branch };
   }
 
-  const total = runSpend(run, spendOf);
   const decide = assessed.toDecide;
   return {
     steps: asking(rows, steps, run, waitingOnYou, closeoutOf, gatesAsk),
@@ -576,7 +582,7 @@ function listedSteps(
     waiting,
     ...(holdOf(run) && !run.cancelledAt ? { holding: holds ? [...holds] : heldOn(holdOf(run) ?? { until: [] }) } : {}),
     ...(held ? { slot: held } : {}),
-    ...(spendKnown(total) ? { cost: spentWord(total) } : {}),
+    ...costOf(runSpend(run, spendOf)),
     ...(decide ? { toDecide: decide } : {}),
   };
 }
@@ -600,12 +606,20 @@ function budgetStatus(step: StepSpec, status: StepStatus, read: { run: Run; step
     .join(', ')}`;
 }
 
+/** What was spent as a listing says it: nothing where it is not known. */
+const costOf = (spent: ReturnType<typeof runSpend>) => (spendKnown(spent) ? { cost: spentWord(spent) } : {});
+
 /** The row of a step its run's setup holds, `waiting on setup: <why>` (`waitingOnSetup`): undefined for any other. */
-const setupRow = (run: Pick<Run, 'steps'>, assessed: Assessment, name: string) => {
+const setupRow = (run: Pick<Run, 'steps'>, assessed: Assessment, name: string, dutyWordsOf: ListingInput['dutyWordsOf']) => {
   const held = assessed.waitingOnSetup?.find((one) => one.step === name);
   if (held === undefined) return undefined;
   const branch = run.steps[name]?.branch ?? null;
-  return { name, message: `${SETUP_WAIT}: ${held.message}`, ...coded({ reason: 'Waiting', on: 'setup' }), branch };
+  return {
+    name,
+    message: `${SETUP_WAIT}: ${(held.duty && dutyWordsOf?.(held.duty)) ?? held.message}`,
+    ...coded({ reason: 'Waiting', on: 'setup' }),
+    branch,
+  };
 };
 
 /** The row of a step whose task the engine has no record of: `lost`, with the task it names. */

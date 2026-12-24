@@ -454,7 +454,14 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
     required: ['role', 'description'],
   },
   Skill: { fields: { fetch: { fields: {}, rest: 'not-yet' } } },
-  Program: { fields: { run: 'words', writes: 'strings' }, required: ['run', 'writes'] },
+  Program: {
+    fields: {
+      run: 'words',
+      writes: 'strings',
+      duties: { list: { fields: { condition: 'words', phase: 'words', optional: 'boolean' }, required: ['condition', 'phase'] } },
+    },
+    required: ['run', 'writes'],
+  },
   Role: 'any',
   RoleBinding: 'any',
   ClusterRoleBinding: 'any',

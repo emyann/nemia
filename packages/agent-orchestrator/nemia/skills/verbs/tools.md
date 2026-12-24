@@ -590,7 +590,7 @@ Its arguments:
 ## condition
 
 ```text
-  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
+  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
     write a condition a check of the step waits on (condition: <name> in its checks:): True lets
     the step go on, False refuses it as a failed check is (it counts against retries:, then waits
     on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -607,6 +607,10 @@ Its arguments:
     <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
     says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
     writes it, at the gate or once the step is approved; a wait is met by the work it names.
+    nemia condition <runId> <name>, with no step: answer a duty a program of the factory holds in the
+    run's setup or teardown. True says it is done, and typed by a person skips it; False says it failed
+    and Unknown that it is under way, and it is owed still. Only the program that declares it now or a
+    person writes it, once it was asked; --try is the asking it speaks of, else the one it is on.
 ```
 
 Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Named as a thing to do the step asks around its gate, True says it is done and any other status that it is not, and only a person writes it. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.
@@ -1580,10 +1584,12 @@ Calls `GET /api/selfsubjectreview`.
     endpoint, what it was aimed at, how it was answered and its take-back
     where one exists. --user keeps one user's writes, --since 12h (s, m,
     h or d) or --since-time <ISO time> keeps the writes after a time.
-    Reads are not recorded, and nor are the writes of nemia --local
+    Reads are not recorded, and nor are the writes of nemia --local.
+    A factory's files changed outside Nemia are listed too, with what
+    changed; --user leaves them out, since nothing says who made them
 ```
 
-Lists the writes the api recorded, newest first, a page at a time, by who made them and since when. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.
+Lists the writes the api recorded and the changes of a factory's files made outside Nemia, newest first, a page at a time, by who made them and since when; a read that names a user leaves out the changes made outside. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.
 
 Calls `GET /api/auditevents`.
 
@@ -1591,8 +1597,8 @@ Its arguments:
 
 - limit (--limit at a shell): The most entries a page holds, a whole number from 1.
 - continue: The token the page before answered, to read the page after it; absent, the first page.
-- user (--user at a shell): Keeps one user's writes, by the username; absent, every caller's.
-- since (--since, --since-time at a shell): Keeps the writes made at or after this ISO 8601 time; absent, every write kept.
+- user (--user at a shell): Keeps one user's writes, by the username, and leaves out the edits made outside Nemia, which name nobody; absent, every entry.
+- since (--since, --since-time at a shell): Keeps the entries dated at or after this ISO 8601 time; absent, every entry kept.
 
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 

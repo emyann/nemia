@@ -5,7 +5,7 @@
  */
 import crypto from 'node:crypto';
 import { Clock, Effect } from 'effect';
-import { LIST_PAGE, type AuditEventList } from 'objects';
+import { auditAt, isOutsideEdit, LIST_PAGE, type AuditEntry, type AuditEventList } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { pageOf } from '../object/page.ts';
 import { AUDIT_KEPT_DAYS, auditEventOf, auditKept, type AuditInput } from './audit.ts';
@@ -52,7 +52,7 @@ export const auditRead = (asked: AuditAsked) =>
     const user = asked.user ?? null;
     const found = yield* (yield* AuditDoor).events.since(day, user);
     const kept = found
-      .filter((e) => auditKept({ at: Date.parse(e.requestReceivedTimestamp), username: e.user.username }, { user, since }))
+      .filter((e) => auditKept({ at: Date.parse(auditAt(e)), username: isOutsideEdit(e) ? null : e.user.username }, { user, since }))
       .sort((a, b) => keyOf(b).localeCompare(keyOf(a)));
     const page = pageOf(kept, keyOf, { limit: asked.limit, continue: asked.continue }, LIST_PAGE, true);
     if (page instanceof Invalid) return yield* page;
@@ -64,8 +64,8 @@ export const auditRead = (asked: AuditAsked) =>
     } satisfies AuditEventList;
   });
 
-/** The key an entry is ordered by: when it arrived, then its id. */
-const keyOf = (e: { readonly requestReceivedTimestamp: string; readonly auditID: string }) => `${e.requestReceivedTimestamp}-${e.auditID}`;
+/** The key an entry is ordered by: when it arrived or was noticed, then its id. */
+const keyOf = (e: AuditEntry) => `${auditAt(e)}-${e.auditID}`;
 
 /**
  * The days before the last `AUDIT_KEPT_DAYS` removed. Level-triggered: it reads the rows and takes what is old.

@@ -1,7 +1,8 @@
 /**
  * The `WF_` environment the package reads: where the store lives (`WF_ROOT`), the daemon's two ceilings (`WF_MAX_CONCURRENT`,
  * `WF_MAX_RUNS`), whether a pass judges its runs at rest in full (`WF_VERIFY_REST`), whether a finished run keeps its worktrees
- * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`), how long the
+ * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`), how long that
+ * worktree waits for a program's duty and after how long a duty is late (`WF_TEARDOWN_DUTY_HOURS`, `WF_DUTY_LATE_MINUTES`), how long the
  * series are kept (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each session runs under by default and the
  * slice its scope is made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the machine by default and the floor the
  * daemon keeps (`WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`), and whether the daemon of an archive install checks for a newer release
@@ -78,21 +79,33 @@ const SUCCEEDED_DAYS = 3;
 /** Days a run that failed or was cancelled keeps its worktree when `WF_TEARDOWN_FAILED_DAYS` is unset, empty or blank. */
 const FAILED_DAYS = 7;
 
-/** A whole number of days from 0, up to five digits, or blank, spaces around it allowed. */
-const DAYS = /^\s*\d{0,5}\s*$/;
+/** Hours an ended run's worktree waits for a program's duty when `WF_TEARDOWN_DUTY_HOURS` is unset, empty or blank. */
+const DUTY_HOURS = 24;
 
-/** A number of days read from the variable `name`, `days` when it is unset, empty or blank. */
-const daysOf = (name: string, days: number) =>
-  Config.schema(Schema.String.check(Schema.isPattern(DAYS)), name).pipe(
-    Config.map((value) => (value.trim() ? Number(value.trim()) : days)),
-    Config.withDefault(days),
+/** Minutes after its asking a program's duty is late when `WF_DUTY_LATE_MINUTES` is unset, empty or blank. */
+const LATE_MINUTES = 60;
+
+/** A whole number from 0, up to five digits, or blank, spaces around it allowed. */
+const WHOLE = /^\s*\d{0,5}\s*$/;
+
+/** A whole number read from the variable `name`, `unset` when it is unset, empty or blank. */
+const wholeNumberOf = (name: string, unset: number) =>
+  Config.schema(Schema.String.check(Schema.isPattern(WHOLE)), name).pipe(
+    Config.map((value) => (value.trim() ? Number(value.trim()) : unset)),
+    Config.withDefault(unset),
   );
 
 /** `WF_TEARDOWN_SUCCEEDED_DAYS`: days from 0 a run that succeeded and is not merged keeps its worktree after its last activity. */
-const teardownSucceeded = daysOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
+const teardownSucceeded = wholeNumberOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
 
 /** `WF_TEARDOWN_FAILED_DAYS`: days from 0 a run that failed or was cancelled keeps its worktree after its last activity. */
-const teardownFailed = daysOf('WF_TEARDOWN_FAILED_DAYS', FAILED_DAYS);
+const teardownFailed = wholeNumberOf('WF_TEARDOWN_FAILED_DAYS', FAILED_DAYS);
+
+/** `WF_TEARDOWN_DUTY_HOURS`: hours from 0 an ended run's worktree waits for a program's duty once it is asked. */
+const teardownDuty = wholeNumberOf('WF_TEARDOWN_DUTY_HOURS', DUTY_HOURS);
+
+/** `WF_DUTY_LATE_MINUTES`: minutes from 0 after its asking a program's duty that is not done is late. */
+const dutyLate = wholeNumberOf('WF_DUTY_LATE_MINUTES', LATE_MINUTES);
 
 /** Days of minute lines kept when `WF_METRICS_MINUTE_DAYS` is unset or empty. */
 const MINUTE_DAYS = 30;
@@ -125,7 +138,10 @@ const memory = quantity('WF_MEMORY_LIMIT');
 /** `WF_MEMORY_REQUEST`: a quantity; undefined, each session asking its limit, unset or blank. */
 const request = quantity('WF_MEMORY_REQUEST');
 
-/** `WF_CHECK_MEMORY_REQUEST`: a quantity; undefined, each check asking what a session does, unset or blank. */
+/** What a check asks of the machine where nothing names an amount: above the highest peak measured of a check that only reads a folder. */
+const CHECK_REQUEST = '256Mi';
+
+/** `WF_CHECK_MEMORY_REQUEST`: a quantity; undefined, the small default (`CHECK_REQUEST`), unset or blank. */
 const checkRequest = quantity('WF_CHECK_MEMORY_REQUEST');
 
 /** `WF_MEMORY_RESERVED`: a quantity; undefined, the default floor, unset or blank. */
@@ -187,8 +203,8 @@ export const maxConcurrent = (env: Env) =>
 
 /**
  * `WF_KEPT_TURNS`, the room the engine keeps for a person's turn: as many places per pool beyond `WF_MAX_CONCURRENT`, and as many
- * sessions' default asks of the machine's memory, which no other work is admitted into. A whole number from 0, 0 keeping none, or 1
- * when unset, empty or blank.
+ * sessions' default asks of the machine's memory. No other work is admitted into either, but that a check may start in that memory, never
+ * in a kept place. A whole number from 0, 0 keeping none, or 1 when unset, empty or blank.
  * @param env The environment the variable is read from, as `process.env` holds it.
  */
 export const keptTurns = (env: Env) =>
@@ -255,6 +271,34 @@ export const teardownFailedDays = (env: Env) =>
     env,
     (value) =>
       `WF_TEARDOWN_FAILED_DAYS=${value} is not a count of days. It is how many days a run that failed or was cancelled keeps its worktree after its last activity, a whole number from 0: WF_TEARDOWN_FAILED_DAYS=7 — or unset, for ${FAILED_DAYS}.`,
+  );
+
+/**
+ * `WF_TEARDOWN_DUTY_HOURS`, how many hours an ended run's worktree waits for a duty a program was asked, before it goes without it: a
+ * whole number from 0, or 24 when unset, empty or blank.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const teardownDutyHours = (env: Env) =>
+  read(
+    teardownDuty,
+    'WF_TEARDOWN_DUTY_HOURS',
+    env,
+    (value) =>
+      `WF_TEARDOWN_DUTY_HOURS=${value} is not a count of hours. It is how many hours an ended run's worktree waits for a duty a program was asked, a whole number from 0: WF_TEARDOWN_DUTY_HOURS=24 — or unset, for ${DUTY_HOURS}.`,
+  );
+
+/**
+ * `WF_DUTY_LATE_MINUTES`, how many minutes after it was asked a program's duty that is not done is late, and says so on its run: a whole
+ * number from 0, or 60 when unset, empty or blank.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const dutyLateMinutes = (env: Env) =>
+  read(
+    dutyLate,
+    'WF_DUTY_LATE_MINUTES',
+    env,
+    (value) =>
+      `WF_DUTY_LATE_MINUTES=${value} is not a count of minutes. It is how many minutes after a program was asked for a duty the run says it is late, a whole number from 0: WF_DUTY_LATE_MINUTES=60 — or unset, for ${LATE_MINUTES}.`,
   );
 
 /**
@@ -338,11 +382,14 @@ export const memoryRequest = (env: Env) => {
   return value;
 };
 
+/** Whether the quantity `asked` is more than the quantity `held`; not where the runtime reads no bytes off either. */
+const isAbove = (asked: string, held: string) => (memoryBytesOf(asked) ?? 0) > (memoryBytesOf(held) ?? Infinity);
+
 /**
- * `WF_CHECK_MEMORY_REQUEST`, the memory every check the daemon files asks of the machine when its step names no `checkMemory:`, which the
- * runtime admits it by: a Kubernetes quantity, as written, or undefined — a check asks what a session does (`WF_MEMORY_REQUEST`) — when
- * unset, empty or blank. Refused in the runtime's words when it is anything else, and when it is above `WF_MEMORY_LIMIT`, since no task may
- * ask more than it may hold.
+ * `WF_CHECK_MEMORY_REQUEST`, the memory every check the daemon files asks of the machine when neither it nor its step names an amount
+ * (`memoryRequest:`, `checkMemory:`), which the runtime admits it by: a Kubernetes quantity, as written; or, unset, empty or blank, the
+ * small default (`CHECK_REQUEST`), or `WF_MEMORY_LIMIT` where that is lower. A heavy check names its own. Refused in the runtime's words
+ * when it is anything else, and when it is above `WF_MEMORY_LIMIT`, since no task may ask more than it may hold.
  * @param env The environment the variable is read from, as `process.env` holds it; its `WF_MEMORY_LIMIT` is read too.
  */
 export const checkMemoryRequest = (env: Env) => {
@@ -351,15 +398,13 @@ export const checkMemoryRequest = (env: Env) => {
     'WF_CHECK_MEMORY_REQUEST',
     env,
     (said) =>
-      `WF_CHECK_MEMORY_REQUEST=${said} is not a check's memory request: ${memoryQuantityRefusal(said.trim()) ?? ''} It is what each check asks of the machine, which the daemon admits it by, when its step names no \`checkMemory:\`, a Kubernetes quantity: WF_CHECK_MEMORY_REQUEST=3072Mi — or unset, for a check to ask what a session does.`,
+      `WF_CHECK_MEMORY_REQUEST=${said} is not a check's memory request: ${memoryQuantityRefusal(said.trim()) ?? ''} It is what each check asks of the machine, which the daemon admits it by, when neither it nor its step names an amount, a Kubernetes quantity: WF_CHECK_MEMORY_REQUEST=512Mi — or unset, for ${CHECK_REQUEST}.`,
   );
   const limit = memoryLimit(env);
-  if (value === undefined || limit === undefined) return value;
-  const asked = memoryBytesOf(value);
-  const held = memoryBytesOf(limit);
-  if (asked !== undefined && held !== undefined && asked > held)
+  if (value === undefined) return limit !== undefined && isAbove(CHECK_REQUEST, limit) ? limit : CHECK_REQUEST;
+  if (limit !== undefined && isAbove(value, limit))
     throw new Invalid({
-      message: `WF_CHECK_MEMORY_REQUEST=${value} is above WF_MEMORY_LIMIT=${limit}: a check cannot ask more than it may hold. Lower WF_CHECK_MEMORY_REQUEST to WF_MEMORY_LIMIT or under (WF_CHECK_MEMORY_REQUEST=3072Mi), or raise WF_MEMORY_LIMIT.`,
+      message: `WF_CHECK_MEMORY_REQUEST=${value} is above WF_MEMORY_LIMIT=${limit}: a check cannot ask more than it may hold. Lower WF_CHECK_MEMORY_REQUEST to WF_MEMORY_LIMIT or under (WF_CHECK_MEMORY_REQUEST=${limit}), or raise WF_MEMORY_LIMIT.`,
       details: { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_CHECK_MEMORY_REQUEST' }] },
     });
   return value;
@@ -527,11 +572,13 @@ export type Settings = {
   readonly keepWorktrees: boolean;
   readonly teardownSucceededDays: number;
   readonly teardownFailedDays: number;
+  readonly teardownDutyHours: number;
+  readonly dutyLateMinutes: number;
   readonly metricsMinuteDays: number;
   readonly metricsHourDays: number | undefined;
   readonly memoryLimit: string | undefined;
   readonly memoryRequest: string | undefined;
-  readonly checkMemoryRequest: string | undefined;
+  readonly checkMemoryRequest: string;
   readonly memoryReserved: string | undefined;
   readonly cgroupParent: string | undefined;
   readonly defaultFactoryStarts: boolean;
@@ -570,6 +617,12 @@ export const settingsOf = (env: Env) =>
     },
     get teardownFailedDays() {
       return teardownFailedDays(env);
+    },
+    get teardownDutyHours() {
+      return teardownDutyHours(env);
+    },
+    get dutyLateMinutes() {
+      return dutyLateMinutes(env);
     },
     get metricsMinuteDays() {
       return metricsMinuteDays(env);

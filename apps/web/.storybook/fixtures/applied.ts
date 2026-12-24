@@ -142,7 +142,7 @@ export const PROGRAMS: ProgramList['items'] = [
     apiVersion: 'nemia/v1',
     kind: 'Program',
     metadata: named('watch'),
-    spec: { run: 'node watch.js', writes: ['furnace-lit'] },
+    spec: { run: 'node watch.js', writes: ['furnace-lit'], duties: [] },
   },
 ];
 

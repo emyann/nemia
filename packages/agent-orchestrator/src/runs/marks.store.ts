@@ -20,12 +20,13 @@ import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
 import { type RunMarker } from './run-keys.ts';
 import { runPartNamed } from './run-names.ts';
-import { runPutIfThere } from './rows.store.ts';
+import { dutyMethods, setupReopenedIn } from './duties.store.ts';
+import { runPutIfThere, standsAt } from './rows.store.ts';
 import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
-type Shape = DoorOf<RunStore, RunId>;
+export type Shape = DoorOf<RunStore, RunId>;
 
 /**
  * The run a key of the registry is of: its id, the third segment of `/registry/<table>/<id>`; undefined for a key that names none.
@@ -116,7 +117,7 @@ const marked = (
 ) => runPutIfThere(tx, id, part, { [COLUMNS[marker]]: text, ...more });
 
 /** What a marker method needs: where to write inside one transaction, and where to read. */
-type Marking = {
+export type Marking = {
   readonly inside: <A>(body: (tx: KeyTxn) => Effect.Effect<A, KeyRefused>) => Effect.Effect<A, Refusal>;
   readonly held: Held;
 };
@@ -176,7 +177,8 @@ export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>, unprune
   });
 
 /**
- * The run's pruned mark put, or taken back where `marker` is undefined, in `tx`, as the machine allows: nothing where it does not.
+ * The run's pruned mark put, or taken back where `marker` is undefined, in `tx`, as the machine allows: nothing where it does not. Once
+ * its worktrees are gone what its setup made is too, so putting the mark has its setup duties asked again before it goes on.
  * @param tx The transaction the mark is one write of.
  * @param id The run's id.
  * @param marker The mark, or undefined to take it back.
@@ -185,6 +187,7 @@ export const prunedPutIn = (tx: KeyTxn, id: string, marker: Pruned | undefined) 
   Effect.gen(function* () {
     if (runMarkMove(yield* marksIn(tx, id), marker ? 'prune' : 'unprune').kind === 'refused') return;
     yield* marked(tx, id, 'pruned', 'pruned', marker ? JSON.stringify(marker, null, 2) : null);
+    if (marker) yield* setupReopenedIn(tx, id);
   });
 
 /** The run's hold taken off in `tx`, with who took it off where known (`unheld`), which the feed's lift of it carries. */
@@ -434,16 +437,6 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
       Effect.map(markerHeld(held, id, 'pruned'), (there) => (there === undefined ? undefined : (prunedIn(there) as Pruned | undefined))),
   }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'pruned'>;
 
-/** Whether the row of the run `id` still is at `stamp`, as `tx` reads it. */
-const standsAt = (tx: KeyTxn, id: string, stamp: string) =>
-  Effect.map(
-    tx.rows.all<{ readonly n: number }>("SELECT COUNT(*) AS n FROM runs WHERE namespace = '' AND name = ? AND stamp_revision = ?", [
-      id,
-      Number(stamp),
-    ]),
-    ([row]) => (row?.n ?? 0) > 0,
-  );
-
 /**
  * What the teardown sweep found of each run it looked at, written in one transaction: only while the run's row is at the stamp it was
  * judged at, so a run moved since is judged again, and with no revision where nothing it says has changed. Answers the runs written.
@@ -497,5 +490,6 @@ export function markerMethods(home: string, open: Opened, held: Held) {
     labels,
     refresh,
     forgetting: forgettingMethods(marking),
+    duties: dutyMethods(marking),
   };
 }

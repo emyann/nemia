@@ -12,6 +12,8 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 14 | `kine_dropped` |
 | 15 | `run_facts_recounted` |
 | 16 | `run_teardown` |
+| 17 | `factory_ledgers` |
+| 18 | `run_duties` |
 
 ## access
 
@@ -43,7 +45,7 @@ What the factory controller last observed of each factory, one row for each.
 
 ## audit_events
 
-The writes the api took, one row for each, by the day it took them and who made them, kept 30 days.
+The writes the api took and the edits of factories’ files made outside Nemia, one row for each, by day and by who made a write, kept 30 days.
 
 ### Columns
 
@@ -308,6 +310,41 @@ The factories, one row for each, with the document that says their volumes, work
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
+## factory_ledger_files
+
+What each definition file of a factory held when Nemia last wrote or looked at it, one row for each file: its digest and, for text, its content.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `factory` | TEXT | no |  | primary key (1) |
+| `path` | TEXT | no |  | primary key (2) |
+| `digest` | TEXT | no |  |  |
+| `text` | TEXT | yes |  |  |
+
+## factory_ledger_writes
+
+The writes Nemia has open on factories’ files, one row for each, removed as the write ends.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | no |  | primary key |
+| `factory` | TEXT | no |  |  |
+| `opened_at` | INTEGER | no |  |  |
+
+## factory_ledgers
+
+The factories whose definition files are watched for edits made outside Nemia, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `factory` | TEXT | no |  | primary key |
+
 ## feed
 
 The workflow feed, one row for each line, whose id is what a feed cursor names.
@@ -508,6 +545,31 @@ The runs a run started from a node of its own, one row for each, with the node a
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `run_children_child_index` | `child` | no |  |
+
+## run_duties
+
+The duties each run holds of its factory’s programs, one row for each, with how often and when it was asked and its last answer.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `phase` | TEXT | no |  |  |
+| `required` | INTEGER | no |  |  |
+| `program` | TEXT | no |  |  |
+| `held` | INTEGER | no |  |  |
+| `mark` | TEXT | no |  |  |
+| `tries` | INTEGER | no |  |  |
+| `asked_ms` | INTEGER | yes |  |  |
+| `answer` | TEXT | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_duties_owed_index` | `name`, `run` | no | `mark IN ('asked', 'failed')` |
 
 ## run_facts
 

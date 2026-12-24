@@ -79,5 +79,5 @@ export { Schedule, ScheduleFired, ScheduleList, ScheduleSpec, ScheduleStatus, Sc
 export { TRIGGER_QUOTAS, Trigger, TriggerList, TriggerSpec, TriggerTarget, TriggerWrite } from './trigger.ts';
 export { Hire, HireList, HireSetting, HireSettings, HireSpec, HireStatus, HireWrite } from './hire.ts';
 export { Volume, VolumeList, VolumeSpec, VolumeStatus, VolumeApply } from './volume.ts';
-export { Program, ProgramList } from './program.ts';
+export { Program, ProgramDuty, ProgramList } from './program.ts';
 export { FactoryAccess, FactoryAccessSet } from './factory-api.ts';

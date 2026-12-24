@@ -298,7 +298,8 @@ const bindable = (value: string) => isIP(value) !== 0 && !value.includes('%');
 /**
  * The variables `--size auto` writes, read off the machine's size (`sizedFor`), each but one `--env` gives (`given`): the sessions at once
  * and, but on launchd, which holds no per-session limit, each one's memory limit and request — the request left out where a limit `--env`
- * gives is under it, which the daemon would refuse; and its lines, the first saying the floor kept, its default (`WF_MEMORY_RESERVED`),
+ * gives is under it, which the daemon would refuse. What a check that names nothing asks stays the daemon's small default, so no
+ * `WF_CHECK_MEMORY_REQUEST` is written; and its lines, the first saying the floor kept, its default (`WF_MEMORY_RESERVED`),
  * which none is written for. None without `--size`. Refused (`Invalid`): a `--size` other than `auto`, or a machine outside what Nemia
  * sizes (`sizeRefusal`).
  *
@@ -323,9 +324,6 @@ function sizedEnv(args: Args, at: Placed, host: ServiceHost, given: ReadonlyMap<
     ...(given.has('WF_MEMORY_REQUEST') || !memory || !asks
       ? []
       : [['WF_MEMORY_REQUEST', `${sized.memoryRequestMiB}Mi`] as [string, string]]),
-    ...(given.has('WF_CHECK_MEMORY_REQUEST') || !memory || !asks
-      ? []
-      : [['WF_CHECK_MEMORY_REQUEST', `${sized.checkRequestMiB}Mi`] as [string, string]]),
   ];
   const ceiling = sessionsCeiling(at, host, machine, sized.memoryReservedMiB, given);
   env.push(...ceiling.env);
@@ -690,9 +688,9 @@ const INSTALL: Command<Installed> = {
     'in flight of its sessions, stops that pid and starts the service',
     '(checks and jobs run on, as nemia service restart --help says).',
     "--size auto: the sessions at once and each one's memory limit and",
-    'request, and what a check asks, read off this machine',
-    '(WF_MAX_CONCURRENT, WF_MEMORY_LIMIT, WF_MEMORY_REQUEST,',
-    'WF_CHECK_MEMORY_REQUEST; no memory one on macOS), each but one --env',
+    'request, read off this machine with room for a heavy check',
+    '(WF_MAX_CONCURRENT, WF_MEMORY_LIMIT, WF_MEMORY_REQUEST;',
+    'no memory one on macOS), each but one --env',
     'gives; the floor kept, WF_MEMORY_RESERVED, is its default (an eighth',
     'of the machine, 1 GiB at least). On systemd it also writes',
     '<name>-sessions.slice, its MemoryMax at the machine less that floor,',

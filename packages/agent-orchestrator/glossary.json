@@ -1211,8 +1211,12 @@
     },
     {
       "term": "Audit door",
-      "meaning": "the one writer of the record of writes, the rows of the `audit_events` table of the store's audit database: one entry for each request the api took that wrote, kept 30 days and swept by the tick, read by who made it and since when (`AuditDoor`, `packages/agent-orchestrator/src/audit/audit.store.ts`).",
+      "meaning": "the one writer of the record of writes, the rows of the `audit_events` table of the store's audit database: one entry for each request the api took that wrote, and one for each definition edited outside Nemia (the Factory ledger), kept 30 days and swept by the tick, read by who made it and since when (`AuditDoor`, `packages/agent-orchestrator/src/audit/audit.store.ts`).",
       "type": "AuditDoor"
+    },
+    {
+      "term": "Factory ledger",
+      "meaning": "what each file of a factory's definitions held when Nemia last wrote them or last looked, kept in the store's audit database: a write of Nemia's runs in `nemiaWrites`, which takes the files as it leaves them, and a look that finds a difference with no write open records it as an outside edit (`nemiaWrites`, `packages/agent-orchestrator/src/audit/ledger.store.ts`)."
     },
     {
       "term": "Token subject",
@@ -1265,7 +1269,7 @@
     },
     {
       "term": "Duty",
-      "meaning": "one thing a run's setup makes ready or its teardown gives back: its name, who holds it, whether the run needs it (`required`), a state, a reason and a message. One the setup needs and that fails keeps the steps that need it from being filed. Proved by `packages/agent-orchestrator/contracts/run-setup.contract.ts`.",
+      "meaning": "one thing a run's setup makes ready or its teardown gives back: its name, who holds it, whether the run needs it (`required`), a state, a reason and a message. Nemia holds its own; a program of the factory holds those its `duties:` declare, frozen on the run at its start: asked by the run, answered by a condition written on it, late once it waited an hour, and owed while it was asked and is not done. One the setup needs and that is not done keeps what needs it from being filed. Proved by `packages/agent-orchestrator/contracts/run-setup.contract.ts` and `packages/agent-orchestrator/contracts/run-duty.contract.ts`.",
       "type": "DutyName"
     },
     {

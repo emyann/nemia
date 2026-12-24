@@ -34,6 +34,7 @@ import { personConditions, unconditioned, withConditions } from '../condition/co
 import { RETRY_MODES, TRY_CAUSES, upgradeAsk, upgradeTries, type RetryAsk } from '../retry/index.ts';
 import { inputsRoot } from './places.store.ts';
 import type { AsksRead, SaidBefore } from './record.ts';
+import type { RunDuty } from '../duty/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { Pins } from '../revisions/revisions.model.ts';
 import { countRead, countRecord, within, withinEffect } from '../meter/tally.store.ts';
@@ -446,13 +447,18 @@ function saidIn(words: readonly string[]) {
   return Object.keys(byStep).length ? byStep : undefined;
 }
 
+/** The duties `marks` hold of the run, laid on it where it has one. */
+const dutiesIn = ({ duties = [] }: RunMarks) => (duties.length > 0 ? { duties } : {});
+
 /**
- * A run's markers as its records hold them: each marker's text where the run has it, and the words said to its steps in the order kept.
+ * A run's markers as its records hold them: each marker's text where the run has it, the words said to its steps in the order kept, and
+ * the duties its factory's programs hold of it.
  */
 export type RunMarks = {
   readonly [K in 'cancelled' | 'pruned' | 'hold' | 'unheld' | 'released' | 'assignee' | 'unassigned' | 'labels']?: string;
 } & {
   readonly said?: readonly string[];
+  readonly duties?: readonly RunDuty[];
 };
 
 /**
@@ -508,6 +514,7 @@ export const composedRun = (run: Run, asks: readonly AskEntry[], marks: RunMarks
     ...(unheld ? { unheld } : {}),
     ...assignedIn(marks),
     ...(saidBefore ? { saidBefore } : {}),
+    ...dutiesIn(marks),
     ...(approvals.length ? { approvals } : {}),
     ...(acceptances.length ? { acceptances } : {}),
   } satisfies Run;
@@ -552,6 +559,7 @@ export const recordIn = (id: string, text: string, where: string, share?: (key: 
       'unassigned',
       'labels',
       'saidBefore',
+      'duties',
       'pause',
       'cordon',
     ])
@@ -869,8 +877,8 @@ function takenBackIn(text: string) {
 
 /**
  * A record as the keyspace holds it: compact JSON, without what a person owns beside it (the approvals, acceptances, pruning, hold and a
- * person's routes and the conditions written for its steps a read composed onto it, `unrouted`, `unconditioned`), nor the pause, labels and
- * words said before a step was filed the Run door did. It
+ * person's routes and the conditions written for its steps a read composed onto it, `unrouted`, `unconditioned`), nor the pause, labels,
+ * words said before a step was filed and programs' duties the Run door did. It
  * takes the run as a pass or `nemia start` writes it.
  */
 export const recordValue = ({
@@ -881,6 +889,7 @@ export const recordValue = ({
   labels: ______,
   pause: _____,
   saidBefore: _______,
+  duties: ________,
   ...run
 }: Run) => JSON.stringify(unconditioned(unrouted(run)));
 

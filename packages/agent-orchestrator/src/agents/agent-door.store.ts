@@ -18,6 +18,7 @@
  */
 import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
+import { nemiaWritesAt } from '../audit/ledger.store.ts';
 import { knownIn } from '../folder/known.store.ts';
 import { checked, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { Invalid, NotFound, refusalOf, type Refusal } from '../refusal/refusal.ts';
@@ -218,8 +219,8 @@ export function agentFiles(home: string) {
         const version = agentVersion(at.dir, name, at.skills ?? skillsAt(at));
         return version === null ? { kind: 'none' } : { kind: 'held', version };
       },
-      write: (name, draft, version, at) =>
-        Effect.flatMap(knownIn(home), (known) =>
+      write: (name, draft, version, at) => {
+        const written = Effect.flatMap(knownIn(home), (known) =>
           fromThrow(() =>
             writeAgent(home, at.dir, draft, {
               version: version ?? null,
@@ -230,10 +231,16 @@ export function agentFiles(home: string) {
               known,
             }),
           ),
-        ),
+        );
+        return at.dryRun === true ? written : nemiaWritesAt(home, at.dir, written);
+      },
       remove: (name, version, at) =>
-        Effect.flatMap(knownIn(home), (known) =>
-          fromThrow(() => removeAgent(home, at.dir, name, { version: version ?? null, ...placed(at), known })),
+        nemiaWritesAt(
+          home,
+          at.dir,
+          Effect.flatMap(knownIn(home), (known) =>
+            fromThrow(() => removeAgent(home, at.dir, name, { version: version ?? null, ...placed(at), known })),
+          ),
         ),
     },
     custom: {

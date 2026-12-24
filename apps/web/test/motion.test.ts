@@ -1,10 +1,10 @@
 /**
  * The board's motion rule (`DESIGN.md`, *Motion*) as far as the source text says it. The look's times in Motion's units (`MOTION`,
  * `src/lib/motion.ts`) are a copy of `look/moving.css`'s and the theme's, and one that drifts is refused; the theme's duration scale runs
- * from short to long, and one curve of it bounces, the kit's for its small parts. Over every file of `src` outside the kit, a move longer than 350 ms with its delay, and
- * anything that repeats, is refused, written in a stylesheet, in a class or in script (`element.animate`, Motion's `transition`), but the
- * signs of work under way `REPEATS` names, each with why; one that no longer matches its file is refused too. And no row
- * of the kit is given to `Moving` as it is, since both would animate it.
+ * from short to long, and one curve of it bounces, the kit's for its small parts. Over every file of `src` outside the kit, a move
+ * longer than 350 ms with its delay, and anything that repeats, is refused, written in a stylesheet, in a class or in script
+ * (`element.animate`, Motion's `transition`), but the signs of work under way `REPEATS` names, each with why; one that no longer
+ * matches its file is refused too. And no row of the kit is given to `Moving` as it is, since both would animate it.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

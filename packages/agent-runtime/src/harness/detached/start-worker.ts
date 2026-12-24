@@ -32,10 +32,11 @@ const isDirectory = (p: string) => {
  * @param r The spawn asked for: its `cwd`, and its memory limit, where it has one.
  * @param backend Where the session runs: asked for its scope, or its refusal.
  * @param own The folders the session's harness writes of its own, which a backend that walls gives back to it.
+ * @param reads What the task has the harness read outside the session's folder, given back to read alone.
  */
-export const startable = (r: SpawnRequest, backend: Backend, own?: readonly string[]) => {
+export const startable = (r: SpawnRequest, backend: Backend, own?: readonly string[], reads?: readonly string[]) => {
   if (!isDirectory(r.cwd)) throw new Error(`cwd ${r.cwd} is not a directory`);
-  const placed = backend.place(r, own);
+  const placed = backend.place(r, own, reads);
   if (placed !== undefined && 'refused' in placed) throw new Error(placed.refused);
   if (placed === undefined) return {} satisfies { memoryLimit?: number; argv?: string[]; scoped?: true; wrap?: Wrap } as Started;
   const { wrap, ...scope } = placed;

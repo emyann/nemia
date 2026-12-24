@@ -75,7 +75,8 @@ harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-ex
 
 **What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
 harness writes of its own (`HarnessSpec.own`, Claude Code's config folder, Codex's home)
-and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, the
+and the run's own files the runner named; and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
+Claude Code its prompt's file, its plugins' folders and a settings file), the system's folders, the folders of `PATH`, the program's, the runtime's install, the
 folder of each of its own remote servers' tokens, the folder of its login's copy and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
 token and its expiry; the refresh token stays in the runtime's store, outside the wall, and only the host spends it (`mcp-token.ts`). It is the folder
 and not the file, since a bound file stays the one that was there at the start and a file the host renames into a bound folder is seen. It keeps the rest of the home, the runtime's store and the engine's

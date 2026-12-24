@@ -8,8 +8,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { CheckOutput as Printed, OutputStream } from 'objects';
 import { steps } from '@/lib/api/objects';
 import { PATH_POLL_MS } from '@/lib/lifecyclePath';
-import { Reading, ReadingLines, Rereading } from '@/components/look';
-import { Body, Button, SearchBar, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Choice, ChoiceGroup, Reading, ReadingLines, Rereading } from '@/components/look';
+import { Body, Button, SearchBar } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 import { cn } from '@/lib/utils';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -43,21 +43,10 @@ function Controls({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <SegmentedButton
-        aria-label="Which stream"
-        className="w-auto flex-none"
-        selectionMode="single"
-        disallowEmptySelection
-        selectedKeys={[stream]}
-        onSelectionChange={(keys) => onStream([...keys][0] === 'stderr' ? 'stderr' : 'stdout')}
-      >
-        <Segment id="stdout" className="flex-none">
-          stdout
-        </Segment>
-        <Segment id="stderr" className="flex-none">
-          stderr
-        </Segment>
-      </SegmentedButton>
+      <ChoiceGroup aria-label="Which stream" value={stream} onChange={onStream}>
+        <Choice id="stdout">stdout</Choice>
+        <Choice id="stderr">stderr</Choice>
+      </ChoiceGroup>
       <SearchBar
         data-check-output-search
         placeholder="Search its lines"

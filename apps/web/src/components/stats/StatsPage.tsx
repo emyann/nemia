@@ -29,7 +29,7 @@ export function StatsPage({ factory, tab, range, row }: { factory: string; tab: 
   const span = statsSpanOf(useNow(60_000), range);
   return (
     <div data-stats-page className="relative flex flex-col gap-3">
-      <RangeButtons range={range} className="w-auto self-start @2xl/page:absolute @2xl/page:z-10 @2xl/page:top-1 @2xl/page:right-0" />
+      <RangeButtons range={range} className="self-start @2xl/page:absolute @2xl/page:z-10 @2xl/page:top-1 @2xl/page:right-0" />
       <Tabs
         selectedKey={tab}
         keyboardActivation="manual"

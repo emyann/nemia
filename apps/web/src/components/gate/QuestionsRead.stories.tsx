@@ -26,7 +26,7 @@ const meta: Meta<{ questions: Frozen<Question>[]; headed: boolean }> = {
 };
 export default meta;
 
-/** One question under its field's name: its options as tiles, the recommended one tagged, nothing to press. */
+/** One question under its field's name: its options as tiles, the recommended one marked, nothing to press. */
 export const Named: StoryObj<{ questions: Frozen<Question>[]; headed: boolean }> = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('input, textarea, button')).toBeNull();

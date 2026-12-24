@@ -27,6 +27,8 @@ const KEPT: Readonly<Record<string, string>> = {
     "the sheet's one warning, in the owner's own words: what pressing files, and that started runs keep what they have",
   'apps/web/src/components/library/CatalogAddSheet.tsx#A person approves this: it runs code from a catalog nobody vouched for.':
     'the one warning of the Add sheet, in the words design gave it and a person approved: why only a person files it',
+  'apps/web/src/lib/words.ts#Nobody has looked at it. What it runs is filed by you alone.':
+    "the warning of an unreviewed catalog, in the owner's own words: nobody vouched for it, and only a person files what it runs",
   'apps/web/src/lib/inUse.ts#Close to its limit. Past it, a program it runs is killed.':
     'the one warning a session near its memory limit gives: what happens past it, which no word of the figure says',
 };

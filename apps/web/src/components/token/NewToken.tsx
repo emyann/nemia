@@ -59,6 +59,8 @@ function ExpiresField(props: {
       <Legend>Expires</Legend>
       <RadioTileGroup
         aria-label="Expires"
+        layout="column"
+        className="mt-2"
         value={props.expiry}
         onChange={(value) => props.onExpiry(EXPIRIES.find((each) => each === value) ?? '30d')}
       >

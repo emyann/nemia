@@ -21,6 +21,7 @@ function execRefusal({ command, workdir, timeout }: Args) {
 /** `nemia exec`: a run's code run for a caller that holds a sign-in and must not run it itself. */
 export const EXEC_WORDS = {
   name: 'exec',
+  served: [{ endpoint: 'runs.exec', tool: false }],
   usage: '<runId> [--workdir <folder>] [--timeout <seconds>] <command line>',
   help: [
     "run one shell line in a folder of the run, behind the wall the run's checks run behind: it",

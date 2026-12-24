@@ -57,8 +57,8 @@ nemia exec "$RUN" --workdir "$FOLDER" --timeout 600 'npm ci && npm test'
 ```
 
 The command prints what the line prints, and exits with the line's own code. It exits 124 if the line ran past its time, and 125 if the
-line couldn't run or was stopped: treat 125 as no answer, and ask again later. The program needs a role that allows `create` on
-`runs/exec`.
+line couldn't run or was stopped: treat 125 as no answer, and ask again later. The program needs a role that
+may create `exec` on runs. sdlc ships one, for its landing programs.
 
 ## Find the runs that wait for you
 

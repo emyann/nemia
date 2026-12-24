@@ -18,7 +18,7 @@ import { dataBlock, fenced, firstSentence, isRepositoryRun, tryOf, type Run, typ
 import { satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import { declaredOutput, type Closeout } from '../closeout/index.ts';
 import { loopSpan } from '../workflow/index.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { waitFiled, isWaitNode } from '../wait-node/index.ts';
 import type { FollowerHold } from '../../contracts/merge-follower.contract.ts';
 import type { MergeTaken } from '../../contracts/merge-taken.contract.ts';

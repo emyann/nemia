@@ -12,7 +12,7 @@ import type { DutyStanding, SetupFailure, SetupFound, SetupHolds, WorkspaceMoved
 import { dutiesHolding, dutiesIn, dutyAt, dutyServed, dutyWords, isOwed, type DutyTold, type RunDuty } from '../duty/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { retryDelay } from '../workqueue/workqueue.ts';
-import { installsWaited } from '../workspace/install.ts';
+import { installsWaited } from '../workspace/index.ts';
 
 /**
  * Where a duty stands, and why: failed while its last failure stands, else done once what it makes is there. Pure.

@@ -27,7 +27,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { MOMENTUM } from '../status/status.ts';
 import { stopAsked } from '../tick/held.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
-import { isInstallTask } from '../workspace/install.ts';
+import { isInstallTask } from '../workspace/index.ts';
 import { cacheEnv } from '../workspace/install.verb.ts';
 import { execEnd, execReaches, execRefusal, execTaskId, isExecTask } from './exec.ts';
 

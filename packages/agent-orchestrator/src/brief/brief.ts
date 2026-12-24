@@ -7,7 +7,7 @@ import { fenced, isRepositoryRun, placeOf, type RepositoryRun, type Run } from '
 import type { FiledFolders } from '../filed/filed.ts';
 import { closeoutContract, isLoopTarget, type Closeout } from '../closeout/index.ts';
 import { handedSection, type ParentCloseout } from './handed.ts';
-import { depsLines, givenPlan, inputsGiven, ranShape, workspacePlan, type Provisioned } from '../workspace/workspace.ts';
+import { depsLines, givenPlan, inputsGiven, ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts';
 import {
   acceptedSection,
   answeredSection,

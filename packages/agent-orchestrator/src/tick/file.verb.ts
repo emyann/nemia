@@ -42,7 +42,7 @@ import {
   type Round,
 } from '../status/status.ts';
 import { composeBrief, remoteBrief, type ParentCloseout, type RetryBriefing } from '../brief/index.ts';
-import type { Provisioned } from '../workspace/workspace.ts';
+import type { Provisioned } from '../workspace/index.ts';
 import { handedOf } from '../brief/handed.verb.ts';
 import { roundBriefed, roundFiled, roundFiledNote } from '../round/round.ts';
 import { closeoutsAfterMerge } from '../merge/merge.verb.ts';

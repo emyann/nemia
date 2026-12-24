@@ -966,7 +966,7 @@ export const RunExec = Schema.Struct({
   workdir: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "The folder it runs in, absolute: the repository's checkout, one of the run's own worktrees, or a worktree of its repository cut elsewhere. The run's first workspace where not given.",
+        "The folder it runs in, absolute: the repository's own, one of the run's own worktrees, or a worktree of its repository cut elsewhere. The run's first workspace where not given.",
     }),
   ),
   timeoutSeconds: Schema.optionalKey(

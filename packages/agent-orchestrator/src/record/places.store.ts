@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FolderRun } from './record.ts';
-import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/workspace.ts';
+import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/index.ts';
 import { Conflict } from '../refusal/refusal.ts';
 
 /**

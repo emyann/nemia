@@ -24,7 +24,7 @@ import type { Round } from '../status/status.ts';
 import { stepNamed, type RunRead } from '../tick/told.verb.ts';
 import { isWaitNode } from '../wait-node/index.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
-import { ranShape, workspacePlan, type Provisioned } from '../workspace/workspace.ts';
+import { ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts';
 import { installAtWork, treeFor, type Installing, type TreeAsk } from '../workspace/install.verb.ts';
 import { cutNotes, workspaceAgain, workspaceAt, workspaceFor, type Uncut } from '../workspace/worktree.store.ts';
 import { heldBySetup, nextAttempt, setupDone, setupFailed, workspaceMove } from './setup.ts';
@@ -90,7 +90,10 @@ export const depsGiven = (f: Pick<Setting, 'trees'>, workspace: string) => {
   return tree?.state === 'ready' ? tree.again?.deps : undefined;
 };
 
-/** Whether the setup of this pass left something out of it to wait for an install. */
+/**
+ * Whether the setup of this pass left something out of it to wait for an install.
+ * @param f The pass's filing, with the trees it read.
+ */
 export const installsAwaited = (f: Pick<Setting, 'trees'>) => [...f.trees.values()].some(({ tree }) => tree.state === 'waiting');
 
 /** Whether a ready step runs in its first parent's workspace, with no session of its own: a script or a command. */

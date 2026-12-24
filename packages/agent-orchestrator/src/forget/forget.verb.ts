@@ -48,7 +48,7 @@ import { UngrantedDoor } from '../role/ungranted.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { execTasks } from '../exec/exec.verb.ts';
-import { ownInstallTasks } from '../workspace/install.ts';
+import { ownInstallTasks } from '../workspace/index.ts';
 
 /** A run's answer when nothing of its worktrees or branches was touched, afresh on each call. */
 const nothing = () =>

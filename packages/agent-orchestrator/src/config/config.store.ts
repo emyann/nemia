@@ -190,8 +190,8 @@ export const maxConcurrent = (env: Env) =>
 
 /**
  * `WF_KEPT_TURNS`, the room the engine keeps for a person's turn: as many places per pool beyond `WF_MAX_CONCURRENT`, and as many
- * sessions' default asks of the machine's memory, which no other work is admitted into. A whole number from 0, 0 keeping none, or 1
- * when unset, empty or blank.
+ * sessions' default asks of the machine's memory. No other work is admitted into either, but that a check may start in that memory, never
+ * in a kept place. A whole number from 0, 0 keeping none, or 1 when unset, empty or blank.
  * @param env The environment the variable is read from, as `process.env` holds it.
  */
 export const keptTurns = (env: Env) =>

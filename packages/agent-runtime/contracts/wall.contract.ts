@@ -11,8 +11,8 @@
  * What it is given (`WallGiven`), every path absolute and resolved:
  * - `cwd`: the session's own folder, written;
  * - `mounts`: the task's mounts, each at its mode;
- * - `writes`: what the harness writes of its own (its configuration folder, the run's own files the runner hands it by
- *   path, the temp folder where the platform has no private one);
+ * - `writes`: what the harness writes of its own (its configuration folder, the run's own folder, the temp folder where the platform has
+ *   no private one), each as it is named, never widened to the folder around it;
  * - `reads`: what it reads besides (the system's folders, the folders of `PATH` and of the program it runs, the folders of a remote MCP
  *   server's token and of the login's copy, the engine's `wall.reads`);
  * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`, and the folder

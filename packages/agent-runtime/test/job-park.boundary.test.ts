@@ -71,7 +71,7 @@ const wrote = (dir: string, file: string) => {
   }
 };
 
-/** A file beside the run of attempt `n` of task `id` in the store at `root`, as the runner names it (`besideRun`). */
+/** A file of the run of attempt `n` of task `id` in the store at `root`, by the end the runner names it with. */
 const besideRunOf = (root: string, id: string, n: number, end: string) =>
   path.join(root, 'runs', 'claude', `${`ae/${id}/${n}`.replace(/[^a-zA-Z0-9]+/g, '_')}.${end}`);
 
@@ -231,7 +231,7 @@ describe('a Claude Code job stopped by the sessions’ drain parks, is held whil
     const lost = await b.file({ id: '5e551011-0000-4000-8000-0000000000e3', call: 'Bash', cost: 0.25 }, 1);
     await viewWhen(c, b.engine, lost.id, (v) => v.calling?.tool === 'Bash', 'the call in flight');
     await Effect.runPromise(b.engine.drainSessions({ graceMs: LONG_GRACE_MS }));
-    await until(c, () => readJobHold(besideRunOf(b.root, lost.id, 1, 'hold'))?.draining !== undefined, 'draining, on its hold file', {
+    await until(c, () => readJobHold(besideRunOf(b.root, lost.id, 1, 'own/hold'))?.draining !== undefined, 'draining, on its hold file', {
       everyMs: 20,
     });
     await crash(c, b.root, lost.dir, lost.id, 1);

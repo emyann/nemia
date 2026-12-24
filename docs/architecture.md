@@ -101,7 +101,7 @@ idle (`idleOf`), with `held` and the holder's `pid` on it.
 
 **The claude.ai bridge of any Claude Code session is the runtime's**, opened through the Agent SDK's own control request on the
 `query()` object at the session's `system`/`init` message (`enableBridge`, `bridgeDue`, `src/harness/claude/session-bridge.ts`), for
-a job and a held session alike; its facts kept on the run file (a job's on the bridge file beside its run) and its link answered on the
+a job and a held session alike; its facts kept on the run file (a job's on the bridge file in its run's own folder) and its link answered on the
 sighting. A job's bridge closes with it. A session whose SDK carries no such request runs on without one and says why.
 
 **Ending the turn a session is in is an engine verb**, `interrupt` (`src/service/interrupt.ts`): the turn of the attempt in flight

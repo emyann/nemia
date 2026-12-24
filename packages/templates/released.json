@@ -1,7 +1,7 @@
 {
   "add-ons/approve-candidates": {
-    "version": "2.2.0",
-    "digest": "sha256:a77afef05f1ce9869f967f3412be296d9d07c6d3657342a7714f031db94781e9"
+    "version": "2.3.0",
+    "digest": "sha256:220a460becf921dc7eefbbd3d8a5880368e72e205dad5a6683e77a745821140f"
   },
   "add-ons/security-review": {
     "version": "2.3.0",

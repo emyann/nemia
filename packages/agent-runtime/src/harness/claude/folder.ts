@@ -12,9 +12,10 @@
 import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ownBytesOf } from '../../core/own-bytes.ts';
 import { replaceFile } from '../../core/replace.ts';
 import { setsFolderVariable, type HarnessArgs } from '../args.ts';
-import { claudeConfigFile, claudeHome, claudeSeeded, ownBytesOf } from './trust.ts';
+import { claudeConfigFile, claudeHome, claudeSeeded } from './trust.ts';
 import { settingsObject } from './vocabulary.ts';
 
 /** The needs-auth cache's file name, inside a config folder. */

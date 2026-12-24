@@ -43,8 +43,9 @@
  *   with the call it cut, then the SDK's `Query.interrupt()` and the end of its prompt (`inputOf`'s `close`), so Claude Code prints the
  *   turn it cut as a result and saves its running total as it exits, which a resume carries on — never a kill, which saves nothing. Absent
  *   either file, the job has no hooks and is never held. Parked or not, it leaves as its last result says: a cut turn's is an error.
- * - Where the runner names the store's heard file (`io.heardFile`), each `rate_limit_event` the session receives is kept there, the
- *   newest of every session's (`keepHeard`, `src/harness/claude/heard.ts`): what the plan's windows are at, which a token's quota reads.
+ * - Where the runner names a heard file (`io.heardFile`), the run's own, the newest `rate_limit_event` the session received is kept there
+ *   (`keepHeard`, `src/harness/claude/heard.ts`): what the plan's windows are at. The runner's look copies it to the store's, which a
+ *   token's quota reads.
  * - Where Claude Code refuses to start the session, its result says why (`startup_failure_reason`), and the job ends with that reason in
  *   words that say what to do on stderr (`startupRefusalOf`): the updated Consumer Terms unanswered, among them, which no retry clears.
  *
@@ -53,7 +54,8 @@
  * built (`attachedOptions` refuses a flag given twice and the two prompt files together, in words that say what to do). It leaves
  * only once its stdout is on the worker's pipe: a line printed and dropped would be a session that said something nobody read.
  *
- * argv: <requestFile>  — JSON: { request: SpawnRequest, io: HarnessIO } (`bridgeFile`, `holdFile`, `drainFile`, `holdMs`, `holdPollMs`)
+ * argv: <requestFile>  — JSON: { request: SpawnRequest, io: HarnessIO } (`bridgeFile`, `heardFile`, `holdFile`, `drainFile`, `holdMs`,
+ *   `holdPollMs`)
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';

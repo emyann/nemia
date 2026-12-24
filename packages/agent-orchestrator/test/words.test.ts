@@ -321,7 +321,7 @@ const WORKFLOW_WORDS: Baseline = {
   'packages/agent-runtime/src/harness/claude/rules.ts': { count: 1, ...MOVES.reword },
   'packages/agent-runtime/src/harness/claude/vocabulary.ts': { count: 1, ...MOVES.reword },
   'packages/agent-runtime/src/harness/codex/codex.ts': { count: 2, ...MOVES.reword },
-  'packages/agent-runtime/src/harness/detached/detached.ts': { count: 17, ...MOVES.closeout },
+  'packages/agent-runtime/src/harness/detached/detached.ts': { count: 14, ...MOVES.closeout },
   'packages/agent-runtime/src/harness/detached/output.ts': { count: 2, ...MOVES.closeout },
   'packages/agent-runtime/src/harness/detached/said.ts': { count: 1, ...MOVES.closeout },
   'packages/agent-runtime/src/harness/sdk.ts': { count: 2, ...MOVES.reword },

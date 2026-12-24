@@ -1,13 +1,15 @@
 /**
  * A harness's check turn, started by the server (`startTurn`) and read back (`turnOf`), on the runtime's stand-in (`testEngine`), with the
  * needs' readings planted in this process's memory (`NeedsMemory`): the turn is filed as a job of the harness on its declared
- * `turnModel`, in its held fence, under its cap and deadline, asked for its one-word statement; refused while the harness is not
- * installed or not signed in, and for a harness that runs no turn; a second start while one runs answers the same turn; and its check
- * is read off its task as it settles — passed with its answer and cost, failed for its deadline, its cap or a silent end, in the
- * harness's own words.
+ * `turnModel`, in its held fence, in a folder of its own that holds no turn's record, under its cap and deadline, asked for its one-word
+ * statement; refused while the harness is not installed or not signed in, and for a harness that runs no turn; a second start while one
+ * runs answers the same turn; and its check is read off its task as it settles — passed with its answer and cost, failed for its deadline,
+ * its cap or a silent end, in the harness's own words.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
@@ -65,6 +67,8 @@ test('a check turn is filed as a job of the harness on its turn model, in its he
   assert.ok(filed);
   const needs = HARNESS_DECLARATIONS[HARNESS]?.needs;
   assert.equal(filed.harness, HARNESS);
+  assert.equal(filed.cwd, path.join(root(), 'turns', started.id));
+  assert.deepEqual(fs.readdirSync(filed.cwd), [], 'its own folder, which holds no record of a turn');
   assert.equal(filed.deadlineSeconds, TURN_DEADLINE_SECONDS);
   assert.ok(filed.closeoutSchema !== undefined);
   assert.equal(filed.config?.model, needs?.turnModel);

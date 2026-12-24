@@ -350,6 +350,10 @@
       "type": "Outcome"
     },
     {
+      "term": "Own folder",
+      "meaning": "what one run of a detached session writes for the runtime to read, `<run>.own/` beside its run file: its closeout, its hold, its bridge and what it heard of the plan. It is the one folder of the runs' a walled session is given to write, made anew at each spawn (`packages/agent-runtime/src/harness/detached/own-folder.ts`), and the runtime follows no link in it."
+    },
+    {
       "term": "Parked",
       "meaning": "a job that ended itself under a sessions' drain, past the drain's grace with a call in flight or held past its bound, or that crashed while held or draining, with the call it cut (`calling`) where it cut one. A fact on its end beside its state, never an end reason: once the drain is lifted the runtime continues it as the next attempt of the same task, resumed in its session and told the call that did not finish, with what is left of its spend cap (`parkedCapLeft`, built on `capLeft`).",
       "type": "Parked"

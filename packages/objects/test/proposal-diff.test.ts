@@ -234,3 +234,14 @@ test('a field counts a set by what entered and left, and any other by its added 
   const set = fields.find((field) => field.set !== undefined);
   assert.deepEqual(set && fieldLines(set), { added: 2, removed: 1 });
 });
+
+test("a Factory's settings merge name by name: one named is one line out and one in, and one asked null is its held line alone", () => {
+  const held = { workflows: ['deliver'], settings: { memory: '1Gi', budget: 5, ci: true } };
+  const fields = (settings: Record<string, unknown>) => {
+    const after = proposedOf('Factory', held, { settings });
+    return fieldChanges('Factory', 'mill', held, after).map((field) => [field.path, fieldLines(field)]);
+  };
+  assert.deepEqual(fields({ memory: '3Gi' }), [['factory mill · settings · memory', { added: 1, removed: 1 }]]);
+  assert.deepEqual(fields({ memory: null }), [['factory mill · settings · memory', { added: 0, removed: 1 }]]);
+  assert.deepEqual(fields({ budget: 5 }), []);
+});

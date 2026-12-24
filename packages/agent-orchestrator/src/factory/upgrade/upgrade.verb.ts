@@ -44,7 +44,7 @@ import { checkedTree, packageSkillNames } from '../../template/template.store.ts
 import { upgradeDeclaredIn } from '../../template/index.ts';
 import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
-import { addOnMoves, sameAccepts, sameAddOns, type AddOnMove } from '../applied/packages.ts';
+import { addOnMoves, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';

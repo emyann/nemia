@@ -1,0 +1,100 @@
+/**
+ * What a change of settings does to access, read from files filled both ways (`settingsPairs`), one row a kind: the solver proves how
+ * pairs combine (`accessTogether`) and reads no parsed frontmatter.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import { accessChange, accessTogether, widenedLines } from './access.ts';
+import { settingsPairs, type SettingsFilled } from './settings-access.ts';
+
+/** Steps filled, each by `<workflow>/<step>` with the lines of its frontmatter. */
+const steps = (texts: Record<string, string>) =>
+  ({ steps: new Map(Object.entries(texts).map(([at, keys]) => [at, `---\nkind: step\n${keys}\n---\nDo it.\n`])) }) satisfies SettingsFilled;
+
+/** A render of `files` by their paths, with its programs and hires. */
+const render = (files: Record<string, string>, programs: Record<string, string> = {}, hires: Record<string, string> = {}) =>
+  ({
+    steps: new Map(),
+    render: {
+      entries: Object.entries(files).map(([path, text]) => ({ path, bytes: Buffer.from(text) })),
+      programs: new Map(Object.entries(programs)),
+      hires,
+    },
+  }) satisfies SettingsFilled;
+
+const AGENT = 'workflows/agents/writer.md';
+const ROLE = 'roles/writer/role.yaml';
+
+describe('what filled files let through and run, before against after', () => {
+  for (const [what, before, after, access, said] of [
+    [
+      'an allow gained',
+      steps({ 'dev/a': 'allowedTools: Read' }),
+      steps({ 'dev/a': 'allowedTools: Read, Bash' }),
+      'widens',
+      ['dev/a: allow Bash'],
+    ],
+    ['an allow lost', steps({ 'dev/a': 'allowedTools: Read, Bash' }), steps({ 'dev/a': 'allowedTools: Read' }), 'narrows', []],
+    [
+      'a check that runs another command',
+      steps({ 'dev/a': 'check: npm test' }),
+      steps({ 'dev/a': 'check: "true"' }),
+      'widens',
+      ['dev/a: its check command changes'],
+    ],
+    ['a check taken away', steps({ 'dev/a': 'check: npm test' }), steps({ 'dev/a': '' }), 'widens', ['dev/a: its check command changes']],
+    [
+      'one of several checks taken away',
+      steps({ 'dev/a': 'checks: [{ name: x, run: a }, { name: y, run: b }]' }),
+      steps({ 'dev/a': 'checks: [{ name: x, run: a }]' }),
+      'widens',
+      ['dev/a: its checks command changes'],
+    ],
+    [
+      "a check's memory alone",
+      steps({ 'dev/a': 'checks: [{ name: x, run: a, memory: 1Gi }]' }),
+      steps({ 'dev/a': 'checks: [{ name: x, run: a, memory: 2Gi }]' }),
+      'same',
+      [],
+    ],
+    ["a step's memory alone", steps({ 'dev/a': 'memoryRequest: 1Gi' }), steps({ 'dev/a': 'memoryRequest: 3Gi' }), 'same', []],
+    [
+      'a mode raised in one step while another is further still',
+      steps({ 'dev/a': 'permissionMode: plan', 'dev/b': 'permissionMode: bypassPermissions' }),
+      steps({ 'dev/a': 'permissionMode: acceptEdits', 'dev/b': 'permissionMode: bypassPermissions' }),
+      'widens',
+      ['a permission mode that reaches further'],
+    ],
+    [
+      "an agent's deny lost",
+      render({ [AGENT]: '---\ndisallowedTools: Bash(ssh *)\n---\n' }),
+      render({ [AGENT]: '---\nrole: Writer\n---\n' }),
+      'widens',
+      ['agent writer: no longer denies Bash(ssh *)'],
+    ],
+    [
+      "an agent's words alone",
+      render({ [AGENT]: '---\nrole: Writer\n---\nOne.\n' }),
+      render({ [AGENT]: '---\nrole: Writer\n---\nTwo.\n' }),
+      'same',
+      [],
+    ],
+    [
+      "a program's command changed",
+      render({}, { land: 'node a.ts' }),
+      render({}, { land: 'node b.ts' }),
+      'widens',
+      ['program land: its run command changes'],
+    ],
+    ["a role's file changed", render({ [ROLE]: 'rules: []' }), render({ [ROLE]: 'rules: [x]' }), 'widens', [`role file ${ROLE} changes`]],
+    ['another agent hired', render({}, {}, { 'dev/a': 'one' }), render({}, {}, { 'dev/a': 'two' }), 'widens', ['hire dev/a two']],
+  ] as const)
+    test(`${what}: ${access}`, () => {
+      const pairs = settingsPairs(before, after);
+      assert.equal(accessTogether(pairs.map((pair) => accessChange(pair.before, pair.after))), access);
+      assert.deepEqual(
+        pairs.flatMap((pair) => widenedLines(pair.before, pair.after)),
+        said,
+      );
+    });
+});

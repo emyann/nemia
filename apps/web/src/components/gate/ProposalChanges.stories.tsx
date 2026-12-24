@@ -4,7 +4,15 @@ import { expect, userEvent, within } from 'storybook/test';
 import type { Proposal } from 'objects';
 import { useProposalFields } from '@/lib/useProposalFields';
 import { ChangesContents, ChangesFolded } from './ProposalChanges';
-import { FACTORY, definitionsNow, implementWidened, rulesMoved, seeded, widenedNow } from '../../../.storybook/fixtures/proposals';
+import {
+  FACTORY,
+  definitionsNow,
+  implementWidened,
+  rulesMoved,
+  seeded,
+  settingWidened,
+  widenedNow,
+} from '../../../.storybook/fixtures/proposals';
 
 /** The changes of `p` as `form` draws them, read as the page reads them (`useProposalFields`). */
 function Changes({ p, form }: { p: Proposal; form: 'contents' | 'chat' | 'page' }) {
@@ -96,6 +104,17 @@ export const WidenedByLines: Story = {
     const lists = [...canvasElement.querySelectorAll('[data-proposal-widened-by]')];
     await expect(lists.length).toBe(2);
     await expect(lists[0]?.querySelectorAll('li').length).toBe(2);
+  },
+};
+
+/** A setting that changes what a step's check runs: the factory's change is marked as widening, with the step and the command it moves. */
+export const SettingWidened: Story = {
+  args: { name: 'nemia-w1d3n' },
+  render: (args) => drawn(settingWidened(args.name), 'chat', 360),
+  play: async ({ canvasElement }) => {
+    const lines = [...canvasElement.querySelectorAll('[data-proposal-widened-by] li')].map((l) => l.textContent);
+    await expect(lines).toEqual(['build/implement: its check command changes']);
+    await expect(canvasElement.textContent).toContain('settings · testCommand');
   },
 };
 

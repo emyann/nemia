@@ -10,6 +10,7 @@ nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value>
 nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value> ...] --plan <digest>
 nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] --dry-run
 nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--downgrade]
+nemia factory upgrade <name> --set <key>=<value> ... --dry-run
 nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
 nemia get mcpservers -n <factory>
 nemia get factories <name> -o yaml            (a factory, whole; change it with nemia apply -f, take it back with nemia delete factories/<name>)
@@ -52,7 +53,7 @@ on — the workflows it offers and the agents it hires into their steps:
                  its body by line; what merges cleanly, and each conflict with its sides. It writes nothing.
   nemia factory upgrade writes --to, and --template and --set where given, into the factory's file, and nothing else:
                  the daemon merges on its next pass once each conflict has a choice (ConflictsPending in its status); a
-                 run in flight keeps its frozen folders. With --to the version applied, a --set changes parameters alone.
+                 run in flight keeps its frozen folders. With no --to, a --set changes settings alone.
                  Refused: a template at another version than --to, the version applied with nothing to change or its
                  template changed under it, a lower one without --downgrade, a --set without the --plan --dry-run printed for it.
   nemia factory resolve writes your choice for one conflict, by the address nemia factory upgrade --dry-run names: --ours keeps

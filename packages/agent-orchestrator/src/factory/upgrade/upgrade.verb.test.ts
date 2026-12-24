@@ -199,6 +199,35 @@ test('a setting only a workflow page declares has no default: the upgrade refuse
   assert.deepEqual(templated('paged').settings, { budget: 7, ceiling: 4 });
 });
 
+test('--set at the version applied changes a setting only a step reads as it loads, with or without --to; the value held again is Conflict', async () => {
+  vi.spyOn(console, 'log');
+  const { dir } = await applied('stepped');
+  edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
+    spec.description = 'Reviews.';
+  });
+  edit(dir, 'nemia.yaml', (spec) => {
+    spec.version = '0.2.0';
+  });
+  await main(['factory', 'upgrade', 'stepped', '--to', '0.2.0'], noEngine());
+  await reconciled(templated('stepped'));
+  const base = bytesUnder(appliedDir(ROOT, 'stepped'));
+  for (const [budget, to] of [
+    [9, ['--to', '0.2.0']],
+    [11, []],
+  ] as const) {
+    const sets = ['stepped', ...to, '--set', `budget=${budget}`];
+    const preview = await previewOf(...sets);
+    assert.deepEqual([preview.from, preview.to], ['0.2.0', '0.2.0']);
+    await assert.rejects(main(['factory', 'upgrade', ...sets], noEngine()), refusedWith('Invalid', 'stepped'));
+    await main(['factory', 'upgrade', ...sets, '--plan', preview.next.digest], noEngine());
+    assert.equal(templated('stepped').settings?.budget, budget);
+    await assert.rejects(main(['factory', 'upgrade', ...sets, '--dry-run'], noEngine()), refusedWith('Conflict', 'stepped'));
+  }
+  await reconciled(templated('stepped'));
+  assert.deepEqual(bytesUnder(appliedDir(ROOT, 'stepped')), base);
+  await assert.rejects(main(['factory', 'resolve', 'stepped', REVIEW, '--ours'], noEngine()), refusedWith('Conflict', 'stepped'));
+});
+
 describe('an upgrade with no conflict, up or down: filed alone, then merged by the controller', () => {
   test('a downgrade asked with --downgrade is filed, and merged as an upgrade is', async () => {
     vi.spyOn(console, 'log');

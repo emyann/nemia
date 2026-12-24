@@ -9,6 +9,7 @@
  * template is rendered. A shell's `$VAR` and `${VAR}` are no expression, and stay as they are. Pure.
  */
 import type { Expression, ExpressionWritten } from '../../contracts/expression-written.contract.ts';
+import type { SettingChange } from '../../contracts/setting-change.contract.ts';
 import type { SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
 
 export type { Expression };
@@ -63,6 +64,18 @@ export const settingValue: SettingValueOf = (declared, held) => {
   }
   if (declared.default === undefined) return { kind: 'refused', reason: 'unset' };
   return { kind: 'value', value: declared.default };
+};
+
+/**
+ * What a proposal's change of a setting does (`contracts/setting-change.contract.ts`): the value it sets, the held value it takes off so
+ * the declared default is read again, or why it is refused; a value is never converted.
+ * @param declared The setting's declaration, or undefined where nothing in the factory declares it.
+ * @param asked The value asked, or null to take the held one off.
+ */
+export const settingChange: SettingChange = (declared, asked) => {
+  if (declared === undefined) return { kind: 'refused', reason: 'undeclared' };
+  if (asked === null) return declared.default === undefined ? { kind: 'refused', reason: 'unset' } : { kind: 'cleared' };
+  return typeof asked === declared.type ? { kind: 'set', value: asked } : { kind: 'refused', reason: 'mistyped' };
 };
 
 /**

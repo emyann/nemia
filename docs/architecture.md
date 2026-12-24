@@ -336,8 +336,8 @@ claims the proposal (`applying`) before it writes an object, so a decline never 
 the pass fails a claim whose process ended. The phase is moved by one function, `proposalMove` (`src/proposal/machine.ts`), which the
 Proposal door asks before each write. A write
 goes through the doors of the kinds it changes (the Workflow, Agent, Skill and Factory doors), the Factory's wiring judged by
-`wiringRefusal` as a person's is; the person's settings of a factory — its repositories, volumes, harness settings, revisions,
-template, and an agent's custom instructions — no proposal carries. An agent's fence no longer reaches the commands that write a
+`wiringRefusal` as a person's is; what is the person's of a factory — its repositories, volumes, harness settings, revisions,
+template, and an agent's custom instructions — no proposal carries, while the settings its workflows and template declare one does. An agent's fence no longer reaches the commands that write a
 factory's definitions (`PROPOSED_INSTEAD` and `agentClassOf`, `src/admission/class.ts`): it proposes instead. The api's handlers serve
 the two groups over those programs, reading the caller off the request, the undo among them (`proposals.undo` over `undoProgram`); the client's verbs are `nemia propose` (`-f <file>`, `--objects
 '<json>'`, `--undo <proposal>`, which calls the undo, `--title <line>`, `--body <text>`, `--at run-end`) and `nemia proposals approve|decline` (`apps/cli/src/commands/rest/proposals.ts`), whose words are also the MCP port's

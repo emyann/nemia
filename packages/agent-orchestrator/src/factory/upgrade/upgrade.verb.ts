@@ -44,17 +44,16 @@ import { checkedTree, packageSkillNames } from '../../template/template.store.ts
 import { upgradeDeclaredIn } from '../../template/index.ts';
 import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
-import { addOnMoves, sameAccepts, sameAddOns, type AddOnMove } from '../applied/packages.ts';
+import { addOnMoves, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
+import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
 import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
 import {
   phasesNamed,
-  recordedDigest,
   renderedAt,
   templateTaken,
   renderedOrNot,
-  sameParams,
   setsOf,
   mergeBreaks,
   ownerSaid,
@@ -66,7 +65,6 @@ import {
 import {
   appliedDir,
   digestOf,
-  templateDigestOf,
   entriesIn,
   readResolutions,
   choicesFor,
@@ -87,7 +85,6 @@ import {
   mergeBaseOf,
   mergeTrees,
   ownerOfKey,
-  sameVersionChange,
   switchTrees,
   type Choice,
   type MergeAt,
@@ -125,32 +122,6 @@ type Asked = {
   accepts: readonly string[];
   removed: readonly string[];
 };
-
-/**
- * What wanting `render`, at the version the base `base` holds, of the same template, asks (`sameVersionChange`): judged against the
- * template rendered with the settings `status` recorded, read again only where they are not `render`'s; none where it is another
- * version, a switch, or no status names the version.
- */
-const sameVersionOf = Effect.fn('sameVersionOf')(function* (
-  at: TemplateAt,
-  status: Status | undefined,
-  base: readonly Entry[],
-  render: RenderedAt,
-  switched: Switched | undefined,
-  addOns: readonly FactoryAddOn[],
-) {
-  if (status === undefined || status.version !== render.version || switched !== undefined) return undefined;
-  const [held, wanted] = [templateDigestOf(base), templateDigestOf(render.entries)];
-  if (sameParams(status.params, render.params) && sameAddOns(status.addOns, addOns) && sameAccepts(status.accepts, at.accepts))
-    return sameVersionChange({ base: held, recorded: wanted, wanted });
-  return sameVersionChange({ base: held, recorded: yield* recordedDigest(at, status, base, render), wanted });
-});
-
-/** The switch an upgrade onto `render` is, from the base the status `status` names, both templates by name; none where it is no switch. */
-const switchOf = (status: Status | undefined, render: RenderedAt) =>
-  status?.template !== undefined && mergeBaseOf(status.template, render.name) === 'none'
-    ? { from: status.template, to: render.name }
-    : undefined;
 
 /**
  * The entries of `spec.upgrade` of the template `at` names, and the keys it declares removed: what an upgrade that crosses into its
@@ -375,11 +346,13 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const starts = { accept: wordsGiven(args, 'accept'), decline: wordsGiven(args, 'decline') };
   const to =
     textOf(args, 'to') ??
-    (asks.attach.length + asks.detach.length + starts.accept.length + starts.decline.length ? factory.template.version : undefined);
+    (setsGiven(args).length + asks.attach.length + asks.detach.length + starts.accept.length + starts.decline.length
+      ? factory.template.version
+      : undefined);
   if (to === undefined || !VERSION.test(to))
     return yield* Effect.fail(
       new Invalid({
-        message: `${verb} takes the version to upgrade to, three numbers: ${verb} ${factory.name} --to <x.y.z>. ${notDone}`,
+        message: `${verb} takes the version to upgrade to, three numbers: ${verb} ${factory.name} --to <x.y.z>, or a change at the version applied, --set <key>=<value> among them. ${notDone}`,
         details: {
           kind: 'Factory',
           name: factory.name,
@@ -399,7 +372,15 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   if (given !== undefined && typeof status?.version === 'string' && status.template === undefined && status.upgrade === undefined)
     return yield* Effect.fail(yield* unnamedBase(verb, factory, given, notDone));
   const switched = switchOf(status, render);
-  const same = yield* sameVersionOf(at, status, base, render, switched, attached);
+  const same = yield* sameVersionOf(
+    at,
+    status,
+    base,
+    render,
+    switched,
+    attached,
+    setsMove(setsGiven(args), render.params, factory.settings),
+  );
   const trusted = yield* trustedMoves(addOnMoves(factory.template.addOns, attached), attached);
   const moves = trusted.map((move) => {
     const when = declared.picks.find((one) => one.name === move.name)?.when;
@@ -864,7 +845,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
     );
   const render = yield* judgedTo(verb, factory, factory.template, to, notDone, read);
   const switched = switchOf(status, render);
-  const same = yield* sameVersionOf(factory.template, status, base, render, switched, factory.template.addOns ?? []);
+  const same = yield* sameVersionOf(factory.template, status, base, render, switched, factory.template.addOns ?? [], false);
   if (to === from && switched === undefined && same !== 'params')
     return yield* Effect.fail(
       new Conflict({

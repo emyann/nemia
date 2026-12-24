@@ -12,8 +12,9 @@ import {
   proposal,
   reviewGrown,
   rulesEdited,
-  toolsChanged,
   seeded,
+  settingChanged,
+  toolsChanged,
 } from '../../../.storybook/fixtures/proposals';
 
 /** A story's args: the proposal and its first change. */
@@ -25,10 +26,10 @@ function Diff({ factory, proposal, change }: { factory: string; proposal: Propos
   return entry ? <ProposalDiff proposal={proposal} entry={entry} /> : null;
 }
 
-/** The diff `args` asks for, the definitions it changes seeded as they stand unless `unread`. */
-const drawn = (args: { factory: string; proposal: Proposal; change: ProposalChange }, unread = false) => (
+/** The diff `args` asks for in a box `width` px wide, the definitions it changes seeded as they stand unless `unread`. */
+const drawn = (args: { factory: string; proposal: Proposal; change: ProposalChange }, unread = false, width = 520) => (
   <QueryClientProvider client={seeded(unread ? [] : definitionsNow)}>
-    <div style={{ width: 520 }}>
+    <div style={{ width }}>
       <Diff {...args} />
     </div>
   </QueryClientProvider>
@@ -39,8 +40,9 @@ const linesOf = (canvasElement: HTMLElement, kind: string) => canvasElement.quer
 
 /**
  * What a proposal changes in one definition, under the line its card gives it: a workflow's two fields changed, against it as it stands,
- * the step's body line by line with its context; one line of the factory's rules edited, against its rules as they stand; a hire made,
- * all added and edged as it widens access; a hire removed, all removed; and the definition as it stands still out.
+ * the step's body line by line with its context; one line of the factory's rules edited, against its rules as they stand; one of its
+ * settings changed, its old value and its new one, wide and narrow; a hire made, all added and edged as it widens access; a hire removed,
+ * all removed; and the definition as it stands still out.
  */
 const meta: Meta<typeof Diff> = {
   title: 'Factory/ProposalDiff',
@@ -72,6 +74,36 @@ export const FactoryRules: Story = {
     await expect(linesOf(canvasElement, 'removed')).toBe(1);
     await expect(linesOf(canvasElement, 'added')).toBe(1);
     await expect(linesOf(canvasElement, 'context')).toBe(4);
+  },
+};
+
+/** The diff of a setting changed: that setting alone under its own path, its old value removed and its new one added. */
+const oneSetting = async (canvasElement: HTMLElement) => {
+  const fields = [...canvasElement.querySelectorAll('[data-diff-field]')].map((f) => f.getAttribute('data-diff-field'));
+  await expect(fields).toEqual([`factory ${FACTORY} · settings · stepMemory`]);
+  await expect(canvasElement.querySelector('[data-line="removed"]')?.textContent).toContain('1Gi');
+  await expect(canvasElement.querySelector('[data-line="added"]')?.textContent).toContain('3Gi');
+  await expect(linesOf(canvasElement, 'removed') + linesOf(canvasElement, 'added')).toBe(2);
+  await expect(canvasElement.querySelector('[data-diff-widens]')).toBeNull();
+};
+
+/** One of the factory's settings changed: the setting, its old value and its new one, the settings the proposal does not name left out. */
+export const SettingChanged: Story = {
+  args: argsOf(settingChanged('nemia-s3t1g')),
+  play: async ({ canvasElement }) => oneSetting(canvasElement),
+};
+
+/** The same change in a narrow column, 360 px: nothing is clipped and nothing scrolls sideways. */
+export const SettingChangedNarrow: Story = {
+  args: argsOf(settingChanged('nemia-s3t1g')),
+  render: (args) => drawn(args, false, 360),
+  play: async ({ canvasElement }) => {
+    await oneSetting(canvasElement);
+    const frame = canvasElement.querySelector('[data-proposal-diff]');
+    const edge = frame?.getBoundingClientRect().right ?? 0;
+    await expect(frame?.getBoundingClientRect().width).toBe(360);
+    const past = [...(frame?.querySelectorAll('*') ?? [])].filter((e) => e.getBoundingClientRect().right > edge + 1);
+    await expect(past.map((e) => e.outerHTML.slice(0, 200))).toEqual([]);
   },
 };
 

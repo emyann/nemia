@@ -181,9 +181,22 @@ const renderedOrNone = <A>(render: () => A) => {
 };
 
 /**
+ * A Factory's parts `now` as a proposal that sends `sent` reads them: its settings cut to the names `sent` gives, null for one the factory
+ * holds no value of, and left out where `sent` gives none, so an undo puts back those alone.
+ */
+const settingsAsSent = (now: unknown, sent: unknown) => {
+  const { settings: held = {}, ...parts } = (now ?? {}) as { settings?: Readonly<Record<string, unknown>> };
+  const asked = (sent as { settings?: Readonly<Record<string, unknown>> } | undefined)?.settings;
+  if (now === undefined || asked === undefined) return now === undefined ? now : parts;
+  const settings = Object.fromEntries(Object.keys(asked).map((key) => [key, Object.hasOwn(held, key) ? held[key] : null]));
+  return { ...parts, settings };
+};
+
+/**
  * A Workflow's spec `now` as a proposal that sends `sent` reads it: each step `sent` gives as its whole file read as the file it is on
  * disk now, the rest as they are, so a proposal's diff, its counted lines and the `before` an undo puts back compare file with file.
- * Any other kind's spec, and a Workflow sent with no step as a file, as it is.
+ * A Factory's with the settings `sent` names alone (`settingsAsSent`). Any other kind's spec, and a Workflow sent with no step as a file,
+ * as it is.
  * @param place Where the factory's tree is.
  * @param factory The factory's name.
  * @param kind The kind of the object.
@@ -193,6 +206,7 @@ const renderedOrNone = <A>(render: () => A) => {
  */
 export const asSent = (place: ProposalPlace, factory: string, kind: ProposableKind, name: string, now: unknown, sent: unknown) =>
   Effect.gen(function* () {
+    if (kind === 'Factory') return settingsAsSent(now, sent);
     const held = typeof now === 'object' && now !== null ? (now as { nodes?: readonly { name: string }[] }) : undefined;
     const given = typeof sent === 'object' && sent !== null ? (sent as { nodes?: readonly object[] }) : undefined;
     if (kind !== 'Workflow' || !Array.isArray(held?.nodes) || !Array.isArray(given?.nodes)) return now;
@@ -261,8 +275,9 @@ const servedNow = (object: { metadata: { resourceVersion: string }; spec: unknow
 });
 
 /**
- * The Factory's proposable parts now: its attached workflows, its rules and its instruction; its version the served object's, which
- * digests its rules and its instruction beside its spec and status, so an edit of any of them makes a proposal read before it stale.
+ * The Factory's proposable parts now: its attached workflows, its rules, its instruction and the settings it holds; its version the
+ * served object's, which digests its rules and its instruction beside its spec and status, so an edit of any of them makes a proposal
+ * read before it stale.
  */
 const factoryNow = (place: ProposalPlace, factory: string) =>
   orNone(factoryObject(place.home, factory), servedNow).pipe(
@@ -281,6 +296,7 @@ const factoryNow = (place: ProposalPlace, factory: string) =>
                 workflows: isDefaultFactory(record) ? [] : [...record.workflows],
                 ...(rules.words !== null && { rules: rules.words }),
                 ...(instruction !== null && { instruction }),
+                ...(!isDefaultFactory(record) && record.settings !== undefined && { settings: { ...record.settings } }),
               },
             };
           }),

@@ -27,11 +27,13 @@ function Flow({ word, children }: { word: string; children: React.ReactNode }) {
  * A step's head: its glyph and name and where it is read from; its agent, model and effort; the workflow's graph with this step marked,
  * a press on another step opening that step's page; and a line of what it takes, what follows it and what it signs off with.
  * @param props.page The step's page.
- * @param props.workflow The workflow's listing, for the graph and the step's keys.
+ * @param props.workflow The workflow's listing, for the graph, the step's keys and where it is read from: a factory's own tree is told
+ * apart from its repository here alone, and the links to the step's file and to another step name it.
  * @param props.place The factory and repository the page is read in.
  */
 export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; workflow: WorkflowListing; place: PagePlace }) {
   const navigate = useNavigate();
+  const { from } = workflow;
   const room = useRef<HTMLElement>(null);
   const { width } = useFrameSize(room, true);
   const step = workflow.steps.find((one) => one.name === page.step);
@@ -53,7 +55,7 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
     <header ref={room} className="min-w-0 space-y-3">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <CutButton {...stepEditLink(place, page.from, page.workflow, page.step)} className="order-last ml-auto">
+          <CutButton {...stepEditLink(place, from, page.workflow, page.step)} className="order-last ml-auto">
             Edit
           </CutButton>
           <MarkOutline kind={kind} size={20} />
@@ -63,12 +65,12 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
           <Body
             size="small"
             component="span"
-            data-from={page.from}
+            data-from={from}
             className={`px-2 py-0.5 leading-none font-medium ${
-              page.from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant'
+              from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant'
             }`}
           >
-            {fromWord(page.from, place.factory)}
+            {fromWord(from, place.factory)}
           </Body>
         </div>
         <Body size="small" colorRole="on-surface-variant" data-step-line>
@@ -83,7 +85,7 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
           starts={[]}
           named={named}
           wrap={pressStep((to) => {
-            if (to !== page.step) void navigate(workflowLink(place, page.from, page.workflow, to));
+            if (to !== page.step) void navigate(workflowLink(place, from, page.workflow, to));
           }, page.step)}
         />
       </div>

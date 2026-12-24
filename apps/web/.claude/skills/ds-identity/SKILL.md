@@ -97,12 +97,19 @@ matter and one CSS block.
   hairline, `none`), state layer opacities, easings, durations, and
   `--md3-dark-mode: class` or `system`, and the component tokens a departure
   points at another role (below). `medium-2` times a dialog, a sheet, a drawer
-  and a search view as they open, `short-4` as they close; `short-4` times a
+  and a search view as they open, and a snackbar as it rises, `short-4` all of
+  them and a cleared badge as they leave; `short-4` times a
   pop-up (a menu, a select's options, a preview card) as it opens, `short-3`
   as it closes; `medium-1` times the tabs' indicator, `short-2` a press and a
-  tab's old content as it leaves, then `short-4` the new one: keep every
-  duration a component uses at 350 ms or less, `short-2` and `short-4` together
-  too, and every easing free of overshoot. That
+  tab's old content, or a calendar's old month or view, as it leaves, then
+  `short-4` the new one; `medium-3` times the bounce of a few small parts (a
+  button's corners, the switch), and `medium-1` each item of a FAB menu, the
+  last after a wait of `short-2`: keep every duration a component uses at
+  350 ms or less, `short-2` with `short-4` and `short-2` with `medium-1`
+  together too, and every easing free of overshoot but
+  `--md-sys-motion-easing-expressive-fast-spatial`, the bounce itself. A look
+  that wants no bounce writes a flat curve there
+  (`cubic-bezier(0.4, 0, 0.2, 1)`) and edits no component. That
   is the kit's motion rule, and nothing checks it in a project. Reduced motion
   needs nothing here: the kit then draws everything at once. A pop-up is
   clipped 2rem (32 px) outside its box: keep a shadow or a glow within that,
@@ -254,8 +261,9 @@ are relative to the entry CSS; here it is `src/index.css`):
   `<kit>/RELEASE.json`, `<kit>/changed.mjs`, `<kit>/LICENSE`, and the
   `releases` folder beside them where an adapter or the preset brought one.
   The theme files still reach the build through the imports. Leave
-  `<kit>/utils.ts` and `<kit>/motion.ts` scanned: they hold the focus ring's
-  classes, and the overlays' and the press's motion.
+  `<kit>/utils.ts`, `<kit>/motion.ts` and `<kit>/glide.tsx` scanned: they hold
+  the focus ring's classes, and the motion of the overlays, the press and the
+  chips.
 
 Build the project, then look at it in both schemes.
 
@@ -312,21 +320,34 @@ twice, in this order:
    person, and the next agent, read what the product looks like.
 2. **As a recipe, in a file of the project's**, outside the kit's folder and
    outside `theme/` (`identity.tsx`, beside the project's providers), with the
-   names declared in a `.d.ts` and the recipe given once at the root:
+   names declared in a `.d.ts` and all the recipes given once at the root, by
+   `RecipesProvider` (`<kit>/recipes-provider.tsx`):
 
    ```tsx
-   // kit.d.ts: the kit's Button, by the path the project imports it from
+   // kit.d.ts: the kit's components, by the path the project imports them from
    declare module "@/components/ui/ds/components/Button" {
      interface ButtonShapes { cut: true }
      interface ButtonVariants { quiet: true }
    }
+   declare module "@/components/ui/ds/components/IconButton" {
+     interface IconButtonShapes { cut: true }
+     interface IconButtonVariants { quiet: true }
+   }
+   // The box of every field: one recipe, one place for its names.
+   declare module "@/components/ui/ds/components/field-recipe" {
+     interface FieldShapes { cut: true }
+     interface FieldVariants { quiet: true }
+   }
 
-   // identity.tsx
-   export const button = extendButtonRecipe({
+   // identity.tsx: a client file, since a recipe is a function
+   "use client";
+
+   const cut =
+     "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel] data-pressed:rounded-tr-[6px] data-pressed:rounded-bl-[6px]";
+
+   const button = extendButtonRecipe({
      variants: {
-       shape: {
-         cut: "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel] data-pressed:rounded-tr-[6px] data-pressed:rounded-bl-[6px]",
-       },
+       shape: { cut },
        variant: {
          quiet: { base: "bg-surface-container-high text-on-surface", stateLayer: "bg-on-surface" },
        },
@@ -337,26 +358,317 @@ twice, in this order:
      defaultVariants: { shape: "cut", press: "none" },
    });
 
+   const iconButton = extendIconButtonRecipe({
+     variants: {
+       shape: { cut },
+       variant: {
+         quiet: { base: "bg-surface-container-high", icon: "text-on-surface", stateLayer: "bg-on-surface" },
+       },
+     },
+     compoundVariants: [
+       {
+         variant: "quiet",
+         selection: "selected",
+         class: { base: "bg-tertiary", icon: "text-on-tertiary", stateLayer: "bg-on-tertiary" },
+       },
+       { variant: "quiet", container: "none", class: { base: "bg-transparent" } },
+     ],
+     defaultVariants: { shape: "cut", press: "none" },
+   });
+
+   const field = extendFieldRecipe({
+     variants: {
+       shape: {
+         cut: { container: "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel]" },
+       },
+       variant: {
+         quiet: {
+           container:
+             "bg-surface-container-high outline-2 -outline-offset-2 outline-transparent group-data-invalid/tf:outline-error",
+         },
+       },
+     },
+     compoundVariants: [
+       // The focus, said for each way a field learns of it.
+       {
+         variant: "quiet",
+         kind: ["text", "composite", "segmented"],
+         class: { container: "focus-within:outline-primary" },
+       },
+       {
+         variant: "quiet",
+         kind: "trigger",
+         class: {
+           container:
+             "outline-solid data-focus-visible:outline-primary group-data-open/tf:outline-primary",
+         },
+       },
+     ],
+     defaultVariants: { shape: "cut" },
+   });
+
+   // Once, outside the component, never in its render.
+   const recipes = { button, iconButton, field };
+
+   export const Identity = ({ children }: { children: React.ReactNode }) => (
+     <RecipesProvider recipes={recipes}>{children}</RecipesProvider>
+   );
+
    // the root, beside React Aria's providers
-   <ButtonRecipeContext.Provider value={button}>{children}</ButtonRecipeContext.Provider>
+   <Identity>{children}</Identity>
    ```
 
-   The rules, which the comment on `extendButtonRecipe` in
-   `<kit>/components/Button.tsx` gives whole:
+   The rules, which the comments on `extendButtonRecipe` in
+   `<kit>/components/Button.tsx`, `extendIconButtonRecipe` in
+   `<kit>/components/IconButton.tsx` and `extendFieldRecipe` in
+   `<kit>/components/field-recipe.ts` give whole:
    - A new name is added; a name the recipe has (`round`, `filled`) is
-     replaced whole.
+     replaced whole, with the recipe's rules for it: a `filled` of the
+     project's says itself what it is in `error`, selected and unselected.
+     Only a size keeps its rules (the 48dp target).
    - Write whole class names (Tailwind reads only those) and colours as role
      utilities.
    - A state's effect is inside the value (`data-pressed:`, `data-selected:`,
      `aria-expanded:` while a menu the button opened is open). A shape with no
      pressed corners keeps still.
    - The dip under a press is the `press` axis: `dip` or `none`.
-   - Every default is the recipe's: `variant`, `size`, `shape`, `color`,
-     `press`.
+   - Every default is the recipe's: `variant`, `size`, `shape`, `press`, and
+     `Button`'s `color`. It reaches the buttons inside the kit's own parts
+     too: look at a date picker after changing a default size.
    - A variant of the project's needs a rule for `color="error"`, as above.
+   - An icon button's variant needs a rule for `selection: "selected"`, or a
+     toggle looks the same on and off, and for `container: "none"`, or
+     `isContained={false}` changes nothing; a transparent one needs
+     `isDisabled: true` too, or it turns grey when disabled. Nothing warns of
+     these.
+   - A connected `ButtonGroup` and a `SplitButton` draw their own corners,
+     whatever `Button`'s recipe says. Give each the same constant, or a cut
+     button goes back to Material's corners there:
+     `extendButtonGroupRecipe({ variants: { shape: { cut: { item: cut } } }, defaultVariants: { shape: "cut" } })`
+     and `extendSplitButtonRecipe({ variants: { shape: { cut: { leading: cut, trailing: cut } } }, defaultVariants: { shape: "cut" } })`.
+   - A FAB takes no default shape: its corners are `Button`'s shape `fab`
+     (`variants: { shape: { fab: cut } }`), which win over corners written in
+     a variant `fab`.
+   - A component with no axis is changed through `slots`: a class on a part
+     wins over the kit's of the same property and state. A class one of its
+     values sets wins over a slot's: change the value.
+   - `Checkbox`, `Radio` and `Switch` show the keyboard's focus as their
+     state layer, which takes the shape of the part `target`. Never hide it.
+   - `field` draws the box of every field (text, number, phone, select, combo
+     box, date and time). One field that differs is a rule of it:
+     `{ component: "select", class: … }`, which wins over the shared value.
+   - A field's variant has the padding and the floating label without writing
+     them. It owes its focus, a rule for each way as above, what it is
+     invalid, open and disabled, and, if it draws a line the label floats
+     onto, the label's background:
+     `label: "bg-[var(--md3-field-notch,var(--md-sys-color-surface))]"`.
+     Nothing warns of these.
+   - A field's shape with a wide corner sets `[--field-inset:2rem]` on
+     `container`, so the text and the label start past it.
+   - What a component draws beside its box is a recipe of its own, in its
+     file: `select` (the menu), `comboBox` (the chips, the menu),
+     `numberField`, `phoneField`, `datePicker` (the calendar), `timePicker`
+     (the dial), and `pickerDialog` for the pickers' dialog
+     (`<kit>/components/picker-dialog-recipe.ts`). So are `imageField`,
+     `dropZone`, `searchBar`, `searchView` and `searchViewItem`.
+   - A tag's colour is one entry that works in every variant: it sets
+     `--tag-tonal`, `--tag-on-tonal`, `--tag-filled`, `--tag-on-filled`, and,
+     where the outline is coloured too, `--tag-outline` and
+     `--tag-on-outline`:
+     `extendTagRecipe({ variants: { color: { waiting: "[--tag-tonal:#ffe08a] [--tag-on-tonal:#3d2e00] …" } } })`.
+     Name it in `TagColors`. Each text colour reads on its ground at 4.5:1.
+   - A card's variant needs a rule for `isDragged: true`, and for
+     `elevation: "medium"` and `"high"` where it answers them, or it has the
+     one shadow its value gives. It may style the parts of the `CardContent`
+     inside it.
+   - A component whose axis is `selection` has the values `unselected` and
+     `selected`: a `selected` of the project's says every part's colour.
+   - The shape behind a selected destination is the part `indicator` of
+     `bottomNavigation` and `navigationRail`, and `destination` of
+     `navigationDrawer`. Give all three the same constant.
+   - A side sheet or a floating toolbar has its corners from its form, which
+     wins over a slot. Change them with a rule:
+     `extendSideSheetRecipe({ compoundVariants: [{ variant: "modal", class: { base: cut } }] })`.
+     A bottom sheet's are in its slot `base`: `slots` changes both its forms,
+     and a rule is only for the modal one alone.
+   - A tab that is selected and disabled takes your rule for a selected tab:
+     follow it with one of `isDisabled: true`.
+   - `Dialog` has no key: `dialogContent` is its box (colour, corners,
+     elevation, text), `modal` the scrim and the bare panel around it.
+     `ContextMenu` has none either: `menu` and `menuItem` draw it.
+   - Where your classes clip a part (`overflow-hidden`), put
+     `-outline-offset-3` on what takes the focus in it, or the keyboard's ring
+     is cut off.
+   - For one part of a page, the component's own context
+     (`ButtonRecipeContext`, `<Name>RecipeContext`) gives another recipe, and
+     wins over the provider.
    - A wrong name throws where the recipe is made; a button given a name
      the recipe lacks, or a colour its variant has no rule for, says so as
      an error in the console. Read the console after writing a recipe.
+
+The components that have a recipe, by the key `RecipesProvider` takes, beside
+`field` and the others of the fields (above).
+Each is extended with `extend<Name>Recipe`, whose comment, in the component's
+file or in the `<Name>View.tsx` beside it, has an example and what its values
+may read; `base` is the root. Import it, and declare its names, from the
+component's own file.
+
+| Key | File in `<kit>/components/` | Parts beside `base` | Axes |
+| :-- | :-- | :-- | :-- |
+| `button` | `Button.tsx` | `stateLayer`, `content`, `icon`, `label` | `variant`, `size`, `shape`, `color`, `press` |
+| `iconButton` | `IconButton.tsx` | `stateLayer`, `icon` | `variant`, `size`, `shape`, `press`, `container` |
+| `buttonGroup` | `ButtonGroup.tsx` | `item`, `button`, `iconButton` | `size`, `shape`, `press` |
+| `splitButton` | `SplitButton.tsx` | `leading`, `trailing`, `chevron` | `variant`, `size`, `shape` |
+| `fabMenu` | `FabMenu.tsx` | `fab`, `fabStateLayer`, `fabIcons`, `fabIcon`, `closeIcon`, `list`, `row`, `connector`, `item`, `itemStateLayer`, `icon`, `label` | `color`, `size`, `shape`, `motion`, `press` |
+| `segmentedButton` | `SegmentedButton.tsx` | `segment`, `stateLayer`, `content`, `icon`, `label` | `selection`, `press` |
+| `pressable` | `Pressable.tsx` | `stateLayer` | none |
+| `chip` | `Chip.tsx` | `row`, `stateLayer`, `label`, `icon`, `checkIcon`, `trailingIcon`, `action`, `remove`, `partLayer` | `variant` (no new name), `press` |
+| `chipGroup` | `Chip.tsx` | `label`, `row`, `strip`, `message` | none |
+| `link` | `Link.tsx` | none | `color`, `underline` |
+| `breadcrumbs` | `Breadcrumbs.tsx` | `item`, `link`, `separator` | none |
+| `checkbox` | `Checkbox.tsx` | `target`, `stateLayer`, `box`, `icon`, `field`, `error` | `selection` |
+| `checkboxGroup` | `Checkbox.tsx` | `label`, `supportingText`, `error` | none |
+| `radio` | `Radio.tsx` | `target`, `stateLayer`, `ring`, `dot` | `selection` |
+| `radioGroup` | `Radio.tsx` | `label`, `supportingText`, `error` | `orientation` |
+| `switch` | `Switch.tsx` | `track`, `target`, `stateLayer`, `handle`, `icon`, `text`, `label`, `supportingText` | `selection`, `labelPosition` |
+| `slider` | `Slider.tsx` | `label`, `output`, `track`, `segment`, `stop`, `thumb` | `track` |
+| `tag` | `Tag.tsx` | `label` | `variant`, `color` |
+| `card` | `Card.tsx` | `stateLayer`, `content`, `media`, `header`, `headline`, `supportingText`, `actions` | `variant` |
+| `badge` | `Badge.tsx` | `text` | `color` |
+| `divider` | `Divider.tsx` | none | `variant` |
+| `emptyState` | `EmptyState.tsx` | `content`, `mediaContainer`, `media`, `textContainer`, `title`, `description`, `actionsContainer` | `size` |
+| `skeleton` | `Skeleton.tsx` | none | `shape` |
+| `listItem` | `ListItem.tsx` | `stateLayer`, `leadingElement`, `content`, `headline`, `supportingText`, `trailingElement` | `selection` |
+| `menuItem` | `MenuItem.tsx` | `stateLayer`, `leadingIcon`, `content`, `label`, `supportingText`, `shortcut`, `trailingIcon` | `selection` |
+| `dialogContent` | `DialogContent.tsx` | `header`, `icon`, `title`, `supportingText`, `body`, `actions` | none |
+| `growSurface` | `GrowSurface.tsx` | `surface`, `head`, `close`, `title`, `body` | none |
+| `topAppBar` | `TopAppBar.tsx` | `row`, `leading`, `inlineTitle`, `stackedTitle`, `title`, `subtitle`, `search`, `actions` | `variant` (no new name) |
+| `avatar` | `Avatar.tsx` | `image`, `fallback` | none |
+| `meter` | `Meter.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator` | `color` |
+| `progressIndicator` | `ProgressIndicator.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator`, `circle`, `activeStroke`, `remainingStroke` | none; the default of `shape` (`flat`, `wavy`) |
+| `tooltip` | `Tooltip.tsx` | `content`, `headline`, `supportingText`, `arrow` | `variant` |
+| `previewCard` | `PreviewTrigger.tsx` | none | none |
+| `snackbar` | `Snackbar.tsx` | `region`, `content`, `text`, `action`, `actionStateLayer`, `close`, `closeStateLayer` | none |
+| `modal` | `Modal.tsx` | `overlay` | none |
+| `popover` | `Popover.tsx` | `content` | none |
+| `bottomSheet` | `BottomSheet.tsx` | `dragHandle`, `dragHandlePill`, `header`, `content`, `scrim`, `panel` | none |
+| `sideSheet` | `SideSheet.tsx` | `header`, `content`, `footer`, `scrim`, `panel`, `track` | none |
+| `carousel` | `Carousel.tsx` | `scroller`, `frame`, `track`, `spacer`, `layer`, `item`, `container`, `content`, `stateLayer` | none |
+| `disclosure` | `Disclosure.tsx` | `group`, `header`, `trigger`, `stateLayer`, `leadingIcon`, `label`, `indicator`, `panel`, `panelContent` | `variant` |
+| `gridList` | `GridList.tsx` | `item` | none |
+| `table` | `Table.tsx` | `container`, `header`, `column`, `columnContent`, `columnResizable`, `columnLabel`, `resizer`, `sortIcon`, `body`, `row`, `cell`, `cellText`, `footer` | `density` |
+| `tree` | `Tree.tsx` | `item`, `row`, `stateLayer`, `chevron`, `chevronIcon`, `spacer`, `icon`, `title`, `trailing` | `density` |
+| `tabs` | `Tabs.tsx` | `list`, `tab`, `stateLayer`, `content`, `labelRow`, `iconBox`, `icon`, `label`, `indicator`, `panel` | `variant`, `selection` |
+| `bottomNavigation` | `BottomNavigation.tsx` | `list`, `item`, `destination`, `indicator`, `fill`, `stateLayer`, `iconBox`, `icon`, `label` | `selection` |
+| `navigationRail` | `NavigationRail.tsx` | `header`, `headerSpace`, `footer`, `list`, `item`, `destination`, `indicator`, `stateLayer`, `iconBox`, `icon`, `text`, `labelBox`, `labelPlace`, `label`, `badgePlace` | `selection` |
+| `navigationDrawer` | `NavigationDrawer.tsx` | `inner`, `header`, `footer`, `divider`, `headline`, `list`, `destination`, `stateLayer`, `icon`, `label`, `trailing`, `scrim`, `panel` | `selection` |
+| `toolbar` | `Toolbar.tsx` | `group`, `fab` | `color` |
+| `menu` | `Menu.tsx` | `header`, `divider` | none |
+| `loadingIndicator` | `LoadingIndicator.tsx` | `svg`, `container`, `activeIndicator` | `variant` (no new name), and `shapes`, below |
+
+**A grow surface's look goes on `surface`, never on `base`**: its corners,
+colour, outline and shadow are what grows out of the trigger. A surface of
+another colour also says it to the fields it holds, on `base`:
+`[--md3-field-notch:var(--md-sys-color-surface-container)]`.
+
+**The loading indicator's shapes** are chosen the same way. Material's
+indicator morphs through seven shapes; a project may keep one, or a few in its
+own order. Ask which, write it in words under `## Shapes and variants`
+("Loading: the sunny shape alone, turning."), then add it to the recipe file:
+
+```tsx
+const loadingIndicator = extendLoadingIndicatorRecipe({ shapes: ["sunny"] });
+const recipes = { button, iconButton, loadingIndicator };
+```
+
+- The seven names, in Material's order: `soft-burst`, `9-sided-cookie`,
+  `pentagon`, `pill`, `sunny`, `4-sided-cookie`, `oval`. There is no eighth: a
+  shape of the project's own is asked of the kit.
+- One shape turns without morphing. A shape with many equal sides (`sunny`,
+  the cookies) hardly seems to turn at 24 px, nor at the 20 px it has in a
+  small button: look at it at the size used.
+- Put first the shape that could stand alone: it is what reduced motion
+  shows, still, and what Safari turns without morphing.
+- One indicator chooses for itself with `shapes={["pill", "oval"]}`.
+- The choice reaches every loading `Button` (`isLoading`) under the provider:
+  a link, a toggle, a FAB and a dialog's actions too. The shapes stand in the
+  icon's place, at its size (20 px in the two smaller sizes) and in the
+  button's own colour. There is no second switch: a recipe that changes only
+  the indicator's colours gives the buttons Material's seven.
+- With no `loadingIndicator` in the recipes, a loading button keeps its round
+  arc, while `LoadingIndicator` draws Material's seven. To have the seven in
+  the buttons too, give `loadingIndicatorRecipe` itself, from
+  `<kit>/components/LoadingIndicator.tsx`.
+
+### A FAB menu's recipe
+
+`FabMenu` takes one too, under the provider's key `fabMenu`: what its FAB
+becomes as the menu opens, how each item is drawn, and a line between them.
+The comment on `extendFabMenuRecipe` in `<kit>/components/FabMenu.tsx` gives
+the rules whole.
+
+```tsx
+const fabMenu = extendFabMenuRecipe({
+  slots: {
+    list: "pe-10", // room beside the items for the lines
+    // From the middle of the item's edge, across and down to the FAB. It
+    // comes with its item, on the same wait, and stays whole until its item
+    // has left: it then waits for the item's own wait and fade.
+    connector:
+      "absolute start-full top-1/2 w-3 h-[calc(1.75rem+var(--fab-menu-index)*3.75rem+0.5rem)] border-t border-e border-outline transition-opacity duration-short-3 ease-standard delay-[calc(var(--md3-duration-short-2)*var(--fab-menu-rank))] motion-reduce:transition-none motion-safe:data-exiting:opacity-0 motion-safe:data-exiting:duration-short-1 motion-safe:data-exiting:delay-[calc(var(--md3-duration-short-2)*var(--fab-menu-rank)+var(--md3-duration-short-3))]",
+  },
+  variants: {
+    shape: {
+      round: {
+        fab: "rounded-none rounded-tr-[16px] rounded-bl-[16px] [corner-shape:bevel]",
+        item: "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel]",
+      },
+    },
+    motion: {
+      grow: {
+        fab: "transition-[border-radius,background-color,color] duration-short-4 ease-standard motion-reduce:transition-none",
+        item: "transition-opacity duration-short-3 ease-standard delay-[calc(var(--md3-duration-short-2)*var(--fab-menu-rank))] motion-reduce:transition-none motion-safe:data-exiting:opacity-0",
+      },
+    },
+  },
+  compoundVariants: [
+    // Open: the cut closes and the colour changes.
+    {
+      state: "open",
+      class: {
+        fab: "rounded-tr-[0px] rounded-bl-[0px] bg-tertiary text-on-tertiary",
+        fabStateLayer: "bg-on-tertiary",
+      },
+    },
+    { enters: true, class: { item: "motion-safe:starting:opacity-0", connector: "motion-safe:starting:opacity-0" } },
+  ],
+});
+```
+
+- **Parts**: the table above has them all. `row` is an item's place, which
+  keeps still; `connector` is drawn beside the item only where it has a class,
+  and takes no pointer.
+- **Values**: `color` (`primary`, `secondary`, `tertiary`, and the project's,
+  named in `FabMenuColors`), `size` (the FAB's: `small`, `medium`, `large`),
+  `shape` (`round`), `motion` (`grow`, `none`) and `press` (`dip`, `none`).
+  A colour says all four of `fab`, `fabStateLayer`, `item` and
+  `itemStateLayer`.
+- **States**, which only a rule names: `state: "open"` and `"closed"`, and
+  `enters: true` for where an item comes from. A menu that is closing is
+  `closed` already: its items and connectors carry `data-exiting`. Open, the
+  FAB is 56dp unless a `state: "open"` rule gives another width and height.
+- **An item's place**: `--fab-menu-index` counts the items between it and the
+  FAB (0 for the nearest), for a length; `--fab-menu-rank` goes from 0 to 1,
+  for a delay. The connector's height in the example is half a 56dp item, then
+  60dp an item (56 and the gap of 4), then the 8dp over the FAB: an item of
+  another height or a label that wraps needs its own sum.
+- **Motion**: `defaultVariants: { motion: "none" }` opens and closes at once.
+  For another curve alone, `slots.base` sets
+  `[--md-sys-motion-easing-expressive-fast-spatial:cubic-bezier(…)]`. A
+  replaced `grow` is each part's whole transition, the shadow and the dip
+  included, and needs its own `enters: true` rule. Keep each delay and its
+  duration at 350 ms together: the items stay until the last connector has
+  gone.
 
 Then look at it: the component's stories under the project's theme, a press
 and the keyboard ring included, in both schemes. A shape made of
@@ -365,8 +677,7 @@ shadow; say in `DESIGN.md` that browsers without `corner-shape` draw it
 rounded.
 
 Nothing checks that the words and the recipe agree: change both together, in
-one commit. Today `Button` has a recipe; for another component the look is
-written under `## Where we differ from Material` as wanted, and asked of the
+one commit. For a component with no recipe the look is written under `## Where we differ from Material` as wanted, and asked of the
 kit.
 
 ## After a kit update

@@ -28,7 +28,7 @@ const STORY = 'frame-secondaryrole--drawn';
 const DRAWN: { part: string; element: string; property: 'background-color' | 'color' }[] = [
   { part: 'toggle', element: '[data-slot="button"]', property: 'background-color' },
   { part: 'icon-toggle', element: 'button', property: 'background-color' },
-  { part: 'rail', element: '[data-slot="navigation-rail-item"][data-active] > span:last-child', property: 'color' },
+  { part: 'rail', element: '[data-slot="navigation-rail-item"][data-active] [data-slot="navigation-rail-label"]', property: 'color' },
   { part: 'meter', element: '[data-slot="meter-active-indicator"]', property: 'background-color' },
 ];
 

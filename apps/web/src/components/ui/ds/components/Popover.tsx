@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext } from "react";
 import {
   Dialog as AriaDialog,
   type DialogProps as AriaDialogProps,
@@ -10,8 +11,64 @@ import {
 } from "react-aria-components";
 
 import { popUpMotion } from "../motion";
-import { composeTailwindRenderProps } from "../render-props";
-import { cn } from "../utils";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
+
+/**
+ * The kit's popover, as a recipe: its parts, `base` (the surface) and `content`
+ * (the dialog in it), and no axis. It is the one drawn where neither
+ * `PopoverRecipeContext` nor `RecipesProvider` gives one; a project's own is
+ * `extendPopoverRecipe`.
+ */
+export const popoverRecipe = tv({
+  slots: {
+    base: [
+      "max-w-[calc(100vw-2rem)] rounded-shape-medium [--md3-field-notch:var(--md-sys-color-surface-container)] bg-surface-container text-body-medium font-body-medium text-on-surface shadow-elevation-2",
+      popUpMotion,
+    ],
+    content: "p-4 outline-hidden",
+  },
+});
+
+/** The type of a popover's recipe: the kit's, or a project's extension of it. */
+export type PopoverRecipe = typeof popoverRecipe;
+
+/** What a project adds to a popover's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type PopoverRecipeExtension = RecipeExtension<"base" | "content", Record<never, never>, object>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    popover: PopoverRecipe;
+  }
+}
+
+/**
+ * A project's popover: a recipe (the kit's unless another is given) with the
+ * project's classes added to its parts. Given to `RecipesProvider` as
+ * `popover`, every popover under it is drawn with it.
+ *
+ *   const popover = extendPopoverRecipe({
+ *     slots: { base: "rounded-none border border-outline shadow-none", content: "p-6" },
+ *   });
+ *
+ * It has no axis. The colour, the corner and the elevation are `base`'s, the
+ * padding `content`'s. A base of another colour sets `--md3-field-notch` to it
+ * too, which is what an outlined field's label is cut out with. The popover
+ * unrolls from the edge that touches its trigger, and that motion is the
+ * kit's.
+ */
+export function extendPopoverRecipe(
+  extension: PopoverRecipeExtension,
+  from: PopoverRecipe = popoverRecipe,
+): PopoverRecipe {
+  return extendRecipe("Popover", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const PopoverRecipeContext = createContext<PopoverRecipe | null>(null);
 
 export type PopoverTriggerProps = DialogTriggerProps;
 
@@ -31,7 +88,8 @@ export function PopoverTrigger(props: PopoverTriggerProps) {
 
 export type PopoverProps = Omit<AriaPopoverProps, "children" | "className"> &
   Pick<AriaDialogProps, "aria-label" | "aria-labelledby" | "children"> & {
-    /** Classes for the surface: its width, its padding. */
+    /** Classes for the content, the part of that name: its width, which is the
+        surface's too, and its padding. */
     className?: string;
   };
 
@@ -53,8 +111,13 @@ export type PopoverProps = Omit<AriaPopoverProps, "children" | "className"> &
  * it. `children` is its content, or a function given `close` for a button
  * that closes it. `placement` (`"bottom"` by default), `offset` (8, the gap
  * to the trigger), `crossOffset` and `shouldFlip` are React Aria's.
- * `className` is the surface's: its width (it is as wide as its content, to
- * the screen's edge less 16dp at most), its padding (16dp).
+ * `className` is the content's (`popover-content`), and so the surface's width
+ * (it is as wide as its content, to the screen's edge less 16dp at most) and
+ * padding (16dp).
+ *
+ * Its look is a recipe (`popoverRecipe`): a project gives its own classes to the
+ * surface, `base` (`data-slot="popover"`), and to the `content` with
+ * `extendPopoverRecipe` and `RecipesProvider`.
  *
  * It unrolls from the edge that touches its trigger, on whichever side it was
  * placed, and rolls back up into it.
@@ -80,24 +143,20 @@ export function Popover({
   offset = 8,
   ...props
 }: PopoverProps) {
+  const s = useRecipe("popover", PopoverRecipeContext, popoverRecipe)();
+
   return (
     <AriaPopover
       data-slot="popover"
       offset={offset}
       {...props}
-      className={composeTailwindRenderProps(
-        undefined,
-        cn(
-          "max-w-[calc(100vw-2rem)] rounded-shape-medium [--md3-field-notch:var(--md-sys-color-surface-container)] bg-surface-container text-body-medium font-body-medium text-on-surface shadow-elevation-2",
-          popUpMotion,
-        ),
-      )}
+      className={s.base()}
     >
       <AriaDialog
         data-slot="popover-content"
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledby}
-        className={cn("p-4 outline-hidden", className)}
+        className={s.content({ className })}
       >
         {children}
       </AriaDialog>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import {
   Button,
   FieldError,
@@ -24,20 +24,26 @@ import {
   type IconProp,
 } from "../icons";
 import { popUpMotion } from "../motion";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
-import { fieldStyles, type FieldVariantProps } from "./field-styles";
+import {
+  type FieldClassNames,
+  type FieldLook,
+  type FieldStyles,
+  useFieldStyles,
+} from "./field-recipe";
 import { MenuItem } from "./MenuItem";
 import { tv } from "../utils";
 
-const styles = fieldStyles;
-
 /**
- * The menu the trigger opens — *not* the field container, so it stays here
- * rather than in `field-styles.ts`: an app re-theming its fields should not
- * have to fork the popover, and an app re-theming its menus should not have to
- * fork the field.
+ * What a select draws beside the field every field shares, as a recipe: its
+ * chevron and the menu it opens. The field itself is `fieldRecipe`
+ * (`./field-styles.ts`), so a project changes its fields and its menus apart,
+ * and a row of the menu is `MenuItem`'s. A project's own is
+ * `extendSelectRecipe`.
  */
-const menuStyles = tv({
+export const selectRecipe = tv({
   slots: {
     chevron: [
       "shrink-0 text-on-surface-variant transition-transform motion-reduce:transition-none duration-short-4 group-data-open/tf:rotate-180",
@@ -54,11 +60,54 @@ const menuStyles = tv({
   },
 });
 
+/** The type of a select recipe: Material's, or a project's extension of it. */
+export type SelectRecipe = typeof selectRecipe;
+
+type SelectPart = keyof ReturnType<SelectRecipe>;
+
+/** What a project adds to a select's own parts. The recipe has no axis: a
+ *  part is changed through `slots`, whose classes come after the kit's. */
+export type SelectRecipeExtension = RecipeExtension<
+  SelectPart,
+  Record<never, never>,
+  Record<never, never>
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    /** A select's chevron and menu. Its box is `field`'s. */
+    select: SelectRecipe;
+  }
+}
+
+/**
+ * A project's select: a recipe (Material's unless another is given) with the
+ * project's classes after the kit's. Given to `RecipesProvider` as `select`,
+ * beside `field`, which draws the box.
+ *
+ *   const select = extendSelectRecipe({
+ *     slots: { popover: "rounded-none", chevron: "group-data-open/tf:rotate-0" },
+ *   });
+ *
+ * The box of a select that differs from the other fields is a rule of the
+ * `field` recipe (`{ component: "select", class: … }`, `extendFieldRecipe`).
+ */
+export function extendSelectRecipe(
+  extension: SelectRecipeExtension,
+  from: SelectRecipe = selectRecipe,
+): SelectRecipe {
+  return extendRecipe("Select", from, extension);
+}
+
+/** A recipe for the selects under it alone. It wins over `RecipesProvider`;
+    empty where none is given. */
+export const SelectRecipeContext = createContext<SelectRecipe | null>(null);
+
 export type SelectProps<T extends object> = Omit<
   AriaSelectProps<T>,
   "className" | "children"
 > &
-  Pick<FieldVariantProps, "variant"> & {
+  FieldLook & {
     label?: string;
     supportingText?: ReactNode;
     errorMessage?: string | ((validation: ValidationResult) => string);
@@ -66,6 +115,12 @@ export type SelectProps<T extends object> = Omit<
     items?: Iterable<T>;
     children: ReactNode | ((item: T) => ReactNode);
     className?: string;
+    /** Classes for the named parts. */
+    classNames?: Omit<
+      FieldClassNames,
+      "trailingIcon" | "affix" | "prefix" | "suffix" | "supportingText" | "counter"
+    > &
+      Partial<Record<SelectPart, string>>;
   };
 
 /**
@@ -82,7 +137,17 @@ export type SelectProps<T extends object> = Omit<
  * focused look keys on `data-focus-visible` and the label floats off
  * `data-populated` (set here from `SelectStateContext`) or `data-open`. The
  * outlined label notch uses `--md3-field-notch` like `TextField`. Only the
- * menu the trigger opens is styled locally, below.
+ * chevron and the menu the trigger opens are this file's (`selectRecipe`). A
+ * project gives the first its look as `field` (`extendFieldRecipe`), for every
+ * field at once, and the second as `select` (`extendSelectRecipe`).
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `container`
+ * (`select-trigger`), `input` (`select-value`), `label`, `leadingIcon`
+ * (`leading-icon`), `stateLayer` (`state-layer`), `indicator`
+ * (`active-indicator`), `supporting` (`supporting-text`), `chevron`
+ * (`select-chevron`), `popover` (`select-popover`) and `listBox`
+ * (`select-list`). The root is `data-slot="select"` with `data-variant` and
+ * `data-shape`, and takes `className`.
  *
  * Spec: text field + menus —
  * https://m3.material.io/components/text-fields/specs (trigger anatomy) and
@@ -105,23 +170,36 @@ export function Select<T extends object>(props: SelectProps<T>) {
     leadingIcon,
     items,
     children,
-    variant = "outlined",
+    variant,
+    shape,
     className,
+    classNames,
     ...selectProps
   } = props;
-  const s = styles({ variant, kind: "trigger", hasLeadingIcon: !!leadingIcon });
-  const m = menuStyles();
+  const s = useFieldStyles(
+    "select",
+    {
+      variant,
+      shape,
+      kind: "trigger",
+      hasLeadingIcon: !!leadingIcon,
+      // The chevron, always drawn.
+      hasTrailingIcon: true,
+    },
+    classNames,
+  );
+  const m = useRecipe("select", SelectRecipeContext, selectRecipe)();
 
   return (
     <AriaSelect
       data-slot="select"
-      data-variant={variant}
+      {...s.dataProps}
       {...selectProps}
       className={composeTailwindRenderProps(className, s.base())}
     >
       <Trigger
         styles={s}
-        chevronClassName={m.chevron()}
+        chevronClassName={m.chevron({ className: classNames?.chevron })}
         label={label}
         leadingIcon={leadingIcon}
         isRequired={!!selectProps.isRequired}
@@ -134,8 +212,15 @@ export function Select<T extends object>(props: SelectProps<T>) {
           </Text>
         )}
       </div>
-      <Popover data-slot="select-popover" className={m.popover()}>
-        <ListBox data-slot="select-list" items={items} className={m.listBox()}>
+      <Popover
+        data-slot="select-popover"
+        className={m.popover({ className: classNames?.popover })}
+      >
+        <ListBox
+          data-slot="select-list"
+          items={items}
+          className={m.listBox({ className: classNames?.listBox })}
+        >
           {children}
         </ListBox>
       </Popover>
@@ -154,7 +239,7 @@ function Trigger({
   leadingIcon,
   isRequired,
 }: {
-  styles: ReturnType<typeof styles>;
+  styles: FieldStyles;
   chevronClassName: string;
   label?: string;
   leadingIcon?: IconProp;
@@ -198,7 +283,7 @@ function Trigger({
           )}
         </Label>
       )}
-      <ChevronDownIcon size={24} className={chevronClassName} />
+      <ChevronDownIcon size={24} data-slot="select-chevron" className={chevronClassName} />
       <span data-slot="state-layer" className={s.stateLayer()} />
       <span data-slot="active-indicator" className={s.indicator()} />
     </Button>

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  createContext,
   useEffect,
   useRef,
   useState,
@@ -30,37 +31,55 @@ import {
 
 import { ArrowBackIcon, renderIcon, SearchIcon, XIcon, type IconProp } from "../icons";
 import { fadeMotion } from "../motion";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
 import { cn, focusRing, tv } from "../utils";
 
-const barStyles = tv({
+/**
+ * Material's search bar, as a recipe: `SearchBar`, and the closed bar of a
+ * `SearchView`. A project's own is `extendSearchBarRecipe`.
+ */
+export const searchBarRecipe = tv({
   slots: {
     base: [
       focusRing(),
       "group/search-bar relative isolate flex h-14 w-full max-w-180 min-w-0 items-center gap-1 rounded-shape-full bg-surface-container-high px-1 text-on-surface shadow-elevation-3",
-      "has-[input[data-focus-visible]]:outline-solid",
+      // Keyboard focus rings the whole bar: on its input, or on the button a
+      // closed view's bar holds.
+      "has-[input[data-focus-visible]]:outline-solid has-[[data-slot=search-view-trigger][data-focus-visible]]:outline-solid",
     ],
     // `md.comp.search-bar.{hover,pressed}.state-layer.*`.
     stateLayer:
-      "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/search-bar:state-opacity-hover group-active/search-bar:state-opacity-pressed",
+      "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] [corner-shape:inherit] bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/search-bar:state-opacity-hover group-active/search-bar:state-opacity-pressed",
     // A 48dp box: the leading icon, or a 40dp icon button's target.
     leading: "flex size-12 shrink-0 items-center justify-center text-on-surface",
+    /** The closed view's button: the leading icon and the hint. */
+    trigger: "flex h-full min-w-0 flex-1 cursor-text items-center gap-1 outline-none",
     input: [
       "h-full min-w-0 flex-1 bg-transparent px-1 text-body-large font-body-large text-on-surface outline-none",
       "placeholder:text-on-surface-variant [&::-webkit-search-cancel-button]:hidden",
     ],
-    hint: "min-w-0 flex-1 truncate px-1 text-start text-body-large font-body-large text-on-surface-variant",
+    /** The hint of a closed view, or the query it holds (`data-populated`). */
+    hint: "min-w-0 flex-1 truncate px-1 text-start text-body-large font-body-large text-on-surface-variant data-populated:text-on-surface",
     trailing: "flex shrink-0 items-center text-on-surface-variant",
     clear: [
       focusRing(),
       "relative flex size-12 shrink-0 items-center justify-center rounded-shape-full text-on-surface-variant",
-      "before:absolute before:inset-1 before:rounded-shape-full before:bg-on-surface-variant before:opacity-0 before:transition-opacity motion-reduce:before:transition-none before:content-['']",
+      "before:absolute before:inset-1 before:rounded-[inherit] before:[corner-shape:inherit] before:bg-on-surface-variant before:opacity-0 before:transition-opacity motion-reduce:before:transition-none before:content-['']",
       "hover:before:state-opacity-hover data-pressed:before:state-opacity-pressed",
+      // Shown once there is text.
+      "group-data-empty/search-bar:hidden",
     ],
   },
 });
 
-const viewStyles = tv({
+/**
+ * Material's search view, as a recipe: what the bar opens. Its own bar is
+ * `searchBarRecipe`, and so are the field and the clear button in its header.
+ * A project's own is `extendSearchViewRecipe`.
+ */
+export const searchViewRecipe = tv({
   slots: {
     // The docked popover holds the scrim behind the view: a fixed layer that
     // lets a click through to React Aria's own dismiss underlay.
@@ -79,7 +98,7 @@ const viewStyles = tv({
     back: [
       focusRing(),
       "relative flex size-12 shrink-0 items-center justify-center rounded-shape-full text-on-surface",
-      "before:absolute before:inset-1 before:rounded-shape-full before:bg-on-surface before:opacity-0 before:transition-opacity motion-reduce:before:transition-none before:content-['']",
+      "before:absolute before:inset-1 before:rounded-[inherit] before:[corner-shape:inherit] before:bg-on-surface before:opacity-0 before:transition-opacity motion-reduce:before:transition-none before:content-['']",
       "hover:before:state-opacity-hover data-pressed:before:state-opacity-pressed",
     ],
     field: "group/search-bar flex h-full min-w-0 flex-1 items-center",
@@ -89,15 +108,20 @@ const viewStyles = tv({
       "flex min-h-14 items-center px-4 text-body-large font-body-large text-on-surface-variant",
   },
   variants: {
+    // Where it opens, with the sizes a project's own variant keeps.
     layout: {
       docked: {
-        // `md.comp.search-view.docked.*`; height 240dp to 2/3 of the window.
-        dialog: "max-h-[66vh]",
+        // `md.comp.search-view.docked.*`; height 240dp to 2/3 of the window,
+        // `…docked.header.container.height`.
+        dialog: "max-h-[66vh] min-h-60",
+        header: "h-14",
       },
       "full-screen": {
         dialog: "h-full w-full",
+        header: "h-14",
       },
     },
+    // Colours and lines. What a look is in one layout alone is a rule below.
     variant: {
       divided: {
         // One container; the header and the list split by an `outline` line.
@@ -114,9 +138,7 @@ const viewStyles = tv({
       layout: "docked",
       variant: "divided",
       class: {
-        dialog: "min-h-60 overflow-hidden rounded-shape-extra-large shadow-elevation-3",
-        // `…docked.header.container.height`
-        header: "h-14",
+        dialog: "overflow-hidden rounded-shape-extra-large shadow-elevation-3",
       },
     },
     {
@@ -130,8 +152,9 @@ const viewStyles = tv({
       variant: "contained",
       class: {
         // `…contained.docked.bar-results.gap` 2dp, `…results.shape` medium.
-        dialog: "gap-0.5",
-        header: "h-14 shadow-elevation-3",
+        // The results hold the least height, not the dialog.
+        dialog: "min-h-0 gap-0.5",
+        header: "shadow-elevation-3",
         results:
           "min-h-44 overflow-hidden rounded-shape-medium bg-surface-container-high shadow-elevation-3",
       },
@@ -142,14 +165,18 @@ const viewStyles = tv({
       class: {
         // `…contained.background.color`, the pill 12dp from the edges.
         dialog: "bg-surface-container-low pt-2",
-        header: "mx-3 h-14",
+        header: "mx-3",
       },
     },
   ],
   defaultVariants: { layout: "docked", variant: "divided" },
 });
 
-const itemStyles = tv({
+/**
+ * One suggestion or result, and a group of them, as a recipe. A project's own
+ * is `extendSearchViewItemRecipe`.
+ */
+export const searchViewItemRecipe = tv({
   slots: {
     base: [
       "group/search-item relative isolate flex min-h-14 cursor-pointer items-center gap-4 px-4 py-2 outline-none",
@@ -157,7 +184,7 @@ const itemStyles = tv({
       "data-disabled:cursor-default",
     ],
     stateLayer:
-      "pointer-events-none absolute inset-0 -z-10 bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/search-item:state-opacity-hover group-data-focused/search-item:state-opacity-focus group-data-pressed/search-item:state-opacity-pressed",
+      "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] [corner-shape:inherit] bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/search-item:state-opacity-hover group-data-focused/search-item:state-opacity-focus group-data-pressed/search-item:state-opacity-pressed",
     leading:
       "flex shrink-0 items-center justify-center text-on-surface-variant group-data-disabled/search-item:text-on-surface/38",
     content: "flex min-w-0 flex-1 flex-col",
@@ -173,6 +200,133 @@ const itemStyles = tv({
   },
 });
 
+/* ---- the recipes ------------------------------------------------------ */
+
+/** The types of the three recipes: Material's, or a project's extensions. */
+export type SearchBarRecipe = typeof searchBarRecipe;
+export type SearchViewRecipe = typeof searchViewRecipe;
+export type SearchViewItemRecipe = typeof searchViewItemRecipe;
+
+type SearchBarPart = Exclude<keyof ReturnType<SearchBarRecipe>, "base">;
+type SearchViewPart = keyof ReturnType<SearchViewRecipe>;
+type SearchViewItemPart = Exclude<keyof ReturnType<SearchViewItemRecipe>, "base">;
+
+/** The names a search view's `variant` takes: Material's two. A project that
+ *  adds one adds its name here (`extendSearchViewRecipe` shows how). */
+export interface SearchViewVariants {
+  divided: true;
+  contained: true;
+}
+
+type SearchViewVariant = keyof SearchViewVariants;
+type SearchViewLayout = "docked" | "full-screen";
+
+/** What a project adds to the bar. It has no axis: a part is changed through
+ *  `slots`, whose classes come after the kit's. */
+export type SearchBarRecipeExtension = RecipeExtension<
+  "base" | SearchBarPart,
+  Record<never, never>,
+  Record<never, never>
+>;
+
+/** What a project adds to the view, or puts in place of a value of it. */
+export type SearchViewRecipeExtension = RecipeExtension<
+  SearchViewPart,
+  { variant: SearchViewVariant; layout: SearchViewLayout },
+  Record<never, never>
+>;
+
+/** What a project adds to a suggestion or result, through `slots`. */
+export type SearchViewItemRecipeExtension = RecipeExtension<
+  "base" | SearchViewItemPart,
+  Record<never, never>,
+  Record<never, never>
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    /** `SearchBar`, and a search view's closed bar. */
+    searchBar: SearchBarRecipe;
+    /** What a search view opens. */
+    searchView: SearchViewRecipe;
+    /** A suggestion or result, and a group's title. */
+    searchViewItem: SearchViewItemRecipe;
+  }
+}
+
+/**
+ * A project's search bar: a recipe (Material's unless another is given) with
+ * the project's classes after the kit's. Given to `RecipesProvider` as
+ * `searchBar`: `SearchBar` and the closed bar of a `SearchView` are drawn with
+ * it, and so are the text field and the clear button of the open view.
+ *
+ *   const searchBar = extendSearchBarRecipe({
+ *     slots: { base: "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel] shadow-none" },
+ *   });
+ *
+ * The state layer and the keyboard's ring follow the bar's corners. A closed
+ * view's bar is `data-open` while the view is open (`data-open:` on `base`);
+ * a press on it is `active:`.
+ */
+export function extendSearchBarRecipe(
+  extension: SearchBarRecipeExtension,
+  from: SearchBarRecipe = searchBarRecipe,
+): SearchBarRecipe {
+  return extendRecipe("SearchBar", from, extension);
+}
+
+/**
+ * A project's search view: a recipe (Material's unless another is given) with
+ * the project's values added, or put in place of those of the same name. Given
+ * to `RecipesProvider` as `searchView`.
+ *
+ *   const searchView = extendSearchViewRecipe({
+ *     variants: {
+ *       variant: {
+ *         flat: { dialog: "bg-surface-container-lowest", header: "border-b border-outline-variant" },
+ *       },
+ *     },
+ *     compoundVariants: [
+ *       { variant: "flat", layout: "docked", class: { dialog: "border border-outline-variant" } },
+ *     ],
+ *     defaultVariants: { variant: "flat" },
+ *   });
+ *
+ *   declare module "@/components/ui/ds/components/Search" {
+ *     interface SearchViewVariants { flat: true }
+ *   }
+ *
+ * The heights are the layout's, and stay under a variant of the project's. It
+ * says its colours, its lines and, with a rule for `layout: "docked"`, its
+ * corners and its shadow, which only a view over the page has.
+ */
+export function extendSearchViewRecipe(
+  extension: SearchViewRecipeExtension,
+  from: SearchViewRecipe = searchViewRecipe,
+): SearchViewRecipe {
+  return extendRecipe("SearchView", from, extension);
+}
+
+/** A project's suggestions and results: `extendSearchBarRecipe`'s twin, given
+ *  to `RecipesProvider` as `searchViewItem`. */
+export function extendSearchViewItemRecipe(
+  extension: SearchViewItemRecipeExtension,
+  from: SearchViewItemRecipe = searchViewItemRecipe,
+): SearchViewItemRecipe {
+  return extendRecipe("SearchViewItem", from, extension);
+}
+
+/** Recipes for what is under them alone. Each wins over `RecipesProvider`;
+    empty where none is given. */
+export const SearchBarRecipeContext = createContext<SearchBarRecipe | null>(null);
+export const SearchViewRecipeContext = createContext<SearchViewRecipe | null>(null);
+export const SearchViewItemRecipeContext = createContext<SearchViewItemRecipe | null>(null);
+
+const useBarStyles = () =>
+  useRecipe("searchBar", SearchBarRecipeContext, searchBarRecipe)();
+const useItemStyles = () =>
+  useRecipe("searchViewItem", SearchViewItemRecipeContext, searchViewItemRecipe)();
+
 /* ---------------------------------------------------------------------- */
 
 export type SearchBarProps = Omit<SearchFieldProps, "children" | "className"> & {
@@ -183,6 +337,8 @@ export type SearchBarProps = Omit<SearchFieldProps, "children" | "className"> & 
   /** After the text: one or two icon buttons, or a 30dp avatar. */
   trailing?: ReactNode;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: Partial<Record<Exclude<SearchBarPart, "trigger" | "hint">, string>>;
 };
 
 /**
@@ -215,16 +371,24 @@ export type SearchBarProps = Omit<SearchFieldProps, "children" | "className"> & 
  * - **Width.** The bar takes its container's width up to Material's 720dp;
  *   the 360dp minimum is the layout's to keep, so a bar in a narrow pane
  *   still fits.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `stateLayer`
+ * (`state-layer`), `leading` (`search-bar-leading`), `input`
+ * (`search-bar-input`), `clear` (`search-bar-clear`) and `trailing`
+ * (`search-bar-trailing`). The root is `data-slot="search-bar"` and takes
+ * `className`. A project gives every bar its look with
+ * `extendSearchBarRecipe`.
  */
 export function SearchBar({
   placeholder,
   leading,
   trailing,
   className,
+  classNames,
   "aria-label": ariaLabel,
   ...props
 }: SearchBarProps) {
-  const s = barStyles();
+  const s = useBarStyles();
 
   return (
     <SearchField
@@ -233,14 +397,18 @@ export function SearchBar({
       {...props}
       className={composeTailwindRenderProps(className, s.base())}
     >
-      <span data-slot="state-layer" className={s.stateLayer()} />
-      <span data-slot="search-bar-leading" className={s.leading()}>
+      <span data-slot="state-layer" className={s.stateLayer({ className: classNames?.stateLayer })} />
+      <span data-slot="search-bar-leading" className={s.leading({ className: classNames?.leading })}>
         {leading ?? <SearchIcon size={24} />}
       </span>
-      <Input placeholder={placeholder} className={s.input()} />
-      <ClearButton className={s.clear()} />
+      <Input
+        data-slot="search-bar-input"
+        placeholder={placeholder}
+        className={s.input({ className: classNames?.input })}
+      />
+      <ClearButton className={s.clear({ className: classNames?.clear })} />
       {trailing ? (
-        <span data-slot="search-bar-trailing" className={s.trailing()}>
+        <span data-slot="search-bar-trailing" className={s.trailing({ className: classNames?.trailing })}>
           {trailing}
         </span>
       ) : null}
@@ -255,7 +423,7 @@ function ClearButton({ className }: { className: string }) {
     <AriaButton
       data-slot="search-bar-clear"
       aria-label="Clear search"
-      className={cn(className, "group-data-empty/search-bar:hidden")}
+      className={className}
     >
       <XIcon size={24} className="relative" />
     </AriaButton>
@@ -267,10 +435,13 @@ function ClearButton({ className }: { className: string }) {
 export type SearchViewProps<T extends object> = {
   /** The hinted text ("Search messages"): the bar's and the field's name. */
   placeholder: string;
-  /** `docked` (default) opens over the bar; `full-screen` fills the window. */
-  layout?: "docked" | "full-screen";
-  /** `divided` (default, baseline) or `contained` (expressive). */
-  variant?: "divided" | "contained";
+  /** `docked` opens over the bar; `full-screen` fills the window. Left out,
+      it is the recipe's default: `docked` in Material's. */
+  layout?: SearchViewLayout;
+  /** `divided` (baseline), `contained` (expressive), or one the project named
+      in its recipe. Left out, it is the recipe's default: `divided` in
+      Material's. */
+  variant?: SearchViewVariant;
   /** The suggestions or results, for a `children` function. */
   items?: Iterable<T>;
   /** `SearchViewItem`s and `SearchViewSection`s, or a function of an item. */
@@ -301,6 +472,8 @@ export type SearchViewProps<T extends object> = {
   /** What the list says when nothing matches. Default "No results". */
   emptyState?: ReactNode;
   className?: string;
+  /** Classes for the named parts, the closed bar's and the view's. */
+  classNames?: Partial<Record<SearchBarPart | SearchViewPart, string>>;
 };
 
 /**
@@ -331,10 +504,16 @@ export type SearchViewProps<T extends object> = {
  * container of its own 2dp below it, medium corners, docked; full screen, the
  * pill sits 12dp from the edges on `surface-container-low`.
  *
- * Parts, by `data-slot`: `search-bar` (the bar's root), `search-view` (the
- * closed view's bar), `search-view-trigger`, `search-view-dialog`,
- * `search-view-header`, `search-view-list`, `search-view-item`,
- * `search-view-section`.
+ * Parts, each with its `data-slot` and its key in `classNames`: the closed
+ * bar's, `stateLayer`, `trigger` (`search-view-trigger`), `leading`, `hint`
+ * (`search-view-hint`) and `trailing`, as `SearchBar`'s; and the view's,
+ * `popover` or `overlay` and `modal`, `dialog`, `header`, `back`, `field`
+ * (whose `input` and `clear` are the bar's), `results`, `list` and `empty`,
+ * each `search-view-<key>`. The root is the closed bar,
+ * `data-slot="search-view"` with `data-layout`, `data-variant` and
+ * `data-open`, and takes `className`. A project gives every view its look with
+ * `extendSearchViewRecipe`, its bar with `extendSearchBarRecipe`, and its
+ * results with `extendSearchViewItemRecipe`.
  *
  * Deviations:
  * - **Motion.** The expressive bar's widening on focus and the view's spring
@@ -343,8 +522,8 @@ export type SearchViewProps<T extends object> = {
  */
 export function SearchView<T extends object>({
   placeholder,
-  layout = "docked",
-  variant = "divided",
+  layout: layoutProp,
+  variant: variantProp,
   items,
   children,
   onAction,
@@ -361,6 +540,7 @@ export function SearchView<T extends object>({
   resultsLabel = "Results",
   emptyState = "No results",
   className,
+  classNames,
 }: SearchViewProps<T>) {
   const [ownOpen, setOwnOpen] = useState(defaultOpen);
   const open = isOpen ?? ownOpen;
@@ -379,14 +559,22 @@ export function SearchView<T extends object>({
   const { contains } = useFilter({ sensitivity: "base" });
   const barRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const bar = barStyles();
-  const s = viewStyles({ layout, variant });
+  const bar = useBarStyles();
+  const recipe = useRecipe("searchView", SearchViewRecipeContext, searchViewRecipe);
+  const defaults = configOf(recipe).defaultVariants as {
+    layout: SearchViewLayout;
+    variant: SearchViewVariant;
+  };
+  const layout = layoutProp ?? defaults.layout;
+  const variant = variantProp ?? defaults.variant;
+  sayUnknownNames("SearchView", recipe, { layout, variant });
+  const s = recipe({ layout, variant } as Parameters<SearchViewRecipe>[0]);
 
   const view = (
     <Dialog
       data-slot="search-view-dialog"
       aria-label={placeholder}
-      className={s.dialog()}
+      className={s.dialog({ className: classNames?.dialog })}
     >
       <Autocomplete
         inputValue={value}
@@ -395,17 +583,19 @@ export function SearchView<T extends object>({
         // Enter runs the query unless an item was highlighted with the arrows.
         disableAutoFocusFirst
       >
-        <div data-slot="search-view-header" className={s.header()}>
+        <div data-slot="search-view-header" className={s.header({ className: classNames?.header })}>
           {/* Outside the field: inside it, the field's own button context
               would make this a second clear button. */}
           <AriaButton
+            data-slot="search-view-back"
             aria-label="Back"
             onPress={() => setOpen(false)}
-            className={s.back()}
+            className={s.back({ className: classNames?.back })}
           >
             <ArrowBackIcon size={24} className="relative rtl:-scale-x-100" />
           </AriaButton>
           <SearchField
+            data-slot="search-view-field"
             aria-label={placeholder}
             autoFocus
             onSubmit={(query) => {
@@ -416,20 +606,21 @@ export function SearchView<T extends object>({
               onSubmit?.(query);
               setOpen(false);
             }}
-            className={s.field()}
+            className={s.field({ className: classNames?.field })}
           >
             <Input
               ref={inputRef}
+              data-slot="search-bar-input"
               placeholder={placeholder}
-              className={bar.input()}
+              className={bar.input({ className: classNames?.input })}
             />
-            <ClearButton className={bar.clear()} />
+            <ClearButton className={bar.clear({ className: classNames?.clear })} />
           </SearchField>
         </div>
         <Results
-          className={s.results()}
-          listClassName={s.list()}
-          emptyClassName={s.empty()}
+          className={s.results({ className: classNames?.results })}
+          listClassName={s.list({ className: classNames?.list })}
+          emptyClassName={s.empty({ className: classNames?.empty })}
           label={resultsLabel}
           emptyState={emptyState}
           query={value}
@@ -452,31 +643,36 @@ export function SearchView<T extends object>({
         data-slot="search-view"
         data-layout={layout}
         data-variant={variant}
-        className={cn(
-          bar.base(),
-          // Keyboard focus on the trigger rings the whole bar.
-          "has-[[data-slot=search-view-trigger][data-focus-visible]]:outline-solid",
-          className,
-        )}
+        // A press on the bar is `:active`; this is the view left open.
+        data-open={open || undefined}
+        className={cn(bar.base(), className)}
       >
-        <span data-slot="state-layer" className={bar.stateLayer()} />
+        <span data-slot="state-layer" className={bar.stateLayer({ className: classNames?.stateLayer })} />
         <AriaButton
           data-slot="search-view-trigger"
           // The visible query is in the name, after the hint it answers.
           aria-label={value ? `${placeholder}: ${value}` : placeholder}
-          className="flex h-full min-w-0 flex-1 cursor-text items-center gap-1 outline-none"
+          className={bar.trigger({ className: classNames?.trigger })}
         >
-          <span className={bar.leading()}>
+          <span
+            data-slot="search-bar-leading"
+            className={bar.leading({ className: classNames?.leading })}
+          >
             {leading ?? <SearchIcon size={24} />}
           </span>
           <span
-            className={cn(bar.hint(), value ? "text-on-surface" : undefined)}
+            data-slot="search-view-hint"
+            data-populated={value ? true : undefined}
+            className={bar.hint({ className: classNames?.hint })}
           >
             {value || placeholder}
           </span>
         </AriaButton>
         {trailing ? (
-          <span data-slot="search-bar-trailing" className={bar.trailing()}>
+          <span
+            data-slot="search-bar-trailing"
+            className={bar.trailing({ className: classNames?.trailing })}
+          >
             {trailing}
           </span>
         ) : null}
@@ -489,13 +685,22 @@ export function SearchView<T extends object>({
           // Over the bar: the header takes the bar's place.
           offset={-56}
           shouldFlip={false}
-          className={s.popover()}
+          className={s.popover({ className: classNames?.popover })}
         >
           {view}
         </Popover>
       ) : (
-        <ModalOverlay isDismissable className={s.overlay()}>
-          <Modal className={s.modal()}>{view}</Modal>
+        <ModalOverlay
+          data-slot="search-view-overlay"
+          isDismissable
+          className={s.overlay({ className: classNames?.overlay })}
+        >
+          <Modal
+            data-slot="search-view-modal"
+            className={s.modal({ className: classNames?.modal })}
+          >
+            {view}
+          </Modal>
         </ModalOverlay>
       )}
     </DialogTrigger>
@@ -545,7 +750,7 @@ function Results<T extends object>({
   }, [query, items]);
 
   return (
-    <div className={className}>
+    <div data-slot="search-view-results" className={className}>
       <ListBox
         ref={listRef}
         data-slot="search-view-list"
@@ -553,7 +758,11 @@ function Results<T extends object>({
         items={items}
         selectionMode="none"
         onAction={onAction}
-        renderEmptyState={() => <div className={emptyClassName}>{emptyState}</div>}
+        renderEmptyState={() => (
+          <div data-slot="search-view-empty" className={emptyClassName}>
+            {emptyState}
+          </div>
+        )}
         className={listClassName}
       >
         {children}
@@ -577,6 +786,10 @@ export type SearchViewItemProps = Omit<ListBoxItemProps, "children" | "className
   /** At the end: an icon, a count, an action's glyph. */
   trailing?: ReactNode;
   className?: string;
+  /** Classes for the named parts, each `data-slot="search-view-item-<key>"`. */
+  classNames?: Partial<
+    Record<Exclude<SearchViewItemPart, "section" | "sectionTitle">, string>
+  >;
 };
 
 /** One suggestion or result: Material's list item, 56dp, in the view. */
@@ -586,10 +799,11 @@ export function SearchViewItem({
   leadingIcon,
   trailing,
   className,
+  classNames,
   textValue,
   ...props
 }: SearchViewItemProps) {
-  const s = itemStyles();
+  const s = useItemStyles();
 
   return (
     <ListBoxItem
@@ -598,17 +812,45 @@ export function SearchViewItem({
       {...props}
       className={cn(s.base(), className)}
     >
-      <span data-slot="state-layer" className={s.stateLayer()} />
+      <span
+        data-slot="state-layer"
+        className={s.stateLayer({ className: classNames?.stateLayer })}
+      />
       {leadingIcon ? (
-        <span className={s.leading()}>{renderIcon(leadingIcon, 24)}</span>
+        <span
+          data-slot="search-view-item-leading"
+          className={s.leading({ className: classNames?.leading })}
+        >
+          {renderIcon(leadingIcon, 24)}
+        </span>
       ) : null}
-      <span className={s.content()}>
-        <span className={s.label()}>{label}</span>
+      <span
+        data-slot="search-view-item-content"
+        className={s.content({ className: classNames?.content })}
+      >
+        <span
+          data-slot="search-view-item-label"
+          className={s.label({ className: classNames?.label })}
+        >
+          {label}
+        </span>
         {supportingText ? (
-          <span className={s.supporting()}>{supportingText}</span>
+          <span
+            data-slot="search-view-item-supporting"
+            className={s.supporting({ className: classNames?.supporting })}
+          >
+            {supportingText}
+          </span>
         ) : null}
       </span>
-      {trailing ? <span className={s.trailing()}>{trailing}</span> : null}
+      {trailing ? (
+        <span
+          data-slot="search-view-item-trailing"
+          className={s.trailing({ className: classNames?.trailing })}
+        >
+          {trailing}
+        </span>
+      ) : null}
     </ListBoxItem>
   );
 }
@@ -620,6 +862,8 @@ export type SearchViewSectionProps<T extends object> = Omit<
   /** The group's label: "Recent", "Contacts", "Suggestions". */
   title?: ReactNode;
   className?: string;
+  /** Classes for the title (`search-view-section-title`). */
+  classNames?: { sectionTitle?: string };
 };
 
 /** A group of suggestions under a label; groups are Material's gaps. */
@@ -628,9 +872,10 @@ export function SearchViewSection<T extends object>({
   children,
   items,
   className,
+  classNames,
   ...props
 }: SearchViewSectionProps<T>) {
-  const s = itemStyles();
+  const s = useItemStyles();
 
   return (
     <ListBoxSection
@@ -638,7 +883,14 @@ export function SearchViewSection<T extends object>({
       {...props}
       className={cn(s.section(), className)}
     >
-      {title ? <Header className={s.sectionTitle()}>{title}</Header> : null}
+      {title ? (
+        <Header
+          data-slot="search-view-section-title"
+          className={s.sectionTitle({ className: classNames?.sectionTitle })}
+        >
+          {title}
+        </Header>
+      ) : null}
       <Collection items={items}>{children}</Collection>
     </ListBoxSection>
   );

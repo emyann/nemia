@@ -22,7 +22,7 @@
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm-table": "2.0.0",
     "micromark-extension-gfm-table": "2.1.2",
-    "motion": "15.0.2",
+    "motion": "15.0.3",
     "pele": "1.13.0",
     "starlight-links-validator": "0.26.0",
     "yaml": "2.9.1"

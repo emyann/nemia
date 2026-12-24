@@ -1,37 +1,183 @@
 "use client";
 
 import * as React from "react";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { tv } from "../utils";
 import { ChevronDownIcon, type IconComponent } from "../icons";
-import Button from "./Button";
+import Button, { type ButtonVariants, defineButtonShape } from "./Button";
 import { ButtonGroupContext, type ButtonSize } from "./ButtonGroup";
 import { Menu, type MenuItemType } from "./Menu";
 
-const styles = tv({
+/**
+ * Material's split button, as a recipe: the box around the two halves
+ * (`base`), what each half adds to the kit's `Button` (`leading`,
+ * `trailing`), and the trailing half's icon (`chevron`). It is the one drawn
+ * where neither `SplitButtonRecipeContext` nor `RecipesProvider` gives one; a
+ * project's own is `extendSplitButtonRecipe`.
+ */
+export const splitButtonRecipe = tv({
   slots: {
     base: "inline-flex items-stretch gap-0.5",
+    leading: "",
+    trailing: "",
     // The trailing icon turns over while the menu is open.
     chevron:
       "transition-transform motion-reduce:transition-none duration-short-4 ease-standard group-aria-expanded/button:rotate-180",
   },
+  variants: {
+    // The halves' colours are `Button`'s, by the variant of the same name.
+    variant: {
+      elevated: {},
+      filled: {},
+      tonal: {},
+      outlined: {},
+    },
+    // The halves' side padding, `md.comp.split-button.<size>.leading-button.*`
+    // and `.trailing-button.*`.
+    size: {
+      xsmall: { leading: "ps-3 pe-[10px]", trailing: "px-[13px]" },
+      small: { leading: "ps-4 pe-3", trailing: "px-[13px]" },
+      medium: { leading: "px-6", trailing: "px-[15px]" },
+      large: { leading: "px-12", trailing: "px-[29px]" },
+      xlarge: { leading: "px-16", trailing: "px-[43px]" },
+    },
+    // The corners of each half, by name, whole: at rest, hovered, focused,
+    // pressed, and for the trailing one while its menu is open
+    // (`aria-expanded:`), from the size's measures (the rules below).
+    shape: {
+      round: {
+        leading:
+          "rounded-(--button-corner-full) rounded-e-(--button-corner-inner) hover:rounded-e-(--button-corner-inner-active) data-focus-visible:rounded-e-(--button-corner-inner-active) data-pressed:rounded-e-(--button-corner-inner-active)",
+        trailing:
+          "rounded-(--button-corner-full) rounded-s-(--button-corner-inner) not-aria-expanded:hover:rounded-s-(--button-corner-inner-active) not-aria-expanded:data-focus-visible:rounded-s-(--button-corner-inner-active) not-aria-expanded:data-pressed:rounded-s-(--button-corner-inner-active) aria-expanded:rounded-s-(--button-corner-full)",
+      },
+    },
+  },
+  compoundVariants: [
+    // The corners a shape may read, by size (`md.comp.split-button.<size>.*`):
+    // inner ones 4/4/4/8/12dp, and 8/12/12/20/20dp hovered, focused and
+    // pressed. Full is half the height, as in a connected group
+    // (`ButtonGroup.tsx`).
+    {
+      size: "xsmall",
+      class: {
+        leading: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(4))] [--button-corner-inner:var(--md-sys-shape-corner-extra-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-small)]",
+        trailing: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(4))] [--button-corner-inner:var(--md-sys-shape-corner-extra-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-small)]",
+      },
+    },
+    {
+      size: "small",
+      class: {
+        leading: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(5))] [--button-corner-inner:var(--md-sys-shape-corner-extra-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-medium)]",
+        trailing: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(5))] [--button-corner-inner:var(--md-sys-shape-corner-extra-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-medium)]",
+      },
+    },
+    {
+      size: "medium",
+      class: {
+        leading: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(7))] [--button-corner-inner:var(--md-sys-shape-corner-extra-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-medium)]",
+        trailing: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(7))] [--button-corner-inner:var(--md-sys-shape-corner-extra-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-medium)]",
+      },
+    },
+    {
+      size: "large",
+      class: {
+        leading: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(12))] [--button-corner-inner:var(--md-sys-shape-corner-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-large-increased)]",
+        trailing: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(12))] [--button-corner-inner:var(--md-sys-shape-corner-small)] [--button-corner-inner-active:var(--md-sys-shape-corner-large-increased)]",
+      },
+    },
+    {
+      size: "xlarge",
+      class: {
+        leading: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(17))] [--button-corner-inner:var(--md-sys-shape-corner-medium)] [--button-corner-inner-active:var(--md-sys-shape-corner-large-increased)]",
+        trailing: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(17))] [--button-corner-inner:var(--md-sys-shape-corner-medium)] [--button-corner-inner-active:var(--md-sys-shape-corner-large-increased)]",
+      },
+    },
+  ],
+  defaultVariants: { variant: "filled", size: "small", shape: "round" },
 });
 
-/** The halves' side padding, `md.comp.split-button.<size>.leading-button.*`
- *  and `.trailing-button.*`. */
-const leadingPadding: Record<ButtonSize, string> = {
-  xsmall: "ps-3 pe-[10px]",
-  small: "ps-4 pe-3",
-  medium: "px-6",
-  large: "px-12",
-  xlarge: "px-16",
-};
-const trailingPadding: Record<ButtonSize, string> = {
-  xsmall: "px-[13px]",
-  small: "px-[13px]",
-  medium: "px-[15px]",
-  large: "px-[29px]",
-  xlarge: "px-[43px]",
-};
+/** The type of a split button's recipe: Material's, or a project's extension of it. */
+export type SplitButtonRecipe = typeof splitButtonRecipe;
+
+/** The names `shape` takes: `round`, Material's. A project that adds a shape
+ *  to its recipe adds its name here (`extendSplitButtonRecipe` shows how). */
+export interface SplitButtonShapes {
+  round: true;
+}
+
+/** The names `variant` takes: Material's four, open as `SplitButtonShapes` is.
+ *  One of the project's is a variant of its `Button`'s recipe too. */
+export interface SplitButtonVariants {
+  elevated: true;
+  filled: true;
+  tonal: true;
+  outlined: true;
+}
+
+type SplitButtonShape = keyof SplitButtonShapes;
+type SplitButtonVariant = keyof SplitButtonVariants;
+
+/** What a project adds to a split button's recipe, or puts in place of a value
+ *  of it: `RecipeExtension` says what each part does. */
+export type SplitButtonRecipeExtension = RecipeExtension<
+  "base" | "leading" | "trailing" | "chevron",
+  { variant: SplitButtonVariant; size: ButtonSize; shape: SplitButtonShape },
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    splitButton: SplitButtonRecipe;
+  }
+}
+
+/**
+ * A project's split button: a recipe (Material's unless another is given) with
+ * the project's values added, or put in place of those of the same name. Given
+ * to `RecipesProvider` as `splitButton`, every split button under it is drawn
+ * with it.
+ *
+ *   const splitButton = extendSplitButtonRecipe({
+ *     variants: {
+ *       shape: {
+ *         cut: {
+ *           leading: "rounded-none rounded-bl-[12px] [corner-shape:bevel]",
+ *           trailing: "rounded-none rounded-tr-[12px] [corner-shape:bevel]",
+ *         },
+ *       },
+ *     },
+ *     defaultVariants: { shape: "cut", variant: "tonal" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/SplitButton" {
+ *     interface SplitButtonShapes { cut: true }
+ *   }
+ *
+ * The halves' corners are this recipe's, never `Button`'s: an inner corner and
+ * an outer one differ. Their colours, their dip and their states are
+ * `Button`'s, so a variant of the project's is a value of both recipes, here
+ * an empty one (`quiet: {}`). A shape may read the size's three measures
+ * (`rounded-(--button-corner-full)`, `rounded-e-(--button-corner-inner)`,
+ * `rounded-e-(--button-corner-inner-active)`).
+ */
+export function extendSplitButtonRecipe(
+  extension: SplitButtonRecipeExtension,
+  from: SplitButtonRecipe = splitButtonRecipe,
+): SplitButtonRecipe {
+  return extendRecipe("SplitButton", from, extension);
+}
+
+/** A recipe for the split buttons under it alone. It wins over
+    `RecipesProvider`, the usual way; empty where none is given. */
+export const SplitButtonRecipeContext = React.createContext<SplitButtonRecipe | null>(null);
+
+/** The halves' shape, as `Button` is told it: the recipe's classes, which each
+ *  half is given as a `className`, are all its corners. */
+const drawnHere = defineButtonShape("");
 
 /** `md.comp.split-button.<size>.trailing-button.icon.size`. */
 const chevronSizes: Record<ButtonSize, number> = {
@@ -43,11 +189,17 @@ const chevronSizes: Record<ButtonSize, number> = {
 };
 
 export type SplitButtonProps = {
-  /** Material's four styles for a split button; it has no text style.
-   *  Default `filled`. */
-  variant?: "elevated" | "filled" | "tonal" | "outlined";
-  /** Material's five sizes, as `Button`'s. Default `small`. */
+  /** Material's four styles for a split button, which has no text style, or
+   *  one the project named in its recipe. Left out, it is the recipe's
+   *  default: `filled` in Material's. */
+  variant?: SplitButtonVariant;
+  /** Material's five sizes, as `Button`'s. Left out, it is the recipe's
+   *  default: `small` in Material's. */
   size?: ButtonSize;
+  /** The halves' corners: `round`, Material's, or a shape the project named in
+   *  its recipe (`extendSplitButtonRecipe`). Left out, it is the recipe's
+   *  default. */
+  shape?: SplitButtonShape;
   /** The leading button's label. */
   children?: React.ReactNode;
   /** The leading button's icon. With no children, give `aria-label`. */
@@ -64,7 +216,7 @@ export type SplitButtonProps = {
   onOpenChange?: (isOpen: boolean) => void;
   className?: string;
   /** Classes for the named parts. */
-  classNames?: { leading?: string; trailing?: string; menu?: string };
+  classNames?: { leading?: string; trailing?: string; chevron?: string; menu?: string };
 };
 
 /**
@@ -88,14 +240,16 @@ export type SplitButtonProps = {
  * on the inner side at `xsmall` and `small`. Colours, states and the
  * disabled look are `Button`'s.
  *
+ * The look is a recipe (`splitButtonRecipe`): a project gives the halves
+ * corners of its own, or changes a default, with `extendSplitButtonRecipe` and
+ * `RecipesProvider`. A project's `Button` shape does not change the halves.
+ *
  * The root is `data-slot="split-button"` with `data-variant` and
  * `data-size`. The halves are `data-slot="button"`, reached with
- * `classNames.leading` and `classNames.trailing`; the menu's surface with
- * `classNames.menu`.
+ * `classNames.leading` and `classNames.trailing`; the trailing one's icon with
+ * `classNames.chevron`, and the menu's surface with `classNames.menu`.
  *
  * Deviations, by name:
- * - **Shape motion** eases with `ease-standard` over `duration-short-4`, not
- *   Material's spring.
  * - **Selected icon.** Material centres the trailing icon while the menu is
  *   open; here it stays centred throughout, its padding being even.
  *
@@ -103,8 +257,6 @@ export type SplitButtonProps = {
  */
 export function SplitButton(props: SplitButtonProps) {
   const {
-    variant = "filled",
-    size = "small",
     children,
     icon,
     onPress,
@@ -115,11 +267,24 @@ export function SplitButton(props: SplitButtonProps) {
     className,
     classNames,
   } = props;
-  const { base, chevron } = styles();
-  const context = React.useMemo(
-    () => ({ variant: "split" as const, size }),
-    [size],
-  );
+  const recipe = useRecipe("splitButton", SplitButtonRecipeContext, splitButtonRecipe);
+  const defaults = configOf(recipe).defaultVariants as Required<
+    Pick<SplitButtonProps, "variant" | "size" | "shape">
+  >;
+  const variant = props.variant ?? defaults.variant;
+  const size = props.size ?? defaults.size;
+  const { shape } = props;
+  sayUnknownNames("SplitButton", recipe, { variant, size, shape });
+  const { base, leading, trailing, chevron } = recipe({ variant, size, shape } as Parameters<
+    typeof recipe
+  >[0]);
+  // The halves are drawn by `Button`, in the variant of the same name.
+  const half = {
+    variant: variant as keyof ButtonVariants,
+    size,
+    shape: drawnHere,
+    isDisabled,
+  } as const;
   const Chevron = React.useMemo(() => {
     const iconSize = chevronSizes[size];
     function SplitChevron({ className }: { className?: string }) {
@@ -135,14 +300,14 @@ export function SplitButton(props: SplitButtonProps) {
       data-size={size}
       className={base({ className })}
     >
-      <ButtonGroupContext.Provider value={context}>
+      {/* The halves are no buttons of a group this one may stand in. */}
+      <ButtonGroupContext.Provider value={null}>
         <Button
-          variant={variant}
+          {...half}
           icon={icon}
           onPress={onPress}
-          isDisabled={isDisabled}
           aria-label={props["aria-label"]}
-          className={`${leadingPadding[size]} ${classNames?.leading ?? ""}`}
+          className={leading({ className: classNames?.leading })}
         >
           {children}
         </Button>
@@ -154,12 +319,11 @@ export function SplitButton(props: SplitButtonProps) {
           className={classNames?.menu}
           triggerButton={
             <Button
-              variant={variant}
+              {...half}
               icon={Chevron}
-              isDisabled={isDisabled}
               aria-label={menuLabel}
-              className={`${trailingPadding[size]} ${classNames?.trailing ?? ""}`}
-              classNames={{ icon: chevron() }}
+              className={trailing({ className: classNames?.trailing })}
+              classNames={{ icon: chevron({ className: classNames?.chevron }) }}
             />
           }
         />

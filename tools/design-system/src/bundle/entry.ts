@@ -1,12 +1,13 @@
 /**
- * The bundle's entry, generated from the checkout: the kit's door and the look's, a named export for each story file of the board
- * whose folder holds a component of the file's own name, `NemiaRoot` over the stories' own stage (`.storybook/stage.tsx`), the board's
- * icons as `Icons`, the shared packages' namespaces (each the names the stories import from it), and `__m`, every module of the board
- * a story reaches, by its path under `src`.
+ * The bundle's entry, generated from the checkout: the kit's door, what its cards take past it (`PAST_DOOR`, `kit-map.json`) and the
+ * look's door, a named export for each story file of the board whose folder holds a component of the file's own name, `NemiaRoot` over
+ * the stories' own stage (`.storybook/stage.tsx`), the board's icons as `Icons`, the shared packages' namespaces (each the names the
+ * stories import from it), and `__m`, every module of the board a story reaches, by its path under `src`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
+import { KIT_MAP } from '../kit/cards.ts';
 import { SRC, STORYBOOK, WORK, writeIn } from '../paths.ts';
 import type { BoardStory } from '../stories/stories.ts';
 import { esbuildBase, pageGlobals, SHARED } from './page.ts';
@@ -115,6 +116,9 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
   const named = cards.filter((card) => card.from !== null && card.from !== 'components/look/index.ts');
   const lines = [
     `export * from ${JSON.stringify(KIT_DOOR)};`,
+    ...Object.entries(KIT_MAP.PAST_DOOR).map(
+      ([name, file]) => `export { ${name} } from ${JSON.stringify(path.join(path.dirname(KIT_DOOR), file))};`,
+    ),
     `export * from ${JSON.stringify(LOOK_DOOR)};`,
     ...named.map((card) => `export { ${card.base} } from ${JSON.stringify(path.join(SRC, card.from ?? ''))};`),
     `export { NemiaRoot } from ${JSON.stringify(root)};`,

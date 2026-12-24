@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  createContext,
   useState,
   type CSSProperties,
   type FocusEvent,
@@ -27,15 +28,25 @@ import flags from "react-phone-number-input/flags";
 import { CheckIcon, ChevronDownIcon, ErrorIcon, GlobeIcon } from "../icons";
 import { popUpMotion } from "../motion";
 import { composeTailwindRenderProps } from "../render-props";
-import { focusRing, tv } from "../utils";
-import { fieldStyles, type FieldVariantProps } from "./field-styles";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { cn, focusRing, tv } from "../utils";
+import {
+  type FieldClassNames,
+  type FieldLook,
+  useFieldStyles,
+} from "./field-recipe";
 import { MenuItem } from "./MenuItem";
 
-const styles = tv({
+/**
+ * What a phone field draws beside the field every field shares, as a recipe:
+ * the country picker and the list it opens. The field itself, and the room it
+ * leaves for the picker, are `fieldRecipe`'s (`./field-styles.ts`, the rule
+ * `component: "phoneField"`), and a row of the list is `MenuItem`'s. A
+ * project's own is `extendPhoneFieldRecipe`.
+ */
+export const phoneFieldRecipe = tv({
   slots: {
-    container: "pl-1",
-    input: "pl-3",
-    label: "left-20",
     trigger: [
       focusRing(),
       "flex h-10 shrink-0 items-center gap-1 rounded-shape-full px-2 text-on-surface-variant transition-colors motion-reduce:transition-none duration-short-4",
@@ -56,6 +67,50 @@ const styles = tv({
   },
 });
 
+/** The type of a phone field recipe: Material's, or an extension of it. */
+export type PhoneFieldRecipe = typeof phoneFieldRecipe;
+
+type PhoneFieldPart = "trigger" | "flag" | "chevron" | "popover" | "listBox";
+
+/** What a project adds to a phone field's own parts. The recipe has no axis:
+ *  a part is changed through `slots`, whose classes come after the kit's. */
+export type PhoneFieldRecipeExtension = RecipeExtension<
+  PhoneFieldPart,
+  Record<never, never>,
+  Record<never, never>
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    /** A phone field's country picker. Its box is `field`'s. */
+    phoneField: PhoneFieldRecipe;
+  }
+}
+
+/**
+ * A project's country picker: a recipe (Material's unless another is given)
+ * with the project's classes after the kit's. Given to `RecipesProvider` as
+ * `phoneField`, beside `field`, which draws the box.
+ *
+ *   const phoneField = extendPhoneFieldRecipe({
+ *     slots: { trigger: "rounded-none", popover: "rounded-none" },
+ *   });
+ *
+ * The trigger is marked `data-pressed` for as long as its list is open:
+ * `group-data-open/cs:` is open, and `data-pressed:not-group-data-open/cs:` a
+ * press on a closed one.
+ */
+export function extendPhoneFieldRecipe(
+  extension: PhoneFieldRecipeExtension,
+  from: PhoneFieldRecipe = phoneFieldRecipe,
+): PhoneFieldRecipe {
+  return extendRecipe("PhoneField", from, extension);
+}
+
+/** A recipe for the phone fields under it alone. It wins over
+    `RecipesProvider`; empty where none is given. */
+export const PhoneFieldRecipeContext = createContext<PhoneFieldRecipe | null>(null);
+
 export type PhoneFieldProps = Omit<
   AriaTextFieldProps,
   | "className"
@@ -66,7 +121,7 @@ export type PhoneFieldProps = Omit<
   | "inputMode"
   | "pattern"
 > &
-  Pick<FieldVariantProps, "variant"> & {
+  FieldLook & {
     label?: string;
     /** Helper text under the field; replaced by `errorMessage` when invalid. */
     supportingText?: ReactNode;
@@ -89,6 +144,12 @@ export type PhoneFieldProps = Omit<
     placeholder?: string;
     className?: string;
     inputClassName?: string;
+    /** Classes for the named parts. */
+    classNames?: Omit<
+      FieldClassNames,
+      "leadingIcon" | "affix" | "prefix" | "suffix" | "counter"
+    > &
+      Partial<Record<PhoneFieldPart, string>>;
   };
 
 /**
@@ -123,6 +184,17 @@ export type PhoneFieldProps = Omit<
  * (React Aria's popover focus restoration) rather than jumping into the
  * input — the library's `focusInputOnCountrySelection` is off to avoid the
  * two fighting over focus.
+ *
+ * A project's look: the box is the recipe every field shares, `field`
+ * (`extendFieldRecipe`, `./field-recipe.ts`), and the country picker this
+ * file's, `phoneField` (`extendPhoneFieldRecipe`), both given to
+ * `RecipesProvider`.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `TextField`'s
+ * (the box's `data-slot` is `phone-field-container`), and `trigger`
+ * (`phone-field-country-trigger`), `flag` (`phone-field-flag`, in the trigger
+ * and in each row), `chevron` (`phone-field-country-chevron`), `popover`
+ * (`phone-field-country-popover`) and `listBox` (`phone-field-country-list`).
  */
 export function PhoneField(props: PhoneFieldProps) {
   const {
@@ -138,9 +210,11 @@ export function PhoneField(props: PhoneFieldProps) {
     labels,
     onCountryChange,
     placeholder,
-    variant = "outlined",
+    variant,
+    shape,
     className,
     inputClassName,
+    classNames,
     onBlur,
     onFocus,
     ...fieldProps
@@ -151,14 +225,17 @@ export function PhoneField(props: PhoneFieldProps) {
   const [uncontrolled, setUncontrolled] = useState(defaultValue ?? "");
   const value = controlledValue !== undefined ? controlledValue : uncontrolled;
 
-  const s = fieldStyles({ variant });
-  const ps = styles();
   const showErrorIcon = !!props.isInvalid;
+  const s = useFieldStyles(
+    "phoneField",
+    { variant, shape, hasTrailingIcon: showErrorIcon },
+    classNames,
+  );
 
   return (
     <AriaTextField
       data-slot="phone-field"
-      data-variant={variant}
+      {...s.dataProps}
       {...fieldProps}
       className={composeTailwindRenderProps(className, s.base())}
     >
@@ -200,14 +277,11 @@ export function PhoneField(props: PhoneFieldProps) {
         focusInputOnCountrySelection={false}
         containerComponent={FieldContainer}
         containerComponentProps={{
-          className: s.container({ className: ps.container() }),
+          className: s.container(),
           after: (
             <>
               {label && (
-                <Label
-                  data-slot="label"
-                  className={s.label({ className: ps.label() })}
-                >
+                <Label data-slot="label" className={s.label()}>
                   {label}
                   {props.isRequired && (
                     <span aria-hidden="true" className="ml-0.5">
@@ -232,23 +306,25 @@ export function PhoneField(props: PhoneFieldProps) {
           ),
         }}
         countrySelectComponent={CountrySelect}
+        countrySelectProps={{ classNames }}
         inputComponent={Input}
         numberInputProps={{
           "data-slot": "input",
           placeholder: placeholder ?? " ",
-          className: s.input({
-            className: [ps.input(), inputClassName].filter(Boolean).join(" "),
-          }),
+          className: cn(s.input(), inputClassName),
         }}
       />
       <div data-slot="supporting-text" className={s.supporting()}>
         {/* Live region so assistive tech announces the swapped-in error. */}
         <div role="alert" className="contents">
-          <FieldError className={s.supportingText()}>{errorMessage}</FieldError>
+          <FieldError data-slot="supporting-text-line" className={s.supportingText()}>
+            {errorMessage}
+          </FieldError>
         </div>
         {supportingText && (
           <Text
             slot="description"
+            data-slot="supporting-text-line"
             className={`${s.supportingText()} group-data-invalid/tf:hidden`}
           >
             {supportingText}
@@ -298,6 +374,7 @@ type CountrySelectProps = {
   options: { value?: RPN.Country; label: string }[];
   disabled?: boolean;
   readOnly?: boolean;
+  classNames?: PhoneFieldProps["classNames"];
 };
 
 function CountrySelect({
@@ -308,9 +385,11 @@ function CountrySelect({
   options,
   disabled,
   readOnly,
+  classNames,
   "aria-label": ariaLabel,
 }: CountrySelectProps) {
-  const ps = styles();
+  const ps = useRecipe("phoneField", PhoneFieldRecipeContext, phoneFieldRecipe)();
+  const flagClassName = ps.flag({ className: classNames?.flag });
   const items = options.map((o) => ({
     id: o.value ?? INTERNATIONAL,
     country: o.value,
@@ -331,19 +410,33 @@ function CountrySelect({
       onBlur={onBlur}
       className="group/cs flex shrink-0 self-center"
     >
-      <Button data-slot="phone-field-country-trigger" className={ps.trigger()}>
+      <Button
+        data-slot="phone-field-country-trigger"
+        className={ps.trigger({ className: classNames?.trigger })}
+      >
         <CountryFlag
           country={value}
           title={items.find((i) => i.country === value)?.label}
-          className={ps.flag()}
+          className={flagClassName}
         />
-        <ChevronDownIcon size={20} className={ps.chevron()} />
+        <ChevronDownIcon
+          size={20}
+          data-slot="phone-field-country-chevron"
+          className={ps.chevron({ className: classNames?.chevron })}
+        />
         <SelectValue className="sr-only">
           {({ selectedText }) => selectedText}
         </SelectValue>
       </Button>
-      <Popover data-slot="phone-field-country-popover" className={ps.popover()}>
-        <ListBox items={items} className={ps.listBox()}>
+      <Popover
+        data-slot="phone-field-country-popover"
+        className={ps.popover({ className: classNames?.popover })}
+      >
+        <ListBox
+          data-slot="phone-field-country-list"
+          items={items}
+          className={ps.listBox({ className: classNames?.listBox })}
+        >
           {(item) => (
             <ListBoxItem textValue={item.label} className="group outline-none">
               {({ isSelected, isDisabled }) => (
@@ -354,7 +447,7 @@ function CountrySelect({
                     <CountryFlag
                       country={item.country}
                       title={item.label}
-                      className={ps.flag()}
+                      className={flagClassName}
                     />
                   }
                   trailingIcon={
@@ -383,7 +476,7 @@ function CountryFlag({
 }) {
   const Flag = country ? flags[country] : undefined;
   return (
-    <span className={className} aria-hidden="true">
+    <span data-slot="phone-field-flag" className={className} aria-hidden="true">
       {Flag ? <Flag title={title ?? country ?? ""} /> : <GlobeIcon size={20} />}
     </span>
   );

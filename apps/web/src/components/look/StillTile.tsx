@@ -4,7 +4,7 @@
  * own box, and the box clips nothing, so the ticks and the focus ring stand outside it whole.
  */
 import { Children, type ReactNode } from 'react';
-import { Body, Label, Title } from '@/components/ui/ds';
+import { Body, Title } from '@/components/ui/ds';
 import { CheckIcon } from '@/components/ui/ds/icons';
 import { cn } from '@/components/ui/ds/utils';
 import { cutRing, cutShape } from './cut';
@@ -139,7 +139,7 @@ function TileFrame({ chosen, disabled }: { chosen: boolean; disabled: boolean })
 function TileIndex({ letter, chosen, disabled, checks }: { letter?: string; chosen: boolean; disabled: boolean; checks: boolean }) {
   const checked = chosen && checks;
   return (
-    <Label
+    <Body
       size="small"
       component="span"
       aria-hidden={letter === undefined ? true : undefined}
@@ -157,7 +157,7 @@ function TileIndex({ letter, chosen, disabled, checks }: { letter?: string; chos
     >
       {checked && <CheckIcon size={12} />}
       {letter !== undefined && <span className={checked ? 'sr-only' : undefined}>{letter}</span>}
-    </Label>
+    </Body>
   );
 }
 
@@ -194,9 +194,9 @@ export function TileFace({
             {recommended && (
               <>
                 {' '}
-                <Label size="small" component="span" data-recommended colorRole="on-surface-variant" className="font-mono uppercase">
+                <Body size="small" component="span" data-recommended colorRole="on-surface-variant" className="font-mono uppercase">
                   recommended
-                </Label>
+                </Body>
               </>
             )}
             {pending && <Pending size={16} />}
@@ -213,8 +213,8 @@ export function TileFace({
 }
 
 /**
- * An option read where nobody can choose it: the tile `RadioTile` draws, never chosen, with no control in it. Its words are the tile's
- * own (`TileWords`): its title, what it means, the letter it is answered by and whether it was recommended.
+ * An option read where nobody can choose it: the tile `RadioTile` draws, never chosen, with no control in it.
+ * @param words The tile's own (`TileWords`): its title, what it means, the letter it is answered by and whether it was recommended.
  */
 export function StillTile(words: TileWords) {
   return (

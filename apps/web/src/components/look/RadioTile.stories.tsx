@@ -51,6 +51,7 @@ export const NoneChosen: Story = {
     for (const radio of radios) await expect(radio).not.toBeChecked();
     await expect(radios[2]).toBeDisabled();
     await expect(radios[0]).toHaveAccessibleName(/^build/);
+    await expect(tileOf(radios[0]).querySelector('[data-tile-index]')).toHaveAttribute('aria-hidden', 'true');
     await userEvent.tab();
     await expect(radios[0]).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');

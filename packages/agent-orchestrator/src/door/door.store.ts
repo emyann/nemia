@@ -134,15 +134,18 @@ export const checked =
  * A door whose layer is built at the store's root a program is given (`StoreRoot`), when each method runs: `over(root)`'s method, or,
  * given no root, `Invalid` naming the fix — a program reads no store it was not pointed at. What a definition door defaults to, so a
  * program given `StoreRoot` (the CLI's, the api's) reads its files and a test gives the door's memory layer with no root at all. `over`
- * is built once with no root for its methods' names, none of which runs; `door` names the door in the refusal.
+ * is built once with no root for its methods' names, none of which runs; `door` names the door in the refusal. The refusal
+ * is built when a method is refused, never kept by the door: an error holds the frames it was made in, and a door is built once, inside
+ * whichever fiber asks for it first.
  * @param over Builds the door's layer at a store's root.
  * @param door The door's name, said in the refusal.
  */
 export function rootedDoor<D extends object>(over: (root: string) => D, door: string) {
-  const unrooted = new Invalid({
-    message: `the ${door} was given no store root: provide StoreRoot where the program is composed (storeRootLayer, src/config/root.store.ts), or give the program the door's memory layer. Nothing was read or written.`,
-    details: { causes: [{ reason: 'FieldValueRequired', field: 'StoreRoot' }] },
-  });
+  const unrooted = () =>
+    new Invalid({
+      message: `the ${door} was given no store root: provide StoreRoot where the program is composed (storeRootLayer, src/config/root.store.ts), or give the program the door's memory layer. Nothing was read or written.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'StoreRoot' }] },
+    });
   const at = (root: string) => over(root) as Record<string, Record<string, (...args: never[]) => Effect.Effect<unknown, Refusal>>>;
   return Object.fromEntries(
     Object.entries(at('')).map(([group, methods]) => [
@@ -153,7 +156,7 @@ export function rootedDoor<D extends object>(over: (root: string) => D, door: st
           (...args: never[]) =>
             Effect.flatMap(Effect.serviceOption(StoreRoot), (root) => {
               const method = Option.isSome(root) ? at(root.value)[group]?.[name] : undefined;
-              return method === undefined ? Effect.fail(unrooted) : method(...args);
+              return method === undefined ? Effect.fail(unrooted()) : method(...args);
             }),
         ]),
       ),

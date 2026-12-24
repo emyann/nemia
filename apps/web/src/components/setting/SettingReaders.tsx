@@ -67,7 +67,7 @@ export function SettingReaders({ read, readers }: { read: FactorySettings; reade
       {unread !== undefined && (
         <Body size="small" component="p" className="wrap-anywhere text-on-surface-variant" data-setting-unread={read.unread.length}>
           <span className="font-mono">{unread.file}</span>
-          {read.unread.length > 1 && ` and ${read.unread.length - 1} more`} may read it, and could not be read: {unread.message}
+          {read.unread.length > 1 && ` and ${read.unread.length - 1} more`} may read it: {unread.message}
         </Body>
       )}
     </div>

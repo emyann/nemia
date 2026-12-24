@@ -4,7 +4,8 @@
  * card it must leave (gone, the run's own, started, written since) is skipped and said. The node reads `sent: { cards }` once every card
  * is done, and a pass run again — after a crash, with `sent` forgotten — files, writes and removes nothing twice. A card filed or written
  * carries the files of the run's own card its item names, by the same File; a name the run's card does not carry, or any name in a run
- * started from no card, refuses the node. Each story one test on the stage (`story.ts`).
+ * started from no card, is refused as the step signs off, and on its card alone where the run's card lost the file since. Each story one
+ * test on the stage (`story.ts`).
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
@@ -332,12 +333,31 @@ describe('REFUSED: an item naming a file the run’s card does not carry, or any
         item('c', { body: 'Do c.\n', files: ['missing.png'] }),
       ]);
       await pass(id);
-      const step = runRecord(ROOT, id).steps.act;
-      assert.ok(step?.refused, 'the node is refused');
-      assert.equal(step?.sent, undefined, 'and has not acted');
+      const { plan, act } = runRecord(ROOT, id).steps;
+      assert.deepEqual(
+        plan?.tries?.map((t) => t.cause),
+        ['signoff'],
+        'the step that listed it is asked to sign off again',
+      );
+      assert.equal(act?.sent, undefined, 'and the node has not acted');
       assert.ok(!cardNames(ROOT).includes(`${id}-act-c`), 'no card is filed');
     });
   }
+  test('a file the run’s card lost after the sign-off refuses its card alone', async () => {
+    const shot = await kept('a screenshot');
+    const own = filed('lost-o6', 'Look.\n', { 'shot.png': shot });
+    const items = [item('c', { body: 'Do c.\n', files: ['shot.png'] }), item('d', { body: 'Do d.\n' })];
+    const { id } = await planned('create', own, async () => items, true);
+    await pass(id);
+    plantCard(ROOT, own, (cardText(ROOT, own) ?? '').replace(/files:\n[^\n]*\n/, ''));
+    assert.equal(filesOf(own), undefined);
+    await approve(id, []);
+    await pass(id);
+    assert.deepEqual(
+      sentOf(id).map((c) => c.act),
+      ['refused', 'create'],
+    );
+  });
 });
 
 /** The ids of the three changes a gated plan proposes, and the run waiting at its gate. */

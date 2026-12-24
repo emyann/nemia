@@ -10,7 +10,8 @@ import type { StepSpec } from '../step/step.ts';
 import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { waitsRefused, waitsStood } from '../step-asks/asks-read.verb.ts';
+import { cardsRefused } from '../card-node/listed.verb.ts';
+import { asksUnread, waitsRefused, waitsStood } from '../step-asks/asks-read.verb.ts';
 import { approvalHolds, stepAsksOf } from '../step-asks/step-asks.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
@@ -138,18 +139,19 @@ const answersJudged = Effect.fnUntraced(function* (
 
 /**
  * The hold the approval of a step puts on its run: until every wait the step asks that is open now is met (`approvalHolds`), where
- * anything comes after the gate but what carries out the changes it accepts; null for none. Its why is the waits' own.
+ * anything comes after the gate but what carries out the changes it accepts; null for none. Its why is the waits' own. Refused where no
+ * pass has judged the closeout yet and the store refuses a wait it asks or a card it lists.
  */
 const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], approval: Approval, said: Closeout | undefined) {
   const { step: name, try: n, actor } = approval;
-  const waits = stepAsksOf(
-    steps.find((s) => s.name === name),
-    said,
-  ).flatMap((ask) => (ask.kind === 'wait' ? [ask] : []));
-  if (!waits.length) return null;
-  const stood = yield* waitsStood(waits);
+  const gated = steps.find((s) => s.name === name);
+  const waits = stepAsksOf(gated, said).flatMap((ask) => (ask.kind === 'wait' ? [ask] : []));
   const record = run.steps[name];
-  const unfit = record?.asksRead?.taskId === record?.taskId ? [] : Object.values(yield* waitsRefused(run, stood));
+  const stood = waits.length ? yield* waitsStood(waits) : [];
+  const unfit = [
+    ...(record?.asksRead?.taskId === record?.taskId ? [] : Object.values(yield* waitsRefused(run, stood))),
+    ...(gated !== undefined && asksUnread(run, record) ? Object.values(yield* cardsRefused(run, gated, said)) : []),
+  ];
   if (unfit.length)
     return yield* Effect.fail(
       approvalRefused(run.id, {
@@ -158,6 +160,7 @@ const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
         message: `${name}'s closeout is not accepted, so nothing was approved: ${unfit.join(' ')} The next tick sends it back to its session.`,
       }),
     );
+  if (!waits.length) return null;
   const later = downstreamOf(steps, name);
   const follows = steps.some((s) => s.name !== name && later.has(s.name) && !appliesChanges(s));
   const holds = approvalHolds(

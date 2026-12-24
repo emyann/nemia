@@ -1,15 +1,18 @@
 /**
  * What the store says of a step's waits: where each stands (`waitsStood`), what a run or a card waits on besides its own record
- * (`askEdges`), and, once a task, whether a wait a step signed off with is refused (`readAsks`). A verb: it reads the runs and the inbox.
+ * (`askEdges`), and, once a task, whether a wait a step signed off with, or a card it lists, is refused (`readAsks`). A verb: it reads
+ * the runs, the inbox and the factory.
  */
 import { Effect } from 'effect';
 import { cardsStood, type CardStood } from '../inbox/waited.verb.ts';
-import type { Run, TaskPhase } from '../record/record.ts';
+import type { Run, StepRecord, TaskPhase } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { hasGate } from '../status/status.ts';
 import type { StepSpec } from '../step/step.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
+import { cardsRefused } from '../card-node/listed.verb.ts';
+import { changeFields } from '../changes/index.ts';
 import { closeoutReader, keptParent, passParents, taskPhasesRead, type Parents } from '../views/views.verb.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { cardKey, routeTo, runEdges, waitStanding, type ParentRun, type WaitEdge } from '../wait/wait.ts';
@@ -167,17 +170,27 @@ export const waitsRefused = Effect.fnUntraced(function* (run: Run, waits: readon
 });
 
 /**
- * The steps whose asks a pass judges by the store now, each task once: one whose task reads `succeeded`, that may declare asks, and whose
- * record does not say that task was judged (`StepRecord.asksRead`). Not one signed under a tick that judged none, as `filesDue` says it.
+ * Whether a pass is still to judge by the store what a step's current task signed off with: its record does not say it was
+ * (`StepRecord.asksRead`), and it was not signed under a tick that judged none, as `filesDue` says it.
+ * @param run The run the step is of.
+ * @param record The step's record, or undefined where it has none.
+ */
+export const asksUnread = (run: Run, record: StepRecord | undefined) => {
+  const taskId = record?.taskId;
+  if (!taskId || !run.settlesCounted) return false;
+  return !run.settlesCounted.includes(taskId) && record.asksRead?.taskId !== taskId;
+};
+
+/**
+ * The steps whose asks and listed cards a pass judges by the store now, each task once (`asksUnread`): one whose task reads `succeeded` and
+ * that may declare asks or changes.
  */
 const asksDue = (steps: readonly StepSpec[], run: Run, phaseOf: (taskId: string) => TaskPhase) => {
-  const counted = run.settlesCounted;
-  if (run.pruned || run.cancelledAt || !counted) return [];
+  if (run.pruned || run.cancelledAt) return [];
   return steps.filter((step) => {
     const record = run.steps[step.name];
-    const taskId = record?.taskId;
-    if (!taskId || !askFields(step).length || counted.includes(taskId) || record.check || record.asksRead?.taskId === taskId) return false;
-    return phaseOf(taskId) === 'succeeded';
+    if (!record?.taskId || record.check || !asksUnread(run, record)) return false;
+    return askFields(step).length + changeFields(step).length > 0 && phaseOf(record.taskId) === 'succeeded';
   });
 };
 
@@ -189,9 +202,10 @@ type Reads = {
 };
 
 /**
- * Judge by the store the waits of each step due it, once a task, and keep on the step's record that its task was judged and why each wait
- * refused is (`StepRecord.asksRead`), which unsigns the step where there is one, as a file it named that is not there does. Answers how
- * many steps it judged, each a write the record is owed, and a note for each whose closeout is not accepted.
+ * Judge by the store the waits and the listed cards (`cardsRefused`) of each step due it, once a task, and keep on the step's record that
+ * its task was judged and why each one refused is (`StepRecord.asksRead`), which unsigns the step where there is one, as a file it named
+ * that is not there does. Answers how many steps it judged, each a write the record is owed, and a note for each whose closeout is not
+ * accepted.
  * @param run The run, whose step records it marks.
  * @param r What the pass read of the run.
  * @param parents The runs already read, by id; every run read here is kept in it.
@@ -202,11 +216,15 @@ export const readAsks = Effect.fnUntraced(function* (run: Run, r: Reads, parents
   for (const step of due) {
     const record = run.steps[step.name];
     if (!record?.taskId) continue;
-    const waits = stepAsksOf(step, r.signedOff(step.name)).flatMap((ask) => (ask.kind === 'wait' ? [ask] : []));
-    const refused = yield* waitsRefused(run, yield* waitsStood(waits, parents), parents);
+    const said = r.signedOff(step.name);
+    const waits = stepAsksOf(step, said).flatMap((ask) => (ask.kind === 'wait' ? [ask] : []));
+    const refused = {
+      ...(yield* waitsRefused(run, yield* waitsStood(waits, parents), parents)),
+      ...(yield* cardsRefused(run, step, said)),
+    };
     run.steps[step.name] = { ...record, asksRead: { taskId: record.taskId, refused } };
     const names = Object.keys(refused);
-    if (names.length) notes.push(`${step.name}: its closeout asks ${names.join(', ')}, which the run refuses — not accepted`);
+    if (names.length) notes.push(`${step.name}: its closeout gives ${names.join(', ')}, which the run refuses — not accepted`);
   }
   return { read: due.length, notes };
 });

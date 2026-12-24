@@ -27,12 +27,12 @@ function Section({ name, title, tone, children }: { name: string; title: string;
   );
 }
 
-/** A list of lines, each broken wherever it must so none runs past the column. */
+/** A list of lines, each wrapped at its words, and inside a word only where it is longer than the column. */
 function Lines({ lines, mono = false }: { lines: readonly string[]; mono?: boolean }) {
   return (
     <ul className="flex flex-col gap-1">
       {lines.map((line) => (
-        <Body size="medium" component="li" key={line} className={mono ? 'font-mono break-all' : 'break-words'}>
+        <Body size="medium" component="li" key={line} className={mono ? 'font-mono wrap-anywhere' : 'break-words'}>
           {line}
         </Body>
       ))}

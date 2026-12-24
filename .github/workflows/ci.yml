@@ -795,9 +795,10 @@ jobs:
           TZ: UTC
 
   wall-macos:
-    # The wall's Seatbelt half (packages/agent-runtime/test/wall.boundary.test.ts), and a step's git and its check behind it
-    # (walled-git and check-wall in packages/agent-orchestrator/test), run on the one macOS the runners have: nothing to install there,
-    # `sandbox-exec` ships with the system. Due when the runtime's or the orchestrator's workspace is touched.
+    # The wall's Seatbelt half (packages/agent-runtime/test/wall.boundary.test.ts), a step's git and its check behind it
+    # (walled-git and check-wall in packages/agent-orchestrator/test), and the list of what a session may write (walled-grants, beside
+    # them), run on the one macOS the runners have: nothing to install there, `sandbox-exec` ships with the system. Due when the runtime's
+    # or the orchestrator's workspace is touched.
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -825,10 +826,10 @@ jobs:
         if: steps.due.outputs.due == 'true'
         working-directory: packages/agent-runtime
         run: npx vitest run test/wall.boundary.test.ts src/harness/wall.test.ts
-      - name: A step's git and its check under Seatbelt
+      - name: A step's git, its check and what a session may write, under Seatbelt
         if: steps.due.outputs.due == 'true'
         working-directory: packages/agent-orchestrator
-        run: npx vitest run test/walled-git.boundary.test.ts test/check-wall.boundary.test.ts
+        run: npx vitest run test/walled-git.boundary.test.ts test/check-wall.boundary.test.ts test/walled-grants.boundary.test.ts
 
   # The one context branch protection requires. It needs every other job, so protection is configured once and never touched as the job
   # list changes, and always() makes it run even when one of them fails, is skipped or is cancelled — each of which it reads as a failure.

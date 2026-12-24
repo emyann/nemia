@@ -4042,7 +4042,9 @@ for byte. It is the Claude Code project the factory's sessions start in: its `CL
 `.claude/settings.json`, and its `.mcp.json`. `nemia start` keeps it whole once in the frozen store, `frozen/<hex>/`, as it keeps the
 workflow's folder, and records the digest as `frozenHome`; a link in it refuses the start before the run has an id. Nothing of it is
 written under `runs/<id>/`. Every run that froze the same home shares the one folder, which is read-only throughout: no directory and no
-file of it has a write bit, so no session can change it, and the sweep gives write back as it removes it. Every try of a step starts in
+file of it has a write bit, and the wall mounts it read-only to each session that starts in it (`placedOf`, `src/filed/filed.ts`), so none can
+give itself write back. On a machine with no wall the write bits alone hold it, which a session that sets out to can undo. The sweep gives
+write back as it removes it. Every try of a step starts in
 the same folder, so a continued session resumes there (Claude Code finds a session by its id in the project of the folder it ran in, so
 runs on one home share one project folder of transcripts), and a change to the tree reaches the runs started after it.
 

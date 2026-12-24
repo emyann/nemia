@@ -472,7 +472,9 @@ information for claude.ai subscription users" (`SDKRateLimitEvent`, `sdk.d.ts:69
 `unifiedWindows` is in no SDK type (`SDKRateLimitInfo`, `sdk.d.ts:6998`, declares a single `utilization` beside `rateLimitType`), and its
 `utilization` is a fraction (0.4 is 40%), where `get_usage`'s is in percent. The event carries no time of its own. So the runtime keeps
 the newest event any session of its store received, with when it was received, in one file (`harness/claude/heard.ts`,
-`claudeHeardFile`): a job's own process keeps it, and so does a session held in the holder, and a token's quota carries it as `heard`.
+`claudeHeardFile`), which no walled session writes: a job's own process keeps what it heard in its run's own folder, from where each look of the
+engine copies the newest (`heardCopied`, by `heardTaken`: `contracts/heard-taken.contract.ts`), a session held in the holder keeps it
+there itself, and a token's quota carries it as `heard`.
 It costs nothing: the factory's sessions spend anyway. A machine where no session has had a turn since has none to show.
 
 The daemon records a heard reading as it records an ask's answer: the api's ask (`harnessQuotaOf` and `daemonQuota` in
@@ -514,7 +516,7 @@ its facts 0.5 s later — `bridge_state: ready` and the answer at 1.5 s, `connec
 a tool call: the answer is not queued behind the turn, and the bridge closes with the job. A long-lived session asked at init
 (`keepSessionOnExit: true`) was answered the same way (init 2.8 s, answer 3.3 s, connected 3.4 s), and a second process resuming it
 with `reattachSessionId` set to the first `bridge_session_id` was answered the same id and link, connected 0.5 s after its init. A
-held session keeps the facts on its run file, a job's process on `<name>.bridge` beside its run; both are read by a look.
+held session keeps the facts on its run file, a job's process on `bridge` in its run's own folder (`<name>.own/`); both are read by a look.
 Measured on haiku, by a throwaway probe kept outside the repository.
 
 ## Code Mode

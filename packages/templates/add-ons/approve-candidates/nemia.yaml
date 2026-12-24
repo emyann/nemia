@@ -4,7 +4,7 @@ metadata:
   name: approve-candidates
   description: Puts each file a review approved in place of the one the repository's checks compare against, before the landing.
 spec:
-  version: 2.2.0
+  version: 2.3.0
   needs: { template: { name: sdlc, version: ">=20 <21" } }
   hires: { build/approve-candidates: grace, quick/approve-candidates: grace }
   settings:
@@ -13,6 +13,11 @@ spec:
       description: "A command of the factory's own that the approve-candidates step of build and quick runs after review has passed and before the landing, from the workspace's root, with each candidate review approved (a path from the root, single-quoted) after it, and also where review approved none. A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which it may not write over; the command moves each approved candidate over the file it replaces, and refuses, exit non-zero naming the fix, where a candidate was left unnamed or a name is no candidate. The step commits what it changed. It is written inside a double-quoted shell word, so it holds no double quote, no $ and no backtick. true, the default, approves nothing and changes nothing."
       default: "true"
       group: Checks
+    approveCommandMemoryRequest:
+      type: string
+      description: "The memory the approve-candidates step, which runs approveCommand, asks of the machine, a Kubernetes quantity such as 384Mi, by which the daemon admits it. The step runs no session: the default is enough for git and a script that moves files. Set it above the peak your command reaches (nemia stats, and a run's step page). Empty asks the daemon's default request."
+      default: 384Mi
+      group: Machine
   insert:
     - { workflow: [build, quick], node: approve-candidates, before: land }
   extend:

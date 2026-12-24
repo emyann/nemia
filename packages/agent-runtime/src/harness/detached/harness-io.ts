@@ -14,7 +14,7 @@ import type { McpServer } from '../seam.ts';
 export type HarnessIO = {
   /** Present when the task asked for a structured final answer: its JSON Schema, written to a file. */
   closeoutSchemaFile?: string;
-  /** Where the harness should write the final answer that satisfies the schema. */
+  /** Where the harness should write the final answer that satisfies the schema: in the run's own folder (`own-folder.ts`). */
   closeoutFile?: string;
   /** Directories to treat as trusted for this run. Codex loads a project's rules only when trusted. */
   trustedDirs?: string[];
@@ -36,20 +36,21 @@ export type HarnessIO = {
   requestFile?: string;
   /**
    * Where a Claude Code job's own process writes what its claude.ai bridge came to (`AttachedBridge`, decoded by
-   * `BridgeFactsSchema`), and each `bridge_state` its stream says after: named by its spec's `prepare` beside the run's own files
+   * `BridgeFactsSchema`), and each `bridge_state` its stream says after: named by its spec's `prepare` in the run's own folder
    * where the task asks for a bridge (`claude.remoteControl`), and read into the job's sighting by its runner. Absent: none was asked.
    */
   bridgeFile?: string;
   /**
    * Where a Claude Code job's own process writes what it is doing about the sessions' drain (`JobHold`, `harness/claude/job-hold.ts`): its
-   * call in flight, the drain it read standing, a call it holds back, and its end under the drain. Named by its spec's `prepare` beside
-   * the run's own files, cleared there at each spawn, and read into the job's sighting by its runner. Absent, with `drainFile`: the
+   * call in flight, the drain it read standing, a call it holds back, and its end under the drain. Named by its spec's `prepare` in
+   * the run's own folder, made anew at each spawn, and read into the job's sighting by its runner. Absent, with `drainFile`: the
    * job has no hold.
    */
   holdFile?: string;
   /**
-   * Where a Claude Code job's own process keeps the newest `rate_limit_event` its session hears (`keepHeard`): one file of the store,
-   * every session's (`claudeHeardFile`), named by its spec's `prepare` with the hold. Absent: nothing is kept.
+   * Where a Claude Code job's own process keeps the newest `rate_limit_event` its session hears (`keepHeard`): in the run's own
+   * folder, named by its spec's `prepare` with the hold, and copied by its runner's looks to the store's one file, the newest of every
+   * session's (`heardCopied`). Absent: nothing is kept.
    */
   heardFile?: string;
   /** The store's sessions' drain (`sessionDrainFile`), which a job's own process reads on every poll. Absent, with `holdFile`: no hold. */

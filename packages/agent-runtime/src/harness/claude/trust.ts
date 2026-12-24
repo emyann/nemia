@@ -9,6 +9,7 @@ import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ownBytesOf, regularBytes } from '../../core/own-bytes.ts';
 import { replaceFile } from '../../core/replace.ts';
 
 /** Claude Code's config folder when `CLAUDE_CONFIG_DIR` moves it nowhere: `.claude` in the home, read at call time. */
@@ -107,19 +108,6 @@ const acceptedIn = (file: string) => {
     return Object.fromEntries(Object.entries(projects).filter(([, entry]) => accepted(entry)));
   } catch {
     return {};
-  }
-};
-
-/**
- * The bytes of the regular file at `file`, or undefined for anything else there. Opened without blocking, so a FIFO a session left there
- * never holds the engine. `flags` are the open's own besides.
- */
-const regularBytes = (file: string, flags = 0) => {
-  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | flags);
-  try {
-    return fs.fstatSync(fd).isFile() ? fs.readFileSync(fd) : undefined;
-  } finally {
-    fs.closeSync(fd);
   }
 };
 
@@ -242,20 +230,6 @@ export const claudeSeeded = (file: string) => {
     }
   } catch {
     return;
-  }
-};
-
-/**
- * The bytes of the file `file` itself, in a folder sessions can write, or null where there is none or it is no regular file: a link is
- * never followed, and a FIFO or a socket never waited on.
- * @param file The file to read.
- */
-export const ownBytesOf = (file: string) => {
-  try {
-    return regularBytes(file, fs.constants.O_NOFOLLOW) ?? null;
-  } catch (err) {
-    if (['ENOENT', 'ELOOP', 'ENXIO'].includes((err as NodeJS.ErrnoException).code ?? '')) return null;
-    throw err;
   }
 };
 

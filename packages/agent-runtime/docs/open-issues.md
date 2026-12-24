@@ -43,7 +43,7 @@ are removed. Issues 3, 4, 11 to 14, 16 to 18 and 28, whose subject was one of th
 
 **Where.** `src/harness/claude/session-bridge.ts`, the one door; `src/harness/claude/attached-session.ts`, which opens the bridge
 of a held session on its `system`/`init` message, and `bin/ae-claude-job.ts`, which opens a job's there too and writes its facts on a
-file beside the run (`bridgeDue`).
+file of the run's own folder (`bridgeDue`).
 
 **What is known.** `@anthropic-ai/claude-agent-sdk` declares no `enableRemoteControl` on its `Query` type — not on 0.3.270, and not
 on 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333, 0.3.336, 0.3.337, 0.3.353 nor 0.3.354 (2026-12-22), where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body

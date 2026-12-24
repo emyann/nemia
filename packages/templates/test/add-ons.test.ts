@@ -21,7 +21,8 @@ const COPY = copyOf(SDLC);
 const OTHERS = NAMES.filter((name) => !name.endsWith('-landing'));
 const ATTACHED = OTHERS.map((name) => copyOf(path.join(ADD_ONS, name)));
 const attach = ATTACHED.map((dir) => ['--add-on', dir]);
-const SET = ['--set', 'approveCommand=node x/approve.ts'];
+const SETS = ['approveCommand=node x/approve.ts', 'approveCommandMemoryRequest=300Mi', 'lightMemoryRequest=768Mi'];
+const SET = SETS.flatMap((one) => ['--set', one]);
 const TREES = await rendered([
   { name: 'plain', template: COPY },
   { name: 'both', template: COPY, upgrades: attach.map((words, i) => (i === 0 ? [...words, ...SET] : words)) },
@@ -84,6 +85,15 @@ test('attached together, build and quick are read for security before the review
     assert.match(step('approve-candidates').run ?? '', /approve\.ts" --command "node x\/approve\.ts"/);
     const review = fs.readFileSync(path.join(factoryOf('both').tree, 'workflows', workflow, 'review.md'), 'utf8');
     for (const said of ['**Risks:', '**Candidates:']) assert.ok(review.includes(said), `${workflow}: the review is told ${said}`);
+  }
+});
+
+test("the approval asks its own setting's memory, and attaching it changes no other step's ask", () => {
+  for (const workflow of ['build', 'quick']) {
+    const asks = (name: string) => new Map(loaded(name, workflow).map((step) => [step.name, step.memoryRequest]));
+    const [plain, both] = [asks('plain'), asks('both')];
+    assert.equal(both.get('approve-candidates'), '300Mi', `${workflow}: approveCommandMemoryRequest, not lightMemoryRequest`);
+    for (const [step, asked] of plain) assert.equal(both.get(step), asked, `${workflow}/${step}`);
   }
 });
 

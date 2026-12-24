@@ -2,7 +2,8 @@
  * An attached session's face to every other process: its run file under `<root>/runs/attached/`, written by the process that holds the
  * session alone, and the files another process writes beside it, each its own: a stop (`<name>.stop`), the words said to the session
  * (`<name>.say.jsonl`, appended, which its holder hands it as it looks), the person's answers to the questions it holds open
- * (`<name>.answers.jsonl`, appended by the answer verb), and the store's two drains (`core/engine/drain.ts`), kept in the same folder.
+ * (`<name>.answers.jsonl`, appended by the answer verb), and the holder's drain (`core/engine/drain.ts`), kept in the same folder,
+ * as a copy of the sessions' drain is for now, at its former path.
  * The questions it asked, each opened and closed, are its own (`<name>.asks.jsonl`), written by its holder alone and composed on read
  * (`openAsks`, `asksTaken`). What the session said is its capture (`<name>.out.jsonl`), the SDK's
  * messages a reader reads (`claudeStreamKept`), appended as they come.
@@ -25,8 +26,8 @@ import { leftRecordOf } from './taken.ts';
 import { ATTACHED_STATES, attachedMove, OPEN, SIGHTED_AS, type AttachedEvent } from './attached-machine.ts';
 import {
   DRAIN_FILE,
-  SESSION_DRAIN_FILE,
   drainFolder,
+  FORMER_SESSION_DRAIN_FILE,
   holderDrainOf,
   putHolderDrain,
   writeWhole,
@@ -141,7 +142,7 @@ export const foldersOfRun = (run: AttachedRun | undefined) => {
  */
 export const attachedRecordOf = (run: AttachedRun) => leftRecordOf(foldersOfRun(run), run.sessionId, run.request.resumeFrom);
 
-/** The folder of an engine's attached sessions: the store's drains' folder too (`drainFolder`), where they are kept beside them. */
+/** The folder of an engine's attached sessions: the holder's drain's folder too (`drainFolder`), kept beside them. */
 const attachedDir = (root: string) => drainFolder(root);
 
 /** A session's name as a file name: the engine's `ae/<task>/<n>`, its slashes taken out. */
@@ -382,7 +383,8 @@ export const writeRun = (root: string, run: AttachedFacts, event: AttachedEvent)
 };
 
 /**
- * Every attached run file under `root`, by its session's name: neither drain's file (`DRAIN_FILE`, `SESSION_DRAIN_FILE`) is one.
+ * Every attached run file under `root`, by its session's name: the holder's drain (`DRAIN_FILE`) is none, nor the
+ * copy of the sessions' drain at its former path (`FORMER_SESSION_DRAIN_FILE`).
  * @param root The engine's store root.
  */
 export const everyRun = (root: string) => {
@@ -391,7 +393,7 @@ export const everyRun = (root: string) => {
   try {
     names = fs
       .readdirSync(dir)
-      .filter((f) => f.endsWith('.json') && !f.endsWith('.mcp.json') && f !== DRAIN_FILE && f !== SESSION_DRAIN_FILE);
+      .filter((f) => f.endsWith('.json') && !f.endsWith('.mcp.json') && f !== DRAIN_FILE && f !== FORMER_SESSION_DRAIN_FILE);
   } catch {
     return new Map() satisfies Map<string, AttachedRun> as Map<string, AttachedRun>;
   }

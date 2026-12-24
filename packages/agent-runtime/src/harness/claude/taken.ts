@@ -7,7 +7,7 @@
  *
  * All that is found in the session's folder is its word: no link is followed, no FIFO waited on, and no path built from an id that is not a
  * plain one (`claudeOwnTranscript`). Whether a conversation is taken is `recordTaken`'s, proved by `contracts/record-taken.contract.ts`:
- * the id a session is known by is one it printed, and gives it no right to another's record. Each step reads what is on disk now, so one
+ * the id a session is known by is one it printed, and gives it no right to another's record. Each call reads what is on disk now, so one
  * cut short is done again by the next ask, and one done changes nothing.
  */
 import fs from 'node:fs';

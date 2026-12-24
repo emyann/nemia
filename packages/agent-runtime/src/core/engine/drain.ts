@@ -1,7 +1,10 @@
 /**
- * The store's two drains, the runtime's own record: the holder's (`drain.json`), which names the process whose attached sessions' new
- * calls wait, and the sessions' (`sessions-drain.json`), which says every session that holds its calls is to stop at its call's end.
- * Two facts, two files: a restart drains and lifts its holder, and must neither hold nor release the jobs. Each is written whole
+ * The store's two drains, the runtime's own record: the holder's (`runs/attached/drain.json`), which names the process whose attached
+ * sessions' new calls wait, and the sessions' (`sessions-drain/drain.json`), which says every session that holds its calls is to stop at
+ * its call's end. Two facts, two files: a restart drains and lifts its holder, and must neither hold nor release the jobs. The sessions'
+ * has a folder that holds it alone, which a walled job is given to read: a bound folder shows a file renamed into it or removed, where a
+ * bound file stays the one that was there at the start. It is still put and lifted at its former path too, beside the attached sessions'
+ * files (`FORMER_SESSION_DRAIN_FILE`), which a job at work since before the move was told and reads alone. Each is written whole
  * (`replaceFile`) and decoded by its schema on read, a file that does not decode read as no drain. Which harness a drain holds is
  * judged where it is read: a harness that declares `drain` (`SessionsDrained`).
  */
@@ -12,14 +15,14 @@ import { ownBytesOf } from '../own-bytes.ts';
 import { replaceFile } from '../replace.ts';
 import { instantNow } from './now.ts';
 
-/** The holder's drain's file name, in the store's drain folder (`drainFolder`). */
+/** A drain's file name, in its own folder: the holder's in `drainFolder`, the sessions' in `sessionDrainFolder`. */
 export const DRAIN_FILE = 'drain.json';
 
-/** The sessions' drain's file name, in the store's drain folder (`drainFolder`). */
-export const SESSION_DRAIN_FILE = 'sessions-drain.json';
+/** The sessions' drain's former file name, in `drainFolder`: written for the jobs at work that were told it. */
+export const FORMER_SESSION_DRAIN_FILE = 'sessions-drain.json';
 
 /**
- * The folder of the store at `root` both drains are kept in: the attached sessions' folder, beside their run files.
+ * The folder of the store at `root` the holder's drain is kept in: the attached sessions' folder, beside their run files.
  * @param root The store's folder.
  */
 export const drainFolder = (root: string) => path.join(root, 'runs', 'attached');
@@ -32,10 +35,19 @@ export const drainFolder = (root: string) => path.join(root, 'runs', 'attached')
 export const holderDrainFile = (root: string) => path.join(drainFolder(root), DRAIN_FILE);
 
 /**
+ * The folder of the store at `root` that holds the sessions' drain and nothing else, so a walled job may be given it to read.
+ * @param root The store's folder.
+ */
+export const sessionDrainFolder = (root: string) => path.join(root, 'sessions-drain');
+
+/**
  * The sessions' drain file of the store at `root`, apart from the holder's.
  * @param root The store's folder.
  */
-export const sessionDrainFile = (root: string) => path.join(drainFolder(root), SESSION_DRAIN_FILE);
+export const sessionDrainFile = (root: string) => path.join(sessionDrainFolder(root), DRAIN_FILE);
+
+/** The sessions' drain's former path in the store at `root`. */
+const formerSessionDrainFile = (root: string) => path.join(drainFolder(root), FORMER_SESSION_DRAIN_FILE);
 
 const SessionDrainSchema = Schema.Struct({
   /** When the drain was put (ISO), what its grace and a job's hold bound are counted from. */
@@ -91,19 +103,25 @@ const decodeHolderDrain = Schema.decodeUnknownOption(HolderDrainSchema);
 /**
  * The sessions' drain put on the store at `root`: every session's next call waits, and a call in flight has `graceMs`. A drain standing
  * with the same grace is kept as it is, so a pass that puts it again on every tick never moves the `at` its grace counts from; one with
- * another grace is stamped now, which is how a grace of 0 cuts a standing drain's calls at once.
+ * another grace is stamped now, which is how a grace of 0 cuts a standing drain's calls at once. The former path is written first, so a
+ * drain that stands at the new one stands at both.
  * @param root The store's folder.
  */
 export const putSessionDrain = (root: string, { graceMs }: { graceMs: number }) => {
   if (sessionDrainOf(sessionDrainFile(root))?.graceMs === graceMs) return;
-  writeWhole(sessionDrainFile(root), { at: new Date(instantNow().at).toISOString(), graceMs } satisfies SessionDrain);
+  const drain: SessionDrain = { at: new Date(instantNow().at).toISOString(), graceMs };
+  writeWhole(formerSessionDrainFile(root), drain);
+  writeWhole(sessionDrainFile(root), drain);
 };
 
 /**
- * The sessions' drain lifted: no session waits.
+ * The sessions' drain lifted, at its path and its former one: no session waits.
  * @param root The store's folder.
  */
-export const liftSessionDrain = (root: string) => fs.rmSync(sessionDrainFile(root), { force: true });
+export const liftSessionDrain = (root: string) => {
+  fs.rmSync(sessionDrainFile(root), { force: true });
+  fs.rmSync(formerSessionDrainFile(root), { force: true });
+};
 
 /**
  * The sessions' drain `file` says stands; `null` where none does, or the file does not decode.

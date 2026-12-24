@@ -53,7 +53,11 @@ export type HarnessIO = {
    * session's (`heardCopied`). Absent: nothing is kept.
    */
   heardFile?: string;
-  /** The store's sessions' drain (`sessionDrainFile`), which a job's own process reads on every poll. Absent, with `holdFile`: no hold. */
+  /**
+   * The store's sessions' drain (`sessionDrainFile`), which a job's own process reads on every poll. Its folder is there at the spawn,
+   * made by its spec's `prepare`, holds nothing else, and is what a wall gives to read; the file is there only while a drain stands.
+   * Absent, with `holdFile`: no hold.
+   */
   drainFile?: string;
   /** How long a job is held under a drain before it parks, in milliseconds: a test's shortening of `JOB_HOLD_MS`. Absent: that bound. */
   holdMs?: number;

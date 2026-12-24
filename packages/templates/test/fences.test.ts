@@ -3,7 +3,8 @@
  * classifier judges each call and no allow list bounds it, so a fence is short: what reaches past the step, written once in `sdlc/fences/`
  * (each rule with its reason beside it) and named by each agent as a `{ path }` item.
  *
- * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, the workspace's harness settings, GitHub's merge), and
+ * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, the workspace's harness settings, GitHub's
+ * merge), and
  *   denies nothing of the store: the wall a session runs behind holds that (the orchestrator's `check-wall.boundary.test.ts`).
  * - The three that work on the repository (Seldon, Agora, Grace) deny `gh` whole.
  * - None lists its tools: each has its harness's own. Three are read-only (Iris, Agora, Usher) by their instructions alone,

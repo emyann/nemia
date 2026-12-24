@@ -89,13 +89,23 @@ const ROWS: Row[] = [
     },
   },
   {
-    name: 'a stream that never prints its start keeps no id, and is not refused',
+    name: 'a stream that never prints its start keeps no id, is not refused, and is sighted failed with the last line it wrote on stderr',
     holds: async (t) => {
-      const { ops, run } = await ran(t, sh(`echo 'auth failed' >&2; exit 1`, CODEX_START));
+      const { ops, run } = await ran(t, sh(`echo 'trying' >&2; echo 'auth failed' >&2; exit 1`, CODEX_START));
       assert.equal(run.state, 'failed');
       assert.equal(run.nativeId, undefined);
       assert.equal(run.startRefused, undefined);
-      assert.equal((await Effect.runPromise(ops.observe)).get('ae/t/1')?.state, 'failed', 'read, as a harness that never started');
+      const seen = (await Effect.runPromise(ops.observe)).get('ae/t/1');
+      assert.equal(seen?.state, 'failed', 'read, as a harness that never started');
+      assert.equal(seen?.error, 'auth failed');
+    },
+  },
+  {
+    name: 'a session that started, then failed, says no start error, whatever it wrote on stderr',
+    holds: async (t) => {
+      const { ops, run } = await ran(t, sh(`${printed(threadStarted(THREAD))}; sleep 0.3; echo 'boom' >&2; exit 1`, CODEX_START));
+      assert.equal(run.state, 'failed');
+      assert.equal((await Effect.runPromise(ops.observe)).get('ae/t/1')?.error, undefined);
     },
   },
   {

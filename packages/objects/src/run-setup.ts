@@ -24,7 +24,7 @@ export const SetupDuty = Schema.Struct({
   asked: Schema.optionalKey(
     DutyAsked.annotate({
       description:
-        "When a program's duty was asked, which asking it is and whether it is late; absent on Nemia's own and on one not asked.",
+        "When a program's duty was asked, which asking it is, what its last answer said and whether it is late; absent on Nemia's own and on one not asked.",
     }),
   ),
 });

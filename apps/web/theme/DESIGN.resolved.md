@@ -799,7 +799,7 @@ press: a step that newly waits on the person, and a count that changed.
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
 | A level of a tree opens or closes | its rows come or fade, and the rows below travel | 300, and 200 to fade | emphasized decelerate |
-| A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | standard |
+| A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | a small bounce |
 | A press | dips to 97 % while it is held | 100 | standard |
 | A switch is turned | its cut opens and its ticks step out as its colours turn over; turned off, they go back | 300, and 150 for the colours | a small bounce |
 | The drawer is swiped away | follows the finger, then goes the rest of the way | 200 at most | emphasized accelerate |
@@ -835,8 +835,9 @@ with a motion of its own.
 
 **Where it is written.** In the look and the kit, never in a page: a page names
 the part. Motion, the library, is reached through the look's `Moving` and by
-the kit itself. The kit's curve for its small parts, which bounces, is written
-flat below, and its rows are held still by a recipe that `MotionRoot` gives.
+the kit itself. The kit's curve for its small parts, which bounces, is the
+kit's own, and no other curve of the theme passes its end. The kit's rows are
+held still by a recipe that `MotionRoot` gives.
 The rest is CSS or the browser's own `element.animate`. The board's own times
 are `--look-*`, in `look/moving.css`; the others are Material's.
 
@@ -964,7 +965,7 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9);
   --md3-duration-short-1: 50ms;
   --md3-duration-short-2: 100ms;
   --md3-duration-short-3: 150ms;

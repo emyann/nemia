@@ -992,6 +992,12 @@ export const AUDIT_OUTCOMES = ['Success', 'Failure'] as const;
 /** One of `AUDIT_OUTCOMES`. */
 export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
 
+/** What happened to a file changed outside Nemia: it is new, it holds something else, or it is gone. */
+export const OUTSIDE_FILE_CHANGES = ['added', 'changed', 'removed'] as const;
+
+/** One of `OUTSIDE_FILE_CHANGES`. */
+export type OutsideFileChange = (typeof OUTSIDE_FILE_CHANGES)[number];
+
 /**
  * Who calls the api: a user (by a standing token that signs it in, or the user `owner` for an in-process program, which presents none),
  * or an agent (by its session's token).

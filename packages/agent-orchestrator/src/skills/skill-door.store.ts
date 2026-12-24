@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
+import { nemiaWritesAt } from '../audit/ledger.store.ts';
 import { knownIn } from '../folder/known.store.ts';
 import { checked, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { Invalid, NotFound, refusalOf, type Refusal } from '../refusal/refusal.ts';
@@ -75,7 +76,7 @@ export type SkillLayer = {
       where?: SkillWhere,
     ) => SkillWritten | Effect.Effect<SkillWritten, Refusal>;
     readonly copy: (name: string, from: string, to: string, where?: SkillWhere) => SkillCopied | Effect.Effect<SkillCopied, Refusal>;
-    readonly remove: (name: string, at: string) => SkillRemoved;
+    readonly remove: (name: string, at: string) => SkillRemoved | Effect.Effect<SkillRemoved, Refusal>;
   };
 };
 
@@ -200,8 +201,8 @@ export function skillFiles(home: string) {
       },
       others: (name, at) => skillOthers(path.join(at, name)),
       there: (name, at) => skillThere(path.join(at, name)),
-      write: (name, change, version, at, where) =>
-        Effect.flatMap(knownIn(home), (known) =>
+      write: (name, change, version, at, where) => {
+        const written = Effect.flatMap(knownIn(home), (known) =>
           fromThrow(() =>
             writeSkill(
               home,
@@ -216,9 +217,11 @@ export function skillFiles(home: string) {
               },
             ),
           ),
-        ),
-      copy: (name, from, to, where) =>
-        Effect.flatMap(knownIn(home), (known) =>
+        );
+        return where?.dryRun === true ? written : nemiaWritesAt(home, at, written);
+      },
+      copy: (name, from, to, where) => {
+        const copied = Effect.flatMap(knownIn(home), (known) =>
           fromThrow(() =>
             copySkill(home, from, to, name, {
               known,
@@ -227,12 +230,19 @@ export function skillFiles(home: string) {
               ...(where?.dryRun === true && { dryRun: true }),
             }),
           ),
-        ),
-      remove: (name, at) => {
-        const dir = path.join(at, name);
-        fs.rmSync(dir, { recursive: true, force: true });
-        return { dir, name };
+        );
+        return where?.dryRun === true ? copied : nemiaWritesAt(home, to, copied);
       },
+      remove: (name, at) =>
+        nemiaWritesAt(
+          home,
+          at,
+          fromThrow(() => {
+            const dir = path.join(at, name);
+            fs.rmSync(dir, { recursive: true, force: true });
+            return { dir, name };
+          }),
+        ),
     },
   } satisfies SkillLayer;
 }

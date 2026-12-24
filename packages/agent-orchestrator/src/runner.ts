@@ -747,6 +747,7 @@ export { mintJudged, retireJudged } from './role/role.verb.ts';
 export { ungrantedCallGet, ungrantedCallsList, ungrantedRecorded } from './role/ungranted.verb.ts';
 export { userGet, usersList } from './token/user-list.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
+export { outsideEditsNoticed } from './audit/outside-edit.verb.ts';
 export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
 export { slotsRead } from './cap/slots-read.verb.ts';

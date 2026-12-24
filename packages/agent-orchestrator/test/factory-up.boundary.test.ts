@@ -1,7 +1,7 @@
 /**
  * `nemia up` as a person runs it brings a factory made from a template to it: a process of its own, on a scratch store where
  * `nemia factory add --template` filed the factory's record alone, renders its base, seeds its tree and writes its status, with no
- * other verb run.
+ * other verb run. The same daemon finds, as it starts, the edit made by hand to another factory's file while none ran.
  * `WF_VERIFY_REST=1` judges in full every run a pass answers from its memo, in the child as in any test that ticks a store.
  */
 import { test } from 'vitest';
@@ -15,7 +15,10 @@ import { typed } from './typed.ts';
 import { builtinGitPlace, engine } from '../src/runner.ts';
 import { teamCopy } from './team.ts';
 import { WAITED } from 'agent-runtime/testing';
-import { readStatus } from '../testing.ts';
+import { Effect } from 'effect';
+import { isOutsideEdit } from 'objects';
+import { auditRead, outsideEditsNoticed } from '../src/runner.ts';
+import { atStore, factoriesNow, plantFactory, readStatus } from '../testing.ts';
 
 const PKG = path.join(import.meta.dirname, '..');
 const BIN = path.join(PKG, 'bin', 'nemia.ts');
@@ -36,6 +39,17 @@ test(
     };
     const nemia = (...args: string[]) =>
       execFileSync(process.execPath, [BIN, ...args], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const step = path.join(root, 'factories', 'edited', 'tree', 'workflows', 'dev', 'plan.md');
+    fs.mkdirSync(path.dirname(step), { recursive: true });
+    fs.writeFileSync(step, 'Plan it.\n');
+    plantFactory(root, 'edited', JSON.stringify({ volumes: [], instruction: { store: true } }));
+    await atStore(root, outsideEditsNoticed({ stillAsked: 0 }));
+    fs.writeFileSync(step, 'Plan it twice.\n');
+    const outside = () =>
+      factoriesNow(
+        root,
+        Effect.map(auditRead({ limit: null }), ({ items }) => items.filter(isOutsideEdit).map((edit) => edit.objectRef)),
+      );
     const repo = scratch('wf-factory-up-repo-');
     fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
     execFileSync('git', ['init', '-q'], { cwd: repo, stdio: 'ignore' });
@@ -71,5 +85,7 @@ test(
       ['Applied Rendered', 'ConflictsPending NoUpgrade'],
     );
     assert.equal(fs.statSync(path.join(folder, 'applied', 'factory.json')).mode & 0o222, 0, 'the base is read-only');
+    await up.until(() => outside().length > 0, 'the daemon records the edit made while it was stopped');
+    assert.deepEqual(outside(), [{ resource: 'workflows', name: 'dev', namespace: 'edited' }], 'and none of what it wrote itself');
   },
 );

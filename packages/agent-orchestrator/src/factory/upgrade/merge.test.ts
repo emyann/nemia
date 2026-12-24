@@ -5,7 +5,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { compareVersions, compose, conflictCut, diff3Lines, linesOf, mergeTrees, planLines, switchTrees } from './index.ts';
+import { compareVersions, compose, conflictCut, mergeTrees, planLines, switchTrees } from './index.ts';
+import { diff3Lines, linesOf } from '../../line-diff/line-diff.ts';
 
 /** A tree of text files, by path. */
 const tree = (files: Record<string, string>) => Object.entries(files).map(([path, text]) => ({ path, bytes: Buffer.from(text) }));

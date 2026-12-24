@@ -25,6 +25,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
 import { wire } from './wiring/wire.verb.ts';
 import { removeInstructionFolder } from './instruction.store.ts';
+import { nemiaWrites } from '../audit/ledger.store.ts';
 import { FACTORY_WORDS } from './words.verb.ts';
 import { TEMPLATED_FACTORY_VERBS } from '../adopt/templated.verb.ts';
 import type { PlaceTrust } from '../trust/trust.ts';
@@ -159,7 +160,12 @@ export const FACTORY_RM: Handled<{ file: string; instruction: string | null }, F
       yield* tried(() => refuseName(name, 'rm'));
       const door = yield* FactoryDoor;
       const file = yield* door.factories.remove(FactoryName.read(name));
-      return { file, instruction: yield* tried(() => removeInstructionFolder(home, name)) };
+      const removed = nemiaWrites(
+        home,
+        name,
+        tried(() => removeInstructionFolder(home, name)),
+      );
+      return { file, instruction: yield* removed };
     }),
 };
 

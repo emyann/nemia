@@ -94,7 +94,7 @@ export function CatalogsPage() {
             <MovingGroup onExited={onExited}>
               {data.map((catalog) => (
                 <Moving as="li" moved="card" key={catalog.metadata.name} className="min-w-0">
-                  <CatalogCard catalog={catalog} onRemoved={() => requestAnimationFrame(() => list.current?.focus())} />
+                  <CatalogCard catalog={catalog} onRemoved={() => list.current?.focus()} />
                 </Moving>
               ))}
             </MovingGroup>

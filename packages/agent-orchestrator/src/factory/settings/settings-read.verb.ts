@@ -1,8 +1,8 @@
 /**
- * A factory's settings read whole (`factorySettings`, `GET /api/factories/<name>/settings`): each one it declares with the value it holds
- * and who reads it. A workflow's files keep their expressions as written and are filled when it loads, so its steps and its page's machine
- * needs are read from the factory's live workflows; an agent, a program and the factory's own words are filled where the template is
- * rendered, so who reads a setting there is read from the template's source the controller kept, by the list the render fills
+ * A factory's settings read whole (`factorySettings`, `GET /api/factories/<name>?include=settings`): each one it declares with the value
+ * it holds and who reads it. A workflow's files keep their expressions as written and are filled when it loads, so its steps and its
+ * page's machine needs are read from the factory's live workflows; an agent, a program and the factory's own words are filled where the
+ * template is rendered, so who reads a setting there is read from the template's source the controller kept, by the list the render fills
  * (`filledParts`). A file that does not read is named, never passed over in silence. Writes nothing.
  */
 import fs from 'node:fs';

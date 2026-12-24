@@ -932,6 +932,9 @@ export type SettingType = (typeof SETTING_TYPES)[number];
  */
 export const SETTING_READERS = ['step', 'workflow', 'agent', 'program', 'factory'] as const;
 
+/** The parts a read of one factory answers beside it, by its `include`: its settings, each with what reads it (`status.settings`). */
+export const FACTORY_INCLUDES = ['settings'] as const;
+
 /** One of `SETTING_READERS`. */
 export type SettingReaderKind = (typeof SETTING_READERS)[number];
 

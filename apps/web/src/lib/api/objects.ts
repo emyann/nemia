@@ -50,7 +50,6 @@ import {
   Factory,
   AllFactoryCommands,
   FactoryPermissions,
-  FactorySettings,
   type FactoryCreate,
   FactoryCreated,
   FactoryList,
@@ -766,13 +765,16 @@ export const factories = {
    */
   create: (body: FactoryCreate) => call((c) => c.factories.create({ query: {}, payload: body }), write(FactoryCreated, FACTORY_FILED)),
   /** The factory `name`. */
-  get: (name: string) => call((c) => c.factories.get({ params: { name } }), read(Factory)),
+  get: (name: string) => call((c) => c.factories.get({ params: { name }, query: {} }), read(Factory)),
   /** The lines a person types for every factory, by name, the default factory first: `GET /api/factorycommands`. */
   commandsAll: (signal?: AbortSignal) => call((c) => c.factories.commandsAll(), read(AllFactoryCommands), signal),
   /** The permission rules of the factory `name`'s settings files, and what each step of its workflows can reach. */
   permissions: (name: string) => call((c) => c.factories.permissions({ params: { name } }), read(FactoryPermissions)),
   /** The settings the factory `name` declares, each with its value and who reads it, at the version they were read at. */
-  settings: (name: string) => call((c) => c.factories.settings({ params: { name } }), read(FactorySettings)),
+  settings: (name: string) =>
+    call((c) => c.factories.get({ params: { name }, query: { include: 'settings' } }), read(Factory)).then(({ status }) =>
+      partOf(status.settings, 'settings'),
+    ),
   /** The words of the factory `name`: its rules, what every agent hired into it is told, and its instruction, what Nemia is to know. */
   words: (name: string) => call((c) => c.factories.words({ params: { name } }), read(FactoryWords)),
   /** One part of the words of the factory `name` written or cleared (`part`): both parts as they then read. */

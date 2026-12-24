@@ -220,7 +220,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                what the run produced, and the choice it leaves you (nemia decide --help)
                                each tool's words: tools.md#decide
                                on the port: decide
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>] [--include <part>]
                                the objects of a resource the api serves, or one by its name; runs prints
                                the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
                                each tool's words: tools.md#get
@@ -292,8 +292,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                the settings a factory declares, each with its value, its default and what reads it,
                                as YAML;
                                --json: as JSON
-                               each tool's words: tools.md#factory_settings
-                               on the port: factory_settings
+                               on the port: through get
   nemia factory server sign-in <factory> <server> [--json]
                                where the sign-in of a factory's MCP server stands, as YAML;
                                --json: as JSON

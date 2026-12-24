@@ -5,7 +5,7 @@
 import { createElement, type ReactNode } from 'react';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import type { FactorySetting, FactorySettings, Template } from 'objects';
+import type { Factory as FactoryObject, FactorySetting, FactorySettings, Template } from 'objects';
 import { factoriesQuery, type Factory } from '../../src/lib/api/factories';
 import { factorySettingsQuery } from '../../src/lib/api/settings';
 import { factoryWorkflowsQuery } from '../../src/lib/api/workflows';
@@ -91,9 +91,16 @@ export const settingsAnswers = (
 ) => {
   let read = now;
   return [
-    http.get('/api/factories/:name/settings', () => {
+    http.get('/api/factories/:name', ({ request }) => {
+      if (new URL(request.url).searchParams.get('include') !== 'settings') return undefined;
       if (sent.length === 0) read = now;
-      return HttpResponse.json(read);
+      return HttpResponse.json({
+        apiVersion: 'nemia/v1',
+        kind: 'Factory',
+        metadata: { name: read.factory, creationTimestamp: '2026-11-18T10:00:00.000Z', resourceVersion: read.resourceVersion },
+        spec: { hires: {}, volumes: [] },
+        status: { conditions: [], untrusted: [], settings: read },
+      } satisfies FactoryObject);
     }),
     http.post('/api/namespaces/:namespace/proposals', async ({ request }) => {
       const body = (await request.json()) as {

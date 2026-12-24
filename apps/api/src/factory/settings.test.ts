@@ -1,6 +1,7 @@
 /**
- * A factory's settings over HTTP (`GET /api/factories/:name/settings`): a factory made from no template, whose one workflow declares a
- * setting its step reads, answers it with its value and its reader, at the version of the Factory; a factory no store holds is a 404.
+ * A factory's settings over HTTP (`GET /api/factories/:name?include=settings`): a factory made from no template, whose one workflow
+ * declares a setting its step reads, answers it with its value and its reader, at the version of the Factory, which without `include`
+ * holds none; a factory no store holds is a 404.
  */
 import { root } from '../../test/harness.ts';
 import { test } from 'vitest';
@@ -27,10 +28,13 @@ test("a factory's settings are answered with their value, their default and who 
     JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['deliver'], settings: { budget: 7.5 } }),
   );
   try {
-    const res = await app.request('/api/factories/settled/settings');
+    const res = await app.request('/api/factories/settled?include=settings');
     assert.equal(res.status, 200);
-    const body = (await res.json()) as FactorySettings;
+    const answer = (await res.json()) as Factory;
+    const body: FactorySettings | undefined = answer.status.settings;
     const factory = (await (await app.request('/api/factories/settled')).json()) as Factory;
+    assert.equal('settings' in factory.status, false);
+    assert.equal(answer.metadata.resourceVersion, factory.metadata.resourceVersion);
     assert.deepEqual(body, {
       factory: 'settled',
       resourceVersion: factory.metadata.resourceVersion,
@@ -54,5 +58,5 @@ test("a factory's settings are answered with their value, their default and who 
 });
 
 test('the settings of a factory no store holds are a 404', async () => {
-  assert.equal((await app.request('/api/factories/nobody/settings')).status, 404);
+  assert.equal((await app.request('/api/factories/nobody?include=settings')).status, 404);
 });

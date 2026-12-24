@@ -1,6 +1,6 @@
 /**
  * `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide]
- * [--show-labels] [-L <key>]... [--keys <names>] [-w [--output-watch-events]]`, as `kubectl get` reads it: the
+ * [--show-labels] [-L <key>]... [--keys <names>] [--include <part>] [-w [--output-watch-events]]`, as `kubectl get` reads it: the
  * word resolved among the resources discovery lists (`resourceFor`), then the kind called through its table (`KIND_CALLS`). A list is in
  * the namespace `-n` names, else across all where the api lists the kind across all (the Run, the Card, the Event: `-A` adds the
  * NAMESPACE column), else in `default`; a kind no namespace holds is listed whole. One object by its name is read in the namespace `-n`
@@ -13,13 +13,15 @@
  * NAMESPACE (with `-A`), NAME, STATE (`status.phase`, else `status.state`) and AGE. `-o json` and `-o yaml` print the object or the page
  * as the api answered it — a page's items without their files' content, which a list never carries, so `nemia apply -f` refuses a page's
  * objects and reads back one object's — and `-o name` prints `<plural>/<name>`, asking the api for the object's metadata alone
- * (`AS_METADATA`), which a server's state is no part of. `--keys` asks one run for some of its keys alone and prints what the api answers,
- * as JSON with `-o json`, else as YAML. An empty list says so on stderr and exits 0.
+ * (`AS_METADATA`), which a server's state is no part of. `--keys` asks one run for some of its keys alone and prints what the api
+ * answers, as JSON with `-o json`, else as YAML; `--include` asks one factory with a part beside it, printed the same. An empty list says
+ * so on stderr and exits 0.
  */
 import {
   type APIResource,
   type Args,
   DEFAULT_NAMESPACE,
+  FACTORY_INCLUDES,
   GET_WORDS,
   INBOX_SORTS,
   READ_BOUND_MS,
@@ -55,6 +57,7 @@ type GetAsked = {
   showLabels: boolean;
   columns: string[];
   keys: string | undefined;
+  include: string | undefined;
   watch: boolean;
   events: boolean;
   argv: readonly string[];
@@ -99,6 +102,7 @@ function askedIn(args: Args, argv: readonly string[]) {
     showLabels: switchArg(args, 'showLabels'),
     columns: [...listArg(args, 'labelColumns')],
     keys: textArg(args, 'keys'),
+    include: textArg(args, 'include'),
     watch: switchArg(args, 'watch'),
     events: switchArg(args, 'outputWatchEvents'),
     argv,
@@ -181,6 +185,20 @@ const refuseKeys = (resource: APIResource, typed: GetAsked) => {
   if (typed.keys !== undefined && (typed.output === 'name' || typed.wide))
     throw new Refused('nemia get: --keys prints as -o json or -o yaml: give one of them, or leave -o out for yaml');
 };
+
+/** The factory `name` with the part `include` beside it, as the api answers it; refused where what is read is no one factory. */
+async function getIncluding(resource: APIResource, typed: GetAsked, name: string | undefined, include: string) {
+  const part = FACTORY_INCLUDES.find((one) => one === include);
+  if (resource.kind !== 'Factory' || name === undefined || part === undefined)
+    throw new Refused(
+      `nemia get: --include adds a part to one factory by its name: \`nemia get factories <name> --include ${FACTORY_INCLUDES.join('|')}\``,
+    );
+  if (typed.output === 'name' || typed.wide || typed.keys !== undefined)
+    throw new Refused('nemia get: --include prints as -o json or -o yaml, and takes no --keys: give one of them, or leave -o out for yaml');
+  const factory = await asked('get', (c) => c.factories.get({ params: { name }, query: { include: part } }));
+  process.stdout.write(printed(factory, typed.output === 'json' ? 'json' : 'yaml'));
+  return 0;
+}
 
 /** The keys `keys` of the run `name` alone, as the api answers them. */
 async function getKeys(resource: APIResource, typed: GetAsked, name: string, keys: string) {
@@ -381,11 +399,13 @@ export async function get(args: readonly string[]) {
   const typed = askedIn(words, args);
   const resource = resourceFor('get', await discovered('get'), typed.word);
   const read =
-    typed.name === undefined
-      ? getList(resource, typed)
-      : typed.keys === undefined
-        ? getOne(resource, typed, typed.name)
-        : getKeys(resource, typed, typed.name, typed.keys);
+    typed.include !== undefined
+      ? getIncluding(resource, typed, typed.name, typed.include)
+      : typed.name === undefined
+        ? getList(resource, typed)
+        : typed.keys === undefined
+          ? getOne(resource, typed, typed.name)
+          : getKeys(resource, typed, typed.name, typed.keys);
   return read.catch((failed: unknown) => {
     throw failed instanceof Refused ? refusedAs(failed, typed.output) : failed;
   });

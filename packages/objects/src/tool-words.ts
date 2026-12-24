@@ -16,6 +16,7 @@ import type { ApiEndpointName } from './api.ts';
 import { type AskedAgainTask, CLI, type CommandWords, type FollowedTask, type LinkTask } from './command.ts';
 import { type EndpointShape, keysOfEndpoint, streamsOf } from './endpoint-keys.ts';
 import { INBOX_SORTS } from './commands-reads.ts';
+import { FACTORY_INCLUDES } from './words.ts';
 import type { KindVerb } from './kind-route.ts';
 import { READS } from './reads.ts';
 import { Table } from './table.ts';
@@ -397,6 +398,10 @@ const GENERAL_INPUTS = {
         type: 'string',
         description:
           'Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.',
+      },
+      include: {
+        type: 'string',
+        description: `Of one factory by its name: a part to answer beside it, ${FACTORY_INCLUDES.join(', ')}: each setting it declares, with its value and what reads it, in status.settings.`,
       },
       search: { type: 'string', description: "Cards only: the words a card's title or name must hold." },
       orderBy: { type: 'string', description: `Cards only: the order of the list: ${Object.values(INBOX_SORTS).join(', ')}.` },

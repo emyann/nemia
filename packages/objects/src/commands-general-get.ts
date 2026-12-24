@@ -7,7 +7,7 @@ import { PRINTS } from './commands-flags.ts';
 import { dashedRefusal, generalUnknown, manyFlag, namespaceFlags, onceFlag, RESOURCE_WORD } from './commands-general-flags.ts';
 
 /** `nemia get --help`. */
-const GET_MANUAL = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>] [-w [--output-watch-events]]
+const GET_MANUAL = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>] [--include <part>] [-w [--output-watch-events]]
 
 Read the objects of a resource the api serves, or one by its name. The resources are those \`nemia explain\` names.
 
@@ -27,6 +27,8 @@ Read the objects of a resource the api serves, or one by its name. The resources
   nemia get runs <run> prints the run a step a line. One run by its name only:
       --keys <names>           those keys of the run alone, comma-separated, a list read through to each item, as YAML or
                                with -o json: status.phase,status.steps.check
+  nemia get factories <name> prints the factory a line. One factory by its name only:
+      --include settings       the factory with each setting it declares and what reads it, as YAML or with -o json
   nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards only:
       --all                    every card, those whose run ended too
       --search <words>         the cards whose idea holds the words
@@ -55,6 +57,7 @@ const GET_SPEC: Spec = {
     manyFlag('get', '--selector', 'labelSelector'),
     once('--field-selector', 'fieldSelector'),
     once('--keys', 'keys'),
+    once('--include', 'include'),
     { ...once('-o', 'output'), port: PRINTS },
     { ...once('--output', 'output'), port: PRINTS },
     { ...switchOf('--show-labels', 'showLabels'), port: PRINTS },
@@ -77,7 +80,7 @@ const GET_SPEC: Spec = {
 export const GET_WORDS = {
   name: 'get',
   usage:
-    '<resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]',
+    '<resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>] [--include <part>]',
   help: [
     'the objects of a resource the api serves, or one by its name; runs prints',
     "the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)",

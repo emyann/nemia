@@ -1,7 +1,7 @@
 /**
- * A factory's settings as the api serves them (`GET /api/factories/<name>/settings`): each setting the factory declares with its type, its
- * default, the value the factory holds and who reads it, the version of the Factory a change of one is proposed at, and whether the
- * caller's own change would be approved. Plain Schemas of JSON.
+ * A factory's settings as the api serves them (`status.settings` of `GET /api/factories/<name>?include=settings`): each setting the
+ * factory declares with its type, its default, the value the factory holds and who reads it, the version of the Factory a change of one
+ * is proposed at, and whether the caller's own change would be approved. Plain Schemas of JSON.
  */
 import { Schema } from 'effect';
 import { SETTING_READERS, SETTING_TYPES } from './words.ts';
@@ -52,5 +52,5 @@ export const FactorySettings = Schema.Struct({
   unread: Schema.Array(SettingsUnread).annotate({
     description: 'The files whose settings could not be read, so a setting with no reader may still be read by one of them.',
   }),
-});
+}).annotate({ identifier: 'FactorySettings', description: 'The settings the factory declares, each with its value and what reads it.' });
 export type FactorySettings = typeof FactorySettings.Type;

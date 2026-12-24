@@ -58,6 +58,25 @@ test('REFUSED: `keys` on a list, and on a kind whose read takes none, answer an 
   }
 });
 
+test('get of one factory by its name sends the `include` it asks to that read, and the settings answer beside it', async () => {
+  const { result, seen } = await asked('get', { resource: 'factories', name: 'default', include: 'settings' });
+  assert.deepEqual(
+    seen.map((r) => [r.method, r.path]),
+    [['GET', '/api/factories/default?include=settings']],
+  );
+  assert.equal(result.isError, undefined);
+  assert.ok(textOf(result).includes('savesApproved'), 'the settings are in the answer');
+});
+
+test('REFUSED: `include` on a list, and on a kind whose read takes none, answer an error, and ask the app nothing', async () => {
+  for (const args of [{ resource: 'factories' }, { resource: 'runs', name: 'r-1' }]) {
+    const { result, seen } = await asked('get', { ...args, include: 'settings' });
+    assert.equal(result.isError, true, args.resource);
+    assert.ok(textOf(result).includes('include'), 'it names the key');
+    assert.deepEqual(seen, []);
+  }
+});
+
 test('get of runs in a namespace with no name lists that namespace, a page of twenty, as a Table', async () => {
   const { result, seen } = await asked('get', { resource: 'runs', namespace: 'default' });
   assert.deepEqual(

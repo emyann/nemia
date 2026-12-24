@@ -143,7 +143,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Factory: {
     list: { all: (s) => (c) => everyPage((page) => c.factories.listAll({ query: query(s, page) })) },
     watch: { all: (s) => (u) => u.factories.listAll({ query: watching(s) }) },
-    get: { all: (name) => (c) => c.factories.get({ params: { name } }) },
+    get: { all: (name) => (c) => c.factories.get({ params: { name }, query: {} }) },
     delete: { all: (name) => (c) => c.factories.delete({ params: { name } }) },
   },
   McpServer: {

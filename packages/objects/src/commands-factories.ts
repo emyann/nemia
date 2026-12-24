@@ -142,7 +142,8 @@ const SETTINGS_USAGE = '<factory> [--json]';
 /** `nemia factory settings <factory>`: the settings the factory declares, their values, and who reads each. */
 export const FACTORY_SETTINGS_WORDS = {
   name: 'factory settings',
-  served: [{ endpoint: 'factories.settings' }],
+  served: [{ endpoint: 'factories.get', tool: false }],
+  port: { through: 'get' },
   usage: SETTINGS_USAGE,
   help: ['the settings a factory declares, each with its value, its default and what reads it,', 'as YAML;', '--json: as JSON'],
   spec: answerSpec('factory settings', SETTINGS_USAGE, ['factory'], [], { factory: FACTORY_NAMED }),

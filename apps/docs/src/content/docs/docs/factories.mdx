@@ -264,6 +264,7 @@ A factory keeps the values of its settings in its file (`settings`), whether it 
 the settings it reads in its page, and a template declares the settings its own files read in its manifest. A workflow reads its
 settings when it loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with.
 A factory made from a template also keeps the settings of the workflows Nemia ships with it, and an upgrade keeps their values.
+`nemia factory adopt` keeps each value that the template or one of those workflows declares, and its preview names the settings it drops.
 A template may name a group for each setting. Its settings are then listed under those groups, in the order the template first names them, with ungrouped settings after; a template that names none lists them flat.
 
 On the board, open the factory's **Settings › Template**, or a step's page, which lists the settings that step reads. A setting opens

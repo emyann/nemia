@@ -348,7 +348,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   (`nemia get runs` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the setting
   `landingCheckMemory`, which sdlc no longer has, and keep `landingRefresh`, `landingDerives` and `landingInstall` (the program reads them). The
   `localCheck` the program is handed holds no single quote.
-- **Upgrade the daemon before a factory goes to sdlc 20.7.0, github-landing 2.6.0 or local-landing 2.3.0.** From these the landing programs have
+- **Upgrade the daemon before a factory goes to sdlc 20.8.0, github-landing 2.6.0 or local-landing 2.3.0.** From these the landing programs have
   `landingInstall`, `landingRefresh` and `localCheck` run by `nemia exec`, which an older daemon lacks. No setting changes its name. The three
   commands now run inside the wall: they write the worktree and a cache of the run's own and reach the network, but have no `gh`, git or npm
   sign-in and an empty home, so a command that read `~/.npmrc` or pushed something must stop. Try one on a run first: `nemia exec <run> '<command>'`.
@@ -356,8 +356,8 @@ rm "$S"/node_modules; git worktree remove "$S"
 - **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
   credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
   `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then
-  `nemia factory upgrade <factory> --to 20.0.0`. Nothing in the machinery holds the order, and a factory on an sdlc before 20 goes straight there
-  at its next upgrade.
+  `nemia factory upgrade <factory> --to 20.0.0`. From sdlc 20.7.0 (`countsOnWall`) the upgrade and its `--dry-run` warn, with what to
+  install, where the machine cannot make a wall; they refuse nothing, so the order is still yours to hold.
 - **Never touch the main checkout** (npm, git, a file) while a landing is checking in it.
 
 ### A harness update

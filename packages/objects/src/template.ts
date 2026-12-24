@@ -95,7 +95,15 @@ export const TemplateUpgrade = Schema.Struct({
         "The closeout fields the version removes, each written <workflow>/<step>.<field>: an upgrade is held while a file of that workflow in the factory's tree still names one its step no longer declares.",
     }),
   ),
-}).annotate({ description: 'What an upgrade onto the version from an older major attaches and removes.' });
+  countsOnWall: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "Whether the version counts on the machine's wall for what its agents' fences no longer refuse: an upgrade onto it warns where the machine cannot make one.",
+    }),
+  ),
+}).annotate({
+  description: 'What an upgrade onto the version from an older major attaches and removes, and whether it counts on the wall.',
+});
 export type TemplateUpgrade = typeof TemplateUpgrade.Type;
 
 /** The manifest's spec, as written; a key it does not give is absent. */

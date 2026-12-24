@@ -86,6 +86,25 @@ export const costRowsRead = Effect.fnUntraced(function* (of: { readonly factory:
   return { tries: facts.tries, runs: facts.runs };
 });
 
+/** How many of the newest tries `triesFiledSince` looks among. */
+const NEWEST_TRIES = 20;
+
+/**
+ * The tasks of the newest tries that are at work or spent tokens, filed after `since`, the newest first, at most `NEWEST_TRIES`. Read
+ * from the end of the table, whose rows are in the order they were filed, so a store of many runs is not read whole.
+ * @param since The time the tries were filed after, as an ISO 8601 time.
+ */
+export const triesFiledSince = Effect.fnUntraced(function* (since: string) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  const rows = yield* keyspace.rows.all<{ readonly task: string }>(
+    `SELECT task FROM (SELECT task, filed_at FROM tries WHERE ended = 0 OR input_tokens IS NOT NULL ORDER BY rowid DESC LIMIT ${NEWEST_TRIES})
+      WHERE task IS NOT NULL AND filed_at > ?`,
+    [new Date(since).toISOString()],
+  );
+  return rows.map((row) => row.task);
+});
+
 /** What the rows of one run hold, as the pass asks it: each try's row (`ended`, whether its gate wait is known), each check's verdict. */
 type RowsHeld = {
   readonly tries: ReadonlyMap<string, { readonly ended: boolean; readonly gateKnown: boolean }>;

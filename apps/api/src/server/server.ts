@@ -16,9 +16,9 @@
  * - `GET /api/daemon?include=&last=` — the daemon (`readDaemon`: whether a nemia up ticks the store, and since when, and when it last
  *   passed, never written; 500 for a daemon.json that cannot be read) and, in the parts named, `quota` (the engine's quota for the
  *   default harness, asked at most once a keep however many boards read, `QuotaAsker`: every case a sentence, and only asked where
- *   named, so a read of the daemon never waits on its ask), `ceilings` (the cap on runs in flight and the runs it counts and holds,
- *   `ceilingsOf`: 422 for a
- *   `WF_MAX_RUNS` that is not a count) and `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for
+ *   named, so a read of the daemon never waits on its ask; `stale` where its reading is old, `quotaRead`), `ceilings` (the cap on
+ *   runs in flight and the runs it counts and holds, `ceilingsOf`: 422 for a `WF_MAX_RUNS` that is not a count) and
+ *   `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for
  *   one that is not a whole number from 1). `daemon` alone where none is named; 400 for a name that is no part.
  * - `GET /api/models` — the models each harness lists, as the daemon last recorded them (`modelsOf`).
  * - `GET /api/stats` — the flow numbers of every run in the store, as `nemia stats --json` prints them (`statsOf`, stats/stats.ts).
@@ -67,6 +67,7 @@ import {
   runningRelease,
   upgradesRead,
   SERIES,
+  sessionRanSince,
   VERSION,
   WAIT,
   wallNowRead,
@@ -75,7 +76,8 @@ import {
 } from 'agent-orchestrator';
 import { DEFAULT_HARNESS } from 'agent-orchestrator/workflow';
 import { Api, DAEMON_PARTS, type Health, PAUSED_PARTS, SERVER_PARTS } from 'objects';
-import { ceilingsOf, feedOpened, metricsOf, modelsOf, readDaemon } from '../gauges/index.ts';
+import { ceilingsOf, feedOpened, metricsOf, modelsOf, pastBound, readDaemon } from '../gauges/index.ts';
+import type { Served } from '../layer.ts';
 import { answeredWrite, ServedNow } from '../objects/refused.ts';
 import { statsOf } from '../stats/stats.ts';
 import { engineRead } from '../store.ts';
@@ -144,6 +146,17 @@ const serverRead = (include: string | undefined) => {
 };
 
 /**
+ * The default harness's quota as the app's asker reads it, and whether the reading it shows is old (`stale`): past its bound (`pastBound`)
+ * while a session ran since.
+ * @param s The request's services.
+ */
+const quotaRead = async (s: Served) => {
+  const quota = await s.quota({ env: s.env, harness: DEFAULT_HARNESS, ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)) });
+  const since = pastBound(quota, Date.now());
+  return { ...quota, stale: since !== null && (await s.inRequest(sessionRanSince(DEFAULT_HARNESS, since))) };
+};
+
+/**
  * `GET /api/daemon`: the parts of `include` (the daemon where it names none); the quota is asked only where it is named, so the daemon read
  * never waits on its ask or its backoff.
  * @param include The query's `include`, as it was sent.
@@ -154,15 +167,7 @@ const daemonRead = (include: string | undefined, last: string | undefined) => {
     const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
     return {
       ...(parts.includes('daemon') ? { daemon: readDaemon(s.home) } : {}),
-      ...(parts.includes('quota')
-        ? {
-            quota: await s.quota({
-              env: s.env,
-              harness: DEFAULT_HARNESS,
-              ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)),
-            }),
-          }
-        : {}),
+      ...(parts.includes('quota') ? { quota: await quotaRead(s) } : {}),
       ...(parts.includes('ceilings') ? { ceilings: await ceilingsOf(s) } : {}),
       ...(parts.includes('passes') ? { passes: await s.inRequest(passesNow(last === undefined ? {} : { last })) } : {}),
     };

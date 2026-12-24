@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { pauseQuery, type Paused } from '@/lib/api/pause';
+import { quotaQuery, type Quota } from '@/lib/api/quota';
 import { versionQuery, type Version } from '@/lib/api/version';
 import { wallQuery } from '@/lib/api/wall';
 import type { Wall } from 'objects';
@@ -15,22 +16,44 @@ import { openRuns, seeded } from '../../../.storybook/fixtures/proposals';
 import { BARE } from '../../../.storybook/fixtures/wall';
 
 /**
- * What a story of the bar reads: the pause, how many runs wait on the person, the api's version and the machine's wall where they are
- * read; and how wide the bar is, 960 where it does not say.
+ * What a story of the bar reads: the pause, how many runs wait on the person, the api's version, the machine's wall and the quota where
+ * they are read; and how wide the bar is, 960 where it does not say.
  */
-type Args = { read: Paused; waiting: number; version?: Version; wall?: Wall; width?: number };
+type Args = { read: Paused; waiting: number; version?: Version; wall?: Wall; quota?: Quota; width?: number };
 
 /** The page the bar stands under. */
 const PATH = '/runs';
 
+/** A week heard ten hours and twenty-two minutes before the story is drawn, which the api says is old: sessions ran since. */
+const oldQuota = () => {
+  const ageMs = 622 * 60_000;
+  const at = new Date(Date.now() - ageMs).toISOString();
+  const window = { key: 'seven_day', label: 'week', usedPercentage: 22, resetsAt: null, reset: false, marked: false };
+  return {
+    state: 'fresh',
+    askedAt: at,
+    ageMs,
+    againAt: null,
+    subscription: null,
+    windows: [window],
+    last: null,
+    stale: true,
+    keepMs: 600_000,
+    markAt: 80,
+    said: null,
+    heard: { at, ageMs },
+  } satisfies Quota;
+};
+
 /** The machine bar at the foot of a window `width` wide, its reads seeded, her chat at rest. */
-const drawn = ({ read, waiting, version, wall, width = 960 }: Args) => (
+const drawn = ({ read, waiting, version, wall, quota, width = 960 }: Args) => (
   <QueryClientProvider
     client={seeded([
       [pauseQuery.queryKey, read],
       [frameRunsQuery(PATH).queryKey, openRuns(waiting)],
       ...(version === undefined ? [] : [[versionQuery.queryKey, version] as const]),
       ...(wall === undefined ? [] : [[wallQuery.queryKey, wall] as const]),
+      ...(quota === undefined ? [] : [[quotaQuery.queryKey, quota] as const]),
     ])}
   >
     <NemiaChatProvider>
@@ -42,9 +65,10 @@ const drawn = ({ read, waiting, version, wall, width = 960 }: Args) => (
 );
 
 /**
- * The machine bar, a story a state: every factory running, every factory paused, sessions running with no wall, and the version of an
- * installed release, of its own tag and of another. Its line is the kit's `Pressable`, pressed whole to
- * open the gauges; the pause beside it is the kit's text `Button` (`PauseButton`'s own stories open its popover).
+ * The machine bar, a story a state: every factory running, every factory paused, sessions running with no wall, the
+ * version of an installed release, of its own tag and of another, and a quota read long ago. Its line is the kit's
+ * `Pressable`, pressed whole to open the gauges; the pause beside it is the kit's text `Button`
+ * (`PauseButton`'s own stories open its popover).
  *
  * Axe's `label-content-name-mismatch` alone is off, for the line: its name says the machine as a sentence (`This machine: daemon
  * ticking, …, quota …`), the words the e2e and a screen reader read, and its visible text says the same words in short, joined by
@@ -103,6 +127,27 @@ export const Bare: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('link', { name: 'Bare: sessions run with no wall' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-quota-line]')).toBeVisible();
+  },
+};
+
+/** The quota is old: its age stands beside the figure, in the line's own ink, and in the line's name. */
+export const OldQuota: Story = {
+  args: { quota: oldQuota() },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-quota-old]')).toHaveTextContent('· 10h 22m old');
+    await expect(within(canvasElement).getByRole('button', { name: /, quota week 22%, 10h 22m old$/ })).toBeVisible();
+  },
+};
+
+/** The same at 360: the figure and its age are read whole, and the words before them give way. */
+export const OldQuotaNarrow: Story = {
+  args: { quota: oldQuota(), width: 360 },
+  play: async ({ canvasElement }) => {
+    const old = canvasElement.querySelector('[data-quota-old]')!;
+    await expect(old).toHaveTextContent('· 10h 22m old');
+    await expect(old.scrollWidth).toBeLessThanOrEqual(old.clientWidth);
+    const line = canvasElement.querySelector('[data-gauges-button]')!.getBoundingClientRect();
+    await expect(old.getBoundingClientRect().right).toBeLessThanOrEqual(line.right);
   },
 };
 

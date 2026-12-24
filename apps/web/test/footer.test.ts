@@ -144,19 +144,25 @@ describe('quotaShort: the quota, short', () => {
     const short = quotaShort(quota(), null, NOW);
     assert.equal(short.text, '5-hour 82% · week 82%');
     assert.equal(short.marked, true);
-    assert.equal(short.stale, false);
+    assert.equal(short.old, null);
     assert.match(short.title, /^Read at .* \(max plan\)/);
   });
   test('the quota, short: REFUSED, a window reset since the reading is not marked', () => {
     const short = quotaShort(quota({ windows: [win({ reset: true })] }), null, NOW);
     assert.equal(short.marked, false);
   });
-  test('the quota, short: a state with no windows gives the last reading, said to be stale, the api’s sentence first in the title', () => {
+  test('the quota, short: a state with no windows gives the last reading, the api’s sentence first in the title', () => {
     const last = { askedAt: '2026-09-30T04:00:00.000Z', windows: [win({ usedPercentage: 40, marked: false })] };
     const short = quotaShort(quota({ state: 'unanswered', windows: [], last, said: 'The usage service gave nothing.' }), null, NOW);
     assert.equal(short.text, '5-hour 40%');
-    assert.equal(short.stale, true);
     assert.match(short.title, /^The usage service gave nothing\. Next ask at /);
+  });
+  test('the quota, short: a reading the api says is old gives its age, counted from the turn that heard it or the last answer’s ask', () => {
+    const heard = { at: '2026-09-29T18:48:00.000Z', ageMs: 0 };
+    assert.equal(quotaShort(quota({ heard, stale: true }), null, NOW).old, '10h 22m old');
+    assert.equal(quotaShort(quota({ heard }), null, NOW).old, null, 'the api judges, never the board by the time alone');
+    const last = { askedAt: '2026-09-30T03:00:00.000Z', windows: [win()] };
+    assert.equal(quotaShort(quota({ state: 'failed', windows: [], last, stale: true }), null, NOW).old, '2h 10m old');
   });
   test('the quota, short: the last reading keeps its mark, and a window reset since loses it', () => {
     const last = { askedAt: '2026-09-30T04:00:00.000Z', windows: [win({ key: 'seven_day', label: 'week', usedPercentage: 86 })] };

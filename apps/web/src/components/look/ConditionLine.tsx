@@ -64,7 +64,7 @@ function Subject({ line, still }: { line: WaitLine; still: boolean }) {
   );
 }
 
-/** The first sentence of a message whose writer gave no state: beside the line, cut, or under it where it is narrow. */
+/** The first sentence of a message whose writer gave no state: beside the line, or under it where it has no room, cut. */
 function Brief({ said, still }: { said: string; still: boolean }) {
   return (
     <Body
@@ -73,7 +73,7 @@ function Brief({ said, still }: { said: string; still: boolean }) {
       colorRole="on-surface-variant"
       data-condition-brief
       title={still ? undefined : said}
-      className={cn('min-w-0 basis-full @md:flex-1 @md:basis-0', still ? 'line-clamp-2 break-words' : 'truncate')}
+      className={cn('min-w-0 truncate', still ? 'flex-1 basis-24' : 'basis-full @md:flex-1 @md:basis-0')}
     >
       {said}
     </Body>

@@ -14,7 +14,7 @@ export default {
    * /api/namespaces/:namespace/runs/:runId/prune`): UNMERGED, its branch ahead of main and nobody has merged it, given a worktree on that
    * branch and a file in its files directory for the visit. Its page offers three choices, the first two unavailable since nobody merged
    * it, and the third said plainly as leaving its branch the only copy of its work; the prune is asked twice. Then the worktree and the
-   * files are gone, the branch stays, and the run's page says pruned; its row on Runs stays, and says how it
+   * files are gone, the branch stays, and the run's page says it was torn down; its row on Runs stays, and says how it
    * ended alone. What the api refuses — a run not over, one already pruned, one nobody merged without the third choice — is proven in its
    * own tests (`apps/api/src/runs/prune.test.ts`), since the e2e's watch counts every 4xx.
    */
@@ -92,8 +92,8 @@ export default {
       if (!git('branch', '--list', branch).trim()) throw new Refused(`the prune deletes no branch — ${branch} is gone`);
       await openReceipt(page, 'where');
       await expectVisible(
-        page.locator('[data-pruned][data-files-pruned]'),
-        "the run's receipt of where it ran says its worktrees and its files were pruned",
+        page.locator('[data-torn-down][data-files-gone]'),
+        "the run's receipt of where it ran says it was torn down, its files gone too",
       );
       await closeReceipt(page);
       const actions = await runMenuActions(page);
@@ -106,7 +106,7 @@ export default {
       await idle(page);
       const row = page.locator(`[data-runs-page] tr[data-run="${id}"]`);
       await expectVisible(row.locator('[data-ended]'), `pruned, ${id} keeps its row on Runs, which says how it ended`);
-      await expectCount(page.locator('[data-runs-page] [data-pruned]'), 0, 'and nothing of what was removed: its page says that');
+      await expectCount(page.locator('[data-runs-page] [data-torn-down]'), 0, 'and nothing of what was removed: its page says that');
     } finally {
       await takeBack(page, { id, repo: record.repo, lane, files });
     }

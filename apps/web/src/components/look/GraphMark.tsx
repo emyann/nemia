@@ -3,7 +3,6 @@ import type { RunGraph } from '@/lib/api/graph';
 import type { NodeKind, ObjectGraph, WaitOn } from 'objects';
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { Clock, Zap } from 'lucide-react';
 import { edgesOf } from '@/lib/canvas';
 import {
   drawnEdges,
@@ -699,7 +698,7 @@ function Starts({ starts, y, reach, size }: { starts: readonly MarkStart[]; y: n
           className="absolute left-0 flex flex-col items-center text-on-surface-variant"
           style={{ top: top + i * each - 9, width: room - 12 }}
         >
-          {start === 'cards' ? <Zap size={18} strokeWidth={1.6} /> : <Clock size={18} strokeWidth={1.6} />}
+          <Glyph name={start === 'cards' ? 'trigger' : 'schedule'} size={18} />
           {size === 'm' && (
             <Label size="small" component="span" className="mt-0.5 uppercase">
               {start === 'cards' ? 'Trigger' : 'Schedule'}

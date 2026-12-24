@@ -244,6 +244,7 @@ export const checkNamed = (offer: RowAnswer, rechecking: boolean) =>
  * steps the api names none of, one whose own state waits on a person. Proved by `contracts/ask-taken.contract.ts`.
  * @param facts Whether the run was called off, is held, was torn down and lost its files, whether the api names the step, and whether the
  * step's state waits.
+ * @public tsverify proves it through this export.
  */
 export const askTaken: AskTaken = (facts) => {
   if (facts.calledOff || facts.held || (facts.tornDown && facts.filesGone)) return false;

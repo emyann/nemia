@@ -190,7 +190,7 @@ function Where({ run }: { run: RunDetail }) {
           ['created', when(run.createdAt)],
           ['started', startedRow(run)],
           [ENDED.cancelled.word, cancelledRow(run)],
-          [ENDED.pruned.word, tornDownRow(run)],
+          ['torn down', tornDownRow(run)],
           ['workflow', code(run.workflowDir)],
         ]}
       />

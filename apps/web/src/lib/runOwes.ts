@@ -14,6 +14,7 @@ import { DUTY_OWED, goesAt, WORKTREE_OWED } from './words.ts';
 /**
  * Why an ended run's worktree still stands, or null where there is nothing to say of it.
  * @param facts Where the teardown stands and why, whether the daemon has looked at the run, and whether a worktree is on disk.
+ * @public tsverify proves it through this export.
  */
 export const worktreeSaid: WorktreeSaidOf = (facts) => {
   if (!facts.onDisk || !facts.looked || facts.state === 'done') return null;
@@ -23,6 +24,7 @@ export const worktreeSaid: WorktreeSaidOf = (facts) => {
 /**
  * How a duty the run still owes stands, and whether a person may skip it, or null where the run owes it no more or nobody was asked yet.
  * @param facts The duty's phase, where it stands and why, whether the run has ended, and whether it was asked and is late.
+ * @public tsverify proves it through this export.
  */
 export const dutySaid: DutySaidOf = (facts) => {
   if (facts.state === 'done' || (facts.phase === 'setup' && facts.ended)) return null;

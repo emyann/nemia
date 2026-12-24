@@ -320,7 +320,7 @@ function appliedOf(factory: Factory & { template: FactoryTemplate }, base: strin
       'Applied',
       false,
       'ParamsChanged',
-      `The settings in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the parameters, nemia factory upgrade ${factory.name} --to <version> --dry-run --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the parameters.`,
+      `The settings in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the settings, nemia factory upgrade ${factory.name} --to <version> --dry-run --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the settings.`,
     ) satisfies Condition;
   return condition(
     'Applied',

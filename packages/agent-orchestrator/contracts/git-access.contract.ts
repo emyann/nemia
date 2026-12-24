@@ -24,9 +24,14 @@ export type GitAccess = 'read' | 'write';
 /** Whether git reads its configuration from the entry, which may name a command: a file monitor, a filter, an ssh. */
 const configures = (e: GitEntry) => e.name === 'config' || e.name === 'config.worktree';
 
-/** Whether the entry says where git finds the repository, another worktree or more objects, so that git goes and reads there. */
+/**
+ * Whether the entry says where git finds the repository, another worktree, more objects or a remote, so that git goes and reads there:
+ * git takes a remote's address from a file of `remotes` or `branches` where its configuration gives none.
+ */
 const leadsElsewhere = (e: GitEntry) =>
-  e.name === 'commondir' || e.name === 'gitdir' || (e.folder === 'shared' && e.name === 'objects/info');
+  e.name === 'commondir' ||
+  e.name === 'gitdir' ||
+  (e.folder === 'shared' && (e.name === 'objects/info' || e.name === 'remotes' || e.name === 'branches'));
 
 /** Whether the entry holds what git runs or applies in every worktree: the hooks, and the attributes and ignores beside them. */
 const applies = (e: GitEntry) => e.folder === 'shared' && (e.name === 'hooks' || e.name === 'info');

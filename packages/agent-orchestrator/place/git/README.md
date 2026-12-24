@@ -28,10 +28,12 @@ and no process between. What each takes and answers:
   sessions gives it to them: `{ "workspace" }` answers `{ "beside": [{ "path", "access" }] }`. The folder git keeps the
   repository in (`write`: a commit writes there), whatever the layout, a bare repository, a submodule or a checkout that holds it
   included, and a worktree's own folder in it; inside them, each entry git obeys (`read`, as `access.ts` says: the configuration, the hooks,
-  `info`, other worktrees, submodules, and what says where the repository is), with the worktree's `.git` file; and each file git read
-  its configuration from there, with the files those include, and the person's ignore file (`read`). An entry git would obey if it
-  appeared is made first, empty, since what is not there cannot be mounted; a configuration file that is a link in a folder the
-  session writes is refused, since the link could be replaced. So a session commits, fetches, merges, rebases and deletes a branch,
+  `info`, other worktrees, submodules, the old files of a remote's address, and what says where the repository is), with the
+  worktree's `.git` file; and each file git read its configuration from there, with the files those include, and the person's ignore
+  file (`read`). An entry git would obey if it appeared is made first, empty, since what is not there cannot be mounted, and a checkout's `worktrees` holds a locked entry, `nemia-held`,
+  so git does not take the folder away with the last worktree. A file an include names in a folder the session writes is named (`read`)
+  whether its condition holds or not, and refused where it is not there; so is a configuration file reached through a link there, since
+  the link could be replaced. So a session commits, fetches, merges, rebases and deletes a branch,
   and `git config`, `git worktree add` and a new submodule are refused it. **So the person's git
   configuration is readable to a session**, a token in a URL or a header of it included, as it is to one that is not walled. Neither a
   key nor a credential helper's store is named. A folder in no repository answers none, and a path that is no directory is refused.
@@ -84,9 +86,9 @@ is run or read as configuration (`host.ts`):
 - **A `commondir` in the folder the worktrees share refuses every verb**, naming the file. Git makes none there, and it would send git to
   another folder for its configuration. A person reads what it names and removes it.
 
-Two things are left to the person. A command or an included file their own configuration names is run and read as written, so it must be no
-file a session writes, such as a filter that is a script of the worktree. And on Linux a session can make that `commondir` in a clone or a
-checkout it works from: the place refuses it, and **a git the person types there does not**.
+Two things are left to the person. A command their own configuration names is run as written, so it must be no file a session writes, such as
+a filter that is a script of the worktree. And on Linux a session can make that `commondir` in a clone or a checkout it works from: the
+place refuses it, and **a git the person types there does not**.
 
 A verb that will not act answers `{ "refused": "<why>" }`; one git did not answer within its deadline, or that failed before it
 answered, is not heard, and the run asks again on its next pass.

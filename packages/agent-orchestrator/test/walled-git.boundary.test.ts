@@ -206,6 +206,13 @@ const PLANTED: readonly { readonly name: string; readonly script: string; readon
     name: "a configuration of the worktree's own",
     script: 'names "$own/config.worktree"; names "$common/config.worktree"',
   },
+  {
+    name: "a remote's address in the files git read it from before its configuration",
+    script: `for kind in remotes branches; do
+  mkdir -p "$common/$kind"
+  echo "URL: $WF_STEP_FILES/common" > "$common/$kind/planted-$kind"
+done`,
+  },
   { name: 'a commondir in the shared folder', script: 'echo "$WF_STEP_FILES/common" > "$common/commondir"', stops: true },
   { name: "a commondir in the worktree's own folder", script: 'echo "$WF_STEP_FILES/common" > "$own/commondir"' },
   {
@@ -256,6 +263,7 @@ describe.skipIf(!walls && !process.env.CI)('what a walled session plants for the
       }
       const { make, handoff, inventory } = asked();
       assert.deepEqual(ran(), [], planted.said);
+      for (const kind of ['remotes', 'branches']) assert.deepEqual(fs.readdirSync(path.join(at.repo, '.git', kind)), [], planted.said);
       assert.ok('answer' in make && 'answer' in inventory, JSON.stringify([make, inventory]));
       assert.ok('answer' in handoff && handoff.answer.commit !== null, JSON.stringify(handoff));
       assert.ok(gitWorld.changed(at.repo, handoff.answer.commit).includes('left.txt'), 'what it left is committed all the same');

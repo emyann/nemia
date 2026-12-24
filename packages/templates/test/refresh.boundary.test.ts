@@ -35,6 +35,7 @@ import {
   world,
 } from './land.ts';
 import { SEND_BACKS as SENT_BACKS } from '../sdlc/carried/land-write.ts';
+import { forwarded } from '../sdlc/carried/send-back.ts';
 
 /** The run every fixture here lands, and the branch its result is on. */
 const RUN = 'r-1';
@@ -161,13 +162,48 @@ function planted(w: World) {
   return { ran, hooks, configured };
 }
 
-test('a refresh runs no hook a session wrote in the worktree, where core.hooksPath is relative', () => {
-  const w = world('derived');
+test('a refresh runs no hook a session wrote in the worktree, where core.hooksPath is relative, and no file monitor', () => {
+  const w = world('clean');
   const { ran, hooks } = planted(w);
   gitIn(w.repo, 'config', 'core.hooksPath', path.relative(fs.realpathSync(w.runs[RUN].run), fs.realpathSync(hooks)));
-  assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed']);
+  gitIn(w.repo, 'config', 'core.fsmonitor', path.join(hooks, 'monitor'));
+  assert.deepEqual(stateOf(turn(w, given(commands(w).nothing))), ['True', 'Refreshed']);
   assert.notEqual(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'the branch is pushed');
-  assert.ok(!fs.existsSync(ran), 'no hook ran');
+  assert.ok(!fs.existsSync(ran), 'no hook and no monitor ran');
+});
+
+test("a refresh reads no configuration of the folder a worktree's own commondir leads to", () => {
+  const w = world('derived');
+  const { ran } = planted(w);
+  const elsewhere = path.join(path.dirname(w.marker), 'elsewhere');
+  fs.cpSync(path.join(w.repo, '.git'), elsewhere, { recursive: true });
+  const signer = path.join(path.dirname(w.marker), 'signer');
+  fs.writeFileSync(signer, `#!/bin/sh\ntouch '${ran}'\n`, { mode: 0o755 });
+  fs.appendFileSync(path.join(elsewhere, 'config'), `[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${signer}\n`);
+  const own = gitIn(w.runs[RUN].run, 'rev-parse', '--absolute-git-dir').trim();
+  fs.writeFileSync(path.join(own, 'commondir'), `${elsewhere}\n`);
+  turn(w, given(commands(w).cut));
+  assert.ok(!fs.existsSync(ran), 'nothing that folder names ran');
+});
+
+test('the checkout is asked how it stands without entering a repository inside it, before it is fast-forwarded', () => {
+  const w = world('held');
+  const { ran, configured } = planted(w);
+  const nested = path.join(w.repo, 'nested');
+  fs.mkdirSync(nested);
+  gitIn(nested, 'init', '-q');
+  fs.writeFileSync(path.join(nested, 'x'), 'x\n');
+  gitIn(nested, 'add', 'x');
+  gitIn(nested, 'commit', '-q', '-m', 'nested');
+  gitIn(w.repo, 'add', 'nested');
+  gitIn(w.repo, 'commit', '-q', '-m', 'nested');
+  gitIn(w.repo, 'push', '-q', 'origin', 'main');
+  const filter = `[filter "planted"]\n\tclean = touch '${ran}'; cat\n`;
+  fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
+  fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
+  fs.writeFileSync(path.join(nested, 'x'), 'y\n');
+  assert.ok(forwarded(w.repo, 'main').includes('is fast-forwarded to'));
+  assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');
 });
 
 test('REFUSED: a clone whose shared folder was given a commondir, named, and nothing of the folder it leads to is run', () => {

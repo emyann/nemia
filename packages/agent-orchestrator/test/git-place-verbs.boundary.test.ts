@@ -242,10 +242,11 @@ function plant() {
   return { program, started: () => fs.existsSync(ran) };
 }
 
-test('no hook of the worktree runs at a handoff, where core.hooksPath is relative', () => {
+test('no hook of the worktree runs at a handoff, where core.hooksPath is relative, and no file monitor', () => {
   const dir = repository();
   const { program, started } = plant();
   git(dir, 'config', 'core.hooksPath', '.hooks');
+  git(dir, 'config', 'core.fsmonitor', program);
   fs.mkdirSync(path.join(dir, '.hooks'));
   for (const hook of ['pre-commit', 'commit-msg', 'post-commit']) fs.copyFileSync(program, path.join(dir, '.hooks', hook));
   assert.equal(typeof answerOf(run('handoff', { workspace: dir, step: 'build', why: '' })).commit, 'string');
@@ -281,6 +282,20 @@ test('a repository inside the workspace is entered by no verb, a handoff records
   assert.equal(git(at, 'rev-parse', 'HEAD:in ner'), fs.readFileSync(path.join(nested, '.git', 'refs', 'heads', 'main'), 'utf8').trim());
   const { conflicts, notes } = answerOf(run('make', { ...cut, also: ['main', 'later'] }));
   assert.deepEqual([conflicts, notes.length, notes[0]?.includes('in ner')], [[], 1, true]);
+  assert.equal(started(), false);
+});
+
+test("a worktree's own commondir that leads elsewhere brings no configuration from there to a handoff", () => {
+  const dir = repository();
+  const { program, started } = plant();
+  const tree = path.join(scratch('wf-git-own-commondir-'), 'tree');
+  git(dir, 'worktree', 'add', '-q', tree);
+  const elsewhere = path.join(scratch('wf-git-elsewhere-'), 'common');
+  fs.cpSync(path.join(dir, '.git'), elsewhere, { recursive: true });
+  fs.appendFileSync(path.join(elsewhere, 'config'), `[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${program}\n`);
+  fs.writeFileSync(path.join(dir, '.git', 'worktrees', 'tree', 'commondir'), `${elsewhere}\n`);
+  fs.writeFileSync(path.join(tree, 'f'), 'left\n');
+  run('handoff', { workspace: tree, step: 'build', why: '' });
   assert.equal(started(), false);
 });
 
@@ -599,7 +614,7 @@ const keptIn = (shared: string, own?: string) => {
   return [
     { path: shared, access: 'write' },
     { path: path.join(shared, 'objects'), access: 'write' },
-    ...read(shared, ['objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', ...(own ? ['worktrees'] : [])]),
+    ...read(shared, ['objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees']),
     ...(own ? [{ path: own, access: 'write' }, ...read(own, ['commondir', 'gitdir', 'config.worktree'])] : []),
   ];
 };
@@ -632,7 +647,7 @@ test("beside names each file git read its configuration from once, by the name g
     [...kept, ...configured, { path: at('mine'), access: 'read' }],
     'the one they name is read instead',
   );
-  for (const made of ['hooks', 'info', 'modules', 'config.worktree', 'worktrees/tree/config.worktree'])
+  for (const made of ['hooks', 'info', 'modules', 'remotes', 'branches', 'config.worktree', 'worktrees/tree/config.worktree'])
     assert.ok(fs.existsSync(path.join(shared, made)), `${made} is made, so it can be mounted`);
 });
 
@@ -642,12 +657,38 @@ test("beside of a checkout names git's folder inside it and a configuration of t
   const shared = path.join(repo, '.git');
   fs.writeFileSync(path.join(repo, 'team.gitconfig'), '[alias]\n\tst = status\n');
   git(repo, 'config', 'include.path', '../team.gitconfig');
+  besideIn(home, repo);
+  const tree = path.join(scratch('wf-git-beside-tree-'), 'tree');
+  git(repo, 'worktree', 'add', '-q', tree);
+  git(repo, 'worktree', 'remove', tree);
+  assert.ok(fs.existsSync(path.join(shared, 'worktrees')), 'the folder a session reads outlives the last worktree');
   const team = path.join(shared, '..', 'team.gitconfig');
   assert.deepEqual(besideIn(home, repo), [...keptIn(shared), { path: team, access: 'read' }]);
   fs.renameSync(path.join(shared, 'config'), path.join(home, 'config'));
   fs.symlinkSync(path.join(home, 'config'), path.join(shared, 'config'));
   const linked = refusalOf(gitPlace({ env: { ...ENV, HOME: home } }).askNow('beside', { workspace: repo }));
   assert.ok(linked.includes(path.join(shared, 'config')), linked);
+});
+
+test('beside names to read a file an include would bring in later, and refuses one a session could make or replace', () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const repo = fs.realpathSync(repository());
+  const shared = path.join(repo, '.git');
+  const refusal = () => refusalOf(gitPlace({ env: { ...ENV, HOME: home } }).askNow('beside', { workspace: repo }));
+  git(repo, 'config', 'includeIf.onbranch:later.path', 'later.inc');
+  assert.ok(refusal().includes(path.join(shared, 'later.inc')), 'one that is not there');
+  fs.writeFileSync(path.join(shared, 'later.inc'), '[include]\n\tpath = made/deep.inc\n');
+  assert.ok(refusal().includes(path.join(shared, 'made', 'deep.inc')), 'one that file includes, in a folder that is not there');
+  fs.mkdirSync(path.join(shared, 'made'));
+  fs.writeFileSync(path.join(shared, 'made', 'deep.inc'), '');
+  const included = ['later.inc', 'made/deep.inc'].map((name) => ({ path: path.join(shared, name), access: 'read' }));
+  assert.deepEqual(besideIn(home, repo), [...keptIn(shared), ...included]);
+  const away = path.join(home, 'away');
+  fs.mkdirSync(away);
+  fs.writeFileSync(path.join(away, 'team.inc'), '[alias]\n\tst = status\n');
+  fs.symlinkSync(away, path.join(repo, 'conf'));
+  git(repo, 'config', 'include.path', '../conf/team.inc');
+  assert.ok(refusal().includes(path.join(repo, 'conf', 'team.inc')), 'one reached through a link in the workspace');
 });
 
 test('beside names the folder git keeps a repository in for a worktree of a bare repository and for a submodule', () => {

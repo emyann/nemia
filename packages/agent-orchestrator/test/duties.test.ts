@@ -305,11 +305,7 @@ test('a teardown duty answered False leaves the outcome as it was, keeps the wor
   const { asked } = await dutyOf(id, 'preview-gone');
   const answer = (await rows(id)).find((duty) => duty.name === 'preview-gone')?.answer;
   assert.ok(answer?.message);
-  assert.deepEqual(
-    [asked?.late, asked?.message],
-    [true, answer.message],
-    'late, it still says why it failed, in the words of the answer alone',
-  );
+  assert.deepEqual([asked?.late, asked?.message], [true, answer.message]);
 });
 
 test('a duty not done an hour after it was asked says its program and the command that skips it, and the skip works', async () => {

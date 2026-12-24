@@ -9,6 +9,7 @@
  */
 import { readFrontmatter, type FrontmatterValue } from '../frontmatter/frontmatter.ts';
 import { memoryQuantityRefusal } from 'agent-runtime/vocabulary';
+import { oneSettingOf } from '../setting/setting.ts';
 import { refuse, type CheckSpec } from '../step/step.ts';
 
 /** What a check's name is: a word of lower-case letters, digits and dashes, opening on a letter, as a task id carries it. */
@@ -29,9 +30,13 @@ type Written = {
 /** Whether a value is a map of YAML. */
 const isMap = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A check's `memoryRequest:` as written, refused where the runtime reads no quantity off it; none where it names none. */
-function requestOf(step: string, name: string, request: unknown) {
+/**
+ * A check's `memoryRequest:` as written, refused where the runtime reads no quantity off it; none where it names none. In a draft, one
+ * setting's expression is kept as written: the load fills it, and refuses there a value that is no quantity.
+ */
+function requestOf(step: string, name: string, request: unknown, draft: boolean) {
   if (request === undefined) return {};
+  if (draft && typeof request === 'string' && oneSettingOf(request) !== undefined) return { memoryRequest: request };
   const why = typeof request === 'string' ? memoryQuantityRefusal(request) : 'it is not text.';
   if (typeof request === 'string' && why === undefined) return { memoryRequest: request };
   return refuse({
@@ -42,14 +47,14 @@ function requestOf(step: string, name: string, request: unknown) {
 }
 
 /** What a check is, as written: its `run:` line, with the memory it asks, or its `condition:` name, one of the two. */
-function whatOf(step: string, name: string, entry: Record<string, unknown>) {
+function whatOf(step: string, name: string, entry: Record<string, unknown>, draft: boolean) {
   if (entry.run !== undefined && entry.condition !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
       field: `checks.${name}.run`,
       message: `${step}: the check \`${name}\` has both \`run:\` and \`condition:\`. Keep \`run: <command>\` to run a command, or \`condition: <name>\` to wait on a condition a program or a person writes.`,
     });
-  if (entry.condition === undefined) return { run: runOf(step, name, entry.run), ...requestOf(step, name, entry.memoryRequest) };
+  if (entry.condition === undefined) return { run: runOf(step, name, entry.run), ...requestOf(step, name, entry.memoryRequest, draft) };
   if (entry.memoryRequest !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
@@ -104,7 +109,7 @@ function enabledOf(step: string, name: string, enabled: unknown) {
 }
 
 /** One entry of `checks:`, refused unless it is a map of the keys a check takes with a name of its own. */
-function writtenOf(step: string, entry: unknown) {
+function writtenOf(step: string, entry: unknown, draft: boolean) {
   if (!isMap(entry))
     return refuse({
       reason: 'FieldValueInvalid',
@@ -127,7 +132,7 @@ function writtenOf(step: string, entry: unknown) {
     });
   return {
     name,
-    ...whatOf(step, name, entry),
+    ...whatOf(step, name, entry, draft),
     after: afterOf(step, name, entry.after),
     enabled: enabledOf(step, name, entry.enabled),
   } satisfies Written;
@@ -228,8 +233,9 @@ function throughDisabled(checks: readonly (Written & { after: readonly string[] 
  * @param step The step's name, which a refusal starts with.
  * @param check The step's `check:` line, refused beside `checks:`.
  * @param text The JSON text of the step's `checks:` list, or undefined where it has none.
+ * @param draft Whether the list is a draft's, whose setting expressions no load has filled yet; false, a file's as the load filled it.
  */
-export function checksOf(step: string, check: string | undefined, text: string | undefined) {
+export function checksOf(step: string, check: string | undefined, text: string | undefined, draft = false) {
   if (text === undefined) return undefined;
   if (check !== undefined)
     refuse({
@@ -240,7 +246,7 @@ export function checksOf(step: string, check: string | undefined, text: string |
   const list = listOf(step, text);
   if (!Array.isArray(list) || list.length === 0)
     return refuse({ reason: 'FieldValueInvalid', field: 'checks', message: `${step}: \`checks:\` is a list of named checks: ${EXAMPLE}.` });
-  const written = list.map((entry) => writtenOf(step, entry));
+  const written = list.map((entry) => writtenOf(step, entry, draft));
   const twice = written.find((c, i) => written.findIndex((d) => d.name === c.name) !== i);
   if (twice)
     refuse({

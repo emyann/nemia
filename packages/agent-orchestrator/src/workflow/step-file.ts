@@ -1005,18 +1005,18 @@ function routesDrafted(step: string, drafted: unknown) {
 
 /**
  * A draft's `checks:`, read and refused as a file's lines would be (`checksOf`): the resolved plan, the list a step's frontmatter reads as,
- * or its YAML flow as the api's builder sends it.
+ * or its YAML flow as the api's builder sends it. A check's `memoryRequest:` that is one setting's expression is kept for the load to fill.
  */
 function checksDrafted(step: string, drafted: unknown) {
   if (drafted == null) return undefined;
-  if (typeof drafted !== 'string') return checksOf(step, undefined, JSON.stringify(drafted));
+  if (typeof drafted !== 'string') return checksOf(step, undefined, JSON.stringify(drafted), true);
   let read: unknown;
   try {
     read = readFrontmatter(step, `checks: ${drafted}`).entries[0]?.value;
   } catch {
     read = drafted;
   }
-  return checksOf(step, undefined, typeof read === 'string' ? read : JSON.stringify(read));
+  return checksOf(step, undefined, typeof read === 'string' ? read : JSON.stringify(read), true);
 }
 
 /**

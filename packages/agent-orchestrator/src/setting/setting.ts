@@ -107,6 +107,15 @@ const ELSE_LINE = /^[ \t]*\$\{\{\s*else\s*\}\}[ \t]*$/;
 const END_LINE = /^[ \t]*\$\{\{\s*end\s*\}\}[ \t]*$/;
 const BLOCK_WORD = /\$\{\{\s*(?:if\b|else\s*\}\}|end\s*\}\})/;
 
+/** A text that is one setting's expression and nothing else. */
+const ONE_SETTING = /^\s*\$\{\{\s*settings\.(\w+)\s*\}\}\s*$/;
+
+/**
+ * The name of the setting a text is wholly the expression of (`${{ settings.<name> }}`); undefined where it is anything else.
+ * @param text The text as written, its expression not filled.
+ */
+export const oneSettingOf = (text: string) => ONE_SETTING.exec(text)?.[1];
+
 /** The name an expression's reference `ref` stands for: a setting's, without its `settings.`, or the fact's own. */
 const nameOf = (ref: string) => ref.replace(/^settings\./, '');
 

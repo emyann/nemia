@@ -32,11 +32,12 @@ import { memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { checksOf, checksWritten } from '../check/index.ts';
 import {
   declarationsOf,
-  SettingError,
-  settingsWritten,
   type LoadFacts,
+  oneSettingOf,
+  SettingError,
   type SettingsDeclared,
   type SettingsHeld,
+  settingsWritten,
 } from '../setting/setting.ts';
 import { suggestionsOf } from '../suggestion/suggestion.ts';
 import { flowOrdered, orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
@@ -417,9 +418,6 @@ function valueFilled(
 /** The keys whose value is an amount of memory. */
 const MEMORY_KEYS: ReadonlySet<string> = new Set(['memory', 'memoryRequest', 'checkMemory']);
 
-/** A value that is one setting's expression and nothing else. */
-const ONE_SETTING = /^\s*\$\{\{\s*settings\.(\w+)\s*\}\}\s*$/;
-
 /**
  * Refuses, by the setting's name, a memory amount written wholly as one setting that fills to no quantity: past here the amount is text,
  * and no reader could say which setting to mend.
@@ -428,7 +426,7 @@ const ONE_SETTING = /^\s*\$\{\{\s*settings\.(\w+)\s*\}\}\s*$/;
  * @param written The value with its expression written.
  */
 function memoryNamed(key: string, value: FrontmatterValue, written: FrontmatterValue) {
-  const name = MEMORY_KEYS.has(key) && typeof value === 'string' ? ONE_SETTING.exec(value)?.[1] : undefined;
+  const name = MEMORY_KEYS.has(key) && typeof value === 'string' ? oneSettingOf(value) : undefined;
   if (name === undefined || typeof written !== 'string') return;
   const why = memoryQuantityRefusal(written);
   if (why === undefined) return;

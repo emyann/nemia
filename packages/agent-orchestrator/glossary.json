@@ -185,7 +185,7 @@
     },
     {
       "term": "Condition",
-      "meaning": "what a check waits on in place of running a command (`checks: [{name, condition}]`): a named status a token holder writes for a step's try, `True` (the check passes), `False` (it refuses, as a failed check does) or `Unknown`, with a message. Not written, `Unknown` or written for another try, the step stays checking and says what it waits on. The step's own session never writes it. The same write, by a person alone, says that a thing to do the step asks is done (`True`) or open again."
+      "meaning": "what a check waits on in place of running a command (`checks: [{name, condition}]`): a named status a token holder writes for a step's try, `True` (the check passes), `False` (it refuses, as a failed check does) or `Unknown`, with a message. Not written, `Unknown` or written for another try, the step stays checking and says what it waits on, in one sentence (`now`). The command that writes it by hand is served beside it (`StepCondition.byHand`) only where no program writes it, its program is down or not started, or it has stood `Unknown` past its hour (`BY_HAND_REASONS`, `packages/objects/src/words.ts`). The step's own session never writes it. The same write, by a person alone, says that a thing to do the step asks is done (`True`) or open again."
     },
     {
       "term": "Condition reason",

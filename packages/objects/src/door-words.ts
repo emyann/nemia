@@ -326,5 +326,13 @@ export {
 } from './words.ts';
 export { OOM_KILLED_BY } from './words.ts';
 export type { OomKilledBy } from './words.ts';
-export { HARNESS_CHECKS, HARNESS_CHECK_STATES, MILESTONES, MILESTONE_STATES, TURN_FAILURES, WRITTEN_CONDITION_STATUSES } from './words.ts';
+export {
+  HARNESS_CHECKS,
+  HARNESS_CHECK_STATES,
+  MILESTONES,
+  MILESTONE_STATES,
+  TURN_FAILURES,
+  WRITTEN_CONDITION_STATUSES,
+  BY_HAND_REASONS,
+} from './words.ts';
 export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, TurnFailure } from './words.ts';

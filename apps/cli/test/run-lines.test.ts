@@ -80,3 +80,22 @@ test('a gate whose step asks more than a yes is named once: by what to decide, n
   assert.equal(asks.filter((line) => line.includes('build')).length, 1, asks.join('\n'));
   assert.ok(asks[1]?.includes('tokens'), 'another step waiting on you is still named');
 });
+
+test('a step that waits on a condition says it on its line, with the command to write it under it only where that is offered', () => {
+  const now = 'waits on ci (Running, #12): the tests run';
+  const command = 'nemia condition r-1 build ci --status True';
+  const waiting = (byHand?: object) =>
+    runWith({ message: 'checking', reason: 'Checking', now, check: { condition: { name: 'ci', ...(byHand ? { byHand } : {}) } } });
+  const asked = { showLabels: false, columns: [] } as never;
+  assert.ok(stepLine(waiting()).includes(now));
+  assert.ok(!runLines(waiting(), asked).some((line) => line.includes(command)));
+  const lines = runLines(waiting({ reason: 'Down', program: 'watcher', message: '', command }), asked);
+  const under = lines[lines.findIndex((line) => line.includes(now)) + 1] ?? '';
+  assert.match(under, /watcher is down/);
+  assert.ok(under.endsWith(command));
+});
+
+test('a step sent back says nothing of it on its line: its now is no wait', () => {
+  const line = stepLine(runWith({ message: 'working', reason: 'Running', now: 'sent back: fix the cut' }));
+  assert.ok(!line.includes('sent back'), line);
+});

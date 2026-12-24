@@ -3,6 +3,7 @@
  * pure listing over one read of each task, and what `assess` says of the run on the same inputs. And the runs nobody judged (`unjudgedOf`).
  * A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
+import { waitShownOf } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
 import { realReleasesDir } from '../release/release.store.ts';
@@ -157,6 +158,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     deniedOf: deniedOf(views),
     ...(how.releases === undefined ? {} : { ranOnOf: ranOnOf(views, how.releases) }),
     writerOf: how.programs && writerOfIn(how.programs),
+    waitShownOf,
     dutyWordsOf: (duty) => dutyWords(duty, { run: run.id, ended: false, now, lateMs, programs: how.programs }),
     now,
     parkedOf: (taskId) => parkedOf(views.get(taskId)),

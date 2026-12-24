@@ -14,11 +14,24 @@ import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
 import { queuedWords } from './queued.ts';
 import { failedCheckOf, failedInputOf } from './failedCheck.ts';
+import { awaitedNow, type Awaited } from './waitLine.ts';
 import type { CheckCause } from '../../contracts/failed-check.contract.ts';
 import { ANY_WAIT, NOW_WORDS, OPENS, PERSON, RUN_WAITS, stateWordsOf, type Wait as Waited } from './words.ts';
 
 /** Every kind of wait on a person the page has a sentence for. */
-export const WAIT_KINDS = ['approve', 'answer', 'check', 'unfinished', 'unsigned', 'denied', 'rounds', 'budget', 'hold', 'after'] as const;
+export const WAIT_KINDS = [
+  'approve',
+  'answer',
+  'check',
+  'unfinished',
+  'unsigned',
+  'denied',
+  'rounds',
+  'budget',
+  'condition',
+  'hold',
+  'after',
+] as const;
 
 /** A kind of wait on a person. */
 export type WaitKind = (typeof WAIT_KINDS)[number];
@@ -57,7 +70,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
 
 /** A step of a row as the words read it: its name, its codes, and its check's verdict. */
 type CodedStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict'> &
-  Partial<Pick<RunView['steps'][number], 'check' | 'queuedFor' | 'now'>>;
+  Partial<Pick<RunView['steps'][number], 'check' | 'checks' | 'queuedFor' | 'now'>>;
 
 /** What the words read of a row of the light answer: of each step its name and its codes, and of the run who it waits on. */
 type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou'> & { steps: ReadonlyArray<CodedStep> };
@@ -73,9 +86,10 @@ type Wait = Waited & { kind: WaitKind; unblock: CheckUnblock | null };
 
 /**
  * The kind of wait a step is on its row: its state's (`waitKindOf`), but `unfinished` where its check did not finish (its verdict's
- * `unfinished`), which refused nothing.
+ * `unfinished`), which refused nothing, and `condition` where it waits on one past its hour, which asks no question to answer.
  */
 function kindOn(row: WaitingRow, step: CodedStep) {
+  if (step.reason === 'AwaitingCondition' && waitKindOf[stateOn(row, step)] !== null) return 'condition';
   const kind = waitKindOf[stateOn(row, step)];
   return kind === 'check' && step.verdict?.result === 'unfinished' ? 'unfinished' : kind;
 }
@@ -107,7 +121,7 @@ export function waitOf(row: WaitingRow) {
  * (`waitKindOf`), both budgets' being the same.
  */
 function wordsOf(kind: WaitKind) {
-  if (kind === 'hold' || kind === 'after' || kind === 'unfinished') return RUN_WAITS[kind];
+  if (kind === 'hold' || kind === 'after' || kind === 'unfinished' || kind === 'condition') return RUN_WAITS[kind];
   const state = (Object.keys(waitKindOf) as StepState[]).find((s) => waitKindOf[s] === kind);
   const words = state && PERSON[state];
   return words?.tag && words.sentence && words.open ? { tag: words.tag, sentence: words.sentence, open: words.open } : ANY_WAIT;
@@ -175,6 +189,8 @@ export type Now = {
   tone: ChipTone;
   budget: { spent: number; cap: number; capSaid: string; over: boolean } | null;
   words: NowPart[];
+  /** The condition its step waits on, which the row draws as a line of its own in place of words; null where it waits on none. */
+  wait: Awaited | null;
   /** Whose failure a waiting check's is, null where the run waits on no failed check (`failedCheckOf`). */
   cause: { word: CheckCause; said: string } | null;
 };
@@ -229,7 +245,7 @@ function heldWords(holding: RunView['holding']) {
  * The words of a step that waits on no person, by where it stands: at work, what it is about where the api says so (`now`), being
  * checked, queued for room with why (`queuedWords`), a run
  * (`runWaitWords`), a run slot, a hold and the run it waits until (the first not released), a failure's or a rest's rail word, and none
- * at work or still to come.
+ * at work or still to come. A condition it waits on is drawn apart (`Now`'s `wait`).
  */
 function waitWords(row: NowRow, stands: NowStands, state: StepState, step: CodedStep) {
   const held = row.holding != null;
@@ -293,7 +309,8 @@ const askedWords = (row: NowRow, wait: Parameters<typeof yoursWords>[1], drawn: 
  * What a run does now: the step its wait on a person names, else its first step not done, with the colour of its chip (`chipTone` of
  * where it stands, `nowStandsOf`, and whether the row waits on a person), its budget and what it spent, and the few words of its
  * wait: on a person, the wait's tag (`yoursWords`), a hold's being the held words every held row says, and who has it where someone
- * has the run in hand (`assignee`), its chip then outlined, not yellow; on no person, `waitWords`. None for a run whose every step is
+ * has the run in hand (`assignee`), its chip then outlined, not yellow; on no person, `waitWords`. A step that waits on a condition gives
+ * the condition (`awaitedNow`) in place of those words, who has the run in hand still said. None for a run whose every step is
  * done. It says no duration: the row's clock says how long the run has been at work.
  * @param row The run's row: its steps with their codes, spec, try, budget and spend, its calling off, its hold and its waits.
  */
@@ -311,11 +328,14 @@ export function nowOf(row: NowRow) {
   const inHand = row.assignee != null;
   const yours = asked && !inHand;
   const stands = nowStandsOf(drawn.state, drawn.on, held, inHand);
+  const awaited = stands === 'atWork' || wait?.kind === 'condition' ? awaitedNow(step) : null;
+  const inHandWords = row.assignee && asked ? [NOW_WORDS.inHand(assigneeName(row.assignee))] : [];
   return {
     step: drawn.name,
     tone: chipTone({ stands, yours }),
     budget: step.budget ? { spent: step.spent?.usd ?? 0, cap: step.budget.usd, capSaid: step.budget.said, over: step.budget.over } : null,
-    words: asked ? askedWords(row, wait, drawn) : waitWords(row, stands, drawn.state, step),
+    words: awaited ? inHandWords : asked ? askedWords(row, wait, drawn) : waitWords(row, stands, drawn.state, step),
+    wait: awaited,
     cause: wait?.failed ? { word: wait.failed.word, said: `${wait.failed.check}: ${wait.failed.whole}` } : null,
   };
 }

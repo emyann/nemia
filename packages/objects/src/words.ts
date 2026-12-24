@@ -480,6 +480,13 @@ export type ConditionStatus = (typeof FACTORY_CONDITION_STATUSES)[number];
 export const WRITTEN_CONDITION_STATUSES = [...FACTORY_CONDITION_STATUSES, 'Unknown'] as const;
 
 /**
+ * Why a condition a step waits on is offered to be written by hand: no program of the factory writes it (`Absent`), the program that does
+ * is down (`Down`) or has not started (`Pending`), or it has stood Unknown past its hour (`Overdue`). The orchestrator decides it
+ * (`conditionByHand`).
+ */
+export const BY_HAND_REASONS = ['Absent', 'Down', 'Pending', 'Overdue'] as const;
+
+/**
  * Why a condition's write is refused: the writer is a session of the step it writes for (`OwnStep`, a 403: a step never vouches for its
  * own work), the step waits on no condition of that name (`Undeclared`, a 422), or the write speaks of a try the step is not on
  * (`OtherTry`, a 409), or the writer is a program whose `writes:` does not name the condition (`Unwritten`, a 403). Each is a cause

@@ -26,7 +26,7 @@
     },
     {
       "term": "Wait line",
-      "meaning": "one condition a wait node waits on, as the step's head and glance draw it: its word, the writer's reason code in words and its whole message, from `apps/web/src/lib/waitLine.ts` (`waitLineOf`), proved by `apps/web/contracts/wait-line.contract.ts`.",
+      "meaning": "one condition a step waits on, as the runs list, the step's row, its head and its glance draw it (`ConditionLine`): its name, the writer's state as a tag (the status where it gave none), what it is about as a link, and its whole message on demand, from `apps/web/src/lib/waitLine.ts` (`waitLineOf`), proved by `apps/web/contracts/wait-line.contract.ts`.",
       "type": "WaitLine"
     },
     {

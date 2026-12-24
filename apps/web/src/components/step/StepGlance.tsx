@@ -3,8 +3,8 @@ import type { PartHead as Head } from '@/lib/stepPart';
 import { cn } from '@/lib/utils';
 import { ink } from '@/lib/meaning';
 import { coresSaid, heldSaid, memoryOf, type Holding } from '@/lib/inUse';
-import { ReadingLines } from '@/components/look';
-import { StateTag, WaitsOn } from './part/PartHead';
+import { ConditionLine, ReadingLines } from '@/components/look';
+import { StateTag } from './part/PartHead';
 
 /** What a diamond's hover card holds: the head's live facts, a few lines that never scroll. */
 function Row({ name, children, className }: { name: string; children: React.ReactNode; className?: string }) {
@@ -15,15 +15,33 @@ function Row({ name, children, className }: { name: string; children: React.Reac
   );
 }
 
+/** What the session of `step` holds of the machine now, on a line of its own; nothing where none is at work. */
+function Held({ step }: { step: Holding }) {
+  const memory = memoryOf(step);
+  if (!memory?.live) return null;
+  return (
+    <Row name="memory">
+      <Body size="small" component="span" className={cn('font-mono', memory.near && ink.failure)}>
+        {heldSaid(memory)}
+      </Body>
+      {memory.cores !== null && (
+        <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono">
+          {coresSaid(memory.cores)}
+        </Body>
+      )}
+    </Row>
+  );
+}
+
 /**
- * The small card a step's diamond shows on hover or focus, read from the step part's head (`headOf`): who and its model, or what a wait
- * node waits on; its word and since when; its try and round and its spend of the cap; and its last line, cut at two lines. The static
- * facts (harness, effort, context, permission) stay in the step's sheet. A fact not read yet is a reading line.
+ * The small card a step's diamond shows on hover or focus, read from the step part's head (`headOf`): who and its model; what it waits
+ * on, each condition's line with nothing to press; its word and since when; its try and round and its spend of the cap; and its last line,
+ * cut at two lines. The static facts (harness, effort, context, permission) stay in the step's sheet. A fact not read yet
+ * is a reading line.
  * @param props.head The step's head, as the row knows it and the run's own answer, once read, completes it.
  * @param props.step The step itself, for what its session at work holds of the machine; none where it is not known.
  */
 export function StepGlance({ head, step }: { head: Head; step?: Holding | undefined }) {
-  const memory = step ? memoryOf(step) : null;
   const who = head.who === 'none' ? null : head.who;
   const model = head.model === 'none' ? null : head.model;
   const read = head.time !== 'none' || head.spend !== 'none';
@@ -35,8 +53,10 @@ export function StepGlance({ head, step }: { head: Head; step?: Holding | undefi
       className="flex w-60 max-w-full flex-col gap-1.5 text-on-surface"
     >
       <Row name="who">
-        {head.waits !== 'none' ? (
-          <WaitsOn waits={head.waits} />
+        {head.isWait ? (
+          <Body size="medium" component="span" colorRole="on-surface-variant">
+            waits on
+          </Body>
         ) : (
           <Body size="medium" component="span" data-step-agent className="truncate font-medium">
             {who?.name ?? 'no agent'}
@@ -48,6 +68,12 @@ export function StepGlance({ head, step }: { head: Head; step?: Holding | undefi
           </Body>
         )}
       </Row>
+      {head.waits !== 'none' &&
+        head.waits.map(({ line }) => (
+          <Row key={line.name} name="wait">
+            <ConditionLine line={line} still />
+          </Row>
+        ))}
       <Row name="state">
         <StateTag head={head} />
         {head.time !== 'none' && (
@@ -75,18 +101,7 @@ export function StepGlance({ head, step }: { head: Head; step?: Holding | undefi
           <ReadingLines widths={['w-3/4']} className="gap-1" />
         </Body>
       )}
-      {memory?.live && (
-        <Row name="memory">
-          <Body size="small" component="span" className={cn('font-mono', memory.near && ink.failure)}>
-            {heldSaid(memory)}
-          </Body>
-          {memory.cores !== null && (
-            <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono">
-              {coresSaid(memory.cores)}
-            </Body>
-          )}
-        </Row>
-      )}
+      {step && <Held step={step} />}
       {head.note !== 'none' && (
         <Body size="small" component="div" data-glance="note" colorRole="on-surface-variant" className="line-clamp-2 break-words">
           {head.note.text}

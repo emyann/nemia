@@ -2526,7 +2526,7 @@ checks:
 - **The step's own session never writes it**: the api refuses it `Forbidden` (`OwnStep`), as it refuses a program a condition its
   `writes:` does not name (`unwritten`), and a condition no check of the step waits on,
   or a try the step is not on (`Conflict`), likewise (`conditionWriteRefusal`, proved by `contracts/condition-write.contract.ts`).
-  A wait is never cut short: a step that waits is not hung, and says what it waits on in its note in `nemia get runs`. Past `CONDITION_PATIENCE` (an hour) of a condition written Unknown, the step reads `awaiting condition` (reason `AwaitingCondition`, phase `waiting`), a wait on a person, so the feed writes a line that wakes one; the check keeps waiting, and a verdict written later still decides it.
+  A wait is never cut short: a step that waits is not hung, and says what it waits on in one sentence, `waits on ci (Running, #12): <the message's first sentence>` (`conditionWaitWords`), which `nemia get runs`, the feed and the channel print beside its note and the api serves as the step's `now`. The command that writes the condition by hand is served on it (`condition.byHand`: `reason`, `program`, `message`, `command`) only where nothing else will write it: its program is down, not started or absent, or the wait is past its hour (`conditionByHand`, proved by `contracts/condition-by-hand.contract.ts`). Of several waits, one is said (`waitShownOf`, `objects`). Past `CONDITION_PATIENCE` (an hour) of a condition written Unknown, the step reads `awaiting condition` (reason `AwaitingCondition`, phase `waiting`), a wait on a person, so the feed writes a line that wakes one; the check keeps waiting, and a verdict written later still decides it.
 - **A decided condition is filed as a check's task of its own**, which prints the message and exits 0 or 1, so the verdict, the output
   handed to the next try and `retries:` read it as they read any check.
 - **A condition is kept as a file of the run's asks** (`condition-<step>~<try>~<name>`), read on every pass and laid on the step's record
@@ -2655,8 +2655,7 @@ spec:
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
   `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
-  condition says in its note which program writes it and where that task stands (`writerOfIn`, `conditionWaitWords`), and that no
-  program does where none does; the daemon's log says a settled task too.
+  condition whose program is down, not started or absent is served with the command that writes it by hand (`writerOfIn`, `byHandOffers`); the daemon's log says a settled task too.
 - **A program may declare the states it writes**, in `states:`: for a condition of its `writes:`, the reasons it gives it, each a
   CamelCase code. Every write the program makes of that condition must then give one of them, its answer to a duty of that name included:
   a write with none, or with another, is refused `Invalid` on `payload.reason`, naming the declared ones, and writes nothing. A

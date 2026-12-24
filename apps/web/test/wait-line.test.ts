@@ -1,36 +1,23 @@
 /**
- * A wait node's condition line (src/lib/waitLine.ts): `waitLineOf` where a condition is served with a reason, has no reason, has an
- * empty message or is not filed (wait-line.contract.ts proves the rest, and these hold the arms no other test takes); and
- * `reasonWords`, the readable form of a code, which the verifier cannot read.
+ * What no contract holds of a condition's line (src/lib/waitLine.ts): `unlinked`, the message without the link its line draws, and
+ * `reasonWords`, the readable form of a code, which the verifier cannot read. `waitLineOf` is proved by wait-line.contract.ts.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { reasonWords, waitLineOf } from '../src/lib/waitLine.ts';
+import { reasonWords, unlinked } from '../src/lib/waitLine.ts';
 
-test("a condition with a reason shows the writer's code and whole message beside its word", () => {
-  assert.deepEqual(waitLineOf('merged', { status: 'Unknown', reason: 'Queued', message: 'position 3 of 5' }), {
-    name: 'merged',
-    word: 'unknown',
-    reason: 'Queued',
-    message: 'position 3 of 5',
-  });
-});
-
-test('a condition written with no reason and no message shows its word alone', () => {
-  assert.deepEqual(waitLineOf('turn', { status: 'True', reason: null, message: null }), {
-    name: 'turn',
-    word: 'passed',
-    reason: null,
-    message: null,
-  });
-});
-
-test('a step not filed yet has no word, reason or message for any condition', () => {
-  assert.deepEqual(waitLineOf('ci', null), { name: 'ci', word: null, reason: null, message: null });
-});
-
-test('an empty message is no message', () => {
-  assert.equal(waitLineOf('ci', { status: 'False', reason: 'Ejected', message: '' }).message, null);
+test('a message loses the address at its end only where that is the link its line draws', () => {
+  const LINK = 'https://builds.example.com/142';
+  const rows: ReadonlyArray<[string, string | null, string]> = [
+    [`the tests run: ${LINK}`, LINK, 'the tests run'],
+    [`the tests run ${LINK}\n`, LINK, 'the tests run'],
+    [LINK, LINK, ''],
+    [`see ${LINK} for the tests`, LINK, `see ${LINK} for the tests`],
+    [`the tests run: ${LINK}/logs`, LINK, `the tests run: ${LINK}/logs`],
+    [`the tests run: ${LINK}`, null, `the tests run: ${LINK}`],
+    [`the tests run (${LINK}`, LINK, `the tests run (${LINK}`],
+  ];
+  for (const [message, link, said] of rows) assert.equal(unlinked(message, link), said);
 });
 
 test('a code is read as lower-case words, split by its letters', () => {

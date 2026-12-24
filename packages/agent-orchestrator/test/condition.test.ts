@@ -7,7 +7,7 @@
  * the
  * task asks no memory; and a condition written again after its False is judged again on a new try. The store is the file's own, at `ROOT`.
  */
-import { addFactoryAt, factoryText, plantFactory, runRecord } from '../testing.ts';
+import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory, runRecord } from '../testing.ts';
 import { afterEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,6 +26,7 @@ import { RunDoor } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { isRunLine } from '../src/feed/feed.ts';
+import { programsOnce } from '../src/program/program.verb.ts';
 import { retriesSpent } from '../src/retry/retry-ask.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -63,13 +64,18 @@ const folder = () => {
   return dir;
 };
 
-/** A run of the workflow with its implement signed off: its id, the engine's stand-in and its client. */
-async function signedOff() {
+/**
+ * A run of the workflow with its implement signed off: its id, the engine's stand-in and its client.
+ * @param within The factory the run is started in and the repository it works on; left out, none and one of its own.
+ */
+async function signedOff(within?: { factory: string; repo: string }) {
   const b = engine();
   const e = engineOf(b.layer);
-  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  const repo = within?.repo ?? fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stand().world.repository(repo, { 'a.ts': 'export const a = 1;\n' });
-  const run = await runPlaced(startRun({ brief: 'wait on ci', repo, workflowDir: folder() }));
+  const run = await runPlaced(
+    startRun({ brief: 'wait on ci', repo, workflowDir: folder(), ...(within ? { factory: within.factory } : {}) }),
+  );
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).filed, ['implement']);
   const work = runRecord(ROOT, run.id).steps.implement.workspace!;
   fs.appendFileSync(path.join(work, 'a.ts'), 'export const b = 2;\n');
@@ -121,15 +127,14 @@ const rowOf = async ({ id, e }: Walk) => {
   return runs[0]?.listed && 'steps' in runs[0].listed ? runs[0].listed.steps.find((s) => s.name === 'implement') : undefined;
 };
 
-test('with nothing written the step is checking and files no check, its row naming the condition and what to type', async () => {
+test('with nothing written the step is checking and files no check, its row naming the condition beside its note', async () => {
   const w = await signedOff();
   await pass(w);
   assert.deepEqual(checks(w), []);
   const row = await rowOf(w);
   assert.equal(row?.message, 'checking');
-  const note = row && 'note' in row ? String(row.note) : '';
-  assert.match(note, /ci-green/);
-  assert.match(note, /nemia condition/);
+  const awaited = row && 'awaited' in row ? row.awaited : undefined;
+  assert.match(awaited?.words ?? '', /ci-green/);
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
   assert.deepEqual(checks(w), [], 'Unknown decides nothing');
@@ -158,7 +163,7 @@ afterEach(() => vi.useRealTimers());
 /** The reason a listed row carries, where it carries one. */
 const reasonOf = (row: Awaited<ReturnType<typeof rowOf>>) => (row && 'reason' in row ? row.reason : undefined);
 
-test('a condition left Unknown for an hour makes the row awaiting condition, a wait on a person, with its note and the check still waiting', async () => {
+test('a condition left Unknown for an hour makes the row awaiting condition, a wait on a person, with its words and the check still waiting', async () => {
   const w = await signedOff();
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
@@ -170,7 +175,7 @@ test('a condition left Unknown for an hour makes the row awaiting condition, a w
   const row = await rowOf(w);
   assert.equal(reasonOf(row), 'AwaitingCondition');
   assert.equal(row && 'phase' in row ? row.phase : undefined, 'waiting');
-  assert.match(row && 'note' in row ? String(row.note) : '', /nemia condition/);
+  assert.match(row && 'awaited' in row ? (row.awaited?.words ?? '') : '', /ci-green.*queued/);
   assert.deepEqual(checks(w), [], 'the check keeps waiting');
   Object.assign(w.e, { tick: () => Effect.succeed({ tasks: 0, actions: [], running: {}, views: [] }), tallied: undefined });
   await runWith(w.e, tickRun());
@@ -224,7 +229,8 @@ test('a condition written again after its False refused the step is judged again
   await write(w, 'Unknown', 2, 'the build runs. It is watched.');
   const object = await runWith(w.e, runObject(runRecord(ROOT, w.id), { memo: { said: new Map() } }));
   assert.ok('status' in object, 'the run is judged');
-  assert.equal(object.status.steps.find((s) => s.name === 'implement')?.now, 'the build runs', 'the step says what its writer says');
+  const said = object.status.steps.find((s) => s.name === 'implement')?.now ?? '';
+  assert.ok(said.endsWith(': the build runs'), `the step says the first sentence its writer says: ${said}`);
   assert.deepEqual((await pass(w)).tried, [], 'a second pass files none');
 });
 
@@ -365,4 +371,58 @@ test('a program is held to the states it declares, a person to none; a subject a
   await says({ reason: 'Whatever' });
   await says({});
   assert.deepEqual([(await kept())?.reason, (await kept())?.subject], [null, null], 'a write without them clears the ones before');
+});
+
+/** The step `implement` as the run's object serves it. */
+const stepOf = async ({ id, e }: Walk) => {
+  const object = await runWith(e, runObject(runRecord(ROOT, id), { memo: { said: new Map() } }));
+  assert.ok('status' in object, JSON.stringify(object));
+  return object.status.steps.find((s) => s.name === 'implement');
+};
+
+test('the command that writes a condition by hand is served on it alone, and only where its program is absent or down, or its hour is past', async () => {
+  const given = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  addFactoryAt(ROOT, { name: 'forge', volumes: [`${given}:rw`] });
+  attachWorkflowAt(ROOT, { factory: 'forge', workflow: 'waits' });
+  const w = await signedOff({ factory: 'forge', repo: given });
+  await write(w, 'Unknown', 1, 'queued');
+  await pass(w);
+  assert.equal((await checkOf(w))?.condition?.byHand?.reason, 'Absent', 'no program of its factory writes it');
+
+  const { workflows: _w, hires: _h, ...rest } = JSON.parse(factoryText(ROOT, 'forge') ?? '{}') as Record<string, unknown>;
+  fs.mkdirSync(treeDir(ROOT, 'forge'), { recursive: true });
+  const programs = { watcher: { run: 'node watcher.ts', writes: ['ci-green'] } };
+  writeTreeWiring(ROOT, 'forge', { workflows: ['waits'], hires: {}, programs });
+  const template = { source: path.join(ROOT, 'template'), version: '1.0.0', params: {} };
+  plantFactory(ROOT, 'forge', JSON.stringify({ ...rest, template }));
+  assert.equal((await checkOf(w))?.condition?.byHand?.reason, 'Pending', 'its program is declared and not started');
+
+  await runWith(w.e, programsOnce());
+  const program = w.b.specs.find((s) => s.id.startsWith('program-forge-'))?.id ?? '';
+  w.b.settle(program, 'working');
+  const running = await checkOf(w);
+  assert.equal(running?.condition?.status, 'Unknown');
+  assert.equal(running?.condition?.byHand, undefined, 'its program runs: nothing is offered');
+
+  const start = Date.now();
+  vi.useFakeTimers({ toFake: ['Date'], now: start + 61 * 60_000 });
+  assert.equal((await checkOf(w))?.condition?.byHand?.reason, 'Overdue', 'it runs, and the hour is past');
+  vi.useRealTimers();
+
+  w.b.settle(program, 'failed');
+  const step = await stepOf(w);
+  const byHand = step?.check?.condition?.byHand;
+  assert.deepEqual([byHand?.reason, byHand?.program], ['Down', 'watcher']);
+  assert.ok(byHand?.command.startsWith(`nemia condition ${w.id} implement ci-green `), byHand?.command);
+  assert.match(step?.now ?? '', /ci-green.*queued/);
+
+  Object.assign(w.e, { tick: () => Effect.succeed({ tasks: 0, actions: [], running: {}, views: [] }), tallied: undefined });
+  await runWith(w.e, tickRun());
+  const line = readFeed(ROOT, 0)
+    .lines.filter(isRunLine)
+    .filter((l) => l.run === w.id && l.step === 'implement' && l.reason === 'Checking')
+    .at(-1);
+  assert.match(line?.note ?? '', /ci-green.*queued/, 'the feed says the wait');
+  for (const said of [step?.note, step?.now, line?.note]) assert.doesNotMatch(said ?? '', /nemia condition|watcher/);
+  assert.doesNotMatch(step?.note ?? '', /ci-green/, 'the note leaves the wait to now');
 });

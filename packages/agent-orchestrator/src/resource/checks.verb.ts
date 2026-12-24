@@ -1,6 +1,6 @@
 /** A step's session output and its check's, as a run's page is given them: the end of each, and what a refused check said. */
 import { Effect } from 'effect';
-import type { CheckUnblock, ConditionReason, OomKilledBy } from 'objects';
+import type { CheckUnblock, ConditionByHand, ConditionReason, OomKilledBy } from 'objects';
 import { attemptVerdict, checkFailureAction, checkUnblock, checkVerdictOf, verdictWord, type CheckVerdict } from '../check/index.ts';
 import { outOfMemory } from '../out-of-memory/index.ts';
 import { killedMemoryOf, phaseOfView } from '../views/views-words.ts';
@@ -52,6 +52,8 @@ export type StepCheck = {
     subject: string | null;
     link: string | null;
     unblock: CheckUnblock | null;
+    /** The command that writes it by hand and why it is offered, absent where it is not (`byHandOffers`, condition.ts). */
+    byHand?: ConditionByHand;
   };
   refused: {
     exit: string;
@@ -155,8 +157,9 @@ const saidOf = (written: Pick<ConditionWritten, 'reason' | 'subject' | 'link'> |
  * @param name The condition's name.
  * @param current The step's record on the try it is on.
  * @param action What the step's `checkFailurePolicy:` does with the check's exit.
+ * @param byHand The offer to write the condition by hand, or undefined where none is made.
  */
-const conditionOf = (name: string, current: StepRecord, action: ReturnType<typeof checkFailureAction>) => {
+const conditionOf = (name: string, current: StepRecord, action: ReturnType<typeof checkFailureAction>, byHand?: ConditionByHand) => {
   const written = current.conditions?.[name];
   const asked = written?.unblock ?? null;
   const result = written?.status === 'False' ? 'failed' : written?.status === 'True' ? 'passed' : 'running';
@@ -171,6 +174,7 @@ const conditionOf = (name: string, current: StepRecord, action: ReturnType<typeo
       lastTransitionTime: written?.transitionedAt ?? null,
       ...saidOf(written),
       unblock: asked,
+      ...(byHand === undefined ? {} : { byHand }),
     },
   };
 };
@@ -245,12 +249,20 @@ function checkIn(
  * @param steps The run's steps, each one with a check judged.
  * @param views The engine's views of the run's tasks, by task id.
  * @param stderr What each refused check printed on stderr, by its task (`refusedStderr`).
+ * @param awaited What each waiting step's row says of its conditions, by step: the offers to write one by hand.
  */
-export async function checksOf(e: Engine, run: Run, steps: readonly StepSpec[], views: Views, stderr: CheckStderr) {
+export async function checksOf(
+  e: Engine,
+  run: Run,
+  steps: readonly StepSpec[],
+  views: Views,
+  stderr: CheckStderr,
+  awaited: ReadonlyMap<string, { readonly byHand: Readonly<Record<string, ConditionByHand>> }>,
+) {
   const checks = new Map<string, readonly StepCheck[]>();
   for (const step of steps) {
     if (!hasChecks(step)) continue;
-    const list = checksIn(step, run.steps[step.name]?.check, views, stderr, run.steps[step.name]);
+    const list = checksIn(step, run.steps[step.name]?.check, views, stderr, run.steps[step.name], awaited.get(step.name)?.byHand);
     checks.set(step.name, list);
     for (const check of list) {
       const id = check.taskId;
@@ -278,14 +290,22 @@ export async function checksOf(e: Engine, run: Run, steps: readonly StepSpec[], 
  * @param stderr What each refused check printed on stderr, by its task (`refusedStderr`).
  * @param current The step's record while the try is the one it is on, whose written conditions a check that waits on one carries
  * (`StepCheck.condition`); left out for an earlier try, whose conditions the record no longer holds.
+ * @param byHand The offers to write the step's conditions by hand, by the condition's name; left out where none is made.
  */
-export const checksIn = (step: StepSpec, check: StepRecord['check'], views: Views, stderr: CheckStderr, current?: StepRecord) =>
+export const checksIn = (
+  step: StepSpec,
+  check: StepRecord['check'],
+  views: Views,
+  stderr: CheckStderr,
+  current?: StepRecord,
+  byHand: Readonly<Record<string, ConditionByHand>> = {},
+) =>
   stepChecks(step).map((c) => {
     const taskId = check ? Object.fromEntries(checkTasksOf(check))[c.name] : undefined;
     const filed = checkIn(checkLine(c), taskId, views, stderr, c.name, step.checkFailurePolicy);
     if (c.condition === undefined || current === undefined) return filed;
     const action = checkFailureAction(step.checkFailurePolicy, filed.verdict?.exit ?? 'unfinished');
-    return { ...filed, ...conditionOf(c.condition, current, action) } satisfies StepCheck;
+    return { ...filed, ...conditionOf(c.condition, current, action, byHand[c.condition]) } satisfies StepCheck;
   });
 
 /**

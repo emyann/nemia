@@ -46,15 +46,16 @@ const glance = (run: RunDetail) => (
   </div>
 );
 
-/** What a wait node's glance holds for an agent: the conditions in order, each with `words` (null before it is filed), no budget. */
-const waitsOn = async (canvas: HTMLElement, words: ReadonlyArray<string | null>) => {
+/** What a wait node's glance holds for an agent: the conditions in order, each with its tag (null before it is filed), nothing to press. */
+const waitsOn = async (canvas: HTMLElement, tags: ReadonlyArray<string | null>) => {
   const card = canvas.querySelector<HTMLElement>('[data-step-glance]')!;
   await expect(card.textContent, 'no agent named').not.toContain('no agent');
   await expect(card.querySelector('[data-step-agent]')).toBeNull();
   await expect(card.querySelector('[data-step-spend]'), 'no budget line').toBeNull();
   const conditions = [...card.querySelectorAll('[data-waits-on]')];
   await expect(conditions.map((c) => c.getAttribute('data-waits-on'))).toEqual(['turn', 'ci', 'merged', 'base-ci']);
-  await expect(conditions.map((c) => c.getAttribute('data-condition-word'))).toEqual(words);
+  await expect(conditions.map((c) => c.querySelector('[data-condition-tag]')?.textContent ?? null)).toEqual(tags);
+  await expect(card.querySelector('[data-waits-on] :is(a, button)'), 'a tooltip holds nothing to press').toBeNull();
 };
 
 /** What every glance holds: its four rows or fewer, under 200 pixels, and none of the static facts. */
@@ -111,27 +112,18 @@ export const WaitNodeToCome: StoryObj<{ run: RunDetail }> = {
   play: ({ canvasElement }) => waitsOn(canvasElement, [null, null, null, null]),
 };
 
-/** A wait node waiting: each condition with the word of what was written for its try, `pending` where nothing was. */
+/** A wait node waiting: each condition with the status written for its try, `Pending` where nothing was. */
 export const WaitNodeWaiting: StoryObj<{ run: RunDetail }> = {
   args: { run: RUNS.waiting },
-  play: ({ canvasElement }) => waitsOn(canvasElement, ['passed', 'failed', 'unknown', 'pending']),
+  play: ({ canvasElement }) => waitsOn(canvasElement, ['True', 'False', 'Unknown', 'Pending']),
 };
 
-/** A wait node that says why: each reason in words beside its word, and no message, which the step's head holds whole. */
+/** A wait node that says why: each writer's own code as its tag, and no message, which the step's head opens. */
 export const WaitNodeWithReasons: StoryObj<{ run: RunDetail }> = {
   args: { run: RUNS.reasons },
   play: async ({ canvasElement }) => {
-    await waitsOn(canvasElement, ['passed', 'failed', 'unknown', 'pending']);
+    await waitsOn(canvasElement, ['True', 'MergeConflict', 'Queued', 'Pending']);
     const card = canvasElement.querySelector<HTMLElement>('[data-step-glance]')!;
-    await expect([...card.querySelectorAll('[data-waits-on]')].map((c) => c.getAttribute('data-condition-reason'))).toEqual([
-      null,
-      'MergeConflict',
-      'Queued',
-      null,
-    ]);
-    await expect(card.textContent).toContain('(merge conflict)');
-    await expect(card.textContent).toContain('(queued)');
-    await expect(card.querySelector('[data-step-wait-messages]')).toBeNull();
     await expect(card.getBoundingClientRect().height, 'a few lines').toBeLessThan(200);
   },
 };

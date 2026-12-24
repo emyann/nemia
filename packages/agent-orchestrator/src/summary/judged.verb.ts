@@ -11,7 +11,7 @@ import type { Actor, QueuedFor, QueuedTask, RunAssignee } from 'objects';
 
 export type { RunAssignee };
 import { type Engine, nameFor } from '../runtime-client.ts';
-import { answerIn, onYouWords, queuedForOf } from '../list/list.ts';
+import { answerIn, type Listing, onYouWords, queuedForOf } from '../list/list.ts';
 import { listReading } from '../list/list.verb.ts';
 import { type BranchReader, branchStandings, mergedOf } from '../branches/branches.store.ts';
 import { askedOf, branchesAsked } from '../branches/index.ts';
@@ -406,6 +406,8 @@ type Judged = {
   /** Each step's codes (`StepCodes`), beside its word: what a door carries and compares, the word being what a person reads. */
   codes: ReadonlyMap<string, StepCodes>;
   notes: ReadonlyMap<string, string | null>;
+  /** What each step that waits on a condition says of it, and the offers to write one by hand (`Listing`'s `awaited`), by step. */
+  awaited: ReadonlyMap<string, NonNullable<Listing['steps'][number]['awaited']>>;
   /** The looping steps whose next round is due (`Listing`'s `roundDue`). */
   roundDue: ReadonlySet<string>;
   /**
@@ -653,6 +655,7 @@ export const judge = Effect.fn('judge')(function* (
     words: new Map(read.steps.map((s) => [s.name, s.message])),
     codes: new Map(read.steps.map((s) => [s.name, doorCodes(s)])),
     notes: new Map(read.steps.map((s) => [s.name, s.note ?? null])),
+    awaited: new Map(read.steps.flatMap((s) => (s.awaited ? [[s.name, s.awaited] as const] : []))),
     roundDue: new Set(read.steps.filter((s) => s.roundDue).map((s) => s.name)),
     asking: new Map(read.steps.flatMap((s) => (s.asking ? [[s.name, s.asking] as const] : []))),
     beside: new Map(read.steps.map(({ name, waits, denied, asks }) => [name, { waits, denied, asks }])),

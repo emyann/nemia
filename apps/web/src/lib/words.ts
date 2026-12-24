@@ -263,7 +263,7 @@ export function verdictWords({ result, exit }: CheckVerdict) {
  * The words of the waits a run has of its own, which no step's state says: a hold only a person lifts, a run it waits on that never
  * succeeds without a person, and a check that did not finish, which refused nothing.
  */
-export const RUN_WAITS: Record<'hold' | 'after' | 'unfinished', WaitWords> = {
+export const RUN_WAITS: Record<'hold' | 'after' | 'unfinished' | 'condition', WaitWords> = {
   hold: {
     tag: () => 'held',
     sentence: () => 'Held until a run succeeds. Lift or release it.',
@@ -274,6 +274,11 @@ export const RUN_WAITS: Record<'hold' | 'after' | 'unfinished', WaitWords> = {
     tag: (wait) => (wait.failed ? `${wait.failed.check}: ${wait.failed.cause}` : 'check unfinished'),
     sentence: (wait) => `${named(wait.step)}'s check did not finish. Run it again.`,
     open: () => 'Read the check',
+  },
+  condition: {
+    tag: () => 'waits on a condition',
+    sentence: (wait) => `${named(wait.step)} has waited over an hour on a condition.`,
+    open: opens,
   },
 };
 

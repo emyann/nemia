@@ -116,7 +116,9 @@ a page's name; `Sticker` for a tile that carries a number and `StatTile` for one
 `BreakdownPreview` for one hung off a focusable trigger of your own; `GraphMark` for any small graph, a workflow's shape alone or a run of it painted by its marks, at `xs`, `s` and `m` (a workflow's takes `starts`, a bolt or a clock at its left, `named`, each step's agent under its name at `m`, and `wrap`, a press that opens the step: `pressStep`; a run's takes `picked`, the step whose handoffs are drawn as arcs with a packet chip each, whose rule is `handoffsOf`, `lib/handoffs.ts`: three of its laws proved by `contracts/hand-offs.contract.ts`, four tested by `test/handoffs.test.ts` (`handoffsTestedSpec`), and `fit`, to draw at the largest of m, s and xs its box holds; `MarkOutline` is one node's outline alone, for a table or a legend); `MarkLegend` for the legend of those marks behind an (i);
 `Run` for a run at any of its five sizes, from its mark in a sentence to its opened panel (`RunMeta`, `RunClock` and
 `RunCost` for its parts a table draws alone, `RunMemory` for what its sessions hold of the machine, `QuietLabels` for a run's labels said quietly, `HoldLine` for a held run's hold under
-its row's words, `AssigneeLine` for who has a run in hand, after the hold's, `RunMark` for another run named in a run's words); `Reading`
+its row's words, `AssigneeLine` for who has a run in hand, after the hold's, `RunMark` for another run named in a run's words);
+`ConditionLine` for a condition a step waits on, wherever one is drawn (its name, its writer's state as a tag in the status's tone, its subject
+as a link, the whole message on demand, and the command that writes it by hand where the api offers one; `still` in a tooltip, with nothing to press); `Reading`
 for what a page or a part draws while its first read is out, the kit's `SkeletonGroup` named by the line it replaces around the kit's
 `Skeleton`s in the shape of what is coming, held back a moment so a fast read draws nothing (`reading.css`), and `ReadingLines` for its
 lines of text; `Rereading` around content already shown while it is read again, which keeps its ink under a `ProgressLine`, the thin line in
@@ -433,7 +435,7 @@ here.
   a line (the one size that draws the step now as a chip), `md` the runs table's row (`layout="row"`, two columns: its left block holds
   the title, the meta line and the clock glyph with the time at work and the cost, the note beside the title; its right cell holds
   `GraphMark` at S, as wide as the widest graph of the list, `nowColumnWidth`) or a card, `lg` the waiting card (GraphMark at S), `xl`
-  the opened panel with its graph at M, its steps named with their agents, and its facts. From md up the graph names the step now. What each size says is `says` (`lib/runSays.ts`, proved by `contracts/run-says.contract.ts`), each
+  the opened panel with its graph at M, its steps named with their agents, and its facts. From md up the graph names the step now, and a step that waits on a condition gives its `ConditionLine` in place of words (`nowOf`'s `wait`). What each size says is `says` (`lib/runSays.ts`, proved by `contracts/run-says.contract.ts`), each
   saying all the one under it does; each slot carries the things it says as `data-run-says`, which `test/parts.test.ts` reads against it.
 - What a run's Clock says has one writer, `runClock` (`lib/factory.ts`): a card says a sentence, a row's third line the time at work alone
   and `not started` for a run nothing of which is filed (`place: 'row'`). The breakdown under it is `clockBreakdown`

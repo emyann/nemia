@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   conditionAsk,
   conditionDueAt,
+  byHandOffers,
   conditionWaitWords,
   overdueConditions,
   personConditions,
@@ -19,7 +20,7 @@ import {
   withConditions,
   writtenFor,
 } from './condition.ts';
-import { CONDITION_LINK_FORM, CONDITION_REASON_FORM, CONDITION_SUBJECT_FORM } from 'objects';
+import { CONDITION_LINK_FORM, CONDITION_REASON_FORM, CONDITION_SUBJECT_FORM, ConditionReason, waitShownOf } from 'objects';
 import type { ConditionWritten, Run } from '../record/record.ts';
 
 const written = (over: Partial<ConditionWritten> = {}) =>
@@ -103,44 +104,44 @@ describe('a run with its conditions', () => {
 });
 
 describe('conditionWaitWords', () => {
-  test('names a condition not written, and one written Unknown with its words, and says what to type', () => {
-    const none = conditionWaitWords(run(0), 'run-1', 'merge', ['ci']);
-    assert.match(none, /ci/);
-    assert.match(none, /nemia condition run-1 merge ci/);
-    const unknown = conditionWaitWords(withConditions(run(0), [written({ status: 'Unknown', message: 'queued' })]), 'run-1', 'merge', [
-      'ci',
-    ]);
-    assert.match(unknown, /queued/);
+  const said = (over: Partial<ConditionWritten>, offers: Parameters<typeof conditionWaitWords>[3] = {}, names = ['ci']) =>
+    conditionWaitWords(withConditions(run(0), [written({ status: 'Unknown', ...over })]), 'merge', names, offers, waitShownOf) ?? '';
+
+  test('says the state, the subject and the first sentence of the message, and no command', () => {
+    const words = said({ reason: ConditionReason.make('Running'), subject: '#12', message: 'The tests run. Two are left.' });
+    assert.ok(words.includes('ci (Running, #12): The tests run'), words);
+    assert.doesNotMatch(words, /Two are left|nemia condition/);
   });
 
-  test('says whether the writer runs, is not started or is down, with what to type, and that no program writes it', () => {
-    const words = (writer: Parameters<typeof conditionWaitWords>[4]) => conditionWaitWords(run(0), 'run-1', 'merge', ['ci'], writer);
-    assert.match(
-      words(() => ({ program: 'ci-writer', phase: 'Running' })),
-      /ci-writer.*running/,
-    );
-    assert.match(
-      words(() => ({ program: 'ci-writer', phase: 'Pending' })),
-      /not started/,
-    );
-    assert.match(
-      words(() => ({ program: 'ci-writer', phase: 'Down' })),
-      /nemia factory upgrade/,
-    );
-    assert.match(
-      words(() => ({ program: 'ci-writer', phase: 'Waiting', message: 'waits for memory' })),
-      /waits to start: waits for memory/,
-    );
-    assert.match(
-      words(() => null),
-      /no program of its factory writes it/,
-    );
-    for (const said of [words(() => null), words(() => ({ program: 'ci-writer', phase: 'Down' }))])
-      assert.match(said, /nemia condition run-1 merge ci/);
+  test('says the status where no reason was given, and no colon where no message was', () => {
+    assert.ok(said({ message: 'queued' }).endsWith('ci (Unknown): queued'));
+    assert.ok(said({ message: '' }).endsWith('ci (Unknown)'));
   });
 
-  test('says nothing of a condition that is decided', () => {
-    assert.equal(conditionWaitWords(withConditions(run(0), [written()]), 'run-1', 'merge', ['ci']), '');
+  test('says a condition nothing was written for is not written, and nothing at all once each is decided', () => {
+    assert.match(conditionWaitWords(run(0), 'merge', ['ci'], {}, waitShownOf) ?? '', /ci, not written/);
+    assert.equal(conditionWaitWords(withConditions(run(0), [written()]), 'merge', ['ci'], {}, waitShownOf), undefined);
+  });
+
+  test('says one of several: the one offered to be written by hand', () => {
+    const two = withConditions(run(0), [written({ status: 'Unknown' }), written({ name: 'turn', status: 'Unknown', message: 'second' })]);
+    const offers = byHandOffers({ ...two, id: 'run-1' }, 'merge', ['ci', 'turn'], {
+      writerOf: (name) => ({ program: name, phase: name === 'turn' ? 'Down' : 'Running' }),
+    });
+    const words = conditionWaitWords(two, 'merge', ['ci', 'turn'], offers, waitShownOf) ?? '';
+    assert.match(words, /turn.*second/);
+    assert.doesNotMatch(words, /\bci\b/);
+  });
+});
+
+describe('byHandOffers', () => {
+  test('names the program, what mends it and the command, by the condition', () => {
+    const offers = byHandOffers({ ...run(0), id: 'run-1' }, 'merge', ['ci'], {
+      writerOf: () => ({ program: 'ci-writer', phase: 'Waiting', message: 'waits for memory' }),
+    });
+    assert.deepEqual([offers.ci?.reason, offers.ci?.program], ['Pending', 'ci-writer']);
+    assert.match(offers.ci?.message ?? '', /waits for memory/);
+    assert.match(offers.ci?.command ?? '', /^nemia condition run-1 merge ci /);
   });
 });
 

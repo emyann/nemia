@@ -3,6 +3,7 @@
  * outside this folder takes a part from here, never from the part's own file.
  */
 export { BreakdownPreview, BreakdownRows } from './Breakdown';
+export { ConditionLine } from './ConditionLine';
 export { CopyId } from './CopyId';
 export { type CutSize } from './cut';
 export { CutBubble } from './CutBubble';

@@ -9,8 +9,7 @@
  * A slot that does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
 import type { HandedHow, StepPhase, TaskSource } from 'objects';
-import type { WaitLine } from '../../contracts/wait-line.contract.ts';
-import { waitLineOf } from './waitLine.ts';
+import { awaitedNow, awaitedOf, type Awaited } from './waitLine.ts';
 import type { AgentListing } from './api/agents.ts';
 import type { StepArtifact, StepValue } from './api/tries.ts';
 import { agentOf, type RunView, type StepSpecView } from './api/judged.ts';
@@ -82,8 +81,13 @@ export type PartHead = {
   state: StepState;
   word: string;
   who: Who | None;
-  /** The conditions a wait node waits on, in its `waitsFor:` order; `none` for every other step, which waits on none. */
-  waits: readonly WaitLine[] | None;
+  /** Whether the step is a wait node, which has no agent and no spend. */
+  isWait: boolean;
+  /**
+   * The conditions the step waits on: a wait node's, in its `waitsFor:` order; the one another step's checks wait on now; `none` where it
+   * waits on none.
+   */
+  waits: readonly Awaited[] | None;
   /** Its model, as its try was filed with or the run froze it; `none` where neither names one. */
   model: string;
   time: CardTime | None;
@@ -324,14 +328,14 @@ function noteOf(step: StepView, now: Date) {
 }
 
 /**
- * The conditions a wait node waits on, named by its `waitsFor:` as the run's row or its own answer froze it, each with its word once the
- * step is filed (`waitLineOf`: its word, and the writer's reason code and message once written); `none` where the step waits on none.
+ * The conditions a step waits on: a wait node's `names`, each with its state once the step is filed (`awaitedOf`); for any other step,
+ * the one its checks wait on now (`awaitedNow`); `none` where it waits on none.
  */
-function waitsOf(row: RunView['steps'][number] | undefined, own: StepView | undefined) {
-  const names = row?.spec?.waitsFor ?? own?.spec?.waitsFor;
-  if (!names?.length) return 'none';
-  const checks = own ? (own.checks ?? (own.check ? [own.check] : [])) : [];
-  return names.map((name) => waitLineOf(name, checks.find((check) => check.condition?.name === name)?.condition ?? null));
+function waitsOf(names: readonly string[], row: RunView['steps'][number] | undefined, own: StepView | undefined) {
+  if (names.length > 0) return awaitedOf(names, own);
+  const step = own ?? row;
+  const awaited = step ? awaitedNow(step) : null;
+  return awaited ? [awaited] : 'none';
 }
 
 /** The agent of a step, as the run froze it (`agentOf`), with its role from the agents' listing; none for a step that names none. */
@@ -384,6 +388,14 @@ export function hueOfStep(run: HeadInput['run'], step: string) {
   return hueOf(stepState(codes, run.cancelledAt !== null, run.holding != null));
 }
 
+/** The conditions a wait node declares (`waitsFor:`), read from the run's row or its own answer; none for any other step. */
+const waitNamesOf = (row: HeadInput['run']['steps'][number] | undefined, own: StepView | undefined) =>
+  row?.spec?.waitsFor ?? own?.spec?.waitsFor ?? [];
+
+/** The model a step runs on: the one it was filed with, else the one it declares. */
+const modelOf = (row: HeadInput['run']['steps'][number] | undefined, own: StepView | undefined) =>
+  own?.filed?.model ?? own?.spec?.model ?? row?.spec?.model ?? 'none';
+
 /**
  * The head of the step `step` of `run`: what the run's row knows at once (its state, its agent or the conditions it waits on, its
  * model), and once the run's own answer
@@ -397,7 +409,8 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
   const own = detail?.steps.find((s) => s.name === step);
   const kind = kindOf(codes.phase, state, own !== undefined && (own.taskId !== null || (own.current?.try ?? 0) > 1));
   const word = stateWordsOf(state, codes.on, run.holding != null).rail;
-  const waits = waitsOf(row, own);
+  const names = waitNamesOf(row, own);
+  const isWait = names.length > 0;
   return {
     step,
     kind,
@@ -406,9 +419,10 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
     state,
     word,
     who: whoOf(row ? agentOf(row) : null, agents),
-    waits,
-    model: own?.filed?.model ?? own?.spec?.model ?? row?.spec?.model ?? 'none',
-    ...(own && detail ? ownFacts(own, detail.steps, kind, now, unchecked, waits !== 'none') : UNREAD),
+    isWait,
+    waits: waitsOf(names, row, own),
+    model: modelOf(row, own),
+    ...(own && detail ? ownFacts(own, detail.steps, kind, now, unchecked, isWait) : UNREAD),
     action: { words: state === 'awaiting-approval' ? 'Read and approve' : 'Open the step', runId: run.id, step },
   } satisfies PartHead;
 }

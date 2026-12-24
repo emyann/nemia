@@ -13,7 +13,9 @@ import { waitersOf } from '@/lib/nowChip';
 import { asksBesides, assigneeName, nowOf, presentWait, type Now } from '@/lib/runWords';
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
 import { stepAnchor } from '@/lib/asks';
+import type { Awaited } from '@/lib/waitLine';
 import { CHECK_CAUSES, ENDED, NOW_WORDS, OPENS } from '@/lib/words';
+import { ConditionLine } from './ConditionLine';
 import { HeldTooltip } from './HeldTooltip';
 import { CutButton } from './CutButton';
 import { cutRing } from './cut';
@@ -75,6 +77,7 @@ const endedOf = (run: PartRun) =>
     tone: 'rest',
     budget: null,
     words: [run.outcome ? ENDED[run.outcome].word : ENDED.succeeded.word],
+    wait: null,
     cause: null,
   }) satisfies Now;
 
@@ -225,6 +228,17 @@ function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among:
   );
 }
 
+/** The condition the run's step waits on, as a line of its own (`ConditionLine`); nothing where it waits on none. */
+function WaitSaid({ look, still }: { look: Look; still?: string }) {
+  const wait = look.now.wait;
+  if (wait === null) return null;
+  return (
+    <span data-wait-ring={look.now.tone === 'yours' ? '' : undefined} {...saying('words')} className="block w-full min-w-0">
+      <ConditionLine line={wait.line} byHand={wait.byHand} className={still} />
+    </span>
+  );
+}
+
 /** A small line: the id's end, the step now as a small chip, the title on one line, and the clock. */
 function RunLine({ run, asOf, still, className, look }: RunProps & { look: Look }) {
   const { s } = look;
@@ -297,20 +311,30 @@ const ACTOR = 96;
 /** About how wide the words of `text` stand in the small body role, in pixels. */
 const charsOf = (text: string) => text.length * CHAR;
 
+/** The room a condition's line takes beside its words, in pixels: its tag's sides, its gaps, its link's arrow and its chevron. */
+const LINE_SIDES = 76;
+
+/** About how wide a condition's line stands, in pixels: its name, its tag and its subject; the widest where it says more. */
+const conditionWidth = ({ line, byHand }: Awaited) =>
+  byHand !== null || (!line.coded && line.message !== null)
+    ? NOTE_MOST
+    : line.name.length * CHAR_MEDIUM + charsOf(line.tag ?? '') + charsOf(line.subject ?? '') + LINE_SIDES;
+
 /**
  * How wide the runs table's notes stand, in pixels: one width down the whole list, the widest note's, at most 18rem, so every note
- * starts at one left edge. A note is the words of the run's wait, a hold's line, or who has the run in hand.
+ * starts at one left edge. A note is the condition the run waits on, the words of its wait, a hold's line, or who has the run in hand.
  * @param runs The runs the table draws a row for.
  */
 export function noteColumnWidth(runs: readonly PartRun[]) {
   const widths = runs.map((run) => {
-    const parts = (nowOf(run) ?? endedOf(run)).words;
+    const { words: parts, wait } = nowOf(run) ?? endedOf(run);
+    const line = wait ? conditionWidth(wait) : 0;
     const words = parts.reduce((sum, part) => sum + (typeof part === 'string' ? part.length * CHAR_MEDIUM : RUN_MARK), 0);
     const hold = run.holding
       ? Math.max(charsOf(run.holding.why ?? NOW_WORDS.noWhy), charsOf(`${NOW_WORDS.by} ${run.holding.by ?? ''}`) + ACTOR)
       : 0;
     const back = run.assignee ? charsOf(`${NOW_WORDS.hasIt(assigneeName(run.assignee))} · ${NOW_WORDS.notTimed}`) : 0;
-    return Math.max(words, hold + BOX_SIDES, back + BOX_SIDES);
+    return Math.max(line, words, hold + BOX_SIDES, back + BOX_SIDES);
   });
   return Math.min(
     NOTE_MOST,
@@ -334,7 +358,7 @@ export function noteColumnWidth(runs: readonly PartRun[]) {
 function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false, look }: RunProps & { look: Look }) {
   const waiters = waitersOf(among, run.id).length;
   const navigate = useNavigate();
-  const note = look.now.words.length > 0 || run.holding || run.assignee;
+  const note = look.now.wait !== null || look.now.words.length > 0 || run.holding || run.assignee;
   const now = (
     <span data-now={look.now.tone} className={cn('flex items-start gap-3', stacked && 'flex-wrap')}>
       <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'shrink-0')}>
@@ -373,6 +397,7 @@ function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false
                 style={noteWidth === undefined ? undefined : ({ '--note': `${noteWidth}px` } as CSSProperties)}
                 className="flex min-w-0 flex-col gap-1 @xl:col-start-2 @xl:row-span-3 @xl:row-start-1 @xl:w-(--note)"
               >
+                <WaitSaid look={look} still={still} />
                 <WordsSaid run={run} look={look} among={among} />
                 {run.holding && <HoldLine holding={run.holding} />}
                 {run.assignee && <AssigneeLine assignee={run.assignee} />}
@@ -480,6 +505,7 @@ function RunCard({
         </span>
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
+      <WaitSaid look={look} still={still} />
       <span className={s.now()}>
         <WordsSaid run={run} look={look} among={among} cut />
         <span className={cn(s.end(), 'gap-1.5')}>
@@ -519,6 +545,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
         <RunMeta run={run} whole={xl} />
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
+      <WaitSaid look={look} still={still} />
       <span className={s.now()}>
         {worded && <WordsSaid run={run} look={look} among={among} cut={look.now.cause !== null} />}
         {look.now.cause && (

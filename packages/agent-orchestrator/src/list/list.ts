@@ -10,7 +10,14 @@ import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
 import { SETUP_WAIT } from '../setup/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
-import { conditionWaitWords, overdueConditions, standingOfCondition, writtenFor } from '../condition/condition.ts';
+import {
+  byHandOffers,
+  conditionWaitWords,
+  type WaitShownOf,
+  overdueConditions,
+  standingOfCondition,
+  writtenFor,
+} from '../condition/condition.ts';
 import type { RunDuty } from '../duty/index.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
@@ -45,7 +52,7 @@ import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';
 import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
 import type { Paused } from '../pause/pause.ts';
-import type { QueuedFor } from 'objects';
+import type { ConditionByHand, QueuedFor } from 'objects';
 import { waitFiled } from '../wait-node/index.ts';
 import { answerCut, answerCutWords } from '../command-node/index.ts';
 import type { ScheduleListed } from '../factory/schedule/schedule.ts';
@@ -60,7 +67,11 @@ export type Listing = {
    * (`ranOnWords`), which `nemia get runs` prints in the note beside them (`shownNote`) and the board shows off the run object. `roundDue`,
    * only on a looping step whose next round is due (`roundsDue`) and which no retry takes first: what its note words as
    * `roundDueNote`. `asks`, only on a step waiting on a person whose closeout asks questions: how many (`askedQuestions`), which
-   * `nemia get runs` counts in the note and `nemia decide` prints whole.   *
+   * `nemia get runs` counts in the note and `nemia decide` prints whole. `awaited`, only on a step whose check waits on a condition that is
+   * not decided: the wait in one sentence (`conditionWaitWords`), which `nemia get runs` and the feed print beside the note and the api
+   * serves as the step's `now`, and by each condition's name the offer to write it by hand (`byHandOffers`), which the api lays on the
+   * served condition.
+   *
    * `reason` and `phase` are where the step stands as codes (`StepReason`, `StepPhase`), with `on`, what a `Waiting` step waits on, and
    * `via`, where an `AwaitingAnswer` step's answer is asked (`CodedStep`), set here from the facts the row's word is built from and never
    * read back off it: what every door carries and compares, the word (`message`) being what a person reads.
@@ -80,6 +91,7 @@ export type Listing = {
       roundDue?: true;
       asks?: number;
       asking?: GateAsking;
+      awaited?: { words: string; byHand: Readonly<Record<string, ConditionByHand>> };
     }
   >;
   /**
@@ -207,10 +219,15 @@ export interface ListingInput {
    */
   readonly ranOnOf?: (taskId: string) => string | undefined;
   /**
-   * Who writes each condition in the run's factory (`writerOfIn`, off `programsStanding`): a step that waits on a condition says whether
-   * its writer runs, is not started or is down, with what to type. Left out, it says no more than that its writer runs in the factory.
+   * Who writes each condition in the run's factory (`writerOfIn`, off `programsStanding`): a step that waits on a condition whose writer is
+   * down, not started or absent offers the command that writes it by hand. Left out, only a wait past its hour offers it.
    */
   readonly writerOf?: ((condition: string) => ConditionWriter) | undefined;
+  /**
+   * Which of a step's waits is the one said (`waitShownOf` of `objects`), given by the caller: this file, loaded by the package's pure
+   * entries, reads no value of `objects`. Left out, no row says what its check waits on (`awaited`).
+   */
+  readonly waitShownOf?: WaitShownOf | undefined;
   /**
    * What a program's duty of the run's setup says now (`dutyWords`): once it is late, whether the program runs and the command that skips
    * it. Left out, a step that waits for one says no more than what was asked and answered.
@@ -367,13 +384,13 @@ const conditionRefused = (run: Run, s: Listing['steps'][number], names: readonly
 };
 
 /**
- * Each step's note with what a `checking` row waits on (`conditionWaitWords`), after the note's own words: for a step whose check waits
- * on a condition that is not decided, which of its factory's programs writes it and whether that task runs (`writerOf`), and what to
- * type. A condition Unknown past the patience
+ * Each step with what a `checking` row waits on, beside its note and never in it (`awaited`): for a step whose check waits on a condition
+ * that is not decided, the wait in one sentence (`conditionWaitWords`), and the offers to write its conditions by hand (`byHandOffers`,
+ * off `writerOf` and `now`). A condition Unknown past the patience
  * (`overdueConditions`, with `now`) makes the row `awaiting condition`, a wait on a person; one written False for
  * this try makes it failed at once (`conditionRefused`).
  */
-const conditionNoted = ({ steps, read, writerOf, now }: ListingInput, listed: Listing) => ({
+const conditionNoted = ({ steps, read, writerOf, waitShownOf, now }: ListingInput, listed: Listing) => ({
   ...listed,
   steps: listed.steps.map((s) => {
     const spec = steps.find((one) => one.name === s.name);
@@ -381,11 +398,12 @@ const conditionNoted = ({ steps, read, writerOf, now }: ListingInput, listed: Li
     const names = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
     const refused = conditionRefused(read.run, s, names);
     if (refused) return refused;
-    const words = conditionWaitWords(read.run, read.run.id, s.name, names, writerOf);
+    const byHand = byHandOffers(read.run, s.name, names, { writerOf, now });
+    const words = waitShownOf && conditionWaitWords(read.run, s.name, names, byHand, waitShownOf);
     const overdue = now !== undefined && overdueConditions(read.run, s.name, names, now).length > 0;
     const { reason: _reason, phase: _phase, on: _on, via: _via, ...rest } = s;
     const row = overdue ? { ...rest, message: 'awaiting condition', ...coded({ reason: 'AwaitingCondition' }) } : s;
-    return words ? { ...row, note: [s.note, words].filter(Boolean).join(' · ') } : row;
+    return words === undefined ? row : { ...row, awaited: { words, byHand } };
   }),
 });
 
@@ -888,12 +906,14 @@ function asking(
 }
 
 /**
- * A step's note as `nemia get runs` prints it: the row's note, then how many questions its closeout asks (`asks`), then what its current
- * try was denied (`denied`), last.
- * @param s The step's row: its note, its closeout's questions, the harness it ran on and what it was denied.
+ * A step's note as `nemia get runs` prints it: the row's note, then the condition it waits on (`awaited`), then how many questions its
+ * closeout asks (`asks`), then what its current try was denied (`denied`), last.
+ * @param s The step's row: its note, its wait, its closeout's questions, the harness it ran on and what it was denied.
  */
-export const shownNote = (s: Pick<Listing['steps'][number], 'note' | 'denied' | 'asks' | 'ranOn'>) =>
-  [s.note, s.asks ? `asks ${s.asks} question${s.asks === 1 ? '' : 's'}` : '', s.ranOn, s.denied].filter(Boolean).join(' · ') || undefined;
+export const shownNote = (s: Pick<Listing['steps'][number], 'note' | 'awaited' | 'denied' | 'asks' | 'ranOn'>) =>
+  [s.note, s.awaited?.words, s.asks ? `asks ${s.asks} question${s.asks === 1 ? '' : 's'}` : '', s.ranOn, s.denied]
+    .filter(Boolean)
+    .join(' · ') || undefined;
 
 /**
  * A step at its gate, beside its line on `nemia get runs`: the two things a person can say, as the commands that say them. The send-back

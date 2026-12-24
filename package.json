@@ -1,6 +1,6 @@
 {
   "name": "nemia",
-  "version": "1.105.0",
+  "version": "1.106.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -73,6 +73,6 @@
   },
   "lint-staged": {
     "*": "vp fmt --no-error-on-unmatched-pattern",
-    "*.{ts,tsx,mts,cts,js,mjs,cjs}": "vp lint"
+    "*.{ts,tsx,mts,cts,js,mjs,cjs}": "vp lint --no-error-on-unmatched-pattern"
   }
 }

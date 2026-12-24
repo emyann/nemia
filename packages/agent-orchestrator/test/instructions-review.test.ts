@@ -1,7 +1,7 @@
 /**
  * The instructions review Nemia ships (`workflows/instructions-review`): the leads its script finds in what a step is told (`told.ts`), on
  * steps written here; its agent's fence, which
- * holds every deny sdlc's agents share; and the workflow as a start loads it. The script itself is driven in
+ * holds the denies sdlc's agents share and no other; and the workflow as a start loads it. The script itself is driven in
  * `instructions-review.boundary.test.ts`.
  */
 import { describe, test } from 'vitest';
@@ -129,14 +129,11 @@ describe('the review a start loads', () => {
     assert.doesNotMatch(told, /nemia propose/);
   });
 
-  test("denies Themis what the template's shared fence denies every agent", () => {
-    const denied = new Set(stepWith(true)?.disallowedTools);
+  test("denies Themis what the template's shared fence denies every agent, and nothing besides, which the wall holds", () => {
+    const denied = stepWith(true)?.disallowedTools ?? [];
     const fence = path.join(REPO, 'packages', 'templates', 'sdlc', 'fences', 'every-agent.deny.yaml');
     const shared = [...fs.readFileSync(fence, 'utf8').matchAll(/^- (.+)$/gm)].map((m) => m[1] ?? '');
     assert.ok(shared.length > 0);
-    assert.deepEqual(
-      shared.filter((rule) => !denied.has(rule)),
-      [],
-    );
+    assert.deepEqual([...denied].sort(), shared.sort());
   });
 });

@@ -4,7 +4,8 @@
  * runtime's wall meet, on real git, the daemon's own engine and its command harness, with the machine's
  * own wall back on PATH, which the suite's seat hides (`pathWithWall`).
  * The repository and the identity its commits are signed with lie in the home, which the wall keeps from a session, and the worktree in the
- * store, which it keeps too; so each mount taken away fails the commit. Skipped where the machine cannot wall, never on CI.
+ * store, which it keeps too; so each mount taken away fails the commit. And a session after a step that left no
+ * artifacts folder starts. Skipped where the machine cannot wall, never on CI.
  */
 import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WAITED } from 'agent-runtime/testing';
 import { filedConfig } from '../src/filed/filed.ts';
-import { parseWorkflow } from '../src/workflow.ts';
+import { parseWorkflow, type StepSpec } from '../src/workflow.ts';
 import { GIT_IDENTITY } from './ambient.ts';
 import { gitWorld } from './git-world.ts';
 import { settledOn, walls, worktreeCut } from './walled.ts';
@@ -21,8 +22,11 @@ if (!walls && !process.env.CI) console.warn('walled-git.boundary.test.ts is skip
 
 type Mount = { path: string; readOnly: boolean; backendOnly?: true; ruled?: true };
 
-/** The worktree of a step of the frontmatter `lines` (`worktreeCut`), its own files directory, and what its filing mounts there. */
-const cut = (t: TestContext, lines = '') => {
+/**
+ * The worktree of a step of the frontmatter `lines` (`worktreeCut`), its own files directory, and what its filing mounts there, `before`
+ * the steps it may come after.
+ */
+const cut = (t: TestContext, lines = '', before: readonly StepSpec[] = []) => {
   const at = worktreeCut(t, 'look');
   const { root, workspace, beside } = at;
   const step = parseWorkflow('look', `---\nkind: step\nplace: git\n${lines}---\nLook.\n`);
@@ -31,7 +35,7 @@ const cut = (t: TestContext, lines = '') => {
   fs.mkdirSync(own, { recursive: true });
   const { mounts = [] } = filedConfig(
     step,
-    [step],
+    [...before, step],
     { gates: [] },
     { model: undefined, budgetUsd: undefined, runArtifacts, inbox: path.join(root, 'inbox'), workspace, beside, own: {} },
   );
@@ -103,6 +107,21 @@ describe.skipIf(!walls && !process.env.CI)('a walled session in a git worktree',
     assert.ok(ran.ok, ran.said);
     assert.equal(ran.said.trim(), 'base');
     assert.equal(fs.readFileSync(path.join(at.own, 'note.txt'), 'utf8'), 'kept\n');
+  });
+
+  test('it starts after a step that left no artifacts folder, and reads the folder of one that did', WAITED, async (t) => {
+    const [design, next] = ['design', 'next'].map((name) => parseWorkflow(name, '---\nkind: step\nplace: git\n---\nWork.\n'));
+    const at = cut(t, 'after: [design, next]\n', [design, next]);
+    const artifacts = path.dirname(at.own);
+    fs.mkdirSync(path.join(artifacts, 'design'));
+    fs.writeFileSync(path.join(artifacts, 'design', 'spec.md'), 'the spec\n');
+    assert.ok(
+      at.mounts.some((m) => m.path === path.join(artifacts, 'next')),
+      'the folder that is not there is among its mounts',
+    );
+    const ran = await session(t, at, `cat '${path.join(artifacts, 'design', 'spec.md')}'`);
+    assert.ok(ran.ok, ran.said);
+    assert.equal(ran.said, 'the spec\n');
   });
 
   test('REFUSED: a commit by a step that writes nothing, and the repository is as it was', WAITED, async (t) => {

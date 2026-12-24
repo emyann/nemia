@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { Grant } from '../../contracts/wall.contract.ts';
+import type { Grant, WallMount } from '../../contracts/wall.contract.ts';
 import { elapsedMs, type Instant } from '../core/clock.ts';
 import { instantNow } from '../core/engine/now.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
@@ -251,12 +251,14 @@ export const wallNow = Effect.promise(machine.now);
 /** What a start is refused with before the machine's wall was read once. */
 export const UNREAD = 'Whether this machine can wall its sessions is not read yet: start the session again.';
 
-/** The path `p` as the disk has it, or `p` where it does not exist. */
+/** The path `p` as the disk has it; for one that does not exist, its name in its folder as the disk has that. */
 const realOf = (p: string) => {
-  try {
-    return fs.realpathSync(p);
-  } catch {
-    return p;
+  for (let at = p; ; at = path.dirname(at)) {
+    try {
+      return path.join(fs.realpathSync(at), path.relative(at, p));
+    } catch {
+      if (path.dirname(at) === at) return p;
+    }
   }
 };
 
@@ -342,6 +344,29 @@ const filesOf = (files: readonly WrapFile[] = []) => ({
   reads: files.flatMap((f) => (f.write === true ? [] : [f.path])).filter(exists),
 });
 
+/**
+ * The mounts a wall is asked to give: each of `mounts` but a read-only one that is not there, which has nothing to read and which
+ * bubblewrap refuses to bind. Two that are not there are kept: a writable one, and a read-only one inside a folder the session writes
+ * (`writes` or a writable mount), which the session could otherwise make. Seatbelt names a path that is not there; on Linux the start is
+ * refused for it (`missingOf`).
+ */
+const mountsThere = (mounts: readonly WallMount[], writes: readonly string[]) => {
+  const written = [...writes, ...mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))];
+  return mounts.filter((m) => !m.readOnly || exists(m.path) || written.some((w) => holds(w, m.path)));
+};
+
+/**
+ * Why bubblewrap could not give one of `mounts`, the kept ones, naming the first that is not there; undefined where it can give each, and
+ * on macOS. Said before the start, so it is the attempt's own refusal for every harness: a command's stderr, where bubblewrap would say
+ * it, reads as the command's.
+ */
+const missingOf = (mounts: readonly WallMount[]) => {
+  const missing = process.platform === 'darwin' ? undefined : mounts.find((m) => !exists(m.path));
+  if (missing === undefined) return undefined;
+  const why = missing.readOnly ? 'the session could make it, in a folder it writes' : 'what the session writes there would be lost';
+  return `The wall cannot give \`${missing.path}\`: it is not there, and ${why}. Make the folder, or take it off what the task is given, and try again.`;
+};
+
 /** A path in the profile's quotes. */
 const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
@@ -415,8 +440,8 @@ export const seatbeltProfileOf = (
 /**
  * The wall backend: the host's scope and memory words (`hostBackend`), and every other word but `networkNone` held by the system. A
  * request is placed with a `wrap` that puts the harness's command behind the wall, or refused with words naming the folder it was
- * handed and the denied folder that folder holds (fail closed). It declares the pid namespace it gives: `own` on Linux and WSL2,
- * `shared` on macOS.
+ * handed and the denied folder that folder holds (fail closed), or a mount that is not there and cannot be left
+ * out (`missingOf`). It declares the pid namespace it gives: `own` on Linux and WSL2, `shared` on macOS.
  * @param at Where the scope is made, the runtime's store and the engine's `wall.reads` and `wall.denied`.
  */
 export const wallBackend = (at: WallAt) => {
@@ -461,8 +486,13 @@ export const wallBackend = (at: WallAt) => {
       if (scoped !== undefined && 'refused' in scoped) return scoped;
       const denied = deniedNow();
       const cwd = realOf(r.cwd);
-      const mounts = (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly }));
       const machine = machineOf(r, own, reads, at);
+      const mounts = mountsThere(
+        (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly })),
+        [cwd, ...machine.writes],
+      );
+      const missing = missingOf(mounts);
+      if (missing !== undefined) return { refused: missing };
       const given = { cwd, mounts, writes: machine.writes, reads: machine.reads, denied };
       const first = wallOf(given);
       if (first.kind === 'refused') {

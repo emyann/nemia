@@ -26,6 +26,7 @@
  * background tasks off (`CLAUDE_JOB_ENV`, laid on its session's own environment by `attachedOptions`).
  */
 import { Effect, Schema } from 'effect';
+import fs from 'node:fs';
 import path from 'node:path';
 import { claudeOwn, claudeReads } from './folder.ts';
 import { claudeHandedOn } from './handed.ts';
@@ -45,7 +46,7 @@ import {
   type StartEvent,
 } from '../detached/detached.ts';
 import { readJobHold, type JobHold } from './job-hold.ts';
-import { sessionDrainFile, sessionDrainOf } from '../../core/engine/drain.ts';
+import { sessionDrainFile, sessionDrainFolder, sessionDrainOf } from '../../core/engine/drain.ts';
 import { claudeTranscriptEvents, claudeTranscriptFile, claudeTranscriptRecords, claudeTranscriptSpent } from './transcript.ts';
 import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, bridgeAsked, claudeRefuses } from './vocabulary.ts';
 import { claudePartials, claudeStreamKept, claudeStreamOutput } from '../detached/output.ts';
@@ -111,7 +112,7 @@ const HEARD_FILE = 'heard';
  * — and, where the task asks for a bridge (`bridgeAsked`), the file its process writes the bridge's facts on (`bridgeFile`), in its
  * run's own folder, which the runner makes anew at each spawn. Where it is handed the store a
  * job is held by (`hold`), the job's hold file there (`holdFile`), the store's sessions' drain
- * (`drainFile`), and the bounds a test shortened (`holdMs`, `holdPollMs`), each only where given.
+ * (`drainFile`), whose folder is made here, and the bounds a test shortened (`holdMs`, `holdPollMs`), each only where given.
  *
  * Before any of it, the Claude Code the session would run (`executable`) is asked whether this machine is signed in, within `signInMs`
  * (`claudeSignedOutRefusal`): signed out, or with no answer, the spawn is refused, before anything runs. Where neither `executable` nor
@@ -139,10 +140,12 @@ const claudePrepare = (
 
 /**
  * The hold a job's process is handed (`claudePrepare`): none without a store; with one, its hold file and the file it keeps
- * the newest event it hears of the plan on, both in its run's own folder.
+ * the newest event it hears of the plan on, both in its run's own folder, and the sessions' drain. The drain's folder is made, so it is
+ * there for a wall to give where no pause was ever put, and a pause put later is seen in it.
  */
 const holdIo = (own: (file: string) => string, hold?: JobHoldOptions) => {
   if (hold === undefined) return {};
+  fs.mkdirSync(sessionDrainFolder(hold.root), { recursive: true });
   return {
     holdFile: own(HOLD_FILE),
     heardFile: own(HEARD_FILE),

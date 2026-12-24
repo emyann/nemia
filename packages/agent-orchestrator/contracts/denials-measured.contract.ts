@@ -8,9 +8,7 @@
  * task is null and never counted as one that kept every rule (`rulesOfTry`).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-
-/** Why nobody judged a refused call, in the runtime's words (agent-runtime's `UncheckedReason`). */
-export type UncheckedReason = 'NoCheckInSession' | 'NoVerdict' | 'NobodyToAsk' | 'Unknown';
+import type { UncheckedReason } from 'objects';
 
 /**
  * A denied call as the runtime records it (agent-runtime's `Denial`): a Bash call's `command` is its redacted text, and `unchecked` why

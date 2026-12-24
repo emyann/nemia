@@ -27,6 +27,7 @@ import {
   upgraded,
   type FactoryLine,
   type FeedConflicts,
+  type FeedDenial,
   type FeedLine,
   type FeedPause,
   type FeedReadiness,
@@ -65,7 +66,7 @@ const storeLines = () => readFeed(ROOT, 0).lines.filter(isStoreLine) satisfies S
 const factoryLines = () => readFeed(ROOT, 0).lines.filter(isFactoryLine) satisfies FactoryLine[];
 
 /** What a pass judged of a step at work, with the calls `denials` says it was denied, and the labels a filing gives it. */
-const atWork = (denials: readonly { step: string; try: number; call: string }[]) =>
+const atWork = (denials: readonly FeedDenial[]) =>
   ({
     run: { word: 'running' },
     labels: { run: 'r-1', factory: 'nemia', workflow: 'build' },
@@ -140,6 +141,21 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     assert.equal(shots().length, 2, 'a daemon with no fold reads the feed and writes neither of them again');
     recordFeed(ROOT, new Map([['r-1', atWork([push, push, push])]]), { at, memo: restarted });
     assert.equal(shots().length, 3, 'nor misses the third');
+  });
+  test('a call nobody judged writes one line of its own over any passes, and one said denied while live keeps that line and gains one', () => {
+    emptyStore();
+    const at = '2026-10-16T04:00:00.000Z';
+    const live = { step: 'plan', try: 1, call: 'Bash(make)' };
+    const told: FeedDenial = { ...live, unchecked: 'NoVerdict' };
+    const said = () => lines().flatMap((l) => (l.call === undefined ? [] : [[l.run, l.reason, l.word]]));
+    for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-1', atWork([told])]]), { at, memo: freshMemo() });
+    assert.deepEqual(said(), [['r-1', 'ToolUnchecked', 'not checked: Bash(make)']]);
+    recordFeed(ROOT, new Map([['r-2', atWork([live])]]), { at, memo: freshMemo() });
+    for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-2', atWork([told])]]), { at, memo: freshMemo() });
+    assert.deepEqual(said().slice(1), [
+      ['r-2', 'ToolDenied', 'denied: Bash(make)'],
+      ['r-2', 'ToolUnchecked', 'not checked: Bash(make)'],
+    ]);
   });
   test('REFUSED: a one-shot is counted by the step and the try, not by what it reads back as a message', () => {
     emptyStore();

@@ -11,6 +11,7 @@ import type { Run, StepRecord, TaskPhase } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { ModelLists } from '../workflow/index.ts';
 import type { SpendOf } from '../status/status.ts';
+import type { RefusedCalls } from '../keys/index.ts';
 import type { Closeout } from '../closeout/closeout.ts';
 import type { Verdict } from '../check/check.ts';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
@@ -37,6 +38,11 @@ const retryRefusal = (...args: Parameters<typeof retryRefused>) => retryRefused(
 import { retrySection } from '../brief/brief-sections.ts';
 import { answerIn, deniedWords, harnessWaitLine, waitingWords } from '../list/list.ts';
 import { names, phases, run, step, STEPS } from '../../test/assessed.ts';
+
+/** The refused calls of a try whose `denied` were each judged. */
+const judged = (...denied: string[]) => ({ denied, unchecked: [] }) satisfies RefusedCalls;
+/** A call nobody judged. */
+const UNJUDGED: RefusedCalls['unchecked'][number] = { call: 'Bash(make)', reason: 'NoVerdict' };
 
 const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 const signedDone = () => ({ outcome: 'done', summary: 's', artifacts: [], needs: undefined }) satisfies Closeout;
@@ -593,7 +599,7 @@ describe('retrySection: what a try is told of why it was filed', () => {
       mode: 'fresh',
       resumed: false,
       status: 'denied',
-      denied: ['Write(/tmp/w/notes.md)', 'Bash(pytest)'],
+      refusedCalls: judged('Write(/tmp/w/notes.md)', 'Bash(pytest)'),
     });
     assert.match(
       brief,
@@ -601,10 +607,26 @@ describe('retrySection: what a try is told of why it was filed', () => {
     );
     assert.match(brief, /## What your session was denied\n\n```text\nWrite\(\/tmp\/w\/notes\.md\)\nBash\(pytest\)\n```/);
     assert.doesNotMatch(
-      retrySection(step('implement'), { try: 2, by: 'ask', mode: 'fresh', resumed: false, status: 'unsigned', denied: ['Bash(pytest)'] }),
+      retrySection(step('implement'), {
+        try: 2,
+        by: 'ask',
+        mode: 'fresh',
+        resumed: false,
+        status: 'unsigned',
+        refusedCalls: judged('Bash(pytest)'),
+      }),
       /What your session was denied/,
       'only when it is why',
     );
+  });
+  test('a try refused only calls nobody judged is told the same call may pass, never that it will be denied again; beside a judged one, both', () => {
+    const told = (refusedCalls: RefusedCalls) =>
+      retrySection(step('implement'), { try: 2, by: 'ask', mode: 'fresh', resumed: false, status: 'denied', refusedCalls });
+    const alone = told({ denied: [], unchecked: [UNJUDGED] });
+    assert.match(alone, /may pass this time[^]*```text\nBash\(make\)\n```/);
+    assert.doesNotMatch(alone, /denied again/);
+    const both = told({ ...judged('Bash(pytest)'), unchecked: [UNJUDGED] });
+    assert.match(both, /denied again[^]*```text\nBash\(pytest\)\n```[^]*may pass this time[^]*```text\nBash\(make\)\n```/);
   });
 });
 
@@ -660,23 +682,36 @@ describe('deniedWords: each denied call as a rule names it, one line, the rest c
     ['five named, the rest counted', ['A', 'B', 'C', 'D', 'E', 'F', 'G'], 'denied: A, B, C, D, E and 2 more'],
     ['five named, none counted', ['A', 'B', 'C', 'D', 'E'], 'denied: A, B, C, D, E'],
   ];
-  for (const [name, denied, said] of rows) test(name, () => assert.equal(deniedWords(denied), said));
+  for (const [name, denied, said] of rows) test(name, () => assert.equal(deniedWords(judged(...denied)), said));
+  test('a call nobody judged is said apart, alone or after the judged ones', () => {
+    assert.equal(deniedWords({ denied: [], unchecked: [UNJUDGED] }), 'not checked: Bash(make)');
+    assert.equal(deniedWords({ ...judged('WebFetch'), unchecked: [UNJUDGED] }), 'denied: WebFetch · not checked: Bash(make)');
+  });
   test('nothing in the words a padded line cannot hold', () => {
-    assert.doesNotMatch(deniedWords(['Edit(/tmp/a\nb)', 'Bash(rm\t-rf)']), /\s\s|[\n\r\t]/);
+    assert.doesNotMatch(deniedWords(judged('Edit(/tmp/a\nb)', 'Bash(rm\t-rf)')), /\s\s|[\n\r\t]/);
   });
 });
 
 describe('deniedOffer: each rule once, one line, the first five named and the rest counted', () => {
   test('one rule, which allows it', () => {
-    assert.match(deniedOffer(['Skill(look)']), /its try a call, .* add Skill\(look\) to the folder's allowedTools:, which allows it\./);
+    assert.match(
+      deniedOffer(judged('Skill(look)')),
+      /its try a call, .* add Skill\(look\) to the folder's allowedTools:, which allows it\./,
+    );
   });
   test('each rule once, five named and the rest counted', () => {
-    const many = deniedOffer(['Bash(a)', 'Bash(b)', 'Bash(c)', 'Bash(d)', 'Bash(e)', 'Bash(f)', 'Bash(a)']);
+    const many = deniedOffer(judged('Bash(a)', 'Bash(b)', 'Bash(c)', 'Bash(d)', 'Bash(e)', 'Bash(f)', 'Bash(a)'));
     assert.match(many, /add Bash\(a:\*\), Bash\(b:\*\), Bash\(c:\*\), Bash\(d:\*\), Bash\(e:\*\) and 1 more \(nemia logs\) to/);
   });
-  test("the harness's words made one line", () => assert.doesNotMatch(deniedOffer(['Bash(rm\n-rf)']), /[\n\t]/));
+  test('a call nobody judged is offered no rule, alone or beside a judged one', () => {
+    assert.doesNotMatch(deniedOffer({ denied: [], unchecked: [UNJUDGED] }), /allowedTools:|again/);
+    const both = deniedOffer({ ...judged('Bash(pytest)'), unchecked: [UNJUDGED] });
+    names(both, 'Bash(pytest:*)', 'Bash(make)');
+    assert.doesNotMatch(both, /Bash\(make:\*\)/);
+  });
+  test("the harness's words made one line", () => assert.doesNotMatch(deniedOffer(judged('Bash(rm\n-rf)')), /[\n\t]/));
   test('every call its own deny: nothing to add, and which rule is said', () => {
-    const only = deniedOffer(['SendMessage'], { disallowedTools: ['SendMessage'] });
+    const only = deniedOffer(judged('SendMessage'), { disallowedTools: ['SendMessage'] });
     assert.doesNotMatch(only, /add .* to the folder's allowedTools:/);
     assert.match(
       only,
@@ -684,7 +719,9 @@ describe('deniedOffer: each rule once, one line, the first five named and the re
     );
   });
   test('calls its own deny beside one it does not: the rule for that one, and which rules are at work for them', () => {
-    const mixed = deniedOffer(['Bash(npm)', 'SendMessage', 'Bash(pytest)'], { disallowedTools: ['Bash(npm run build)', 'SendMessage'] });
+    const mixed = deniedOffer(judged('Bash(npm)', 'SendMessage', 'Bash(pytest)'), {
+      disallowedTools: ['Bash(npm run build)', 'SendMessage'],
+    });
     names(mixed, 'Bash(pytest:*)', 'Bash(npm), SendMessage', '(Bash(npm run build), SendMessage)', 'no rule is offered for them');
   });
 });

@@ -13,6 +13,7 @@
  * counted on the first pass that reads its attempt ended and past those the tick has counted (`deniedCounted`). A gate approved on a try
  * that answered an earlier try's session is timed only while the run's timeline is still to hand over (`runTimed` is `false`).
  */
+import type { UncheckedReason } from 'objects';
 import { runNamespace } from '../run-list/index.ts';
 import { approvalsOf } from '../wait-point/wait-point.ts';
 import path from 'node:path';
@@ -114,8 +115,11 @@ export type StepFact =
   | DeniedFact
   | TimelineFact;
 
-/** A call a harness denied a session, as the engine keeps it on the attempt: the tool, and what of it where the harness said. */
-export type DeniedCall = { tool: string; what?: string };
+/**
+ * A call a harness denied a session, as the engine keeps it on the attempt: the tool, what of it where the harness said, and why nobody
+ * judged it where it was refused unjudged.
+ */
+export type DeniedCall = { tool: string; what?: string; unchecked?: UncheckedReason };
 
 /**
  * The engine's view of a task, as far as a fact reads it: its attempts, a check's with its exit code and a session's with the calls it was
@@ -401,7 +405,8 @@ export function onceFacts(
 /**
  * One call a harness denied a step's session, for a span of its own and no metric: the step's four labels (`stepKeys`, no outcome: a call
  * is denied whatever its try comes to), the run, the session's task, the tool denied and the call as a permission rule names it
- * (`Skill(look)`), when its attempt ended (`at`), and which attempt of the task that was, from 1.
+ * (`Skill(look)`), why nobody judged it (`unchecked`, `none` for a call judged), when its attempt ended (`at`), and which attempt of the
+ * task that was, from 1.
  */
 export type DeniedFact = {
   metric: 'denied';
@@ -410,6 +415,7 @@ export type DeniedFact = {
   task: string;
   tool: string;
   call: string;
+  unchecked: UncheckedReason | 'none';
   at: string;
   attempt: number;
 };
@@ -451,6 +457,7 @@ export function deniedCalls(
           task: taskId,
           tool: d.tool,
           call: callOf(d),
+          unchecked: d.unchecked ?? 'none',
           at,
           attempt: i + 1,
         })) satisfies DeniedFact[];

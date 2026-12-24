@@ -40,6 +40,7 @@ import { takeoverLine, type DaemonStanding } from '../daemon/daemon.ts';
 import {
   DAEMON_STARTED,
   DENIED,
+  NOT_CHECKED,
   isOnce,
   codesOf,
   messageOf,
@@ -55,7 +56,7 @@ import {
   type LineType,
 } from './reason.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
-import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
+import type { Actor, EventRequest, EventWaits, Readiness, UncheckedReason } from 'objects';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import type { ConflictsDue } from '../../contracts/conflicts-said.contract.ts';
 import type { AddsMissingDue } from '../../contracts/adds-missing-said.contract.ts';
@@ -88,9 +89,9 @@ export type FeedLabels = ClosedFeedLabels & Readonly<Record<string, string>>;
  * What a v1 line says besides the four fields it keeps for one release: its version, what it is about (`involved`), its labels, the
  * `reason` a machine selects on and what qualifies it (`on`, what a `Waiting` line waits on; `via`, where an `AwaitingAnswer` line's
  * answer is asked), how serious it is (`type`), whether it waits on a person (`waits`), who wrote it (`source`) and the
- * `message` a person reads. And, on a `ToolDenied` one-shot alone, the `call` the harness denied, as `denialText` spells it, and `try`,
- * the step's try it belongs to, from 1 — the two fields a selector matches a denial by, and the two the tick counts the denials already
- * written by.
+ * `message` a person reads. And, on a `ToolDenied` or a `ToolUnchecked` one-shot alone, the `call` the harness refused, as `denialText`
+ * spells it, and `try`, the step's try it belongs to, from 1 — the two fields a selector matches a denial by, and the two the tick counts
+ * the denials already written by.
  *
  * Every one is optional on the type, because a line read off a feed written by an older `nemia` has none: `upgraded` is the one door
  * that fills them in, and every reader downstream of it sees them all.
@@ -1002,7 +1003,7 @@ function waitLines(fold: FeedFold, at: string, waits: FeedWaits) {
 /** One call a step's sessions were denied, as the one-shot the feed writes of it: the call in its word and as a field of its own. */
 const denialOnce = (d: FeedDenial) => ({
   step: d.step,
-  word: `${DENIED}${d.call}`,
+  word: `${d.unchecked === undefined ? DENIED : NOT_CHECKED}${d.call}`,
   note: `try ${d.try}`,
   call: d.call,
   try: d.try,
@@ -1311,10 +1312,12 @@ export type FeedCloseout = { step: string; try: number; said: unknown; read: Clo
 
 /**
  * One call a step's sessions were denied, as a pass read it off the task's view: the step, the try it belongs to (from 1, as the task's
- * attempts are ordered), and the call in the runtime's words (`denialText`). What a `ToolDenied` one-shot is written from
- * (`denialLines`), in the order the runtime journalled them.
+ * attempts are ordered), the call in the runtime's words (`denialText`), and why nobody judged it where the runtime says so. What a
+ * `ToolDenied` one-shot is written from, or a `ToolUnchecked` one where nobody judged the call (`denialOnce`), in the order the runtime
+ * journalled them. A call's reason is known once its turn ends: one first said denied while the session worked gets a `ToolUnchecked`
+ * line then, and keeps the first.
  */
-export type FeedDenial = { step: string; try: number; call: string };
+export type FeedDenial = { step: string; try: number; call: string; unchecked?: UncheckedReason };
 
 /**
  * The engine's word for a task, as the feed keeps it: every word of a session at work — `starting`, `working`, `quiescent`, `ending`,

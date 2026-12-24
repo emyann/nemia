@@ -9,7 +9,7 @@ import type { CatalogTrust, Program, ProposalPhase } from 'objects';
 import type { DutySaid, WorktreeSaid } from '../../contracts/run-owes.contract.ts';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
-import type { NodeKind, StepCheck, TryCause, WaitOn } from 'objects';
+import type { NodeKind, StepCheck, TryCause, UncheckedReason, WaitOn } from 'objects';
 
 /** A check's verdict: its result, and the code it exited with. */
 type CheckVerdict = NonNullable<StepCheck['verdict']>;
@@ -162,7 +162,7 @@ export const PERSON: Record<StepState, PersonWords> = {
   },
   denied: {
     rail: 'retry',
-    meaning: 'Refused a call. Allow it in a new run.',
+    meaning: 'Refused a call. Try it again.',
     tag: () => 'tool refused',
     sentence: (wait) => `${named(wait.step)} was refused a tool it called. Try it again.`,
     open: opens,
@@ -462,6 +462,7 @@ export const OFFERS = {
   },
   denied: {
     said: (calls: string | null) => `was denied a call${calls ? ` (${calls})` : ''}; a new run can allow it`,
+    unjudged: (calls: string | null) => `was refused a call${calls ? ` (${calls})` : ''}; a new try may pass`,
     form: (step: string) => `Try ${step} again`,
     field: toTell,
     placeholder: TELL_IT,
@@ -530,6 +531,14 @@ export const TRY_WORDS: Readonly<Record<TryCause, string>> = {
   merge: 'merge',
   condition: 'condition changed',
   back: 'back',
+};
+
+/** Why nobody judged a call its harness refused, as a step's facts say it beside the call. */
+export const UNCHECKED_WORDS: Readonly<Record<UncheckedReason, string>> = {
+  NoCheckInSession: 'no check in this session',
+  NoVerdict: 'the check gave no answer',
+  NobodyToAsk: 'nobody to ask',
+  Unknown: 'unknown',
 };
 
 /** What every offer's words hold (`OFFERS`). */

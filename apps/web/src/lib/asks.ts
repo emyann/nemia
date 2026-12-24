@@ -168,7 +168,8 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  *              and where a check did not pass, the check run again; first, when it did not finish
  *   denied     its harness denied its try a call, and it says `denials: fail`: another session, a new one first, as the CLI's `decide`
  *              offers it — the run's `allowedTools:` is frozen, so a try is denied the same call again. `calls` is the line naming them
- *              (`StepNeeds.denied`)
+ *              (`StepNeeds.denied`), and `judged` whether any of them was judged: a call nobody judged needs no allow, and a new try may
+ *              pass
  *   raise      a try of it, or its loop's round, has to carry a raise of its cap (`StepRaise`): over its budget, ended at it, or a check
  *              that did not finish past it. With its try — the CLI's `retry --budget`, a continue or a new session, and for a step that
  *              signed off blocked the answer to its `needs` beside it (`--message`), or its check again, which needs no raise — or with
@@ -194,7 +195,7 @@ export type Offer =
       unfinished: boolean;
       failed: FailedCheck | null;
     }
-  | { step: string; case: 'denied'; kind: 'retry'; calls: string | null }
+  | { step: string; case: 'denied'; kind: 'retry'; calls: string | null; judged: boolean }
   | ({
       step: string;
       case: 'raise';
@@ -306,7 +307,10 @@ export function offersOf(run: Offerable) {
     }
     if (answers === 'retry')
       return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null }];
-    if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null }];
+    if (answers === 'denied') {
+      const judged = Boolean(step.denied?.calls.length);
+      return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null, judged }];
+    }
     if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];
   }) satisfies Offer[];

@@ -828,6 +828,17 @@ export const GATE_BUDGETS_FROM = ['proposed', 'approved'] as const;
 export type GateBudgetsFrom = (typeof GATE_BUDGETS_FROM)[number];
 
 /**
+ * Why nobody judged a call a harness refused: its safety check does not run for the session (`NoCheckInSession`), gave no verdict on the
+ * call, as in an outage (`NoVerdict`), the call needed a person in the check's place and none could be asked (`NobodyToAsk`), or a word
+ * of the harness this version does not know (`Unknown`). The runtime's own words (`UncheckedReason`, `agent-runtime`), which this
+ * package never imports, so the orchestrator holds the two sets equal.
+ */
+export const UNCHECKED_REASONS = ['NoCheckInSession', 'NoVerdict', 'NobodyToAsk', 'Unknown'] as const;
+
+/** One of `UNCHECKED_REASONS`. */
+export type UncheckedReason = (typeof UNCHECKED_REASONS)[number];
+
+/**
  * The reasons an Event is served under: the feed's codes, in its table's order (`REASONS`, agent-orchestrator's `src/feed/reason.ts`),
  * `Unknown` among them, the word a line whose reason this `nemia` does not know is served as.
  */
@@ -856,6 +867,7 @@ export const EVENT_REASONS = [
   'Unsigned',
   'UnreadableCloseout',
   'ToolDenied',
+  'ToolUnchecked',
   'Approved',
   'CancelAsked',
   'HoldPut',

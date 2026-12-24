@@ -85,16 +85,16 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
  * what its session cost, `check` its check's verdict, null with no check, and `gateWaitMs` the wait for a person's approval of this try:
  * each null where not measured. A try that answered an earlier try's session is a fact of its own, ended when its turn did, with no run
  * time and no cost of its own, as a recheck's try has none: the session's are on the try that filed it.
- * `denied` names each call its session was refused, one per call; null for a try that ran no session of its own (a recheck's), and for a
- * session an end of which does not say its denials (`deniedCallsOf`: a harness that cannot say, an older journal). `skills` names
- * each skill its session loaded, one per load, `[]` for none; null for a try with no session of its own, and for a session an end of which
- * does not say what it loaded (`skillsLoadedOf`). `due` holds each of the step's frozen skills, and each skill of the run's frozen home its
- * session was offered, that declares paths (`applies:`), and whether a file the session read or wrote is one of them (`skillsDueOf`);
- * null for a try with no session of its own, and where an end of it does not say its files. `rules` holds each rule the step's frozen
- * skills declare, kept or broken by `denied` (`rulesOfTry`), `[]` with none declared; null where `denied` is. `tallies` holds each
- * count the frozen step declares (`tally:`), valued off its session's own closeout (`tallyValuesIn`): `[]` with none declared, and
- * each value null for a try with no session of its own or whose closeout does not hold it;
- * a `field.key=*` entry has no value there, so no fact.
+ * `denied` names each call its session was refused, one per call, one nobody judged left out (`deniedApart`); null for a try that ran no
+ * session of its own (a recheck's), and for a session an end of which does not say its denials (`deniedCallsOf`: a harness that cannot
+ * say, an older journal). `skills` names each skill its session loaded, one per load, `[]` for none; null for a try with no session of
+ * its own, and for a session an end of which does not say what it loaded (`skillsLoadedOf`). `due` holds each of the step's frozen
+ * skills, and each skill of the run's frozen home its session was offered, that declares paths (`applies:`), and whether a file the
+ * session read or wrote is one of them (`skillsDueOf`); null for a try with no session of its own, and where an end of it does not say
+ * its files. `rules` holds each rule the step's frozen skills declare, kept or broken by every call it was refused, judged or not
+ * (`rulesOfTry`), `[]` with none declared; null where `denied` is. `tallies` holds each count the frozen step declares (`tally:`), valued
+ * off its session's own closeout (`tallyValuesIn`): `[]` with none declared, and each value null for a try with no session of its own or
+ * whose closeout does not hold it; a `field.key=*` entry has no value there, so no fact.
  */
 export type TryFact = RunKeys & {
   day: string;
@@ -331,7 +331,8 @@ export type RunRead = {
   verdictOf: (checkTaskId: string) => CheckEnding | null;
   spendOf: SpendOf;
   closeoutOf: (step: string) => Closeout | undefined;
-  deniedOf: (taskId: string) => string[] | null;
+  /** The calls a task's sessions were refused: the judged ones (`denied`), and `every` one, judged or not; null where not measured. */
+  refusedOf: (taskId: string) => { denied: string[]; every: string[] } | null;
   deniedCommandsOf: (taskId: string) => Array<{ call: string; command: string }> | null;
   offeredOf: (taskId: string, given: readonly string[]) => string[] | null;
   costOf: (step: StepSpec, skill: string) => { listed: number; perTurn: number } | null;
@@ -424,7 +425,8 @@ function tryFactsOf(r: RunRead) {
     (r.timeline.steps[step.name] ?? []).flatMap((t) => {
       const end = tryEndOf(t);
       if (!end) return [];
-      const denied = t.session ? r.deniedOf(t.session.taskId) : null;
+      const refused = t.session ? r.refusedOf(t.session.taskId) : null;
+      const denied = refused && refused.denied;
       const waited = waits.filter((w) => w.step === step.name && w.try === t.try);
       const checkMs = checksMsOf(t, waited, step.name);
       return [
@@ -442,7 +444,7 @@ function tryFactsOf(r: RunRead) {
           gateWaitMs: gateWaitOf(r.run, r.timeline, step, t),
           denied,
           ...sessionFactsOf(r, step, t, denied),
-          rules: rulesOfTry(denied, r.rulesOf(step)),
+          rules: rulesOfTry(refused && refused.every, r.rulesOf(step)),
           tallies: (step.tally ?? []).flatMap((tally) =>
             tallyValuesIn(tally, t.session ? r.closeoutOfTask(t.session.taskId)?.output : undefined),
           ),

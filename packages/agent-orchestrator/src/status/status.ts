@@ -465,8 +465,8 @@ const rechecked = (st: StepRecord) => {
 /**
  * Whether a closeout a step gave is one the run does not accept, which reads `unsigned`: short of a field the step owes (`owedFields`), a
  * looping step's with no yes or no for `again`, one that named a file the run did not have when it signed off, as the tick read it
- * (`lackedOf`), one that asks a wait the store refuses (`refusedAsksOf`), or one the run refuses (`closeoutRefusals`: a `needs` on a
- * `done` v1 closeout, a question field that does not read).
+ * (`lackedOf`), one that asks a wait or lists a card the store refuses (`refusedAsksOf`), or one the run refuses (`closeoutRefusals`: a
+ * `needs` on a `done` v1 closeout, a question field that does not read).
  */
 const unaccepted = (step: StepSpec, run: Run, steps: readonly StepSpec[], said: Closeout) =>
   declaredOutput(step, said, owedFields(step, run, steps, said)).missing.length > 0 ||

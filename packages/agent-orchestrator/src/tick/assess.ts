@@ -365,7 +365,7 @@ function stoppedOnWord(each: ReadonlyArray<{ status: StepStatus; own: StepStatus
  * @param step The step the try is of, or undefined where the run's steps do not hold it.
  * @param said The last try's closeout, or undefined where it gave none.
  * @param steps The steps the run is judged by.
- * @param asks Why the store refused each wait it asked (`refusedAsksOf`), none where absent.
+ * @param asks Why the store refused each wait it asked and each card it listed (`refusedAsksOf`), none where absent.
  */
 export const refusedTold = (
   step: StepSpec | undefined,

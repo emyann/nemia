@@ -112,7 +112,9 @@ change is not done, and the run's page says it was declined at the gate. Declini
 twice; two cards may share a title. A card it files carries each named file under the same name and the same File, with no bytes
 copied. One with `patch` writes the whole body and the label edits of the card, at the version the step read. A `patch` that names files
 replaces the card's files with them, and one with empty `files` keeps the card's own. A name that the run's card does not carry, or any
-name in a run started from no card, stops the node: its record names the file and the card, and the next pass tries again. One with `delete` removes a card that is not started, and never the run's own card. A card that is gone, started, written since the
+name in a run started from no card, is refused when the step signs off, and so is a label value that the factory does not take: the step is asked
+to correct its list before you see the gate. If the factory stops taking a value after that, the card is marked refused with the reason, the
+other cards are filed, and the run goes on. You then file the refused card yourself. One with `delete` removes a card that is not started, and never the run's own card. A card that is gone, started, written since the
 step read it, or the run's own is skipped with a line, never failed. The node's record says one line for each card.
 
 An item of kind `Proposal` is a change to definitions (agents, workflows, skills, settings), said as the objects `nemia propose` takes, with a

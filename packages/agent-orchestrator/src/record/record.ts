@@ -433,7 +433,7 @@ export type StepRecord = {
     | { runs: readonly { part: string; run: string; at: string }[] }
     | { card: string; at: string }
     | {
-        cards: readonly { card: string; act: CardAct }[];
+        cards: readonly { card: string; act: CardAct; message?: string }[];
         proposals?: readonly { item: string; proposal: string | null; act: ProposalAct; message?: string }[];
         at: string;
       };
@@ -456,8 +456,9 @@ export type StepRecord = {
    */
   filesRead?: FilesRead;
   /**
-   * The waits of the current task's closeout that the store refused (`readAsks`), by the ask's name, each with why and what to do: read
-   * once a task, as `filesRead` is, and kept and dropped with it. A step with one reads `unsigned`.
+   * The waits of the current task's closeout that the store refused (`readAsks`), by the ask's name, and the cards it lists that the store
+   * refused, by their field and name (`changes[<name>]`), each with why and what to do: read once a task, as `filesRead` is, and kept and
+   * dropped with it. A step with one reads `unsigned`.
    */
   asksRead?: { taskId: string; refused: Readonly<Record<string, string>> };
   /**
@@ -510,7 +511,8 @@ export const lackedOf = (record: StepRecord | undefined) =>
     : [];
 
 /**
- * Why the store refused each wait the closeout of the task a step is on asked for (`StepRecord.asksRead`): none of another task's.
+ * Why the store refused each wait the closeout of the task a step is on asked for, and each card it listed (`StepRecord.asksRead`): none
+ * of another task's.
  * @param record The step's record; undefined where the step has none.
  */
 export const refusedAsksOf = (record: StepRecord | undefined) =>

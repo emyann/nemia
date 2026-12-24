@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import { Cause, Clock, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
-import type { Args } from '../../command/command.ts';
+import { shellArg, type Args } from '../../command/command.ts';
 import { Conflict as Conflicted, Invalid } from '../../refusal/refusal.ts';
 import { DRY_RUN_ALL, type CatalogTrust } from 'objects';
 import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '../door/factories.store.ts';
@@ -45,7 +45,6 @@ import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
-import { shellArg } from '../../command/shell-arg.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { declaredSettings, removedOutputLines, type FactorySpec } from '../../template/index.ts';

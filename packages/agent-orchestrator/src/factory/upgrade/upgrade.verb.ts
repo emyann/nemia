@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tried } from '../../runtime-client.ts';
 import { DRY_RUN_ALL, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, type CatalogTrust } from 'objects';
-import type { Args } from '../../command/command.ts';
+import { shellArg, type Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { BLANK } from './blank.ts';
@@ -96,7 +96,6 @@ import {
 } from './index.ts';
 import type { Unrendered } from '../applied/pins.ts';
 import type { Status } from '../applied/applied.store.ts';
-import { shellArg } from '../../command/shell-arg.ts';
 import { planDigest } from '../../adopt/adopt.store.ts';
 
 /** A factory made from a template. */

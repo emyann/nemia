@@ -2,9 +2,8 @@
  * The words of an upgrade's `args`, read as the verb takes them: a flag's text, the words of one that takes many, the add-ons and blocks
  * attached, the renames, the `--set` words, and the words its line says again.
  */
-import type { Args } from '../../command/command.ts';
+import { shellArg, type Args } from '../../command/command.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
-import { shellArg } from '../../command/shell-arg.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 
 /**

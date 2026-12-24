@@ -145,6 +145,13 @@ describe('byHandOffers', () => {
   });
 });
 
+test('the mend of a condition whose program is down is what the program’s own status says', () => {
+  const offers = byHandOffers({ ...run(0), id: 'run-1' }, 'merge', ['ci'], {
+    writerOf: () => ({ program: 'ci-writer', phase: 'Down', message: 'what mends it' }),
+  });
+  assert.deepEqual([offers.ci?.reason, offers.ci?.message], ['Down', 'what mends it']);
+});
+
 describe('overdueConditions', () => {
   const HOUR = 3_600_000;
   const since = Date.parse('2026-11-26T10:00:00.000Z');

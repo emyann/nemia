@@ -19,6 +19,6 @@ export const Unwalled = Schema.optionalKey(
     fixes: WallFixes.annotate({ description: 'The commands that let the machine make a wall; empty where none would.' }),
   }).annotate({
     description:
-      "A warning, which refuses nothing: the template version counts on the machine's wall and this machine cannot make one. Absent where it can, or where the upgrade crosses into no version that counts on it.",
+      "A warning, which refuses nothing: the template version counts on the machine's wall and this machine cannot make one. Absent where it can, or where the upgrade neither crosses into a version that counts on it nor switches onto one from another template.",
   }),
 );

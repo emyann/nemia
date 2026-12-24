@@ -245,7 +245,7 @@
     },
     {
       "term": "Counts on the wall",
-      "meaning": "what a template version declares by `spec.upgrade.countsOnWall`: its agents' fences no longer refuse what the machine's wall holds. An upgrade that crosses into the version's major, and its `--dry-run`, warn where the machine cannot make a wall, with what to install (the plan's `unwalled`), and refuse nothing."
+      "meaning": "what a template version declares by `spec.upgrade.countsOnWall`: its agents' fences no longer refuse what the machine's wall holds. An upgrade that crosses into the version's major, or a switch onto it from another template whatever the two versions, warns, as its `--dry-run` does, where the machine cannot make a wall, with what to install (the plan's `unwalled`), and refuse nothing."
     },
     {
       "term": "Block",

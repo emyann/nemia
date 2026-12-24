@@ -59,7 +59,7 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
       countsOnWall: true
   ```
 
-  Only an upgrade into the version's major from a lower one reads it, and `nemia factory upgrade --dry-run` names each add-on it
+  Only an upgrade into the version's major from a lower one reads it, except `countsOnWall`, which a switch from another template reads too. And `nemia factory upgrade --dry-run` names each add-on it
   attaches and each setting removed. The add-ons it attaches go before the factory's others, as a factory's starting add-ons do, since they take over what the template itself held. Settings the add-on declares keep their values. `--detach <name>` goes without one, and
   `nemia template lint` refuses a name Nemia ships none of or a condition on a setting the version does not know.
 
@@ -68,7 +68,8 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
   `nemia template lint` refuses an entry whose step still declares the field.
 
   Set `countsOnWall` where the version's agents no longer refuse something because the wall stops it. On a machine that can't make a wall,
-  the preview and the upgrade then print `no wall:` with the commands that install one, before anything is written. They refuse nothing.
+  the preview and the upgrade then print `no wall:` with the commands that install one, before anything is written. They refuse nothing. A
+  switch from another template does the same, whatever the two version numbers are.
   Keep it in each later major that still counts on the wall, since an upgrade reads only the version it goes to.
 
 - `nemia template lint <folder>` checks a template's folder: every problem at once, each at its file and line.

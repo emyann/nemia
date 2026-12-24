@@ -81,6 +81,17 @@ async function made(name: string, sets: string[] = [], proofCommand = true, plan
   return dir;
 }
 
+/** The template in `dir` copied under the name `other`; the copy's folder. */
+function renamed(dir: string) {
+  const other = path.join(scratch('wf-declared-other-'), 'other');
+  fs.cpSync(dir, other, { recursive: true });
+  fs.writeFileSync(
+    path.join(other, 'nemia.yaml'),
+    fs.readFileSync(path.join(other, 'nemia.yaml'), 'utf8').replace(/^(\s+name:) mill$/m, '$1 other'),
+  );
+  return other;
+}
+
 describe('an upgrade into a major attaches the add-ons the version declares, picked by the settings the factory held', () => {
   test('remote on: proof is attached, with the words that picked it, remote said removed, and proofCommand carried into the add-on', async () => {
     const dir = await made('on', ['remote=true', 'proofCommand=x']);
@@ -190,15 +201,10 @@ describe('the declaration is read only where an upgrade crosses into a higher ma
     const plan = (await upgrade('detached', '--to', '1.0.0', '--detach', 'proof', '--dry-run')) as Plan;
     assert.equal(plan.addOns, undefined);
   });
-  test('a switch onto a template of another name reads no declaration', async () => {
+  test('a switch onto a template of another name attaches and removes nothing the version declares', async () => {
     const dir = await made('switch', ['remote=true']);
     millAfter(dir, REMOTE_PICKS);
-    const other = path.join(scratch('wf-declared-other-'), 'other');
-    fs.cpSync(dir, other, { recursive: true });
-    fs.writeFileSync(
-      path.join(other, 'nemia.yaml'),
-      fs.readFileSync(path.join(other, 'nemia.yaml'), 'utf8').replace(/^(\s+name:) mill$/m, '$1 other'),
-    );
+    const other = renamed(dir);
     const plan = (await upgrade('switch', '--to', '1.0.0', '--template', other, '--dry-run')) as Plan;
     assert.ok(plan.switched !== undefined, 'it is a switch');
     assert.equal(plan.addOns, undefined);
@@ -241,6 +247,19 @@ describe('a version that counts on the wall warns on a machine that cannot make 
     millAfter(dir, COUNTS, '1.1.0');
     noWall();
     assert.equal(((await upgrade('inside', '--to', '1.1.0', '--dry-run')) as Plan).unwalled, undefined);
+  });
+  test('a switch onto another template that counts on the wall warns, whatever the two versions', async () => {
+    const dir = await made('switched');
+    millAfter(dir, undefined);
+    await filed('switched', '--to', '1.0.0');
+    await reconciled(readFactoryAt(ROOT, 'switched') as never);
+    noWall();
+    for (const version of ['0.9.0', '1.0.0', '2.0.0']) {
+      millAfter(dir, COUNTS, version);
+      const plan = (await upgrade('switched', '--to', version, '--template', renamed(dir), '--dry-run')) as Plan;
+      assert.ok(plan.switched !== undefined, 'it is a switch');
+      assert.deepEqual(plan.unwalled, unwalled, version);
+    }
   });
 });
 

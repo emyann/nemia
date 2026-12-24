@@ -163,7 +163,9 @@ function filedLines(filed: FactoryUpgraded) {
 
 /**
  * What the upgrade `payload` of `factory` warns of a machine with no wall, read off its dry run, so it is said before the upgrade is
- * filed. None where the dry run is refused: the filing is refused too, in its own words.
+ * filed. None where the api refuses the dry run for what was asked: it refuses the filing too, in its own words. Any other failure of the
+ * dry run (no answer in time, one that does not read, the api's own error) says nothing of the filing, so it is thrown and nothing is
+ * filed.
  */
 async function warnedOf(factory: string, payload: FactoryUpgradeWrite) {
   try {
@@ -172,14 +174,14 @@ async function warnedOf(factory: string, payload: FactoryUpgradeWrite) {
     );
     return 'kind' in planned ? unwalledLines(planned) : [];
   } catch (err) {
-    if (err instanceof Refused) return [];
+    if (err instanceof Refused && err.status !== undefined && err.status.code < 500) return [];
     throw err;
   }
 }
 
 /**
- * `nemia factory upgrade`: an upgrade filed, by the plan's digest where its preview printed one; onto another version, what it warns of a
- * machine with no wall is printed first.
+ * `nemia factory upgrade`: an upgrade filed, by the plan's digest where its preview printed one; what it warns of a machine with no
+ * wall is printed first.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function factoryUpgrade(args: Args) {
@@ -202,7 +204,7 @@ export async function factoryUpgrade(args: Args) {
     said(planLines(planned));
     return 0;
   }
-  const warned = to === undefined ? [] : await warnedOf(factory, payload);
+  const warned = await warnedOf(factory, payload);
   if (warned.length) said(warned);
   const filed = await asked('factory upgrade', (c) => c.factories.upgrade({ params: { factory }, query: {}, payload }));
   if ('kind' in filed)

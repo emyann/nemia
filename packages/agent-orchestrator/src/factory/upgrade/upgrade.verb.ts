@@ -130,7 +130,7 @@ type Unwalled = Pick<Wall, 'message' | 'fixes'>;
 
 /**
  * The entries of `spec.upgrade` of the template `at` names, the keys it declares removed and whether it counts on the machine's wall:
- * what an upgrade that crosses into its major reads.
+ * what an upgrade that crosses into its major reads, and a switch onto it for the wall alone.
  */
 const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
   const place = yield* templateRead(at);
@@ -184,8 +184,8 @@ type Declared = {
 const NO_DECLARATION = { picks: [], holding: [], removed: [], countsOnWall: false } satisfies Declared;
 
 /**
- * What an upgrade onto a version that counts on the wall warns of: what the machine lacks to make one, whether or not a person allowed
- * bare; undefined where it walls its sessions.
+ * What an upgrade onto a version that counts on the wall, or a switch onto one whatever the two versions, warns of: what the
+ * machine lacks to make one, whether or not a person allowed bare; undefined where it walls its sessions.
  */
 const unwalledNow = Effect.fnUntraced(function* () {
   const { state, message, fixes } = yield* wallOf(yield* EngineService, yield* StoreRoot);
@@ -408,7 +408,8 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
     const when = declared.picks.find((one) => one.name === move.name)?.when;
     return when === undefined ? move : { ...move, when };
   });
-  const unwalled = declared.countsOnWall ? yield* unwalledNow() : undefined;
+  const { countsOnWall } = switched === undefined ? declared : yield* declaredAt(at);
+  const unwalled = countsOnWall ? yield* unwalledNow() : undefined;
   return yield* tried(() =>
     upgradeChecked(
       {

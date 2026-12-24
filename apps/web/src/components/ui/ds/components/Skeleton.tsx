@@ -1,16 +1,97 @@
-import type { ReactNode } from "react";
+"use client";
 
-import { cn } from "../utils";
+import { createContext, type ReactNode } from "react";
+
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
+
+/**
+ * The kit's skeleton, as a recipe: one part (`base`) and the values of
+ * `shape`. It is the one drawn where neither `SkeletonRecipeContext` nor
+ * `RecipesProvider` gives one; a project's own is `extendSkeletonRecipe`.
+ */
+export const skeletonRecipe = tv({
+  slots: {
+    base: "bg-on-surface/12 block motion-safe:animate-pulse",
+  },
+  variants: {
+    shape: {
+      text: { base: "rounded-shape-extra-small my-[0.25lh] h-[0.5lh] w-full" },
+      rectangle: { base: "rounded-shape-medium w-full" },
+      circle: { base: "rounded-shape-full shrink-0" },
+    },
+  },
+  defaultVariants: { shape: "text" },
+});
+
+/** The type of a skeleton's recipe: the kit's, or a project's extension of it. */
+export type SkeletonRecipe = typeof skeletonRecipe;
+
+/** The names `shape` takes: the kit's three. A project that adds one to its
+ *  recipe adds its name here (`extendSkeletonRecipe` shows how). */
+export interface SkeletonShapes {
+  text: true;
+  rectangle: true;
+  circle: true;
+}
+
+type SkeletonShape = keyof SkeletonShapes;
+
+/** What the recipe is called with, where a name may be a project's own. */
+type Look = Parameters<SkeletonRecipe>[0];
+
+/** What a project adds to a skeleton's recipe, or puts in place of a value of
+ *  it: `RecipeExtension` says what each part does. */
+export type SkeletonRecipeExtension = RecipeExtension<"base", { shape: SkeletonShape }, object>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    skeleton: SkeletonRecipe;
+  }
+}
+
+/**
+ * A project's skeleton: a recipe (the kit's unless another is given) with the
+ * project's values added, or put in place of those of the same name. Given to
+ * `RecipesProvider` as `skeleton`, every skeleton under it is drawn with it.
+ *
+ *   const skeleton = extendSkeletonRecipe({
+ *     slots: { base: "motion-safe:animate-none" },
+ *     variants: { shape: { button: "h-10 w-24 rounded-none rounded-tr-[12px]" } },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/Skeleton" {
+ *     interface SkeletonShapes { button: true }
+ *   }
+ *
+ * The pulse and the colour are the part's, for every shape:
+ * `motion-safe:animate-none` leaves the pulse out. An animation of the
+ * project's is written under `motion-safe:` too, so that it stops for a
+ * person who asked for reduced motion.
+ */
+export function extendSkeletonRecipe(
+  extension: SkeletonRecipeExtension,
+  from: SkeletonRecipe = skeletonRecipe,
+): SkeletonRecipe {
+  return extendRecipe("Skeleton", from, extension);
+}
+
+/** A recipe for the skeletons under it alone. It wins over `RecipesProvider`,
+    the usual way; empty where none is given. */
+export const SkeletonRecipeContext = createContext<SkeletonRecipe | null>(null);
 
 export type SkeletonProps = {
   /**
    * What the placeholder stands for: `text` is one line of text, as tall as
    * the line it replaces; `rectangle` is a block (a picture, a card, a
-   * chart); `circle` is an avatar or an icon. Its size is a `className`.
-   *
-   * @default "text"
+   * chart); `circle` is an avatar or an icon; or one the project named in its
+   * recipe. Its size is a `className`. Left out, it is the recipe's default:
+   * `text` in the kit's.
    */
-  shape?: "text" | "rectangle" | "circle";
+  shape?: SkeletonShape;
   className?: string;
 };
 
@@ -40,24 +121,25 @@ export type SkeletonProps = {
  * where the shape of what loads is known; where it is not, or for an action
  * in progress, use `LoadingIndicator` or `ProgressIndicator`.
  *
+ * Its look is a recipe (`skeletonRecipe`): a project adds a shape, changes the
+ * default, or leaves the pulse out, with `extendSkeletonRecipe` and
+ * `RecipesProvider`. The root is its one part: `data-slot="skeleton"` with
+ * `data-shape`, taking `className`. It is a client part that a server page
+ * may draw.
+ *
  * Material 3 does not describe this component. Its colour is `on-surface`
  * at 12%, the kit's choice: a quiet fill that reads on `surface` and on
  * every surface container, a filled `Card` among them.
  */
-export function Skeleton({ shape = "text", className }: SkeletonProps) {
+export function Skeleton({ shape, className }: SkeletonProps) {
+  const recipe = useRecipe("skeleton", SkeletonRecipeContext, skeletonRecipe);
+  sayUnknownNames("Skeleton", recipe, { shape });
   return (
     <span
       data-slot="skeleton"
-      data-shape={shape}
+      data-shape={shape ?? (configOf(recipe).defaultVariants.shape as SkeletonShape)}
       aria-hidden="true"
-      className={cn(
-        "bg-on-surface/12 block motion-safe:animate-pulse",
-        shape === "text" &&
-          "rounded-shape-extra-small my-[0.25lh] h-[0.5lh] w-full",
-        shape === "rectangle" && "rounded-shape-medium w-full",
-        shape === "circle" && "rounded-shape-full shrink-0",
-        className,
-      )}
+      className={recipe({ shape } as Look).base({ className })}
     />
   );
 }

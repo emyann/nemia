@@ -1,78 +1,23 @@
-import { focusRing, tv, type VariantProps } from "../utils";
-import React from "react";
-import { renderIcon, type IconProp } from "../icons";
-import { Body, Label } from "../primitives/Typography";
+import type { ReactNode } from "react";
 
-const styles = tv({
-  extend: focusRing,
-  slots: {
-    base: "group w-full min-h-[48px] py-2 px-3 flex items-center relative overflow-hidden transition-colors motion-reduce:transition-none duration-short-4 cursor-pointer rounded-shape-extra-small",
-    stateLayer: [
-      "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
-      "bg-on-surface opacity-0 group-hover:state-opacity-hover group-data-focus-visible:state-opacity-focus group-data-pressed:state-opacity-pressed group-data-dragging:state-opacity-dragged",
-    ],
-    content: "flex flex-col justify-center grow",
-    label: "text-on-surface",
-    supportingText: "text-on-surface-variant",
-    shortcut: "text-on-surface-variant ml-auto",
-    leadingIcon:
-      "mr-3 flex items-center justify-center shrink-0 text-on-surface-variant",
-    trailingIcon:
-      "ml-3 flex items-center justify-center shrink-0 text-on-surface-variant",
-  },
-  variants: {
-    hasLeadingIcon: {
-      true: {
-        base: "pl-3",
-      },
-      false: {
-        base: "pl-3",
-      },
-    },
-    hasTrailingIcon: {
-      true: {
-        base: "pr-3",
-      },
-      false: {
-        base: "pr-3",
-      },
-    },
-    // Disabled: content at 38% of on-surface, and no state layer, since a
-    // disabled row answers neither hover nor press.
-    isDisabled: {
-      true: {
-        base: "text-on-surface/38 cursor-default",
-        stateLayer: "hidden",
-        label: "text-on-surface/38",
-        supportingText: "text-on-surface/38",
-        shortcut: "text-on-surface/38",
-        leadingIcon: "text-on-surface/38",
-        trailingIcon: "text-on-surface/38",
-      },
-    },
-    // Baseline menu spec: selected container = surface-container-highest,
-    // text stays on-surface; callers add a second cue (checkmark).
-    isSelected: {
-      true: {
-        base: "bg-surface-container-highest",
-        stateLayer: "bg-on-surface",
-      },
-    },
-  },
-  defaultVariants: {
-    hasLeadingIcon: false,
-    hasTrailingIcon: false,
-    isDisabled: false,
-    isSelected: false,
-  },
-});
+import { type IconProp, renderIcon } from "../icons";
+import { MenuItemView } from "./MenuItemView";
+
+// The recipe is the client part's; a project imports it from here.
+export {
+  extendMenuItemRecipe,
+  type MenuItemRecipe,
+  MenuItemRecipeContext,
+  type MenuItemRecipeExtension,
+  menuItemRecipe,
+} from "./MenuItemView";
 
 export type { IconProp };
 
-export type MenuItemProps = VariantProps<typeof styles> & {
-  label: React.ReactNode;
-  supportingText?: React.ReactNode;
-  shortcut?: React.ReactNode;
+export type MenuItemProps = {
+  label: ReactNode;
+  supportingText?: ReactNode;
+  shortcut?: ReactNode;
   leadingIcon?: IconProp;
   trailingIcon?: IconProp;
   isDisabled?: boolean;
@@ -81,6 +26,16 @@ export type MenuItemProps = VariantProps<typeof styles> & {
   isHovered?: boolean;
   isFocused?: boolean;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: {
+    stateLayer?: string;
+    leadingIcon?: string;
+    content?: string;
+    label?: string;
+    supportingText?: string;
+    shortcut?: string;
+    trailingIcon?: string;
+  };
 };
 
 /**
@@ -99,64 +54,27 @@ export type MenuItemProps = VariantProps<typeof styles> & {
  * Render it inside a React Aria item (`MenuItem`, `ListBoxItem`) whose
  * `className` includes `group`, as `Menu` and `SelectItem` do. `isFocused`,
  * `isHovered` and `isPressed` are accepted and not read.
+ *
+ * **Its look is a recipe** (`menuItemRecipe`): a project gives its own classes
+ * to a part, or its own `selected`, with `extendMenuItemRecipe` and
+ * `RecipesProvider`, which reaches the rows of `Menu`, `ContextMenu`, `Select`
+ * and `PhoneField`. The row is drawn by a client part (`MenuItemView.tsx`);
+ * this file is server-safe, so a server page may pass an icon component.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `stateLayer`
+ * (`state-layer`), `leadingIcon` (`menu-item-leading-icon`), `content`
+ * (`menu-item-text`), `label` (`menu-item-label`), `supportingText`
+ * (`menu-item-supporting-text`), `shortcut` (`menu-item-shortcut`),
+ * `trailingIcon` (`menu-item-trailing-icon`). The root is
+ * `data-slot="menu-item-content"` and takes `className`.
  */
-export function MenuItem(props: MenuItemProps) {
-  const {
-    label,
-    supportingText,
-    shortcut,
-    leadingIcon,
-    trailingIcon,
-    isDisabled,
-    isSelected,
-    className,
-  } = props;
-
-  // The variants are given once, here: a slot called on a bare `styles()`
-  // takes none of them, and a disabled row's label stayed at full colour.
-  const s = styles({
-    hasLeadingIcon: !!leadingIcon,
-    hasTrailingIcon: !!trailingIcon,
-    isDisabled,
-    isSelected,
-  });
-
+export function MenuItem({ leadingIcon, trailingIcon, ...props }: MenuItemProps) {
   return (
-    <div data-slot="menu-item-content" className={s.base({ className })}>
-      <div data-slot="state-layer" className={s.stateLayer()} />
-      <div className="relative flex w-full items-center">
-        {leadingIcon && (
-          <div className={s.leadingIcon()}>
-            {renderIcon(leadingIcon)}
-          </div>
-        )}
-        <div className={s.content()}>
-          <Label className={s.label()} component="div" size="large">
-            {label}
-          </Label>
-          {/* A space between the two lines, which the flex column does not
-              draw: a `Select` shows its chosen row as its trigger's text, and
-              without it that text runs "NeverAnyone with…", which the
-              trigger's name ("Never Anyone with…") does not contain. */}
-          {supportingText && " "}
-          {supportingText && (
-            <Body className={s.supportingText()} component="div">
-              {supportingText}
-            </Body>
-          )}
-        </div>
-        {shortcut && (
-          <Label className={s.shortcut()} component="div" size="large">
-            {shortcut}
-          </Label>
-        )}
-        {trailingIcon && (
-          <div className={s.trailingIcon()}>
-            {renderIcon(trailingIcon)}
-          </div>
-        )}
-      </div>
-    </div>
+    <MenuItemView
+      {...props}
+      leadingIcon={renderIcon(leadingIcon)}
+      trailingIcon={renderIcon(trailingIcon)}
+    />
   );
 }
 

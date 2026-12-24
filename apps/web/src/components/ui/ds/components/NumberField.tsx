@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import {
   Button,
   FieldError,
@@ -21,10 +21,21 @@ import {
   type IconProp,
 } from "../icons";
 import { composeTailwindRenderProps } from "../render-props";
-import { focusRing, tv } from "../utils";
-import { fieldStyles, type FieldVariantProps } from "./field-styles";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { cn, focusRing, tv } from "../utils";
+import {
+  type FieldClassNames,
+  type FieldLook,
+  useFieldStyles,
+} from "./field-recipe";
 
-const stepperStyles = tv({
+/**
+ * What a number field draws beside the field every field shares, as a recipe:
+ * its − / + buttons. The field itself is `fieldRecipe` (`./field-styles.ts`).
+ * A project's own is `extendNumberFieldRecipe`.
+ */
+export const numberFieldRecipe = tv({
   slots: {
     steppers: "mr-1 flex shrink-0 items-center",
     stepper: [
@@ -37,8 +48,48 @@ const stepperStyles = tv({
   },
 });
 
+/** The type of a number field recipe: Material's, or an extension of it. */
+export type NumberFieldRecipe = typeof numberFieldRecipe;
+
+/** What a project adds to a number field's own parts. The recipe has no axis:
+ *  a part is changed through `slots`, whose classes come after the kit's. */
+export type NumberFieldRecipeExtension = RecipeExtension<
+  "steppers" | "stepper",
+  Record<never, never>,
+  Record<never, never>
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    /** A number field's steppers. Its box is `field`'s. */
+    numberField: NumberFieldRecipe;
+  }
+}
+
+/**
+ * A project's steppers: a recipe (Material's unless another is given) with the
+ * project's classes after the kit's. Given to `RecipesProvider` as
+ * `numberField`, beside `field`, which draws the box.
+ *
+ *   const numberField = extendNumberFieldRecipe({
+ *     slots: { stepper: "rounded-none data-pressed:bg-tertiary-container" },
+ *   });
+ *
+ * A state's effect is turned off by naming it (`hover:bg-transparent`).
+ */
+export function extendNumberFieldRecipe(
+  extension: NumberFieldRecipeExtension,
+  from: NumberFieldRecipe = numberFieldRecipe,
+): NumberFieldRecipe {
+  return extendRecipe("NumberField", from, extension);
+}
+
+/** A recipe for the number fields under it alone. It wins over
+    `RecipesProvider`; empty where none is given. */
+export const NumberFieldRecipeContext = createContext<NumberFieldRecipe | null>(null);
+
 export type NumberFieldProps = Omit<AriaNumberFieldProps, "className"> &
-  Pick<FieldVariantProps, "variant"> & {
+  FieldLook & {
     label?: string;
     /** Helper text under the field; replaced by `errorMessage` when invalid. */
     supportingText?: ReactNode;
@@ -57,6 +108,8 @@ export type NumberFieldProps = Omit<AriaNumberFieldProps, "className"> &
     steppers?: boolean;
     className?: string;
     inputClassName?: string;
+    /** Classes for the named parts. */
+    classNames?: FieldClassNames & { steppers?: string; stepper?: string };
   };
 
 /**
@@ -89,6 +142,14 @@ export type NumberFieldProps = Omit<AriaNumberFieldProps, "className"> &
  * "Decrement" as the accessibility page asks of interactive trailing icons;
  * they keep the neutral icon colour in the error state so the error icon
  * stays the one colour-independent error signal.
+ *
+ * A project's look: the box is the recipe every field shares, `field`
+ * (`extendFieldRecipe`, `./field-recipe.ts`), and the steppers this file's,
+ * `numberField` (`extendNumberFieldRecipe`), both given to `RecipesProvider`.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `TextField`'s,
+ * the box's `data-slot` being `number-field-container`, and `steppers`
+ * (`steppers`) and `stepper` (`stepper`, each button).
  */
 export function NumberField(props: NumberFieldProps) {
   const {
@@ -102,28 +163,37 @@ export function NumberField(props: NumberFieldProps) {
     prefix,
     suffix,
     steppers = false,
-    variant = "outlined",
+    variant,
+    shape,
     className,
     inputClassName,
+    classNames,
     ...fieldProps
   } = props;
-
-  const s = fieldStyles({
-    variant,
-    hasLeadingIcon: !!leadingIcon,
-    hasTrailingIcon: !!trailingIcon || steppers,
-  });
-  const st = stepperStyles();
 
   // The error icon is MD3's second, colour-independent error signal. A
   // consumer-provided trailing icon takes precedence.
   const showErrorIcon = !!props.isInvalid && !trailingIcon;
-  const hasTrailing = !!trailingIcon || showErrorIcon || steppers;
+
+  const s = useFieldStyles(
+    "numberField",
+    {
+      variant,
+      shape,
+      hasLeadingIcon: !!leadingIcon,
+      hasTrailingIcon: !!trailingIcon || showErrorIcon || steppers,
+      hasPrefix: !!prefix,
+      hasSuffix: !!suffix,
+    },
+    classNames,
+  );
+  const st = useRecipe("numberField", NumberFieldRecipeContext, numberFieldRecipe)();
+  const stepper = st.stepper({ className: classNames?.stepper });
 
   return (
     <AriaNumberField
       data-slot="number-field"
-      data-variant={variant}
+      {...s.dataProps}
       {...fieldProps}
       className={composeTailwindRenderProps(className, s.base())}
     >
@@ -136,7 +206,7 @@ export function NumberField(props: NumberFieldProps) {
         {prefix && (
           <span
             data-slot="prefix"
-            className={s.affix({ className: leadingIcon ? "" : "pl-4" })}
+            className={cn(s.affix(), s.prefix())}
           >
             {prefix}
           </span>
@@ -144,16 +214,12 @@ export function NumberField(props: NumberFieldProps) {
         <Input
           data-slot="input"
           placeholder={placeholder ?? " "}
-          className={s.input({
-            className: [prefix && "pl-1", suffix && "pr-1", inputClassName]
-              .filter(Boolean)
-              .join(" "),
-          })}
+          className={cn(s.input(), inputClassName)}
         />
         {suffix && (
           <span
             data-slot="suffix"
-            className={s.affix({ className: hasTrailing ? "" : "pr-4" })}
+            className={cn(s.affix(), s.suffix())}
           >
             {suffix}
           </span>
@@ -192,11 +258,11 @@ export function NumberField(props: NumberFieldProps) {
           </span>
         )}
         {steppers && (
-          <div data-slot="steppers" className={st.steppers()}>
-            <Button slot="decrement" className={st.stepper()}>
+          <div data-slot="steppers" className={st.steppers({ className: classNames?.steppers })}>
+            <Button slot="decrement" data-slot="stepper" className={stepper}>
               <MinusIcon size={24} />
             </Button>
-            <Button slot="increment" className={st.stepper()}>
+            <Button slot="increment" data-slot="stepper" className={stepper}>
               <PlusIcon size={24} />
             </Button>
           </div>
@@ -205,11 +271,14 @@ export function NumberField(props: NumberFieldProps) {
       <div data-slot="supporting-text" className={s.supporting()}>
         {/* Live region so assistive tech announces the swapped-in error. */}
         <div role="alert" className="contents">
-          <FieldError className={s.supportingText()}>{errorMessage}</FieldError>
+          <FieldError data-slot="supporting-text-line" className={s.supportingText()}>
+            {errorMessage}
+          </FieldError>
         </div>
         {supportingText && (
           <Text
             slot="description"
+            data-slot="supporting-text-line"
             className={`${s.supportingText()} group-data-invalid/tf:hidden`}
           >
             {supportingText}

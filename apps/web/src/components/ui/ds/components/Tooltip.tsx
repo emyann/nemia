@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject } from "react";
+import { createContext, type ReactNode, type RefObject } from "react";
 import {
   Focusable as AriaFocusable,
   Tooltip as AriaTooltip,
@@ -11,10 +11,17 @@ import {
   type TooltipTriggerComponentProps as AriaTooltipTriggerProps,
 } from "react-aria-components";
 import { tooltipMotion } from "../motion";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { tv } from "../utils";
 import { Body, Title } from "../primitives/Typography";
 
-const styles = tv({
+/**
+ * Material's tooltip, as a recipe: its parts (`slots`) and the values of
+ * `variant`. It is the one drawn where neither `TooltipRecipeContext` nor
+ * `RecipesProvider` gives one; a project's own is `extendTooltipRecipe`.
+ */
+export const tooltipRecipe = tv({
   slots: {
     base: ["relative outline-hidden transform-gpu", tooltipMotion],
     content: "",
@@ -45,13 +52,65 @@ const styles = tv({
   },
 });
 
+/** The type of a tooltip's recipe: the kit's, or a project's extension of it. */
+export type TooltipRecipe = typeof tooltipRecipe;
+
+type TooltipVariant = "plain" | "rich";
+
+/** What a project adds to a tooltip's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type TooltipRecipeExtension = RecipeExtension<
+  "base" | "content" | "headline" | "supportingText" | "arrow",
+  { variant: TooltipVariant },
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    tooltip: TooltipRecipe;
+  }
+}
+
+/**
+ * A project's tooltip: a recipe (Material's unless another is given) with the
+ * project's values put in place of those of the same name. Given to
+ * `RecipesProvider` as `tooltip`, every tooltip under it is drawn with it.
+ *
+ *   const tooltip = extendTooltipRecipe({
+ *     variants: {
+ *       variant: {
+ *         plain: {
+ *           base: "rounded-none px-2 py-1 max-w-[240px] bg-tertiary text-on-tertiary",
+ *           arrow: "fill-tertiary",
+ *         },
+ *       },
+ *     },
+ *   });
+ *
+ * `variant` takes no new name: `plain` holds one text, and `rich` a headline
+ * and a supporting text too. A value says its surface, its padding, its
+ * greatest width and its arrow's colour. The default is what a tooltip with no
+ * `headline`, no `supportingText` and no `variant` is. A variant also decides
+ * where the tooltip opens and the size of its text, which are not the recipe's.
+ */
+export function extendTooltipRecipe(
+  extension: TooltipRecipeExtension,
+  from: TooltipRecipe = tooltipRecipe,
+): TooltipRecipe {
+  return extendRecipe("Tooltip", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const TooltipRecipeContext = createContext<TooltipRecipe | null>(null);
+
 export type TooltipProps = {
   /**
    * `plain` labels its trigger in a few words; `rich` explains it. Left out,
    * a tooltip is rich when it is handed a `headline` or a `supportingText`,
-   * and plain otherwise.
+   * and otherwise the recipe's default: plain in Material's.
    */
-  variant?: "plain" | "rich";
+  variant?: TooltipVariant;
   /** Rich: the subhead, one line. */
   headline?: ReactNode;
   /** Rich: the supporting text. A plain tooltip draws it when it has no children. */
@@ -136,7 +195,9 @@ export type TooltipProps = {
  * Parts, each with its `data-slot` and its key in `classNames`: `content`
  * (`tooltip-content`), `headline` (`tooltip-headline`), `supportingText`
  * (`tooltip-supporting-text`), `arrow` (`tooltip-arrow`). The root is
- * `data-slot="tooltip"` with `data-variant`, and takes `className`.
+ * `data-slot="tooltip"` with `data-variant`, and takes `className`. Its look is
+ * a recipe (`tooltipRecipe`), which a project changes with
+ * `extendTooltipRecipe` and `RecipesProvider`.
  *
  * Gaps against Material's pages, by name:
  * - **Rich tooltip buttons**: Material's rich tooltip can end with up to two
@@ -166,9 +227,15 @@ export function Tooltip({
   className,
   classNames,
 }: TooltipProps) {
-  const variant = variantProp ?? (headline || supportingText ? "rich" : "plain");
+  const recipe = useRecipe("tooltip", TooltipRecipeContext, tooltipRecipe);
+  sayUnknownNames("Tooltip", recipe, { variant: variantProp });
+  const variant =
+    variantProp ??
+    (headline || supportingText
+      ? "rich"
+      : (configOf(recipe).defaultVariants.variant as TooltipVariant));
   const isRich = variant === "rich";
-  const s = styles({ variant });
+  const s = recipe({ variant });
 
   const tooltip = (
     <AriaTooltip

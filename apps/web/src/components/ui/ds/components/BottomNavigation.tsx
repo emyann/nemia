@@ -3,7 +3,6 @@
 import React from "react";
 import {
   Button as AriaButton,
-  type ButtonRenderProps as AriaButtonRenderProps,
   Link as AriaLink,
 } from "react-aria-components";
 
@@ -12,13 +11,22 @@ import {
   badgeAccessibleText,
   type BadgeColor,
   type BadgeValue,
+  hasBadge,
 } from "./Badge";
 import { type IconComponent } from "../icons";
-import StateLayer from "../primitives/StateLayer";
+import { useLeaving } from "../motion";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { Label } from "../primitives/Typography";
 import { focusRing, tv } from "../utils";
 
-const styles = tv({
+/**
+ * Material's navigation bar, as a recipe: its parts (`slots`) and what a selected
+ * destination is. It is the one drawn where neither
+ * `BottomNavigationRecipeContext` nor `RecipesProvider` gives one; a project's
+ * own is `extendBottomNavigationRecipe`.
+ */
+export const bottomNavigationRecipe = tv({
   slots: {
     // 80dp container on `surface-container` at elevation level 2, square
     // corners, spanning the full width of its parent.
@@ -28,12 +36,19 @@ const styles = tv({
     item: "flex-1",
     destination: [
       focusRing(),
-      "flex h-full w-full flex-col items-center justify-center gap-1 px-1",
+      "group/bottom-navigation-item flex h-full w-full flex-col items-center justify-center gap-1 px-1",
     ],
     // The active indicator: 64×32, pill-shaped, and the box the state layer
     // is painted in. It does not clip, so a badge may reach past its edge.
     indicator:
-      "relative flex h-8 w-16 shrink-0 items-center justify-center rounded-shape-full transition-colors motion-reduce:transition-none duration-short-4",
+      "relative flex h-8 w-16 shrink-0 items-center justify-center rounded-shape-full",
+    // Its colour, an element of its own: it grows from behind the icon, in
+    // width alone, and squeezes neither the icon nor the badge.
+    fill: "absolute inset-0 rounded-[inherit] [corner-shape:inherit] bg-secondary-container motion-reduce:transition-none",
+    stateLayer: [
+      "pointer-events-none absolute inset-0 rounded-[inherit] [corner-shape:inherit] bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none",
+      "group-hover/bottom-navigation-item:state-opacity-hover group-data-focus-visible/bottom-navigation-item:state-opacity-focus group-data-pressed/bottom-navigation-item:state-opacity-pressed",
+    ],
     // The icon's 24dp box, which a badge is anchored on.
     iconBox: "relative flex",
     icon: "transition-colors motion-reduce:transition-none duration-short-4",
@@ -41,24 +56,101 @@ const styles = tv({
     label: "w-full text-center transition-colors motion-reduce:transition-none duration-short-4",
   },
   variants: {
-    isActive: {
-      true: {
-        indicator: "bg-secondary-container",
+    selection: {
+      unselected: {
+        icon: "text-on-surface-variant",
+        label: "text-on-surface-variant",
+      },
+      selected: {
         icon: "text-on-secondary-container",
         // Active label: `on-surface` at the prominent (bold) weight, so the
         // selection is carried by more than colour alone.
         label: "font-bold text-on-surface",
       },
+    },
+    // How the indicator comes and goes, whatever a project's `selected` is.
+    isActive: {
+      true: {
+        fill: "scale-x-100 opacity-100 transition-[scale,opacity] duration-[var(--md3-duration-medium-3),var(--md3-duration-short-2)] ease-[var(--md-sys-motion-easing-expressive-fast-spatial),var(--md-sys-motion-easing-standard)]",
+      },
       false: {
-        icon: "text-on-surface-variant",
-        label: "text-on-surface-variant",
+        // It fades where it is, and is drawn in once nothing is seen of it.
+        fill: "scale-x-0 opacity-0 transition-[scale,opacity] duration-[0s,var(--md3-duration-short-4)] delay-[var(--md3-duration-short-4),0s] ease-standard",
       },
     },
   },
-  defaultVariants: {
-    isActive: false,
-  },
+  defaultVariants: { selection: "unselected", isActive: false },
 });
+
+/** The type of a navigation bar's recipe: the kit's, or a project's extension of it. */
+export type BottomNavigationRecipe = typeof bottomNavigationRecipe;
+
+type DestinationPart =
+  | "destination"
+  | "indicator"
+  | "fill"
+  | "stateLayer"
+  | "iconBox"
+  | "icon"
+  | "label";
+type PartClassNames = Partial<Record<"list" | "item" | DestinationPart, string>>;
+
+/** What a project adds to a navigation bar's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type BottomNavigationRecipeExtension = RecipeExtension<
+  "base" | "list" | "item" | DestinationPart,
+  { selection: "unselected" | "selected" },
+  { isActive?: boolean },
+  // A destination says which it is: there is no default to change.
+  Record<never, never>,
+  // The bar is drawn once for all its destinations.
+  { selection: DestinationPart }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    bottomNavigation: BottomNavigationRecipe;
+  }
+}
+
+/**
+ * A project's navigation bar: a recipe (Material's unless another is given) with
+ * the project's values added, or put in place of those of the same name. Given
+ * to `RecipesProvider` as `bottomNavigation`, every bar under it is drawn with
+ * it.
+ *
+ *   const bottomNavigation = extendBottomNavigationRecipe({
+ *     slots: {
+ *       indicator: "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel]",
+ *       fill: "bg-tertiary-container",
+ *       stateLayer: "group-hover/bottom-navigation-item:opacity-0",
+ *     },
+ *     variants: {
+ *       selection: { selected: { icon: "text-on-tertiary-container", label: "text-primary" } },
+ *     },
+ *   });
+ *
+ * **The active indicator's shape is the part `indicator`'s**: its colour, `fill`,
+ * and the state layer take it. `selection` is `unselected` or `selected`, and
+ * holds the colours of the icon and the label; a `selected` of the project's says
+ * both, and one it leaves out is inherited. The indicator is seen under the
+ * selected destination alone, and how it grows and fades is the kit's: a rule
+ * may name `isActive`, which carries that. A state's effect is left out by the
+ * class that undoes it on the part `stateLayer`:
+ * `group-hover/bottom-navigation-item:`,
+ * `group-data-focus-visible/bottom-navigation-item:` and
+ * `group-data-pressed/bottom-navigation-item:`.
+ */
+export function extendBottomNavigationRecipe(
+  extension: BottomNavigationRecipeExtension,
+  from: BottomNavigationRecipe = bottomNavigationRecipe,
+): BottomNavigationRecipe {
+  return extendRecipe("BottomNavigation", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const BottomNavigationRecipeContext = React.createContext<BottomNavigationRecipe | null>(null);
 
 export type NavigationItem = {
   /** Stable id — also the key `onSelectionChange` reports. */
@@ -121,6 +213,8 @@ export type BottomNavigationProps = Omit<
   defaultSelectedKey?: string | null;
   /** Fired with the id of the destination that was activated. */
   onSelectionChange?: (key: string) => void;
+  /** Classes for the named parts, in every destination alike. */
+  classNames?: PartClassNames;
 };
 
 /**
@@ -148,7 +242,24 @@ export type BottomNavigationProps = Omit<
  * A destination's `badge` is the kit's `Badge`, anchored on its icon, and is
  * read after its name (Material's badges page, accessibility). Its
  * `badgeColor` draws it in another role than Material's `error` (`Badge`'s
- * `color`, not Material's).
+ * `color`, not Material's). A badge that is cleared shrinks and fades away.
+ *
+ * The indicator (`data-slot="bottom-navigation-indicator"`) grows out from
+ * behind the icon when a destination is chosen, in width alone, and bounces;
+ * the one it leaves fades. Nothing plays when the bar first appears.
+ *
+ * Its look is a recipe (`bottomNavigationRecipe`): a project gives its own shape
+ * to the indicator, its own classes to a part, or its own `selected`, with
+ * `extendBottomNavigationRecipe` and `RecipesProvider`.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `list`
+ * (`bottom-navigation-list`), `item` (`bottom-navigation-list-item`),
+ * `destination` (`bottom-navigation-item`, the link or button), `indicator`
+ * (`bottom-navigation-indicator-box`, the shape), `fill`
+ * (`bottom-navigation-indicator`, its colour), `stateLayer` (`state-layer`),
+ * `iconBox` (`bottom-navigation-icon-box`), `icon` (the icon itself, which
+ * carries no `data-slot`) and `label` (`bottom-navigation-label`). The root is
+ * `data-slot="bottom-navigation"` and takes `className`.
  */
 export function BottomNavigation({
   items,
@@ -156,25 +267,40 @@ export function BottomNavigation({
   defaultSelectedKey = null,
   onSelectionChange,
   className,
+  classNames,
   "aria-label": ariaLabel = "Primary",
   ...navProps
 }: BottomNavigationProps) {
   const [ownKey, setOwnKey] = React.useState(defaultSelectedKey);
   const activeKey = selectedKey !== undefined ? selectedKey : ownKey;
 
-  const { base, list, item } = styles();
+  const recipe = useRecipe(
+    "bottomNavigation",
+    BottomNavigationRecipeContext,
+    bottomNavigationRecipe,
+  );
+  const s = recipe();
 
   return (
     <nav
       data-slot="bottom-navigation"
       aria-label={ariaLabel}
-      className={base({ className })}
+      className={s.base({ className })}
       {...navProps}
     >
-      <ul className={list()}>
+      <ul
+        data-slot="bottom-navigation-list"
+        className={s.list({ className: classNames?.list })}
+      >
         {items.map((destination) => (
-          <li key={destination.id} className={item()}>
+          <li
+            key={destination.id}
+            data-slot="bottom-navigation-list-item"
+            className={s.item({ className: classNames?.item })}
+          >
             <Destination
+              recipe={recipe}
+              classNames={classNames}
               item={destination}
               isActive={destination.id === activeKey}
               onSelect={() => {
@@ -190,49 +316,61 @@ export function BottomNavigation({
   );
 }
 
-/** The states the styles read — common to React Aria `Link` and `Button`. */
-type DestinationRenderProps = Pick<
-  AriaButtonRenderProps,
-  "isHovered" | "isPressed" | "isFocusVisible"
->;
-
 function Destination({
+  recipe,
+  classNames,
   item,
   isActive,
   onSelect,
 }: {
+  recipe: BottomNavigationRecipe;
+  classNames?: PartClassNames;
   item: NavigationItem;
   isActive: boolean;
   onSelect: () => void;
 }) {
-  const { destination, indicator, iconBox, icon, label } = styles();
+  const s = recipe({ selection: isActive ? "selected" : "unselected", isActive });
   const Icon = (isActive && item.activeIcon) || item.icon;
   const name = destinationName(item);
+  const { shown, leaving } = useLeaving(hasBadge(item.badge) ? item : undefined);
 
-  const content = ({
-    isHovered,
-    isPressed,
-    isFocusVisible,
-  }: DestinationRenderProps) => (
+  const content = (
     <>
-      <span className={indicator({ isActive })}>
+      <span
+        data-slot="bottom-navigation-indicator-box"
+        className={s.indicator({ className: classNames?.indicator })}
+      >
+        <span
+          data-slot="bottom-navigation-indicator"
+          className={s.fill({ className: classNames?.fill })}
+        />
         {/* The state layer belongs to the indicator, not the whole item:
             "a touch ripple passes through the indicator". */}
-        <StateLayer
-          color="on-surface"
-          isHovered={isHovered}
-          isPressed={isPressed}
-          isFocusVisible={isFocusVisible}
-          className="rounded-[inherit]"
+        <span
+          data-slot="state-layer"
+          className={s.stateLayer({ className: classNames?.stateLayer })}
         />
-        <span className={iconBox()}>
-          <Icon size={24} className={icon({ isActive })} />
-          {item.badge !== undefined ? (
-            <Badge value={item.badge} color={item.badgeColor} anchored />
+        <span
+          data-slot="bottom-navigation-icon-box"
+          className={s.iconBox({ className: classNames?.iconBox })}
+        >
+          <Icon size={24} className={s.icon({ className: classNames?.icon })} />
+          {shown ? (
+            <Badge
+              {...leaving}
+              value={shown.badge}
+              color={shown.badgeColor}
+              anchored
+            />
           ) : null}
         </span>
       </span>
-      <Label component="span" size="medium" className={label({ isActive })}>
+      <Label
+        component="span"
+        size="medium"
+        data-slot="bottom-navigation-label"
+        className={s.label({ className: classNames?.label })}
+      >
         {item.label}
       </Label>
     </>
@@ -249,7 +387,7 @@ function Destination({
         aria-current={isActive ? "page" : undefined}
         aria-label={name}
         onPress={onSelect}
-        className={destination()}
+        className={s.destination({ className: classNames?.destination })}
       >
         {content}
       </AriaLink>
@@ -263,7 +401,7 @@ function Destination({
       aria-current={isActive ? "page" : undefined}
       aria-label={name}
       onPress={onSelect}
-      className={destination()}
+      className={s.destination({ className: classNames?.destination })}
     >
       {content}
     </AriaButton>

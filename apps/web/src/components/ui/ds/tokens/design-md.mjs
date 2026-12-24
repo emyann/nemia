@@ -40,7 +40,7 @@
 
      --md3-dark-mode   `class` (the default) or `system`: how the dark scheme
                        is switched. Never written into the theme.
-     the 27 variables of REFERENCE_DEFAULTS: elevation, state layer opacities,
+     the 28 variables of REFERENCE_DEFAULTS: elevation, state layer opacities,
                        easings and durations, under the theme's own names.
      the 15 component tokens of COMPONENT_TOKENS: Material's own token
                        names (`--md-comp-switch-selected-track-color`), each
@@ -285,6 +285,8 @@ export const REFERENCE_DEFAULTS = {
     "cubic-bezier(0.3, 0, 0.8, 0.15)",
   "--md-sys-motion-easing-emphasized-decelerate":
     "cubic-bezier(0.05, 0.7, 0.1, 1)",
+  "--md-sys-motion-easing-expressive-fast-spatial":
+    "cubic-bezier(0.42, 1.67, 0.21, 0.9)",
   "--md3-duration-short-1": "50ms",
   "--md3-duration-short-2": "100ms",
   "--md3-duration-short-3": "150ms",
@@ -449,7 +451,7 @@ function isShadowList(value) {
   return depth === 0 && filled;
 }
 
-/** What each of the 27 values may hold. Other CSS depends on the form of two
+/** What each of the 28 values may hold. Other CSS depends on the form of two
     of them: a state opacity is the alpha of a `color-mix()`, a duration is
     read by tokens/resolve-theme.mjs. */
 const REFERENCE_FORMS = [
@@ -811,7 +813,7 @@ function findReference(body) {
 
 /* ---- deriving --------------------------------------------------------- */
 
-/** The body's reference block → the 27 values the theme is written with (the
+/** The body's reference block → the 28 values the theme is written with (the
     kit's own where the block is silent), the component tokens it writes, how
     dark is switched, and the declarations the kit does not read, kept in
     source order. */
@@ -1552,7 +1554,7 @@ export function applyThemeV4(v4Css, theme) {
   };
 }
 
-/** The reference block, complete: how dark is switched, the 27 values the
+/** The reference block, complete: how dark is switched, the 28 values the
     theme was written with, the component tokens it wrote, then what the
     project wrote that the kit does not read, so reading the result back lists
     the same warnings. */

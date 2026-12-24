@@ -5,8 +5,8 @@ import { atRest } from '../../../../.storybook/play';
 import { appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
 
 /**
- * A factory's Template tab: the tree beside the inspector of the node picked, wide and at 360 pixels. The only motion is the kit tree's
- * chevron turning as a branch opens; nothing else moves. Each inspector view has its own stories beside it.
+ * A factory's Template tab: the tree beside the inspector of the node picked, wide and at 360 pixels. As a branch opens, the kit tree's
+ * chevron turns and its rows travel; nothing else moves. Each inspector view has its own stories beside it.
  */
 const meta: Meta<Width> = {
   title: 'Factory/TemplateTab',

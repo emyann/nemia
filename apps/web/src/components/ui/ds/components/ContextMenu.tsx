@@ -5,9 +5,9 @@ import { Menu as AriaMenu, Popover } from "react-aria-components";
 
 import {
   menuRow,
-  menuStyles,
   type MenuDividerType,
   type MenuItemType,
+  useMenu,
 } from "./Menu";
 
 type ContextMenuItems = (MenuItemType | MenuDividerType)[];
@@ -56,6 +56,10 @@ export type ContextMenuProps = {
  * entries, Escape closes the menu, and the focus goes back to where it was.
  * The menu unrolls from the pointer, or from under the focused element.
  *
+ * It has no recipe of its own: the surface and the dividers are `Menu`'s
+ * (`menuRecipe`), the rows `MenuItem`'s, so a project's menu is one wherever it
+ * is asked for.
+ *
  * Material 3 does not describe this component. It describes the menu and
  * not the way of asking for it: the menu here is Material's
  * (https://m3.material.io/components/menus/specs), drawn as the kit's
@@ -68,6 +72,7 @@ export function ContextMenu({
   children,
   className,
 }: ContextMenuProps) {
+  const s = useMenu();
   const anchor = useRef<HTMLSpanElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   // What the menu was last asked for, kept as it closes: the menu is drawn
@@ -124,7 +129,8 @@ export function ContextMenu({
         onOpenChange={setIsOpen}
         placement="bottom start"
         offset={0}
-        className={menuStyles()}
+        data-slot="menu-popover"
+        className={s.base()}
       >
         {({ isExiting }) => (
           // As in `Menu`: on its way out, the list answers nothing.

@@ -1,36 +1,16 @@
 import React, { type JSX } from "react";
-import { tv, type VariantProps } from "../utils";
-import { renderIcon, type IconProp } from "../icons";
-import { Body, Headline } from "../primitives/Typography";
+import { type IconProp, renderIcon } from "../icons";
 import Button from "./Button";
+import { DialogContentView } from "./DialogContentView";
 
-export const styles = tv({
-  slots: {
-    // Material's basic dialog: at least 280dp wide, at most 560dp.
-    // An outlined field's label is cut into its outline with the colour of
-    // what is behind it: here, the dialog's.
-    base: "[--md3-field-notch:var(--md-sys-color-surface-container-high)] bg-surface-container-high rounded-shape-extra-large p-6 min-w-[280px] max-w-[560px] w-full shadow-elevation-3 outline-hidden relative overflow-hidden",
-    header: "mb-4",
-    icon: "text-secondary",
-    // No weight here: the headline this styles is `Headline`, and its weight
-    // is its role's, from the theme (MD3's regular unless the project's
-    // DESIGN.md says otherwise). A weight class written here would win over
-    // the theme's.
-    title: "text-on-surface",
-    supportingText: "text-on-surface-variant",
-    actions: "mt-6 flex justify-end space-x-2",
-  },
-  variants: {
-    hasIcon: {
-      true: {
-        header: "flex items-center space-x-4",
-      },
-    },
-  },
-  defaultVariants: {
-    hasIcon: false,
-  },
-});
+// The recipe is the client part's; a project imports it from here.
+export {
+  type DialogContentRecipe,
+  DialogContentRecipeContext,
+  type DialogContentRecipeExtension,
+  dialogContentRecipe,
+  extendDialogContentRecipe,
+} from "./DialogContentView";
 
 export type { IconProp };
 
@@ -58,9 +38,18 @@ type Actions = {
   cancel: ActionConfig;
 };
 
-type BaseDialogContentProps = VariantProps<typeof styles> & {
+type BaseDialogContentProps = {
   title: string;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: {
+    header?: string;
+    icon?: string;
+    title?: string;
+    supportingText?: string;
+    body?: string;
+    actions?: string;
+  };
   isHovered?: boolean;
   isFocused?: boolean;
 };
@@ -128,89 +117,75 @@ export type DialogContentProps =
  * the width its content asks for up to 560dp, and text wraps there. Another
  * maximum is a `className` (`max-w-sm`, `max-w-none`).
  *
+ * **Its look is a recipe** (`dialogContentRecipe`): a project gives its own
+ * classes to a part with `extendDialogContentRecipe` and `RecipesProvider`,
+ * which reaches every `Dialog` and `ModalDialog`. It is drawn by a client part
+ * (`DialogContentView.tsx`); this file is server-safe, so a server page may
+ * pass an icon component.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `header`
+ * (`dialog-content-header`), `icon` (`dialog-content-icon`), `title`
+ * (`dialog-content-title`), `supportingText`
+ * (`dialog-content-supporting-text`), `body`, your children (`dialog-body`),
+ * and `actions` (`dialog-content-actions`). The root is
+ * `data-slot="dialog-content"` and takes `className`.
+ *
  * Spec: https://m3.material.io/components/dialogs/{overview,specs,guidelines,accessibility}
  */
-export function DialogContent(props: DialogContentProps) {
-  const { className } = props;
-
-  const {
-    base,
-    header,
-    icon: iconStyles,
-    title: titleStyles,
-    supportingText: supportingTextStyles,
-    actions: actionsStyles,
-  } = styles({ hasIcon: "icon" in props && !!props.icon });
-
-  const renderActions = () => {
-    if ("actions" in props && props.actions) {
-      if (React.isValidElement(props.actions)) {
-        return props.actions;
-      }
-
-      const { confirm, cancel } = props.actions as Actions;
-
-      return (
-        <>
-          <Button
-            variant="text"
-            color={cancel.color}
-            onPress={cancel.isLoading ? undefined : cancel.onPress}
-            isLoading={cancel.isLoading}
-            loadingLabel={cancel.loadingLabel}
-            isDisabled={cancel.isDisabled || confirm.isLoading}
-            type={cancel.type}
-            form={cancel.form}
-          >
-            {cancel.label}
-          </Button>
-          <Button
-            color={confirm.color}
-            onPress={confirm.isLoading ? undefined : confirm.onPress}
-            isLoading={confirm.isLoading}
-            loadingLabel={confirm.loadingLabel}
-            isDisabled={confirm.isDisabled || cancel.isLoading}
-            type={confirm.type}
-            form={confirm.form}
-          >
-            {confirm.label}
-          </Button>
-        </>
-      );
-    }
-    return null;
-  };
-
+export function DialogContent({
+  title,
+  icon,
+  supportingText,
+  actions,
+  children,
+  className,
+  classNames,
+}: DialogContentProps) {
   return (
-    <div data-slot="dialog-content" className={base({ className })}>
-      {props.children !== undefined && !props.actions ? (
-        props.children
-      ) : (
-        <>
-          <div className={header()}>
-            {props.icon && (
-              <div className={iconStyles()}>{renderIcon(props.icon)}</div>
-            )}
-            <Headline size="medium" className={titleStyles()}>
-              {props.title}
-            </Headline>
-          </div>
-          {props.supportingText && (
-            <Body className={supportingTextStyles()}>
-              {props.supportingText}
-            </Body>
-          )}
-          {props.children !== undefined && (
-            <div data-slot="dialog-body" className="mt-4">
-              {props.children}
-            </div>
-          )}
-          {props.actions && (
-            <div className={actionsStyles()}>{renderActions()}</div>
-          )}
-        </>
-      )}
-    </div>
+    <DialogContentView
+      title={title}
+      icon={renderIcon(icon)}
+      supportingText={supportingText}
+      actions={actions && drawnActions(actions)}
+      className={className}
+      classNames={classNames}
+    >
+      {children}
+    </DialogContentView>
+  );
+}
+
+/** The element given, or the two buttons `actions` describes. */
+function drawnActions(actions: JSX.Element | Actions) {
+  if (React.isValidElement(actions)) return actions;
+
+  const { confirm, cancel } = actions as Actions;
+  return (
+    <>
+      <Button
+        variant="text"
+        color={cancel.color}
+        onPress={cancel.isLoading ? undefined : cancel.onPress}
+        isLoading={cancel.isLoading}
+        loadingLabel={cancel.loadingLabel}
+        isDisabled={cancel.isDisabled || confirm.isLoading}
+        type={cancel.type}
+        form={cancel.form}
+      >
+        {cancel.label}
+      </Button>
+      <Button
+        color={confirm.color}
+        onPress={confirm.isLoading ? undefined : confirm.onPress}
+        isLoading={confirm.isLoading}
+        loadingLabel={confirm.loadingLabel}
+        isDisabled={confirm.isDisabled || cancel.isLoading}
+        type={confirm.type}
+        form={confirm.form}
+      >
+        {confirm.label}
+      </Button>
+    </>
   );
 }
 

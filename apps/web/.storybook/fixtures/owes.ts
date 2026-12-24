@@ -90,6 +90,17 @@ export const UNSAVED = ended(
 /** A run whose program has not answered one duty for long. */
 export const LATE = owing([asked('preview-gone')]);
 
+/** A run whose program answered long ago that its one duty failed, its words served apart from the sentence that names the command. */
+export const LATE_FAILED = owing([
+  asked('preview-gone', {
+    state: 'failed',
+    reason: 'Failed',
+    message:
+      'the program preview answered that preview-gone failed: the preview host refused the connection. It is late: preview, which is not running (down). To skip it: nemia condition r-1 preview-gone --status True',
+    asked: { at: '2026-11-11T12:00:00.000Z', try: 1, late: true, message: 'the preview host refused the connection' },
+  }),
+]);
+
 /** A run whose duty no program of the factory takes any more. */
 export const UNHELD = owing([asked('preview-gone', { reason: 'HolderGone' })]);
 

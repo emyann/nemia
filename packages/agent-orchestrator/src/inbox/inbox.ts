@@ -49,7 +49,7 @@
  */
 import { modelsOf, modelsText } from '../start/index.ts';
 import path from 'node:path';
-import { CARD_KEY_MEANINGS, CARD_KEYS, CARD_STATES, DEFAULT_NAMESPACE, headline, type CardPhase } from 'objects';
+import { CARD_KEY_MEANINGS, CARD_KEYS, CARD_NAME_MOST, CARD_STATES, DEFAULT_NAMESPACE, headline, type CardPhase } from 'objects';
 import { cardPhase } from './card-phase.ts';
 import { chainOf } from './card-chain.ts';
 import { bodyOf, frontmatterKeys, type PlanFile } from '../plan/plan.ts';
@@ -428,8 +428,9 @@ export function cardWorkflowRefusal(where: string, workflow: string, notDone: st
 }
 
 /**
- * Why `name` cannot name a card, or undefined when it can: empty; a slash, `.` or `..`, which would reach outside the inbox; or a leading
- * dot, a hidden file `nemia get cards` never lists. Whether a card of that name is there is the folder's to say (`noCardLine`).
+ * Why `name` cannot name a card, or undefined when it can: empty; a slash, `.` or `..`, which would reach outside the inbox; a leading
+ * dot, a hidden file `nemia get cards` never lists; or more than `CARD_NAME_MOST` characters, which no path of the api carries. Whether a
+ * card of that name is there is the folder's to say (`noCardLine`).
  * @param name The name as typed.
  */
 export function inboxNameRefusal(name: string) {
@@ -440,6 +441,8 @@ export function inboxNameRefusal(name: string) {
   }
   if (name.startsWith('.'))
     return `\`${name}\` is not a card's name: a name that starts with a dot is a hidden file, and nemia get cards lists none. Give the name nemia get cards lists — cache-the-views-k2q9, say.`;
+  if (name.length > CARD_NAME_MOST)
+    return `A card's name is ${CARD_NAME_MOST} characters at most, and this one is ${name.length}: ${name.slice(0, 40)}…. Give a shorter name.`;
   return undefined;
 }
 

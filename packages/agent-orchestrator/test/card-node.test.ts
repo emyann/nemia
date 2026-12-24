@@ -1,11 +1,11 @@
 /**
  * A card node with `forEach:` acts on each card of a list a step signed off with, in order: `create` files each under a name the run, the
- * node and the item give it (`<run>-<node>-<item>`), `patch` writes the cards as read, `delete` removes the cards not started; a
- * card it must leave (gone, the run's own, started, written since) is skipped and said. The node reads `sent: { cards }` once every card
- * is done, and a pass run again — after a crash, with `sent` forgotten — files, writes and removes nothing twice. A card filed or written
- * carries the files of the run's own card its item names, by the same File; a name the run's card does not carry, or any name in a run
- * started from no card, is refused as the step signs off, and on its card alone where the run's card lost the file since. Each story one
- * test on the stage (`story.ts`).
+ * node and the item give it (`<run>-<node>-<item>`, shortened past what a name may be), `patch` writes the cards as read, `delete`
+ * removes the cards not started; a card it must leave (gone, the run's own, started, written since) is skipped and said. The node reads
+ * `sent: { cards }` once every card is done, and a pass run again — after a crash, with `sent` forgotten — files, writes and removes
+ * nothing twice. A card filed or written carries the files of the run's own card its item names, by the same File; a name the run's card
+ * does not carry, or any name in a run started from no card, is refused as the step signs off, and on its card alone where the run's card
+ * lost the file since. Each story one test on the stage (`story.ts`).
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { CARD_NAME_MOST } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { decisionOn } from './screens.ts';
@@ -179,6 +180,40 @@ describe('a create node files each card of its list under a name the run, the no
     forgetSent(id);
     await pass(id);
     assert.equal(cardNames(ROOT).length, before);
+    assert.deepEqual(
+      sentOf(id).map((c) => c.act),
+      ['filed', 'filed'],
+    );
+  });
+});
+
+describe('a create node shortens a name past what a card may be named, to one name a second pass finds again', () => {
+  let id!: string;
+  const long = 'n'.repeat(CARD_NAME_MOST);
+  beforeAll(async () => {
+    const t = teardowns();
+    id = (await planned('create', null, async () => [item(`${long}-a`, { body: 'Do a.\n' }), item(`${long}-b`, { body: 'Do b.\n' })])).id;
+    return t.end;
+  });
+  const s = story(test);
+  s.test('two items alike in all a name keeps are two cards, each named within the limit', async () => {
+    await pass(id);
+    const sent = sentOf(id);
+    assert.deepEqual(
+      sent.map((c) => [c.act, c.card.length, c.card.startsWith(`${id}-act-nnn`)]),
+      [
+        ['create', CARD_NAME_MOST, true],
+        ['create', CARD_NAME_MOST, true],
+      ],
+    );
+    assert.deepEqual(
+      sent.map((c) => parseInboxCard(`${c.card}.md`, cardText(ROOT, c.card) ?? '').body.trim()),
+      ['Do a.', 'Do b.'],
+    );
+  });
+  s.test('with sent forgotten, a pass reads each as filed', async () => {
+    forgetSent(id);
+    await pass(id);
     assert.deepEqual(
       sentOf(id).map((c) => c.act),
       ['filed', 'filed'],

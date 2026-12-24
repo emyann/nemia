@@ -24,7 +24,7 @@ import { openedTree, packageSkillNames, type OpenTemplate } from '../../template
 import { filledParts } from '../applied/index.ts';
 import { factoryOrNone } from '../door/factories.store.ts';
 import { factoryObject } from '../object/factory.verb.ts';
-import { declarationsOf, offeredDirs } from './declared.verb.ts';
+import { declarationsOf, offeredDirs, offeredSettings } from './declared.verb.ts';
 import { readersOf, type ReadingPart } from './readers.ts';
 
 /** The parts of the workflow `workflow` in `dir` that a load fills: its page's machine needs, and each of its steps. */
@@ -84,7 +84,10 @@ export const factorySettings = Effect.fn('factorySettings')(
     const dirs = yield* offeredDirs(factory, place.home);
     const kept = factory.template === undefined ? undefined : yield* keptTemplate(name);
     const read = kept?.read;
-    const template = read === undefined ? undefined : { name: read.name, declared: declaredSettings(read.folder, read.text) };
+    const template =
+      read === undefined
+        ? undefined
+        : { name: read.name, declared: declaredSettings(read.folder, read.text), offered: yield* offeredSettings(factory, place.home) };
     const { declared } = declarationsOf(factory, template, dirs);
     const { readers, unread } = yield* tried(() =>
       readersOf([

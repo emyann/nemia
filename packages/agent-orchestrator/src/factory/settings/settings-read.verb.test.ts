@@ -97,11 +97,19 @@ const READERS = {
   tone: ['agent implementer'],
 };
 
+/** The settings the builtin workflows declare, which every templated factory offers. */
+const BUILTIN = {
+  keptSkills: ['step stats-review/argus'],
+  lightMemoryRequest: ['step instructions-review/review', 'step stats-review/argus'],
+  skillSignRuns: ['step stats-review/argus'],
+  skillWindowDays: ['step stats-review/argus'],
+};
+
 describe("a factory's settings, and who reads each", () => {
   test('each setting has its value, its default and exactly its readers, and one nothing reads has none', async () => {
     await made('read');
     const answer = await read('read');
-    assert.deepEqual(readersIn(answer), { ...READERS, who: ['factory read'] });
+    assert.deepEqual(readersIn(answer), { ...READERS, ...BUILTIN, who: ['factory read'] });
     assert.deepEqual(answer.unread, []);
     assert.equal(answer.savesApproved, true);
     const memory = answer.settings.find((one) => one.name === 'memory');
@@ -128,7 +136,7 @@ describe("a factory's settings, and who reads each", () => {
       answer.unread.map((one) => one.file),
       ['nemia.yaml'],
     );
-    assert.deepEqual(readersIn(answer), { memory: READERS.memory, probe: READERS.probe });
+    assert.deepEqual(readersIn(answer), { memory: READERS.memory, probe: READERS.probe, ...BUILTIN });
   });
 
   test("a problem of the template's kept source is named by its file, and every setting still answers with its readers", async () => {
@@ -139,7 +147,7 @@ describe("a factory's settings, and who reads each", () => {
     fs.writeFileSync(path.join(loose, 'step.md'), '---\nkind: step\n---\nDo it.\n');
     const answer = await read('flawed');
     assert.ok(answer.unread.some((one) => one.file.startsWith('workflows/loose')));
-    assert.deepEqual(readersIn(answer), { ...READERS, who: ['factory flawed'] });
+    assert.deepEqual(readersIn(answer), { ...READERS, ...BUILTIN, who: ['factory flawed'] });
   });
 
   test("a factory made from no template reads its workflows' own, and the default factory holds none", async () => {
@@ -155,8 +163,8 @@ describe("a factory's settings, and who reads each", () => {
     const opened = openTemplate(dir);
     const declared = declaredSettings(opened.folder, opened.text);
     const rendered = (sets: readonly string[]) =>
-      JSON.stringify(renderFactory(opened, resolveSettings(declared, sets).settings, []).files.map((file) => file.text));
-    const { settings } = await read('drift');
+      JSON.stringify(renderFactory(opened, resolveSettings(declared, sets, {}).settings, []).files.map((file) => file.text));
+    const settings = (await read('drift')).settings.filter(({ name }) => Object.hasOwn(declared, name));
     assert.equal(settings.length, 6);
     for (const { name, readers } of settings)
       assert.equal(

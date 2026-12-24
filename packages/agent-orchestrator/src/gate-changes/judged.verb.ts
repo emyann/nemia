@@ -14,16 +14,9 @@ import { proposalBodyOf } from '../changes/index.ts';
 import { proposalMade } from '../propose/propose.verb.ts';
 import { changesDiffed } from '../approval/lines.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { filedNameOf } from '../filed-name/filed-name.ts';
 import { NOT_JUDGED, proposalItemsAwaiting, type GateObject, type Judged } from './gate-changes.ts';
 import type { ProposalCaller } from '../caller/index.ts';
-
-/**
- * The name a gate files a definition item's proposal under: the run, the applying node and the item.
- * @param run The run's id.
- * @param node The applying node.
- * @param item The item's name.
- */
-export const gateProposalName = (run: string, node: string, item: string) => `${run}-${node}-${item}`;
 
 /**
  * The caller a definition item is proposed as: the agent of the step that signed its list off, in the run's factory, with its run and step.
@@ -63,7 +56,7 @@ export const proposalsJudged = Effect.fn('proposalsJudged')(function* (
         proposalBodyOf(item),
         { home },
         false,
-        gateProposalName(run.id, node, item.name),
+        filedNameOf(run.id, node, item.name),
       ),
     );
     const factory = run.factory ?? DEFAULT_NAMESPACE;

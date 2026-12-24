@@ -2400,7 +2400,8 @@ name by the same File id, no bytes copied, and a `patch` naming one replaces the
 own). Sign-off also refuses, back in the step's own session, what the store says of an item (`cardsRefused`, `src/card-node/listed-cards.store.ts`): a
 label value the run's factory does not take, judged of a `patch` by the labels it changes, as `nemia label` judges them, and a file name the
 run's card does not carry, or any name in a run started from no card. It names the field, the card and what to give instead.
-`create` files each card under `<run>-<node>-<name>` with the item's labels and the run as its `from:`, so a name already
+`create` files each card under `<run>-<node>-<name>` (past the 252 characters a card's name may be, `CARD_NAME_MOST`, its start and a digest of
+the whole: `filedNameOf`) with the item's labels and the run as its `from:`, so a name already
 there reads as filed and a retry files nothing twice; it goes by name alone, two cards may share a title. `patch` writes the whole body (null keeps
 the card's own) and the label edits through `replaceCard`, as `nemia apply` writes a card; `delete` removes the card. A `patch` or `delete`
 names the `resourceVersion` the step read. What is done to each card is one pure decision, `cardActOf` (`contracts/card-act.contract.ts`): a card
@@ -4143,7 +4144,8 @@ workflows, rules, instruction and settings — change through a Proposal (its st
 approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/`): the very objects apply takes, each at the
 `resourceVersion` it was read at, never what is the person's (volumes, harness settings, cost lines, revisions, template). A Factory's
 `settings` are named one by one: each named is set, `null` takes its value off, each left out is kept. They are judged as proposed and
-again as applied (`settingsAsked`, `src/propose/settings.verb.ts`): a setting nothing declares, a value of another type and one that stops
+again as applied (`settingsAsked`, `src/propose/settings.verb.ts`), by the declaration of the template or, for a name it has none of, of a
+workflow the factory offers (`declarationsOf`): a setting nothing declares, a value of another type and one that stops
 a workflow from loading are refused, and the steps, agents, programs and hires are filled with the old settings and the new to say what
 the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
 approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
@@ -5026,7 +5028,7 @@ has is refused, not handed off.
 with its size — before it removes anything, so a pass that reads the run mid-prune files nothing into a
 worktree about to go. The mark is a person's fact beside the record, composed on read as a cancellation is.
 `wf get runs` prints `(pruned)` beside the run, `wf decide` says when and what it kept, and the board's run page
-has a `pruned` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
+has a `torn down` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
 without `--round`), `wf approve`, `--accept` and a merge are still offered and taken: the ask is written and the mark taken back in one transaction
 (`broughtBack`, `src/setup/brought-back.store.ts`), so an ask that is not written leaves the run pruned, and the next pass makes the worktree
 again. An ask made while the removal still runs is
@@ -5116,7 +5118,7 @@ later adds none to it, and who holds each is read off the factory as it is now, 
   done, False failed, Unknown still at work. Only the program that declares the duty now writes it, or a person, which is how one is skipped. It
   is for one asking (`--try`): an answer to an asking before is refused. It is no activity of the run, so it never restarts the teardown's delay.
 - **Late.** A duty not done `WF_DUTY_LATE_MINUTES` (60) after it was asked says on the run which program holds it, whether that program runs, and
-  the command that skips it. A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
+  the command that skips it, and still why it failed where its last answer was False (`asked.message`). A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
 - **No program holds it** (`HolderGone`): a setup goes on without it; a teardown duty keeps no worktree, and stays owed until a person skips it or
   a program that declares it again answers it. A factory whose file does not read changes nothing: the duty holds as it did.
 - **A run that goes on again is asked again.** A retry before the teardown is due finds everything as it was. Once a teardown duty was asked, a

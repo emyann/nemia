@@ -29,7 +29,7 @@ import { HttpIncomingMessage, HttpRouter, HttpServer, HttpServerRequest, HttpSer
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api';
 import type { Context as RequestContext } from 'hono';
 import { isWatchedKind } from 'agent-orchestrator';
-import { Api, BadRequest, Invalid, NotFound, refusedIn, RequestEntityTooLarge, UnsupportedMediaType } from 'objects';
+import { Api, BadRequest, Invalid, NotFound, PATH_NAME_MOST, refusedIn, RequestEntityTooLarge, UnsupportedMediaType } from 'objects';
 import { type ApiEnv, type ApiRuntime, served } from '../layer.ts';
 import { cardsHandlers } from './cards.ts';
 import {
@@ -250,7 +250,7 @@ const listAt = (path: string) => endpointOf('GET', path)?.kinds.find((kind) => k
 
 /**
  * The web handler of the `Api`, its layer built in the app runtime's memo map: every group's handlers, so a group left out does not
- * compile.
+ * compile. A name in a path may be as long as `PATH_NAME_MOST` says, where the router's own default is 100.
  * @param runtime The app's runtime, in whose memo map the layer is built.
  */
 const objectsHandler = (runtime: ApiRuntime) =>
@@ -305,7 +305,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
       Layer.provide(ErrorReporter.layer([causesKept])),
       Layer.provideMerge(Layer.succeed(HttpIncomingMessage.MaxBodySize, OBJECT_BODY_LIMIT)),
     ),
-    { memoMap: runtime.memoMap, disableLogger: true },
+    { memoMap: runtime.memoMap, disableLogger: true, routerConfig: { maxParamLength: PATH_NAME_MOST } },
   );
 
 /**

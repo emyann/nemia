@@ -14,7 +14,7 @@ import { approvalsOf } from '../wait-point/wait-point.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { feedPhase, feedWords, LINE_WORDS, type FeedCloseout, type FeedDenial, type Once } from './index.ts';
 import { closeoutOf, closeoutTold, saidCount, waitingOf } from '../views/views.verb.ts';
-import { engineWord, killedMemoryOf, parkedOf } from '../views/views-words.ts';
+import { engineWord, killedMemoryOf, parkedOf, startErrorOf } from '../views/views-words.ts';
 import { denialText, type TaskView } from '../runtime-client.ts';
 import { taskTryOf, turnTryOf, type Run } from '../record/record.ts';
 import { holdsOf, type ParentRun, type Wait } from '../wait/wait.ts';
@@ -66,6 +66,7 @@ export function wordFeed(
       waitingOf: waitingOf(views),
       parkedOf: (taskId) => parkedOf(views.get(taskId)),
       memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
+      startErrorOf: (taskId) => startErrorOf(views.get(taskId)),
       holds: holdsOf(run, admission.parent),
       asking: admission.asking,
       waitShownOf,

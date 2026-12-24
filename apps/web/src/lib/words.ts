@@ -362,7 +362,10 @@ export const WORKTREE_OWED = {
  */
 export const goesAt = (at: string) => `Goes ${at}`;
 
-/** How a duty the run owes stands (`dutySaid`), as its row says it; a late one says no sentence, since Skip stands for its command. */
+/**
+ * How a duty the run owes stands (`dutySaid`), as its row says it. A late one says none of the api's sentence, since Skip stands for the
+ * command it names: where it failed, its row says the words of that answer alone (`owesOf`).
+ */
 export const DUTY_OWED = {
   asked: { word: 'Asked', hue: 'grey', says: false },
   late: { word: 'Late', hue: 'failure', says: false },

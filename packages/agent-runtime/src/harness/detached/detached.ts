@@ -252,8 +252,8 @@ const safe = (name: string) => name.replace(/[^a-zA-Z0-9]+/g, '_');
  * (`statement`), else what its output says, with no time: the spawn cleared both before it launched the run, so either was written by
  * the run's own process, and the engine keeps it whatever the clock says; its exit code once it has one, never the worker's -1; and
  * what its output says it used, reached and was denied, and the skills it loaded and the files it touched: an empty list kept, since it
- * says they were counted; the harness's version its output says, and the code its spawn wrote it runs (`image`); the mode it ran in,
- * its output's, else the one its spawn wrote (`ranIn`).
+ * says they were counted; why its session never started, where its worker said (`startError`); the harness's version its output says, and
+ * the code its spawn wrote it runs (`image`); the mode it ran in, its output's, else the one its spawn wrote (`ranIn`).
  */
 const sightingOf = (
   name: string,
@@ -271,6 +271,7 @@ const sightingOf = (
   ...(typeof run.exitCode === 'number' && run.exitCode >= 0 ? { exitCode: run.exitCode } : {}),
   ...(run.terminationMessage !== undefined ? { terminationMessage: run.terminationMessage } : {}),
   ...(run.memory !== undefined ? { memory: run.memory } : {}),
+  ...(run.startError !== undefined ? { error: run.startError } : {}),
   ...(usage ? { usage } : {}),
   ...(output ? sightedOf(output.read) : {}),
   ...(run.image ? { image: run.image } : {}),

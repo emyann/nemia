@@ -538,7 +538,8 @@ the peak of each try beside its request and limit (`tryPeakOf`); a peak is kept 
 sets no request from it. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
 variable to unset (`limitRefusal`). A session or a check the kernel killed a process of at its limit says so in its step's note — on the
 feed, `nemia get runs` and the run page — with the limit, the peak, and the knob to raise: the step's `memory:` where it names one, else
-`WF_MEMORY_LIMIT` (`outOfMemoryWords`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
+`WF_MEMORY_LIMIT` (`outOfMemoryWords`). One whose start was refused, as the wall refuses a folder that is not there, says why
+there too, each named check by its name, and so does a session whose harness ended before it began (`startErrorOf`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
 any OOM killer ended in the cgroup, `oom` the times its own limit was reached. A kill with no `oom` is the machine's: the whole machine
 ran out of memory, under the task's own limit. Its note says so, with the peak and the limit, and names fewer sessions at once
 (`WF_MAX_CONCURRENT`) or the machine's memory, never a limit knob, since a higher limit squeezes the machine further. A check the
@@ -1850,7 +1851,8 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   command node reads its first parent's files (`WF_PARENT_ARTIFACTS`) too. The network is open, and the rest of the home is out of reach: a
   tool's cache or folder that is not on `PATH` is given to steps and checks alike as a volume of the factory. A place that does not answer
   leaves the check unfiled, and the next pass asks again. A folder that holds the home or the store is refused, never given behind a weaker
-  wall. **A factory's programs, a need's fix and a server's upgrade run on the host**, outside the wall: the engine's `program` and
+  wall. A read-only folder that is not there, such as the artifacts folder of a step that ran no session, is left out, and the session or
+  the check starts. **A factory's programs, a need's fix and a server's upgrade run on the host**, outside the wall: the engine's `program` and
   `machine` harnesses are `privileged` (`HARNESSES`, `src/runtime-client.ts`), and no step, agent or workflow can name either. So a
   sign-in a program uses, such as the one that lands a run, stays with the program and is mounted into no session and no check.
 - **A run's steps are kept once, by digest**: the parsed steps (each with its agent's text) are one file, `steps.json`, in the frozen
@@ -2404,7 +2406,8 @@ acts on (`Card`, the one kind so far) and `action` one of `create`, `patch` or `
 carried out, naming the field. `files` names files the run's own card carries, as `nemia get cards` lists them: a card filed carries each under its
 name by the same File id, no bytes copied, and a `patch` naming one replaces the card's files with them (an empty `files` keeps the card's
 own). A name the run's card does not carry, or any name in a run started from no card, writes `refused` naming the file and the card.
-`create` files each card under `<run>-<node>-<name>` with the item's labels and the run as its `from:`, so a name already
+`create` files each card under `<run>-<node>-<name>` (past the 252 characters a card's name may be, `CARD_NAME_MOST`, its start and a digest of
+the whole: `filedNameOf`) with the item's labels and the run as its `from:`, so a name already
 there reads as filed and a retry files nothing twice; it goes by name alone, two cards may share a title. `patch` writes the whole body (null keeps
 the card's own) and the label edits through `replaceCard`, as `nemia apply` writes a card; `delete` removes the card. A `patch` or `delete`
 names the `resourceVersion` the step read. What is done to each card is one pure decision, `cardActOf` (`contracts/card-act.contract.ts`): a card
@@ -5034,7 +5037,7 @@ has is refused, not handed off.
 with its size — before it removes anything, so a pass that reads the run mid-prune files nothing into a
 worktree about to go. The mark is a person's fact beside the record, composed on read as a cancellation is.
 `wf get runs` prints `(pruned)` beside the run, `wf decide` says when and what it kept, and the board's run page
-has a `pruned` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
+has a `torn down` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
 without `--round`), `wf approve`, `--accept` and a merge are still offered and taken: the ask is written and the mark taken back in one transaction
 (`broughtBack`, `src/setup/brought-back.store.ts`), so an ask that is not written leaves the run pruned, and the next pass makes the worktree
 again. An ask made while the removal still runs is
@@ -5124,7 +5127,7 @@ later adds none to it, and who holds each is read off the factory as it is now, 
   done, False failed, Unknown still at work. Only the program that declares the duty now writes it, or a person, which is how one is skipped. It
   is for one asking (`--try`): an answer to an asking before is refused. It is no activity of the run, so it never restarts the teardown's delay.
 - **Late.** A duty not done `WF_DUTY_LATE_MINUTES` (60) after it was asked says on the run which program holds it, whether that program runs, and
-  the command that skips it. A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
+  the command that skips it, and still why it failed where its last answer was False (`asked.message`). A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
 - **No program holds it** (`HolderGone`): a setup goes on without it; a teardown duty keeps no worktree, and stays owed until a person skips it or
   a program that declares it again answers it. A factory whose file does not read changes nothing: the duty holds as it did.
 - **A run that goes on again is asked again.** A retry before the teardown is due finds everything as it was. Once a teardown duty was asked, a

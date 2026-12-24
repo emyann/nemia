@@ -60,6 +60,11 @@ export type Sighting = {
   exitCode?: number;
   /** What the process left in its task's `terminationMessagePath` when it exited, for a harness that reads one. */
   terminationMessage?: string;
+  /**
+   * Why the session never started, in the words of what refused it (the wall, the harness), for a process that ended before it said it
+   * had one. Absent from a session that started. **Carried, never judged**: `decide` does not read it.
+   */
+  error?: string;
   /** What the cgroup its process tree ran in said of its memory, for a task run under a memory limit (`MemoryUse`). */
   memory?: MemoryUse;
   /**
@@ -360,8 +365,8 @@ export type EndReason = 'harness' | 'lost' | 'unstartable' | 'operator' | 'deadl
  *   find out.
  * - `ended`: an attempt reached a terminal state, as observed — never as assumed. `usage`, `exitCode`, `terminationMessage`,
  *   `denials`, `skills`, `files`, `ranOn`, `ranIn` and `limit` come from the same sighting, when its runner measured them; `decide` reads
- *   none of them. `parked`, from the same sighting, says the job ended itself under a sessions' drain (`Parked`): `decide` reads
- *   it, and continues the job.
+ *   none of them. `error`: why nothing started, the refused spawn's words or the sighting's. `parked`, from the same sighting, says the
+ *   job ended itself under a sessions' drain (`Parked`): `decide` reads it, and continues the job.
  *   `closedOut`, on an end read off a sighting of a task that asked for a closing statement: whether one came. A fact, never a
  *   verdict — `decide` does not read it, and the layer above judges what a missing statement means. Absent from an end an older runtime
  *   wrote, and from an end with no sighting behind it (`lost`, `unstartable`, a cut). `former`, on an end an older runtime gave a
@@ -656,7 +661,10 @@ export type Attempt = {
    * so every attempt of a task not held open — and of a journal an older runtime wrote — folds as turn 0.
    */
   turn?: number;
-  /** What a failed spawn call said: the refusal behind `unstartable`, or an error after which a session may still exist. */
+  /**
+   * Why nothing started: what a failed spawn call said (the refusal behind `unstartable`, or an error after which a session may still
+   * exist), or what its process said as it ended before it had a session (`Sighting.error`). Carried, never read, but behind `unstartable`.
+   */
   error?: string;
   /** When its session was first listed with no process, while no process has been seen since: an open gap. See `gap`. */
   gapSince?: string;

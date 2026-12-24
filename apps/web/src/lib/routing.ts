@@ -68,3 +68,13 @@ export function routesOf(graph: Frozen<RunGraph>, condition: string) {
   const ends = nodeKinds(graph).get(condition)?.ends ?? [];
   return [...new Set([...routes, ...ends])];
 }
+
+/**
+ * The routes that lead to a node, in the graph's order, each word once: those of every condition whose route edge starts it, none for a
+ * node no route starts.
+ * @param graph The graph of a run or of a workflow.
+ * @param node The node's name.
+ */
+export function routesTo(graph: Frozen<RunGraph>, node: string) {
+  return [...new Set(graph.edges.flatMap((e) => (e.kind === 'route' && e.to === node ? [e.route] : [])))];
+}

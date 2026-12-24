@@ -385,10 +385,23 @@ export type ChangeKind = (typeof CHANGE_KINDS)[number];
 /**
  * What a card node did to one card of its list, as its record says it: it filed the card (`create`), edited it (`patch`) or removed it
  * (`delete`), or left it and why: `filed` (a card stands already at the name a create gives), `patched` (it already reads so), `gone` (no
- * such card), `own` (the run's own card, which a list never changes), `started` (a run holds it) or `written` (written since the
- * step read it) or `declined` (the person said no to it at the gate before the node).
+ * such card), `own` (the run's own card, which a list never changes), `started` (a run holds it), `written` (written since the
+ * step read it), `declined` (the person said no to it at the gate before the node) or `refused`
+ * (what the item says is not taken, as a label value the card's factory does not take, so a person files or edits it).
  */
-export const CARD_ACTS = ['create', 'patch', 'delete', 'filed', 'patched', 'gone', 'own', 'started', 'written', 'declined'] as const;
+export const CARD_ACTS = [
+  'create',
+  'patch',
+  'delete',
+  'filed',
+  'patched',
+  'gone',
+  'own',
+  'started',
+  'written',
+  'declined',
+  'refused',
+] as const;
 
 /**
  * What a card node did to one definition item (a `Proposal`) of its list, as its record says it: the proposal it filed and the person's
@@ -450,6 +463,7 @@ export const FACTORY_CONDITION_REASONS = [
   'NoUpgrade',
   'TemplateInvalid',
   'VersionDrift',
+  'AddOnDrift',
   'Rendered',
   'ParamsChanged',
   'ContentChanged',
@@ -1196,6 +1210,7 @@ export const CAUSE_CODES = [
   'NoUser',
   'PersonOnly',
   'LinkLeaves',
+  'AddOnMoved',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

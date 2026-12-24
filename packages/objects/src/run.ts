@@ -347,8 +347,9 @@ export const RunStepStatus = Schema.Struct({
             card: Schema.String.annotate({ description: 'The name of the card of its list.' }),
             act: Schema.Literals(CARD_ACTS).annotate({
               description:
-                'What the card node did to the card, or why it left it: create, patch, delete, filed, patched, gone, own, started or written.',
+                'What the card node did to the card, or why it left it: create, patch, delete, filed, patched, gone, own, started, written, declined or refused.',
             }),
+            message: Schema.optionalKey(Schema.String.annotate({ description: 'Why the card was refused; absent for every other act.' })),
           }),
         ).annotate({ description: 'What the card node did to each card of its list, in the list order.' }),
         proposals: Schema.optionalKey(

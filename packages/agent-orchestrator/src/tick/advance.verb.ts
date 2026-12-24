@@ -149,8 +149,8 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
  *   and the pass goes on with them as a new run value, so none is read after another is made.
  * - reads the files each step that just signed off named in its closeout, once a task, and keeps that it read them and those the run
  *   does not have (`readFiles`), so the step reads `unsigned` before any check of it is filed.
- * - judges by the store the waits each step that just signed off asks, once a task, and keeps that it did and why each refused one is
- *   (`readAsks`), so the step reads `unsigned` before any check of it is filed.
+ * - judges by the store the waits each step that just signed off asks and the cards it lists, once a task, and keeps that it did and why
+ *   each refused one is (`readAsks`), so the step reads `unsigned` before any check of it is filed.
  * - marks each task whose settle it hands the metrics as counted (`settlesCounted`, `settledOnce`), on the pass that first reads it
  *   settled.
  * - hands the metrics the run's timeline on the first pass that reads it over with nothing in flight, and marks it (`runTimed`,

@@ -551,9 +551,9 @@
       "type": "OutsideEdit"
     },
     {
-      "term": "File change",
-      "meaning": "what an outside edit did to a file: `added`, `changed` or `removed` (`FileChange`, `packages/objects/src/words.ts`).",
-      "type": "FileChange",
+      "term": "Outside file change",
+      "meaning": "what an outside edit did to a file: `added`, `changed` or `removed` (`OutsideFileChange`, `packages/objects/src/words.ts`).",
+      "type": "OutsideFileChange",
       "lifecycle": {
         "is": "not-a-lifecycle",
         "why": "a comparison of the file with what it held before, made once when the edit is noticed"

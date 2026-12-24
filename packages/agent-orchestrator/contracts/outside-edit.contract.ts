@@ -9,11 +9,9 @@
  *   writer's own, made as it opens its write, which waits for nothing, since the write it opens would hide what it leaves.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { OutsideFileChange } from 'objects';
 
-/** What happened to a file: it is new, it holds something else, or it is gone. */
-export type FileChange = 'added' | 'changed' | 'removed';
-
-const fileChangeSpec = spec<(held: string | null, now: string | null) => FileChange | null>({
+const fileChangeSpec = spec<(held: string | null, now: string | null) => OutsideFileChange | null>({
   ensures: {
     noneExactlyWhenTheSame: {
       description: 'A file is unchanged exactly when it holds what the ledger holds, none and none included',

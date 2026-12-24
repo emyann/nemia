@@ -44,8 +44,11 @@ export const ledgerTurn: LedgerTurnOf = (look) => {
 /** Where a factory's tree holds its workflows, their agents and their skills. */
 const WORKFLOWS = 'tree/workflows/';
 
-/** Where a factory's home holds its skills. */
-const HOME_SKILLS = `tree/${HOME_FOLDER}/.claude/${SKILLS_FOLDER}/`;
+/** The skill of a factory's home the file `file` is in, or undefined: its home holds them in the folder of a harness, whichever it is. */
+const homeSkillOf = (file: string) => {
+  const [tree, home, , skills, skill, ...rest] = file.split('/');
+  return tree === 'tree' && home === HOME_FOLDER && skills === SKILLS_FOLDER && rest.length > 0 ? skill : undefined;
+};
 
 /**
  * The definition a factory's file belongs to, as the audit log names it: an agent (its file, or one beside it that opens with its name), a
@@ -57,10 +60,8 @@ const HOME_SKILLS = `tree/${HOME_FOLDER}/.claude/${SKILLS_FOLDER}/`;
 export function definitionOf(factory: string, file: string, all: readonly string[]) {
   const itself = { resource: 'factories', name: factory } satisfies AuditObjectRef as AuditObjectRef;
   const of = (resource: string, name: string) => ({ resource, namespace: factory, name }) satisfies AuditObjectRef as AuditObjectRef;
-  if (file.startsWith(HOME_SKILLS)) {
-    const [skill = '', ...rest] = file.slice(HOME_SKILLS.length).split('/');
-    return rest.length ? of('skills', skill) : itself;
-  }
+  const homeSkill = homeSkillOf(file);
+  if (homeSkill !== undefined) return of('skills', homeSkill);
   if (!file.startsWith(WORKFLOWS)) return itself;
   const [holder = '', name = '', ...rest] = file.slice(WORKFLOWS.length).split('/');
   if (holder === AGENTS_FOLDER) {

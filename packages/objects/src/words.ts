@@ -993,10 +993,10 @@ export const AUDIT_OUTCOMES = ['Success', 'Failure'] as const;
 export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
 
 /** What happened to a file changed outside Nemia: it is new, it holds something else, or it is gone. */
-export const FILE_CHANGES = ['added', 'changed', 'removed'] as const;
+export const OUTSIDE_FILE_CHANGES = ['added', 'changed', 'removed'] as const;
 
-/** One of `FILE_CHANGES`. */
-export type FileChange = (typeof FILE_CHANGES)[number];
+/** One of `OUTSIDE_FILE_CHANGES`. */
+export type OutsideFileChange = (typeof OUTSIDE_FILE_CHANGES)[number];
 
 /**
  * Who calls the api: a user (by a standing token that signs it in, or the user `owner` for an in-process program, which presents none),

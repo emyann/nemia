@@ -304,7 +304,8 @@ const DEFINITIONS: Readonly<Record<string, string>> = { agents: 'The agent', ski
  * is in where it is not the factory itself. Who made it is known to nobody, so nothing says it.
  * @param edit The recorded edit.
  */
-export function outsideSaid({ objectRef: { resource, name, namespace } }: OutsideEdit) {
+export function outsideSaid(edit: OutsideEdit) {
+  const { resource, name, namespace } = edit.objectRef;
   return {
     what: DEFINITIONS[resource] ?? 'The factory',
     name: name ?? '',

@@ -14,7 +14,7 @@ import { InternalError, Forbidden, Invalid } from './api-errors.ts';
 import { UserInfo } from './auth.ts';
 import { describedNumber, listOf } from './meta.ts';
 import { Actor } from './token.ts';
-import { AUDIT_OUTCOMES, FILE_CHANGES, RESOURCE_VERBS } from './words.ts';
+import { AUDIT_OUTCOMES, OUTSIDE_FILE_CHANGES, RESOURCE_VERBS } from './words.ts';
 
 /** The object a write was aimed at, as Kubernetes' ObjectReference says it, and the step it names where it names one. */
 export const AuditObjectRef = Schema.Struct({
@@ -31,7 +31,8 @@ export const AuditObjectRef = Schema.Struct({
   ),
 }).annotate({
   identifier: 'AuditObjectRef',
-  description: 'What a write was aimed at: its resource, factory and name, and the step it names.',
+  description:
+    'What a write was aimed at or an outside edit changed: its resource, factory and name, and the step it names; absent for a request that names nothing.',
 });
 export type AuditObjectRef = typeof AuditObjectRef.Type;
 
@@ -47,9 +48,7 @@ export const AuditEvent = Schema.Struct({
   endpoint: Schema.String.annotate({ description: "The endpoint of the api that served it, as <group>.<endpoint>. Nemia's addition." }),
   user: UserInfo,
   actor: Schema.optionalKey(Actor),
-  objectRef: Schema.optionalKey(
-    AuditObjectRef.annotate({ description: 'What the write was aimed at; absent for a request that names nothing.' }),
-  ),
+  objectRef: Schema.optionalKey(AuditObjectRef),
   responseStatus: Schema.Struct({
     code: describedNumber("The response's HTTP status."),
     status: Schema.Literals(AUDIT_OUTCOMES).annotate({ description: 'Success for a 2xx answer, Failure for any other.' }),
@@ -81,7 +80,7 @@ export type AuditEvent = typeof AuditEvent.Type;
 /** One file an edit made outside Nemia changed. */
 export const OutsideEditFile = Schema.Struct({
   path: Schema.String.annotate({ description: "The file's path in the factory's folder of the store, with /." }),
-  change: Schema.Literals(FILE_CHANGES).annotate({ description: 'What happened to the file: added, changed or removed.' }),
+  change: Schema.Literals(OUTSIDE_FILE_CHANGES).annotate({ description: 'What happened to the file: added, changed or removed.' }),
   added: Schema.optionalKey(describedNumber('How many lines were added; absent where no diff was made.')),
   removed: Schema.optionalKey(describedNumber('How many lines were removed; absent where no diff was made.')),
   diff: Schema.optionalKey(

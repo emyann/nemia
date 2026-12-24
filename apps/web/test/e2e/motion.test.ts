@@ -697,3 +697,33 @@ test('REFUSED: a page read for the first time rolls none of its counts', WAITED,
     }
   }
 });
+
+/** What moves in the story's group in the turn after its unchosen choice is pressed: each cut's and ground's transition, and its time. */
+const moved = (page: Page) =>
+  page.evaluate(async () => {
+    const group = document.querySelector('[role="radiogroup"]')!;
+    const choice = [...group.querySelectorAll<HTMLElement>('[role="radio"], label')].find(
+      (one) => one.getAttribute('aria-checked') !== 'true' && !one.hasAttribute('data-selected'),
+    )!;
+    choice.click();
+    await new Promise(requestAnimationFrame);
+    return group
+      .getAnimations({ subtree: true })
+      .filter((one) => one instanceof CSSTransition && ['clip-path', 'background-color'].includes(one.transitionProperty))
+      .map((one) => ({ what: (one as CSSTransition).transitionProperty, time: Number(one.effect?.getComputedTiming().duration) }));
+  });
+
+test('a choice made opens its cut in 200 ms, its ground turning over; under reduced motion it is drawn at once', WAITED, async () => {
+  for (const id of ['look-choicegroup--words', 'look-radiotile--chosen']) {
+    await opened(id, false, async (page) => {
+      const moves = await moved(page);
+      const times = moves.filter(({ what }) => what === 'clip-path').map(({ time }) => time);
+      assert.ok(
+        moves.some(({ what }) => what === 'background-color'),
+        `${id}'s ground turns over`,
+      );
+      assert.ok(times.length > 0 && times.every((time) => time === 200), `${id} moves in 200 ms: ${times}`);
+    });
+    await opened(id, true, async (page) => assert.deepEqual(await moved(page), [], `${id} is drawn at once`));
+  }
+});

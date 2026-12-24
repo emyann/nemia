@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Template } from 'objects';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Segment, SegmentedButton, Title } from '@/components/ui/ds';
+import { Choice, ChoiceGroup } from '@/components/look';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Title } from '@/components/ui/ds';
 import type { Factory } from '@/lib/api/factories';
 import { settingsShown, type SettingRead, type SettingsShow } from '@/lib/template-inspector/templateInspector';
 import { settingReads } from './model';
@@ -83,21 +84,14 @@ export function SettingsView({ template, factory }: { template: Template; factor
         title={list.changed > 0 ? `${list.changed} of ${list.total} changed` : `${list.total} settings`}
       />
       {list.changed > 0 && (
-        <SegmentedButton
-          aria-label="Which settings"
-          className="w-auto flex-none self-start"
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[asked]}
-          onSelectionChange={(keys) => setShow([...keys][0] === 'all' ? 'all' : 'changed')}
-        >
-          <Segment id="changed" className="flex-none" data-show="changed">
+        <ChoiceGroup aria-label="Which settings" className="self-start" value={asked} onChange={setShow}>
+          <Choice id="changed" data-show="changed">
             Changed {list.changed}
-          </Segment>
-          <Segment id="all" className="flex-none" data-show="all">
+          </Choice>
+          <Choice id="all" data-show="all">
             All {list.total}
-          </Segment>
-        </SegmentedButton>
+          </Choice>
+        </ChoiceGroup>
       )}
       {list.groups.map((g) => (
         <section key={g.group ?? ''} className="flex min-w-0 flex-col" data-setting-heading={g.group ?? undefined}>

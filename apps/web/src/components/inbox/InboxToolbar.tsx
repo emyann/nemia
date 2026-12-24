@@ -1,24 +1,15 @@
 import { ArrowUpDown, LayoutGrid, List } from 'lucide-react';
-import { Chip, ChipGroup, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Chip, ChipGroup } from '@/components/ui/ds';
 import { CLOSED_PHASES, OPEN_PHASES, PHASE_WORDS, type InboxView } from '@/lib/inbox';
 import type { InboxPage } from '@/lib/api/inbox';
-import { RollingCount } from '@/components/look';
+import { Choice, ChoiceGroup, RollingCount } from '@/components/look';
 import { InboxSearch } from './InboxSearch';
 
 /** How the page lays its cards out: as a grid of frames or a list of rows. */
 export type Layout = 'grid' | 'list';
 
 /**
- * The segments' look in this toolbar: the kit swaps a chosen segment's icon for a check, which is hidden here, and the icon sits beside
- * its word.
- */
-const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
-
-/** A segment at the width of its word, so the segmented choices keep their content's width and the search bar takes the rest of the row. */
-const FIT = 'flex-none basis-auto';
-
-/**
- * The Inbox's toolbar: the search bar, the sort (Newest or Oldest) and the layout (Grid or List), each a segmented choice with an icon
+ * The Inbox's toolbar: the search bar, the sort (Newest or Oldest) and the layout (Grid or List), each a quick choice with an icon
  * beside its word. The sort lives in the address; the layout is the browser's (`onLayout`).
  */
 export function InboxToolbar({
@@ -39,38 +30,27 @@ export function InboxToolbar({
   return (
     <div data-inbox-toolbar className="flex flex-wrap items-start gap-3 @3xl/page:flex-nowrap">
       <InboxSearch view={view} labels={labels} counts={counts} onSearch={onSearch} />
-      <SegmentedButton
+      <ChoiceGroup
         aria-label="Sort"
-        className="w-auto shrink-0"
-        disallowEmptySelection
-        selectedKeys={[view.sort ?? 'newest']}
-        onSelectionChange={(keys) => onSearch({ sort: keys.has('oldest') ? 'oldest' : undefined, older: undefined })}
+        className="shrink-0"
+        value={view.sort ?? 'newest'}
+        onChange={(sort) => onSearch({ sort: sort === 'oldest' ? 'oldest' : undefined, older: undefined })}
       >
-        <Segment id="newest" classNames={SEGMENT} className={FIT}>
-          <ArrowUpDown aria-hidden="true" size={16} />
+        <Choice id="newest" icon={ArrowUpDown}>
           Newest
-        </Segment>
-        <Segment id="oldest" classNames={SEGMENT} className={FIT}>
-          <ArrowUpDown aria-hidden="true" size={16} />
+        </Choice>
+        <Choice id="oldest" icon={ArrowUpDown}>
           Oldest
-        </Segment>
-      </SegmentedButton>
-      <SegmentedButton
-        aria-label="Layout"
-        className="w-auto shrink-0"
-        disallowEmptySelection
-        selectedKeys={[layout]}
-        onSelectionChange={(keys) => onLayout(keys.has('list') ? 'list' : 'grid')}
-      >
-        <Segment id="grid" classNames={SEGMENT} className={FIT}>
-          <LayoutGrid aria-hidden="true" size={16} />
+        </Choice>
+      </ChoiceGroup>
+      <ChoiceGroup aria-label="Layout" className="shrink-0" value={layout} onChange={onLayout}>
+        <Choice id="grid" icon={LayoutGrid}>
           Grid
-        </Segment>
-        <Segment id="list" classNames={SEGMENT} className={FIT}>
-          <List aria-hidden="true" size={16} />
+        </Choice>
+        <Choice id="list" icon={List}>
           List
-        </Segment>
-      </SegmentedButton>
+        </Choice>
+      </ChoiceGroup>
     </div>
   );
 }
@@ -95,25 +75,24 @@ export function InboxSides({
   const side = closed ? over : open;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <SegmentedButton
+      <ChoiceGroup
         aria-label="Which cards"
-        disallowEmptySelection
-        selectedKeys={[closed ? 'closed' : 'open']}
-        onSelectionChange={(keys) => onSearch({ cards: keys.has('closed') ? 'closed' : undefined, phase: undefined, older: undefined })}
+        value={closed ? 'closed' : 'open'}
+        onChange={(cards) => onSearch({ cards: cards === 'closed' ? 'closed' : undefined, phase: undefined, older: undefined })}
       >
-        <Segment id="open">
+        <Choice id="open">
           Open{' '}
           <span data-cards-count="open" className="font-mono">
             <RollingCount value={open} />
           </span>
-        </Segment>
-        <Segment id="closed">
+        </Choice>
+        <Choice id="closed">
           Closed{' '}
           <span data-cards-count="closed" className="font-mono">
             <RollingCount value={over} />
           </span>
-        </Segment>
-      </SegmentedButton>
+        </Choice>
+      </ChoiceGroup>
       <ChipGroup
         aria-label="State"
         selectionMode="single"

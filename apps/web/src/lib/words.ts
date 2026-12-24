@@ -5,7 +5,7 @@
  * `status.ts` reads a step's codes into its state, `runWords.ts` and `stepPart.ts` compose; each reads its words from here. No word here is
  * the runtime's: a person hovering over a chip reads what the state means to them, never how it is kept.
  */
-import type { ProposalPhase } from 'objects';
+import type { CatalogTrust, ProposalPhase } from 'objects';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
 import type { NodeKind, StepCheck, TryCause, WaitOn } from 'objects';
@@ -465,13 +465,10 @@ export const SERIES = {
   takesOne: 'Choose one',
   takesAny: 'Choose any',
   eyebrow: (n: number) => `Question ${n}`,
-  recommended: 'recommended',
   addWords: 'Add your words',
   words: (title: string) => `Your own words on ${title}`,
-  ways: {
-    else: { title: 'Something else', line: 'In your words.', words: 'Say it in your words' },
-    none: { title: 'None of these', line: 'None fits. Say why, if you will.', words: 'Why none fits (optional)' },
-  },
+  ways: { else: 'Something else', none: 'None of these' },
+  wayWords: { else: 'Say it in your words', none: 'Why none fits (optional)' },
   beside: 'Your words (optional)',
 } as const;
 
@@ -507,3 +504,10 @@ interface OfferWords {
  */
 export const loadedSkillWord = (s: { skill: string; by: 'tool' | 'path'; origin: string | null }) =>
   `${s.skill} · ${s.origin ?? 'origin not known'}${s.by === 'path' ? ' · read by path' : ''}`;
+
+/** Each label a catalog is given, as the form that adds one says it: its name, and what giving it means. */
+export const CATALOG_TRUST_TILES: Readonly<Record<CatalogTrust, { title: string; line: string }>> = {
+  official: { title: 'Official', line: "The vendor's own catalog." },
+  trusted: { title: 'Trusted', line: 'You read it and rely on it.' },
+  unreviewed: { title: 'Unreviewed', line: 'Nobody has looked at it. What it runs is filed by you alone.' },
+};

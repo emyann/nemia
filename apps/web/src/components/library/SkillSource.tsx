@@ -8,7 +8,7 @@ import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
 import { CopyId, CutSelect, CutTextField, PendingButton, PendingLine, RadioTile, RadioTileGroup, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { Body, Label, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Body, Label } from '@/components/ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
 import { catalogSkillOfferOf } from '@/lib/skills';
@@ -229,34 +229,29 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
 /** Where the skill comes from: a URL (or a repository's name or path), or a catalog. */
 type From = 'url' | 'catalog';
 
-/** The sources, as the switch names them. */
-const SOURCES: readonly { from: From; label: string }[] = [
-  { from: 'url', label: 'URL' },
-  { from: 'catalog', label: 'Catalog' },
+/** The sources, as their tiles say them. */
+const SOURCES: readonly { from: From; title: string; line: string }[] = [
+  { from: 'url', title: 'URL', line: 'A link, a repository or a path.' },
+  { from: 'catalog', title: 'Catalog', line: 'A skill of a catalog you added.' },
 ];
 
 /**
- * The switch between the sources.
+ * The choice between the sources, a tile each.
  * @param props.from The source shown.
  * @param props.onChange Called with the source chosen.
  */
 export function SourceSwitch({ from, onChange }: { from: From; onChange: (from: From) => void }) {
   return (
-    <SegmentedButton
+    <RadioTileGroup
       aria-label="Where the skill comes from"
       data-skill-source-from
-      selectionMode="single"
-      disallowEmptySelection
-      selectedKeys={[from]}
-      onSelectionChange={(keys) => onChange(SOURCES.find((one) => one.from === [...keys][0])?.from ?? 'url')}
-      className="flex flex-wrap"
+      value={from}
+      onChange={(next) => onChange(SOURCES.find((one) => one.from === next)?.from ?? from)}
     >
       {SOURCES.map((one) => (
-        <Segment key={one.from} id={one.from} data-skill-source-from-choice={one.from} className="flex-none">
-          {one.label}
-        </Segment>
+        <RadioTile key={one.from} value={one.from} title={one.title} description={one.line} data-skill-source-from-choice={one.from} />
       ))}
-    </SegmentedButton>
+    </RadioTileGroup>
   );
 }
 

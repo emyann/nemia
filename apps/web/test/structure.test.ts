@@ -23,6 +23,8 @@
  * word (`hoverRuntimeBreaks`). A person's words for an offer are written once,
  * in its `OFFERS`: no other file spells a sentence of it (`offerWordBreaks`).
  *
+ * No file draws the kit's segmented button: a choice is the look's connected group or its tiles (`segmentedBreaks`).
+ *
  * No file of the board compares the runtime's `needs-human`: a question a session asks is read off its codes (`needsHumanBreaks`).
  *
  * A kind of `objects` is read through `lib/api/objects.ts`, never a schema of the board's: no file under `src/lib/api` is generated
@@ -507,6 +509,28 @@ test('REFUSED: a waiting card whose figure reads the sum of the run’s waits on
   assert.notEqual(summed, card, 'the figure is planted over');
   assert.equal(waitedBreaks(summed).length, 2);
   assert.equal(waitedBreaks(card.replace(/presentWait\([^)]*\)/, 'null')).length, 1);
+});
+
+/** An import of the kit that names its segmented button or a cell of it, or any import of that part's own file, default or not. */
+const SEGMENTED =
+  /import\s*\{[^}]*\bSegment(?:edButton)?\b[^}]*\}\s*from\s*['"]@\/components\/ui\/ds|['"][^'"]*\/ds\/components\/SegmentedButton(?:\.tsx)?['"]/;
+
+/** Each file outside the kit that imports the kit's segmented button: a choice is the look's `ChoiceGroup`, or its tiles. */
+const segmentedBreaks = (texts: ReadonlyMap<string, string>) =>
+  [...texts]
+    .filter(([file, text]) => !KIT.test(file) && SEGMENTED.test(withoutComments(text)))
+    .map(([file]) => `${file} draws a segmented button: take ChoiceGroup, or RadioTileGroup where the choice has consequences`);
+
+test('no file of the board draws a segmented button: a choice is a connected group or tiles', () => {
+  assert.deepEqual(segmentedBreaks(sourceTexts()), []);
+});
+
+test('REFUSED: a segmented button imported from the kit; one named in a JSDoc, and a Segment of another module, let through', () => {
+  const planted = (text: string) => segmentedBreaks(new Map([['src/components/x.tsx', text]])).length;
+  assert.equal(planted("import { SegmentedButton } from '@/components/ui/ds';\n"), 1);
+  assert.equal(planted("import { Segment } from '@/components/ui/ds/components/SegmentedButton';\n"), 1);
+  assert.equal(planted("import SegmentedButton from '@/components/ui/ds/components/SegmentedButton';\n"), 1);
+  assert.equal(planted("/** Not a SegmentedButton. */\nimport { type Segment } from '@/lib/outline';\n"), 0);
 });
 
 test(`only ${STREAMS.join(' and ')} open an EventSource`, () => {

@@ -1,12 +1,13 @@
 /**
- * The terminal's numbering of a step's questions (`numbered.ts`), one table per function: the block `nemia
- * decide` prints (`questionLines`), the `--answer` form it offers (`answerForm`), and each `--answer` value resolved to the
- * board's answer or refused (`numberedAnswers`), each refusal row breaking one rule and asserted by the facts it names. The questions
- * as data are in `question.test.ts`; a run's questions answered at the terminal in `test/retry.test.ts` and `test/closeouts.test.ts`.
+ * The terminal's numbering of a step's questions (`numbered.ts`), one table per function: the letters, equal to those
+ * `objects` gives (`letterOf`), the block `nemia decide` prints (`questionLines`), the `--answer` form it offers (`answerForm`), and each
+ * `--answer` value resolved to the board's answer or refused (`numberedAnswers`), each refusal row breaking one rule and asserted by the
+ * facts it names. The questions as data are in `question.test.ts`; a run's questions answered at the terminal in `test/retry.test.ts` and `test/closeouts.test.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { answerForm, numberedAnswers, questionLines } from './numbered.ts';
+import { optionLetter } from 'objects';
+import { answerForm, letterOf, numberedAnswers, questionLines } from './numbered.ts';
 import type { Asked, Question } from './question.ts';
 import { namesFor } from '../../test/assessed.ts';
 
@@ -45,6 +46,11 @@ const unresolved = (typed: string[]) => {
   assert.ok(!Array.isArray(read), `${JSON.stringify(typed)} was resolved: ${JSON.stringify(read)}`);
   return read.error;
 };
+
+test('letterOf letters an option as the board and the cli do, by optionLetter of objects, past z and past zz', () => {
+  const places = Array.from({ length: 800 }, (_, index) => index);
+  assert.deepEqual(places.map(letterOf), places.map(optionLetter));
+});
 
 describe('questionLines', () => {
   test('numbers the questions on across the fields, letters each option on its own line and marks the recommended one', () => {

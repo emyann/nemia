@@ -14,10 +14,10 @@ const CATALOG = 'scratch-catalog-repo';
 
 export default {
   /**
-   * The Library's Catalogs tab: the Add a catalog form takes a scratch git repository holding one skill, left Unreviewed, and its card
-   * arrives with that label and the count `1 skill`. Update reads a second skill committed since; Remove asks in place, Escape folds it
-   * back to the button, and its answer takes the card away with no reload. The page deletes the repository after, and the catalog where
-   * it is left.
+   * The Library's Catalogs tab: the floating Add a catalog grows into its form, which takes a scratch git repository holding one skill,
+   * left Unreviewed; it folds back, the focus on the FAB, and the catalog's card has arrived with that label and the count `1 skill`.
+   * Update reads a second skill committed since; Remove grows into its question, Escape folds it back to the button, and its answer takes
+   * the card away with no reload. The page deletes the repository after, and the catalog where it is left.
    */
   name: 'catalogs',
   route: '/catalogs',
@@ -36,9 +36,16 @@ export default {
     git('add', '-A');
     git('commit', '-q', '-m', 'first');
     try {
-      await page.getByRole('textbox', { name: 'Source' }).fill(repo);
-      await page.getByRole('radio', { name: /^Unreviewed/ }).check({ force: true });
-      await page.locator('[data-add-catalog-press]').click();
+      const fab = page.getByRole('button', { name: 'Add a catalog' });
+      const plate = page.getByRole('dialog', { name: 'Add a catalog' });
+      await fab.click();
+      await atRest(plate, 'the form has grown');
+      await photographBothWidths(page, OUT, 'catalogs', 'adding');
+      await plate.getByRole('textbox', { name: 'Source' }).fill(repo);
+      await plate.getByRole('radio', { name: /^Unreviewed/ }).check({ force: true });
+      await plate.getByRole('button', { name: 'Add', exact: true }).click();
+      await expectCount(plate, 0, 'the form folds once the catalog is added');
+      await expectVisible(fab.and(page.locator(':focus')), 'and the focus is on the FAB again');
       const card = page.locator(`[data-catalog="${CATALOG}"]`);
       await expectVisible(card, 'the added catalog has its card');
       await expectVisible(card.locator('[data-trust="unreviewed"]'), 'labelled unreviewed');
@@ -61,7 +68,7 @@ export default {
       await expectCount(question, 0, 'Escape folds the question back');
       await expectVisible(card.locator('[data-catalog-remove]:focus'), 'and the focus is on Remove again');
       await press.click();
-      await atRest(question, 'the question has opened');
+      await atRest(question, 'the question has grown');
       await question.getByRole('button', { name: 'Remove' }).click();
       await expectCount(page.locator(`[data-catalog="${CATALOG}"]`), 0, 'the removed catalog has no card');
       await expectVisible(page.locator('section[aria-label="Catalogs"]:focus'), 'and the focus is on the list');

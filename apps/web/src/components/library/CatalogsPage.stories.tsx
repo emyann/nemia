@@ -4,28 +4,34 @@ import { http, HttpResponse } from 'msw';
 import type { Catalog } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { FloatingColumn } from '@/components/look';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { MARKETPLACE, PACKAGES, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
 import { CatalogsPage } from './CatalogsPage';
-import { refusal } from '../../../.storybook/fixtures/refusal';
 import { holding } from '../../../.storybook/held';
+import { grown, settled } from '../../../.storybook/play';
+
+/** The page in a column `width` pixels wide, as the frame's is, no taller than the page. */
+const Column = ({ width }: { width: number }) => (
+  <Suspense>
+    <div className="@container/page flex flex-col" style={{ width }}>
+      <FloatingColumn>
+        <CatalogsPage />
+      </FloatingColumn>
+    </div>
+  </Suspense>
+);
 
 /**
- * The Library's Catalogs, its read seeded; one story a state: none yet, one of each shape, an add the api refuses, and one removed or read
- * again.
+ * The Library's Catalogs, its read seeded, in a column whose floating layer holds the page's action; one story a state: none yet, one of
+ * each shape, one added, and one removed or read again. The form itself is `AddCatalog`'s stories.
  */
 const meta: Meta<typeof CatalogsPage> = {
   title: 'Pages/CatalogsPage',
   component: CatalogsPage,
   args: {},
-  render: () => (
-    <Suspense>
-      <div className="@container/page" style={{ width: 1100 }}>
-        <CatalogsPage />
-      </div>
-    </Suspense>
-  ),
+  render: () => <Column width={1100} />,
 };
 export default meta;
 
@@ -40,12 +46,13 @@ const seededWith = (catalogs: (typeof MARKETPLACE | typeof SKILL_REPOSITORY | ty
   ),
 ];
 
-/** No catalog added: the page says so, and the form to add one is there, its Add held until a source is typed. */
+/** No catalog added: the page says so and names the press that adds one, which floats at its foot; no form is on the page. */
 export const Empty: Story = {
   decorators: seededWith([]),
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-catalogs-none]')).not.toBeNull();
-    await expect(within(canvasElement).getByRole('button', { name: 'Add' })).toBeDisabled();
+    await expect(canvasElement.querySelector('[data-catalogs-none]')).toHaveTextContent('Press Add a catalog');
+    await expect(within(canvasElement).getByRole('button', { name: 'Add a catalog' })).toBeEnabled();
+    await expect(within(canvasElement).queryByRole('textbox')).toBeNull();
   },
 };
 
@@ -63,105 +70,38 @@ export const Wide: Story = {
   },
 };
 
-/** The same at 360 px: the cards stack in one column, the repository breaks, the trust tiles stack. */
-export const Narrow: Story = {
-  ...Wide,
-  render: () => (
-    <Suspense>
-      <div className="@container/page" style={{ width: 360 }}>
-        <CatalogsPage />
-      </div>
-    </Suspense>
-  ),
-};
+/** The same at 360 px: the cards stack in one column, the repository breaks, and the action stands clear under the last card. */
+export const Narrow: Story = { ...Wide, render: () => <Column width={360} /> };
 
-/** A source typed, Trusted chosen and Add pressed: the api is sent both, the new card arrives and the source is cleared. */
+/** The list the story below reads again. */
+const reread = holding();
+
+/** A catalog added from the floating action: the form waits until the page holds the new card, with no reload, then folds. */
 export const AddedArrives: Story = {
   tags: ['network'],
   decorators: seededWith([MARKETPLACE]),
+  beforeEach: reread.beforeEach,
   parameters: {
     msw: [
-      http.get('/api/catalogs', () =>
-        HttpResponse.json({
-          apiVersion: 'nemia/v1',
-          kind: 'CatalogList',
-          metadata: { resourceVersion: '43' },
-          items: [MARKETPLACE, PACKAGES],
-        }),
-      ),
-      http.post('/api/catalogs', async ({ request }) => {
-        const body = (await request.json()) as { source: string; trust: string };
-        sent.push(body);
-        return HttpResponse.json(PACKAGES, { status: 201 });
+      http.get('/api/catalogs', async () => {
+        await reread.wait();
+        return listOf([MARKETPLACE, PACKAGES]);
       }),
+      http.post('/api/catalogs', () => HttpResponse.json(PACKAGES, { status: 201 })),
     ],
   },
   play: async ({ canvasElement }) => {
-    sent.length = 0;
-    const form = within(canvasElement);
-    await userEvent.type(form.getByRole('textbox', { name: 'Source' }), 'nemia/packages');
-    await userEvent.click(form.getByRole('radio', { name: /^Trusted/ }));
-    await userEvent.click(form.getByRole('button', { name: 'Add' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add a catalog' }));
+    const plate = await grown('Add a catalog');
+    await userEvent.type(within(plate).getByRole('textbox', { name: 'Source' }), 'nemia/packages');
+    await userEvent.click(within(plate).getByRole('button', { name: 'Add' }));
+    await reread.reached();
+    await expect(plate.closest('[data-exiting]')).toBeNull();
+    await expect(within(plate).getByRole('button', { name: 'Add' })).toHaveAttribute('aria-disabled', 'true');
+    reread.letGo();
     await waitFor(() => expect(canvasElement.querySelector('[data-catalog="nemia-packages"]')).not.toBeNull());
-    await expect(sent).toEqual([{ source: 'nemia/packages', trust: 'trusted' }]);
-    await expect(form.getByRole('textbox', { name: 'Source' })).toHaveValue('');
-  },
-};
-
-/** The bodies the api was sent, for the story above. */
-const sent: { source: string; trust: string }[] = [];
-
-/** A source typed and Add pressed for a repository the api refuses: its words are said under the form, and the list is kept. */
-export const AddRefused: Story = {
-  tags: ['network'],
-  decorators: seededWith([MARKETPLACE]),
-  parameters: {
-    msw: [
-      http.get('/api/catalogs', () =>
-        HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'CatalogList', metadata: { resourceVersion: '41' }, items: [MARKETPLACE] }),
-      ),
-      http.post('/api/catalogs', () =>
-        HttpResponse.json(refusal(422, '/home/me/notes is no catalog: it holds no marketplace file and no SKILL.md.'), { status: 422 }),
-      ),
-    ],
-  },
-  play: async ({ canvasElement }) => {
-    const form = within(canvasElement);
-    await userEvent.type(form.getByRole('textbox', { name: 'Source' }), '/home/me/notes');
-    await userEvent.click(form.getByRole('button', { name: 'Add' }));
-    await form.findByText(/is no catalog/);
-    await expect(canvasElement.querySelectorAll('[data-catalog]')).toHaveLength(1);
-  },
-};
-
-/** A skills.sh link to one skill: a catalog refuses it, and one press takes the link to the Library's Add. */
-export const OneSkillRefused: Story = {
-  tags: ['network'],
-  decorators: seededWith([]),
-  parameters: {
-    msw: [
-      http.get('/api/catalogs', () =>
-        HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'CatalogList', metadata: { resourceVersion: '41' }, items: [] }),
-      ),
-      http.post('/api/catalogs', () =>
-        HttpResponse.json(
-          refusal(422, 'That page is one skill, and a catalog is a whole repository.', {
-            causes: [{ reason: 'FieldValueNotSupported', field: 'source' }],
-          }),
-          { status: 422 },
-        ),
-      ),
-    ],
-  },
-  play: async ({ canvasElement }) => {
-    const form = within(canvasElement);
-    const link = 'https://www.skills.sh/acme/team-skills/tidy';
-    await userEvent.type(form.getByRole('textbox', { name: 'Source' }), link);
-    await userEvent.click(form.getByRole('button', { name: 'Add' }));
-    const way = await form.findByRole('link', { name: 'Add to Library' });
-    const to = new URL(way.getAttribute('href') ?? '', document.baseURI);
-    await expect(to.pathname).toBe('/library');
-    await expect(Object.fromEntries(to.searchParams)).toEqual({ add: 'skill', from: link });
+    await waitFor(() => expect(plate).not.toBeInTheDocument());
+    await settled(canvasElement);
   },
 };
 
@@ -229,7 +169,7 @@ export const RemovedGoes: Story = {
     const list = page.getByRole('region', { name: 'Catalogs' });
     const removed = async (name: string) => {
       await userEvent.click(page.getByRole('button', { name: `Remove ${name}` }));
-      const asked = await within(document.body).findByRole('dialog', { name: `Remove ${name}?` });
+      const asked = await grown(`Remove ${name}?`);
       const folds = focusAsItFolds(asked);
       await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
       return folds;

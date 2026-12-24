@@ -148,7 +148,8 @@ It then runs localCheck on the merged code. If it passes, the program commits th
 run's brief as its subject and the result's commit subjects as its body. If it fails, the program undoes the merge and the land step
 fails with the output. A merge that conflicts is undone the same way. The command is handed to the program inside single quotes, so it
 holds none. localCheck is the only check here, so make sure it runs your
-tests.
+tests. It runs inside the wall, on the network but with no sign-in and an empty home. So do landingInstall and landingRefresh with
+github-landing.
 
 ## Before you apply it on GitHub
 

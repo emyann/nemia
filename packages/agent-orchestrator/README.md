@@ -1609,17 +1609,17 @@ filed, it fills in the rest:
   run reads the clone: with a `package-lock.json` and no `node_modules`, or one its lockfile parts from
   (the comparison below, of the clone's lockfile against its own tree; a package path that climbs out of
   the repository, such as a `file:../` dependency's own packages, is read where the clone's install put it, and is not taken as a
-  difference), it runs `npm install --no-save
-  --no-audit --no-fund` there (`keepCheckoutInstalled`, decided by `checkoutInstall` in
+  difference), it files `npm install --no-save
+  --no-audit --no-fund` there as a task (below; decided by `checkoutInstall` in
   `src/workspace/workspace.ts`, proved by `contracts/checkout-install.contract.ts`). Not `npm ci`, which
   empties `node_modules` first, under any check or session running in the clone; `--no-save` writes no
   `package.json` or lockfile, so the clone's working tree stays clean for `follow`. It is read from disk
-  at each cut, so the cut after the clone follows a lockfile change installs it once (about a minute of
-  that pass), and every worktree after is hardlinked rather than paying an `npm ci` each; the clone holds
+  at each cut, so the cut after the clone follows a lockfile change installs it once (about a minute, which
+  every step cut from that clone waits for), and every worktree after is hardlinked rather than paying an `npm ci` each; the clone holds
   one tree on disk. A failed install is said in the run's notes and tried again at the next cut; where
   the clone then has no tree, the step is told npm's words and to run `npm ci`. A repository whose
   install reads an environment variable (a `postinstall` that needs one) needs it in the daemon's
-  environment. A person's checkout is never installed: a checkout with no `node_modules` gives its
+  environment, and one that signs in to a private registry needs the sign-in in the repository or its `.worktreeinclude`. A person's checkout is never installed: a checkout with no `node_modules` gives its
   worktrees none, as before.
 - **An install of its own, when the lockfile asks for more.** For each package the worktree's
   `package-lock.json` names, the run looks at what is on disk at that path in the main checkout's
@@ -1628,11 +1628,19 @@ filed, it fills in the rest:
   `node_modules/.package-lock.json`, can be too, because `npm install --package-lock-only` rewrites it.
   The trees part when main lacks a package, has another version, or links it elsewhere — at the root or
   nested in a workspace's own `node_modules` — or when a package path climbs out of the repository: a
-  parent step added a dependency, or main moved on. Links would then be the wrong tree, so the run runs `npm ci --no-audit --no-fund` in
-  the worktree instead. That takes about a minute, and the step's brief says so under *Where to look*,
-  so the step knows why it started late; `wf up` prints it too. An optional package main does not have
+  parent step added a dependency, or main moved on. Links would then be the wrong tree, so the run files `npm ci --no-audit --no-fund` in
+  the worktree instead, as a task (below). That takes about a minute, and the step's brief says so under *Where to look*,
+  so the step knows why it started late. An optional package main does not have
   is not a difference: it is another machine's platform build. If `npm ci` fails, the step is told what
   npm said and to run it itself.
+- **An install is a task of the engine, walled** (`src/workspace/install.verb.ts`). It runs the scripts the
+  branch's `package.json` and packages name, so it is never a process of the daemon: it is filed on the
+  `command` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
+  (`runs/<run>/cache`; a clone's is `caches/<clone>`), reaches the registry, and has no sign-in and an empty
+  home. The pass that files it goes on: what waits on the folder is left out, the run's page says the packages
+  are being installed and names `ae logs <task>`, and a later pass reads the end, tells it once and files the
+  step (`installMove`, proved by `contracts/install-move.contract.ts`). `Run.installs` holds the last one of
+  each folder. It is ended after ten minutes, stopped by a cancel, and forgotten with the run, its cache too.
 - **Kept to its lockfile, at each filing.** A step merges its base, and a merge in between can move
   the branch's `package-lock.json` past the tree the cut gave the worktree: a check run then judges the
   old install, not the work. So before the run files a step that inherits a worktree, a try, a round or
@@ -1642,9 +1650,8 @@ filed, it fills in the rest:
   linked tree is judged by what its links give). Where they part, the run clears the tree (the root's
   `node_modules` and each workspace folder's own, unlinked, so main's hardlinked files keep their
   content) and provisions it again as a cut does: hardlinked from a current checkout in under a second,
-  or `npm ci`, which holds that pass for as long as it takes, about a minute and at most ten
-  (`NPM_CI_TIMEOUT_MS`): a slow pass after a dependency bump is that install, and the notes say so
-  (`keepWorktreeInstalled`, decided by `worktreeDeps`, proved by `contracts/worktree-deps.contract.ts`).
+  or `npm ci`, filed as above, which that step waits for and no other run does
+  (`treeFor`, decided by `worktreeDeps`, proved by `contracts/worktree-deps.contract.ts`).
   Only a worktree under the store's `worktrees/<run>/` is written; the checkout, a worktree whose
   `node_modules` is one link, and one with no lockfile never are. A try that answers a session held open
   is not installed first: a live process keeps its tree, and the check after it reads it again. An
@@ -1664,9 +1671,20 @@ filed, it fills in the rest:
 
 All of it is idempotent. A tree npm installed is left alone while its lockfile names it, a linked tree
 gains only what it lacks, and nothing already there is replaced: a tree whose lockfile moved past it is
-cleared whole first, before a filing, never patched. A pass that dies after cutting a worktree, in the minute
-`npm ci` takes for instance, leaves the worktree for the next pass to take up. Before, `git worktree
+cleared whole first, before a filing, never patched. A pass that dies after cutting a worktree leaves the
+worktree, and an install it filed, for the next pass to take up. Before, `git worktree
 add` would have refused the branch on every pass after.
+
+### One line in a run's folder: `nemia exec`
+
+`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] <line>`, as `kubectl exec`, has one shell line run in a
+folder of a run, behind the wall and with the environment of the run's checks, and the run's own cache
+(`src/exec/exec.verb.ts`). It is for a person, and for a program of the run's factory: a program runs on the host with
+the machine's sign-ins, so it never runs what a branch holds itself. The folder is the repository's checkout, a
+worktree of the run, or one cut elsewhere of its repository, never another run's (`execReaches`), and one line is at
+work in a folder at a time (`execRefusal`, both proved by `contracts/exec-refusal.contract.ts`). The output is streamed,
+then the end; a caller that goes has the line stopped. After a restart of the daemon a line already filed runs on with
+no reader, to its deadline, and its folder is busy until then.
 
 ### A merge carries commits, not working trees
 
@@ -4552,8 +4570,8 @@ screen of the board.
   start, its last pass and its beat, each measured with `elapsedMs`: on the monotonic clock when the stamp and now carry readings of one boot,
   so a wall clock stepped forward never makes a live daemon stalled, nor one stepped back a silent one live; on the wall clock across a boot,
   or for a stamp with no reading. The ages a person reads — `last pass 3s ago`, `stopped 2m ago` — are on the wall clock, said and never
-  decided on. A pass has no bound — it files every ready step of every run, each perhaps behind an `npm ci` of up to
-  ten minutes — so the pass alone cannot say the daemon is alive; the beat, on a timer, is written while the pass awaits. What silences it
+  decided on. A pass has no bound — it files every ready step of every run, each perhaps behind a worktree to cut — so
+  the pass alone cannot say the daemon is alive; the beat, on a timer, is written while the pass awaits. What silences it
   is the event loop held by synchronous work, or the process stopped (`^Z`); the floor leaves those room, and at the default 4000 ms it
   decides. A daemon taken over while it lives — stalled — reads the file at the start of its next pass, finds another pid in it, and stops
   rather than be a second writer. A pass that awaits for ever keeps beating, and holds the store until it is killed: `wf get runs` says so —
@@ -4905,7 +4923,7 @@ into `done/` without making the asks directory again. A record removed between t
 and reading it is skipped, where it used to fail the pass for every run on the machine.
 
 **Nor does it file into one.** A pass that read a run before `wf cancel` may be cutting a step's worktree
-when the cancel lands, and `npm ci` takes a minute. `wf rm` then sees a cancelled run with nothing in
+when the cancel lands. `wf rm` then sees a cancelled run with nothing in
 flight. So the pass reads the record and the cancellation again before it cuts a worktree and before each
 filing, and files nothing once either says the run is called off or gone. Nor does it hand a step off or
 collect its files once the record is gone: a `--no-worktree` run's workspace is a person's checkout. A step a pass filed and died

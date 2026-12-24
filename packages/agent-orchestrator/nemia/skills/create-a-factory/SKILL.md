@@ -22,7 +22,7 @@ build on it rather than beside it.
 
 Nemia ships templates: a factory made whole, its workflows, its agents hired into their steps, its rules. Read them before you draft
 anything: `nemia get templates -o yaml`, at a shell, lists each with its `description` (what it is for, who works in it, where a person
-decides), its `parameters`, its `hires`, and in its `status` its workflows, agents and skills, and each problem that stops it being
+decides), its `settings`, its `hires`, and in its `status` its workflows, agents and skills, and each problem that stops it being
 applied. Read only that: what a template is, it says itself, and the list is the one you go by, whatever it holds today.
 
 When one's description fits what the person told you — their repositories, their work, how they want it judged and where they want to
@@ -31,10 +31,10 @@ workflows, its team, and where a person decides. Then say what it costs them to 
 of its new versions is an upgrade they decide, merged into what they changed, a conflict wherever both changed the same part (the
 `bring-what-waits` skill brings one).
 
-Never apply a template unasked. On their yes, read its `parameters` with them, each one's description and default, and ask for the
+Never apply a template unasked. On their yes, read its `settings` with them, each one's description and default, and ask for the
 value of each the default does not fit; then say what the line does and run it, which prompts them:
 `nemia factory add <name> --template <template>`, a `--volume <path|url>:rw` for each repository it works on that they named, as an
-absolute path or a git URL, and `--set <key>=<value>` for each parameter they chose. The factory then holds its workflows, attached,
+absolute path or a git URL, and `--set <key>=<value>` for each setting they chose. The factory then holds its workflows, attached,
 and its hires: go to the last section, and say what stands.
 
 On their no, where none fits, or where the one that fits lists a problem, say so in a line and go on below: you draft it with them.
@@ -95,12 +95,12 @@ tells nothing.
 in `drafts/<factory>/NEMIA.md` and show it. The person may keep it in the repository (`NEMIA.md` in its first folder, which they place); or, kept in the store,
 `nemia factory words <factory> --store`, then `nemia factory words <factory> --instruction drafts/<factory>/NEMIA.md`.
 Where the factory's workflows read a card's labels, the values each label key takes are the factory's own (`labelValues`), and
-filing, labelling and starting refuse any other value of such a key. A factory made from a template takes them from its parameter
-where it has one (its `parameters` say), given with `--set` at apply. One made by hand keeps them in its own file, the
+filing, labelling and starting refuse any other value of such a key. A factory made from a template takes them from its setting
+where it has one (its `settings` say), given with `--set` at apply. One made by hand keeps them in its own file, the
 `labelValues` key of `factories/<factory>.json` in the store, a key to an array of its values, which no verb writes: draft it, show
 the person, and ask them to place it, as the two things no verb writes are. Its instruction says only what each key and value means,
 so a card written for it is labelled by them (the `write-a-card` skill, *Its labels*). The keys every card of it carries are its
-`requiredLabels`, stated the same way (a template's parameter of that name, or the `requiredLabels` key of its file, an array of keys): a card
+`requiredLabels`, stated the same way (a template's setting of that name, or the `requiredLabels` key of its file, an array of keys): a card
 filed or labelled without one is written all the same and answers a warning, never a refusal.
 
 Words a person adds to one agent without rewriting it are its custom instructions: `nemia agents custom <name> --file <path>`.

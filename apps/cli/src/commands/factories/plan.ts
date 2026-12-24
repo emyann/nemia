@@ -152,7 +152,7 @@ function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePl
   if (first) return [firstLine(name)];
   const was = from ?? UNKNOWN;
   if (switched === undefined)
-    return [was === to ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${to}` : `${name}: ${was} → ${to}`];
+    return [was === to ? `${name}: its ${addOns === undefined ? 'settings' : 'add-ons'} at ${to}` : `${name}: ${was} → ${to}`];
   return [
     `${name}: ${switched.from} ${was} → ${switched.to} ${to}`,
     `switch: ${switched.to} is another template than ${switched.from}, the one ${name}'s base was rendered from, so the merge has no common base: nothing tells your own work from what ${switched.from} left, and each conflict below, a file only your tree holds among them, asks your choice`,

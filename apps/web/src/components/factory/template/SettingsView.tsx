@@ -62,7 +62,7 @@ const heldOf = (read: FactorySettings | undefined, own: NonNullable<Factory['tem
  * groups the template names, in the order it first names them; a template that names none reads as a flat list. Each is edited in its row
  * (`SettingEdit`); one put back to its default folds out of the changed ones, and a line over the list says it was saved, until the
  * next edit. A save never changes which are shown, only the switch does, and the drafts outlive it.
- * @param props.template The template, for its parameters.
+ * @param props.template The template, for its settings.
  * @param props.factory The factory, for the values it holds.
  */
 export function SettingsView({ template, factory }: { template: Template; factory: Factory }) {

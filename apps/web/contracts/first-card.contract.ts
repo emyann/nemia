@@ -169,7 +169,7 @@ const NEXT_STEPS: readonly NextStep[] = ['nemia', 'github', 'terminal'];
 
 /**
  * The factory the first card ran in, as "You are set" reads it: whether its first writable volume was given by its path (no origin), and
- * whether its template declares a parameter that follows an origin's host, whose command the api answers (`FactoryCommands.follow`).
+ * whether its template declares a setting that follows an origin's host, whose command the api answers (`FactoryCommands.follow`).
  */
 export type SetFactory = { readonly local: boolean; readonly follows: boolean };
 

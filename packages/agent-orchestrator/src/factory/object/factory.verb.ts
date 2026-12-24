@@ -426,11 +426,11 @@ export const followOf = (
     .sort(([a], [b]) => byText(a, b))
     .find(([, p]) => p.type === 'boolean' && p.whenOrigin !== undefined);
   if (found !== undefined && found[1].whenOrigin !== undefined) {
-    const [parameter, { whenOrigin: host }] = found;
+    const [setting, { whenOrigin: host }] = found;
     return {
       host,
-      parameter,
-      line: `${commandLine(named('factory upgrade'), { factory: name }, { to: version, sets: `${parameter}=true` })} --dry-run`,
+      setting,
+      line: `${commandLine(named('factory upgrade'), { factory: name }, { to: version, sets: `${setting}=true` })} --dry-run`,
     };
   }
   const attached = starting.find((one) => one.whenOrigin !== undefined);
@@ -439,7 +439,7 @@ export const followOf = (
   const detached = starting.filter((one) => one.unlessOrigin === host).map((one) => ` --detach ${one.name}`);
   return {
     host,
-    parameter: attached.name,
+    setting: attached.name,
     line: `${commandLine(named('factory upgrade'), { factory: name }, { to: version })}${detached.join('')} --add-on ${attached.name} --dry-run`,
   };
 };

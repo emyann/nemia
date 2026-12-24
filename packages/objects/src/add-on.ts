@@ -9,7 +9,7 @@
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { TemplateParameter, TemplateText } from './template.ts';
+import { TemplateSetting, TemplateText } from './template.ts';
 
 /** The versions an add-on works with: Nemia's, and a template's name and versions. */
 export const AddOnNeeds = Schema.Struct({
@@ -70,7 +70,7 @@ export const AddOnSpec = Schema.Struct({
   needs: Schema.optionalKey(AddOnNeeds),
   blocks: Schema.optionalKey(AddOnBlocks),
   settings: Schema.optionalKey(
-    Schema.Record(Schema.String, TemplateParameter).annotate({ description: 'The settings it declares, by name.' }),
+    Schema.Record(Schema.String, TemplateSetting).annotate({ description: 'The settings it declares, by name.' }),
   ),
   hires: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.String).annotate({ description: 'The agent that fills each <workflow>/<step> it brings.' }),

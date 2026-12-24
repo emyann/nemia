@@ -77,7 +77,7 @@ test('a template prints its version and description, and its first problem with 
     apiVersion: 'nemia/v1',
     kind: 'Template',
     metadata: meta('sdlc'),
-    spec: { version: '3.11.0', description: 'The team that builds Nemia.', parameters: {}, hires: {} },
+    spec: { version: '3.11.0', description: 'The team that builds Nemia.', settings: {}, hires: {} },
     status: {
       source: '/t/sdlc',
       workflows: ['build', 'quick'],

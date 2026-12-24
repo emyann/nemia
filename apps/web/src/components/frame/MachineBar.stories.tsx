@@ -145,7 +145,9 @@ export const OldQuotaNarrow: Story = {
   play: async ({ canvasElement }) => {
     const old = canvasElement.querySelector('[data-quota-old]')!;
     await expect(old).toHaveTextContent('· 10h 22m old');
-    await expect(old.scrollWidth).toBeLessThanOrEqual(old.clientWidth);
+    const words = document.createRange();
+    words.selectNodeContents(old);
+    await expect(words.getBoundingClientRect().width).toBeLessThanOrEqual(old.getBoundingClientRect().width);
     const line = canvasElement.querySelector('[data-gauges-button]')!.getBoundingClientRect();
     await expect(old.getBoundingClientRect().right).toBeLessThanOrEqual(line.right);
   },

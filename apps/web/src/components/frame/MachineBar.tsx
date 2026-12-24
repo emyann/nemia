@@ -92,7 +92,7 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
       >
         <span title={dot.title} className="flex h-full min-w-0 flex-1 items-center gap-2 px-2">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[dot.tone]}`} />
-          <span className="min-w-0 shrink-[999] truncate">{parts.join(' · ')}</span>
+          <span className="min-w-0 max-w-max flex-1 truncate">{parts.join(' · ')}</span>
           <span aria-hidden className={yields}>
             ·
           </span>

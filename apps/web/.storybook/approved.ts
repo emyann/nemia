@@ -54,6 +54,15 @@ export const LIGHT_CANARIES: readonly string[] = [
   'run-gatehandson--empty-field-narrow',
   'run-counted--wide',
   'run-counted--narrow',
+  'run-runowes--waiting-on-setup',
+  'run-runowes--due',
+  'run-runowes--kept-unsaved',
+  'run-runowes--late-duty',
+  'run-runowes--no-program',
+  'run-runowes--owes-nothing',
+  'run-runowes--asking',
+  'run-runowes--skipped',
+  'run-runowes--skip-refused',
 ];
 
 /**

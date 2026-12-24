@@ -88,6 +88,8 @@ import {
   RunApproved,
   type RunApprove,
   RunAsked,
+  RunDutyWritten,
+  type RunDutyWrite,
   RunHeld,
   type RunHold,
   RunList,
@@ -424,6 +426,9 @@ export const runs = {
   /** A person's hold on a run lifted. */
   unhold: (namespace: string, name: string, may: string) =>
     call((c) => c.runs.unhold({ params: { namespace, name } }), write(RunHeld, may)),
+  /** A duty of the run's setup or teardown answered, for the asking the answer names. */
+  duty: (namespace: string, name: string, condition: string, answer: RunDutyWrite, may: string) =>
+    call((c) => c.runs.duty({ params: { namespace, name, condition }, payload: answer }), write(RunDutyWritten, may)),
   /** Another try of a step, or with `round` another round of the loop it closes: the ask, written and not yet filed. */
   retry: (namespace: string, name: string, step: string, how: RunRetry, may: string) =>
     call((c) => c.runs.retry({ params: { namespace, name, step }, payload: how }), write(RunAsked, may)),

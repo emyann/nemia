@@ -375,7 +375,9 @@ here.
   window's step less the docked sidebar (`sm`→`@md`, `md`→`@lg`, `lg`→`@3xl`, `xl`→`@5xl`), a `max-` one written as its complement (Tailwind
   writes no named `@max-`); a window breakpoint stays only where `KEPT` says why (the bar, a portaled sheet), held by
   `test/page-room.test.ts`.
-- An approval is `useApprove` (`lib/useApprove.ts`) wherever a person approves, the card's and the gate's confirm alike. A run's wait on runs, or its hold, is drawn by `components/run/RunWait.tsx`, a proposal's
+- An approval is `useApprove` (`lib/useApprove.ts`) wherever a person approves, the card's and the gate's confirm alike. A run's wait on runs, or its hold, is drawn by `components/run/RunWait.tsx`, what its setup or teardown still owes, with Skip, by
+  `components/run/RunOwes.tsx` in the header (which rows, and when Skip is offered: `lib/runOwes.ts`, proved by `contracts/run-owes.contract.ts`; their words: `lib/words.ts`),
+  that a run was torn down by its `where` receipt (`Receipts`), a proposal's
   phase tag by the look's `OutcomeTag` and its Widens mark by `WidensMark`. The run's page is `RunOverview` (`components/run/RunPage.tsx`), at one height: its
   header, one framed ask (`RunAsk`), `GraphMark` at M, a row for each step that did work (`StepRows`) beside the panel at rest (`RunAtRest`), and receipts that
   are links to `?receipt=<name>`, each opening a side sheet (`Receipts`). What it says of the run alone, off the record — the condition line's source, which

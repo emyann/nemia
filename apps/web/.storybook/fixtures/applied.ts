@@ -240,22 +240,24 @@ export const upgradePlan = (over: Partial<FactoryUpgradePlan> = {}) => ({
 /** The bodies a story's upgrade was last sent with, as the handler of `upgradeHandler` read them: the filing's, and the dry run's. */
 export const filed: { body: unknown; previewed: unknown } = { body: null, previewed: null };
 
-/** A dry run refused: the api's words, and the add-ons it says must move, none where no move settles it. */
+/** A dry run refused: the api's words, and the add-ons it says must move, which answer it once asked; none where no move settles it. */
 export type DryRefusal = { message: string; addOns?: readonly AddOnToMove[] };
 
 /**
  * The api's upgrade endpoint for a story: the plan under `?dryRun=All`, the filing otherwise, whose body it keeps in `filed`.
  * @param plan What the dry run answers.
  * @param refusal The api's words refusing the filing; none files it.
- * @param dry What refuses a dry run that names no add-on; none answers the plan to every one.
+ * @param dry What refuses a dry run that does not ask its add-ons moved; none answers the plan to every one.
  */
 export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string, dry?: DryRefusal) =>
   http.post('/api/factories/:name/upgrade', async ({ request }) => {
     const body = (await request.json()) as FactoryUpgradeWrite;
     if (new URL(request.url).searchParams.get('dryRun') === 'All') {
       filed.previewed = body;
-      if (dry === undefined || body.addOns !== undefined) return HttpResponse.json(plan);
+      if (dry === undefined) return HttpResponse.json(plan);
       const { message, addOns } = dry;
+      const asked = (body.addOns ?? []).map((one) => JSON.stringify(one));
+      if (addOns?.every(({ given }) => asked.includes(JSON.stringify(given)))) return HttpResponse.json(plan);
       const details = { kind: 'Factory', name: plan.name, ...(addOns === undefined ? {} : { addOns }) };
       return HttpResponse.json({ kind: 'Status', status: 'Failure', reason: 'Invalid', message, code: 422, details }, { status: 422 });
     }
@@ -280,8 +282,11 @@ export const MOVES = [
 /** The refusal of an upgrade of `mill` whose add-ons only have to move. */
 export const BEHIND = { message: 'mill needs these add-ons moved too: night-shift 1.0.0 → 2.2.0, weigh-twice 2.0.0 → 2.2.0.', addOns: MOVES };
 
+/** Those moves, as a plan asked with them names each. */
+export const PLANNED_MOVES = MOVES.map(({ name, from, to }) => ({ name, from, to }));
+
 /** The plan of the same upgrade, asked with them. */
-export const MOVED = upgradePlan({ addOns: MOVES.map(({ name, from, to }) => ({ name, from, to })) });
+export const MOVED = upgradePlan({ addOns: PLANNED_MOVES });
 
 
 /** The refusal of an upgrade of `mill` with an add-on no move settles. */

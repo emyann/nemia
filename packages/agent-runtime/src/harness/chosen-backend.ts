@@ -36,11 +36,11 @@ export const chosenBackend = (at: ChosenAt) => {
     get declared() {
       return read()?.kind === 'walls' ? wall.declared : host.declared;
     },
-    place: (r, own) => {
+    place: (r, own, reads) => {
       const found = read();
       if (found === undefined) return { refused: UNREAD };
       const on = startsOn(found.kind, bare?.allowed() ?? true);
-      if (on === 'wall') return wall.place(r, own);
+      if (on === 'wall') return wall.place(r, own, reads);
       if (on === 'host') return host.place(r);
       return { refused: [found.kind === 'missing' ? found.words : '', bare?.words ?? ''].filter(Boolean).join(' ') };
     },

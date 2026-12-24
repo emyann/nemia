@@ -12,12 +12,12 @@ import type { ProgramHeld, ProgramStatusOf } from '../../contracts/program-statu
 
 /**
  * What every program's task asks of the machine's memory, a container's `resources`: a request near what a program's node process holds
- * at rest (about 90 MB), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`), and no limit of its
- * own, so it runs under the engine's default limit (`WF_MEMORY_LIMIT`, `runsUnder`) as a LimitRange's default lands, or bare on a
- * host with none: a program's peak is what it runs (a factory's install of its dependencies, say), which no fixed limit here knows.
- * Sessions and checks keep the engine's defaults.
+ * at rest (about 90 MB; about 230 MB for the moment it starts), so admission counts it at that and not at a session's default ask
+ * (`WF_MEMORY_REQUEST`), and no limit of its own, so it runs under the engine's default limit (`WF_MEMORY_LIMIT`, `runsUnder`) as a
+ * LimitRange's default lands, or bare on a host with none: a program's peak is what it runs (a factory's install of its dependencies,
+ * say), which no fixed limit here knows. Sessions and checks keep the engine's defaults.
  */
-export const PROGRAM_RESOURCES = { requests: { memory: '256Mi' } } as const;
+export const PROGRAM_RESOURCES = { requests: { memory: '128Mi' } } as const;
 
 /**
  * The harness every program's task is filed on: the runtime's command harness under a name of its own, whose pool the engine gives no

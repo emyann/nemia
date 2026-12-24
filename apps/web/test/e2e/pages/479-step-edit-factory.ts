@@ -14,9 +14,9 @@ const ADDED = 'Say so when it is done.';
 
 export default {
   /**
-   * Editing a step of a factory's own workflow on the board. On a factory whose tree holds its own workflow, Edit opens the step's
-   * file; a line added to its note, the check answers clean, Save writes the file on disk and links the proposal the api filed and
-   * applied. The page puts back the file, the proposals and the factory.
+   * Editing a step of a factory's own workflow on the board. On a factory whose tree holds its own workflow, Edit on the step's page
+   * opens its file; a line added to its note, the check answers clean, Save writes the file on disk and links the proposal the api filed
+   * and applied. The page puts back the file, the proposals and the factory.
    */
   name: 'step-edit-factory',
   route: '/agents',
@@ -34,10 +34,9 @@ export default {
     storeFactory(FACTORY, `${JSON.stringify({ volumes: worked([path.join(store!, 'elsewhere')]), template: TEMPLATE }, null, 2)}\n`);
     numberedDefinitions();
     try {
-      await page.goto(new URL(`/factories/${FACTORY}/workflows/factory/${OWN.name}/${OWN.step}/edit`, page.url()).href, {
-        waitUntil: 'load',
-      });
+      await page.goto(new URL(`/factories/${FACTORY}/workflows/factory/${OWN.name}/${OWN.step}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
+      await page.getByRole('link', { name: 'Edit', exact: true }).click();
       const editor = page.locator('.cm-content');
       await expectVisible(editor, "the factory's own step opens in the editor");
       await expectVisible(page.locator('[data-edit-way]', { hasText: 'approved proposal' }), 'and says Save files an approved proposal');

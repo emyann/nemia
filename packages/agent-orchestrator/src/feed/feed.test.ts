@@ -213,7 +213,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     emptyStore();
     const memo = freshMemo();
     const person = { kind: 'user', user: 'owner', token: 'laptop' } as const;
-    const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
+    const agent = { kind: 'agent', agent: 'operator', run: 'r-2', step: 'plan' } as const;
     const acts = withOnce({
       acts: [
         { ...APPROVED, actor: person },
@@ -298,7 +298,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     emptyStore();
     const memo = freshMemo();
     const [first, second] = ['2026-10-16T03:45:00.000Z', '2026-10-16T06:00:00.000Z'];
-    const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
+    const agent = { kind: 'agent', agent: 'operator', run: 'r-2', step: 'plan' } as const;
     recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], held: first })]]), { at: AT, memo });
     for (let i = 0; i < 3; i++)
       recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], unheld: { since: first, actor: agent } })]]), { at: AT, memo });
@@ -319,7 +319,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   test('an assignee says its put once while it stands, and its end once by the receipt beside the run: given back, ran out, or ended', () => {
     emptyStore();
     const memo = freshMemo();
-    const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
+    const agent = { kind: 'agent', agent: 'operator', run: 'r-2', step: 'plan' } as const;
     const [first, second, third] = ['2026-10-16T03:45:00.000Z', '2026-10-16T05:00:00.000Z', '2026-10-16T06:00:00.000Z'];
     const pass = (once: Partial<Pick<FeedWords, 'assignee' | 'unassigned'>>, times = 3) => {
       for (let i = 0; i < times; i++) recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], ...once })]]), { at: AT, memo });

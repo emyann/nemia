@@ -51,6 +51,28 @@ const made = (door: Door, id: string) => {
   return run satisfies Run;
 };
 
+/** A run made under `id` that holds one duty of its setup and one of its teardown, neither asked. */
+const madeOwing = (door: Door, id: string) =>
+  act(
+    door.runs.create({
+      ...aRun(id),
+      duties: (['setup', 'teardown'] as const).map((phase) => ({
+        name: phase === 'setup' ? 'space' : 'space-gone',
+        phase,
+        required: true,
+        program: 'spaces',
+        held: true,
+        mark: 'idle',
+        tries: 0,
+        askedAt: null,
+        answer: null,
+      })),
+    }),
+  );
+
+/** Each duty of `id` as the door reads it: its name, its mark and how often it was asked. */
+const dutiesRead = (door: Door, id: string) => done(door.duties.of(idOf(id))).map(({ name, mark, tries }) => [name, mark, tries]);
+
 /** What a read of `id` answers: its brief, or the refusal's kind. */
 const briefOf = (door: Door, id: string) => {
   const read = act(door.runs.read(idOf(id)));
@@ -337,6 +359,69 @@ const RUNS: Record<string, Walk[]> = {
   ],
   'runs.create': CREATE,
   'runs.rewrite': REWRITE,
+  'duties.of': [
+    {
+      name: 'the duties a run was made with are read, none asked',
+      walk: ({ door }) => {
+        madeOwing(door, 'w-duties');
+        return dutiesRead(door, 'w-duties');
+      },
+      says: [
+        ['space', 'idle', 0],
+        ['space-gone', 'idle', 0],
+      ],
+    },
+  ],
+  'duties.ask': [
+    {
+      name: "a phase's duties are asked once, the other phase's left, and none where the run moved since the stamp",
+      walk: ({ door }) => {
+        madeOwing(door, 'w-duties-ask');
+        const stale = done(door.duties.ask(idOf('w-duties-ask'), 'teardown', null, 'before'));
+        done(door.duties.ask(idOf('w-duties-ask'), 'setup', null));
+        done(door.duties.ask(idOf('w-duties-ask'), 'setup', null));
+        return [stale, dutiesRead(door, 'w-duties-ask')];
+      },
+      says: [
+        null,
+        [
+          ['space', 'asked', 1],
+          ['space-gone', 'idle', 0],
+        ],
+      ],
+    },
+  ],
+  'duties.answer': [
+    {
+      name: 'a duty answered True is done, and a later Unknown leaves it so',
+      walk: ({ door }) => {
+        madeOwing(door, 'w-duties-answer');
+        done(door.duties.ask(idOf('w-duties-answer'), 'setup', null));
+        for (const status of ['True', 'Unknown'] as const)
+          done(door.duties.answer(idOf('w-duties-answer'), 'space', { status, message: status, at, by: 'spaces' }));
+        return dutiesRead(door, 'w-duties-answer');
+      },
+      says: [
+        ['space', 'done', 1],
+        ['space-gone', 'idle', 0],
+      ],
+    },
+  ],
+  'duties.reopen': [
+    {
+      name: 'a duty asked is to be asked anew, how often it was asked kept',
+      walk: ({ door }) => {
+        madeOwing(door, 'w-duties-reopen');
+        done(door.duties.ask(idOf('w-duties-reopen'), 'teardown', null));
+        done(door.duties.reopen(idOf('w-duties-reopen')));
+        return dutiesRead(door, 'w-duties-reopen');
+      },
+      says: [
+        ['space', 'idle', 0],
+        ['space-gone', 'idle', 1],
+      ],
+    },
+  ],
   'asks.route': [
     {
       name: 'a route written twice reads as the second, and no settle spends it',

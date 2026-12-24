@@ -148,6 +148,7 @@ const informedBy = Effect.fnUntraced(function* (
   const git = standingReader(yield* standingSnapshot());
   const listing = openRuns(ws);
   const programs: ProgramsHeld = {};
+  const config = yield* StoreConfig;
   const read = yield* informerReadNow(
     e,
     informer,
@@ -166,7 +167,13 @@ const informedBy = Effect.fnUntraced(function* (
     () => listing,
     (run) => {
       const own = reads.get(run.id);
-      return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => listing, programs);
+      return own === undefined
+        ? Effect.succeed(undefined)
+        : Effect.provideService(
+            judgementOfRead(e, home, run, own, git, () => listing, programs),
+            StoreConfig,
+            config,
+          );
     },
     passParents(ws.rest, verify),
   );

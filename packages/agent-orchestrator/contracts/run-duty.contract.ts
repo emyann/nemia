@@ -74,7 +74,8 @@ const dutyStandsSpec = spec<(facts: DutyStandsFacts) => DutyStood>({
   ensures: {
     doneExactlyWhenAnsweredSo: {
       description: 'A duty is done exactly when it was answered so, and gives no reason exactly then',
-      condition: ({ input: [f], output }) => (output.state === 'done') === (f.mark === 'done') && (output.reason === null) === (f.mark === 'done'),
+      condition: ({ input: [f], output }) =>
+        (output.state === 'done') === (f.mark === 'done') && (output.reason === null) === (f.mark === 'done'),
     },
     oneNobodyHoldsSaysSo: {
       description: 'A duty not done that no program holds any more says so, whatever was asked or answered',
@@ -115,7 +116,8 @@ const dutyHoldsSpec = spec<(facts: DutyHoldsFacts) => boolean>({
       condition: ({ input: [f], output }) => !(f.required && f.held && f.mark === 'idle') || output,
     },
     anAskedOneHoldsUntilItsTime: {
-      description: 'A required duty asked and not done, failed or not, holds until its longest wait has passed, and for ever where it has none',
+      description:
+        'A required duty asked and not done, failed or not, holds until its longest wait has passed, and for ever where it has none',
       condition: ({ input: [f], output }) =>
         !(f.required && f.held && (f.mark === 'asked' || f.mark === 'failed')) || output === (f.mostMs === null || f.waitedMs < f.mostMs),
     },
@@ -164,10 +166,7 @@ const dutyWriteRefusalSpec = spec<(writer: DutyWriter, duty: DutyAsked, tried: n
     onlyForThisAsking: {
       description: 'An answer to an asked duty that speaks of an asking before is refused, and one that speaks of this one is taken',
       condition: ({ input: [writer, duty, tried], output }) =>
-        duty === null ||
-        !(writer.person || writer.holds) ||
-        duty.mark === 'idle' ||
-        output === (tried === duty.tries ? null : 'OtherTry'),
+        duty === null || !(writer.person || writer.holds) || duty.mark === 'idle' || output === (tried === duty.tries ? null : 'OtherTry'),
     },
   },
 });

@@ -166,6 +166,7 @@ export const RUN_INPUTS = {
   onDisk: 'request',
   setup: 'request',
   teardown: 'request',
+  owes: 'request',
   warning: 'request',
   files: 'request',
 } as const satisfies Record<string, Watch>;

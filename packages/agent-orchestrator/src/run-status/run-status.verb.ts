@@ -13,7 +13,9 @@ import { runEnded } from '../run-ending/run-ending.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../run.ts';
-import type { Engine } from '../runtime-client.ts';
+import { owedBy } from '../duty/index.ts';
+import { dutyTelling } from '../duty/duty.verb.ts';
+import { EngineService, type Engine } from '../runtime-client.ts';
 import { diskPartsOf, runMetadataOf, runObjectCore, withDiskParts } from '../object/run.verb.ts';
 import { runReadingOf, stepsReadingOf } from '../object/read.verb.ts';
 import { framed, framedPartsOf, unjudgedStateOf } from '../runlist/runlist.verb.ts';
@@ -61,6 +63,7 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   const folders = folderReader(home);
   const observed = new Map<string, StatusDoc>();
   const ended = new Set<string>();
+  const telling = yield* Effect.provideService(dutyTelling(runs), EngineService, e);
   for (const run of runs) {
     const one = judged.get(run.id);
     if (one === undefined) continue;
@@ -82,7 +85,8 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
       continue;
     }
     const core = yield* runObjectCore(run, runReadingOf(steps), { said: SAID, listed: true });
-    const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true, null));
+    const kept = { teardown: null, owes: owedBy(run.duties, runEnded(core.status.status)), told: telling(run) };
+    const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true, kept));
     const { parts, growing } = framedPartsOf(summaryOf(one.judgement, home), one.judgement, now);
     const record = observedRecordOf(framed(answer, parts), now, growing);
     observed.set(run.id, record);

@@ -44,8 +44,10 @@ import {
 } from '../views/views.verb.ts';
 import { engineWord, killedMemoryOf, parkedOf } from '../views/views-words.ts';
 import { readRun, type RunRead } from '../tick/told.verb.ts';
-import type { ConditionWriter } from '../program/program.ts';
-import { writersOfRuns } from '../program/program.verb.ts';
+import { dutyWords } from '../duty/index.ts';
+import { dutyLateMs } from '../duty/duty.verb.ts';
+import { writerOfIn, type ProgramStanding } from '../program/program.ts';
+import { programsOfRuns } from '../program/program.verb.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { currentTasks, finishingAmong, parkedAmong, type Pause, type Paused, type PauseHeld } from '../pause/pause.ts';
 
@@ -79,8 +81,11 @@ export type ListReadingHow = {
    * is said.
    */
   releases?: string;
-  /** Who writes each condition in the run's factory (`ListingInput`'s `writerOf`); left out, the row says no more than that it runs. */
-  writerOf?: ((condition: string) => ConditionWriter) | undefined;
+  /**
+   * Where the programs of the run's factory stand, which say who writes a condition a step waits on (`ListingInput`'s `writerOf`) and
+   * whether the program that holds a late duty runs; left out, a row says no more than that one is waited for.
+   */
+  programs?: readonly ProgramStanding[] | undefined;
 };
 
 /**
@@ -130,6 +135,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
   const parent = how.parent ?? (yield* waitsRead(run, how.parents).pipe(over(e)));
   const scripted = base.signedOff;
   const now = yield* Clock.currentTimeMillis;
+  const lateMs = yield* dutyLateMs;
   const asking = yield* gatesAsking(
     run,
     { steps, closeoutOf: scripted, wordOf: (name) => assessed.stepWords.get(name)?.status },
@@ -150,7 +156,8 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     admissionWaitOf: admissionWaitOf(views),
     deniedOf: deniedOf(views),
     ...(how.releases === undefined ? {} : { ranOnOf: ranOnOf(views, how.releases) }),
-    writerOf: how.writerOf,
+    writerOf: how.programs && writerOfIn(how.programs),
+    dutyWordsOf: (duty) => dutyWords(duty, { run: run.id, now, lateMs, programs: how.programs }),
     now,
     parkedOf: (taskId) => parkedOf(views.get(taskId)),
     memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
@@ -185,14 +192,14 @@ export const list = Effect.fn('list')(function* (
   slot?: RunSlot,
   standing?: PassStanding,
   releases?: string,
-  writerOf?: (condition: string) => ConditionWriter,
+  programs?: readonly ProgramStanding[],
 ) {
   const read = standing ?? (yield* standingSnapshot());
   return yield* listReading(e, run, {
     slot,
     git: standingReader(read),
     ...(releases === undefined ? {} : { releases }),
-    writerOf,
+    programs,
   });
 });
 
@@ -206,9 +213,9 @@ const readOrUnjudged = Effect.fnUntraced(function* (
   slot: RunSlot | undefined,
   standing: PassStanding,
   releases: string | undefined,
-  writerOf: ((condition: string) => ConditionWriter) | undefined,
+  programs: readonly ProgramStanding[] | undefined,
 ) {
-  const exit = yield* Effect.exit(list(e, run, slot, standing, releases, writerOf));
+  const exit = yield* Effect.exit(list(e, run, slot, standing, releases, programs));
   if (Exit.isSuccess(exit)) return exit.value;
   const unjudged = yield* unjudgedOf(e, run, Cause.squash(exit.cause), 'nemia get runs');
   return unjudged ?? (yield* Effect.failCause(exit.cause));
@@ -237,16 +244,17 @@ export const runsListed = Effect.fn('runsListed')(function* (runId?: string, sel
   const reads: Read[] = [];
   const standing = yield* standingSnapshot();
   const among = yield* stepsAmong(runs);
-  const writers = yield* writersOfRuns(
+  const programs = yield* programsOfRuns(
     e,
     home,
     runs.map((run) => ({ run, steps: among.get(run.id) ?? [] })),
+    { now: yield* Clock.currentTimeMillis, lateMs: yield* dutyLateMs },
   );
   if (runs.length) {
     const viewed = viewedOnce(e);
     const held = yield* runSlots(viewed, store, yield* StoreConfig, passParents());
     for (const run of runs) {
-      const read = yield* readOrUnjudged(viewed, run, held.get(run.id), standing, releases, writers.get(run.id));
+      const read = yield* readOrUnjudged(viewed, run, held.get(run.id), standing, releases, programs.get(run.id));
       const steps = among.get(run.id) ?? [];
       listed.push({ run, listed: read, result: resultBranches(run, steps) });
       reads.push({ run, read, steps });

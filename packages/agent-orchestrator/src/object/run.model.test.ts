@@ -186,6 +186,7 @@ const fixture = {
     onDisk: { worktrees: true, files: true },
     setup: [],
     teardown: null,
+    owes: [],
     holdUntil: [],
     read: null,
     waitingOnYou: [],

@@ -4,10 +4,12 @@
  * for the workspace a filing needs (`workspaceMove`), each proved by `contracts/run-setup.contract.ts`; the duties Nemia holds itself
  * (`DUTIES`): the worktree, which a run needs, and its dependencies, which it does not; the last failure of a duty for each step, on the
  * record (`Run.setup`), which the pass alone writes (`setup.verb.ts`) since nothing else can say it later; and the list as it is served
- * (`setupOf`). Every other fact is read off the record and the disk each time, and never written. Pure.
+ * (`setupOf`), Nemia's own duties and then those of the factory's programs (`duty/`), whose rows the run carries. Every other fact is
+ * read off the record and the disk each time, and never written. Pure.
  */
 import type { SetupDuty } from 'objects';
 import type { DutyStanding, SetupFailure, SetupFound, SetupHolds, WorkspaceMoved } from '../../contracts/run-setup.contract.ts';
+import { dutiesHolding, dutiesIn, dutyAt, dutyServed, dutyWords, isOwed, type DutyTold, type RunDuty } from '../duty/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { retryDelay } from '../workqueue/workqueue.ts';
 
@@ -112,33 +114,54 @@ export const nextAttempt = (run: Run, step: string) => {
   return failed === undefined ? 0 : (Date.parse(failed.at) || 0) + retryDelay(failed.count - 1, SETUP_RETRY_MS, SETUP_RETRY_MAX_MS);
 };
 
+/** The run's setup duties a program was asked for that keep every step from being filed. */
+const askedHolding = (run: Pick<Run, 'duties'>) => dutiesHolding(dutiesIn(run, 'setup').filter(isOwed), 0, null);
+
 /**
- * When a pass must come again for the setup of steps it was due to file, or null where none of them failed: the earliest next attempt, or
- * the longest wait from now where that moment is behind and the pass could not take it (a run the limit holds). Pure.
+ * When a pass must come again for the setup of steps it was due to file, or null where nothing of it is left to look at: the earliest next
+ * attempt at a worktree that failed, or the longest wait from now where that moment is behind and the pass could not take it (a run the
+ * limit holds); the moment a program's duty is late; and, while one keeps a step from being filed, the longest wait, since the program that
+ * holds it may be gone by then. Pure.
  * @param run The run, as the pass leaves it.
  * @param due The steps due on the pass.
  * @param now The time now, in milliseconds.
+ * @param lateMs How long after its asking a program's duty is late, in milliseconds.
  */
-export const setupWake = (run: Run, due: readonly string[], now: number) => {
+export const setupWake = (run: Run, due: readonly string[], now: number, lateMs: number) => {
   const at = due
     .filter((step) => failureOf(run, 'worktree', step) !== undefined)
     .map((step) => nextAttempt(run, step))
     .map((next) => (next > now ? next : now + SETUP_RETRY_MAX_MS));
+  if (due.length && askedHolding(run).length) at.push(now + SETUP_RETRY_MAX_MS);
+  const late = dutyAt(dutiesIn(run, 'setup'), now, [lateMs]);
+  if (late !== null) at.push(late);
   return at.length ? Math.min(...at) : null;
 };
 
+/** A program's duty that is waited for as it is said before it is late, whatever the time. */
+const asked = (run: Pick<Run, 'id'>, duty: RunDuty) => ({
+  required: duty.required,
+  state: 'pending' as const,
+  message: dutyWords(duty, { run: run.id, now: duty.askedAt ?? 0, lateMs: Number.POSITIVE_INFINITY }) ?? '',
+  duty,
+});
+
 /**
- * Why a step's setup keeps it from being filed: the message of the duty it needs that failed, or undefined where none does. A duty the run
- * does not need holds nothing, failed or not. Pure.
+ * Why a step's setup keeps it from being filed: the message of the duty it needs that failed or that a program was asked for and has not
+ * done, with that program's duty, or undefined where none does. A duty the run does not need holds nothing, failed or not. Pure.
  * @param run The run.
  * @param step The step.
  */
 export const heldBySetup = (run: Run, step: string) => {
-  const failed = DUTY_NAMES.flatMap((duty) => {
-    const failure = failureOf(run, duty, step);
-    return failure ? [{ required: DUTIES[duty].required, state: 'failed' as const, message: failure.message }] : [];
-  });
-  return setupHolds(failed) ? failed.find((duty) => duty.required)?.message : undefined;
+  const open: readonly { required: boolean; state: 'failed' | 'pending'; message: string; duty?: RunDuty }[] = [
+    ...askedHolding(run).map((duty) => asked(run, duty)),
+    ...DUTY_NAMES.flatMap((duty) => {
+      const failure = failureOf(run, duty, step);
+      return failure ? [{ required: DUTIES[duty].required, state: 'failed' as const, message: failure.message }] : [];
+    }),
+  ];
+  const holding = setupHolds(open) ? open.find((duty) => duty.required) : undefined;
+  return holding && { message: holding.message, ...(holding.duty === undefined ? {} : { duty: holding.duty }) };
 };
 
 /** How a step its setup holds reads, before why. */
@@ -164,11 +187,19 @@ const foundOf = (run: Run, stands: (workspace: string) => boolean) => {
 };
 
 /**
- * A run's setup as it is served: each duty, its state worked out now. A run that cuts no worktree has the phase with no duty in it. Pure.
+ * A run's setup as it is served: each duty, its state worked out now, Nemia's own where the run cuts worktrees and then its programs'.
+ * Pure.
  * @param run The run.
  * @param stands Whether a workspace is on disk: asked until one is not, and never of a run whose worktrees were removed.
+ * @param told What the programs' duties are told against.
  */
-export const setupOf = (run: Run, stands: (workspace: string) => boolean) => {
+export const setupOf = (run: Run, stands: (workspace: string) => boolean, told: DutyTold) => [
+  ...ownSetup(run, stands),
+  ...dutiesIn(run, 'setup').map((duty) => dutyServed(duty, told)),
+];
+
+/** Nemia's own duties of the run's setup: none for a run that cuts no worktree. */
+const ownSetup = (run: Run, stands: (workspace: string) => boolean) => {
   if (!isRepositoryRun(run) || !run.isolate) return [];
   const found = foundOf(run, stands);
   return DUTY_NAMES.map((name) => {

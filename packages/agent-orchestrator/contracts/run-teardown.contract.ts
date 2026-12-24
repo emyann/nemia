@@ -53,9 +53,9 @@ export type TeardownState = 'waiting' | 'kept' | 'owed' | 'done';
 
 /**
  * Why a teardown is not done: its delay runs (`NotDue`); something of the run is still to settle (`NotSettled`); a hold stands on it
- * (`Held`); the store keeps every worktree (`KeepWorktrees`); a person locked it (`Locked`); a process works in it (`InUse`); what is there
- * could not be read (`Unread`); it holds work no branch has (`Unsaved`); removing it failed (`RemoveFailed`); it is ready to go and waits for
- * a duty that was asked (`DutyAsked`); or nothing is left on disk and a duty is still not done (`DutyOwed`).
+ * (`Held`); the store keeps every worktree (`KeepWorktrees`); a person locked it (`Locked`); a process works in it (`InUse`); what is
+ * there could not be read (`Unread`); it holds work no branch has (`Unsaved`); removing it failed (`RemoveFailed`); it is ready to go and
+ * waits for a duty that was asked (`DutyAsked`); or nothing is left on disk and a duty is still not done (`DutyOwed`).
  */
 export type TeardownReason =
   | 'NotDue'
@@ -74,8 +74,8 @@ export type TeardownReason =
 export type TeardownWork = 'saved' | 'unsaved' | 'unread';
 
 /**
- * What the run's teardown duties that others than Nemia hold ask of it: none is left to do, one keeps what is on disk (`holding`), or one is
- * not done and keeps nothing (`owed`).
+ * What the run's teardown duties that others than Nemia hold ask of it: none is left to do, one keeps what is on disk (`holding`), or one
+ * is not done and keeps nothing (`owed`).
  */
 export type TeardownOwes = 'none' | 'holding' | 'owed';
 
@@ -134,7 +134,8 @@ const teardownStandingSpec = spec<(facts: TeardownFacts) => TeardownStood>({
         !(output.state === 'owed' && f.stands) || (output.reason === 'DutyAsked') === (f.duties === 'holding'),
     },
     aDutyLeftIsStillOwed: {
-      description: 'A run whose teardown may finish, with nothing on disk and a duty not done, says that duty is owed, and no other run says so',
+      description:
+        'A run whose teardown may finish, with nothing on disk and a duty not done, says that duty is owed, and no other run says so',
       condition: ({ input: [f], output }) => (output.reason === 'DutyOwed') === (free(f) && !f.stands),
     },
     aPersonsHoldIsSaidWhateverTheClockSays: {
@@ -215,7 +216,14 @@ export type TeardownLookFacts = {
 
 const teardownLookSpec = spec<(facts: TeardownLookFacts) => number | null>({
   requires: ({ input: [f] }) =>
-    (f.dutyAt === null || whole(f.dutyAt)) && whole(f.dueAt) && whole(f.now) && whole(f.againMs) && whole(f.retryMs) && f.againMs > 0 && f.retryMs > 0 && f.retryMs <= f.againMs,
+    (f.dutyAt === null || whole(f.dutyAt)) &&
+    whole(f.dueAt) &&
+    whole(f.now) &&
+    whole(f.againMs) &&
+    whole(f.retryMs) &&
+    f.againMs > 0 &&
+    f.retryMs > 0 &&
+    f.retryMs <= f.againMs,
   ensures: {
     aRunTornDownIsNeverLookedAtAgain: {
       description: 'The sweep looks again at every run whose teardown is not done, and at none whose is',
@@ -234,7 +242,8 @@ const teardownLookSpec = spec<(facts: TeardownLookFacts) => number | null>({
       condition: ({ input: [f], output }) => f.state !== 'owed' || f.dutyAt !== null || output === f.now + f.retryMs,
     },
     aDutyIsLookedAtWhenItsTimeComes: {
-      description: 'An owed run a duty is left of is looked at when that duty is late or stops holding, or at the backstop, whichever is first',
+      description:
+        'An owed run a duty is left of is looked at when that duty is late or stops holding, or at the backstop, whichever is first',
       condition: ({ input: [f], output }) =>
         f.state !== 'owed' ||
         f.dutyAt === null ||

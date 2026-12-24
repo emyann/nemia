@@ -6,6 +6,8 @@ import { Effect, Option, Schema } from 'effect';
 import { type RunOutcome, TEARDOWN_REASONS, TEARDOWN_STATES } from 'objects';
 import type { RunDoorShape } from './runs.store.ts';
 import { sweepKept } from './kept-runs.store.ts';
+import { dutiesIn } from '../duty/index.ts';
+import { DUTIES_OF, dutiesFrom } from './duties.store.ts';
 import type { Held } from './marks.store.ts';
 import type { EndedRow, TeardownFound } from './run-asked.ts';
 
@@ -36,7 +38,19 @@ export const teardownIn = (text: string | null) => {
  * The runs that have ended, by their rows, as SQL: the state of one that failed or was stopped is `waiting`, on the person, so its phase
  * says it.
  */
-export const ENDED = "(state = 'finished' OR phase IN ('failed', 'stopped'))";
+export const ENDED = "(runs.state = 'finished' OR runs.phase IN ('failed', 'stopped'))";
+
+/**
+ * The names of the duties the run at `runs` was asked and has not done, as SQL rows: a setup's until the run ends, a teardown's until it
+ * is done. What `status.owes` serves and its field selector selects by.
+ */
+const OWED = `SELECT d.name FROM run_duties AS d WHERE d.run = runs.name AND d.mark IN ('asked', 'failed') AND (d.phase = 'teardown' OR NOT COALESCE(${ENDED}, 0))`;
+
+/** The runs that owe the duty its one parameter names, as SQL. */
+export const OWES = `EXISTS (${OWED} AND d.name = ?)`;
+
+/** The names of what a run owes, as one JSON text beside its row. */
+export const OWES_OF = `(SELECT json_group_array(name) FROM (${OWED} ORDER BY d.rowid)) AS owes`;
 
 /**
  * How long after its last activity an ended run whose row is still open is due for a look all the same, in milliseconds: something keeps it
@@ -46,7 +60,7 @@ const RESTLESS = 60_000;
 
 /** The columns an ended run is read by. */
 const ENDED_COLUMNS = `name, stamp_revision AS stamp, outcome, open, hold IS NOT NULL AS held, cancelled IS NOT NULL AS cancelled,
-  pruned IS NOT NULL AS pruned, COALESCE(active_ms, 0) AS active, teardown`;
+  pruned IS NOT NULL AS pruned, COALESCE(active_ms, 0) AS active, teardown, run_namespace AS factory, ${DUTIES_OF}`;
 
 /** An ended run's row as `ENDED_COLUMNS` answers it. */
 type EndedRead = {
@@ -59,6 +73,8 @@ type EndedRead = {
   readonly pruned: number;
   readonly active: number;
   readonly teardown: string | null;
+  readonly factory: string;
+  readonly duties: string | null;
 };
 
 /** The row read as an ended run. */
@@ -73,6 +89,8 @@ const endedOf = (row: EndedRead) =>
     pruned: row.pruned === 1,
     activeAt: row.active,
     found: teardownIn(row.teardown),
+    factory: row.factory,
+    duties: dutiesIn({ duties: dutiesFrom(row.duties) }, 'teardown'),
   }) satisfies EndedRow;
 
 /**

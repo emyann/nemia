@@ -464,6 +464,16 @@ const stillOwned = (home: string, held: TakenStore['held'], holder: HolderKind) 
       : Effect.void;
   });
 
+/** The settings a sweep reads later, read as the daemon starts, so one that does not read stops it there. */
+const settingsRead = (config: Settings) => [
+  config.verifyRest,
+  config.keepWorktrees,
+  config.teardownSucceededDays,
+  config.teardownFailedDays,
+  config.teardownDutyHours,
+  config.dutyLateMinutes,
+];
+
 /** The daemon `up` runs with its event loop watched: its doc says what it does. */
 const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, models, scope }: UpOptions) =>
   Effect.gen(function* () {
@@ -472,7 +482,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const unheld = yield* Effect.try({ try: () => limitRefusal(config, scope), catch: (err) => err });
     if (unheld) return yield* Effect.fail(unheld);
     yield* Effect.try({
-      try: () => [config.verifyRest, config.keepWorktrees, config.teardownSucceededDays, config.teardownFailedDays],
+      try: () => settingsRead(config),
       catch: (err) => err,
     });
     const taken = yield* Effect.acquireRelease(

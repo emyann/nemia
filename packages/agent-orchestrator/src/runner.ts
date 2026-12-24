@@ -426,6 +426,7 @@ export { heldBy, requestClassOf, type AdmissionEntry } from './admission/index.t
 export { CANCEL } from './cancel/commands.verb.ts';
 export { ROUTE } from './gate/route.verb.ts';
 export { CONDITION } from './condition/condition.verb.ts';
+export { dutyAnswered } from './condition/duty.verb.ts';
 export { HOLD, RELEASE } from './wait/commands.verb.ts';
 export { ASSIGN } from './assignee/commands.verb.ts';
 export { WAIT, type WaitInput } from './await/commands.verb.ts';

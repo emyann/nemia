@@ -25,8 +25,8 @@ const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'refresh', 'released'] 
 
 /**
  * The part of a run one write changes: its record, one of its asks, a word said before a step was filed, the claim a node holds on a run it
- * started (`child`), a duty a program holds in it, asked, answered or reopened (`duty`), one of its markers, the observed status the run controller writes (`status`), or what the
- * teardown sweep found of it (`teardown`).
+ * started (`child`), a duty a program holds in it, asked, answered or reopened (`duty`), one of its markers, the observed status the run
+ * controller writes (`status`), or what the teardown sweep found of it (`teardown`).
  */
 export type RunPart =
   | 'record'
@@ -45,7 +45,7 @@ export type RunWriteMovesOf = { readonly stamp: boolean; readonly opens: boolean
 /** Whether `part` is what the daemon observed of the run: its status, or where its teardown stands. */
 const isObserved = (part: RunPart) => part === 'status' || part === 'teardown';
 
-/** Whether `part` says nothing the run did or was asked: what was observed of it, its worktrees removed, a program's duty, or its labels. */
+/** Whether `part` says nothing the run did or was asked: what was observed of it, its worktrees gone, a program's duty, or its labels. */
 const isNoActivity = (part: RunPart) => isObserved(part) || part === 'pruned' || part === 'duty' || part === 'labels';
 
 const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({

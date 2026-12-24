@@ -54,6 +54,8 @@ import { readOf, totalOf, usedOf } from '../resource/index.ts';
 import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold } from './run.model.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { firstSentence, prunedWords } from '../record/record.ts';
+import { owedBy, type DutyTold } from '../duty/index.ts';
+import { dutyTelling } from '../duty/duty.verb.ts';
 import { setupOf } from '../setup/index.ts';
 import { teardownOf } from '../teardown/index.ts';
 import { stepChecks } from '../step/step.ts';
@@ -410,6 +412,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
     onDisk: { worktrees: false, files: false },
     setup: [],
     teardown: null,
+    owes: [],
     holdUntil: judged.holding ? [...(holdOf(run)?.until ?? [])] : [],
     read: runRead(at),
     waitingOnYou: judged.waitingOnYou,
@@ -448,8 +451,12 @@ const runObjectOf = Effect.fnUntraced(function* (
   reads: { readonly said: LastSaid } & Pick<RunReads, 'inRequest' | 'listed'>,
 ) {
   const [row] = yield* (yield* RunDoor).runs.ended([run.id]);
-  const teardown = teardownOf({ ended: row !== undefined, cuts: isRepositoryRun(run) && run.isolate, found: row?.found ?? null });
-  return withDiskParts(yield* runObjectCore(run, at, reads), diskPartsOf(run, at.home, at.folder, reads.listed ?? false, teardown));
+  const ended = row !== undefined;
+  const told = (yield* dutyTelling([run]))(run);
+  const cuts = isRepositoryRun(run) && run.isolate;
+  const teardown = teardownOf({ ended, cuts, found: row?.found ?? null, duties: run.duties }, told);
+  const kept = { teardown, owes: owedBy(run.duties, ended), told };
+  return withDiskParts(yield* runObjectCore(run, at, reads), diskPartsOf(run, at.home, at.folder, reads.listed ?? false, kept));
 });
 
 /** A digest of `value`, as every other kind's `resourceVersion` is taken (`valueVersion`). */
@@ -510,14 +517,16 @@ export const runObjectCore = Effect.fnUntraced(function* (
 /**
  * The parts of a run's object that rest on the disk and on no input the informer checks, read on every request: what `nemia prune` would
  * find (`onDisk`, which a prune, the teardown or a hand removes with no stamp moved), where its teardown stands (`teardown`, off its
- * row), where its setup stands (`setup`, which looks for a worktree only of a run still in play, a run that is over being read off its
- * record), each step's files in a folder run's step folder (`files`, `filesError`) and in its artifacts folder (`artifactsFolder`, which
- * a list's item leaves out), and what the workflow folder as it loads now says against the run (`warning`).
+ * row), the duties of its factory's programs it owes (`owes`, off their rows), where its setup stands (`setup`, which looks for a
+ * worktree only of a run still in play, a run that is over being read off its record), each step's files in a folder run's step folder
+ * (`files`, `filesError`) and in its artifacts folder (`artifactsFolder`, which a list's item leaves out), and what the workflow folder
+ * as it loads now says against the run (`warning`).
  */
 export type RunDiskParts = {
   readonly onDisk: RunStatus['onDisk'];
   readonly setup: (over: boolean) => RunStatus['setup'];
   readonly teardown: RunStatus['teardown'];
+  readonly owes: RunStatus['owes'];
   readonly warning: RunStatus['warning'];
   readonly files: (step: string) => Pick<RunStepStatus, 'files' | 'filesError' | 'artifactsFolder'>;
 };
@@ -537,13 +546,21 @@ export const diskPartsHeld: Same<keyof RunDiskParts, InputsWatchedBy<'request'>>
  * @param home The store's root.
  * @param folder The run's workflow folder as it loads now: its steps, or the warning of why it does not load.
  * @param listed Whether the object is a list's item, which reads no step's artifacts folder and lays no `artifactsFolder`.
- * @param teardown Where its teardown stands, off its row (`teardownOf`); null for a status recorded, which each read lays its own over.
+ * @param kept What its rows say: where its teardown stands (`teardownOf`), null for a status recorded, which each read lays its own over;
+ * what it owes (`owedBy`); and what its programs' duties are told against.
  */
-export const diskPartsOf = (run: Run, home: string, folder: RunReading['folder'], listed: boolean, teardown: RunStatus['teardown']) =>
+export const diskPartsOf = (
+  run: Run,
+  home: string,
+  folder: RunReading['folder'],
+  listed: boolean,
+  kept: Pick<RunDiskParts, 'teardown' | 'owes'> & { readonly told: DutyTold },
+) =>
   ({
     onDisk: onDiskOf(run, home),
-    setup: (over) => setupOf(run, over ? () => true : fs.existsSync),
-    teardown,
+    setup: (over) => setupOf(run, over ? () => true : fs.existsSync, kept.told),
+    teardown: kept.teardown,
+    owes: kept.owes,
     warning: folder.steps ? driftOf(run, folder.steps) : folder.warning,
     files: (step) => filesOf(run, home, step, listed),
   }) satisfies RunDiskParts;
@@ -563,6 +580,7 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
     onDisk: parts.onDisk,
     setup,
     teardown: parts.teardown,
+    owes: parts.owes,
     warning: parts.warning,
     files: laid.map(({ files }) => files),
   });
@@ -574,6 +592,7 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
       onDisk: parts.onDisk,
       setup,
       teardown: parts.teardown,
+      owes: parts.owes,
       warning: parts.warning,
       steps: laid.map(({ step, files }) => ({ ...step, ...files })),
     },

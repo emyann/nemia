@@ -13,13 +13,14 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, ProposalAct, StepStatusWord, TryCause } from 'objects';
+import type { Actor, CardAct, CheckUnblock, ConditionReason, DutyPhase, PlaceKind, ProposalAct, StepStatusWord, TryCause } from 'objects';
 import type { HonoursAsks, SetAside, TakesAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
 import { MARK_MEANS, runMarkOf } from '../run-marks/run-marks.ts';
 import type { Answered, Asked } from '../door/asked.ts';
 import type { EndedRow, RunRef, RunWhere, TeardownLooked } from '../runs/index.ts';
+import type { DutyAnswer, DutyHolders, RunDuty } from '../duty/index.ts';
 
 /**
  * A folder a step may reach beyond its workspace, as the runtime takes it (`config.mounts`): an absolute path, and whether the step may
@@ -1007,6 +1008,19 @@ export type RunStore = {
     readonly lift: (id: string) => boolean;
     /** Whether an ask's file is there, read as one or not. */
     readonly stands: (id: string) => boolean;
+  };
+  readonly duties: {
+    /** The duties the programs of its factory hold of the run, in the order it froze them: none where it holds none. */
+    readonly of: (id: string) => readonly RunDuty[];
+    /**
+     * Ask each duty of `phase` nobody was asked for yet, and write who holds each now by `holders`: the run's duties as they stand. Given
+     * `stamp`, only while the run's row is at it, in one transaction, and null, nothing written, where it moved.
+     */
+    readonly ask: (id: string, phase: DutyPhase, holders: DutyHolders, stamp?: string) => readonly RunDuty[] | null;
+    /** Answer the duty `name`, as its machine allows: the run's duties as they stand. */
+    readonly answer: (id: string, name: string, answer: DutyAnswer) => readonly RunDuty[];
+    /** Have every duty the run was asked for asked anew when its phase comes again, since the run goes on: its duties as they stand. */
+    readonly reopen: (id: string) => readonly RunDuty[];
   };
   readonly forgetting: {
     /**

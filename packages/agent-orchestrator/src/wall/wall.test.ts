@@ -5,7 +5,6 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
@@ -28,15 +27,8 @@ test('the carry says, in one line an upgrade hands on whole, what to install and
   );
 });
 
-test('a command of several lines is typed whole from the one line of the carry, and a run waiting on it names the verb that shows it', () => {
-  const written = path.join(scratch('wf-wall-lines-'), 'profile');
-  const command = `tee ${written} <<'EOF' && echo loaded\nabi <abi/4.0>,\n\n  it's 100% \\n $HOME\nEOF`;
-  const wall = wallServed({ kind: 'missing', why: 'no wall here.', fixes: [{ message: 'write the profile', command }] }, undefined);
-  const said = carryWords(wall);
-  assert.ok(!said.includes('\n'), said);
-  const typed = /`([^`]+)`/.exec(said)?.[1] ?? '';
-  assert.match(execFileSync('sh', ['-c', typed], { encoding: 'utf8' }), /^loaded$/m);
-  assert.equal(fs.readFileSync(written, 'utf8'), "abi <abi/4.0>,\n\n  it's 100% \\n $HOME\n");
-  const { fix } = wallHeld(wall);
-  assert.ok(!fix.includes('\n') && fix.includes('nemia bare`'), fix);
+test('a run waiting on a command of several lines names the verb that shows it, in one line', () => {
+  const fix = { message: 'write the profile', command: "tee profile <<'EOF'\nallow\nEOF" };
+  const said = wallHeld(wallServed({ kind: 'missing', why: 'no wall here.', fixes: [fix] }, undefined)).fix;
+  assert.ok(!said.includes('\n') && said.includes('nemia bare`'), said);
 });

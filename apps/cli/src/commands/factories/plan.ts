@@ -5,6 +5,7 @@
  * by a template (`adoptLines`); and the lines a person types to resolve a conflict or approve a proposal. Ported word for word from the
  * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
  */
+import { wallFixLines } from '../runs/bare.ts';
 import { startedLines } from './lines.ts';
 import type { FactoryAddPlan, FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
 
@@ -202,8 +203,8 @@ export function planLines(plan: FactoryUpgradePlan) {
 }
 
 /**
- * What an upgrade warns of where the version counts on the machine's wall and the machine cannot make one: what it lacks, and a line for
- * each command that mends it.
+ * What an upgrade warns of where the version counts on the machine's wall and the machine cannot make one: what it lacks, and
+ * each command that mends it, as `nemia bare` prints it.
  * @param plan The upgrade's plan as the api answers it.
  */
 export const unwalledLines = (plan: Pick<FactoryUpgradePlan, 'name' | 'to' | 'unwalled'>) =>
@@ -211,7 +212,7 @@ export const unwalledLines = (plan: Pick<FactoryUpgradePlan, 'name' | 'to' | 'un
     ? []
     : [
         `no wall: ${plan.name} at ${plan.to} counts on a wall around each session, and this machine cannot make one: ${plan.unwalled.message}`,
-        ...plan.unwalled.fixes.map(({ message, command }) => `  to ${message}: ${command}`),
+        ...wallFixLines(plan.unwalled.fixes),
       ];
 
 /** `names` as a list a person reads, or `none`. */

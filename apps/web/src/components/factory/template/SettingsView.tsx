@@ -8,6 +8,7 @@ import type { Factory } from '@/lib/api/factories';
 import { factorySettingsQuery } from '@/lib/api/settings';
 import { settingsShown, type SettingsShow } from '@/lib/template-inspector/templateInspector';
 import { PressLine, SettingEdit } from '../../setting/SettingEdit';
+import type { Begun, Kept } from '../../setting/useSettingEdit';
 import { settingReads } from './model';
 import { ViewHead } from './parts';
 
@@ -17,11 +18,13 @@ function GroupRows({
   read,
   view,
   onCleared,
+  keptOf,
 }: {
   group: ReturnType<typeof settingsShown>['groups'][number];
   read: FactorySettings | undefined;
   view: string;
   onCleared: ((saved: { name: string; proposal: string }) => void) | undefined;
+  keptOf: (name: string) => Kept;
 }) {
   return (
     <>
@@ -39,7 +42,7 @@ function GroupRows({
           if (read === undefined || setting === undefined) return [];
           return [
             <Moving key={name} moved="row">
-              <SettingEdit read={read} setting={setting} onCleared={onCleared} />
+              <SettingEdit read={read} setting={setting} onCleared={onCleared} kept={keptOf(name)} />
             </Moving>,
           ];
         })}
@@ -48,21 +51,37 @@ function GroupRows({
   );
 }
 
+/** The values the factory holds: each setting's as it was read, or the factory's own for one the read lacks. */
+const heldOf = (read: FactorySettings | undefined, own: NonNullable<Factory['template']>['settings']) => {
+  const unread = Object.entries(own).filter(([name]) => !read?.settings.some((one) => one.name === name));
+  return Object.fromEntries([...unread, ...(read?.settings ?? []).flatMap(({ name, value }) => (value === null ? [] : [[name, value]]))]);
+};
+
 /**
  * The inspector's view of the settings: "N of M changed", a Changed/All switch (gone when nothing changed) and the settings under the
  * groups the template names, in the order it first names them; a template that names none reads as a flat list. Each is edited in its row
- * (`SettingEdit`); one put back to its default folds out of the changed ones, and a line over the list says it was saved.
+ * (`SettingEdit`); one put back to its default folds out of the changed ones, and a line over the list says it was saved, until the
+ * next edit. A save never changes which are shown, only the switch does, and the drafts outlive it.
  * @param props.template The template, for its parameters.
  * @param props.factory The factory, for the values it holds.
  */
 export function SettingsView({ template, factory }: { template: Template; factory: Factory }) {
   const { data: read, error } = useQuery(factorySettingsQuery(factory.name));
-  const held = read?.settings.flatMap(({ name, value }) => (value === null ? [] : [[name, value] as const]));
-  const reads = settingReads(template, held === undefined ? (factory.template?.settings ?? {}) : Object.fromEntries(held));
+  const reads = settingReads(template, heldOf(read, factory.template?.settings ?? {}));
   const [saved, setSaved] = useState<{ name: string; proposal: string } | null>(null);
-  const [show, setShow] = useState<SettingsShow>('changed');
+  const [begun, setBegun] = useState<Readonly<Record<string, Begun>>>({});
+  const [{ show, presses }, setShow] = useState<{ show: SettingsShow; presses: number }>({ show: 'changed', presses: 0 });
   const list = settingsShown(reads, show);
-  const asked = list.changed > 0 ? show : 'all';
+  if (list.changed === 0 && show === 'changed') setShow({ show: 'all', presses });
+  const view = String(presses);
+  const keptOf = (name: string) =>
+    [
+      begun[name] ?? null,
+      (change: Parameters<Kept[1]>[0]) => {
+        setSaved(null);
+        setBegun((now) => ({ ...now, [name]: change(now[name] ?? null) }));
+      },
+    ] satisfies Kept;
   return (
     <div className="flex min-w-0 flex-col gap-4" data-template-view="settings">
       <ViewHead
@@ -93,10 +112,10 @@ export function SettingsView({ template, factory }: { template: Template; factor
         <ChoiceGroup
           aria-label="Which settings"
           className="self-start"
-          value={asked}
+          value={show}
           onChange={(to) => {
             setSaved(null);
-            setShow(to);
+            setShow({ show: to, presses: presses + 1 });
           }}
         >
           <Choice id="changed" data-show="changed">
@@ -107,7 +126,7 @@ export function SettingsView({ template, factory }: { template: Template; factor
           </Choice>
         </ChoiceGroup>
       )}
-      <MovingGroup view={asked}>
+      <MovingGroup view={view}>
         {list.groups.map((g) => (
           <Moving
             as="section"
@@ -116,7 +135,7 @@ export function SettingsView({ template, factory }: { template: Template; factor
             className="flex min-w-0 flex-col"
             data-setting-heading={g.group ?? undefined}
           >
-            <GroupRows group={g} read={read} view={asked} onCleared={asked === 'changed' ? setSaved : undefined} />
+            <GroupRows group={g} read={read} view={view} onCleared={show === 'changed' ? setSaved : undefined} keptOf={keptOf} />
           </Moving>
         ))}
       </MovingGroup>

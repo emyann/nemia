@@ -6,6 +6,7 @@ import { factorySettingsQuery } from '@/lib/api/settings';
 import { ReadTrouble } from '../frame/ReadTrouble';
 import { Count, Note, Pane } from '../step/page/Pane';
 import { SettingEdit } from './SettingEdit';
+import { UnreadFile } from './SettingReaders';
 
 /** The step whose settings are drawn: its workflow, its name, and the agent that fills it, null for none. */
 type Step = { workflow: string; step: string; agent: string | null };
@@ -50,8 +51,9 @@ function Rows({
 }
 
 /**
- * The settings of the factory a step reads, or the agent that fills it reads, each changed in place. Nothing is drawn where it reads none,
- * where the page is in no factory, or while they are first read.
+ * The settings of the factory a step reads, or the agent that fills it reads, each changed in place, and the file that
+ * was not read, which may hold more of them. Nothing is drawn where every file was read and it reads none, where the page is in no factory,
+ * or while they are first read.
  * @param props.factory The factory the page is read in; none for no factory.
  * @param props.step The step: its workflow, its name and its agent.
  * @param props.folded Whether they stand behind one line, Settings and their count, for a page whose work is something else.
@@ -62,14 +64,17 @@ export function StepSettings({ factory, step, folded = false }: { factory: strin
   if (read === undefined) return error === null ? null : <ReadTrouble what="the settings" error={error} size="small" />;
   const { own, agents } = readIn(read.settings, step);
   const count = own.length + agents.length;
-  if (count === 0) return null;
-  const rows = <Rows read={read} own={own} agents={agents} agent={step.agent} />;
+  if (count === 0 && read.unread.length === 0) return null;
+  const rows = count > 0 && <Rows read={read} own={own} agents={agents} agent={step.agent} />;
+  const unread = <UnreadFile read={read} before="Some may be missing. " />;
   if (!folded)
     return (
       <Pane title="Settings" note="New runs only.">
+        {unread}
         {rows}
       </Pane>
     );
+  if (count === 0) return unread;
   return (
     <section aria-label="Settings" className="min-w-0">
       <Disclosure isExpanded={open} onExpandedChange={setOpen}>
@@ -82,6 +87,7 @@ export function StepSettings({ factory, step, folded = false }: { factory: strin
         <DisclosurePanel isUnstyled>
           <div hidden={!open} className="space-y-2 pt-1">
             <Note className="px-4">New runs only.</Note>
+            {read.unread.length > 0 && <div className="px-4">{unread}</div>}
             {rows}
           </div>
         </DisclosurePanel>

@@ -6,13 +6,16 @@ import { focusRing } from '@/components/ui/ds/utils';
 import type { EditedValue } from '@/lib/settingEdit';
 import { cn } from '@/lib/utils';
 import { SettingReaders } from './SettingReaders';
-import { useSettingEdit, type SettingOutcome } from './useSettingEdit';
+import { useSettingEdit, type Kept, type SettingOutcome } from './useSettingEdit';
 import { isLong, ValueField } from './ValueField';
+
+/** A closed row's chevron, down whatever the fold around the row: the kit turns it for any open `Disclosure` above it. */
+const CLOSED = { indicator: 'group-data-expanded/disclosure:rotate-0' };
 
 /** A value in words. */
 const wordOf = (value: EditedValue | null) => (value === null || value === '' ? 'empty' : String(value));
 
-/** The setting's closed line: its name, its value cut to one line and what it was. Narrow, they stack. */
+/** The setting's closed line: its name, its value and what it was, each value cut to one line. Narrow, they stack. */
 function SettingLine({ setting }: { setting: FactorySetting }) {
   const { value, default: fallback } = setting;
   const shown = value ?? fallback;
@@ -24,7 +27,12 @@ function SettingLine({ setting }: { setting: FactorySetting }) {
       <Body size="medium" component="span" className="min-w-0 flex-1 truncate font-mono" data-setting-value>
         {shown === null || shown === '' ? '—' : String(shown)}
       </Body>
-      <Body size="small" component="span" className="shrink-0 text-on-surface-variant" data-setting-was>
+      <Body
+        size="small"
+        component="span"
+        className="max-w-full shrink-0 truncate text-on-surface-variant @lg/page:max-w-1/3"
+        data-setting-was
+      >
         {isChanged(setting) ? `was ${wordOf(fallback)}` : 'at default'}
       </Body>
     </span>
@@ -169,22 +177,25 @@ function SettingBody({ read, setting, edit }: { read: FactorySettings; setting: 
  * @param props.read The factory's settings, as read.
  * @param props.setting The setting.
  * @param props.onCleared Hears of a save that put it back to its default, for a list it then leaves, which says it in the row's place.
+ * @param props.kept Where the draft is held, for a list that draws its rows anew: a row that comes back with one is open.
  */
 export function SettingEdit({
   read,
   setting,
   onCleared,
+  kept,
 }: {
   read: FactorySettings;
   setting: FactorySetting;
   onCleared?: (saved: { name: string; proposal: string }) => void;
+  kept?: Kept;
 }) {
-  const [open, setOpen] = useState(false);
-  const edit = useSettingEdit(read.factory, setting, onCleared);
+  const edit = useSettingEdit(read.factory, setting, onCleared, kept);
+  const [open, setOpen] = useState(edit.ask.kind !== 'unchanged');
   return (
     <div data-setting={setting.name} data-setting-group={setting.group ?? undefined} data-changed={isChanged(setting) ? '' : undefined}>
       <Disclosure isExpanded={open} onExpandedChange={setOpen}>
-        <DisclosureTrigger>
+        <DisclosureTrigger classNames={open ? undefined : CLOSED}>
           <SettingLine setting={setting} />
         </DisclosureTrigger>
         <DisclosurePanel isUnstyled>{open && <SettingBody read={read} setting={setting} edit={edit} />}</DisclosurePanel>

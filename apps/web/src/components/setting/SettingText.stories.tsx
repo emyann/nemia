@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { settingsAnswers, type Sent } from '../../../.storybook/fixtures/factorySettings';
 import { settled } from '../../../.storybook/play';
-import { change, opened, pressed, row, typed, valueSaid, type RowArgs } from '../../../.storybook/settingRow';
+import { change, fits, opened, pressed, row, typed, valueSaid, type RowArgs } from '../../../.storybook/settingRow';
 
 /** What the stand-in api was sent, newest last; each story empties it as it starts. */
 const sent: Sent[] = [];
@@ -110,7 +110,7 @@ export const LongRefused: Story = {
   },
 };
 
-/** A text of several lines saved: it alone is sent, at the version read, and the row holds the new value and names the proposal. */
+/** A text of several lines saved: it alone is sent, and the row holds the new value beside its cut default and names the proposal. */
 export const LongSaved: Story = {
   args: { name: 'notes' },
   play: async ({ canvasElement, userEvent }) => {
@@ -118,6 +118,8 @@ export const LongSaved: Story = {
     await pressed(userEvent, canvasElement, 'saved');
     await expect(sent).toEqual([{ settings: { notes: 'Open both doors.' }, at: 'factory-1' }, 'approve']);
     await expect(valueSaid(canvasElement)).toBe('Open both doors.');
+    await expect(canvasElement.querySelector('[data-setting-value]')!.clientWidth, 'the value has room').toBeGreaterThan(100);
+    await fits(canvasElement);
     await expect(canvasElement.querySelector('[data-setting-outcome]')).toHaveFocus();
     await settled(canvasElement);
   },

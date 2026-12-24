@@ -106,6 +106,7 @@ export const SettingsUnread: Story = {
       expect(canvasElement.querySelector('[data-settings-unread]')).toHaveTextContent('nemia.yaml: line 4 does not parse.'),
     );
     await expect(canvasElement.querySelector('[data-setting="heat"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('h2')?.textContent, 'the one not read is still counted').toBe('2 of 5 changed');
   },
 };
 
@@ -128,6 +129,53 @@ export const LeavesTheChanged: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-setting-saved="heat"]')).toHaveFocus());
     await waitFor(() => expect(canvasElement.querySelector('[data-setting="heat"]'), 'the row has gone').toBeNull());
     await expect(canvasElement.querySelector('h2')?.textContent).toBe('1 of 5 changed');
+    await settled(canvasElement);
+  },
+};
+
+/** Opens the row of the setting `name` and answers what it holds. */
+const openRow = async (user: { click: (at: Element) => Promise<void> }, root: HTMLElement, name: string) => {
+  await user.click(await waitFor(() => root.querySelector(`[data-setting="${name}"] button`)!));
+  return within(await waitFor(() => root.querySelector<HTMLElement>(`[data-setting="${name}"] [data-setting-body]`)!));
+};
+
+/** The mill with every setting at its default. */
+const untouched = () => millFactory({ template: { ...millFactory().template!, settings: {} } });
+
+/** The first setting changed on a factory that changed none: its row stays open with what the save came to, and the others stay listed. */
+export const FirstChanged: Story = {
+  args: { width: 1100 },
+  tags: ['network'],
+  parameters: { msw: settingsAnswers(sent, settingsOf(MILL, untouched())) },
+  beforeEach: () => {
+    sent.length = 0;
+  },
+  render: ({ width }) => shaped(appliedSeeded(untouched(), {}), width, 'settings'),
+  play: async ({ canvasElement, userEvent }) => {
+    const row = await openRow(userEvent, canvasElement, 'courier');
+    await userEvent.type(row.getByRole('textbox'), 's');
+    await userEvent.click(row.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-setting="courier"] [data-setting-outcome="saved"]')).toHaveFocus());
+    await waitFor(() => expect(canvasElement.querySelector('h2')?.textContent).toBe('1 of 5 changed'));
+    await expect(canvasElement.querySelector('[data-setting="courier"] [data-setting-outcome="saved"]')).toBeVisible();
+    await expect(canvasElement.querySelectorAll('[data-setting]:not([data-leaving] *)').length).toBe(5);
+    await settled(canvasElement);
+  },
+};
+
+/** After a setting went back to its default: the next edit takes the saved line off, and its draft outlives the switch, its row open. */
+export const DraftOverSwitch: Story = {
+  ...LeavesTheChanged,
+  args: { width: 1100 },
+  play: async (context) => {
+    const { canvasElement, userEvent } = context;
+    await LeavesTheChanged.play!(context);
+    await userEvent.type((await openRow(userEvent, canvasElement, 'courier')).getByRole('textbox'), 's');
+    await expect(canvasElement.querySelector('[data-setting-saved]')).toBeNull();
+    const drafted = canvasElement.querySelector('[data-setting-change]')!.textContent;
+    await userEvent.click(within(canvasElement).getByRole('radio', { name: /All/ }));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-setting]').length).toBe(5));
+    await expect(canvasElement.querySelector('[data-setting="courier"] [data-setting-change]')?.textContent).toBe(drafted);
     await settled(canvasElement);
   },
 };

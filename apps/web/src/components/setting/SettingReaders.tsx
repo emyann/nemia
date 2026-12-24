@@ -36,6 +36,25 @@ function Reader({ factory, reader, from }: { factory: string; reader: SettingRea
 }
 
 /**
+ * The first file of the factory that was not read, with how many more, and the api's words for it; nothing where every file was read.
+ * @param props.read The settings of the factory.
+ * @param props.before What is said before the file.
+ * @param props.after What is said of it, before the api's words.
+ */
+export function UnreadFile({ read, before = '', after = '' }: { read: FactorySettings; before?: string; after?: string }) {
+  const [unread] = read.unread;
+  if (unread === undefined) return null;
+  return (
+    <Body size="small" component="p" className="wrap-anywhere text-on-surface-variant" data-setting-unread={read.unread.length}>
+      {before}
+      <span className="font-mono">{unread.file}</span>
+      {read.unread.length > 1 && ` and ${read.unread.length - 1} more`}
+      {after}: {unread.message}
+    </Body>
+  );
+}
+
+/**
  * Who reads a setting, each a link, said before it is changed; that nothing does, only where no reader was found and every file was
  * read; and the first file that was not, with how many more, which may read it too.
  * @param props.read The settings of the factory.
@@ -43,7 +62,6 @@ function Reader({ factory, reader, from }: { factory: string; reader: SettingRea
  */
 export function SettingReaders({ read, readers }: { read: FactorySettings; readers: readonly SettingReader[] }) {
   const origins = useOrigins(read.factory);
-  const [unread] = read.unread;
   return (
     <div className="flex min-w-0 flex-col gap-1" data-setting-readers={readers.length}>
       {readers.length > 0 && (
@@ -64,12 +82,7 @@ export function SettingReaders({ read, readers }: { read: FactorySettings; reade
           Nothing reads it.
         </Body>
       )}
-      {unread !== undefined && (
-        <Body size="small" component="p" className="wrap-anywhere text-on-surface-variant" data-setting-unread={read.unread.length}>
-          <span className="font-mono">{unread.file}</span>
-          {read.unread.length > 1 && ` and ${read.unread.length - 1} more`} may read it: {unread.message}
-        </Body>
-      )}
+      <UnreadFile read={read} after=" may read it" />
     </div>
   );
 }

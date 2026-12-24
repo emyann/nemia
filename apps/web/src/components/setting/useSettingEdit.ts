@@ -9,6 +9,12 @@ import { settingDraft, type EditedValue } from '@/lib/settingEdit';
 /** What the last press on a setting came to: what became of the save, or why the api refused the value. */
 export type SettingOutcome = SettingSaved | { readonly kind: 'refused'; readonly message: string };
 
+/** What a person has begun to change of a setting: the draft, and the value they were shown as they began; null for nothing begun. */
+export type Begun = { readonly draft: EditedValue | null; readonly seen: EditedValue | null } | null;
+
+/** Where a row's draft is held by a list that outlives the row: the draft, and what changes it. */
+export type Kept = readonly [Begun, (change: (now: Begun) => Begun) => void];
+
 /** What a page of the factory reads that a saved setting may move, each by its key's start. */
 const MOVED = [['factories'], ['workflow'], ['workflows'], ['factory-workflows'], ['agents']];
 
@@ -19,10 +25,17 @@ const MOVED = [['factories'], ['workflow'], ['workflows'], ['factory-workflows']
  * @param setting The setting as last read.
  * @param onCleared Hears of a save that put the setting back to its default, with its proposal, and says it in the row's place: given by a
  * list the setting then leaves.
+ * @param kept Where the draft is held, for a list that draws its rows anew; the row holds it otherwise.
  */
-export function useSettingEdit(factory: string, setting: FactorySetting, onCleared?: (saved: { name: string; proposal: string }) => void) {
+export function useSettingEdit(
+  factory: string,
+  setting: FactorySetting,
+  onCleared?: (saved: { name: string; proposal: string }) => void,
+  kept?: Kept,
+) {
   const client = useQueryClient();
-  const [edit, setEdit] = useState<{ draft: EditedValue | null; seen: EditedValue | null } | null>(null);
+  const own = useState<Begun>(null);
+  const [edit, setEdit] = kept ?? own;
   const [outcome, setOutcome] = useState<SettingOutcome | null>(null);
   const current = setting.value ?? setting.default;
   const draft = edit === null ? current : edit.draft;
@@ -37,11 +50,11 @@ export function useSettingEdit(factory: string, setting: FactorySetting, onClear
     onSuccess: (saved, sent) => {
       const { queryKey } = factorySettingsQuery(factory);
       if ('read' in saved && saved.read !== null) client.setQueryData(queryKey, saved.read);
+      const seen = saved.kind === 'changed' ? (saved.read.settings.find((one) => one.name === setting.name)?.value ?? null) : sent.asked;
+      setEdit((now) => (now === null || (saved.kind !== 'changed' && now.draft === sent.draft) ? null : { draft: now.draft, seen }));
       const leaves = onCleared !== undefined && saved.kind === 'saved' && sent.asked === null;
       if (leaves) onCleared({ name: setting.name, proposal: saved.proposal });
       else setOutcome(saved);
-      const seen = saved.kind === 'changed' ? (saved.read.settings.find((one) => one.name === setting.name)?.value ?? null) : sent.asked;
-      setEdit((now) => (now === null || (saved.kind !== 'changed' && now.draft === sent.draft) ? null : { draft: now.draft, seen }));
       void client.invalidateQueries({ queryKey: proposalsKey(factory) });
       if (saved.kind === 'saved') for (const moved of MOVED) void client.invalidateQueries({ queryKey: moved });
     },
@@ -55,7 +68,7 @@ export function useSettingEdit(factory: string, setting: FactorySetting, onClear
     saving: save.isPending,
     discard: () => {
       setOutcome(null);
-      setEdit(null);
+      setEdit(() => null);
     },
     press: () => {
       if (ask.kind !== 'cleared' && ask.kind !== 'set') return;

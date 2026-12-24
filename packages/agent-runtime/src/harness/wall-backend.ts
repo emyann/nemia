@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { Grant } from '../../contracts/wall.contract.ts';
+import type { Grant, WallMount } from '../../contracts/wall.contract.ts';
 import { elapsedMs, type Instant } from '../core/clock.ts';
 import { instantNow } from '../core/engine/now.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
@@ -229,12 +229,14 @@ export const wallNow = Effect.promise(machine.now);
 /** What a start is refused with before the machine's wall was read once. */
 export const UNREAD = 'Whether this machine can wall its sessions is not read yet: start the session again.';
 
-/** The path `p` as the disk has it, or `p` where it does not exist. */
+/** The path `p` as the disk has it; for one that does not exist, its name in its folder as the disk has that. */
 const realOf = (p: string) => {
-  try {
-    return fs.realpathSync(p);
-  } catch {
-    return p;
+  for (let at = p; ; at = path.dirname(at)) {
+    try {
+      return path.join(fs.realpathSync(at), path.relative(at, p));
+    } catch {
+      if (path.dirname(at) === at) return p;
+    }
   }
 };
 
@@ -319,6 +321,17 @@ const filesOf = (files: readonly WrapFile[] = []) => ({
   writes: files.flatMap((f) => (f.write === true ? [exists(f.path) ? f.path : path.dirname(f.path)] : [])).filter(exists),
   reads: files.flatMap((f) => (f.write === true ? [] : [f.path])).filter(exists),
 });
+
+/**
+ * The mounts a wall is asked to give: each of `mounts` but a read-only one that is not there, which has nothing to read and which
+ * bubblewrap refuses to bind. Two that are not there are kept, and bubblewrap then refuses the start, naming the path: a writable one,
+ * whose writes would land in the wall's empty home and be lost, and a read-only one inside a folder the session writes (`writes` or a
+ * writable mount), which the session could otherwise make.
+ */
+const mountsThere = (mounts: readonly WallMount[], writes: readonly string[]) => {
+  const written = [...writes, ...mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))];
+  return mounts.filter((m) => !m.readOnly || exists(m.path) || written.some((w) => holds(w, m.path)));
+};
 
 /** A path in the profile's quotes. */
 const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
@@ -439,8 +452,11 @@ export const wallBackend = (at: WallAt) => {
       if (scoped !== undefined && 'refused' in scoped) return scoped;
       const denied = deniedNow();
       const cwd = realOf(r.cwd);
-      const mounts = (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly }));
       const machine = machineOf(r, own, reads, at);
+      const mounts = mountsThere(
+        (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly })),
+        [cwd, ...machine.writes],
+      );
       const given = { cwd, mounts, writes: machine.writes, reads: machine.reads, denied };
       const first = wallOf(given);
       if (first.kind === 'refused') {

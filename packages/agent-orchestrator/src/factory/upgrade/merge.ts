@@ -8,7 +8,7 @@
  * `nemia factory upgrade --dry-run` prints it (`planLines`). Pure.
  */
 import { isWorkflowPage } from '../../step/step.ts';
-import { diff2Lines, diff3Lines, linesOf } from './lines.ts';
+import { diff2Lines, diff3Lines, linesOf } from '../../line-diff/line-diff.ts';
 import { waitKeyRefusal, waitRefused } from '../../workflow/index.ts';
 import type { BaseTemplateOf, MergeBaseOf, UnrelatedKey, UnrelatedSet } from '../../../contracts/switch.contract.ts';
 

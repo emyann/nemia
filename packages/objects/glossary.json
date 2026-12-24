@@ -542,8 +542,22 @@
     },
     {
       "term": "Audit event",
-      "meaning": "one request that wrote, recorded once at the api's door in the shape of Kubernetes' audit Event: who made it (a user, or an agent's session, and the token it used), when, the endpoint and verb, the object's resource, name and factory, the words given with it, and how it was answered; read by user and since when (`AuditEvent`, `packages/objects/src/audit.ts`).",
+      "meaning": "one request that wrote, recorded once at the api's door in the shape of Kubernetes' audit Event: who made it (a user, or an agent's session, and the token it used), when, the endpoint and verb, the object's resource, name and factory, the words given with it, and how it was answered; read by user and since when, in one list with the outside edits (`AuditEvent`, `packages/objects/src/audit.ts`).",
       "type": "AuditEvent"
+    },
+    {
+      "term": "Outside edit",
+      "meaning": "files of one definition of a factory changed outside Nemia, by an editor, a script or a shell, listed beside the audit events: when it was noticed, the definition and its factory, and each file with its diff. It names nobody, since nobody is known, so a read of one user's writes leaves it out (`OutsideEdit`, `packages/objects/src/audit.ts`).",
+      "type": "OutsideEdit"
+    },
+    {
+      "term": "Outside file change",
+      "meaning": "what an outside edit did to a file: `added`, `changed` or `removed` (`OutsideFileChange`, `packages/objects/src/words.ts`).",
+      "type": "OutsideFileChange",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a comparison of the file with what it held before, made once when the edit is noticed"
+      }
     },
     {
       "term": "Audit outcome",

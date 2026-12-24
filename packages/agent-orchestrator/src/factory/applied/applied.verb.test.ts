@@ -30,6 +30,8 @@ import { factoryController } from '../../controller/factory.verb.ts';
 import { appliedDir, appliedSourceDir, treeDir } from './applied.store.ts';
 import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText } from '../../../testing.ts';
 import { appliedKey } from '../door/index.ts';
+import { FactoryDoor } from '../door/factories.store.ts';
+import { FactoryName } from '../factory.model.ts';
 import { Effect, Fiber, PubSub } from 'effect';
 import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -212,7 +214,13 @@ test('a write of a factory wakes the controller at the floor: a factory applied 
   Effect.runSync(PubSub.publish(hub, '/registry/factories/woken'));
   await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
   await clock.adjust(1_000);
-  await until(t, () => readStatus(ROOT, 'woken')?.version === '0.1.0', 'rendered at one second', { bell: clock.bell });
+  const status = Effect.provideService(
+    Effect.flatMap(FactoryDoor, (door) => door.status.read(FactoryName.read('woken'))),
+    StoreRoot,
+    ROOT,
+  );
+  const rendered = async () => (await Effect.runPromise(status))?.version === '0.1.0';
+  await until(t, rendered, 'rendered at one second', { bell: clock.bell });
 });
 
 describe('what the controller says of a template or settings moved since the render, its base and tree kept', () => {

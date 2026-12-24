@@ -31,7 +31,18 @@ import { userToken } from '../../test/harness.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { until } from '../../test/waits.ts';
 import { Beats } from '../layer.ts';
-import { Api, type ApiGetName, type AuditEventList, type Decidable, EventList, QUOTA_STATES, READS, RUN_STATES, Status } from 'objects';
+import {
+  Api,
+  type ApiGetName,
+  type AuditEventList,
+  type Decidable,
+  EventList,
+  isOutsideEdit,
+  QUOTA_STATES,
+  READS,
+  RUN_STATES,
+  Status,
+} from 'objects';
 import { ANSWER_BOUND, ANSWER_PART_KEY, PART_NOTE_ROOM, answerDigestOf, partTokenOf } from './bound.ts';
 import { INSTRUCTIONS_BOUND } from './instructions.ts';
 import { mcpPort, PORT_LIST_TTL_MS, SKILLS_CACHE_HINT } from './port.ts';
@@ -357,7 +368,7 @@ for (const era of ERAS)
     await client.close();
     const read = await app().request('/api/auditevents', { headers: { authorization: `Bearer ${personToken}` } });
     assert.equal(read.status, 200);
-    const kept = ((await read.json()) as AuditEventList).items;
+    const kept = ((await read.json()) as AuditEventList).items.flatMap((e) => (isOutsideEdit(e) ? [] : [e]));
     const mine = kept.filter((e) => e.objectRef?.name === id);
     assert.equal(mine.length, 1, 'the tool wrote once, and the record holds it once');
     assert.equal(mine[0]?.actor?.token, 'port-laptop');

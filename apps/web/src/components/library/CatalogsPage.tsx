@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { CATALOG_TRUSTS, type CatalogTrust } from 'objects';
-import { CutPress, CutTextField, Moving, MovingGroup, TextLink, useEmptied } from '@/components/look';
+import { CutPress, CutTextField, Moving, MovingGroup, RadioTile, RadioTileGroup, TextLink, useEmptied } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { Body, Label, Segment, SegmentedButton, Title } from '@/components/ui/ds';
+import { Body, Title } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 import { WriteRefusal } from '@/lib/api/read';
 import { addCatalog, CATALOGS_KEY, catalogsQuery } from '@/lib/api/catalogs';
+import { CATALOG_TRUST_TILES } from '@/lib/words';
 import { CatalogCard } from './CatalogCard';
 
 /** Whether the api refused a catalog's source as naming one skill, which the Library adds and a catalog does not. */
@@ -32,24 +33,16 @@ function AddCatalog() {
         Add a catalog
       </Title>
       <CutTextField label="Source" value={source} onChange={setSource} placeholder="owner/repo or a URL" />
-      <div className="flex flex-col gap-1.5">
-        <Label size="large" component="span" id="add-catalog-trust-label" className="text-on-surface-variant">
-          Trust
-        </Label>
-        <SegmentedButton
-          aria-labelledby="add-catalog-trust-label"
-          data-add-catalog-trust
-          disallowEmptySelection
-          selectedKeys={[trust]}
-          onSelectionChange={(keys) => setTrust(CATALOG_TRUSTS.find((one) => keys.has(one)) ?? trust)}
-        >
-          {CATALOG_TRUSTS.map((one) => (
-            <Segment key={one} id={one} classNames={{ icon: 'hidden' }} className="flex-1 capitalize">
-              {one}
-            </Segment>
-          ))}
-        </SegmentedButton>
-      </div>
+      <RadioTileGroup
+        label="Trust"
+        data-add-catalog-trust
+        value={trust}
+        onChange={(next) => setTrust(CATALOG_TRUSTS.find((one) => one === next) ?? trust)}
+      >
+        {CATALOG_TRUSTS.map((one) => (
+          <RadioTile key={one} value={one} title={CATALOG_TRUST_TILES[one].title} description={CATALOG_TRUST_TILES[one].line} />
+        ))}
+      </RadioTileGroup>
       <div>
         <CutPress
           data-add-catalog-press

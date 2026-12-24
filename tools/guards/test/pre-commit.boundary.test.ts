@@ -85,6 +85,11 @@ test('a test beside its source that the whole check passes is committed', () => 
   assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 });
 
+test('a commit of vendored files alone, which the lint ignores, is made', () => {
+  const ran = hook(planted(), { 'apps/web/src/components/ui/ds/utils.ts': SOURCE });
+  assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+});
+
 test('the hook still refuses a type error in a test beside its source', () => {
   const ran = hook(planted(), { 'packages/p/src/first.test.ts': TEST.replace('first([2]);', "first(['2']);") });
   assert.notEqual(ran.status, 0, 'a string where a number is due');

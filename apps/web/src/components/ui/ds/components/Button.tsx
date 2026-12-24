@@ -20,6 +20,17 @@ import { type ButtonSize, useButtonGroup } from "./ButtonGroup";
 import { useChosenLoadingIndicator } from "./loading-indicator-recipe";
 
 /**
+ * Material's corners of a FAB (`md.comp.fab.*.container.shape`), one class a
+ * size, each setting the measure `--fab-corner` that the shape of a FAB reads:
+ * the plain FAB's here, and the closed button's of `FabMenu`.
+ */
+export const fabCorners = {
+  small: "[--fab-corner:var(--md-sys-shape-corner-medium)]",
+  medium: "[--fab-corner:var(--md-sys-shape-corner-large)]",
+  large: "[--fab-corner:var(--md-sys-shape-corner-extra-large)]",
+} as const;
+
+/**
  * Material's button, as a recipe: its parts (`slots`), and on each axis
  * (`variant`, `size`, `shape`, `color`) the values Material names. It is the
  * one drawn where neither `ButtonRecipeContext` nor `RecipesProvider` gives
@@ -130,14 +141,14 @@ export const buttonRecipe = tv({
     // button squares a little, a selected round one turns square and a
     // selected square one turns round. The morph is part of the shape: a
     // shape that names no pressed corners does not move. `fab` is every
-    // FAB's, whatever the default. `none` is a button whose corners are its
-    // group's or drawn for it alone.
+    // FAB's, whatever the default, on the corner its size sets. `none` is a
+    // button whose corners are its group's or drawn for it alone.
     shape: {
       round:
         "rounded-(--button-corner-full) data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-square)",
       square:
         "rounded-(--button-corner-square) data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-full)",
-      fab: "rounded-shape-full",
+      fab: "rounded-(--fab-corner)",
       none: {},
     },
     // What a press does to the whole button. `dip` is the kit's 97 %
@@ -154,17 +165,18 @@ export const buttonRecipe = tv({
   compoundVariants: [
     // What a size gives a shape and the pointer, kept apart from its value so
     // that a project's own height and padding do not lose them: the three
-    // corner measures a shape may read, and the 48dp target of the two
-    // smaller sizes. The full corner stops at three quarters of the size's
-    // height: from 9999px a corner looks round for most of its way to a small
-    // one, and then bounces to below 0, a square. Three quarters and not half,
-    // so that a button drawn up to 1.5 times its size's height is still a
-    // pill. They read Material's shape tokens where the button is,
-    // so a part of a page that sets those tokens is followed.
+    // corner measures a shape may read, a FAB's corner in the three sizes a
+    // FAB has, and the 48dp target of the two smaller sizes. The full corner
+    // stops at three quarters of the size's height: from 9999px a corner looks
+    // round for most of its way to a small one, and then bounces to below 0, a
+    // square. Three quarters and not half, so that a button drawn up to 1.5
+    // times its size's height is still a pill. They read Material's shape
+    // tokens where the button is, so a part of a page that sets those tokens
+    // is followed.
     { size: "xsmall", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(6))] [--button-corner-square:var(--md-sys-shape-corner-medium)] [--button-corner-pressed:var(--md-sys-shape-corner-small)] before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']" } },
-    { size: "small", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(7.5))] [--button-corner-square:var(--md-sys-shape-corner-medium)] [--button-corner-pressed:var(--md-sys-shape-corner-small)] before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']" } },
-    { size: "medium", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(10.5))] [--button-corner-square:var(--md-sys-shape-corner-large)] [--button-corner-pressed:var(--md-sys-shape-corner-medium)]" } },
-    { size: "large", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(18))] [--button-corner-square:var(--md-sys-shape-corner-extra-large)] [--button-corner-pressed:var(--md-sys-shape-corner-large)]" } },
+    { size: "small", class: { base: ["[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(7.5))] [--button-corner-square:var(--md-sys-shape-corner-medium)] [--button-corner-pressed:var(--md-sys-shape-corner-small)] before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']", fabCorners.small] } },
+    { size: "medium", class: { base: ["[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(10.5))] [--button-corner-square:var(--md-sys-shape-corner-large)] [--button-corner-pressed:var(--md-sys-shape-corner-medium)]", fabCorners.medium] } },
+    { size: "large", class: { base: ["[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(18))] [--button-corner-square:var(--md-sys-shape-corner-extra-large)] [--button-corner-pressed:var(--md-sys-shape-corner-large)]", fabCorners.large] } },
     { size: "xlarge", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(25.5))] [--button-corner-square:var(--md-sys-shape-corner-extra-large)] [--button-corner-pressed:var(--md-sys-shape-corner-large)]" } },
     {
       color: "error",
@@ -334,7 +346,9 @@ declare module "../recipes-provider" {
  * A FAB's corners are the shape `fab`, which no button asks for by name and no
  * default changes: a project gives its own (`variants: { shape: { fab: cut } }`)
  * to the FAB and to the extended FAB at once, or tells the two apart with a
- * rule (`{ shape: "fab", isExtended: true, class }`). Corners written in a
+ * rule (`{ shape: "fab", isExtended: true, class }`). Its value may read the
+ * FAB's corner, which the size sets (`rounded-(--fab-corner)`: 12, 16 or 28dp
+ * in Material's `small`, `medium` and `large`). Corners written in a
  * project's variant `fab` lose to that shape.
  *
  * A size of the project's own (`variants.size.small`) keeps the size's
@@ -388,6 +402,10 @@ function checkLook(recipe: ButtonRecipe, look: Named) {
     );
   }
 }
+
+/** `md.comp.fab.*.icon.size`, for the plain FAB and the closed button of
+ *  `FabMenu`. An extended FAB's icon is 24dp at every size. */
+export const fabIconSizes: Record<FabSize, number> = { small: 24, medium: 24, large: 36 };
 
 /** `md.comp.button.<size>.icon.size`. */
 const iconSizes: Record<ButtonSize, number> = {
@@ -570,7 +588,9 @@ type ButtonComponent = {
  * shape, and turns the dip off, with `extendButtonRecipe` and
  * `RecipesProvider` (`docs/theming.md`, "A component's recipe").
  * `variant="fab"` is the FAB, and with children the extended FAB; its corners
- * are the recipe's shape `fab`.
+ * are the recipe's shape `fab`: 12dp, 16dp or 28dp at `small`, `medium` or
+ * `large`, and 16dp extended. Its icon is 24dp, and 36dp in a `large` FAB with
+ * no label.
  * `color="error"` is the destructive button (see the styles).
  *
  * | `size` | height | side padding | icon | icon–label | label | outline |
@@ -697,7 +717,7 @@ function ButtonContent({
   const recipe = useButtonRecipe();
   const { stateLayer, content, icon, label } = recipe(styleProps);
   const chosen = useChosenLoadingIndicator();
-  const iconSize = isFab ? 24 : iconSizes[size];
+  const iconSize = isExtendedFab ? 24 : isFab ? fabIconSizes[size as FabSize] : iconSizes[size];
   const hasLabel = isExtendedFab || (!isFab && children !== undefined);
   return (
     <>

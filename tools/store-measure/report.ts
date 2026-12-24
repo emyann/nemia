@@ -526,8 +526,8 @@ async function chatMeasured(orch: Orchestrator, place: Place, fence: Fence, env:
     return { cold: medianOf(cold), warm: medianOf(warm) };
   };
   const task = orch.nemiaChatPlace(root).tasks.at(-1) ?? null;
-  const { taskIdsOf } = await import('./test/store.ts');
-  const journalled = task !== null && taskIdsOf(root).includes(task);
+  const { taskIdsIn } = await import('./test/store.ts');
+  const journalled = task !== null && (await taskIdsIn(root)).includes(task);
   return {
     asked: { task, events: listed.events.length, cursor: listed.cursor },
     measures: {

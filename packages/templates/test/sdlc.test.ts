@@ -32,6 +32,7 @@ import {
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
 import { STATES } from '../add-ons/github-landing/carried/states.ts';
+import { LAND_STATES } from '../sdlc/carried/land-states.ts';
 import { ADD_ONS, copyOf, filesUnder, nemia, onGithub, rendered, SDLC, storeEnv } from './template.ts';
 
 /** The template, copied once, and applied on one store: on GitHub with every setting set and with none, and in the checkout with none. */
@@ -277,6 +278,12 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
       [],
       `${workflow}: the round waits on no condition with local-landing`,
     );
+});
+
+test('each land program declares the words land.ts writes its conditions with, and the one in the checkout writes `landed` alone', () => {
+  const [github, local] = [programIn(treeOf('set'), 'land'), programIn(treeOf('plain'), 'land')];
+  assert.deepEqual([github.writes, github.states], [['turn', 'landed'], LAND_STATES.github]);
+  assert.deepEqual([local.writes, local.states], [['landed'], LAND_STATES.local]);
 });
 
 test('applied with no --set, each setting takes its default', () => {

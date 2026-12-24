@@ -43,7 +43,7 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
 `;
 
 /** A condition as the api serves it for a try. */
-export type Served = { status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string };
+export type Served = { status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string; subject?: string; link?: string };
 
 /** What a served run's land step shows: the conditions it waits on, each as served, none where the step does not wait on it. */
 export type Land = { turn?: Served; ci?: Served; landed?: Served; baseCi?: Served };
@@ -62,6 +62,8 @@ export type Ran = {
     tried: string;
     unblock: string | null;
     reason: string | null;
+    subject: string | null;
+    link: string | null;
   }[];
   calls: Called[];
   /** The calls the program made of `nemia step` and `nemia refresh`, as typed after `nemia`. */
@@ -72,7 +74,15 @@ export type Ran = {
 const waiting = (name: string, served?: Served) => ({
   name,
   verdict: { result: served?.status === 'True' ? 'passed' : 'running' },
-  condition: { name, try: 1, status: served?.status ?? null, message: served?.message ?? null, reason: served?.reason ?? null },
+  condition: {
+    name,
+    try: 1,
+    status: served?.status ?? null,
+    message: served?.message ?? null,
+    reason: served?.reason ?? null,
+    subject: served?.subject ?? null,
+    link: served?.link ?? null,
+  },
 });
 
 /** One served run: its review step in `workspace` on its result branch, and its land step checking on `land`. */
@@ -247,6 +257,8 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       tried: at('--try'),
       unblock: argv.includes('--unblock') ? at('--unblock') : null,
       reason: argv.includes('--reason') ? at('--reason') : null,
+      subject: argv.includes('--subject') ? at('--subject') : null,
+      link: argv.includes('--link') ? at('--link') : null,
     };
   });
   const toNemia = (fs.existsSync(askedLog) ? fs.readFileSync(askedLog, 'utf8').split('\n').filter(Boolean) : []).map(

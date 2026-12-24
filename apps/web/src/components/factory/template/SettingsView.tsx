@@ -79,6 +79,11 @@ export function SettingsView({ template, factory }: { template: Template; factor
           <ReadingLines widths={['w-full', 'w-5/6', 'w-full']} />
         </Reading>
       )}
+      {read !== undefined && reads.some(({ name }) => !read.settings.some((one) => one.name === name)) && (
+        <Body size="small" component="p" className="wrap-anywhere text-failure" data-settings-unread>
+          Not every setting could be read: {read.unread.map(({ file, message }) => `${file}: ${message}`).join(' ')}
+        </Body>
+      )}
       {saved !== null && (
         <PressLine factory={factory.name} proposal={saved.proposal} data-setting-saved={saved.name}>
           <span className="font-mono">{saved.name}</span> saved.

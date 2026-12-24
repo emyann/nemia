@@ -20,7 +20,7 @@ import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor } from '../../template/door/templates.store.ts';
 import { declaredSettings } from '../../template/index.ts';
 import { appliedOf } from '../../template/object/applied-template.verb.ts';
-import { openedTree, packageSkillNames, problemLine, type OpenTemplate } from '../../template/template.store.ts';
+import { openedTree, packageSkillNames, type OpenTemplate } from '../../template/template.store.ts';
 import { filledParts } from '../applied/index.ts';
 import { factoryOrNone } from '../door/factories.store.ts';
 import { factoryObject } from '../object/factory.verb.ts';
@@ -55,18 +55,18 @@ const templateParts = (factory: string, read: OpenTemplate) =>
     filled: () => [spec, ...Object.values(texts).map((at) => read.text(at))],
   })) satisfies ReadingPart[];
 
-/** The template of a factory opened, or why it does not read. */
-type Kept = { readonly read: OpenTemplate; readonly why?: undefined } | { readonly read?: undefined; readonly why: string };
+/** The template of a factory opened, where its files are there, and what is wrong with it, by its file; none where nothing is. */
+type Kept = { readonly read?: OpenTemplate; readonly unread: FactorySettings['unread'] };
 
-/** The template the factory `name` is applied from, opened from the source the controller kept; or why it does not read. */
+/** The template the factory `name` is applied from, opened from the source the controller kept; or why it does not open; its problems are
+ * named beside what it declares, never in place of it. */
 const keptTemplate = (name: string) =>
   Effect.gen(function* () {
     const { source } = yield* appliedOf(name);
     const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(source));
     const read = yield* tried(() => openedTree(source, tree, packageSkillNames()));
-    const [problem] = read.problems;
-    return (problem === undefined ? { read } : { why: problemLine(problem) }) satisfies Kept;
-  }).pipe(Effect.catch((err) => Effect.succeed({ why: err.message } satisfies Kept as Kept)));
+    return { read, unread: read.problems.map((problem) => ({ file: problem.file, message: problem.message })) } satisfies Kept;
+  }).pipe(Effect.catch((err) => Effect.succeed({ unread: [{ file: 'nemia.yaml', message: err.message }] } satisfies Kept as Kept)));
 
 /**
  * The settings of the factory `name`, by name, each with who reads it, and the files that could not be read; none for the default factory,
@@ -108,7 +108,7 @@ export const factorySettings = Effect.fn('factorySettings')(
           value: held[setting] ?? null,
           readers: readers.get(setting) ?? [],
         })),
-      unread: [...unread, ...(kept?.why !== undefined ? [{ file: 'nemia.yaml', message: kept.why }] : [])],
+      unread: [...unread, ...(kept?.unread ?? [])],
     } satisfies FactorySettings;
   },
   (read, _caller, _name, place) => Effect.provideService(read, StoreRoot, place.home),

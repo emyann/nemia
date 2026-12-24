@@ -37,12 +37,13 @@ function Reader({ factory, reader, from }: { factory: string; reader: SettingRea
 
 /**
  * Who reads a setting, each a link, said before it is changed; that nothing does, only where no reader was found and every file was
- * read; and the files that were not, which may read it too.
+ * read; and the first file that was not, with how many more, which may read it too.
  * @param props.read The settings of the factory.
  * @param props.readers The setting's readers.
  */
 export function SettingReaders({ read, readers }: { read: FactorySettings; readers: readonly SettingReader[] }) {
   const origins = useOrigins(read.factory);
+  const [unread] = read.unread;
   return (
     <div className="flex min-w-0 flex-col gap-1" data-setting-readers={readers.length}>
       {readers.length > 0 && (
@@ -63,11 +64,12 @@ export function SettingReaders({ read, readers }: { read: FactorySettings; reade
           Nothing reads it.
         </Body>
       )}
-      {read.unread.map(({ file, message }) => (
-        <Body key={file} size="small" component="p" className="wrap-anywhere text-on-surface-variant" data-setting-unread={file}>
-          <span className="font-mono">{file}</span> may read it, and could not be read: {message}
+      {unread !== undefined && (
+        <Body size="small" component="p" className="wrap-anywhere text-on-surface-variant" data-setting-unread={read.unread.length}>
+          <span className="font-mono">{unread.file}</span>
+          {read.unread.length > 1 && ` and ${read.unread.length - 1} more`} may read it, and could not be read: {unread.message}
         </Body>
-      ))}
+      )}
     </div>
   );
 }

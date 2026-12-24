@@ -1,5 +1,6 @@
 import { expect, waitFor, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { factorySettingsQuery } from '@/lib/api/settings';
 import { type Width, noSideways, viewOf, shaped } from '../../../../.storybook/appliedTab';
 import { atRest, settled } from '../../../../.storybook/play';
 import { FLAT, MILL, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
@@ -84,6 +85,27 @@ export const SettingOpened: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvasElement.querySelector('[data-setting="heat"] input')).toHaveValue('5'));
     atRest();
+  },
+};
+
+/** The api could not read every setting the template declares: what it could not read is said, and the others stay editable. */
+export const SettingsUnread: Story = {
+  args: { width: 1100 },
+  render: ({ width }) => {
+    const client = appliedSeeded(millFactory(), {});
+    const read = settingsOf(MILL, millFactory());
+    client.setQueryData(factorySettingsQuery(read.factory).queryKey, {
+      ...read,
+      settings: read.settings.filter(({ name }) => name !== 'courier'),
+      unread: [{ file: 'nemia.yaml', message: 'line 4 does not parse.' }],
+    });
+    return shaped(client, width, 'settings');
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-settings-unread]')).toHaveTextContent('nemia.yaml: line 4 does not parse.'),
+    );
+    await expect(canvasElement.querySelector('[data-setting="heat"]')).not.toBeNull();
   },
 };
 

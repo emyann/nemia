@@ -154,8 +154,8 @@ function Aside({ page, place, lines, onFile }: { page: WorkflowStepPage; place: 
 
 /**
  * A step's Overview: the five layers it is told, each with its size and a Read; its checks as a chain with retries and the exit codes
- * that fail it; the keys every harness takes, each with where its value comes from; the factory's settings it reads; and an aside with its agent, its file and its newest
- * runs, beside the rest where the page is wide and under it where it is not.
+ * that fail it; the keys every harness takes, each with where its value comes from; the factory's settings it reads; and an
+ * aside with its agent, its file and its newest runs, beside the rest where the page is wide and under it where it is not.
  * @param props.page The step's page.
  * @param props.place The factory and repository the page is read in.
  * @param props.lines The lines of the step's file, which the aside counts.

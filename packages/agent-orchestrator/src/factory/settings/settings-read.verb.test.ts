@@ -131,6 +131,17 @@ describe("a factory's settings, and who reads each", () => {
     assert.deepEqual(readersIn(answer), { memory: READERS.memory, probe: READERS.probe });
   });
 
+  test("a problem of the template's kept source is named by its file, and every setting still answers with its readers", async () => {
+    await made('flawed');
+    const kept = path.join(ROOT, 'factories', 'flawed', 'applied-source');
+    const loose = path.join(kept, fs.readdirSync(kept)[0] ?? '', 'workflows', 'loose');
+    fs.mkdirSync(loose);
+    fs.writeFileSync(path.join(loose, 'step.md'), '---\nkind: step\n---\nDo it.\n');
+    const answer = await read('flawed');
+    assert.ok(answer.unread.some((one) => one.file.startsWith('workflows/loose')));
+    assert.deepEqual(readersIn(answer), { ...READERS, who: ['factory flawed'] });
+  });
+
   test("a factory made from no template reads its workflows' own, and the default factory holds none", async () => {
     const { repo } = template();
     plantFactory(ROOT, 'handmade', JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['tidy'] }));

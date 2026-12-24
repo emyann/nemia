@@ -237,10 +237,19 @@ A factory keeps the values of its settings in its file (`settings`), whether it 
 the settings it reads in its page, and a template declares the settings its own files read in its manifest. A workflow reads its
 settings when it loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with.
 A template may name a group for each setting. Its settings are then listed under those groups, in the order the template first names them, with ungrouped settings after; a template that names none lists them flat.
+
+On the board, open the factory's **Settings › Template**, or a step's page, which lists the settings that step reads. A setting opens
+to what it is for, who reads it and its field. Type the new value, read the old and the new one, and press **Save**: new runs take it.
+**Default** puts the setting back to its default. A value the factory refuses is explained beside the field, and a change somebody else
+made meanwhile is shown rather than overwritten. Where the new value would give agents more access, the change is filed and waits
+for you to approve its proposal.
+
+`nemia factory settings <factory>` lists each setting with its value, its default and who reads it.
+
 An agent, or you, can propose the change, so it is approved and kept on record: a proposal of the Factory whose `settings` name the
 new values (see [Proposals](/docs/proposals/#what-a-proposal-can-change)). It works for any factory.
 
-To change one yourself in a factory with no template, edit its file: `nemia edit factories/<factory>`. In a factory made from a
+From the command line, in a factory with no template, edit its file: `nemia edit factories/<factory>`. In a factory made from a
 template, preview the change, then run the command the preview prints last:
 
 ```bash

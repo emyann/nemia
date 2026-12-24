@@ -17,14 +17,7 @@ import { refusal } from './refusal';
 export const FILED = 'person-m4k2x';
 
 /** A setting nothing reads, with no group, no default and no value, but for what `over` says. */
-const setting = (name: string, over: Partial<FactorySetting> & Pick<FactorySetting, 'type' | 'description'>): FactorySetting => ({
-  name,
-  group: null,
-  default: null,
-  value: null,
-  readers: [],
-  ...over,
-});
+const setting = (name: string, over: Partial<FactorySetting> & Pick<FactorySetting, 'type' | 'description'>) => ({ name, group: null, default: null, value: null, readers: [], ...over }) satisfies FactorySetting;
 
 /** A long text of several lines. */
 const NOTES = ['Close the north door before the furnace is lit.', 'Sweep the floor twice on a day of casting.', 'Call the foreman past eight.'].join('\n');
@@ -59,18 +52,19 @@ export const SETTINGS: FactorySettings = {
  * @param name The setting's name.
  * @param value The value it holds; null for none.
  */
-export const holding = (read: FactorySettings, name: string, value: FactorySetting['value']): FactorySettings => ({
-  ...read,
-  resourceVersion: `${read.resourceVersion}+`,
-  settings: read.settings.map((one) => (one.name === name ? { ...one, value } : one)),
-});
+export const holding = (read: FactorySettings, name: string, value: FactorySetting['value']) =>
+  ({
+    ...read,
+    resourceVersion: `${read.resourceVersion}+`,
+    settings: read.settings.map((one) => (one.name === name ? { ...one, value } : one)),
+  }) satisfies FactorySettings;
 
 /**
  * The settings of a factory applied from `template`, as the api answers them, none read by anything.
  * @param template The template it applied.
  * @param factory The factory, for the values it holds.
  */
-export const settingsOf = (template: Template, factory: Factory): FactorySettings => ({
+export const settingsOf = (template: Template, factory: Factory) => ({
   factory: factory.name,
   resourceVersion: 'factory-1',
   savesApproved: true,
@@ -78,7 +72,7 @@ export const settingsOf = (template: Template, factory: Factory): FactorySetting
     setting(name, { type, description, group: group ?? null, default: fallback ?? null, value: factory.template?.settings[name] ?? null }),
   ),
   unread: [],
-});
+}) satisfies FactorySettings;
 
 /** What the stand-in api was sent: a proposal's settings with the version it names, or an approval. */
 export type Sent = { settings: Record<string, FactorySetting['value']>; at: string } | 'approve';
@@ -133,10 +127,10 @@ export const settingsReads = (read: FactorySettings = SETTINGS) =>
     [factoryWorkflowsQuery({ factory: FACTORY, repo: '/work/nemia' }).queryKey, [listing('cast'), listing('ship')]],
   ] as const;
 
-/** Draws `children` with the settings as the cache holds them, so what a save writes there is drawn. */
-function Drawn({ children }: { children: (read: FactorySettings) => ReactNode }) {
+/** What `draw` makes of the settings as the cache holds them, so what a save writes there is drawn. */
+function Drawn({ draw }: { draw: (read: FactorySettings) => ReactNode }) {
   const { data } = useQuery(factorySettingsQuery(FACTORY));
-  return data === undefined ? null : children(data);
+  return data === undefined ? null : draw(data);
 }
 
 /**
@@ -158,6 +152,6 @@ export function SettingsGround({
   return createElement(
     QueryClientProvider,
     { client },
-    createElement('div', { className: '@container/page', style: { width }, 'data-ground': '' }, createElement(Drawn, { children })),
+    createElement('div', { className: '@container/page', style: { width }, 'data-ground': '' }, createElement(Drawn, { draw: children })),
   );
 }

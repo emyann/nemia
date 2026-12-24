@@ -3,16 +3,9 @@
  * setting still stands as they were shown it (`settingStands`), both proved by contracts/setting-edit.contract.ts. Whether a value fits
  * its setting is the api's to say.
  */
-import type {
-  EditedValue,
-  SettingAsk,
-  SettingDraft,
-  SettingHeld,
-  SettingStanding,
-  SettingStands,
-} from '../../contracts/setting-edit.contract.ts';
+import type { EditedValue, SettingDraft, SettingStands } from '../../contracts/setting-edit.contract.ts';
 
-export type { EditedValue, SettingAsk, SettingHeld, SettingStanding };
+export type { EditedValue };
 
 /**
  * What a draft asks: a draft put to the default takes the factory's own value off, so the setting follows its default again.

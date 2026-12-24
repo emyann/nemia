@@ -110,7 +110,7 @@ export const LongRefused: Story = {
   },
 };
 
-/** A text of several lines saved: that setting alone is sent, at the version read, and the row holds the new value and names the proposal. */
+/** A text of several lines saved: it alone is sent, at the version read, and the row holds the new value and names the proposal. */
 export const LongSaved: Story = {
   args: { name: 'notes' },
   play: async ({ canvasElement, userEvent }) => {

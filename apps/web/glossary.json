@@ -35,6 +35,11 @@
       "type": "SaveWord"
     },
     {
+      "term": "Setting's stand",
+      "meaning": "where a save finds a factory's setting, read again just before it is written: `done`, the factory already holds what is asked; `write`, it holds what the person was shown; `changed`, somebody else moved it, so it is shown and never written over. Decided by `settingStands` beside what a draft asks (`settingDraft`), `apps/web/src/lib/settingEdit.ts`, proved by `apps/web/contracts/setting-edit.contract.ts`; the save is `saveSetting` (`apps/web/src/lib/api/settings.ts`) and the row `apps/web/src/components/setting/SettingEdit.tsx`.",
+      "type": "SettingStanding"
+    },
+    {
       "term": "Diff row",
       "meaning": "one row of a diff as the look's `DiffLines` draws it: its kind (added, removed, kept, a hunk's header or a header), its number on each side it stands on, and its words, those that changed inside the line lit, from `apps/web/src/lib/diffRows.ts`, and a proposal's fields from `packages/objects/src/proposal-diff.ts`, its laws in `apps/web/contracts/diff-rows.contract.ts`.",
       "type": "DiffRow"

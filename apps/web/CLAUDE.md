@@ -701,8 +701,9 @@ e2e page*.
   the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
   by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
-- The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is flat in `DESIGN.md`'s reference block, and
-  `test/motion.test.ts` refuses any curve of the theme that overshoots.
+- The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `DESIGN.md`'s reference block
+  does not write it, and `test/motion.test.ts` refuses any other curve of the theme that overshoots. On the board only a `ChipGroup`'s
+  chips making room show it: every corner is 0, so a button's corners have nowhere to go, and the switch's handle is not drawn.
 - A kit `Row` given to `Moving` takes `render` with a plain `tr` (`InboxRow`): the kit's own row is a Motion element too, and two on one
   element cut the leaving row's fade short in about one press of seven. `test/motion.test.ts` refuses one without it.
 - The kit's rows are put at their old place and let go within one frame: a test that reads what a person sees reads after the paint

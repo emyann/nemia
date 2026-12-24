@@ -8,9 +8,9 @@ import { RunnerError } from './error.ts';
 import type { SessionKept } from './seam.ts';
 
 /**
- * The answer of the harness `harness`'s `forget`: each of `files` that is there, removed unless `dry`, a folder with
- * all in it and a link itself, never what it leads to, and what `left` names,
- * asked as the files are. A file already gone is no error, and not in the answer; one that cannot be removed fails the verb.
+ * The answer of the harness `harness`'s `forget`: each of `files` that is there, removed unless `dry`, a folder with all in it and a
+ * link itself, never what it leads to, and what `left` names, asked as the files are. A file already gone is no error, and not in the
+ * answer; one that cannot be removed fails the verb.
  * @param harness The harness's name, which a failure is worded by.
  * @param files The session's files and folders to remove.
  * @param left Names what is left of the session that is not removed, asked once the files are.

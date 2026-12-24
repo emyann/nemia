@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { lastLineFrom } from '../release/release.store.ts';
-import { ALLOW_LINE, carryWords, wallServed } from './wall.ts';
+import { ALLOW_LINE, carryWords, wallHeld, wallServed } from './wall.ts';
 
 test('the carry says, in one line an upgrade hands on whole, what to install and then each command in its order', () => {
   const why = 'no wall here.';
@@ -25,4 +25,13 @@ test('the carry says, in one line an upgrade hands on whole, what to install and
     at,
     [...at].sort((a, b) => a - b),
   );
+});
+
+test('a command of several lines is pointed at, never cut, where a refusal and a run say it in one line', () => {
+  const fix = { message: 'write the profile', command: "tee profile <<'EOF'\nallow\nEOF" };
+  const wall = wallServed({ kind: 'missing', why: 'no wall here.', fixes: [fix] }, undefined);
+  for (const said of [carryWords(wall), wallHeld(wall).fix]) {
+    assert.ok(!said.includes('\n'), said);
+    assert.ok(said.includes('nemia bare`'), said);
+  }
 });

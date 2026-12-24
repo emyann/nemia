@@ -52,12 +52,15 @@ export const wallServed = (read: MachineRead, bare: BareAllowed | undefined) =>
     bare: bare ?? null,
   }) satisfies Wall as Wall;
 
+/** A command as a sentence of one line quotes it: itself, or where its whole lines are read when it has several. */
+const inOneLine = (command: string) => (command.includes('\n') ? 'type the lines `nemia bare` shows' : `\`${command}\``);
+
 /** What puts the wall in place, in a run's listing: the first command that mends the machine, and the person's other way out. */
 const fixOf = ({ fixes }: Wall) => {
   const first = fixes[0]?.command;
   return first === undefined
     ? `${ALLOW_LINE}, which runs every session with no wall`
-    : `${first} (nemia doctor lists every command), or ${ALLOW_LINE}, which runs every session with no wall`;
+    : `${inOneLine(first)} (nemia doctor lists every command), or ${ALLOW_LINE}, which runs every session with no wall`;
 };
 
 /**
@@ -94,7 +97,7 @@ export const carryWords = (wall: Wall) =>
   [
     'this release starts a session only inside a wall, and this machine cannot make one, so every run would wait.',
     wall.message,
-    ...wall.fixes.map((f) => `To ${f.message}: \`${f.command}\`.`),
+    ...wall.fixes.map((f) => `To ${f.message}: ${inOneLine(f.command)}.`),
     'Do that, then type the upgrade again.',
     'Or go on with no wall, in this order:',
     '(1) `nemia pause`: nothing new starts, and each session parks when its tool call ends;',

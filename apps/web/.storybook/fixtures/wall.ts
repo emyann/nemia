@@ -22,7 +22,27 @@ export const MISSING: Wall = {
   bare: null,
 };
 
-/** The same machine, its sessions running with no wall on a person's word. */
+/** A machine whose bubblewrap may make no user namespace: a command of several lines, then one of a line. */
+export const RESTRICTED: Wall = {
+  state: 'missing',
+  message: 'bubblewrap cannot make a user namespace here',
+  fixes: [
+    {
+      message: 'let bubblewrap alone make user namespaces',
+      command: [
+        "sudo tee /etc/apparmor.d/bwrap <<'EOF' && sudo apparmor_parser -r /etc/apparmor.d/bwrap",
+        'profile bwrap /usr/bin/bwrap flags=(unconfined) {',
+        '  userns,',
+        '}',
+        'EOF',
+      ].join('\n'),
+    },
+    { message: 'let every program make them instead', command: 'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0' },
+  ],
+  bare: null,
+};
+
+/** The same machine as `MISSING`, its sessions running with no wall on a person's word. */
 export const BARE: Wall = { ...MISSING, bare: WORD };
 
 /** A machine that walls its sessions, a person's word still standing from before it could. */

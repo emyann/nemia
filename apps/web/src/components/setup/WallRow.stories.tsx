@@ -7,7 +7,7 @@ import { CutFrame } from '@/components/look';
 import { wallQuery } from '@/lib/api/wall';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { BARE, MISSING, WALLED, WALLED_WITH_A_WORD } from '../../../.storybook/fixtures/wall';
+import { BARE, MISSING, RESTRICTED, WALLED, WALLED_WITH_A_WORD } from '../../../.storybook/fixtures/wall';
 import { settled } from '../../../.storybook/play';
 import { onlyWaits } from '../../../.storybook/waits';
 import { WallRow } from './WallRow';
@@ -111,6 +111,29 @@ export const Missing: Story = {
     await expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent('Missing');
     await expect(commandsOf(canvasElement)).toEqual(MISSING.fixes.map((fix) => fix.command));
     await expect(switchOf(canvasElement)).not.toBeChecked();
+  },
+};
+
+/** Each command `root` shows, as a selection of it reads: its lines kept. */
+const readsWhole = async (root: HTMLElement) => {
+  await expect([...root.querySelectorAll<HTMLElement>('[data-copy-text] code')].map((one) => one.innerText)).toEqual(
+    RESTRICTED.fixes.map((fix) => fix.command),
+  );
+};
+
+/** A command of several lines is drawn line by line, as it is pasted. */
+export const MissingWithLines: Story = {
+  args: { wall: RESTRICTED },
+  play: async ({ canvasElement }) => readsWhole(canvasElement),
+};
+
+/** The same at a phone's width: a long line wraps in the box. */
+export const MissingWithLinesNarrow: Story = {
+  args: { wall: RESTRICTED, width: 360 },
+  play: async ({ canvasElement }) => {
+    await readsWhole(canvasElement);
+    const box = canvasElement.querySelector('[data-box]')!;
+    await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   },
 };
 

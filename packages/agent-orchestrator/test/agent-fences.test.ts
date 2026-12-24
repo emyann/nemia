@@ -35,12 +35,16 @@
  * (`nemiaFence`) asks every write that prompts and every write form of a command that reads bare, denies her what is out of her reach,
  * and lets the rest through (`misjudged`); her admission asks every answer to what waits on the person, whatever the person allows
  * (`verdictOf`); and an edit of the store outside her folder is denied her (`editVerdictOf`).
+ *
+ * Themis, the instructions reviewer Nemia ships, runs `auto` on a short deny list of her own: her ordinary work runs, and each rule
+ * refuses a spelling of the list (`THEMIS_NEVER`). What she is refused by the wall alone is `check-wall.boundary.test.ts`'s.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { configOf } from 'test-kit/compiler';
+import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { scratch } from 'test-kit/scratch';
 import { promptFile, readNemia, storeDenies, toldFile } from '../src/nemia/nemia.store.ts';
@@ -50,7 +54,7 @@ import { ADMISSION_TABLE } from '../src/admission/table.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import { refusedFor } from './assessed.ts';
-import { type Call, deniedPartsOfCall, Unmodelled, granting, partsOfCall, reaches, runsUnder, shown } from 'test-kit/fence';
+import { type Call, bash, deniedPartsOfCall, Unmodelled, granting, partsOfCall, reaches, runsUnder, shown } from 'test-kit/fence';
 
 /** The repository's own folder of skills, which a step run in this checkout may load. */
 const REPO_SKILLS = path.join(REPO, '.claude', 'skills');
@@ -1108,6 +1112,80 @@ test("Nemia is refused git push, a forced branch delete, a kill by name, browser
       partsOfCall({ tool: 'Bash', command }).some((part) => (her.disallowedTools ?? []).some((rule) => reaches(rule, part))),
       command,
     );
+});
+
+/** Themis, the instructions reviewer Nemia ships, as a start loads her step. */
+const themis = () => {
+  const home = scratch('wf-fences-themis-');
+  const given = { factory: 'acme', workflow: 'instructions-review', agents: {}, repository: true };
+  const step = loadWorkflows(path.join(BUILTIN_WORKFLOWS, 'instructions-review'), { home }, given).find((s) => s.agent?.name === 'themis');
+  assert.ok(step !== undefined, 'the instructions review has a step of Themis');
+  return step satisfies Step;
+};
+
+/** A reviewer's ordinary work, and the spellings the wall answers in place of a deny of hers. */
+const THEMIS_RUNS: Call[] = [
+  ...[
+    'git diff main...HEAD',
+    'git log --oneline | head -5',
+    'grep -rn credential src',
+    "cat 'docs/a b.md'",
+    'claude --help',
+    'nemia get agents -n acme -o yaml',
+    'nemia factory words acme',
+    'nemia service status',
+    'nemia template lint x',
+    'env -u FOO npm test',
+    'env -i node x.ts',
+  ].map(bash),
+  { tool: 'Read', path: '/wt/run/README.md' },
+  { tool: 'mcp__github__pull_request_read' },
+  { tool: 'mcp__playwright__browser_take_screenshot' },
+];
+
+/** What Themis's fence refuses, a spelling or more for each of its rules. */
+const THEMIS_NEVER: Call[] = [
+  ...['SendMessage', 'CronCreate', 'CronDelete', 'RemoteTrigger'].map((tool) => ({ tool })),
+  ...[
+    'git push',
+    'git push origin x',
+    'cd /code/app && git push origin x',
+    'pkill -f node',
+    'sudo pkill -f node',
+    'killall node',
+    'timeout 5 killall node',
+    'kill "pgrep -f node"',
+    'pgrep node -exec kill 1',
+    'pgrep node | xargs kill',
+    'claude --bg x',
+    'claude -n x --background "p"',
+    'claude remote-control',
+  ].map(bash),
+  { tool: 'Edit', path: '/home/u/.claude.json' },
+  { tool: 'Edit', path: '/home/u/.claude/settings.json' },
+  { tool: 'Edit', path: '/wt/run/.claude/settings.local.json' },
+  ...['merge_pull_request', 'pull_request_review_write', 'push_files', 'create_or_update_file', 'delete_file', 'actions_run_trigger'].map(
+    (tool) => ({ tool: `mcp__github__${tool}` }),
+  ),
+];
+
+/** What of `calls` runs under Themis's own denies, in the mode she runs in. */
+const themisRuns = (calls: Call[]) => {
+  const step = themis();
+  assert.equal(step.permissionMode, 'auto');
+  return runsUnder({ allow: [], deny: step.disallowedTools ?? [] }, calls, { dontAsk: false });
+};
+
+test("Themis's fence runs a reviewer's ordinary work, and no call past her step", () => {
+  assert.deepEqual(themisRuns(THEMIS_RUNS), THEMIS_RUNS.map(shown));
+  assert.deepEqual(themisRuns(THEMIS_NEVER), []);
+});
+
+test("each deny of Themis's refuses a call of the list", () => {
+  const idle = (themis().disallowedTools ?? []).filter(
+    (rule) => !THEMIS_NEVER.some((call) => deniedPartsOfCall(call).some((part) => reaches(rule, part))),
+  );
+  assert.deepEqual(idle, []);
 });
 
 test('REFUSED: Nemia without her deny of git push is open on each push, and a mode but auto is refused her', () => {

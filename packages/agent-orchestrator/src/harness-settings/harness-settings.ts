@@ -4,13 +4,17 @@
  * harness as the runtime keys its arguments; the default harness alone today (`SETTINGS_HARNESS`), the one whose settings the runtime
  * carries. The harness's own names stay the runtime's: this file says the default harness, never its name.
  *
- * A factory sets only the keys of a closed list (`SETTABLE`), each one that changes what a session writes or says and none that
- * changes what it may reach or run. The rest are refused, because the harness's settings keep growing and many of their keys run a
- * program or widen a fence: a list of what is allowed makes each new key a decision, where a list of what is refused lets it through
- * unjudged. A key that widens keeps its own field or fence (`OWNED_ELSEWHERE`), which the refusal names. Pure.
+ * A factory sets only the keys of a closed list (`SETTABLE`). Each changes what a session writes or says, but `autoMode`, which changes
+ * what the harness's safety check reads as routine: lines of prose the check weighs, never a rule, so no rule that denies a call yields
+ * to one. None changes a fence, a folder or a program a session may reach. The rest are refused, because the harness's settings keep
+ * growing and many of their keys run a program or widen a fence: a list of what is allowed makes each new key a decision, where a list
+ * of what is refused lets it through unjudged. A key that widens keeps its own field or fence (`OWNED_ELSEWHERE`), which the refusal
+ * names. Pure.
  */
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
+import { refuse } from '../step/step.ts';
 import { isObject } from 'effect/Predicate';
+import type { AutoModeLines } from '../../contracts/auto-mode-lines.contract.ts';
 
 /** The harness a factory may name settings of: the default one, whose settings the runtime carries to its sessions. */
 export const SETTINGS_HARNESS = DEFAULT_HARNESS;
@@ -18,10 +22,10 @@ export const SETTINGS_HARNESS = DEFAULT_HARNESS;
 /**
  * The settings a factory may set, each with the type of its value: `attribution` (the trailer of a session's commits and the line of its
  * pull requests: `false`, or `{ commit?, pr?, sessionUrl? }`), `includeGitInstructions` (whether its system prompt holds the harness's
- * git instructions) and `language` (the language it answers in). Each changes what a session writes or says; none what it may reach or
- * run.
+ * git instructions), `language` (the language it answers in) and `autoMode` (the lines auto mode's safety check reads: `allow`, what is
+ * routine here, and `environment`, what it works in, each a list).
  */
-const TAKES = { attribution: 'attribution', includeGitInstructions: 'boolean', language: 'string' } as const;
+const TAKES = { attribution: 'attribution', autoMode: 'autoMode', includeGitInstructions: 'boolean', language: 'string' } as const;
 
 /** The settings a factory may set, by name (`TAKES`). */
 const SETTABLE = Object.keys(TAKES) as readonly FactorySetting[];
@@ -31,8 +35,17 @@ type FactorySetting = keyof typeof TAKES;
 /** How a session marks the commits and pull requests it writes: `false` for not at all, or each mark, an empty one for none. */
 type Attribution = boolean | { commit?: string; pr?: string; sessionUrl?: boolean };
 
+/** The lists of lines a factory may write for auto mode's safety check. */
+const AUTO_MODE_LISTS = ['allow', 'environment'] as const;
+
+/** The lines a factory writes for auto mode's safety check, by list (`AUTO_MODE_LISTS`). */
+type AutoMode = Partial<Record<(typeof AUTO_MODE_LISTS)[number], readonly string[]>>;
+
+/** The line that keeps the harness's own rules in a list, which the harness otherwise replaces by the list. */
+const DEFAULTS = '$defaults';
+
 /** The settings a factory names of its harness (`SETTABLE`). */
-type FactorySettings = { attribution?: Attribution; includeGitInstructions?: boolean; language?: string };
+type FactorySettings = { attribution?: Attribution; autoMode?: AutoMode; includeGitInstructions?: boolean; language?: string };
 
 /** A factory's harness settings, by harness (`HarnessSettings`): the default harness's alone, once judged. */
 export type HarnessSettings = Readonly<Record<string, FactorySettings>>;
@@ -77,10 +90,28 @@ function attributionRefusal(value: unknown) {
   return undefined;
 }
 
+/** Why `value` is no list of lines for auto mode's safety check: each a line of text, one at least besides `$defaults`. */
+function linesRefusal(list: string, value: unknown) {
+  if (!Array.isArray(value)) return `holds ${list} ${JSON.stringify(value)}, where it takes a list of lines`;
+  if (!value.every((line) => typeof line === 'string' && line.trim() !== '')) return `holds a line of ${list} that is no text`;
+  return value.some((line) => line !== DEFAULTS) ? undefined : `holds no line in ${list} besides ${DEFAULTS}, which is kept without it`;
+}
+
+/** Why `value` is no `autoMode`: not an object of `allow` and `environment` alone, one at least, each a list of lines. */
+function autoModeRefusal(value: unknown) {
+  if (!isObject(value) || Array.isArray(value)) return 'is { "allow": [<line>], "environment": [<line>] }, either or both';
+  const other = Object.keys(value).find((key) => !AUTO_MODE_LISTS.some((list) => list === key));
+  if (other !== undefined) return `holds ${other}, where it takes ${AUTO_MODE_LISTS.join(' and ')} alone`;
+  const given = Object.entries(value);
+  if (!given.length) return `holds nothing, where it takes ${AUTO_MODE_LISTS.join(', ')} or both`;
+  return given.map(([list, lines]) => linesRefusal(list, lines)).find((why) => why !== undefined);
+}
+
 /** Why `value` is not what the allowed setting `key` takes, or undefined. */
 function valueRefusal(key: FactorySetting, value: unknown) {
   const takes = TAKES[key];
   if (takes === 'attribution') return attributionRefusal(value);
+  if (takes === 'autoMode') return autoModeRefusal(value);
   return typeof value === takes ? undefined : `is a ${takes}`;
 }
 
@@ -119,7 +150,7 @@ function keyRefusal(key: string, value: unknown, factory: string) {
     return `a factory does not set ${named}${owned}: it sets ${SETTABLE.join(', ')} alone. ${rm}`;
   }
   const wrong = valueRefusal(key, value);
-  return wrong && `${named} of ${factory} ${wrong}: nemia edit factories/${factory}, or ${rm}`;
+  return wrong && `${named} of ${factory} ${wrong}: ${rm}`;
 }
 
 /**
@@ -138,23 +169,52 @@ export const settingsNamed = (settings: SettingsAsRead | undefined) =>
   );
 
 /**
+ * One list of a factory's auto mode lines as a session is given it: the harness's own rules kept, by `$defaults` put first where the
+ * list leaves it out. Proved by its contract (`contracts/auto-mode-lines.contract.ts`).
+ * @param lines The lines as the factory wrote them.
+ */
+export const autoModeLines: AutoModeLines = (lines) => (lines.includes(DEFAULTS) ? lines : [DEFAULTS, ...lines]);
+
+/** The setting `key` of a factory as a session is given it: `value`, each list of `autoMode` keeping the harness's own rules. */
+const givenAs = (key: FactorySetting, value: unknown) =>
+  key === 'autoMode' && isObject(value)
+    ? Object.fromEntries(Object.entries(value).map(([list, lines]) => [list, autoModeLines(lines as readonly string[])]))
+    : value;
+
+/** The settings `rendered` holds, its JSON read: none for none given, undefined where it is no JSON object (a settings file's path). */
+function ownSettings(rendered: string | undefined) {
+  if (rendered === undefined) return {};
+  try {
+    const read: unknown = JSON.parse(rendered);
+    return isObject(read) && !Array.isArray(read) ? read : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The settings a step on the default harness is filed with (its arguments' `settings`, JSON): the allowed keys of the run's frozen
  * settings of that harness (`frozen`) with a valid value, a key a hand-edited record holds off the list never filed, and the step's own
- * rendered settings (`rendered`) laid over them, so what its agent says wins. `rendered` as it was where the run froze none, or where it
- * is not an object (the runtime refuses it then, in its words).
+ * rendered settings (`rendered`) laid over them, so what its agent says wins. `rendered` as it was where the run froze none. Throws a
+ * `WorkflowError` where the run froze some and `rendered` is no JSON object: the factory's would be lost.
  * @param frozen The run's frozen settings of the default harness, as read.
  * @param rendered The step's own settings, as rendered JSON, or undefined where it has none.
  */
 export function filedSettings(frozen: unknown, rendered: string | undefined) {
   const given = isObject(frozen)
-    ? Object.fromEntries(Object.entries(frozen).filter(([key, value]) => isAllowed(key) && valueRefusal(key, value) === undefined))
+    ? Object.fromEntries(
+        Object.entries(frozen).flatMap(([key, value]) =>
+          isAllowed(key) && valueRefusal(key, value) === undefined ? [[key, givenAs(key, value)]] : [],
+        ),
+      )
     : {};
   if (!Object.keys(given).length) return rendered;
-  let own: unknown = {};
-  try {
-    own = rendered === undefined ? {} : JSON.parse(rendered);
-  } catch {
-    return rendered;
-  }
-  return isObject(own) ? JSON.stringify({ ...given, ...own }) : rendered;
+  const own = ownSettings(rendered);
+  if (own === undefined)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'settings',
+      message: `the step's own ${SETTINGS_HARNESS}.settings is no JSON object, so its factory's ${Object.keys(given).join(', ')} cannot be laid under it: write the step's settings inline as an object, or take the factory's out with nemia edit factories/<factory>`,
+    });
+  return JSON.stringify({ ...given, ...own });
 }

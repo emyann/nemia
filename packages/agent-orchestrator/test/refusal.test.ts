@@ -251,8 +251,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * importing nothing but types and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 357, effect: 15 },
-  'agent-orchestrator/workflow': { all: 284, effect: 15 },
+  'agent-orchestrator/run': { all: 358, effect: 15 },
+  'agent-orchestrator/workflow': { all: 285, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

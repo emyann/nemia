@@ -247,7 +247,8 @@ export const FactorySpec = Schema.Struct({
   }),
   harnessSettings: Schema.optionalKey(
     HarnessSettings.annotate({
-      description: 'Its harness settings, by harness, each a record of the settings its record names; absent where its record names none.',
+      description:
+        'Its harness settings, by harness, each a record of the settings its record names: for claude, attribution, autoMode (allow and environment, the lines auto mode reads), includeGitInstructions and language; absent where its record names none.',
     }),
   ),
   revisions: Schema.optionalKey(

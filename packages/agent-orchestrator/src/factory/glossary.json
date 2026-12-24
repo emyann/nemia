@@ -128,7 +128,7 @@
     },
     {
       "term": "Harness settings",
-      "meaning": "the settings of a harness a factory gives every session of its runs' steps on it, on top of the repository's own: for Claude Code, through the Agent SDK's settings option, never a file written into the repository. A factory sets `attribution`, `includeGitInstructions` and `language` alone, each changing what a session writes or says and none what it may reach or run; kept in the factory's own file, never in its template, and frozen on a run at its start.",
+      "meaning": "the settings of a harness a factory gives every session of its runs' steps on it, on top of the repository's own: for Claude Code, through the Agent SDK's settings option, never a file written into the repository. A factory sets `attribution`, `includeGitInstructions`, `language` and `autoMode` alone: the first three change what a session writes or says, and `autoMode` the lines auto mode's safety check reads (`allow`, what is routine, and `environment`), which lift no deny rule and add no folder or tool; kept in the factory's own file, never in its template, and frozen on a run at its start.",
       "type": "HarnessSettings",
       "see": {
         "label": "Factories",

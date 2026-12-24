@@ -1,11 +1,17 @@
 /**
- * `brokenBy`'s rows: what a write breaks, read off its first refused place by its tag, a fragment of its words each, never a sentence.
+ * `brokenBy`'s rows: what a write breaks, read off its first refused place by its tag, a fragment of its words each, never a sentence;
+ * and a rooted door's refusal, which holds nothing of the program that built the door.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import { Schema } from 'effect';
 import { Effect, Exit, Cause } from 'effect';
-import { brokenBy, checked } from './door.store.ts';
+import { brokenBy, checked, doorOf, rootedDoor } from './door.store.ts';
+
+v8.setFlagsFromString('--expose-gc');
+const collect = vm.runInNewContext('gc') as () => void;
 
 const Named = Schema.Struct({
   name: Schema.String,
@@ -58,5 +64,26 @@ describe('checked: the write check of a door, a refusal that names its object an
       _tag: 'Invalid',
       details: { kind: 'Agent', name: 'a', causes: [{ reason: 'FieldValueInvalid', field: 'spec.name' }] },
     });
+  });
+});
+
+describe('rootedDoor: a door given no store root', () => {
+  const doored = () => rootedDoor(() => doorOf({ things: { read: () => 'read' } }), 'Thing door');
+
+  test('it is refused as Invalid, naming StoreRoot', () => {
+    const exit = Effect.runSyncExit(doored().things.read());
+    assert.ok(Exit.isFailure(exit));
+    const failure = exit.cause.reasons.find(Cause.isFailReason)?.error;
+    assert.deepEqual([failure?._tag, failure?.details?.causes], ['Invalid', [{ reason: 'FieldValueRequired', field: 'StoreRoot' }]]);
+  });
+
+  test('it holds no fiber of the program that built it', async () => {
+    const built = await Effect.runPromise(
+      Effect.withFiber((fiber) => Effect.sync(() => ({ door: doored(), fiber: new WeakRef(fiber) }))),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    collect();
+    assert.ok(built.fiber.deref() === undefined, 'the fiber is collected');
+    assert.ok(Effect.isEffect(built.door.things.read()), 'the door is still held');
   });
 });

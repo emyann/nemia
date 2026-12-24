@@ -5023,7 +5023,7 @@ has is refused, not handed off.
 with its size — before it removes anything, so a pass that reads the run mid-prune files nothing into a
 worktree about to go. The mark is a person's fact beside the record, composed on read as a cancellation is.
 `wf get runs` prints `(pruned)` beside the run, `wf decide` says when and what it kept, and the board's run page
-has a `pruned` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
+has a `torn down` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
 without `--round`), `wf approve`, `--accept` and a merge are still offered and taken: the ask is written and the mark taken back in one transaction
 (`broughtBack`, `src/setup/brought-back.store.ts`), so an ask that is not written leaves the run pruned, and the next pass makes the worktree
 again. An ask made while the removal still runs is
@@ -5113,7 +5113,7 @@ later adds none to it, and who holds each is read off the factory as it is now, 
   done, False failed, Unknown still at work. Only the program that declares the duty now writes it, or a person, which is how one is skipped. It
   is for one asking (`--try`): an answer to an asking before is refused. It is no activity of the run, so it never restarts the teardown's delay.
 - **Late.** A duty not done `WF_DUTY_LATE_MINUTES` (60) after it was asked says on the run which program holds it, whether that program runs, and
-  the command that skips it. A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
+  the command that skips it, and still why it failed where its last answer was False (`asked.message`). A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
 - **No program holds it** (`HolderGone`): a setup goes on without it; a teardown duty keeps no worktree, and stays owed until a person skips it or
   a program that declares it again answers it. A factory whose file does not read changes nothing: the duty holds as it did.
 - **A run that goes on again is asked again.** A retry before the teardown is due finds everything as it was. Once a teardown duty was asked, a

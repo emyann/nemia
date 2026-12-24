@@ -301,6 +301,11 @@ test('a teardown duty answered False leaves the outcome as it was, keeps the wor
   const after = await statusOf(id);
   assert.deepEqual([after.outcome, after.owes, (await dutyOf(id, 'preview-gone')).state], [outcome, ['preview-gone'], 'failed']);
   assert.ok(fs.existsSync(workspace));
+  later(HOUR);
+  const { asked } = await dutyOf(id, 'preview-gone');
+  const answer = (await rows(id)).find((duty) => duty.name === 'preview-gone')?.answer;
+  assert.ok(answer?.message);
+  assert.deepEqual([asked?.late, asked?.message], [true, answer.message]);
 });
 
 test('a duty not done an hour after it was asked says its program and the command that skips it, and the skip works', async () => {
@@ -310,7 +315,7 @@ test('a duty not done an hour after it was asked says its program and the comman
   assert.equal((await dutyOf(id, 'database')).asked?.late, false);
   later(HOUR);
   const late = await dutyOf(id, 'database');
-  assert.equal(late.asked?.late, true);
+  assert.deepEqual([late.asked?.late, late.asked?.message], [true, undefined]);
   names(late.message, 'preview', 'not running', `nemia condition ${id} database --status True`);
   const row = stepRow(listedRow((await stage.main(['ls', id])) as RunsListed, id), 'implement');
   names(row.message, 'preview', `nemia condition ${id} database --status True`);

@@ -165,7 +165,7 @@ describe('an engine with no holder runs a Claude Code job to its end on the Agen
 });
 
 test(
-  'a job with no holder that asked for the bridge opens it at init: its own process writes the facts in its run's own folder, and a look reads the link',
+  "a job with no holder that asked for the bridge opens it at init: its own process writes the facts in its run's own folder, and a look reads the link",
   WAITED,
   async (t) => {
     const root = scratch('ae-job-bridge-');

@@ -7,6 +7,7 @@ import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from ".
 import { useRecipe } from "../recipes-provider";
 import { focusRing, tv } from "../utils";
 import { type IconComponent, XIcon } from "../icons";
+import { fabCorners, fabIconSizes } from "./Button";
 
 /**
  * Material's FAB menu, as a recipe: its parts (`slots`), and on each axis
@@ -86,7 +87,7 @@ export const fabMenuRecipe = tv({
     // The corners, whole. The FAB's come from a measure that its size sets,
     // and that the open menu sets again.
     shape: {
-      round: { fab: "rounded-(--fab-menu-corner)", item: "rounded-shape-full" },
+      round: { fab: "rounded-(--fab-corner)", item: "rounded-shape-full" },
     },
     // How it opens and closes. `none` is at once: its list is not drawn while
     // it leaves, or the fade of an item's press would keep it on the page.
@@ -122,17 +123,17 @@ export const fabMenuRecipe = tv({
   // In this order, since a later rule wins: a size's corner, then the open
   // menu's.
   compoundVariants: [
-    // `md.comp.fab.*.container.shape`. Rules, so that a project's own size
+    // The plain FAB's corners (`Button`). Rules, so that a project's own size
     // does not lose its corner.
-    { size: "small", class: { fab: "[--fab-menu-corner:var(--md-sys-shape-corner-medium)]" } },
-    { size: "medium", class: { fab: "[--fab-menu-corner:var(--md-sys-shape-corner-large)]" } },
-    { size: "large", class: { fab: "[--fab-menu-corner:var(--md-sys-shape-corner-extra-large)]" } },
+    { size: "small", class: { fab: fabCorners.small } },
+    { size: "medium", class: { fab: fabCorners.medium } },
+    { size: "large", class: { fab: fabCorners.large } },
     // Round: half of 56dp rather than `full` itself, whose 9999px would spend
     // the change where nothing is seen of it. A theme's smaller `full` holds.
     {
       state: "open",
       class: {
-        fab: "w-14 h-14 [--fab-menu-corner:min(var(--md-sys-shape-corner-full),1.75rem)]",
+        fab: "w-14 h-14 [--fab-corner:min(var(--md-sys-shape-corner-full),1.75rem)]",
         fabIcon: "opacity-0",
       },
     },
@@ -263,7 +264,7 @@ declare module "../recipes-provider" {
  *     interface FabMenuColors { ink: true }
  *   }
  *
- * A size of the project's own keeps the size's corner (`--fab-menu-corner`),
+ * A size of the project's own keeps the size's corner (`--fab-corner`),
  * which is a rule of the recipe. The icons' sizes are not the recipe's.
  */
 export function extendFabMenuRecipe(
@@ -276,9 +277,6 @@ export function extendFabMenuRecipe(
 /** A recipe for the FAB menus under it alone. It wins over `RecipesProvider`,
     wherever each one sits; empty where none is given. */
 export const FabMenuRecipeContext = React.createContext<FabMenuRecipe | null>(null);
-
-/** The FAB's icon by size; the close button's is 20dp. */
-const fabIconSizes: Record<FabMenuSize, number> = { small: 24, medium: 24, large: 36 };
 
 export type FabMenuItem = {
   id: string;
@@ -344,8 +342,8 @@ export type FabMenuProps = {
  * play.
  *
  * Specs (`md.comp.fab.*`): closed, the FAB has Material's corners, `medium`,
- * `large` or `extra-large` by its size. The kit's plain FAB
- * (`Button variant="fab"`) is still round.
+ * `large` or `extra-large` by its size, as the plain FAB does
+ * (`Button variant="fab"`).
  *
  * Specs (`md.comp.fab-menu.*`): the close button is 56dp round at elevation
  * 3 (4 hovered), its icon 20dp, 8dp above it the items, 4dp apart. Each item

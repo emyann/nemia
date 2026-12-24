@@ -196,11 +196,6 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     nothing for it, and open the dialog from the press (`onPress`), since one
     opened more than 300 ms after it only fades in. Lay no entrance of your
     own over a kit overlay.
-  - **A `GrowSurface` moves by itself**, out of the button or the FAB beside it
-    in its `GrowTrigger` and back into it. A folded one stays on the page for
-    200 ms: a test waits for it to go. An open one takes no pointer for its
-    first 500 ms, so that a double click does not answer it: a test that clicks
-    in it waits for that too.
   - **A swipe closes a bottom sheet and the modal navigation drawer**: the
     sheet by its drag handle, the drawer by touch or pen, anywhere on it. Both
     then call `onClose`. `modalProps={{ isDismissable: false }}` stops it on a
@@ -212,30 +207,12 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     stays on the page for those 150 ms: a test waits for it to go. For a
     pop-up of your own on React Aria's `Popover`, add `popUpMotion` from
     `<kit>/motion.ts` to its classes.
-  - **Tabs move by themselves**: one indicator glides to the selected tab, and
-    the content slides the way the person went. The old panel stays on the
-    page, inert, for 100 ms: a test that reads a panel by its text waits for
-    the old one to go.
-  - **A date picker moves by itself**: its months slide the way the person
-    went, and its year grid and menus fade in. The old month or view stays on
-    the page, inert, for 100 ms: a test finds a day or a year by its role,
-    which skips it, or waits for it to go.
-  - **A closed FAB menu's items leave one after another**, and stay on the
-    page for up to 350 ms, inert: a test that closes the menu waits for them
-    to go.
   - **A closed snackbar and a cleared badge animate out**, and stay on the page
     for 200 ms: the snackbar as an inert copy with no role
     (`data-slot="snackbar-leaving"`), the badge hidden, as it always is, its
     destination's name already changed. A test finds a snackbar by its role or
     by `data-slot="snackbar"`; one that reads either by its text waits for it
     to go. Clear a badge by its value (no `badge`, or 0), and keep its host.
-  - **Chips make room by themselves** in a `ChipGroup` (filter chips) and a
-    `ChipSet` (input chips, a few assist chips): they glide when one is added,
-    removed or widens. Give the set its chips as direct children, each with a
-    `key`, and not a `div` or a fragment around them. A removed chip fades for
-    200 ms and is `inert` meanwhile: a test waits for it to go, and code that
-    looks for the next chip to focus passes over it
-    (`[data-slot=chip]:not([inert])`). Import nothing from `motion` for it.
   - **Rows glide by themselves** when a `GridList` is put in another order, a
     `Table` is sorted or a level of a `Tree` opens or closes: give each row a
     stable `id`, never its index. A closed level's rows fade for 200 ms and are
@@ -243,11 +220,6 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     that is added or deleted, any change of a list, a table or a tree that
     shows more than 50 rows, and one given a `render` of its own are drawn at
     once.
-  - **A navigation rail glides by itself** between collapsed and expanded: its
-    icons, labels, badges and indicator move with its width when `isExpanded`
-    changes on one `NavigationRail`. Two rails swapped for each other do not
-    glide. A collapsed rail is 96dp, or 80 with `isNarrow`: give `className` a
-    width for the expanded one only.
   - **A compact control dips to 97 % while it is pressed** (a button, an icon
     button, a FAB, a chip, a segment), and while the menu it opened is open. A
     row, a table row, a menu item and a tab do not, and a button in a standard
@@ -257,6 +229,34 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     classes, with `relative`; where it has a border, add its width too, as
     `[--press-outline:1px]`; and do not clip it (`overflow-hidden`): its
     `::before` keeps a press at its edge.
+  - **Chips make room by themselves** in a `ChipGroup` (filter chips) and a
+    `ChipSet` (input chips, a few assist chips): they glide when one is added,
+    removed or widens. Give the set its chips as direct children, each with a
+    `key`, and not a `div` or a fragment around them. A removed chip fades for
+    200 ms and is `inert` meanwhile: a test waits for it to go, and code that
+    looks for the next chip to focus passes over it
+    (`[data-slot=chip]:not([inert])`). Import nothing from `motion` for it.
+  - **A date picker moves by itself**: its months slide the way the person
+    went, and its year grid and menus fade in. The old month or view stays on
+    the page, inert, for 100 ms: a test finds a day or a year by its role,
+    which skips it, or waits for it to go.
+  - **A closed FAB menu's items leave one after another**, and stay on the
+    page for up to 350 ms, inert: a test that closes the menu waits for them
+    to go.
+  - **A `GrowSurface` moves by itself**, out of the button or the FAB beside it
+    in its `GrowTrigger` and back into it. A folded one stays on the page for
+    200 ms: a test waits for it to go. An open one takes no pointer for its
+    first 500 ms, so that a double click does not answer it: a test that clicks
+    in it waits for that too.
+  - **A navigation rail glides by itself** between collapsed and expanded: its
+    icons, labels, badges and indicator move with its width when `isExpanded`
+    changes on one `NavigationRail`. Two rails swapped for each other do not
+    glide. A collapsed rail is 96dp, or 80 with `isNarrow`: give `className` a
+    width for the expanded one only.
+  - **Tabs move by themselves**: one indicator glides to the selected tab, and
+    the content slides the way the person went. The old panel stays on the
+    page, inert, for 100 ms: a test that reads a panel by its text waits for
+    the old one to go.
 
 ## Interaction states
 
@@ -403,11 +403,13 @@ list, since each release opens more. A shape, a variant or a colour of the
 project's, another default, a pressed shape or none, the dip under a press, how
 a FAB menu opens, and a class on one of its parts are values the project adds with it, in a file of
 its own, all given once at the root by `RecipesProvider`
-(`<kit>/recipes-provider.tsx`). `LoadingIndicator`'s says also which of
-Material's seven shapes are drawn (`extendLoadingIndicatorRecipe`), in a
-loading `Button` too. A `Dialog` is restyled by `dialogContent` (its box) and
-`modal` (its scrim), a `ContextMenu` by `menu` and `menuItem`. Never copy
-the component for its look, and never write the same classes on every instance.
+(`<kit>/recipes-provider.tsx`).
+A `ContextMenu` is restyled by `menu` and `menuItem`.
+A `Dialog` is restyled by `dialogContent` (its box) and `modal` (its scrim).
+`LoadingIndicator`'s recipe says also which of Material's seven shapes are
+drawn (`extendLoadingIndicatorRecipe`), in a loading `Button` too.
+Never copy the component for its look, and never write the same classes on
+every instance.
 Use the names the project's recipe has (read its file, and its `## Shapes and
 variants` in `DESIGN.md`); a name it lacks is an error in the console. How a
 recipe is written: the `ds-identity` skill, "What tokens cannot say", and the
@@ -435,16 +437,8 @@ One rule: **an edit of a kit file is allowed, priced and rarely needed.**
   another role, a value in the component's recipe where it exports one, a
   `className` on the component, a class on one of its
   named parts through `classNames` (on a component whose doc comment lists
-  its parts: `Tooltip`, `Card`, `Carousel` and `CarouselItem`, `Table`'s
-  `Column` and `Cell`, `Avatar`, `Meter`, `ProgressIndicator`,
-  `LoadingIndicator`, `Snackbar`, `BottomSheet`, `SideSheet`, `Modal`,
-  `DisclosureTrigger`, `Tab`, `TreeItem`, `BottomNavigation`,
-  `NavigationRail`, `NavigationDrawer`, `Toolbar`, `Menu`, `IconButton`,
-  `FabMenu`, `Chip` and `ChipGroup`, `SplitButton`,
-  `Segment`, `Pressable`, `Breadcrumb`, `Checkbox`, `Radio`, their groups,
-  `Switch`, `Slider`, the fields, `ImageField`, the search,
-  `Tag`, `Badge`, `EmptyState`, `ListItem`, `MenuItem`, `DialogContent`,
-  `TopAppBar`, `GrowSurface`;
+  its parts: `Avatar`, `Badge`, `BottomNavigation`, `BottomSheet`, `Breadcrumb`, `Card`, `Carousel` and `CarouselItem`, `Checkbox` and its group, `Chip` and `ChipGroup`, `DialogContent`, `DisclosureTrigger`, `EmptyState`, `FabMenu`, `GrowSurface`, `IconButton`, `ImageField`, `ListItem`, `LoadingIndicator`, `Menu`, `MenuItem`, `Meter`, `Modal`, `NavigationDrawer`, `NavigationRail`, `Pressable`, `ProgressIndicator`, `Radio` and its group, `Segment`, `SideSheet`, `Slider`, `Snackbar`, `SplitButton`, `Switch`, `Table`'s `Column` and `Cell`, `Tab`, `Tag`, `Toolbar`, `Tooltip`, `TopAppBar`, `TreeItem`,
+  the fields and the search;
   a part's name is a prop, and a release that renames one lists it as a
   break), a wrapper component in the project, a new component beside the
   kit. Edit a kit file last, and write

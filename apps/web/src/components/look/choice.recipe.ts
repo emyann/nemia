@@ -14,7 +14,7 @@ declare module '@/components/ui/ds/components/Button' {
 /** The ground's layer: under the words, inside the button's own stack, turning over in 200 ms, at once under reduced motion; the
  *  one in focus over its neighbours, 2 px away, so its ring is whole. */
 const GROUND = [
-  'isolate bg-transparent text-on-surface whitespace-nowrap data-focus-visible:z-10',
+  'isolate bg-transparent text-on-surface whitespace-nowrap focus-visible:z-10',
   "after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:content-[''] after:[clip-path:var(--choice-shape)]",
   'after:bg-surface-container-highest after:transition-[background-color,clip-path] after:duration-short-4 after:ease-standard',
   'motion-reduce:after:transition-none',

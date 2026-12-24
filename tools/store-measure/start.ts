@@ -213,6 +213,7 @@ export async function main(args: readonly string[]) {
       ...startReportOf(ran.report),
     };
     process.stdout.write(`${startRendered(report, before)}\n`);
+    if (ran.report.failed !== null) process.stderr.write(`store-measure start: the child failed: ${ran.report.failed}\n`);
     if (!report.completed && ran.stderr !== '')
       process.stderr.write(`store-measure start: the child said, last: ${ran.stderr.trim().slice(-600)}\n`);
     if (report.refusals.length) {

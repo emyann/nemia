@@ -773,8 +773,6 @@ const MEASURE_ARGS = [
   '--noEmit --project apps/api --strict --listFilesOnly --forceConsistentCasingInFileNames',
 ];
 
-const bash = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
-
 /** Every measure, by tsrs, and one behind a `timeout`. */
 const MEASURES: Call[] = COMPILERS.flatMap((compiler) => [
   ...MEASURE_ARGS.map((args) => bash(`npx ${compiler} ${args}`)),

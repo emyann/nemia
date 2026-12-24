@@ -24,6 +24,12 @@ export const describedOne = <S extends Schema.Top>(member: S, description: strin
  */
 export const describedNumber = (description: string) => describedOne(Schema.Number, description);
 
+/**
+ * The most characters one name in a path of the api may be: 255, the most bytes a file system gives a file's name, so that a file is
+ * named in a path as an object is. A longer one reaches no endpoint, so what makes a name keeps it within this.
+ */
+export const PATH_NAME_MOST = 255;
+
 /** The namespace an object is in when nobody names one. */
 export const DEFAULT_NAMESPACE = 'default';
 

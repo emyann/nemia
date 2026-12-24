@@ -25,6 +25,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { cardActOf } from './index.ts';
 import type { ChangeChoice } from '../../contracts/change-choice.contract.ts';
 import { changesChosen, changesOf, type ChangeEntry, type ChangeItem } from '../changes/index.ts';
+import { filedNameOf } from '../filed-name/filed-name.ts';
 import { answersFor, approverOf } from '../gate-changes/gate-changes.ts';
 import { itemWidens, proposalAct, type ProposalDone } from './proposal-act.verb.ts';
 
@@ -375,7 +376,7 @@ const actOnItems = Effect.fnUntraced(function* (
       proposals.push(yield* proposalAct(run, f.reads.steps, node, producer, item, choice, approverOf(run, node.name, f.reads.steps)));
       continue;
     }
-    const name = item.action === 'create' ? `${run.id}-${node.name}-${item.name}` : item.name;
+    const name = item.action === 'create' ? filedNameOf(run.id, node.name, item.name) : item.name;
     if (choice === 'decline') {
       done.push({ card: name, act: 'declined' });
       continue;

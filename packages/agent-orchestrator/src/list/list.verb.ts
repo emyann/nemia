@@ -43,7 +43,7 @@ import {
   viewedOnce,
   waitingOf,
 } from '../views/views.verb.ts';
-import { engineWord, killedMemoryOf, parkedOf } from '../views/views-words.ts';
+import { engineWord, killedMemoryOf, parkedOf, startErrorOf } from '../views/views-words.ts';
 import { readRun, type RunRead } from '../tick/told.verb.ts';
 import { dutyWords } from '../duty/index.ts';
 import { dutyLateMs } from '../duty/duty.verb.ts';
@@ -163,6 +163,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     now,
     parkedOf: (taskId) => parkedOf(views.get(taskId)),
     memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
+    startErrorOf: (taskId) => startErrorOf(views.get(taskId)),
     answerOf: (taskId) => views.get(taskId)?.state.attempts.at(-1)?.terminationMessage,
     holds: holdsOf(run, parent),
     asking,

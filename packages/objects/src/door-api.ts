@@ -1,5 +1,5 @@
 /** The API frame: metadata, errors, discovery, the client, reads, watch, tables, events and files. */
-export { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, listOf } from './meta.ts';
+export { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, PATH_NAME_MOST, listOf } from './meta.ts';
 export { type ApiShape, type EndpointKeys, type EndpointShape, UNTAKEN_QUERY, endpointKeysOf, endpointOf } from './endpoint-keys.ts';
 export { jsonBodied } from './write-body.ts';
 export { stepField, stepOfField } from './step-field.ts';

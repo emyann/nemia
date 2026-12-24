@@ -323,6 +323,8 @@ const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | nul
     writtenAt: status === null ? null : NOW.toISOString(),
     lastTransitionTime: status === null ? null : NOW.toISOString(),
     reason: status === null ? null : reasonOf(said),
+    subject: null,
+    link: null,
     unblock: null,
   },
 });

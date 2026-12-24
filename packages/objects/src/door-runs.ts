@@ -15,7 +15,15 @@ export {
   RunUnjudged,
   waitingBesides,
 } from './run.ts';
-export { CONDITION_REASON_FORM, ConditionReason, isConditionReason } from './run-step.ts';
+export {
+  CONDITION_LINK_FORM,
+  CONDITION_REASON_FORM,
+  CONDITION_SUBJECT_FORM,
+  ConditionReason,
+  isConditionLink,
+  isConditionReason,
+  isConditionSubject,
+} from './run-step.ts';
 export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
 export { askingWords, StepAsk, StepAsking } from './run-step.ts';
 export {

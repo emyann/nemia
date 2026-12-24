@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { Option, Result, Schema } from 'effect';
-import { ProgramDuty, PROPOSAL_PHASES } from 'objects';
+import { ConditionReason, ProgramDuty, PROPOSAL_PHASES } from 'objects';
 import {
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
@@ -84,6 +84,7 @@ const TreeWiringSchema = Schema.StructWithRest(
         Schema.Struct({
           run: Schema.String,
           writes: Schema.Array(Schema.String),
+          states: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.toType(ConditionReason)))),
           duties: Schema.optionalKey(Schema.Array(ProgramDuty)),
         }),
       ),

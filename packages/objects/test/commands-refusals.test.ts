@@ -346,6 +346,16 @@ test('nemia condition with two words is a duty of the run, taken as three are; R
   names(refusedBy('condition', ['r-1', 'preview-gone', '--status', 'False', '--unblock', 'person']), '--unblock', '<step>');
 });
 
+test('REFUSED: nemia condition --subject that is no short line, --link that is no web address or has no --subject, and either on a duty', () => {
+  const line = ['r-1', 'land', 'landed', '--status', 'Unknown'];
+  assert.equal(refusedBy('condition', [...line, '--subject', '#12', '--link', 'https://example.com/12']), null);
+  assert.equal(refusedBy('condition', [...line, '--subject', '#12']), null);
+  names(refusedBy('condition', [...line, '--subject', 'two\nlines']), '--subject');
+  names(refusedBy('condition', [...line, '--subject', '#12', '--link', 'javascript:alert(1)']), '--link');
+  names(refusedBy('condition', [...line, '--link', 'https://example.com/12']), '--link', '--subject');
+  names(refusedBy('condition', ['r-1', 'preview-gone', '--status', 'True', '--subject', '#12']), '--subject');
+});
+
 test('REFUSED: nemia condition --unblock with a word that is none of the three, and beside a status that is not False', () => {
   const line = ['r-1', 'implement', 'ci'];
   names(refusedBy('condition', [...line, '--status', 'False', '--unblock', 'later']), '--unblock', 'recheck', 'retry', 'person');

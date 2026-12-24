@@ -83,7 +83,7 @@ const passed = (
     ['--wait-on-ci', 'true', '--labels', labels],
   );
 
-/** The one write of a pass, on `pushed`: its status and who unblocks it. */
+/** The one write of a pass, on `pushed`: its status, who unblocks it, its state, and what it is about. */
 function wrote(r: ReturnType<typeof pass>) {
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
@@ -92,7 +92,13 @@ function wrote(r: ReturnType<typeof pass>) {
     r.err,
   );
   const [one] = r.written;
-  return { status: one?.status, unblock: one?.unblock, message: one?.message ?? '' };
+  return {
+    status: one?.status,
+    unblock: one?.unblock,
+    message: one?.message ?? '',
+    reason: one?.reason,
+    about: [one?.subject, one?.link],
+  };
 }
 
 /** The calls of `gh` that write to GitHub: any with a method given. */
@@ -127,8 +133,8 @@ describe('the round’s commit is pushed, and its one pull request opened or bro
       ],
       ['-X', 'POST', 'repos/{owner}/{repo}/issues/7/labels', '-f', 'labels[]=fix'],
     ]);
-    const { status, unblock, message } = wrote(r);
-    assert.deepEqual([status, unblock], ['True', null]);
+    const { status, unblock, message, reason, about } = wrote(r);
+    assert.deepEqual([status, unblock, reason, about], ['True', null, 'Pushed', ['#7', ADDRESS]]);
     assert.ok(message.includes(ADDRESS) && message.includes(head.slice(0, 12)), message);
   });
 
@@ -190,7 +196,7 @@ describe('a restart, or a world that moves late, opens no second pull request', 
     };
     for (const rules of [[exists, ...github('[]')], github('[]')]) {
       const r = passed(pushable().repo, rules);
-      assert.deepEqual([wrote(r).status, writes(r.calls).length], ['Unknown', 1]);
+      assert.deepEqual([wrote(r).status, wrote(r).reason, wrote(r).about, writes(r.calls).length], ['Unknown', 'Waiting', [null, null], 1]);
     }
   });
 
@@ -199,7 +205,8 @@ describe('a restart, or a world that moves late, opens no second pull request', 
     const elsewhere = right('f'.repeat(40));
     const late = passed(repo, github(elsewhere, elsewhere, right(head)), { more: { WF_PR_HEAD_SECONDS: '30' } });
     assert.equal(wrote(late).status, 'True');
-    assert.equal(wrote(passed(repo, github(elsewhere))).status, 'Unknown');
+    const { status, reason, about } = wrote(passed(repo, github(elsewhere)));
+    assert.deepEqual([status, reason, about], ['Unknown', 'Waiting', ['#7', ADDRESS]]);
   });
 });
 
@@ -211,8 +218,8 @@ describe('REFUSED for a retry: what the step’s session answers', () => {
     gitIn(repo, 'reset', '-q', '--hard', 'HEAD~1');
     commit(repo, 'mine.ts');
     const r = passed(repo, github('[]'));
-    const { status, unblock, message } = wrote(r);
-    assert.deepEqual([status, unblock], ['False', 'retry']);
+    const { status, unblock, message, reason } = wrote(r);
+    assert.deepEqual([status, unblock, reason], ['False', 'retry', 'Refused']);
     assert.ok(message.includes('git merge main-worktree/HEAD'), message);
     assert.equal(tip(bare, BRANCH), theirs);
     assert.deepEqual(writes(r.calls), []);
@@ -224,15 +231,15 @@ describe('REFUSED for a retry: what the step’s session answers', () => {
   ] as const)
     test(`${what}: nothing is pushed`, () => {
       const { repo, bare } = pushable();
-      const { status, unblock } = wrote(passed(repo, github('[]'), { told }));
-      assert.deepEqual([status, unblock, tip(bare, BRANCH)], ['False', 'retry', null]);
+      const { status, unblock, reason } = wrote(passed(repo, github('[]'), { told }));
+      assert.deepEqual([status, unblock, reason, tip(bare, BRANCH)], ['False', 'retry', 'Refused', null]);
     });
 
   test('a workspace on another branch: nothing is pushed', () => {
     const { repo, bare } = pushable();
     gitIn(repo, 'switch', '-q', '-c', 'wf/r-2/run');
-    const { status, unblock } = wrote(passed(repo, github('[]')));
-    assert.deepEqual([status, unblock, tip(bare, BRANCH), tip(bare, 'wf/r-2/run')], ['False', 'retry', null, null]);
+    const { status, unblock, reason } = wrote(passed(repo, github('[]')));
+    assert.deepEqual([status, unblock, reason, tip(bare, BRANCH), tip(bare, 'wf/r-2/run')], ['False', 'retry', 'Refused', null, null]);
   });
 
   test('a pull request GitHub refuses as told, with GitHub’s own words', () => {
@@ -242,34 +249,35 @@ describe('REFUSED for a retry: what the step’s session answers', () => {
       out: JSON.stringify({ message: 'Validation Failed', errors: [{ message: 'title is too long' }] }),
       err: 'gh: Validation Failed (HTTP 422)',
     };
-    const { status, unblock, message } = wrote(passed(pushable().repo, [refusal, ...github('[]')]));
-    assert.deepEqual([status, unblock], ['False', 'retry']);
+    const { status, unblock, message, reason } = wrote(passed(pushable().repo, [refusal, ...github('[]')]));
+    assert.deepEqual([status, unblock, reason], ['False', 'retry', 'Refused']);
     assert.ok(message.includes('title is too long'), message);
   });
 });
 
 describe('REFUSED for a person: what no try answers, nothing pushed', () => {
   const at = 'a'.repeat(40);
-  const rows: readonly { what: string; rules: readonly Rule[]; labels?: string; run?: { labels: Record<string, string> } }[] = [
+  const rows: readonly { what: string; rules: readonly Rule[]; labels?: string; run?: { labels: Record<string, string> }; one?: true }[] = [
     { what: 'gh signed out', rules: [{ when: 'auth status', status: 1, err: 'You are not logged into any GitHub hosts.' }] },
-    { what: 'a draft', rules: github(right(at, { isDraft: true })) },
-    { what: 'another base', rules: github(right(at, { baseRefName: 'next' })) },
+    { what: 'a draft', rules: github(right(at, { isDraft: true })), one: true },
+    { what: 'another base', rules: github(right(at, { baseRefName: 'next' })), one: true },
     { what: 'two open pull requests', rules: github(JSON.stringify([...JSON.parse(right(at)), ...JSON.parse(right(at, { number: 8 }))])) },
     { what: 'a malformed rule', rules: github('[]'), labels: 'work=fix:fix work' },
     { what: 'a label the repository lacks', rules: github('[]'), labels: 'work=fix:fix work=docs:docs' },
     { what: 'a run no rule matches', rules: github('[]'), run: { labels: { work: 'feature' } } },
   ];
-  for (const { what, rules, labels, run } of rows)
+  for (const { what, rules, labels, run, one } of rows)
     test(what, () => {
       const { repo, bare } = pushable();
       const r = passed(repo, rules, { ...(labels === undefined ? {} : { labels }), ...(run ? { run } : {}) });
-      const { status, unblock } = wrote(r);
-      assert.deepEqual([status, unblock, tip(bare, BRANCH), writes(r.calls)], ['False', 'person', null, []]);
+      const { status, unblock, reason, about } = wrote(r);
+      assert.deepEqual([status, unblock, reason, tip(bare, BRANCH), writes(r.calls)], ['False', 'person', 'Blocked', null, []]);
+      assert.deepEqual(about, one ? ['#7', ADDRESS] : [null, null]);
     });
 
   test('no origin', () => {
-    const { status, unblock } = wrote(passed(placed().repo, github('[]')));
-    assert.deepEqual([status, unblock], ['False', 'person']);
+    const { status, unblock, reason } = wrote(passed(placed().repo, github('[]')));
+    assert.deepEqual([status, unblock, reason], ['False', 'person', 'Blocked']);
   });
 
   test('no gh on the PATH', () => {
@@ -285,8 +293,14 @@ test('a push that never reached the remote is Unknown and spends no try', () => 
   const { repo, bare } = pushable();
   fs.rmSync(bare, { recursive: true });
   const r = passed(repo, github('[]'));
-  const { status, unblock } = wrote(r);
-  assert.deepEqual([status, unblock, writes(r.calls)], ['Unknown', null, []]);
+  const { status, unblock, reason } = wrote(r);
+  assert.deepEqual([status, unblock, reason, writes(r.calls)], ['Unknown', null, 'Pushing', []]);
+});
+
+test('a read of GitHub that failed is Unknown, says so as Unread, and is about no pull request', () => {
+  const { repo } = pushable();
+  const { status, reason, about } = wrote(passed(repo, [{ when: 'pr list', status: 1, err: 'HTTP 502' }, ...github('[]')]));
+  assert.deepEqual([status, reason, about], ['Unknown', 'Unread', [null, null]]);
 });
 
 test('a hook the worktree holds, or its configuration names a folder of, does not run at the push', () => {

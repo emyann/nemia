@@ -377,7 +377,7 @@ export const gateHandlers = (refused = false) => [
       for (const drawn of drawers) drawn();
       const at = '2026-10-12T17:10:00.000Z';
       const written = { name: ask, try: body.try, status: body.status, message: '', writtenAt: at, lastTransitionTime: at };
-      return HttpResponse.json({ condition: { ...written, reason: null, unblock: null, by: KIM } });
+      return HttpResponse.json({ condition: { ...written, reason: null, subject: null, link: null, unblock: null, by: KIM } });
     },
   ),
   http.get('/api/runs/:name', () => HttpResponse.json(TARGET_RUNS['1sw7'])),

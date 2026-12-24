@@ -7,11 +7,12 @@
  * the
  * task asks no memory; and a condition written again after its False is judged again on a new try. The store is the file's own, at `ROOT`.
  */
-import { runRecord } from '../testing.ts';
+import { addFactoryAt, factoryText, plantFactory, runRecord } from '../testing.ts';
 import { afterEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
+import { ConditionReason } from 'objects';
 import path from 'node:path';
 import { Conflict, Forbidden, Invalid } from '../src/refusal/refusal.ts';
 import { testPlace } from '../place/memory/index.ts';
@@ -27,6 +28,8 @@ import { engineOf } from '../src/runtime-client.ts';
 import { isRunLine } from '../src/feed/feed.ts';
 import { retriesSpent } from '../src/retry/retry-ask.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { StoreRoot } from '../src/config/root.store.ts';
+import { treeDir, writeTreeWiring } from '../src/factory/applied/applied.store.ts';
 import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-condition-');
@@ -104,6 +107,13 @@ const write = (
       ...(unblock ? { unblock } : {}),
     }),
   );
+
+/** The check of `implement` as the run's object serves it. */
+const checkOf = async ({ id, e }: Walk) => {
+  const object = await runWith(e, Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), StoreRoot, ROOT));
+  assert.ok('status' in object, JSON.stringify(object));
+  return object.status.steps.find((s) => s.name === 'implement')?.check;
+};
 
 /** The row `nemia get runs` gives the step `implement`. */
 const rowOf = async ({ id, e }: Walk) => {
@@ -298,4 +308,61 @@ test("a write is refused naming the run and the step, by why: a condition the st
     writes({ caller: { kind: 'agent', agent: 'implementer', run: w.id, step: 'implement' } }),
     (err) => err instanceof Forbidden && about('OwnStep')(err),
   );
+});
+
+test('a program is held to the states it declares, a person to none; a subject and a link are held to their forms, and nothing refused is written', async () => {
+  const w = await signedOff();
+  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  stand().world.repository(repo, { 'README.md': 'readme\n' });
+  addFactoryAt(ROOT, { name: 'mill', volumes: [`${repo}:rw`] });
+  const { workflows: _w, hires: _h, ...rest } = JSON.parse(factoryText(ROOT, 'mill') ?? '{}') as Record<string, unknown>;
+  fs.mkdirSync(treeDir(ROOT, 'mill'), { recursive: true });
+  const states = Schema.decodeSync(Schema.Record(Schema.String, Schema.Array(ConditionReason)))({ 'ci-green': ['Queued', 'Passed'] });
+  writeTreeWiring(ROOT, 'mill', {
+    workflows: ['waits'],
+    hires: {},
+    programs: {
+      strict: { run: 'node strict.ts', writes: ['ci-green'], states },
+      loose: { run: 'node loose.ts', writes: ['ci-green'] },
+    },
+  });
+  plantFactory(ROOT, 'mill', JSON.stringify({ ...rest, template: { source: path.join(ROOT, 'template'), version: '1.0.0', params: {} } }));
+  const by = (agent: string) => ({ kind: 'agent', agent, holds: 'program', factory: 'mill', run: null, step: null });
+  const says = (over: Record<string, unknown>) =>
+    runWith(
+      w.e,
+      CONDITION.handler({
+        runId: w.id,
+        step: 'implement',
+        condition: 'ci-green',
+        status: 'Unknown',
+        try: 1,
+        message: 'position 3',
+        caller: OWNER,
+        ...over,
+      } as never),
+    );
+  const kept = async () => (await checkOf(w))?.condition;
+  for (const [over, reason, field] of [
+    [{ caller: by('strict') }, 'FieldValueRequired', 'reason'],
+    [{ caller: by('strict'), reason: 'Testing' }, 'FieldValueNotSupported', 'reason'],
+    [{ subject: 'two\nlines' }, 'FieldValueInvalid', 'subject'],
+    [{ subject: '#12', link: 'javascript:alert(1)' }, 'FieldValueInvalid', 'link'],
+    [{ link: 'https://example.com/12' }, 'FieldValueRequired', 'subject'],
+  ] as const)
+    await assert.rejects(says(over), (err) => {
+      assert.ok(err instanceof Invalid);
+      assert.deepEqual(err.details, { kind: 'Run', name: w.id, causes: [{ reason, field: `payload.${field}` }] });
+      return true;
+    });
+  assert.equal((await kept())?.status, null, 'nothing refused was written');
+
+  await says({ caller: by('strict'), reason: 'Queued', subject: '#12', link: 'https://example.com/12' });
+  const { reason, subject, link } = (await kept()) ?? {};
+  assert.deepEqual([reason, subject, link], ['Queued', '#12', 'https://example.com/12']);
+  await says({ caller: by('loose') });
+  await says({ caller: by('loose'), reason: 'Testing' });
+  await says({ reason: 'Whatever' });
+  await says({});
+  assert.deepEqual([(await kept())?.reason, (await kept())?.subject], [null, null], 'a write without them clears the ones before');
 });

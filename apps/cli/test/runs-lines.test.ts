@@ -195,15 +195,39 @@ test('nemia approve names what the hold it put waits for and the command that li
   assert.ok(!approveLines(approved, 'r-1', false).join('\n').includes('nemia hold'));
 });
 
+/** What `nemia condition` is answered with, no state and nothing it is about. */
+const WRITTEN = {
+  condition: { name: 'secret', try: 1, status: 'Unknown', reason: null, subject: null, link: null, message: '', at: 't', by: null },
+};
+
 test('nemia condition prints a thing to do with the command that turns it back: opened again once done, done once open', () => {
   const written = (status: 'True' | 'Unknown') => ({
-    condition: { name: 'secret', try: 1, status, reason: null, message: '', at: 't', by: null },
+    condition: { ...WRITTEN.condition, status },
   });
   const turns = (status: 'True' | 'Unknown') =>
     conditionLines(written(status) as unknown as Parameters<typeof conditionLines>[0], 'r-1', 'plan', true)[0]?.match(
       /--status (\w+)/,
     )?.[1];
   assert.deepEqual([turns('True'), turns('Unknown')], ['Unknown', 'True']);
+});
+
+test('nemia condition prints the state a condition was written with, its subject and its link, and nothing of one that has none', () => {
+  const lines = (about: { reason: string | null; subject: string | null; link: string | null }) =>
+    conditionLines(
+      { ...WRITTEN, condition: { ...WRITTEN.condition, ...about } } as unknown as Parameters<typeof conditionLines>[0],
+      'r-1',
+      'plan',
+      false,
+    );
+  const said = lines({ reason: 'Queued', subject: '#12', link: 'https://example.com/12' });
+  assert.ok(said[0]?.includes('Queued') && said[0].includes('#12'), said[0]);
+  assert.ok(
+    said.some((l) => l.trim() === 'https://example.com/12'),
+    said.join('\n'),
+  );
+  const bare = lines({ reason: null, subject: null, link: null });
+  assert.equal(bare.length, said.length - 1);
+  assert.doesNotMatch(bare.join('\n'), /null|undefined/);
 });
 
 test('nemia condition with no step prints where the duty stands and, while it is not done, the command that says it is', () => {

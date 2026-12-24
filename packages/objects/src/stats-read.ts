@@ -39,7 +39,9 @@ export const StatsHeadline = Schema.Struct({
   tries: describedNumber('The tries that ended on the days counted.'),
   refused: describedNumber('How many of those had a check that refused.'),
   gateWaitMs: Measured.annotate({ description: 'The mean ms a try waited at a gate for a person; null where none was measured.' }),
-  deniedPerTry: Measured.annotate({ description: 'The mean calls refused a try; null where no try measured them.' }),
+  deniedPerTry: Measured.annotate({
+    description: 'The mean calls refused a try, those nobody judged left out; null where no try measured them.',
+  }),
   skillsPerTry: Measured.annotate({ description: 'The mean skills a try loaded; null where no try measured them.' }),
   spentUsd: Measured.annotate({
     description: 'What the tries in range cost, in US dollars: the sum of those measured; null where none was.',
@@ -57,7 +59,10 @@ const StatsTile = Schema.Struct({ ...StatsHeadline.fields, from: Schema.String, 
 /** The kinds of what a run froze that a change mark names. */
 export const STATS_MARK_KINDS = ['step', 'agent', 'skill'] as const;
 
-/** A step and agent's row: its tries, their time and cost, its checks' verdicts, its gate wait, the calls it was refused and its skills. */
+/**
+ * A step and agent's row: its tries, their time and cost, its checks' verdicts, its gate wait, the calls it was refused (those nobody
+ * judged left out) and its skills.
+ */
 export const StatsStepRow = Schema.Struct({
   step: Schema.String,
   agent: Schema.NullOr(Schema.String),

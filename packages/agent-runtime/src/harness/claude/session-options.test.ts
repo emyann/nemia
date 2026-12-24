@@ -331,6 +331,18 @@ const ROWS: { name: string; check: () => void }[] = [
     },
   },
   {
+    name: "a task's settings holding autoMode reach the SDK's settings whole, in order, and one that says none gives no such key",
+    check: () => {
+      const autoMode = { allow: ['$defaults', 'Running the tests is routine'], environment: ['$defaults', 'A sandbox'] };
+      const given = attachedOptions(withClaude({ settings: JSON.stringify({ autoMode }), appendSystemPromptFile: APPEND }));
+      assert.ok(given.settings && typeof given.settings === 'object');
+      assert.deepEqual(given.settings.autoMode, autoMode);
+      const none = attachedOptions(withClaude({ settings: '{}', appendSystemPromptFile: APPEND }));
+      assert.ok(none.settings && typeof none.settings === 'object');
+      assert.equal('autoMode' in none.settings, false);
+    },
+  },
+  {
     name: "a task's settings holding attribution (a factory's harness setting) reach the SDK's settings unchanged, beside auto-memory off",
     check: () => {
       const attribution = { commit: '', pr: '' };

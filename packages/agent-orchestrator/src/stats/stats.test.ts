@@ -28,7 +28,8 @@ import {
 } from './stats.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { SkillRule } from '../skills/index.ts';
-import { deniedCallsOf } from './discipline.ts';
+import { refusedOf } from './discipline.ts';
+import type { DeniedCall } from '../../contracts/denials-measured.contract.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
 
 const MIN = 60_000;
@@ -71,6 +72,8 @@ type Try = {
   cause?: 'round' | 'retries';
   failed?: true;
   denied?: string[];
+  /** Those of `denied` nobody judged. */
+  unchecked?: string[];
   skills?: string[];
   offered?: string[];
   budget?: number;
@@ -126,7 +129,7 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
   const views = new Map<string, TaskClock>();
   const filed = new Map<string, string>();
   const verdicts = new Map<string, CheckEnding>();
-  const denied = new Map<string, string[]>();
+  const denied = new Map<string, DeniedCall[]>();
   const skills = new Map<string, string[]>();
   const offered = new Map<string, string[]>();
   const budgets = new Map<string, number>();
@@ -150,7 +153,11 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
         views.set(taskId, command ? { ...view, state: { ...view.state, harness: 'command' } } : view);
         filed.set(taskId, minus(sessionEnd, 70 * MIN));
       }
-      if (t.denied) denied.set(taskId, t.denied);
+      if (t.denied)
+        denied.set(
+          taskId,
+          t.denied.map((tool) => ({ tool, ...(t.unchecked?.includes(tool) ? { unchecked: 'NoVerdict' as const } : {}) })),
+        );
       if (t.skills) skills.set(taskId, t.skills);
       if (t.offered) offered.set(taskId, t.offered);
       if (t.budget !== undefined) budgets.set(taskId, t.budget);
@@ -191,10 +198,10 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
     verdictOf: (taskId: string) => verdicts.get(taskId) ?? null,
     spendOf: (taskId: string) => taskSpend(views.get(taskId)),
     /** What its end says it was denied, read as the stats read a view (`deniedCallsOf`): a try given no `denied` ends saying none. */
-    deniedOf: (taskId: string) => {
+    refusedOf: (taskId: string) => {
       const said = denied.get(taskId);
-      const view = { state: { attempts: [{ ended: 'succeeded', ...(said ? { denials: said.map((tool) => ({ tool })) } : {}) }] } };
-      return deniedCallsOf(view)?.map((d) => d.tool) ?? null;
+      const view = { state: { attempts: [{ ended: 'succeeded', ...(said ? { denials: said } : {}) }] } };
+      return refusedOf(view, (d) => d.tool);
     },
     deniedCommandsOf: (_taskId: string) => [] as Array<{ call: string; command: string }>,
     offeredOf: (taskId: string) => offered.get(taskId) ?? null,
@@ -738,6 +745,19 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
           { skill: 'write-a-spec', rule: 'read-with-read', says: 'Read a file with Read', broken: true },
           { skill: 'write-a-spec', rule: 'checks-bare', says: 'Run a check bare', broken: false },
         ]);
+      },
+    },
+    {
+      name: 'a call nobody judged is no denial of the try, in no count, and breaks a rule its skill declares all the same',
+      check: () => {
+        const design = [{ end: at(1, JOBS_DAY), denied: ['Bash(cat)', 'Write(/x)'], unchecked: ['Bash(cat)'] }];
+        const r = declaring(readOf('unjudged', planner, { design }), { design: { 'write-a-spec': [readWithRead], effect: [] } });
+        const [fact] = factsOf(r).tries;
+        assert.deepEqual([fact.denied, fact.rules?.map((rule) => rule.broken)], [['Write(/x)'], [true]]);
+        assert.deepEqual(
+          statsOf(factsOfAll(r), {}, JOBS_NOW).all.steps[0]?.denials.map((d) => d.call),
+          ['Write(/x)'],
+        );
       },
     },
     {

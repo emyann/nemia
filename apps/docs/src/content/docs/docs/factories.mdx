@@ -102,8 +102,9 @@ nemia edit factories/pipao   # under harnessSettings, set claude.attribution to 
 nemia edit factories/pipao   # take the key out again to remove it
 ```
 
-- A factory can set only `claude.attribution`, `claude.includeGitInstructions`, and `claude.language`. Each changes what a session
-  writes or says, never what it can reach or run.
+- A factory can set only `claude.attribution`, `claude.includeGitInstructions`, `claude.language`, and `claude.autoMode`. The first
+  three change what a session writes or says. The last changes what Claude Code's auto mode treats as routine (see
+  [below](#what-auto-mode-treats-as-routine)).
 - Every other key is rejected, with a pointer to where it belongs instead. Permissions are a step's `allowedTools:` and
   `disallowedTools:`. Hooks go in the repository's `.claude/settings.json`. MCP servers go in an agent's `mcp:` and
   `nemia apply -f server.yaml -n <factory>`. A key that runs a program (`apiKeyHelper`, `statusLine`, …) belongs to no factory. Claude Code keeps
@@ -116,6 +117,32 @@ nemia edit factories/pipao   # take the key out again to remove it
   `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories <name> -o yaml` shows them. The board doesn't show
   them yet.
 - The default factory has none, just as it has no volume: a run that names no factory gets no factory settings.
+
+### What auto mode treats as routine
+
+In auto mode, a safety check reviews each call that no permission rule settles. It can refuse work that is routine for you, such as
+running your tests. Tell it in plain sentences, under `harnessSettings` in `nemia edit factories/<factory>`:
+
+```yaml
+harnessSettings:
+  claude:
+    autoMode:
+      allow:
+        - "Running this repository's tests and its linter is routine"
+      environment:
+        - 'Each session works in a throwaway copy of the repository'
+```
+
+- `allow` says what is routine, and `environment` describes where the work happens. Set either one or both. No other `autoMode` key is
+  accepted.
+- Claude Code's built-in rules always stay. Nemia adds `$defaults`, the word that keeps them, to any list that doesn't have it.
+- The lines go in the factory because Claude Code ignores `autoMode` in a project's `.claude/settings.json`. Otherwise, a repository
+  could approve its own calls.
+- A line is advice to the check, not a permission. A `disallowedTools:` rule always wins, and so do the check's hard blocks.
+- If a step's own Claude Code settings aren't a JSON object, the step is refused rather than started without the factory's settings.
+
+When the safety check gives no answer, the call is refused too. The board shows that call as **not checked** instead of **denied**, and
+no rule is suggested for it: a new try may pass.
 
 ## Its cost lines
 

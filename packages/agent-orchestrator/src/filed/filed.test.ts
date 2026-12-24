@@ -282,6 +282,14 @@ describe("filedConfig: a Claude Code step is given its factory's harness setting
       ...OFF,
       outputStyle: 'p:s',
     }));
+  test("one factory's auto mode lines reach its step, and another factory's step has none", () => {
+    const autoMode = { allow: ['Running the tests is routine'] };
+    assert.deepEqual(settingsOf(given(stepOf(), {}, { claude: { autoMode } })), {
+      autoMode: { allow: ['$defaults', 'Running the tests is routine'] },
+    });
+    assert.deepEqual(settingsOf(given(stepOf(), {}, { claude: OFF })), OFF);
+    assert.equal(settingsOf(given(stepOf(), {})), undefined);
+  });
   test("the agent's other flags are kept", () =>
     assert.deepEqual(Reflect.get(Reflect.get(given(stepOf(), { claude: { pluginDir: ['/p'] } }, { claude: OFF }), 'claude'), 'pluginDir'), [
       '/p',

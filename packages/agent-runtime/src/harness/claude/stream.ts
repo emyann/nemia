@@ -122,6 +122,7 @@ const PARTS = {
       tool_name: Schema.NonEmptyString,
       tool_use_id: Schema.optionalKey(Schema.String),
       tool_input: Schema.optionalKey(Schema.Unknown),
+      auto_mode_unchecked: Schema.optionalKey(Schema.String),
     }),
   ).of<SDKPermissionDenial>(),
   tokens: reading(

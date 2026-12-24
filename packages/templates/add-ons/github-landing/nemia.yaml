@@ -4,7 +4,7 @@ metadata:
   name: github-landing
   description: Lands each change of build and quick on GitHub. A program pushes the implement step's branch and opens its pull request with gh's sign-in on the host, CI judges it, and a landing program merges it, with no session.
 spec:
-  version: 2.2.0
+  version: 2.3.0
   needs: { template: { name: sdlc, version: ">=20.3 <21" } }
   settings:
     ciCheck:
@@ -47,6 +47,11 @@ spec:
       description: "The command the implement step's check runs on each round's tree before CI judges, from the workspace's root: the quick refusal before CI judges."
       default: npm run --if-present check
       group: Checks
+    roundCheckMemoryRequest:
+      type: string
+      description: "The memory the check round, which runs roundCheck, asks of the machine, a Kubernetes quantity such as 2560Mi, by which the daemon admits it. Set it above the peak the command reaches. Empty asks the default of the step's checks, checkMemoryRequest."
+      default: 2560Mi
+      group: Machine
   insert:
     - { workflow: [build, quick], node: land, after: review }
   extend:
@@ -58,6 +63,7 @@ spec:
           condition: pushed
           after: [local]
         - name: round
+          memoryRequest: ${{ settings.roundCheckMemoryRequest }}
           run: '{ ${{ settings.roundCheck }}; }'
           after: [push]
         - name: ci

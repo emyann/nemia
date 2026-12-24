@@ -28,6 +28,7 @@ import {
   type FrontmatterPair,
   type FrontmatterValue,
 } from '../frontmatter/frontmatter.ts';
+import { memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { checksOf, checksWritten } from '../check/index.ts';
 import {
   declarationsOf,
@@ -413,9 +414,54 @@ function valueFilled(
   return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, valueFilled(inner, declared, held, facts)]));
 }
 
+/** The keys whose value is an amount of memory. */
+const MEMORY_KEYS: ReadonlySet<string> = new Set(['memory', 'memoryRequest', 'checkMemory']);
+
+/** A value that is one setting's expression and nothing else. */
+const ONE_SETTING = /^\s*\$\{\{\s*settings\.(\w+)\s*\}\}\s*$/;
+
+/**
+ * Refuses, by the setting's name, a memory amount written wholly as one setting that fills to no quantity: past here the amount is text,
+ * and no reader could say which setting to mend.
+ * @param key The key whose value it is.
+ * @param value The value as written.
+ * @param written The value with its expression written.
+ */
+function memoryNamed(key: string, value: FrontmatterValue, written: FrontmatterValue) {
+  const name = MEMORY_KEYS.has(key) && typeof value === 'string' ? ONE_SETTING.exec(value)?.[1] : undefined;
+  if (name === undefined || typeof written !== 'string') return;
+  const why = memoryQuantityRefusal(written);
+  if (why === undefined) return;
+  throw new SettingError(
+    `the setting ${name} is ${JSON.stringify(written)}, and \`${key}:\` reads it as an amount of memory: ${why} Set it to a Kubernetes quantity, 256Mi say, with \`nemia edit factories/<factory>\` (under spec.settings), or remove it there to take the default.`,
+    { reason: 'FieldValueInvalid', field: `settings.${name}` },
+  );
+}
+
+/** Whether a frontmatter value is a map. */
+const isMapped = (value: FrontmatterValue): value is { readonly [key: string]: FrontmatterValue } =>
+  typeof value !== 'string' && !Array.isArray(value);
+
+/**
+ * The `checks:` of a step, `value` as written and `written` with its expressions written: a check whose `memoryRequest:` came out blank
+ * names none, as a step's does, and one that came out no quantity is refused (`memoryNamed`).
+ */
+const checksAsked = (value: FrontmatterValue, written: FrontmatterValue) => {
+  if (!Array.isArray(value) || !Array.isArray(written)) return written;
+  return written.map((check: FrontmatterValue, i) => {
+    const own = value[i] as FrontmatterValue;
+    if (!isMapped(check) || !isMapped(own) || check.memoryRequest === undefined || own.memoryRequest === undefined) return check;
+    const { memoryRequest, ...rest } = check;
+    if (blankAsked('memoryRequest', memoryRequest)) return rest;
+    memoryNamed('memoryRequest', own.memoryRequest, memoryRequest);
+    return check;
+  });
+};
+
 /**
  * The step file `name`, `text` with each setting expression written: the frontmatter filled value by value and written again as a
- * factory's writer writes a step's block (a blank `checkMemory:`, `memoryRequest:`, `relabel:` or `mcp:` left out; `checks:` as the loader
+ * factory's writer writes a step's block (a blank `checkMemory:`, `memoryRequest:`, `relabel:` or `mcp:` left out, and a check's blank
+ * `memoryRequest:`; a memory amount that is one setting and no quantity refused by the setting's name; `checks:` as the loader
  * resolves them, one turned off by an expression taken out), and a frontmatter holding no expression kept as written; the body filled as
  * text. A setting the page does not declare, of another type than the factory's value, or unset is refused naming the file.
  * @param name The step's name.
@@ -435,8 +481,8 @@ export function stepFilled(name: string, text: string, declared: SettingsDeclare
     const pairs = readFrontmatter(file, block).entries.flatMap(({ key, value }) => {
       const written = valueFilled(value, declared, held, facts);
       if (blankAsked(key, written)) return [];
-      const kept =
-        key === 'checks' ? checksWritten(checksOf(path.posix.basename(file, '.md'), undefined, JSON.stringify(written)) ?? []) : written;
+      memoryNamed(key, value, written);
+      const kept = key === 'checks' ? checksKept(path.posix.basename(file, '.md'), checksAsked(value, written)) : written;
       return [[key, kept] satisfies FrontmatterPair];
     });
     return `---\n${renderFrontmatter(pairs)}---\n${body}`;
@@ -450,6 +496,9 @@ export function stepFilled(name: string, text: string, declared: SettingsDeclare
     throw err;
   }
 }
+
+/** The `checks:` of the step `name` as the loader resolves them, written back. */
+const checksKept = (name: string, checks: FrontmatterValue) => checksWritten(checksOf(name, undefined, JSON.stringify(checks)) ?? []);
 
 /**
  * The page `text` with each setting expression written, for the part of it a reader takes whole (its `needs:`). Undeclared and mistyped

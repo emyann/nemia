@@ -630,9 +630,8 @@ test('memory-fit: the sessions at once, each at its request else its limit, agai
   });
   assert.equal(withACheck?.state, 'missing', 'five sessions fit alone, but not with a check beside them');
   names(withACheck?.message, 'WF_CHECK_MEMORY_REQUEST', '3072 MiB', '4 sessions');
-  const checkAsksAsASession = await fitOf({ WF_MAX_CONCURRENT: '5', WF_MEMORY_LIMIT: '7782Mi', WF_MEMORY_REQUEST: '2560Mi' });
-  assert.equal(checkAsksAsASession?.state, 'missing', 'with no check request set, a check counts at a session’s ask');
-  names(checkAsksAsASession?.message, 'WF_CHECK_MEMORY_REQUEST', 'WF_MEMORY_REQUEST');
+  const smallCheck = await fitOf({ WF_MAX_CONCURRENT: '5', WF_MEMORY_LIMIT: '7782Mi', WF_MEMORY_REQUEST: '2560Mi' });
+  assert.equal(smallCheck?.state, 'met', 'with no check request set, a check counts at the small default, never a session’s ask');
   const small = await read(
     { ...facts({ PATH: '/usr/bin', WF_MAX_CONCURRENT: '1', WF_MEMORY_REQUEST: '2560Mi' }), memoryBytes: 6 * GIB },
     identity('exit 0'),
@@ -647,7 +646,7 @@ test('memory-fit: the sessions at once, each at its request else its limit, agai
   names(checkOverLimit?.message, 'WF_CHECK_MEMORY_REQUEST=4Gi');
   const floored = await fitOf({ WF_MAX_CONCURRENT: '5', WF_MEMORY_REQUEST: '2560Mi', WF_MEMORY_RESERVED: '8Gi' });
   assert.equal(floored?.state, 'missing', 'a floor set higher leaves less to allocate');
-  names(floored?.message, 'WF_MEMORY_RESERVED', '2 sessions');
+  names(floored?.message, 'WF_MEMORY_RESERVED', '3 sessions');
   const limitOver = await fitOf({ WF_MAX_CONCURRENT: '2', WF_MEMORY_LIMIT: '15Gi', WF_MEMORY_REQUEST: '2Gi' });
   assert.equal(limitOver?.state, 'missing', 'one session may grow past what the machine allocates');
   names(limitOver?.message, 'WF_MEMORY_LIMIT');

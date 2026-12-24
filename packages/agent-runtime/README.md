@@ -1274,6 +1274,13 @@ ceiling) holds nothing: memory the runtime does not hold is not waited for. With
 reading answers nothing (not Linux), the ceiling alone admits. `Engine.layer` refuses a `reserved` it cannot read and a `machine`
 that is not a function.
 
+**Room kept for the turns that matter most.** `keptRoom: { priority, sessions, memory, memoryLentTo }` keeps `sessions` places in each
+pool beyond its ceiling and `memory` of the machine's room, which no turn below `priority` is admitted into. `memoryLentTo` names pools
+whose tasks may start in the kept memory all the same: short work, which gives it back as it ends. A task it is lent to never takes a
+kept place, so its pool's ceiling still holds it, and what it takes is not counted as used of the kept memory: every other turn below
+`priority` still sees all of it withheld. A turn at `priority` that waits for memory holds its need against the lent tasks behind it.
+`Engine.layer` refuses a `memoryLentTo` that is not a list of names.
+
 **A queued task says why it waits.** A pass journals a `waits` entry for a queued task it did not admit, as a Pod's `PodScheduled`
 condition says `Unschedulable`: `{ for: 'slot', pool, ceiling }` where its pool is at the ceiling, `{ for: 'memory', needBytes,
 roomBytes }` where the machine had no room (`AdmissionWait`). Its view carries it as `waits` while the task is queued, and `admitted`

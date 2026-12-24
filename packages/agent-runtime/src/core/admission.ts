@@ -102,22 +102,22 @@ const memoryWait = (needBytes: number, left: number, withheld: number) => {
 const keptLeft = (kept: number, need: number) => (need >= kept ? 0 : kept - need);
 
 /**
- * What a pass decides of one waiter, in turn: a turn that may take kept room takes a kept place of its pool while one is free, any
- * other a place under the ceiling, and one with neither waits for a slot; one that needs more than the room left to it — the room the
- * machine has left, less the kept memory still free where its turn may not take kept room and the memory held for the waiters ahead
- * of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken off the room
- * (and off the kept memory, for a turn that may take it) and its place counted. A waiter that needs nothing always fits, and with no
- * reading of the machine only the places decide.
+ * What a pass decides of one waiter, in turn: a turn that may take kept room takes a kept place of its pool while one is free, any other
+ * a place under the ceiling, and one with neither waits for a slot; one that needs more than the room left to it — the room the machine
+ * has left, less the kept memory still free where its turn may not take kept room and it is not lent to it, and the memory held for the
+ * waiters ahead of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken
+ * off the room (and off the kept memory, for a turn that may take kept room, never for a waiter it is lent to) and its place counted. A
+ * waiter that needs nothing always fits, and with no reading of the machine only the places decide.
  * Proved by `contracts/admission.contract.ts`.
- * @param one The waiter: its pool, need and whether it may take kept room, the ceiling, its pool's count under the ceiling and kept
- * places free, the room left (null with no reading) and the kept memory free.
+ * @param one The waiter: its pool, need, whether it may take kept room and whether the kept memory is lent to it, the ceiling, its
+ * pool's count under the ceiling and kept places free, the room left (null with no reading) and the kept memory free.
  * @public
  */
 export const admitOne: AdmitOne = (one) => {
   const keptPlace = one.kept && one.keptSlots > 0;
   if (!keptPlace && one.ceiling !== null && one.inPool >= one.ceiling) return { for: 'slot', pool: one.pool, ceiling: one.ceiling };
   const room = one.roomBytes;
-  const withheld = one.kept ? 0 : one.keptBytes;
+  const withheld = one.kept || one.lent ? 0 : one.keptBytes;
   if (room !== null && one.needBytes > 0 && one.needBytes > room - withheld - one.aheadBytes) {
     return memoryWait(one.needBytes, room - withheld - one.aheadBytes, withheld);
   }
@@ -206,6 +206,7 @@ export const admitting = (pass: AdmissionPass) => {
       needBytes: w.needBytes,
       pool: w.pool,
       kept: w.kept,
+      lent: w.lent,
     });
     if (answer.for !== 'admitted') {
       waits.push({ id: w.id, wait: answer });
@@ -262,10 +263,13 @@ export type AdmissionRule = {
   defaultsOf?: (harness: string | undefined) => TaskResources | undefined;
   /**
    * The room kept for the turns of `priority` or higher, as the engine holds it now, asked once per pass: `slots` places in each pool
-   * beyond its ceiling and `bytes` of the machine's room, which no turn below `priority` is admitted into. Absent, or answering
-   * `undefined`, none is kept.
+   * beyond its ceiling and `bytes` of the machine's room, which no turn below `priority` is admitted into, but that a task of a pool
+   * `memoryLentTo` names may start in those bytes, never in a kept place (absent: lent to none). Absent, or answering `undefined`,
+   * none is kept.
    */
-  kept?: () => { readonly priority: number; readonly slots: number; readonly bytes: number } | undefined;
+  kept?: () =>
+    | { readonly priority: number; readonly slots: number; readonly bytes: number; readonly memoryLentTo?: readonly string[] }
+    | undefined;
   /**
    * What a long wait raises a queued task to: one that has waited `afterMs` or more takes its turn at `priority`, where its own is lower,
    * so a stream of higher ones never keeps it waiting for good. Absent: a task waits at its own priority however long.
@@ -386,6 +390,9 @@ const byTurn = ({ view: a, priority: pa }: Turn, { view: b, priority: pb }: Turn
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };
 
+/** The room a rule keeps, as it answers it. */
+type KeptNow = NonNullable<ReturnType<NonNullable<AdmissionRule['kept']>>>;
+
 /** No room kept: what a pass holds where the rule keeps none. */
 const NONE_KEPT = { priority: Infinity, slots: 0, bytes: 0 };
 
@@ -395,7 +402,8 @@ const NONE_KEPT = { priority: Infinity, slots: 0, bytes: 0 };
  * (`working`, `quiescent`, or `stopping`, whose stop starts no process, so its memory is already in what the kernel reports
  * available), whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), its turn's priority and whether it ends
  * (a long-lived task's does not), and the waiting tasks
- * in turn (`byTurn`), each at the priority it waits at now (`waitingPriority`), handed to `admitting` with the machine as
+ * in turn (`byTurn`), each at the priority it waits at now (`waitingPriority`) and lent the kept memory where `rule.kept` lends it to
+ * its pool, handed to `admitting` with the machine as
  * `rule.machine` reads it once and the room `rule.kept` keeps. Nothing
  * running is stopped for a waiting task. No ceiling admits nothing and says no wait. A queued task in a pool `rule.unschedulable` says
  * true of, asked once a pass of each, is not judged: it is said to wait for that (`unschedulable`), and holds no memory for its turn.
@@ -413,7 +421,7 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule, no
   const isClosed = (v: AdmissionView) => closed.has(poolOf(v.state.harness));
   const wait: AdmissionWait = { for: 'unschedulable' };
   const unschedulable = queued.filter(isClosed).map((v) => ({ id: v.id, wait }));
-  const kept = rule.kept?.() ?? NONE_KEPT;
+  const kept: KeptNow = rule.kept?.() ?? NONE_KEPT;
   const holders = views.filter(holdsSlot).map((v) => ({
     pool: poolOf(v.state.harness),
     needBytes: needOf(v, rule),
@@ -429,6 +437,7 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule, no
     pool: poolOf(view.state.harness),
     needBytes: needOf(view, rule),
     kept: turnPriority(view) >= kept.priority,
+    lent: kept.memoryLentTo?.includes(poolOf(view.state.harness)) ?? false,
     priority,
   }));
   const judged = admitting({

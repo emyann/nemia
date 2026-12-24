@@ -73,13 +73,12 @@ import { isRepositoryRun, LINE_NAME, shownNote, shownStatus } from '../src/run.t
 import type { Listing, RunsListed } from '../src/list/list.ts';
 import { verdictWord } from '../src/check/check.ts';
 import { configRefusal, engineOf } from '../src/runtime-client.ts';
-import type { Env } from '../src/config/config.store.ts';
 import { listedRow, stepRow, told } from './typed.ts';
 import { SAY } from '../src/say/commands.verb.ts';
 
 const ROOT = scratch('wf-retry-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
-const ENV: Env = {
+const ENV: Record<string, string | undefined> = {
   ...process.env,
   WF_ROOT: ROOT,
   WF_MAX_CONCURRENT: undefined,
@@ -895,6 +894,18 @@ describe('a check that ended stopped spends no retry, and `nemia retry --recheck
     ended(check2(), 'succeeded', { exitCode: 0 });
     assert.deepEqual((await tick(run.id)).filed, ['review']);
   });
+});
+
+test('a check that names no amount, in a step that names none, asks the small default, never what a session asks', async () => {
+  ENV.WF_CHECK_MEMORY_REQUEST = undefined;
+  ENV.WF_MEMORY_REQUEST = '2Gi';
+  try {
+    const run = await throughCheck(['check: npm test'], 'succeeded');
+    assert.deepEqual(stage.board().tasks.get(`${run.id}-implement-check`)?.spec.resources, { requests: { memory: '256Mi' } });
+  } finally {
+    ENV.WF_CHECK_MEMORY_REQUEST = '3Gi';
+    ENV.WF_MEMORY_REQUEST = undefined;
+  }
 });
 
 describe('a session cut off at its budget before its check ran: `nemia retry --recheck` runs the check alone, no session', () => {

@@ -22,8 +22,8 @@ export const BRANCH = 'wf/r-1/run';
  * merge, each with the `sentBack` `NEMIA_SENT` gives it in turn, then `NEMIA_RETRIES` by `retries:`), the current one signed off with the
  * fields of `NEMIA_CLOSEOUT` where a test gives them, a
  * field whose JSON is over 2,000 characters left out unless `--fields` names it, as the api leaves it; `check-output` a line matched on
- * each try `NEMIA_ASKED_TRIES` names (comma-separated), `refresh` exits 0 or 1 saying `NEMIA_REFRESH_REFUSED`, each recorded as asked;
- * any other call is a condition written.
+ * each try `NEMIA_ASKED_TRIES` names (comma-separated), `refresh` exits 0 or 1 saying `NEMIA_REFRESH_REFUSED`, `exec` runs its line in
+ * its folder, or exits `NEMIA_EXEC_EXIT` and runs nothing, each recorded as asked; any other call is a condition written.
  */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
@@ -51,6 +51,14 @@ if (argv[0] === 'get') {
     process.stderr.write(process.env.NEMIA_REFRESH_REFUSED);
     process.exit(1);
   }
+} else if (argv[0] === 'exec') {
+  const exit = Number(process.env.NEMIA_EXEC_EXIT || 0);
+  if (exit) {
+    process.stderr.write('the line has no code of its own');
+    process.exit(exit);
+  }
+  const cwd = argv[argv.indexOf('--workdir') + 1];
+  process.exit(require('node:child_process').spawnSync('sh', ['-c', argv.at(-1)], { cwd, stdio: 'inherit' }).status ?? 1);
 } else {
   fs.appendFileSync(process.env.NEMIA_LOG, JSON.stringify(argv) + '\\n');
 }

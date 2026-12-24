@@ -4,13 +4,13 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Four workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, and quick builds a change its card settles with no spec. Nemia's own stats-review workflow is on every factory's list beside them. Five agents fill their steps: a product engineer, an architect, a lead engineer, a code reviewer, and an usher, who only routes cards, on a small model. A person decides at intake's end and on build's spec, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the landing add-on the factory has (github-landing or local-landing) and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 20.6.0
+  version: 20.7.0
   rules:
     path: RULES.md
   settings:
     localCheck:
       type: string
-      description: "The command that judges the work where nothing else does, from the workspace's root: the implement step's check runs it on each round's tree, and local landing's program on the merged tree. It is the only judge there, so it runs the tests. With GitHub landing attached, it judges a round only where neither the head nor the base branch declares a CI workflow. The default, carried local-check.ts, runs the repository's check (its format, lint and types in one script) and test scripts by the package manager its --runner names, each where its package.json declares it, leaving out the placeholder test a package manager's init writes, and runs nothing and passes where there is no package.json: it refuses nothing a repository of any kind does not refuse itself. The landing program is handed it inside a single-quoted shell word, so it holds no single quote."
+      description: "The command that judges the work where nothing else does, from the workspace's root: the implement step's check runs it on each round's tree, and local landing's program on the merged tree. In both it runs inside the wall, with the network, no sign-in and an empty home. It is the only judge there, so it runs the tests. With GitHub landing attached, it judges a round only where neither the head nor the base branch declares a CI workflow. The default, carried local-check.ts, runs the repository's check (its format, lint and types in one script) and test scripts by the package manager its --runner names, each where its package.json declares it, leaving out the placeholder test a package manager's init writes, and runs nothing and passes where there is no package.json: it refuses nothing a repository of any kind does not refuse itself. The landing program is handed it inside a single-quoted shell word, so it holds no single quote."
       default: node "$WF_CARRIED_FILES/local-check.ts" --runner npm
       group: Checks
     labelValues:

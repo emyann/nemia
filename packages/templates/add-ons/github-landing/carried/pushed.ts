@@ -29,8 +29,8 @@
  * It imports `ci-write.ts`, `exec.ts` and `github.ts`, beside it: the run freezes the carried folder whole.
  */
 import { type Opened, type PushedRead, pushedWrite } from './ci-write.ts';
-import { type Ran, Refusal, base, pushTo, run, seconds, sleep, unauthed } from './exec.ts';
-import { Unread, gh, parsed } from './github.ts';
+import { Refusal, Unread, base, pushTo, run, seconds, sleep, type Ran, unauthed } from './exec.ts';
+import { gh, parsed } from './github.ts';
 
 /** How long, in seconds, a pass reads the pull request's head again for after a push; `WF_PR_HEAD_SECONDS` sets it. */
 const HEAD_SECONDS = 10;

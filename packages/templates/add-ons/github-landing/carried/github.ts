@@ -3,10 +3,7 @@
  * the refusal of one that could not be read, and the jobs of a workflow run. It imports `exec.ts` alone, beside it: the run
  * freezes the carried folder whole.
  */
-import { Refusal, run } from './exec.ts';
-
-/** The refusal where the api or GitHub could not be read, which says nothing of the work: said for the run, and the pass goes on. */
-export class Unread extends Refusal {}
+import { Unread, run } from './exec.ts';
 
 /**
  * What `gh` printed for `args` in `cwd`; refuses, naming what was asked, where `gh` fails or is not there.

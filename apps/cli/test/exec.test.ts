@@ -1,6 +1,7 @@
 /**
- * `nemia exec` prints each stream of the line on its own and exits with the line's code, and with 125 wherever the line did not run to an
- * end: refused by the api, its stream cut before it ended, ended with no code, and no daemon to ask. On the real api over a store with one
+ * `nemia exec` prints each stream of the line on its own and exits with the line's code, with 124 where it was
+ * ended past its time, and with 125 wherever else it did not run to an end: refused by the api, its stream cut, killed, and no daemon to
+ * ask. On the real api over a store with one
  * run, behind a front that answers the line itself where a case says how it went and hands every other request on.
  */
 import { afterAll, describe, test } from 'vitest';
@@ -63,7 +64,7 @@ afterAll(async () => {
 
 const event = (name: string, data: object) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 
-describe("nemia exec exits with the line's own code, and 125 where it did not run to an end", () => {
+describe("nemia exec exits with the line's own code, and 124 or 125 where it did not run to an end", () => {
   test('each stream is printed on its own, the code is the line’s, and the folder and the time are sent', async () => {
     sent =
       event('output', { stream: 'stdout', text: 'built\n' }) +
@@ -75,13 +76,14 @@ describe("nemia exec exits with the line's own code, and 125 where it did not ru
   });
 
   test.each([
-    ['its stream is cut', event('output', { stream: 'stdout', text: 'begun\n' })],
-    ['it ended past its time', event('ended', { reason: 'DeadlineExceeded', exitCode: null })],
-    ['the api refuses it', undefined],
-  ])('125: %s', async (_why, stream) => {
+    ['its stream is cut', 125, event('output', { stream: 'stdout', text: 'begun\n' })],
+    ['it was killed', 125, event('ended', { reason: 'Killed', exitCode: null })],
+    ['it ended past its time', 124, event('ended', { reason: 'DeadlineExceeded', exitCode: null })],
+    ['the api refuses it', 125, undefined],
+  ])('no code of its own: %s, %i', async (_why, code, stream) => {
     sent = stream;
     const said = await api.nemia(['exec', 'r-1', '--workdir', folder, 'true']);
-    assert.equal(said.code, 125, said.err);
+    assert.equal(said.code, code, said.err);
     assert.notEqual(said.err, '');
   });
 

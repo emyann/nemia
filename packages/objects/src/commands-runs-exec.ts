@@ -31,8 +31,9 @@ export const EXEC_WORDS = {
     "--workdir: the repository's checkout, a worktree of the run, or one of its repository cut",
     "elsewhere; left out, the run's first workspace",
     '--timeout: the seconds it may run before it is ended; left out, as long as a check may',
-    "It exits with the line's own code, and 125 when the line did not run to an end: refused, the",
-    'daemon out of reach, ended past its time, stopped or killed. Interrupted, it stops the line.',
+    "It exits with the line's own code, 124 when the line was ended past its time, and 125 when it",
+    'did not run to an end otherwise: refused, the daemon out of reach, stopped or killed.',
+    'Interrupted, it stops the line.',
   ],
   spec: {
     positionals: [

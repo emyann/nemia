@@ -1,7 +1,7 @@
 /**
  * The runner of `nemia exec`: one line run in a folder of a run by the api, each stream it prints on its own as it comes, and its own exit
- * code. A line that did not run to an end exits 125, whatever kept it from one, with why on stderr, so a program never takes that for the
- * line's word; its process ending closes the connection, which stops the line.
+ * code. A line ended past its time exits 124, as `timeout` does, and any other that did not run to an end exits 125, whatever kept it from
+ * one, with why on stderr, so a program never takes that for the line's word; its process ending closes the connection, which stops it.
  */
 import { DEFAULT_NAMESPACE, ExecEnded, ExecOutput, EXEC_WORDS, type Args } from 'objects';
 import { Schema } from 'effect';
@@ -14,6 +14,9 @@ import { runOf } from './act.ts';
 
 /** The exit code of a line that did not run to an end: apart from every code of its own a line is likely to give. */
 const NOT_RUN = 125;
+
+/** The exit code of a line ended past its time, which asking again would only end again. */
+const PAST_ITS_TIME = 124;
 
 const outputIn = Schema.decodeUnknownSync(Schema.fromJsonString(ExecOutput));
 const endedIn = Schema.decodeUnknownSync(Schema.fromJsonString(ExecEnded));
@@ -69,7 +72,7 @@ async function followed(args: Args) {
 }
 
 /**
- * `nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] <command line>`: the line's own exit code, or 125.
+ * `nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] <command line>`: the line's own exit code, 124 past its time, or 125.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function exec(args: Args) {
@@ -81,6 +84,7 @@ export async function exec(args: Args) {
         ? 'nemia exec: the stream was cut before the line ended, and the line is stopped: ask again\n'
         : `nemia exec: the line did not run to its end (${ended.reason})\n`,
     );
+    if (ended?.reason === 'DeadlineExceeded') return PAST_ITS_TIME;
   } catch (err) {
     process.stderr.write(`nemia exec: ${err instanceof Error ? err.message : String(err)}\n`);
   }

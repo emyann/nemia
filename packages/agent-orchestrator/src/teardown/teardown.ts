@@ -199,11 +199,12 @@ export const teardownOf = (
   told: DutyTold,
 ) => {
   if (!run.ended) return null;
-  const { state, reason, at, message } = run.found ?? {
+  const { state, reason, at, message, dueAt } = run.found ?? {
     state: 'waiting' as const,
     reason: 'NotSettled' as const,
     at: null,
     message: 'it has just ended, and the daemon has not looked at it yet',
+    dueAt: undefined,
   };
   const failed = reason === 'RemoveFailed';
   const own = !run.cuts
@@ -215,5 +216,5 @@ export const teardownOf = (
         message: failed ? message : null,
       }));
   const duties = [...own, ...dutiesIn(run, 'teardown').map((duty) => dutyServed(duty, told))];
-  return { state, reason, at, message, duties } satisfies RunTeardown;
+  return { state, reason, at, dueAt: dueAt ?? null, message, duties } satisfies RunTeardown;
 };

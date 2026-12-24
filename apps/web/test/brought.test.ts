@@ -15,9 +15,9 @@ type Step = RunDetail['steps'][number];
 const step = (name: string, word: Word, over: Partial<Step> = {}) =>
   fixtureStep({ name, ...coded(word), approve: null, raise: null, denied: null, asked: null, needs: null, ...over }) satisfies Step;
 
-/** A run nobody holds or called off, holding `steps`, waiting on the person for `waiting`. */
+/** A run nobody holds, called off or tore down, holding `steps`, waiting on the person for `waiting`. */
 const run = (steps: Step[], waiting: string[], over: Partial<RunDetail> = {}) =>
-  detail({ holding: null, cancelledAt: null, steps, waitingOnYou: waiting, ...over }) satisfies RunDetail;
+  detail({ holding: null, cancelledAt: null, pruned: null, steps, waitingOnYou: waiting, ...over }) satisfies RunDetail;
 
 const ASKED = { try: 2, mode: 'continue', model: null, message: null, stopFirst: false } as const;
 

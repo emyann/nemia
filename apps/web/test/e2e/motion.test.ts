@@ -329,6 +329,31 @@ test("REFUSED: a table's rows travel to another order", WAITED, async () => {
   });
 });
 
+test(
+  'a duty a person skips fades and folds, and the rows below close the gap; under reduced motion it is gone at once',
+  WAITED,
+  async () => {
+    const skipped = async (page: Page, count: number) => {
+      await page.locator('[data-width="1280"] [data-skip-question]').waitFor();
+      return pressed(page, 'Skip', '[data-width="360"] [data-owes]', '[data-width="360"] [data-run-owes]', count);
+    };
+    await opened('run-runowes--asking', false, async (page) => {
+      const frames = await skipped(page, 90);
+      const first = frames[0];
+      const leaving = frames.filter((frame) => frame.leaving === 1);
+      assert.ok(leaving.length > 0, 'the row is still drawn as it leaves');
+      const folded = leaving.map((frame) => Math.min(...frame.height));
+      assert.ok(Math.min(...folded) < Math.min(...(first?.height ?? [])), `the row folds before it goes: ${folded}`);
+      const last = frames.at(-1);
+      assert.ok(last && last.count === 2 && last.box < (first?.box ?? 0), 'the two others stay, and the box closes over the gap');
+    });
+    await opened('run-runowes--asking', true, async (page) => {
+      const frames = await skipped(page, 60);
+      assert.ok(frames.every((frame) => frame.leaving === 0) && frames.at(-1)?.count === 2, 'gone at once');
+    });
+  },
+);
+
 test("the wall's row folds what a press on its switch brings and takes; under reduced motion each is at once", WAITED, async () => {
   const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="ask"]', '[data-wall]', count);
   const takenBack = (page: Page) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="allowed"]', '[data-wall]', 40);

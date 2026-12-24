@@ -27,8 +27,9 @@ import { tickRun } from '../src/tick/tick.verb.ts';
 import { workingSetOf } from '../src/tick/working-set.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { TEARDOWN_A_SWEEP, teardown, teardownOnce } from '../src/teardown/teardown.verb.ts';
-import { TEARDOWN_AGAIN } from '../src/teardown/teardown.ts';
+import { TEARDOWN_AGAIN, teardownOf } from '../src/teardown/teardown.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
+import { teardownIn } from '../src/runs/run-lists.store.ts';
 import { RunDoor, type RunDoorShape } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import { freeingMany, judgingMany, prune } from '../src/forget/prune/prune.verb.ts';
@@ -393,7 +394,11 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     await ticked((pass) => rests(pass, off.id, 'cancelled'), 'cancelled and at rest');
 
     assert.deepEqual((await sweep(inDays(6.9))).verbs, []);
-    for (const { id } of [broken, off]) assert.deepEqual([await stands(id), whole(id)], [['waiting', 'NotDue'], true]);
+    for (const { id } of [broken, off]) {
+      assert.deepEqual([await stands(id), whole(id)], [['waiting', 'NotDue'], true]);
+      const due = new Date((await endedRow(id)).activeAt + 7 * DAY).toISOString();
+      assert.equal((await served(id))?.dueAt, due, 'the moment its worktree goes is served while the delay runs');
+    }
     const late = await sweep(inDays(7.1));
     assert.deepEqual([new Set(late.freed), gone(broken.id), gone(off.id)], [new Set([broken.id, off.id]), true, true]);
   });
@@ -464,6 +469,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     await tick();
     assert.deepEqual((await sweep(inDays(30))).verbs, [], 'nothing is asked of its place');
     assert.deepEqual([await stands(off.id), whole(off.id)], [['kept', 'Held'], true]);
+    assert.equal((await served(off.id))?.dueAt, null, 'kept, it is due at no moment');
     assert.deepEqual([await stands(held.id), whole(held.id)], [null, true], 'held and not cancelled, a run has not ended');
 
     for (const { id } of [held, off]) await stage.runWith(engine(), unhold(id));
@@ -830,4 +836,10 @@ test('a run pass wakes the sweep at the floor, before its five seconds; with no 
   await clock.adjust(1);
   await rested(4);
   assert.equal(sweeps, 3, 'and the timer alone sweeps at five seconds');
+});
+
+test('a row a sweep wrote before the due moment was kept reads as it did, and serves none', () => {
+  const found = teardownIn(JSON.stringify({ state: 'waiting', reason: 'NotDue', at: '2026-12-01T00:00:00.000Z', message: 'it failed' }));
+  const teardown = teardownOf({ ended: true, cuts: true, found }, { run: 'r-1', ended: true, now: STARTED, lateMs: HOUR });
+  assert.deepEqual([teardown?.state, teardown?.reason, teardown?.dueAt], ['waiting', 'NotDue', null]);
 });

@@ -2,8 +2,10 @@
  * A run's head, on its page: its title, where it stands and its menu; where it runs (`RunMeta`, no labels: they and the card are the
  * menu's); the result said once (`RunLine`); what was asked of it, dim; its two figures — Took, the one duration from the clock with the
  * larger wait it names, and Cost against the steps' caps, or that none is set — and the extras, each drawn only where it is filled: the
- * warning, the kinds it is behind on, the runs it waits on and its hold, who has it in hand, the run that started it.
+ * warning, the kinds it is behind on, the runs it waits on and its hold, what its setup or its teardown still owes (`RunOwes`), who has it
+ * in hand, the run that started it.
  */
+import { useRef } from 'react';
 import { clockBreakdown, costBreakdown } from '@/lib/breakdown';
 import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
@@ -20,8 +22,10 @@ import { AssigneeLine, RunMeta, StatTile, TextLink, Travelled } from '../look';
 import { KindsBehind } from './KindsBehind';
 import { RunLine } from './RunLine';
 import { RunMenu } from './RunMenu';
+import { RunOwes } from './RunOwes';
 import { RunWait } from './RunWait';
 import { Body, Label, Title } from '@/components/ui/ds';
+import { focusRing } from '@/components/ui/ds/utils';
 
 /** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled. */
 const standingHue = (standing: string) =>
@@ -93,11 +97,19 @@ function StartedBy({ run }: { run: RunDetail }) {
 export function RunHeader({ run }: { run: RunDetail }) {
   const standing = standingOf(run);
   const asked = askedOf(run.brief);
+  const title = useRef<HTMLElement>(null);
   return (
     <Travelled as="header" run={run.id} data-run-header className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <Title size="large" component="h1" data-run-title className="m-0 min-w-0 font-title-large break-words">
+          <Title
+            ref={title}
+            size="large"
+            component="h1"
+            tabIndex={-1}
+            data-run-title
+            className={focusRing({ className: 'm-0 min-w-0 font-title-large break-words' })}
+          >
             {titleOf(run)}
           </Title>
           <Label size="medium" component="span" data-run-state={standing} className={cn('px-2 py-0.5', container[standingHue(standing)])}>
@@ -123,6 +135,7 @@ export function RunHeader({ run }: { run: RunDetail }) {
       <KindsBehind run={run} />
       {run.waiting && <RunWait label="Waiting on runs" wait={run.waiting} />}
       {run.holding && <RunWait label="Held" wait={run.holding} actor={run.holding.actor} />}
+      <RunOwes key={run.id} run={run} onEmptied={() => title.current?.focus()} />
       {run.assignee && <AssigneeLine assignee={run.assignee} />}
       <StartedBy run={run} />
     </Travelled>

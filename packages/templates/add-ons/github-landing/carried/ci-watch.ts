@@ -25,7 +25,7 @@
  * it, the landing's send-backs among them, then `False` for a person, saying how many merges were asked. On the land step, a wait node
  * with no branch of its own (the api serves it the repository's checkout as its workspace, or none), a conflict no refresh mends — the
  * pull request conflicting where no refresh is named, or the refresh leaving a path unmerged — is sent back instead, as `land.ts` sends
- * it (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`, twice at most for a run, conflicts and reds
+ * it (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the state `SentBack`, twice at most for a run, conflicts and reds
  * together, counting the landing's own send-backs alone (neither the asks of the implementer's own ci nor a person's are among them),
  * then `False` for a person, saying what was tried. A red on the land step that one re-run did not clear goes back the same way, with
  * `--message`: the head judged, the failing jobs and the Actions address. A red written for a head the run's branch then left is written
@@ -45,6 +45,11 @@
  * address, never the log lines, which the engineer reads through the GitHub server. A repository whose head and base declare no CI
  * workflow is written `True` within one pass, saying the local check judged it.
  *
+ * Each write gives where the condition stands as its reason, a state of `states.ts` that `programs/ci-watch/program.yaml` declares, and
+ * what it is about: the pull request as its subject, wherever one is known, and as its link the page a person opens for it (the job of a
+ * wait or a red, else the pull request). What the watcher reads back of its own write is the state (`Stuck`, `Rerunning`, `SentBack`),
+ * and of its words only the head they name (`headNamed`).
+ *
  * Each `False` says who unblocks it (`nemia condition --unblock`): `retry` where it is the change's own — a red its log calls the
  * change's or a re-run did not clear, a conflict the step's session merges its base over (a path a refresh left unmerged, while fewer
  * than two merges were asked of it) — on a step with a branch of its own; `person` where no try mends it — a conflict
@@ -52,8 +57,8 @@
  * merge left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base;
  * `recheck` where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
- * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `github.ts`, `pace.ts`, `pushed.ts`, `refresh.ts`, `rerun.ts`, `send-back.ts` and
- * `exec.ts`, beside it: the run freezes the carried folder whole.
+ * It imports `ci-log.ts`, `ci-write.ts`, `dispatch.ts`, `follow.ts`, `github.ts`, `pace.ts`, `pushed.ts`, `refresh.ts`, `rerun.ts`,
+ * `send-back.ts` and `exec.ts`, and the types of `states.ts`, beside it: the run freezes the carried folder whole.
  */
 import { parseArgs } from 'node:util';
 import {
@@ -88,6 +93,7 @@ import {
   headWrite,
   mergeWrite,
   rejudgeWrite,
+  waitState,
 } from './ci-write.ts';
 import { Refusal, pushTo, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
@@ -97,6 +103,7 @@ import { type PassKind, readsNow } from './pace.ts';
 import { judgePushed } from './pushed.ts';
 import { Unmerged, lacksBase, refresh } from './refresh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
+import type { Condition, Written } from './states.ts';
 
 /** A check run or a status context as `gh pr list --json statusCheckRollup` gives one, and as REST's are mapped to (`entriesAt`). */
 type Entry = Check;
@@ -118,7 +125,15 @@ type Pr = {
 type ServedStepCheck = {
   name: string;
   verdict: { result: string } | null;
-  condition?: { name: string; try: number; status: 'True' | 'False' | 'Unknown' | null; message: string | null; reason?: string | null };
+  condition?: {
+    name: string;
+    try: number;
+    status: 'True' | 'False' | 'Unknown' | null;
+    message: string | null;
+    reason?: string | null;
+    subject?: string | null;
+    link?: string | null;
+  };
 };
 
 /** A step of a served run, as far as the watcher reads one. */
@@ -147,7 +162,7 @@ type ServedRun = {
 type Given = { check: string; waits: boolean; labels: string; refresh: string; derives: string; install: string };
 
 /** The conditions the watcher writes, in the order a step waits on them. */
-const CONDITIONS = ['pushed', 'ci', 'base-ci'] as const;
+const CONDITIONS = ['pushed', 'ci', 'base-ci'] as const satisfies readonly Condition[];
 
 /** The folder the program started in, which a pass returns to after a refresh moved into a step's workspace. */
 const HOME = process.cwd();
@@ -158,7 +173,7 @@ const HOME = process.cwd();
  */
 type Unblock = 'recheck' | 'retry' | 'person';
 
-/** The code `land.ts` writes `landed` Unknown with where ci is red at the head that would land, and a red left to a person here. */
+/** The code `land.ts` writes `landed` Unknown with where ci is red at the head that would land. */
 const CI_RED = 'CiRed';
 
 /** The most failing jobs a red's first sentence names; the lines under it list the rest. */
@@ -166,11 +181,6 @@ const NAMED_JOBS = 5;
 
 /** A step's words on which its `ci` may be judged again: on its checks still, or refused by one. */
 const ON_ITS_CHECKS: readonly string[] = ['checking', 'failed (check)'];
-
-/** What the watcher writes of a condition: its status and the words with it, and with a False who unblocks it. */
-type Written =
-  | { status: 'True' | 'Unknown'; message: string; reason?: string }
-  | { status: 'False'; message: string; unblock: Unblock; reason?: string };
 
 /**
  * Whether `step` is a wait node, the land step: no session works it, so it has no branch of its own, and the api serves it the
@@ -384,6 +394,16 @@ const pullsOf = (cwd: string, branch: string) =>
 /** The first twelve characters of a commit. */
 const short = (sha: string) => sha.slice(0, 12);
 
+/** What a condition written of the pull request `pr` is about: it, opened at `link`, its own page where none is given. */
+const about = (pr: Pr, link = '') => ({ subject: `#${pr.number}`, link: link || pr.url });
+
+/** The statuses of a check run that has not started, as GitHub names them. */
+const NOT_STARTED: readonly string[] = ['QUEUED', 'WAITING', 'REQUESTED', 'PENDING'];
+
+/** Whether `entry` has started; a commit status that is `PENDING` reads as started, since GitHub does not say. */
+const startedOf = (entry: Entry) =>
+  entry.status === undefined ? entry.state?.toUpperCase() !== 'EXPECTED' : !NOT_STARTED.includes(entry.status.toUpperCase());
+
 /** Whether the condition is served Unknown for a conflict sent back to the implementer (`send-back.ts`): left alone until the try moves. */
 const sentBackIn = (served: ServedStepCheck) => served.condition?.status === 'Unknown' && served.condition.reason === SENT_BACK;
 
@@ -424,13 +444,18 @@ const pullOf = (pr: Pr | undefined) => {
   return (pr.mergeable ?? '').toUpperCase() === 'CONFLICTING' ? ('conflicting' as const) : ('open' as const);
 };
 
-/** The words for a run that stands on no pull request of its branch: more than one merged or open, or none. */
+/** The state and the words for a run that stands on no pull request of its branch: more than one merged or open, or none. */
 const absentSaid = (branch: string, prs: readonly Pr[]) => {
   const merged = prs.filter((pr) => pr.state === 'MERGED').length;
   const open = prs.filter((pr) => pr.state === 'OPEN').length;
-  if (merged > 1) return `${merged} pull requests of \`${branch}\` are merged: a person says which landed`;
-  if (open > 1) return `${open} pull requests of \`${branch}\` are open, and CI judges one: close the others`;
-  return `no pull request of \`${branch}\` is open: the condition \`pushed\` opens it, so it was closed since, or a person opens it again`;
+  if (merged > 1)
+    return { reason: 'Several' as const, message: `${merged} pull requests of \`${branch}\` are merged: a person says which landed` };
+  if (open > 1)
+    return { reason: 'Several' as const, message: `${open} pull requests of \`${branch}\` are open, and CI judges one: close the others` };
+  return {
+    reason: 'Missing' as const,
+    message: `no pull request of \`${branch}\` is open: the condition \`pushed\` opens it, so it was closed since, or a person opens it again`,
+  };
 };
 
 /** What a refusal to refresh ends with: the merge a person types. */
@@ -466,6 +491,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
     if (!lacks)
       return {
         status: 'Unknown' as const,
+        reason: 'Refreshed' as const,
         message: `GitHub says #${pr.number} conflicts with \`${pr.baseRefName}\`, but ${short(pr.headRefOid)} holds it: waiting for GitHub to compute the merge again`,
       };
     try {
@@ -481,6 +507,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
       });
       return {
         status: 'Unknown' as const,
+        reason: 'Refreshed' as const,
         message: `#${pr.number} conflicted with \`${pr.baseRefName}\` only in files the factory derives: the base is merged into \`${pr.headRefName}\` and refreshed (\`${given.refresh}\`), ${short(head)} is pushed, and CI judges it`,
       };
     } catch (err) {
@@ -491,7 +518,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         return sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: err.files }, { message, reason: 'RefreshRefused' });
       }
       if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message, reason: 'RefreshRefused' });
-      return { status: 'False' as const, message, unblock: 'person' as const };
+      return { status: 'False' as const, reason: 'RefreshRefused' as const, message, unblock: 'person' as const };
     }
   } finally {
     process.chdir(HOME);
@@ -506,8 +533,10 @@ function readCi(a: Asked, pr: Pr, check: string, served: ServedStepCheck) {
   const ci: Ci = found === 'absent' && !declaresAt(a.cwd, pr.headRefOid) && !declaresAt(a.cwd, pr.baseRefName) ? 'undeclared' : found;
   const none: { red: Red; line: string } = { red: 'again', line: '' };
   const red = ci === 'failed' ? redOf(a.cwd, ourEntries, entries, check) : none;
-  const kept = (served.condition?.message ?? '').includes('not dispatched');
-  const stuck = ci === 'absent' && !kept && stuckIn(runsAt(a.cwd, pr.headRefOid), seconds('WF_CI_STUCK_SECONDS', STUCK_SECONDS));
+  const stuck =
+    ci === 'absent' &&
+    served.condition?.reason !== 'Stuck' &&
+    stuckIn(runsAt(a.cwd, pr.headRefOid), seconds('WF_CI_STUCK_SECONDS', STUCK_SECONDS));
   return { ci, entries, ourEntries, red, stuck };
 }
 
@@ -524,15 +553,19 @@ function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolea
   const ours = pr !== undefined && (tip === undefined || tip === pr.headRefOid);
   const refreshes = given.refresh !== '' && a.step.workspace !== null;
   const base: HeadRead = { due, decided: decidedIn(served), pull, refreshes, ours, ci: 'absent', red: 'again', stuck: false };
-  if (pr === undefined) return headWrite(base) === 'wait' ? { status: 'Unknown' as const, message: absentSaid(a.branch, prs) } : undefined;
+  if (pr === undefined) return headWrite(base) === 'wait' ? { status: 'Unknown' as const, ...absentSaid(a.branch, prs) } : undefined;
   const first = headWrite(base);
-  if (pull === 'merged') return first === 'pass' ? { status: 'True' as const, message: `#${pr.number} is merged: ${pr.url}` } : undefined;
+  if (pull === 'merged')
+    return first === 'pass'
+      ? { status: 'True' as const, reason: 'Merged' as const, ...about(pr), message: `#${pr.number} is merged: ${pr.url}` }
+      : undefined;
   if (first === 'nothing') return undefined;
-  if (first === 'refresh') return refreshed(a, pr, given, served);
+  if (first === 'refresh') return { ...refreshed(a, pr, given, served), ...about(pr) };
   if (first === 'refuse') {
-    if (!waitNode(a.step)) return { status: 'False' as const, message: conflictSaid(pr, check), unblock: 'retry' as const };
+    const refused = { message: conflictSaid(pr, check), reason: 'Conflicting' as const };
+    if (!waitNode(a.step)) return { status: 'False' as const, ...refused, ...about(pr), unblock: 'retry' as const };
     forwarded(a.repo, pr.baseRefName);
-    return sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: [] }, { message: conflictSaid(pr, check), reason: 'Conflicting' });
+    return { ...sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: [] }, refused), ...about(pr) };
   }
   const read = readCi(a, pr, check, served);
   const act = headWrite({ ...base, ci: read.ci, red: read.red.red, stuck: read.stuck });
@@ -570,33 +603,46 @@ function headWaitSaid({ pr, ci, ourEntries, head, check }: HeadReading) {
   return `${head}: no context was reported yet, and \`${check}\` is the one context the base branch requires: ${pr.url}/checks`;
 }
 
-/** How the words of a red that is re-run begin, naming its head: `rerunning` reads them back. */
-const redSaid = (head: string) => `${head} was red on`;
-
 /**
  * Whether the condition already says this head was red and is re-run, and that re-run has no verdict yet: the words stand until it has, so
  * the red is not lost behind a plain wait. Read from what is written, so a restarted program keeps them too.
  */
-const rerunning = ({ ci, head, served }: HeadReading) =>
-  (ci === 'pending' || ci === 'absent') && (served.condition?.message ?? '').startsWith(redSaid(head));
+const rerunning = ({ ci, pr, served }: HeadReading) =>
+  (ci === 'pending' || ci === 'absent') &&
+  served.condition?.reason === 'Rerunning' &&
+  headNamed(served.condition.message ?? '') === short(pr.headRefOid);
+
+/** The page that says how the context stands at the head: its job, else the pull request's checks. */
+const pageOf = ({ pr, ourEntries }: HeadReading) => linkOf(ourEntries[0] ?? {}) || `${pr.url}/checks`;
 
 /** The act `headWrite` decided done, and what it writes. */
 function headSaid(a: Asked, act: Act, r: HeadReading) {
-  if (act === 'pass') return { status: 'True' as const, message: headPassSaid(r) };
+  const { pr } = r;
+  if (act === 'pass') {
+    const reason = r.ci === 'undeclared' ? ('Skipped' as const) : ('Passed' as const);
+    return { status: 'True' as const, reason, ...about(pr), message: headPassSaid(r) };
+  }
   if (act === 'dispatch') {
-    const done = dispatchStuck(a.cwd, r.pr.headRefOid, a.branch);
-    return { status: 'Unknown' as const, message: [`${r.head} was queued by GitHub and never started:`, ...done.lines].join('\n') };
+    const done = dispatchStuck(a.cwd, pr.headRefOid, a.branch);
+    const message = [`${r.head} was queued by GitHub and never started:`, ...done.lines].join('\n');
+    return { status: 'Unknown' as const, reason: done.state, ...about(pr, `${pr.url}/checks`), message };
   }
   if (act === 'rerun') {
     const again = rerunOnce(r.ourEntries, a.cwd);
     if (!again?.runs.length) return falsely(a, r, again?.lines ?? [], 'recheck');
-    const done = `${redSaid(r.head)} ${jobsSaid(failedIn(a, r.entries), r.ourEntries, r.check)}, and its failed jobs are re-run once (run ${again.runs.join(', ')})`;
-    return { status: 'Unknown' as const, message: [done, r.red.line, ...again.lines].join('\n') };
+    const done = `${r.head} was red on ${jobsSaid(failedIn(a, r.entries), r.ourEntries, r.check)}, and its failed jobs are re-run once (run ${again.runs.join(', ')})`;
+    const message = [done, r.red.line, ...again.lines].join('\n');
+    return { status: 'Unknown' as const, reason: 'Rerunning' as const, ...about(pr, pageOf(r)), message };
   }
   if (act === 'refuse') return waitNode(a.step) ? redSentBack(a, r) : falsely(a, r, [], 'retry');
   if (act === 'wait' && rerunning(r)) return undefined;
-  if (act === 'wait' && !((r.served.condition?.message ?? '').includes('not dispatched') && r.ci === 'absent'))
-    return { status: 'Unknown' as const, message: headWaitSaid(r) };
+  if (act === 'wait' && !(r.served.condition?.reason === 'Stuck' && r.ci === 'absent'))
+    return {
+      status: 'Unknown' as const,
+      reason: waitState(r.ci, r.ourEntries.map(startedOf)),
+      ...about(pr, pageOf(r)),
+      message: headWaitSaid(r),
+    };
   return undefined;
 }
 
@@ -606,9 +652,10 @@ function headSaid(a: Asked, act: Act, r: HeadReading) {
  * the merge asked reads its base.
  */
 function redSentBack(a: Asked, r: HeadReading) {
-  const { message } = falsely(a, r, [], 'person');
+  const { message, reason, subject, link } = falsely(a, r, [], 'person');
   forwarded(a.repo, r.pr.baseRefName);
-  return sentBack(a.id, a.step.name, { cause: 'red', said: message }, { message, reason: CI_RED });
+  const sent = sentBack(a.id, a.step.name, { cause: 'red', said: message }, { message, reason });
+  return { ...sent, subject, link: sent.reason === SENT_BACK ? r.pr.url : link };
 }
 
 /** The jobs of `entries` that did not pass, each entry over and not a pass read into its jobs. */
@@ -632,12 +679,14 @@ function falsely(a: Asked, r: HeadReading, rerun: string[], unblock: Unblock) {
   const failed = failedIn(a, entries);
   return {
     status: 'False' as const,
+    reason: 'Failed' as const,
+    ...about(pr, pageOf(r)),
     message: [
       `${check} failed at ${short(pr.headRefOid)} of #${pr.number}: ${jobsSaid(failed, ourEntries, check)}.`,
       ...(red.line ? [red.line] : []),
       ...rerun,
       ...baseRed(a.cwd, pr, check),
-      `  The Actions URL: ${linkOf(ourEntries[0] ?? {}) || `${pr.url}/checks`}`,
+      `  The Actions URL: ${pageOf(r)}`,
       '  The jobs that did not pass (read why through the GitHub server: `actions_list`, `get_job_logs`):',
       ...listing(failed),
     ].join('\n'),
@@ -648,19 +697,28 @@ function falsely(a: Asked, r: HeadReading, rerun: string[], unblock: Unblock) {
 /** The pull request the run landed, with its merge commit; undefined with the words that say why where there is none to speak of. */
 function mergeOf(a: Asked) {
   const prs = pullsOf(a.cwd, a.branch).filter((pr) => pr.state === 'MERGED');
-  if (prs.length !== 1)
+  if (prs.length > 1)
     return {
-      said: prs.length
-        ? `${prs.length} pull requests of \`${a.branch}\` are merged: a person says which landed`
-        : `no pull request of \`${a.branch}\` is merged yet`,
+      said: {
+        reason: 'Several' as const,
+        message: `${prs.length} pull requests of \`${a.branch}\` are merged: a person says which landed`,
+      },
     };
   const pr = prs[0];
-  const oid = pr?.mergeCommit?.oid;
-  if (!pr || !oid) return { said: `#${pr?.number ?? 0} is merged but names no merge commit: read ${pr?.url ?? ''}` };
+  if (!pr) return { said: { reason: 'Unmerged' as const, message: `no pull request of \`${a.branch}\` is merged yet` } };
+  const oid = pr.mergeCommit?.oid;
+  if (!oid)
+    return {
+      said: { reason: 'Missing' as const, ...about(pr), message: `#${pr.number} is merged but names no merge commit: read ${pr.url}` },
+    };
   const parents = api<{ parents?: unknown[] }>(a.cwd, `commits/${oid}`).parents ?? [];
   if (parents.length < 2)
     return {
-      said: `#${pr.number} landed as ${short(oid)}, which has ${parents.length} parent and not the two a merge commit has: it was squashed or rebased, and a person says what to do`,
+      said: {
+        reason: 'Squashed' as const,
+        ...about(pr),
+        message: `#${pr.number} landed as ${short(oid)}, which has ${parents.length} parent and not the two a merge commit has: it was squashed or rebased, and a person says what to do`,
+      },
     };
   return { pr, oid };
 }
@@ -703,10 +761,11 @@ function judgeMerge(a: Asked, served: ServedStepCheck, check: string, waits: boo
   if (!waits)
     return {
       status: 'True' as const,
+      reason: 'Skipped' as const,
       message: `\`${check}\` at the merge on the base branch was not waited on: the factory's \`landingWaitsOnCi\` is false`,
     };
   const found = mergeOf(a);
-  if (found.pr === undefined || found.oid === undefined) return { status: 'Unknown' as const, message: found.said ?? '' };
+  if (found.said !== undefined) return { status: 'Unknown' as const, ...found.said };
   const { pr, oid } = found;
   const at = `\`${check}\` on \`${pr.baseRefName}\` at ${short(oid)}, the merge of #${pr.number}`;
   const sameTree = treeOf(a.cwd, oid) === treeOf(a.cwd, pr.headRefOid);
@@ -771,13 +830,24 @@ function mergeSaid(a: Asked, act: Act, r: MergeReading) {
   const { pr, oid, at, check, entries, ours, tip } = r;
   const l: Landing = { number: pr.number, url: pr.url, oid, onto: pr.baseRefName, check };
   const retry = `  Then: nemia retry ${a.id} ${a.step.name} --recheck`;
-  if (act === 'pass') return { status: 'True' as const, message: mergePassSaid(r) };
+  const job = about(pr, linkOf(ours[0] ?? {}));
+  if (act === 'pass') {
+    const reason = !r.sameTree && r.ci === 'undeclared' ? ('Skipped' as const) : ('Passed' as const);
+    return { status: 'True' as const, reason, ...about(pr), message: mergePassSaid(r) };
+  }
   if (act === 'rerun') {
     const again = rerunOnce(ours, a.cwd);
     if (again?.runs.length)
-      return { status: 'Unknown' as const, message: `${at} was red, and the failed jobs of run ${again.runs.join(', ')} were re-run once` };
+      return {
+        status: 'Unknown' as const,
+        reason: 'Rerunning' as const,
+        ...job,
+        message: `${at} was red, and the failed jobs of run ${again.runs.join(', ')} were re-run once`,
+      };
     return {
       status: 'False' as const,
+      reason: 'Failed' as const,
+      ...job,
       message: [...reddened(l, oid, entries, undefined, again?.lines ?? [], false), retry].join('\n'),
       unblock: 'recheck' as const,
     };
@@ -789,11 +859,14 @@ function mergeSaid(a: Asked, act: Act, r: MergeReading) {
         : reddened(l, oid, entries, undefined, [], true);
     return {
       status: 'False' as const,
+      reason: 'Failed' as const,
+      ...job,
       message: [...refused, retry].join('\n'),
       unblock: r.ci === 'superseded' ? ('recheck' as const) : ('person' as const),
     };
   }
-  return act === 'wait' ? { status: 'Unknown' as const, message: mergeWaitSaid(r) } : undefined;
+  if (act !== 'wait') return undefined;
+  return { status: 'Unknown' as const, reason: waitState(r.ci, ours.map(startedOf)), ...job, message: mergeWaitSaid(r) };
 }
 
 /** The checks of `step` of the current try, with the condition each waits on. */
@@ -812,11 +885,17 @@ const folderOfRun = (r: ServedRun) =>
   r.spec?.repo ??
   undefined;
 
+/** Whether the api serves just what `written` says already. */
+const servedAs = (was: ServedStepCheck['condition'], written: Written<Condition>) =>
+  was?.status === written.status &&
+  (was.message ?? '') === written.message &&
+  was.reason === written.reason &&
+  (was.subject ?? undefined) === written.subject &&
+  (was.link ?? undefined) === written.link;
+
 /** Writes `written` as the condition `name` of the step's try, unless the api serves just that already. */
-function write(a: Asked, served: ServedStepCheck, name: string, written: Written) {
-  const was = served.condition;
-  if (was?.status === written.status && (was.message ?? '') === written.message && (was.reason ?? null) === (written.reason ?? null))
-    return false;
+function write(a: Asked, served: ServedStepCheck, name: Condition, written: Written<Condition>) {
+  if (servedAs(served.condition, written)) return false;
   const ran = run('nemia', [
     'condition',
     a.id,
@@ -829,7 +908,10 @@ function write(a: Asked, served: ServedStepCheck, name: string, written: Written
     '--try',
     String(a.tried),
     ...(written.status === 'False' ? ['--unblock', written.unblock] : []),
-    ...(written.reason ? ['--reason', written.reason] : []),
+    '--reason',
+    written.reason,
+    ...(written.subject === undefined ? [] : ['--subject', written.subject]),
+    ...(written.link === undefined ? [] : ['--link', written.link]),
   ]);
   if (ran.status !== 0) throw new Unread(`\`nemia condition ${a.id} ${a.step.name} ${name}\` failed: ${ran.err}`);
   process.stdout.write(`nemia ci-watch: ${a.id} ${a.step.name} ${name}: ${written.status} for try ${a.tried}\n`);
@@ -842,17 +924,22 @@ const aheadOf = (checks: readonly ServedStepCheck[], name: string) => {
   return checks.slice(0, at < 0 ? 0 : at).map((c) => c.verdict?.result === 'passed');
 };
 
-/** What is to be written for the condition `name` of the step, once what it asks is done; undefined where nothing is. */
-function judged(a: Asked, waiting: ServedStepCheck, name: (typeof CONDITIONS)[number], given: Given) {
-  if (name === 'ci') return judgeHead(a, waiting, given.check, true, given);
-  if (name === 'base-ci') return judgeMerge(a, waiting, given.check, given.waits, true);
-  if (decidedIn(waiting)) return undefined;
-  const { id, labels, tried, cwd } = a;
-  return judgePushed({ id, labels, step: a.step.name, tried, branch: a.step.branch ?? a.branch, cwd }, given.labels);
-}
+/**
+ * What is to be written for each condition of the step, once what it asks is done; undefined where nothing is. Each gives a state of its
+ * own condition, which the types hold.
+ */
+const JUDGES: { readonly [C in Condition]: (a: Asked, waiting: ServedStepCheck, given: Given) => Written<C> | undefined } = {
+  ci: (a, waiting, given) => judgeHead(a, waiting, given.check, true, given),
+  'base-ci': (a, waiting, given) => judgeMerge(a, waiting, given.check, given.waits, true),
+  pushed: (a, waiting, given) => {
+    if (decidedIn(waiting)) return undefined;
+    const { id, labels, tried, cwd } = a;
+    return judgePushed({ id, labels, step: a.step.name, tried, branch: a.step.branch ?? a.branch, cwd }, given.labels);
+  },
+};
 
 /** One condition of one step, read by `reads` and written; a refusal of the read is said, and the pass goes on. */
-function saidOf(a: Asked, waiting: ServedStepCheck, name: (typeof CONDITIONS)[number], reads: (a: Asked) => Written | undefined) {
+function saidOf<C extends Condition>(a: Asked, waiting: ServedStepCheck, name: C, reads: (a: Asked) => Written<C> | undefined) {
   try {
     const written = reads(a);
     if (written) write(a, waiting, name, written);
@@ -905,7 +992,7 @@ function rejudged(a: Asked, served: ServedStepCheck, landed: ServedStepCheck | u
   }
   const at = pr?.state === 'MERGED' ? `#${pr.number} is merged` : `the branch is at ${short(tip ?? '')}`;
   const said = status === 'False' ? `ci was not green at ${head}, and ${at}` : 'The landing found ci red after it passed';
-  return { status: 'Unknown' as const, message: `${said}: it is judged again.`, reason: 'Rejudged' };
+  return { status: 'Unknown' as const, reason: 'Rejudged' as const, ...(pr ? about(pr) : {}), message: `${said}: it is judged again.` };
 }
 
 /**
@@ -943,7 +1030,7 @@ function passOver(served: ServedRun, given: Given, kind: PassKind) {
         process.stderr.write(`nemia ci-watch: ${served.metadata.name} ${step.name}: no result branch or workspace to read GitHub from\n`);
         continue;
       }
-      saidOf(askedOf(waiting, { cwd, branch }), waiting, name, (a) => judged(a, waiting, name, given));
+      saidOf(askedOf(waiting, { cwd, branch }), waiting, name, (a) => JUDGES[name](a, waiting, given));
     }
   }
 }

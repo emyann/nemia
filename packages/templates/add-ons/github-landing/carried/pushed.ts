@@ -20,6 +20,9 @@
  * closeout with no title or description, a rejected push, or a pull request GitHub refuses as told (HTTP 422). A failure that says nothing
  * of the work is `Unknown` with its words, and read again at the next full pass. Nothing is carried between passes.
  *
+ * Each is written with where it stands, a state of `states.ts`: `Pushed`; `Pushing`, a push that failed and is made again; `Waiting`,
+ * for GitHub to list, take or show the pull request; `Unread`, a read that failed; `Refused`, for a retry; `Blocked`, for a person.
+ *
  * It imports `ci-write.ts`, `exec.ts` and `github.ts`, beside it: the run freezes the carried folder whole.
  */
 import { type Opened, type PushedRead, pushedWrite } from './ci-write.ts';
@@ -409,6 +412,10 @@ function settled(j: Judged, rules: string) {
   }
 }
 
+/** The one open pull request of the step's branch, as what the condition is about; nothing where none is open, or several are. */
+const about = ({ read, pr }: World) =>
+  pr === undefined || read.opened === 'several' ? {} : { subject: `#${pr.number}`, ...(pr.url ? { link: pr.url } : {}) };
+
 /**
  * What to write for the condition `pushed` of the step's try, everything due before it done; undefined where nothing is.
  * @param j The step judged, checking a try whose `pushed` is not decided.
@@ -420,13 +427,24 @@ export function judgePushed(j: Judged, rules: string) {
     if (act === 'pass')
       return {
         status: 'True' as const,
+        reason: 'Pushed' as const,
+        ...about(w),
         message: `#${w.pr?.number ?? 0} is at ${short(w.head)}, the commit this check judges: ${w.pr?.url ?? ''}`,
       };
-    if (act === 'person') return { status: 'False' as const, message: `${w.person}.\n${recheck(j)}`, unblock: 'person' as const };
-    if (act === 'retry') return { status: 'False' as const, message: w.session, unblock: 'retry' as const };
-    return act === 'wait' ? { status: 'Unknown' as const, message: w.waiting } : undefined;
+    if (act === 'person')
+      return {
+        status: 'False' as const,
+        reason: 'Blocked' as const,
+        ...about(w),
+        message: `${w.person}.\n${recheck(j)}`,
+        unblock: 'person' as const,
+      };
+    if (act === 'retry')
+      return { status: 'False' as const, reason: 'Refused' as const, ...about(w), message: w.session, unblock: 'retry' as const };
+    const reason = w.read.push === 'failed' ? ('Pushing' as const) : ('Waiting' as const);
+    return act === 'wait' ? { status: 'Unknown' as const, reason, ...about(w), message: w.waiting } : undefined;
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
-    return { status: 'Unknown' as const, message: err.message };
+    return { status: 'Unknown' as const, reason: 'Unread' as const, message: err.message };
   }
 }

@@ -1,6 +1,7 @@
 /**
  * How `ci-watch.ts`, `dispatch.ts` and `pushed.ts` ask GitHub, said once: a call of `gh` in a step's workspace, its answer read as JSON,
- * the refusal of one that could not be read, and the jobs of a workflow run. It imports `exec.ts` alone, beside it: the run freezes the carried folder whole.
+ * the refusal of one that could not be read, and the jobs of a workflow run. It imports `exec.ts` alone, beside it: the run
+ * freezes the carried folder whole.
  */
 import { Refusal, run } from './exec.ts';
 

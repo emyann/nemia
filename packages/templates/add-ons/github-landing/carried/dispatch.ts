@@ -5,9 +5,6 @@
  */
 import { hinted, jobsOf, read } from './github.ts';
 
-/** What starts the line of a run that was not dispatched, in the words written for a person. */
-const REFUSED_DISPATCH = 'not dispatched';
-
 /**
  * A workflow run of a commit, as `gh run list --commit <sha> --json databaseId,workflowName,status,event,createdAt` gives one.
  */
@@ -71,14 +68,15 @@ function requiredInputs(yaml: string) {
  * the branch frees what no re-run or cancel does, its check runs attaching to the head commit, where the pull request's rollup reads
  * them. The workflow is the stuck run's own, read from GitHub, never a name the template knows. A run whose jobs cannot be read is not
  * dispatched, and a dispatch GitHub refuses names the stuck run and the command a person types, with `-f` for each input the file
- * requires. Answers the words for the step's note, and whether any dispatch was made.
+ * requires. Answers the words for the step's note, and the state they are written with: `Stuck` where a
+ * run was not dispatched, which is not asked again, else `Dispatched` where one was, else `Queued`.
  * @param cwd The folder `gh` resolves the repository from.
  * @param sha The head.
  * @param branch The run's result branch.
  */
 export function dispatchStuck(cwd: string, sha: string, branch: string) {
   const lines: string[] = [];
-  let dispatched = false;
+  const reached = { refused: false, dispatched: false };
   const handled = new Set<string>();
   for (const r of runsAt(cwd, sha) ?? []) {
     const name = r.workflowName ?? '';
@@ -87,7 +85,8 @@ export function dispatchStuck(cwd: string, sha: string, branch: string) {
     const id = String(r.databaseId);
     const jobs = jobsOf(cwd, id);
     if (!jobs) {
-      lines.push(`  ${REFUSED_DISPATCH}: run ${id} of ${name} is queued, and its jobs could not be read`);
+      reached.refused = true;
+      lines.push(`  not dispatched: run ${id} of ${name} is queued, and its jobs could not be read`);
       continue;
     }
     if (jobs.some((job) => (job.status ?? '').toLowerCase() !== 'queued')) continue;
@@ -95,17 +94,19 @@ export function dispatchStuck(cwd: string, sha: string, branch: string) {
     const file = fileOf(cwd, id) ?? name;
     const command = `gh workflow run ${file} --ref ${branch}`;
     if (read(cwd, 'workflow', 'run', file, '--ref', branch).status === 0) {
-      dispatched = true;
+      reached.dispatched = true;
       lines.push(`  dispatched ${name} once (\`${command}\`): its run ${id} on this head was queued with no job started`);
       continue;
     }
     const yaml = read(cwd, 'workflow', 'view', file, '--yaml', '--ref', branch);
     const inputs = yaml.status === 0 ? requiredInputs(yaml.out) : [];
+    reached.refused = true;
     lines.push(
-      `  ${REFUSED_DISPATCH}: run ${id} of ${name} is queued with no job started, which no re-run or cancel frees, and \`${command}\` failed.`,
+      `  not dispatched: run ${id} of ${name} is queued with no job started, which no re-run or cancel frees, and \`${command}\` failed.`,
       `  Dispatch it on the branch yourself, giving the workflow a \`workflow_dispatch\` trigger first where it has none:`,
       `  ${[command, ...inputs.map((input) => `-f ${input}=<value>`)].join(' ')}`,
     );
   }
-  return { lines, dispatched };
+  const state = reached.refused ? ('Stuck' as const) : reached.dispatched ? ('Dispatched' as const) : ('Queued' as const);
+  return { lines, state };
 }

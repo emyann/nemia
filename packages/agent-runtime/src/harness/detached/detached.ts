@@ -62,6 +62,11 @@ export type HarnessSpec = {
    */
   own?: (r: SpawnRequest) => string[];
   /**
+   * The files and folders a task has this harness read outside the session's folder (an agent's prompt, a plugin), absolute, which a
+   * backend that walls its sessions gives back to read alone, read at each spawn. Absent: none.
+   */
+  reads?: (r: SpawnRequest) => string[];
+  /**
    * The command that runs a brief to completion. Exit 0 is success; anything else is failure. `env`, when given, is laid over
    * the worker's own environment for this process alone: the engine's, less its telemetry (`withoutTelemetry`). `ranIn`, when
    * given, is the permission mode or sandbox the command runs the session in, for a harness whose output does not say it (Codex's
@@ -1008,7 +1013,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
       Effect.try({
         try: () => {
           const r = { ...asked, cwd: path.resolve(asked.cwd) };
-          const { argv, wrap, ...limit } = startable(r, backend, spec.own?.(r));
+          const { argv, wrap, ...limit } = startable(r, backend, spec.own?.(r), spec.reads?.(r));
           fs.mkdirSync(dir, { recursive: true });
           const streams = { stdout: streamFileOf(dir, r.name, 'stdout'), stderr: streamFileOf(dir, r.name, 'stderr') };
           outputs.delete(r.name);

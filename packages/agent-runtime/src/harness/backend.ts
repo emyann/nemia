@@ -68,10 +68,13 @@ export type Wrap = (p: { cmd: string; args: string[]; files?: readonly WrapFile[
  */
 export type Placed = { argv: string[]; memoryLimit?: number; wrap?: Wrap } | { refused: string } | undefined;
 
-/** A backend: what it declares, and its answer to one request, asked at each local session's start. */
+/**
+ * A backend: what it declares, and its answer to one request, asked at each local session's start with what the harness writes of its own
+ * (`own`) and what the task has it read outside the session's folder (`reads`).
+ */
 export type Backend = {
   readonly declared: BackendDeclaration;
-  readonly place: (r: SpawnRequest, own?: readonly string[]) => Placed;
+  readonly place: (r: SpawnRequest, own?: readonly string[], reads?: readonly string[]) => Placed;
 };
 
 /**

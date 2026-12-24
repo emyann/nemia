@@ -17,7 +17,7 @@ import { filedFactory } from '../factory/door/factories.store.ts';
 import { workedOn, type Factory } from '../factory/factory.ts';
 import { offered } from '../factory/object/hire.verb.ts';
 import { stepFiles, stepFilled } from '../folder/folder.ts';
-import { BUILTIN_WORKFLOWS, BUILTIN_WORKFLOW_NAMES, workflowDirAt, workflowSettings } from '../folder/folder.store.ts';
+import { BUILTIN_WORKFLOWS, BUILTIN_WORKFLOW_NAMES, workflowDirAt, workflowNeedsRead, workflowSettings } from '../folder/folder.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { settingChange, type SettingDeclaration, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
 import { WorkflowError } from '../step/step.ts';
@@ -28,8 +28,8 @@ import { settingsPairs, type SettingsFilled } from './settings-access.ts';
 /** The settings a proposal of a Factory names: each its value, or null to take the held one off, so its default is read again. */
 export type SettingsSent = Readonly<Record<string, SettingValue | null>>;
 
-/** Where the settings of a factory are declared: by name, and the words that say, of one that is not, where and what to do instead. */
-type Declarations = { readonly declared: SettingsDeclared; readonly undeclared: string };
+/** Where the settings of a factory are declared: by name, and the words that say, of a name that is not, where and what to do instead. */
+type Declarations = { readonly declared: SettingsDeclared; readonly undeclared: (key: string) => string };
 
 /** The refusal of a change of the settings of the factory `name`, at the setting `key` where one is at fault. */
 const refused = (
@@ -65,26 +65,28 @@ const pagesDeclare = (dirs: Iterable<string>) => {
  * applied at; else those the workflows of its own tree declare, the rest known only once the factory is upgraded; and, made from no
  * template, those of the workflows it offers.
  */
-const declarationsOf = (factory: Factory, render: RenderedAt | undefined, dirs: ReadonlyMap<string, string>, first: string) => {
+const declarationsOf = (factory: Factory, render: RenderedAt | undefined, dirs: ReadonlyMap<string, string>) => {
   const { name, template, tree } = factory;
   if (template === undefined) {
     const declared = pagesDeclare(dirs.values());
     return {
       declared,
-      undeclared: `no workflow it offers declares it: ${namesSaid(declared)}. Name one of them, or declare it first under settings: in the WORKFLOW.md of the workflow that reads it`,
+      undeclared: () =>
+        `no workflow it offers declares it: ${namesSaid(declared)}. Name one of them, or declare it first under settings: in the WORKFLOW.md of the workflow that reads it`,
     } satisfies Declarations;
   }
   if (render !== undefined)
     return {
       declared: render.declared,
-      undeclared: `the template ${render.name} declares no such setting: ${namesSaid(render.declared)}. Name one of them`,
+      undeclared: () => `the template ${render.name} declares no such setting: ${namesSaid(render.declared)}. Name one of them`,
     } satisfies Declarations;
   const declared = pagesDeclare(
     [...dirs.values()].filter((dir) => tree !== undefined && dir.startsWith(`${path.resolve(tree)}${path.sep}`)),
   );
   return {
     declared,
-    undeclared: `no workflow of its tree declares it, and its template does not render at ${template.version}, the version applied: upgrade it first, nemia factory upgrade ${name} --to <version> --set ${first}=<value> --dry-run`,
+    undeclared: (key) =>
+      `no workflow of its tree declares it, and its template does not render at ${template.version}, the version applied: upgrade it first, nemia factory upgrade ${name} --to <version> --set ${key}=<value> --dry-run`,
   } satisfies Declarations;
 };
 
@@ -95,7 +97,7 @@ const eachJudged = (name: string, { declared, undeclared }: Declarations, asked:
     const change = settingChange(own, value);
     if (change.kind !== 'refused') continue;
     if (change.reason === 'undeclared')
-      return Effect.fail(refused(name, `${key} is no setting of it: ${undeclared}.`, key, 'FieldValueNotFound'));
+      return Effect.fail(refused(name, `${key} is no setting of it: ${undeclared(key)}.`, key, 'FieldValueNotFound'));
     if (change.reason === 'mistyped')
       return Effect.fail(
         refused(name, `${key} is declared as a ${own?.type}, and ${JSON.stringify(value)} is a ${typeof value}: give a ${own?.type}.`, key),
@@ -134,6 +136,10 @@ const stepsFilled = (workflow: string, dir: string, settings: SettingsHeld, repo
   });
 };
 
+/** The command that checks each machine need the page of the workflow `workflow` in `dir` declares, by `<workflow>/<need>`. */
+const needsFilled = (workflow: string, dir: string, settings: SettingsHeld) =>
+  workflowNeedsRead(dir, settings).needs.map(({ name, check }) => [`${workflow}/${name}`, check] as const);
+
 /** A render as `settingsPairs` reads it. */
 const renderOf = (render: RenderedAt) => ({ entries: render.entries, programs: programsOf(render.entries), hires: render.hires });
 
@@ -160,7 +166,7 @@ export const settingsAsked = Effect.fn('settingsAsked')(
 
     const now = template === undefined ? undefined : yield* renderWith(template, held);
     const render = now === undefined || 'problems' in now || now.version !== template?.version ? undefined : now;
-    yield* eachJudged(name, declarationsOf(factory, render, dirs, keys[0] ?? '<key>'), asked);
+    yield* eachJudged(name, declarationsOf(factory, render, dirs), asked);
     const settings: SettingsHeld = settingsMerged(held, asked);
 
     const then = template === undefined || render === undefined ? undefined : yield* renderWith(template, settings);
@@ -184,6 +190,7 @@ export const settingsAsked = Effect.fn('settingsAsked')(
     const filled = (values: SettingsHeld, rendered: RenderedAt | undefined) =>
       ({
         steps: new Map([...dirs].flatMap(([workflow, dir]) => stepsFilled(workflow, dir, values, repository))),
+        needs: new Map([...dirs].flatMap(([workflow, dir]) => needsFilled(workflow, dir, values))),
         render: rendered === undefined ? undefined : renderOf(rendered),
       }) satisfies SettingsFilled;
     return { settings, access: settingsPairs(filled(held, render), filled(settings, then)) };

@@ -53,8 +53,8 @@ export const widenedBy: WidenedByOf = (before, after) => {
 /**
  * The lines of `widenedBy` as a person reads them: a lost deny, which `accessOf` wrote as `<step>: deny <rule>` or `deny <rule>`, said as
  * `<step>: no longer denies <rule>`; a command that changed, which `settingsPairs` wrote whole to compare it, by whose it is and which,
- * its text left to the diff; a role's file the same; each allow as it was written. Not part of the contract, which counts the lines and
- * says nothing of their words.
+ * its text left to the diff; what it passes its harness and a role's file the same; each allow as it was written. Not part of the
+ * contract, which counts the lines and says nothing of their words.
  * @param before The object's access before the change.
  * @param after The object's access after the change; null where it is no longer there.
  */
@@ -63,6 +63,7 @@ export const widenedLines = (before: Access, after: Access | null) =>
     line
       .replace(/^((?:[^:]*: )?)deny /, '$1no longer denies ')
       .replace(/^([^:]*: )command (\S+) [\s\S]*$/, '$1its $2 command changes')
+      .replace(/^([^:]*: )passes (\S+) [\s\S]*$/, '$1changes its $2')
       .replace(/^(role file [^:]*): [\s\S]*$/, '$1 changes'),
   );
 

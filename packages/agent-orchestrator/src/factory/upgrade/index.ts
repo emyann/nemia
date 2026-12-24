@@ -24,7 +24,7 @@ export {
 } from './merge.ts';
 export { choicesApply, sameVersionChange } from './same-version.ts';
 export { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
-export { keysOf } from './relied.ts';
+export { keysOf, namesIn } from './relied.ts';
 export {
   conflictOwners,
   keptChoiceLine,

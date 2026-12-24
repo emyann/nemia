@@ -58,15 +58,17 @@ const PAGE = [
   '{ memory: { type: string, description: What implement asks for., default: 1Gi }',
   'denied: { type: string, description: What implement may not use., default: WebFetch }',
   'verify: { type: string, description: What judges implement., default: npm test }',
-  'spend: { type: number, description: Dollars for implement. } }',
+  'spend: { type: number, description: Dollars for implement. }',
+  'probe: { type: string, description: What says a machine is ready., default: "true" } }',
 ].join(', ');
 
 /** The settings a factory of these tests is made with, by name. */
-const HELD = { denied: 'WebFetch', guard: 'node guard.ts', memory: '1Gi', spend: 5, verify: 'npm test' };
+const HELD = { denied: 'WebFetch', guard: 'node guard.ts', memory: '1Gi', probe: 'true', spend: 5, verify: 'npm test' };
 
 /**
- * A factory `name` made from a template, the tests' team exported: `dev`'s implement step reads four settings its page declares, and a
- * program `guard` the manifest's own. Rendered once: its template's folder.
+ * A factory `name` made from a template, the tests' team exported: `dev`'s implement step reads four settings its page declares, one of
+ * them under its harness's block, the page's own need a fifth, and a program `guard` the manifest's own. Rendered once: its template's
+ * folder.
  */
 async function factory(name: string) {
   const repo = scratch('wf-proposal-settings-repo-');
@@ -84,8 +86,10 @@ async function factory(name: string) {
     "apiVersion: nemia.dev/v1alpha1\nkind: Program\nmetadata:\n  name: guard\n  description: Guards the runs.\nspec:\n  run: '${{ settings.guard }}'\n  writes: [guarded]\n",
   );
   setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', PAGE);
-  for (const [key, setting] of Object.entries({ memoryRequest: 'memory', disallowedTools: 'denied', check: 'verify', budget: 'spend' }))
+  setKey(dir, 'workflows/dev/WORKFLOW.md', 'needs', "[{ name: ready, message: The machine is ready., check: '${{ settings.probe }}' }]");
+  for (const [key, setting] of Object.entries({ memoryRequest: 'memory', check: 'verify', budget: 'spend' }))
     setKey(dir, 'workflows/dev/implement.md', key, `\${{ settings.${setting} }}`);
+  setKey(dir, 'workflows/dev/implement.md', 'claude', "{ fence: { disallowedTools: '${{ settings.denied }}' } }");
   await stage.main(['factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`, '--set', 'spend=5']);
   await pass(name);
   assert.deepEqual(settingsOf(name), HELD);
@@ -185,11 +189,12 @@ describe('what a setting reaches is read from the files it fills, and said to th
     const [change] = (await proposed(name, { settings })).status.changes;
     return [change?.access, change?.widenedBy];
   };
-  test('a tool no longer denied and a check that runs another command widen, by their step; a tool denied besides and a budget do not', async () => {
+  test('a tool no longer denied and a check that runs another command widen, by their step; a tool denied besides and a budget do not; a need that checks another way does', async () => {
     await factory('reach');
     assert.deepEqual(await reaching('reach', { denied: 'WebSearch' }), ['widens', ['dev/implement: no longer denies WebFetch']]);
     assert.deepEqual(await reaching('reach', { verify: 'true' }), ['widens', ['dev/implement: its check command changes']]);
     assert.deepEqual(await reaching('reach', { denied: 'WebFetch, WebSearch' }), ['narrows', undefined]);
+    assert.deepEqual(await reaching('reach', { probe: 'node ready.ts' }), ['widens', ['need dev/ready: its check command changes']]);
     assert.deepEqual(await reaching('reach', { spend: 6 }), ['same', undefined]);
   });
   test("a setting only the template's own files read widens as the program it fills, which the controller's next pass renders", async () => {
@@ -266,6 +271,13 @@ test("a template at another version than the factory: a setting the tree's pages
   assert.equal((await proposed('ahead', { settings: { memory: '3Gi' } })).status.phase, 'waiting');
   const refused = await refusedAs('ahead', { settings: { guard: 'node other.ts' } });
   assert.deepEqual(refused, ['Invalid', 'FieldValueNotFound', 'spec.objects[Factory/ahead].spec.settings.guard']);
+  const beside = proposeProgram(
+    OWNER,
+    'ahead',
+    { title: 'Two', objects: [await changed('ahead', { settings: { memory: '3Gi', guard: 'node other.ts' } })] },
+    PLACE,
+  );
+  assert.match((await run(Effect.flip(beside))).message, /--set guard=/, 'the command names the setting refused');
 });
 
 test('a factory made from no template: a setting a workflow it offers declares is taken, and one none does is Invalid', async () => {

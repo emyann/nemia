@@ -51,7 +51,7 @@ spec:
 For each object, Nemia works out whether the change widens access: whether the object it changes would allow a rule it didn't
 before, stop refusing one it refused, or run in a permission mode that reaches further. Removing an object never widens access: what it
 refused went with what it let through. A setting widens access when a step, an agent, or a program that reads it could then do more, or
-when the command a step or a check runs changes. A proposal that widens access says so when it is listed, with one line under each change for
+when a command changes that a step, a check, or a workflow's machine need runs, or what a step passes to its harness. A proposal that widens access says so when it is listed, with one line under each change for
 every rule it lets through anew, every refusal it drops and a mode that reaches further, and a rule has to accept that explicitly (see
 [below](#roles-and-rules)).
 

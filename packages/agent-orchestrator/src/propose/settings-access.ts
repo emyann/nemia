@@ -1,13 +1,17 @@
 /**
  * What a change of a factory's settings does to access, read from its files filled with the settings before and after, never from a list
- * of the settings that matter: each step as it loads (its fence keys, and the commands it runs), and each file, program and hire the
- * template renders differently. Each is a pair of its own, compared by itself (`accessChange`), so a mode raised in one step is never
- * hidden by a further one in another. Pure.
+ * of the settings that matter: each step as it loads (its fence, what it passes its harness, the folders it writes and the commands it
+ * runs), the check of each machine need a workflow's page declares, and each file, program and hire the template renders differently.
+ * Each is a pair of its own, compared by itself (`accessChange`), so a mode raised in one step is never hidden by a further one in
+ * another. Pure.
  */
 import type { Access } from '../../contracts/proposal-access.contract.ts';
-import { keysOf } from '../factory/upgrade/index.ts';
+import { keysOf, namesIn } from '../factory/upgrade/index.ts';
+import { FORMER_KEYS, isHarnessBlock } from '../former/former.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
+import { isMap } from '../template/index.ts';
 import { keysAccess, NO_ACCESS } from './access.ts';
+import { fenceRead } from './workflow-spec.ts';
 
 /** What one step, agent, program, hire or role lets through and runs, before the change and after it. */
 export type AccessPair = { readonly before: Access; readonly after: Access };
@@ -20,10 +24,14 @@ export type RenderFilled = {
 };
 
 /**
- * A factory's files filled with its settings: each step's text, by `<workflow>/<step>`, one that does not fill left out; and the render
- * of its template, none where it has none or it does not render.
+ * A factory's files filled with its settings: each step's text, by `<workflow>/<step>`, one that does not fill left out; the command that
+ * checks each machine need, by `<workflow>/<need>`; and the render of its template, none where it has none or it does not render.
  */
-export type SettingsFilled = { readonly steps: ReadonlyMap<string, string>; readonly render?: RenderFilled | undefined };
+export type SettingsFilled = {
+  readonly steps: ReadonlyMap<string, string>;
+  readonly needs?: ReadonlyMap<string, string>;
+  readonly render?: RenderFilled | undefined;
+};
 
 /** The step keys whose value is a command run on the machine. */
 const COMMANDS = ['run', 'check', 'checks'] as const;
@@ -44,15 +52,35 @@ const commandText = (value: unknown) => {
 };
 
 /**
- * What the step `step` lets through and runs: its keys' access, and a line for each of its commands, written also where it has none, so
- * a check taken away reads as a command changed, which widens.
+ * What the `keys` of a step or an agent let through: its fence, read out of its harness's block and under a key's former name, as the
+ * loader reads it, and a line for the variables and one for the flags it passes its harness, written also where it passes none. What
+ * either does is the harness's own, so any change of one widens.
+ */
+const fileAccess = (keys: Readonly<Record<string, unknown>>, at: string) => {
+  const entries = Object.entries(keys).map(([key, value]) => [FORMER_KEYS[key] ?? key, value] as const);
+  const blocks = entries.flatMap(([key, value]) => (isHarnessBlock(key) && isMap(value) ? [value] : []));
+  const fences = entries.map(([key, value]) => [key, isHarnessBlock(key) && isMap(value) ? { fence: value.fence } : value] as const);
+  const read = keysAccess(fenceRead(Object.fromEntries(fences)), `${at}: `);
+  const passes = ['env', 'options'].map(
+    (key) => `${at}: passes ${key} ${JSON.stringify(blocks.map((block) => block[key]).filter(Boolean))}`,
+  );
+  return { ...read, allows: [...read.allows, ...passes] } satisfies Access;
+};
+
+/**
+ * What the step `step` lets through and runs: its file's access, the folders of the factory it writes, and a line for each of its
+ * commands, written also where it has none, so a check taken away reads as a command changed, which widens.
  */
 const stepAccess = (step: string, text: string) => {
   const keys = keysOf(Buffer.from(text));
-  const read = keysAccess(keys, `${step}: `);
+  const read = fileAccess(keys, step);
   return {
     ...read,
-    allows: [...read.allows, ...COMMANDS.map((key) => `${step}: command ${key} ${commandText(keys[key])}`)],
+    allows: [
+      ...read.allows,
+      ...namesIn(keys.writable).map((folder) => `${step}: writable ${folder}`),
+      ...COMMANDS.map((key) => `${step}: command ${key} ${commandText(keys[key])}`),
+    ],
   } satisfies Access;
 };
 
@@ -80,7 +108,7 @@ const filesAt = (render: RenderFilled, at: RegExp) =>
 /** The pairs of what two renders of one template differ in: an agent's keys, a role's file, a program's spec and a hire. */
 const renderPairs = (before: RenderFilled, after: RenderFilled) => [
   ...pairsOf(filesAt(before, AGENT), filesAt(after, AGENT), (path, text) =>
-    keysAccess(keysOf(Buffer.from(text)), `agent ${AGENT.exec(path)?.[1] ?? path}: `),
+    fileAccess(keysOf(Buffer.from(text)), `agent ${AGENT.exec(path)?.[1] ?? path}`),
   ),
   ...pairsOf(filesAt(before, ROLE), filesAt(after, ROLE), (path, text) => lineAccess(`role file ${path}: ${text}`)),
   ...pairsOf(before.programs, after.programs, (name, spec) => lineAccess(`program ${name}: command run ${spec}`)),
@@ -90,12 +118,13 @@ const renderPairs = (before: RenderFilled, after: RenderFilled) => [
 ];
 
 /**
- * The access of each step, agent, role, program and hire that `after` fills otherwise than `before`, both ways.
+ * The access of each step, machine need, agent, role, program and hire that `after` fills otherwise than `before`, both ways.
  * @param before The factory's files filled with the settings it holds.
  * @param after The same files filled with the settings asked.
  */
 export const settingsPairs = (before: SettingsFilled, after: SettingsFilled) =>
   [
     ...pairsOf(before.steps, after.steps, stepAccess),
+    ...pairsOf(before.needs ?? new Map(), after.needs ?? new Map(), (need, check) => lineAccess(`need ${need}: command check ${check}`)),
     ...(before.render === undefined || after.render === undefined ? [] : renderPairs(before.render, after.render)),
   ] satisfies AccessPair[];

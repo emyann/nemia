@@ -8,7 +8,6 @@ apps/web/src/lib/api/objects.ts#The card may be dropped: look in the inbox befor
 apps/web/src/lib/api/objects.ts#The card may be filed: look in the inbox before filing it again.
 apps/web/src/lib/api/objects.ts#The card may be queued, or not: look in the inbox before asking again.
 apps/web/src/lib/api/objects.ts#The card may be sent on, or not: look in the inbox before asking again.
-apps/web/src/lib/api/objects.ts#The catalog may be changed: read the catalogs again before writing one again.
 apps/web/src/lib/api/objects.ts#The change may be written: read the factory's skills again before sending it again.
 apps/web/src/lib/api/objects.ts#The copy may be written: read the library's agents again before copying it again.
 apps/web/src/lib/api/objects.ts#The factory may be filed: read the factories again before making it again.

@@ -39,10 +39,6 @@ import {
   Card,
   CardResent,
   CheckOutput,
-  Catalog,
-  type CatalogAdd,
-  CatalogList,
-  type CatalogWrite,
   ClusterRole,
   ClusterRoleBinding,
   ClusterRoleBindingList,
@@ -1043,8 +1039,6 @@ export const proposals = {
     ),
 };
 
-/** How a write of a catalog is read and refused: what it may have done, and what to look at before writing again. */
-const catalogWritten = write(Catalog, 'The catalog may be changed: read the catalogs again before writing one again.');
 /** What a write of a role or a binding may have done, and what to look at before writing again. */
 const ROLE_WRITTEN = 'Roles and bindings may be changed: read them again before writing one again.';
 
@@ -1081,22 +1075,6 @@ export const clusterRoles = {
   /** The ClusterRole `name` written whole as `spec`: answers it as it then reads. */
   put: (name: string, spec: RoleSpec) =>
     call((c) => c.clusterroles.put({ params: { name }, query: {}, payload: spec }), write(ClusterRole, ROLE_WRITTEN)),
-};
-
-/** The catalogs Nemia reads for items, added and labelled by a caller whose roles grant it. */
-export const catalogs = {
-  /** Every Catalog, every page. */
-  list: () => everyPage((asked) => call((c) => c.catalogs.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(CatalogList))),
-  /** The Catalog `name`, as last read from its repository. */
-  get: (name: string) => call((c) => c.catalogs.get({ params: { name } }), read(Catalog)),
-  /** A catalog added from `payload`'s source: answers it as read. */
-  add: (payload: CatalogAdd) => call((c) => c.catalogs.add({ payload }), catalogWritten),
-  /** The Catalog `name` written whole as `payload`, at the resourceVersion it carries: answers it as it then reads. */
-  put: (name: string, payload: CatalogWrite) => call((c) => c.catalogs.put({ params: { name }, query: {}, payload }), catalogWritten),
-  /** The Catalog `name` read again from its repository, at the tip of its ref: answers it as it then reads. */
-  update: (name: string) => call((c) => c.catalogs.update({ params: { name } }), catalogWritten),
-  /** The Catalog `name` removed, what was installed from it kept: answers it as it was. */
-  remove: (name: string) => call((c) => c.catalogs.delete({ params: { name } }), catalogWritten),
 };
 
 /** A factory's RoleBindings, each written whole by a caller that holds every rule of the role it binds. */

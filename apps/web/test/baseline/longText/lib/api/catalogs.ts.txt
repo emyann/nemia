@@ -1,0 +1,1 @@
+apps/web/src/lib/api/catalogs.ts#The catalog may be changed: read the catalogs again before writing one again.

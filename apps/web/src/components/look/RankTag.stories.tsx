@@ -27,7 +27,7 @@ const drawn = (canvas: HTMLElement) =>
   [...canvas.querySelectorAll<HTMLElement>('[data-rung]')].map((tag) => [
     tag.dataset.rung,
     tag.closest('[data-cut-tag]')?.querySelector('[data-cut-edge]')?.getAttribute('data-cut-edge') ?? null,
-    getComputedStyle(tag).backgroundColor !== 'rgba(0, 0, 0, 0)',
+    /[1-9]/.test(getComputedStyle(tag).backgroundColor),
     tag.textContent,
   ]);
 

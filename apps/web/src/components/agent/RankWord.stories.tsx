@@ -4,11 +4,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Body } from '@/components/ui/ds';
 import { RankWord } from './RankWord';
+import { keyForm, models } from '../../../.storybook/fixtures/reviewer';
 import { scales } from '../../../.storybook/scales';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 
 /** Whether what the api serves of the scales is read, and the words drawn. */
 type Args = { read: boolean; words: readonly ComponentProps<typeof RankWord>[] };
+
+/** The harness the store runs by default, and another, each as the api serves it with its fence's words by their rank. */
+const [usual, other] = keyForm.harnesses;
 
 /** An effort's or a mode's word with its level before it, as the one-line summaries and the facts of a step write it. Nothing moves. */
 const meta: Meta<Args> = {
@@ -16,9 +20,9 @@ const meta: Meta<Args> = {
   args: {
     read: true,
     words: [
-      { scale: 'effort', word: 'high', harness: 'claude', model: 'claude-opus-5-5' },
-      { scale: 'fence', word: 'auto', harness: null },
-      { scale: 'fence', word: 'read-only', harness: 'codex' },
+      { scale: 'effort', word: 'high', harness: usual.harness, model: models.harnesses[0].models[0].id },
+      { scale: 'fence', word: usual.fence[5].word, harness: null },
+      { scale: 'fence', word: other.fence[0].word, harness: other.harness },
     ],
   },
   render: ({ read, words }) => (
@@ -47,8 +51,8 @@ export const Read: StoryObj<Args> = {
   play: async ({ canvasElement }) => {
     await expect(lines(canvasElement)).toEqual([
       ['high', '3 of 5'],
-      ['auto', '5 of 6'],
-      ['read-only', '1 of 3'],
+      [usual.fence[5].word, '5 of 6'],
+      [other.fence[0].word, '1 of 3'],
     ]);
   },
 };
@@ -59,15 +63,15 @@ export const Reading: StoryObj<Args> = {
   play: async ({ canvasElement }) => {
     await expect(lines(canvasElement)).toEqual([
       ['high', null],
-      ['auto', null],
-      ['read-only', null],
+      [usual.fence[5].word, null],
+      [other.fence[0].word, null],
     ]);
   },
 };
 
 /** A word its scale does not list: the word alone, never drawn as the lowest. */
 export const Unlisted: StoryObj<Args> = {
-  args: { words: [{ scale: 'effort', word: "harness's own", harness: 'claude' }] },
+  args: { words: [{ scale: 'effort', word: "harness's own", harness: null }] },
   play: async ({ canvasElement }) => {
     await expect(lines(canvasElement)).toEqual([["harness's own", null]]);
   },

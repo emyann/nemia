@@ -75,7 +75,9 @@ const models: HarnessModels = {
     {
       harness: 'claude',
       at: '2026-11-27T00:00:00Z',
-      models: [{ id: 'claude-opus-5-5', aliases: [], name: 'Opus 5.5', keepsAuto: null, efforts: ['low', 'medium', 'high', 'xhigh'] }],
+      models: [
+        { id: 'claude-opus-5-5', aliases: ['opus'], name: 'Opus 5.5', keepsAuto: null, efforts: ['low', 'medium', 'high', 'xhigh'] },
+      ],
     },
   ],
 };

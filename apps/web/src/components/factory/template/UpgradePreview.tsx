@@ -256,17 +256,17 @@ type Answer = { ask: FactoryUpgradeWrite } & ({ plan: FactoryUpgradePlan } | { a
 export function UpgradePreview({ factory, ask }: { factory: string; ask: FactoryUpgradeWrite }) {
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState<Answer | null>(null);
-  const [landed, setLanded] = useState(0);
+  const [arrived, setArrived] = useState(0);
   const line = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (landed > 0) line.current?.focus();
-  }, [landed]);
+    if (arrived > 0) line.current?.focus();
+  }, [arrived]);
   const preview = useMutation({
     mutationFn: (asked: Asked) => previewUpgrade(factory, asked.ask),
     onSuccess: (plan, asked) => setAnswer({ ask: asked.ask, plan }),
     onError: (error, asked) => setAnswer(error instanceof AddOnsToMove ? { ask: asked.ask, addOns: error.addOns } : null),
     onSettled: (_plan, _error, asked) => {
-      if (asked.moving) setLanded((n) => n + 1);
+      if (asked.moving) setArrived((n) => n + 1);
     },
   });
   const filed = useMutation({

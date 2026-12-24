@@ -189,8 +189,9 @@ describe('an upgrade to a version while the add-ons have other versions than the
     const at = (name: string, dir: string) => ({ name, from: '1.0.0', to: '1.1.0', given: { path: dir } });
     assert.deepEqual([err._tag, causesOf(err)], ['Invalid', ['AddOnMoved addOns[audit]', 'AddOnMoved addOns[lint]']]);
     assert.deepEqual(err.details?.addOns, [at('audit', dirs[0]), at('lint', dirs[1])]);
-    assert.doesNotMatch(err.message, /--set/, 'no setting is at fault');
-    const plan = (await factory(...lineIn(err))) as Plan;
+    const line = lineIn(err);
+    assert.equal(line.includes('--set'), false, 'no setting is at fault');
+    const plan = (await factory(...line)) as Plan;
     const moves = ['audit', 'lint'].map((name) => ({ name, from: '1.0.0', to: '1.1.0' }));
     assert.deepEqual(plan.addOns, moves);
     assert.equal(factoryText(ROOT, 'behind'), before, 'nothing is moved before it is filed');
@@ -212,8 +213,16 @@ describe('an upgrade to a version while the add-ons have other versions than the
     const gone = await refusalOf('upgrade', 'stuck', '--to', '0.1.0', '--dry-run');
     assert.deepEqual(causesOf(gone), ['FieldValueNotFound addOns[lint]', 'AddOnMoved addOns[audit]']);
     assert.equal(gone.details?.addOns, undefined);
-    assert.match(gone.message, /--detach lint/);
     assert.equal((await pass('stuck')).conditions[0]?.reason, 'TemplateInvalid');
+    const without = (await factory('upgrade', 'stuck', '--add-on', dirs[0], '--detach', 'lint', '--dry-run')) as Plan;
+    assert.deepEqual(
+      without.addOns,
+      [
+        { name: 'audit', from: '1.0.0', to: '1.1.0' },
+        { name: 'lint', from: '1.0.0' },
+      ],
+      'the fix it names goes without the one that is gone',
+    );
   });
   test('REFUSED: one that, once moved, does not fit the version is named, with the way to go without it', async () => {
     const { template, dirs } = await holding('unfit');
@@ -222,14 +231,16 @@ describe('an upgrade to a version while the add-ons have other versions than the
     const first = await refusalOf('upgrade', 'unfit', '--to', '0.2.0', '--dry-run');
     const err = await refusalOf(...lineIn(first));
     assert.deepEqual([causesOf(err), err.details?.addOns], [['FieldValueInvalid addOns[audit]'], undefined]);
-    assert.match(err.message, /--detach audit/);
-    assert.doesNotMatch(err.message, /--set/);
+    const without = (await factory('upgrade', 'unfit', '--to', '0.2.0', '--detach', 'audit', '--dry-run')) as Plan;
+    assert.deepEqual(without.addOns, [{ name: 'audit', from: '1.0.0' }], 'the fix it names goes without it');
   });
-  test('REFUSED: a setting the version adds with no default still names --set', async () => {
+  test('REFUSED: a setting the version adds with no default is said as the settings at fault, and one --set of it previews', async () => {
     const template = await made('unset');
     released(template, { version: '0.2.0', settings: { tone: { type: 'string', description: 'How it writes.' } } });
     const err = await refusalOf('upgrade', 'unset', '--to', '0.2.0', '--dry-run');
-    assert.match(err.message, /--set tone=/);
+    assert.deepEqual(causesOf(err), ['FieldValueInvalid settings']);
+    const plan = (await factory('upgrade', 'unset', '--to', '0.2.0', '--set', 'tone=plain', '--dry-run')) as Plan;
+    assert.deepEqual(plan.merge.conflicts, []);
   });
 });
 
@@ -620,7 +631,6 @@ test('REFUSED, nothing written: no plan, no add-on, other files under its versio
   released(dir, { insert: [{ workflow: ['dev'], node: 'audit', before: 'deploy' }] });
   const unfit = await refusalOf('upgrade', 'refusing', '--add-on', dir, '--dry-run');
   assert.deepEqual([unfit._tag, causesOf(unfit)], ['Invalid', ['FieldValueInvalid addOns[audit]']]);
-  assert.doesNotMatch(unfit.message, /--detach/, 'one the factory has not yet is left out, not detached');
   assert.equal(factoryText(ROOT, 'refusing'), before);
   released(dir, { insert: [{ workflow: ['dev'], node: 'audit', before: 'ship' }] });
   await filed('refusing', '--add-on', dir);

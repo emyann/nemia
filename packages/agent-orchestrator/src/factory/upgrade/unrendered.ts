@@ -42,7 +42,7 @@ export function unrenderedRefusal(asked: UnrenderedAsked, read: Unrendered) {
     const hint = read.settingRefused ? '; give a parameter the version requires with --set <key>=<value>' : '';
     return new Invalid({
       message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${length} problem${length === 1 ? '' : 's'}${hint}:\n${read.problems.join('\n')}\n${notDone}`,
-      details: about,
+      details: read.settingRefused ? { ...about, causes: [{ reason: 'FieldValueInvalid', field: 'settings' }] } : about,
     });
   }
   const held = factory.template?.addOns ?? [];

@@ -270,3 +270,27 @@ export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string, dry?:
     };
     return HttpResponse.json(done);
   });
+
+/** The add-ons `mill` must also move, one by its name and one by its place. */
+export const MOVES = [
+  { name: 'night-shift', from: '1.0.0', to: '2.2.0', given: { name: 'night-shift' } },
+  { name: 'weigh-twice', from: '2.0.0', to: '2.2.0', given: { path: '/srv/add-ons/weigh-twice' } },
+];
+
+/** The refusal of an upgrade of `mill` whose add-ons only have to move. */
+export const BEHIND = { message: 'mill needs these add-ons moved too: night-shift 1.0.0 → 2.2.0, weigh-twice 2.0.0 → 2.2.0.', addOns: MOVES };
+
+/** The plan of the same upgrade, asked with them. */
+export const MOVED = upgradePlan({ addOns: MOVES.map(({ name, from, to }) => ({ name, from, to })) });
+
+
+/** The refusal of an upgrade of `mill` with an add-on no move settles. */
+export const STUCK = {
+  message:
+    "nemia factory upgrade --dry-run: mill's add-ons do not go with mill 2.1.0:\nThe add-on night-shift 1.0.0 cannot be read at /srv/add-ons/night-shift: put it back there, or go without it with --detach night-shift.\nNothing was written.",
+};
+
+
+/** What the `Applied` condition of `mill` says where only its add-ons have other versions. */
+export const DRIFT =
+  "mill's add-ons have other versions: night-shift 1.0.0 → 2.2.0. Its runs go on as they are. Preview the upgrade in the factory's settings, or with nemia factory upgrade mill --add-on night-shift --dry-run.";

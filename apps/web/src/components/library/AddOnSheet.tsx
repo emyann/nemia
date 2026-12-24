@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { FactoryUpgradePlan } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
-import { PendingLine } from '@/components/look';
+import { Moving, MovingGroup, PendingLine } from '@/components/look';
 import { Body, Button, SideSheet } from '@/components/ui/ds';
-import { fileUpgrade, previewUpgrade } from '@/lib/api/factories';
+import { focusRing } from '@/components/ui/ds/utils';
 import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
-import { PlanOffer, UpgradePlanView } from '../factory/template/UpgradePreview';
+import { AddOnsOffer, PlanOffer, UpgradePlanView } from '../factory/template/UpgradePreview';
+import { usePreviewed } from '../factory/template/usePreviewed';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
 const AT_THE_RIGHT = 'ml-auto min-w-0';
@@ -19,9 +18,10 @@ const WORDS = {
 
 /**
  * The sheet that previews and files an add-on's attach or detach for one factory. It asks the api's dry run when it opens, waits for
- * the whole plan, draws it with the plan's view and offers the press that files it with the plan's digest. The board decides nothing:
- * a refusal shows the api's words. Filed, it closes once the factories are read again, and the factory's row says it is being applied.
- * Nothing moves but the kit's sheet.
+ * the whole plan, draws it with the plan's view and offers the press that files it with the plan's digest. Where the factory's other
+ * add-ons must move too, it names them, and one press previews the same change with them. The board decides nothing: any other refusal
+ * shows the api's words. Filed, it closes once the factories are read again, and the factory's row says it is being applied. The add-ons
+ * to move and the plan each rise in once, and fade as they go; under reduced motion each is drawn at once.
  * @param props.addOn The add-on's name.
  * @param props.factory The factory's name.
  * @param props.offer What the row offered: Add or Remove, and the upgrade it asks.
@@ -38,44 +38,44 @@ export function AddOnSheet({
   offer: ReturnType<AddOnOfferOf>;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
   const words = WORDS[offer.kind];
-  const preview = useMutation({ mutationFn: () => previewUpgrade(factory, offer.ask) });
-  const filed = useMutation({
-    mutationFn: (plan: FactoryUpgradePlan) => fileUpgrade(factory, { ...offer.ask, plan: plan.next.digest }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['factories'] });
-      onClose();
-    },
-    onError: () => preview.reset(),
-  });
-  const ask = preview.mutate;
-  useEffect(() => ask(), [ask]);
-  const plan = preview.data;
+  const { line, preview, reading, moving, refused, plan, addOns, previewWithThem, file, filed } = usePreviewed(factory, onClose);
+  useEffect(() => preview({ ask: offer.ask, moving: false }), [preview, offer.ask]);
   return (
     <SideSheet variant="modal" title={words.title(addOn, factory)} isOpen onClose={onClose} className={AT_THE_RIGHT}>
       <div className="flex min-w-0 flex-col gap-4" data-add-on-sheet>
         <Body size="small" component="p" className="text-on-surface-variant" data-add-on-note>
           Adding or removing it files a change you approve. Runs already started keep what they have.
         </Body>
-        {preview.isPending && (
+        {reading && (
           <div data-add-on-reading>
             <PendingLine at="now">Reading what it changes</PendingLine>
           </div>
         )}
-        {preview.isError && <Refusal error={preview.error} not="Not previewed" />}
-        {filed.isError && <Refusal error={filed.error} not="Not filed" />}
-        {plan !== undefined && (
-          <>
-            <UpgradePlanView plan={plan} />
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <PlanOffer plan={plan} press={() => filed.mutate(plan)} pending={filed.isPending} label={words.label} />
-              <Button variant="outlined" onPress={onClose}>
-                Cancel
-              </Button>
-            </div>
-          </>
+        {refused !== null && (
+          <div ref={line} tabIndex={-1} className={focusRing()}>
+            <Refusal error={refused} not="Not previewed" />
+          </div>
         )}
+        {filed.isError && <Refusal error={filed.error} not="Not filed" />}
+        <MovingGroup>
+          {addOns !== null && (
+            <Moving key="moves" moved="card" className="min-w-0">
+              <AddOnsOffer addOns={addOns} pending={moving} press={previewWithThem} />
+            </Moving>
+          )}
+          {plan !== null && (
+            <Moving key="plan" moved="card" className="flex min-w-0 flex-col gap-4">
+              <UpgradePlanView plan={plan} versions={line} />
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <PlanOffer plan={plan} press={file} pending={filed.isPending} label={words.label} />
+                <Button variant="outlined" onPress={onClose}>
+                  Cancel
+                </Button>
+              </div>
+            </Moving>
+          )}
+        </MovingGroup>
       </div>
     </SideSheet>
   );

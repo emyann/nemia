@@ -20,6 +20,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { Effect, Exit, Fiber, Scheduler } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { argsOf, invariantRefusals, MEASURES, rootAsWritten, type StoreMeasure } from '../../store-measure/report.ts';
 import {
@@ -46,6 +47,8 @@ import {
   type Totals,
 } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
+import { tasksIn } from '../../store-measure/served.ts';
+import { entriesIn, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
 import {
@@ -1178,6 +1181,28 @@ test("on a small seed a start runs the daemon's own loop and classes what it rea
   assert.equal(written.bars[7]?.state, 'unmeasured', 'a start starts no probe');
   assert.deepEqual(written.refusals, []);
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+});
+
+test("the measure's reads of the store wait for a daemon's fiber that gave the event loop up with the store's connection held", async () => {
+  const root = scratch('store-measure-held-');
+  const wf = path.join(root, 'wf');
+  taskEntriesWritten(wf, 'a-task', [{ kind: 'filed', at: '2026-12-24T00:00:00.000Z' }]);
+  const reads = {
+    tasksIn: () => tasksIn(root),
+    taskIdsIn: () => taskIdsIn(wf),
+    entriesIn: () => entriesIn(wf, 'a-task'),
+  };
+  const answers = { tasksIn: 1, taskIdsIn: ['a-task'], entriesIn: [{ kind: 'filed', at: '2026-12-24T00:00:00.000Z' }] };
+  let waited = 0;
+  for (let ops = 1; ops <= 60; ops++)
+    for (const name of ['tasksIn', 'taskIdsIn', 'entriesIn'] as const) {
+      const daemon = Effect.runFork(Effect.provideService(taskStoreOps(wf).list, Scheduler.MaxOpsBeforeYield, ops));
+      const suspended = Exit.isFailure(Effect.runSyncExit(taskStoreOps(wf).list));
+      if (suspended) waited++;
+      assert.deepEqual(await reads[name](), answers[name], `${name}, the daemon's fiber stopped after ${ops} operations`);
+      await Effect.runPromise(Fiber.join(daemon));
+    }
+  assert.ok(waited > 0, 'some of the stops held what a read run at once would have died on');
 });
 
 test("on a small seed the warm measure's daemon idles, starts probes and answers lists, and leaves no process behind", () => {

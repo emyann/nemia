@@ -5,16 +5,15 @@
  * upgrade with them. The add-ons to move and the plan each rise in once from the press that asked, and fade as they go; under reduced
  * motion each is drawn at once.
  */
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode, Ref } from 'react';
 import type { AddOnToMove, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
 import { CutFrame, CutPress, Moving, MovingGroup, PendingButton } from '@/components/look';
 import { WallFixes } from '@/components/setup/WallRow';
 import { Body, Title } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
-import { AddOnsToMove, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { upgradeOffer } from '@/lib/upgradeOffer';
+import { usePreviewed } from './usePreviewed';
 
 /** One section of the plan: its heading and its lines, marked by its name for the tests. */
 function Part({ name, title, tone, children }: { name: string; title: string; tone?: 'yours' | 'failure'; children: ReactNode }) {
@@ -51,8 +50,11 @@ const INSTALLS = [
   ['settings', 'New settings'],
 ] as const;
 
-/** The words of an add-on's move: attached at a version, detached from one, or moved between two. */
-const addOnLine = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) =>
+/**
+ * The words of an add-on's move: attached at a version, detached from one, or moved between two.
+ * @param m The move, as the plan says it.
+ */
+export const addOnLine = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) =>
   m.from === undefined
     ? `Attach ${m.name} ${m.to ?? ''}`
     : m.to === undefined
@@ -225,8 +227,11 @@ export function PlanOffer({
 /**
  * The add-ons an upgrade must also move, each from the version the factory has to the one it would take, and the press that previews the
  * upgrade with them. Nothing is moved by it: it asks for a plan.
+ * @param props.addOns The add-ons to move, as the refusal names them.
+ * @param props.press Previews the upgrade with them.
+ * @param props.pending Whether that preview is still out.
  */
-function AddOnsOffer({ addOns, press, pending }: { addOns: readonly AddOnToMove[]; press: () => void; pending: boolean }) {
+export function AddOnsOffer({ addOns, press, pending }: { addOns: readonly AddOnToMove[]; press: () => void; pending: boolean }) {
   return (
     <CutFrame>
       <div className="flex min-w-0 flex-col gap-3 px-4 py-4" data-upgrade-moves>
@@ -250,12 +255,6 @@ function AddOnsOffer({ addOns, press, pending }: { addOns: readonly AddOnToMove[
   );
 }
 
-/** What a preview asks, and whether it was asked from the add-ons to move, whose press goes with them. */
-type Asked = { ask: FactoryUpgradeWrite; moving: boolean };
-
-/** What the last preview answered: a plan, or the add-ons that must move too, each kept with the ask it answers. */
-type Answer = { ask: FactoryUpgradeWrite } & ({ plan: FactoryUpgradePlan } | { addOns: readonly AddOnToMove[] });
-
 /**
  * A Preview press for the upgrade `ask` of `factory`, and under it what it answers: the plan with the press that files exactly what was
  * previewed, or the add-ons that must move too with the press that previews it with them. Any other refusal shows the api's words; a
@@ -264,78 +263,39 @@ type Answer = { ask: FactoryUpgradeWrite } & ({ plan: FactoryUpgradePlan } | { a
  * @param props.ask What the upgrade asks: a version, or add-ons to attach, move or detach.
  */
 export function UpgradePreview({ factory, ask }: { factory: string; ask: FactoryUpgradeWrite }) {
-  const queryClient = useQueryClient();
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [arrived, setArrived] = useState(0);
-  const line = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (arrived > 0) line.current?.focus();
-  }, [arrived]);
-  const preview = useMutation({
-    mutationFn: (asked: Asked) => previewUpgrade(factory, asked.ask),
-    onSuccess: (plan, asked) => setAnswer({ ask: asked.ask, plan }),
-    onError: (error, asked) => setAnswer(error instanceof AddOnsToMove ? { ask: asked.ask, addOns: error.addOns } : null),
-    onSettled: (_plan, _error, asked) => {
-      if (asked.moving) setArrived((n) => n + 1);
-    },
-  });
-  const filed = useMutation({
-    mutationFn: (write: FactoryUpgradeWrite) => fileUpgrade(factory, write),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['factories'] });
-      setAnswer(null);
-    },
-    onError: () => setAnswer(null),
-  });
-  const plan = answer !== null && 'plan' in answer ? answer.plan : null;
-  const addOns = answer !== null && 'addOns' in answer ? answer.addOns : null;
-  const moving = preview.isPending && preview.variables.moving;
+  const { line, preview, reading, moving, refused, plan, addOns, previewWithThem, file, filed } = usePreviewed(factory);
   return (
     <div className="flex min-w-0 flex-col gap-3" data-upgrade-preview>
       <div>
         <PendingButton
           variant="outlined"
           data-upgrade-preview-press
-          pending={preview.isPending && !moving}
+          pending={reading}
           isDisabled={moving}
           onPress={() => {
             filed.reset();
-            preview.mutate({ ask, moving: false });
+            preview({ ask, moving: false });
           }}
         >
           Preview
         </PendingButton>
       </div>
-      {preview.isError && !(preview.error instanceof AddOnsToMove) && (
+      {refused !== null && (
         <div ref={line} tabIndex={-1} className={focusRing()}>
-          <Refusal error={preview.error} not="Not previewed" />
+          <Refusal error={refused} not="Not previewed" />
         </div>
       )}
       {filed.isError && <Refusal error={filed.error} not="Not upgraded" />}
       <MovingGroup>
-        {answer !== null && addOns !== null && (
+        {addOns !== null && (
           <Moving key="moves" moved="card" className="min-w-0">
-            <AddOnsOffer
-              addOns={addOns}
-              pending={moving}
-              press={() =>
-                preview.mutate({
-                  ask: { ...answer.ask, addOns: [...(answer.ask.addOns ?? []), ...addOns.map((one) => one.given)] },
-                  moving: true,
-                })
-              }
-            />
+            <AddOnsOffer addOns={addOns} pending={moving} press={previewWithThem} />
           </Moving>
         )}
-        {answer !== null && plan !== null && (
+        {plan !== null && (
           <Moving key="plan" moved="card" className="flex min-w-0 flex-col gap-3">
             <UpgradePlanView plan={plan} versions={line} />
-            <PlanOffer
-              plan={plan}
-              press={() => filed.mutate({ ...answer.ask, plan: plan.next.digest })}
-              pending={filed.isPending}
-              label="Upgrade"
-            />
+            <PlanOffer plan={plan} press={file} pending={filed.isPending} label="Upgrade" />
           </Moving>
         )}
       </MovingGroup>

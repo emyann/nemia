@@ -196,6 +196,7 @@ test('a dry run answers an upgrade or a takeover as its plan, told apart by kind
       rules: null,
       runs: { ids: [], policy: 'pinned' },
       stranded: { cards: [], schedules: [] },
+      dropped: ['budgte'],
     },
     digest: 'sha256:cd',
     line: 'nemia factory adopt mill --template /store/x.tgz --plan sha256:cd',

@@ -17,7 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
-import { factoryText } from 'agent-orchestrator/testing';
+import { factoryText, plantFactory } from 'agent-orchestrator/testing';
 import { startedLines } from '../src/commands/factories/lines.ts';
 import { addPlanLines } from '../src/commands/factories/plan.ts';
 import { type Said, servedStore, write } from './served.ts';
@@ -92,8 +92,10 @@ describe("under this machine's context a person makes a factory from a template'
   });
   s.test('`factory adopt --dry-run` previews a hand-made factory taken over; `adopt` by the digest it printed takes it over', async () => {
     await out(['factory', 'add', 'plain', '--volume', 'mill:rw', '--no-trust']);
+    plantFactory(store.root, 'plain', JSON.stringify({ ...fileOf(store.root, 'plain'), settings: { budgte: 9 } }));
     const plan = await out(['factory', 'adopt', 'plain', '--template', './press', '--dry-run']);
     assert.match(plan, /^plain: taken over by the template, in place/m);
+    assert.match(plan, /^settings dropped: budgte$/m);
     const digest = /^plan: (sha256:\S+)$/m.exec(plan)?.[1] ?? assert.fail(plan);
     const adopted = await out(['factory', 'adopt', 'plain', '--template', './press', '--plan', digest]);
     assert.match(adopted, /^plain: taken over by .* at 0\.1\.0$/m);

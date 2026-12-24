@@ -37,6 +37,7 @@ import { FINISHED, getJson } from './report.ts';
 import { gapOf, watchResident, type Resident } from './sample.ts';
 import { listedWithin, serving, tasksIn, type Served } from './served.ts';
 import { bytesUnder, PROBE_WORKFLOW, SEEDED_FACTORY } from './seed.ts';
+import type { Entry } from './test/store.ts';
 
 /** What the daemon child is asked to measure. */
 export type DaemonAsked = { boards: number; idle: number; probes: number; lists: number };
@@ -429,21 +430,15 @@ export function recordBytesOf(dbFile: string, id: string) {
   }
 }
 
-/** The text of a task's journal, a line for each of its rows, or '' where it has none. */
+/** The entries of a task's journal, in order, none where it has none. */
 const journalOf = async (c: Child, task: string) => {
-  const { taskDocsOf } = await import('./test/store.ts');
-  return quietly(c.fence, () =>
-    taskDocsOf(path.join(c.root, 'wf'), task)
-      .map((doc) => `${doc}\n`)
-      .join(''),
-  );
+  const { entriesIn } = await import('./test/store.ts');
+  return quietly(c.fence, () => entriesIn(path.join(c.root, 'wf'), task));
 };
 
-/** The time of the first event of `kind` in a journal's text, in ms since the epoch, or null. */
-const timeOf = (text: string, kind: string) => {
-  const line = text.split('\n').find((l) => l.includes(`"kind":"${kind}"`));
-  if (!line) return null;
-  const at = Date.parse((JSON.parse(line) as { at: string }).at);
+/** The time of the first entry of `kind` in a journal, in ms since the epoch, or null. */
+const timeOf = (journal: readonly Entry[], kind: string) => {
+  const at = Date.parse(journal.find((entry) => entry.kind === kind)?.at ?? '');
   return Number.isFinite(at) ? at : null;
 };
 
@@ -491,20 +486,20 @@ async function startPhase(c: Child) {
 
 /** The sessions phase: waits until each run in flight has its session spawned, or `SPAWN_WAIT_MS`, and says how many did. */
 async function sessionsPhase(c: Child, open: readonly string[]) {
-  const { taskDocsOf, taskIdsOf } = await import('./test/store.ts');
-  const spawnedOf = () =>
-    quietly(c.fence, () => {
-      const wf = path.join(c.root, 'wf');
-      const tasks = taskIdsOf(wf);
-      return open.filter((id) =>
-        tasks.some((task) => task.startsWith(`${id}-`) && taskDocsOf(wf, task).some((doc) => doc.includes('"kind":"spawned"'))),
-      ).length;
-    });
+  const { taskIdsIn } = await import('./test/store.ts');
+  const spawnedOf = async () => {
+    const tasks = await quietly(c.fence, () => taskIdsIn(path.join(c.root, 'wf')));
+    const spawned = new Set<string>();
+    for (const id of open)
+      for (const task of tasks.filter((name) => name.startsWith(`${id}-`)))
+        if (!spawned.has(id) && timeOf(await journalOf(c, task), 'spawned') !== null) spawned.add(id);
+    return spawned.size;
+  };
   const began = performance.now();
-  let spawned = spawnedOf();
+  let spawned = await spawnedOf();
   while (spawned < open.length && performance.now() - began < SPAWN_WAIT_MS) {
     await c.within(sleep(250));
-    spawned = spawnedOf();
+    spawned = await spawnedOf();
   }
   const all = spawned === open.length;
   const named = `/api/namespaces/${SEEDED_FACTORY}/runs/${open[0]}`;
@@ -572,7 +567,7 @@ async function probePhase(c: Child) {
   const endedAt = timeOf(journal, 'ended');
   if (spawnedAt === null || endedAt === null)
     throw new Error(
-      `probe ${id}'s journal holds no spawned and ended: ${journal.slice(0, 300)}. Run again with --probes 0 to measure without probes, and name this journal in the report.`,
+      `probe ${id}'s journal holds no spawned and ended: ${JSON.stringify(journal).slice(0, 300)}. Run again with --probes 0 to measure without probes, and name this journal in the report.`,
     );
   c.append({
     kind: 'probe',

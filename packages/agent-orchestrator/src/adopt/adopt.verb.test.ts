@@ -4,7 +4,8 @@
  * and a run in flight. `nemia factory adopt --dry-run --template` previews the takeover and writes nothing; `nemia factory adopt
  * --plan` writes it;
  * the card then starts on the tree; the run in flight keeps its record; the controller's next pass finds the factory applied; and a
- * takeover stopped between its writes is finished by the next. Then what `nemia factory adopt` refuses, each with nothing written.
+ * takeover stopped between its writes is finished by the next. Then the settings the factory held, kept or named as dropped, and what
+ * `nemia factory adopt` refuses, each with nothing written.
  * The test's own store is at `ROOT`, its settings given as `ENV`.
  */
 import { factoryText, plantCard, plantFactory, plantRun, runRecord, runText, dropCard } from '../../testing.ts';
@@ -14,6 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { setKey } from '../../test/step-key.ts';
 import { staged, story } from '../../test/story.ts';
 import { teamCopy } from '../../test/team.ts';
 import { templated as programsAt } from '../../test/templated.ts';
@@ -61,10 +63,13 @@ async function printedBy(...argv: string[]) {
 /** The id of the run `nemia start <argv>` answered. */
 const startedId = async (...argv: string[]) => ((await stage.main(['start', ...argv])) as StartedAnswer).id;
 
-/** The takeover `nemia factory adopt <name> --dry-run --template <dir>` previews: its plan, its digest and the line that takes it over. */
-const previewed = async (name: string, dir: string) =>
-  (await stage.main(['factory', 'adopt', name, '--template', dir, '--dry-run'])) as {
-    plan: { runs: { ids: readonly string[] } };
+/**
+ * The takeover `nemia factory adopt <name> --dry-run --template <dir>` previews, with the words `sets`: its plan, its digest and the line
+ * that takes it over.
+ */
+const previewed = async (name: string, dir: string, ...sets: string[]) =>
+  (await stage.main(['factory', 'adopt', name, '--template', dir, ...sets, '--dry-run'])) as {
+    plan: { runs: { ids: readonly string[] }; dropped: readonly string[] };
     digest: string;
     line: string;
   };
@@ -189,6 +194,40 @@ describe('a hand-made factory taken over by a template: previewed, written, its 
     const { digest: again } = await previewed('crew', dir);
     await printedBy('factory', 'adopt', 'crew', '--template', dir, '--plan', again);
     assert.equal((fileOf('crew').template as { source: string }).source, dir);
+  });
+});
+
+describe('the settings a hand-made factory held, through a takeover', () => {
+  let repo!: string;
+  let dir!: string;
+  beforeAll(() => {
+    ({ repo, dir } = repoAndTemplate());
+    setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', '{ budget: { type: number, description: Dollars for a review., default: 7 } }');
+  });
+  const takenOver = async (name: string, settings: Record<string, unknown>, ...sets: string[]) => {
+    await madeByHand(name, repo);
+    plantFactory(ROOT, name, `${JSON.stringify({ ...fileOf(name), settings }, null, 2)}\n`);
+    const { plan, digest } = await previewed(name, dir, ...sets);
+    await printedBy('factory', 'adopt', name, '--template', dir, ...sets, '--plan', digest);
+    return { dropped: plan.dropped, held: fileOf(name).settings };
+  };
+  test("the template's and a builtin workflow's are kept, and the controller renders them", async () => {
+    const settings = { budget: 9, keptSkills: 'grilling' };
+    assert.deepEqual(await takenOver('holding', settings), { dropped: [], held: settings });
+    const status = await reconciled(readFactoryAt(ROOT, 'holding') as Parameters<typeof reconciled>[0]);
+    assert.equal(status.conditions[0]?.reason, 'Rendered');
+  });
+  test('a --set wins over the value held, the others kept', async () => {
+    assert.deepEqual(await takenOver('overlaid', { budget: 9, keptSkills: 'grilling' }, '--set', 'budget=11'), {
+      dropped: [],
+      held: { budget: 11, keptSkills: 'grilling' },
+    });
+  });
+  test('one nothing declares is dropped, and the preview names it', async () => {
+    assert.deepEqual(await takenOver('misspelt', { budgte: 9, keptSkills: 'grilling' }), {
+      dropped: ['budgte'],
+      held: { budget: 7, keptSkills: 'grilling' },
+    });
   });
 });
 

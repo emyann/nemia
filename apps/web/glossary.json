@@ -36,7 +36,7 @@
     },
     {
       "term": "Setting's stand",
-      "meaning": "where a save finds a factory's setting, read again just before it is written: `done`, the factory already holds what is asked; `write`, it holds what the person was shown; `changed`, somebody else moved it, so it is shown and never written over. Decided by `settingStands` beside what a draft asks (`settingDraft`), `apps/web/src/lib/settingEdit.ts`, proved by `apps/web/contracts/setting-edit.contract.ts`; the save is `saveSetting` (`apps/web/src/lib/api/settings.ts`) and the row `apps/web/src/components/setting/SettingEdit.tsx`.",
+      "meaning": "where a save finds a factory's setting, read again just before it is written: `done`, the factory already holds what is asked; `write`, it holds what the person was shown; `changed`, somebody else moved it, so it is shown and never written over. Decided by `settingStands` beside what a draft asks (`settingDraft`), `apps/web/src/lib/settingEdit.ts`, proved by `apps/web/contracts/setting-edit.contract.ts`; the save is `saveSetting` (`apps/web/src/lib/saveSetting.ts`) and the row `apps/web/src/components/setting/SettingEdit.tsx`.",
       "type": "SettingStanding"
     },
     {

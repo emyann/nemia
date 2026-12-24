@@ -148,12 +148,12 @@ function SettingBody({ read, setting, edit }: { read: FactorySettings; setting: 
           {read.savesApproved ? 'Save' : 'Propose'}
         </PendingButton>
         {ask.kind !== 'unchanged' && (
-          <Button variant="text" size="small" onPress={putBack(edit.discard)}>
+          <Button variant="outlined" size="small" onPress={putBack(edit.discard)}>
             Discard
           </Button>
         )}
         {setting.default !== null && draft !== setting.default && (
-          <Button variant="text" size="small" onPress={putBack(() => edit.change(setting.default))}>
+          <Button variant="outlined" size="small" onPress={putBack(() => edit.change(setting.default))}>
             Default
           </Button>
         )}

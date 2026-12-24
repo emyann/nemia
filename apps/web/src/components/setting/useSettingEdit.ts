@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FactorySetting } from 'objects';
 import { proposalsKey } from '@/lib/api/proposals';
-import { factorySettingsQuery, saveSetting, type SettingSaved } from '@/lib/api/settings';
+import { factorySettingsQuery } from '@/lib/api/settings';
+import { saveSetting, type SettingSaved } from '@/lib/saveSetting';
 import { settingDraft, type EditedValue } from '@/lib/settingEdit';
 
 /** What the last press on a setting came to: what became of the save, or why the api refused the value. */

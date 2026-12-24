@@ -926,6 +926,18 @@ export const SETTING_TYPES = ['string', 'number', 'boolean'] as const;
 /** One of `SETTING_TYPES`. */
 export type SettingType = (typeof SETTING_TYPES)[number];
 
+/**
+ * What of a factory reads a setting: a step of a workflow, a workflow's page (its machine needs), and, filled where its template is
+ * rendered, an agent, a program or the factory itself (its hires, triggers, labels, instruction and rules).
+ */
+export const SETTING_READERS = ['step', 'workflow', 'agent', 'program', 'factory'] as const;
+
+/** The parts a read of one factory answers beside it, by its `include`: its settings, each with what reads it (`status.settings`). */
+export const FACTORY_INCLUDES = ['settings'] as const;
+
+/** One of `SETTING_READERS`. */
+export type SettingReaderKind = (typeof SETTING_READERS)[number];
+
 /** One of `TEMPLATE_PARAMETER_TYPES`. */
 export type TemplateParameterType = (typeof TEMPLATE_PARAMETER_TYPES)[number];
 

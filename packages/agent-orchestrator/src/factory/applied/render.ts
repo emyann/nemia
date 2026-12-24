@@ -86,14 +86,12 @@ function renderedTriggers(triggers: unknown, written: unknown) {
  * folder's name, its `run:` line, the conditions it writes, the states it gives them and the duties it takes, where it declares any. A
  * program whose `run:` renders empty, or a duty of which names nothing once rendered (`dutiesRefused`), is refused by name, never kept
  * to run nothing.
- * @param read The template as read, its documents' settings substituted.
- * @param names The programs' names.
+ * @param specs Each program's name and its document's spec, settings substituted.
  */
-function renderedPrograms(read: TemplateRead, names: readonly string[]) {
+function renderedPrograms(specs: readonly { readonly name: string; readonly spec: Spec }[]) {
   const out: NonNullable<Wiring['programs']> = {};
   const refused: string[] = [];
   const fileOf = (name: string) => `programs/${name}/program.yaml`;
-  const specs = names.map((name) => ({ name, spec: (read.folder.documents.get(fileOf(name)) as { spec?: Spec } | null)?.spec ?? {} }));
   const duties = dutiesRefused(specs.map(({ name, spec }) => ({ name, writes: spec.writes, duties: spec.duties })));
   refused.push(...duties.map(({ name, message }) => `${fileOf(name)}, as rendered: ${message}`));
   for (const { name, spec } of specs) {
@@ -232,18 +230,69 @@ const BLOCK_WORDS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as con
 const lineOf = (value: unknown) => (Array.isArray(value) ? value.map(String).join(', ') : String(value));
 
 /**
- * The text a `Text` value gives, each `${{ settings.<name> }}` in it written with its value: the words, already written as a document's
- * string is (`substitute`), or the file of the template it names (`{path}`).
+ * A part of a template the render fills with settings: an agent, a program, or the factory's own (the manifest, its instruction and its
+ * rules), by its name, null for the factory's; its document and the spec it holds, as written; and the file each of its `Text` keys
+ * takes its words from, none for a key whose words stand in the spec.
  */
-function textOf(value: unknown, read: TemplateRead, fill: Fill) {
-  if (isMap(value) && typeof value.path === 'string') return settingsWritten(read.text(value.path), fill.declared, fill.held, WHERE);
-  return String(value);
+export type FilledPart = {
+  readonly kind: 'agent' | 'program' | 'factory';
+  readonly name: string | null;
+  readonly file: string;
+  readonly spec: Spec;
+  readonly texts: Readonly<Record<string, string>>;
+};
+
+/** The file of the template each `Text` key of `spec` takes its words from: the one it names (`{path}`), else its own of `own`, if held. */
+function textFiles(spec: Spec, own: Readonly<Record<string, string>>, read: TemplateRead) {
+  const files: Record<string, string> = {};
+  for (const [key, file] of Object.entries(own)) {
+    const value = spec[key];
+    if (isMap(value) && typeof value.path === 'string') files[key] = value.path;
+    else if (value === undefined && read.folder.files.includes(file)) files[key] = file;
+  }
+  return files;
 }
 
-/** The words of `value` when present, else of `file` when the template holds it, else none; each expression written with its value. */
-function textOr(value: unknown, file: string, read: TemplateRead, fill: Fill) {
-  if (value !== undefined) return textOf(value, read, fill);
-  return read.folder.files.includes(file) ? settingsWritten(read.text(file), fill.declared, fill.held, WHERE) : undefined;
+/**
+ * Every part of the template `read` that a render fills with settings, in the order it fills them: the factory's own, each agent and each
+ * program. The one list: the render fills these alone, and who reads a setting outside the workflows is read from the same
+ * (`factorySettings`). The manifest's own declarations are no part: they say the settings, and read none.
+ * @param read The template as read.
+ */
+export function filledParts(read: TemplateRead) {
+  const specOf = (file: string) => (read.folder.documents.get(file) as { spec?: Spec } | null)?.spec ?? {};
+  const { settings: _declared, ...manifest } = specOf('nemia.yaml');
+  const parts: FilledPart[] = [
+    {
+      kind: 'factory',
+      name: null,
+      file: 'nemia.yaml',
+      spec: manifest,
+      texts: textFiles(manifest, { instruction: 'NEMIA.md', rules: FACTORY_RULES_FILE }, read),
+    },
+  ];
+  for (const name of namesOf(read, 'agents', 'agent.yaml')) {
+    const file = `agents/${name}/agent.yaml`;
+    const spec = specOf(file);
+    parts.push({ kind: 'agent', name, file, spec, texts: textFiles(spec, { instructions: `agents/${name}/instructions.md` }, read) });
+  }
+  for (const name of namesOf(read, 'programs', 'program.yaml')) {
+    const file = `programs/${name}/program.yaml`;
+    parts.push({ kind: 'program', name, file, spec: specOf(file), texts: {} });
+  }
+  return parts;
+}
+
+/** The spec of `part` with its settings filled, and the words of its `Text` key, from its file or its spec, filled; undefined for none. */
+function partFilled(part: FilledPart, read: TemplateRead, fill: Fill) {
+  const spec = substitute(part.spec, fill.declared, fill.held) as Spec;
+  const words = (key: string) => {
+    const file = part.texts[key];
+    if (file !== undefined) return settingsWritten(read.text(file), fill.declared, fill.held, WHERE);
+    const own: unknown = spec[key];
+    return own === undefined ? undefined : lineOf(own);
+  };
+  return { spec, words };
 }
 
 /** The bytes of `value`'s file (`{path}`), else of `file` when the template holds it, else none: a schema, carried as it is. */
@@ -329,8 +378,8 @@ const AGENT_VIEWS = [
   { key: 'gateView', carried: 'gate-view.json', ext: '.gate-view.json' },
 ] as const;
 
-/** The agent `name` as its file, and its output schema and its views beside it, into `out`. */
-function renderAgentOf(name: string, spec: Spec, read: TemplateRead, fill: Fill, out: Rendered) {
+/** The agent `name`, filled, as its file, and its output schema and its views beside it, into `out`. */
+function renderAgentOf(name: string, { spec, words }: ReturnType<typeof partFilled>, read: TemplateRead, out: Rendered) {
   const where = `agents/${name}/agent.yaml`;
   const harness = typeof spec.harness === 'string' ? spec.harness : DEFAULT_HARNESS;
   const block = blockKeys(
@@ -362,7 +411,7 @@ function renderAgentOf(name: string, spec: Spec, read: TemplateRead, fill: Fill,
     overridable: spec.overridable === undefined ? null : lineOf(spec.overridable),
     ...(Object.keys(block.passed).length > 0 && { passed: block.passed }),
     keys,
-    body: textOr(spec.instructions, `agents/${name}/instructions.md`, read, fill) ?? '',
+    body: words('instructions') ?? '',
   };
   try {
     out.files.push({ path: `${WORKFLOWS}/${AGENTS_FOLDER}/${name}.md`, text: renderAgent(draft) });
@@ -380,10 +429,6 @@ const namesOf = (read: TemplateRead, holder: string, leaf: string) =>
       return name === undefined ? [] : [name];
     })
     .sort();
-
-/** The spec of the document `file`, its setting expressions filled. */
-const specAt = (read: TemplateRead, file: string, fill: Fill) =>
-  substitute((read.folder.documents.get(file) as { spec?: Spec } | null)?.spec ?? {}, fill.declared, fill.held) as Spec;
 
 /**
  * The factory's rules `rules`, where the template has any, into `RULES.md` of the tree. Refused by name, nothing to write: rules that
@@ -412,7 +457,9 @@ function renderRules(rules: string | undefined, out: Rendered) {
 export function renderFactory(read: TemplateRead, settings: Settings, builtin: readonly string[]) {
   const declared = (read.folder.documents.get('nemia.yaml') as { spec?: { settings?: SettingsDeclared } } | null)?.spec?.settings ?? {};
   const fill: Fill = { declared, held: settings };
-  const manifest = specAt(read, 'nemia.yaml', fill);
+  const filled = filledParts(read).map((part) => ({ kind: part.kind, name: part.name ?? '', ...partFilled(part, read, fill) }));
+  const own = filled.find((part) => part.kind === 'factory');
+  const manifest = own?.spec ?? {};
   const hires = Object.fromEntries(Object.entries(isMap(manifest.hires) ? manifest.hires : {}).map(([k, v]) => [k, String(v)]));
   const workflows = namesOf(read, WORKFLOWS, 'WORKFLOW.md');
   const revisions = REVISIONS_POLICIES.find((p) => p === manifest.revisions);
@@ -435,16 +482,7 @@ export function renderFactory(read: TemplateRead, settings: Settings, builtin: r
     wiring,
     refusals: [...triggers.refused, ...labelValues.refused, ...requiredLabels.refused],
   };
-  const agents = new Map(namesOf(read, 'agents', 'agent.yaml').map((name) => [name, specAt(read, `agents/${name}/agent.yaml`, fill)]));
-  const substituted: TemplateRead = {
-    text: read.text,
-    lines: read.lines,
-    folder: {
-      ...read.folder,
-      documents: new Map([...read.folder.documents].map(([file, doc]) => [file, substitute(doc, fill.declared, fill.held)])),
-    },
-  };
-  const programs = renderedPrograms(substituted, namesOf(read, 'programs', 'program.yaml'));
+  const programs = renderedPrograms(filled.filter((part) => part.kind === 'program'));
   Object.assign(out.wiring, programs.wiring);
   out.refusals.push(...programs.refused);
   if (workflows.includes(CARRIED_FOLDER))
@@ -452,11 +490,11 @@ export function renderFactory(read: TemplateRead, settings: Settings, builtin: r
       `${WORKFLOWS}/${CARRIED_FOLDER}/WORKFLOW.md: ${CARRIED_FOLDER}/ beside the workflows is the folder of carried files, the template's own ${CARRIED_FOLDER}/ rendered, and no workflow has its name. Rename the workflow's folder, and apply again.`,
     );
   for (const workflow of workflows) renderWorkflow(workflow, read, out);
-  for (const [name, spec] of agents) renderAgentOf(name, spec, read, fill, out);
+  for (const part of filled) if (part.kind === 'agent') renderAgentOf(part.name, part, read, out);
   for (const file of read.folder.files) out.copies.push(...copiesOf(file));
-  const instruction = textOr(manifest.instruction, 'NEMIA.md', read, fill);
+  const instruction = own?.words('instruction');
   if (instruction !== undefined) out.files.push({ path: 'NEMIA.md', text: `${instruction.trim()}\n` });
-  renderRules(textOr(manifest.rules, FACTORY_RULES_FILE, read, fill), out);
+  renderRules(own?.words('rules'), out);
   out.files.push({ path: 'factory.json', text: `${JSON.stringify(out.wiring, null, 2)}\n` });
   return out;
 }

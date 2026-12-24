@@ -497,6 +497,19 @@ export function stepFilled(name: string, text: string, declared: SettingsDeclare
   }
 }
 
+/**
+ * What of the step file `name` a load fills with settings (`stepFilled`): each value of its frontmatter, and its body. A comment of its
+ * frontmatter is none of it. A frontmatter that does not read is refused as the loader refuses it.
+ * @param name The step's name.
+ * @param text The step's file, as written.
+ */
+export function stepFills(name: string, text: string) {
+  const found = FRONTMATTER_AT.exec(text);
+  if (!found) return [text] satisfies FrontmatterValue[] as FrontmatterValue[];
+  const values = readFrontmatter(`${name}.md`, (found[3] ?? '').replace(/\r\n/g, '\n')).entries.map(({ value }) => value);
+  return [...values, text.slice(found[0].length)] satisfies FrontmatterValue[];
+}
+
 /** The `checks:` of the step `name` as the loader resolves them, written back. */
 const checksKept = (name: string, checks: FrontmatterValue) => checksWritten(checksOf(name, undefined, JSON.stringify(checks)) ?? []);
 

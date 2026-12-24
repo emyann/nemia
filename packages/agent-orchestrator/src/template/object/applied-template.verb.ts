@@ -18,8 +18,11 @@ import { atRevisions, objectsListed, type ObjectQuery } from '../../object/liste
 import { Conflict, NotFound } from '../../refusal/refusal.ts';
 import { programObjectsOf, templateAt, type TemplateTreeRendered } from './template.verb.ts';
 
-/** What a read of the factory `name`'s template needs of the disk: its kept source, its base, and what the base was applied as. */
-const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
+/**
+ * What a read of the factory `name`'s template needs of the disk: its kept source, its base, and what the base was applied as.
+ * @param name The factory's name.
+ */
+export const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
   const home = yield* StoreRoot;
   const factory = yield* factoryOrNone(name);
   const fix = `GET /api/factories lists the factories`;

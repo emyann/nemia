@@ -28,6 +28,9 @@ test('amountTyped: the amount a field holds as it is typed, none where it is emp
     ['1.234,5 $', 'dollars', 'de-DE', 1234.5],
     ['7', 'count', 'en-US', 7],
     ['1.5', 'count', 'en-US', undefined],
+    ['-0.12345', 'number', 'en-US', -0.12345],
+    ['-1234,5', 'number', 'de-DE', -1234.5],
+    ['1e5', 'number', 'en-US', undefined],
   ];
   for (const [text, kind, locale, amount] of rows) assert.equal(amountTyped(text, kind, locale), amount, `${text} (${kind}, ${locale})`);
 });

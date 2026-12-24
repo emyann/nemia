@@ -1774,7 +1774,7 @@ Its arguments:
 ## get
 
 ```text
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>] [--include <part>]
     the objects of a resource the api serves, or one by its name; runs prints
     the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
 ```
@@ -1794,6 +1794,7 @@ Its arguments:
 - labelSelector (-l, --selector at a shell): The labels the items must hold, comma-joined: team=core,tier!=gold.
 - fieldSelector (--field-selector, --phase at a shell): The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.
 - keys (--keys at a shell): Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.
+- include (--include at a shell): Of one factory by its name: a part to answer beside it, settings: each setting it declares, with its value and what reads it, in status.settings.
 - search (--search at a shell): Cards only: the words a card's title or name must hold.
 - orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 

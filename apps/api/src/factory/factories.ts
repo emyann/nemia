@@ -37,6 +37,7 @@ import {
   factoryHomeOf,
   factoryList,
   factoryObject,
+  factorySettings,
   FACTORY_PUT,
   FACTORY_RM,
   FACTORY_TRUST,
@@ -58,6 +59,7 @@ import {
 import {
   Api,
   DRY_RUN_ALL,
+  type Factory,
   type FactoryAdoptWrite,
   type FactoryCreate,
   type FactoryExport,
@@ -181,6 +183,16 @@ const created = ({ name, volumes, template, sets, noTrust, plan }: FactoryCreate
         ),
       ),
     );
+  });
+
+/** The factory `name`, with its settings and what reads each in its status where `include` asks them. */
+const factoryRead = (s: Served, name: string, include: 'settings' | undefined) =>
+  Effect.gen(function* () {
+    const factory: Factory = yield* factoryObject(s.home, name);
+    if (include === undefined) return factory;
+    const settings = yield* factorySettings(s.caller, name, { home: s.home });
+    const read: Factory = { ...factory, status: { ...factory.status, settings } };
+    return read;
   });
 
 /**
@@ -316,10 +328,10 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
         }),
       ),
     )
-    .handle('get', ({ params: { name } }) =>
+    .handle('get', ({ params: { name }, query: { include } }) =>
       answered((s) => {
         factoryNamed(`GET /api/factories/${name}`, name, 'params.name');
-        return s.inRequest(factoryObject(s.home, name));
+        return s.inRequest(factoryRead(s, name, include));
       }),
     )
     .handle('put', ({ params: { name }, payload, query }) =>

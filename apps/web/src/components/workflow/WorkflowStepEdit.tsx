@@ -15,6 +15,8 @@ import { Markdown } from '../markdown/Markdown';
 import { StepCheck } from '../step/edit/StepCheck';
 import { StepConflict } from '../step/edit/StepConflict';
 import { rowsOf, useStepEdit } from '../step/edit/useStepEdit';
+import { StepSettings } from '../setting/StepSettings';
+import { agentOf } from '../step/page/StepAgentTab';
 import { WorkflowTrail } from './WorkflowPage';
 
 /** What Read draws of the text: the keys and note the check read, in the file reader; none while a check is out. */
@@ -101,11 +103,24 @@ function EditHead({
   );
 }
 
+/** The proposal a save of a factory's own workflow was filed as, linked. */
+function SavedAs({ factory, proposal }: { factory: string; proposal: string }) {
+  return (
+    <Body size="small" component="p" data-saved-as>
+      Proposal{' '}
+      <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name: proposal }}>
+        {proposal}
+      </TextLink>
+    </Body>
+  );
+}
+
 /**
  * The page that edits one step's file, at …/<step>/edit: its trail ending at Edit, its name with Discard and Save, where the file comes
- * from and why it may not be written, then the markdown editor with Nemia's check beside it (under it while narrow). The board checks
- * nothing: each pause in typing asks the api's dry run of the write; Save is offered only for text it answered with no problem, and
- * writes the workflow at the version read. A workflow changed since writes nothing and keeps the text, with Compare and Take theirs.
+ * from and why it may not be written, the factory's settings the step reads folded under one line, then the markdown editor with
+ * Nemia's check beside it (under it while narrow). The board checks nothing: each pause in typing asks the api's dry run of the write;
+ * Save is offered only for text it answered with no problem, and writes the workflow at the version read. A workflow changed since
+ * writes nothing and keeps the text, with Compare and Take theirs.
  * @param props.from Where the workflow is read from.
  * @param props.workflow The workflow's name.
  * @param props.step The step's name.
@@ -127,15 +142,7 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
           void navigate({ to: '/factories/$factory/proposals/$name', params: { factory, name: saved.proposal } });
       },
     });
-  const savedAs =
-    press === 'save' && factory !== undefined && edit.proposal !== null && edit.offer === 'unchanged' ? (
-      <Body size="small" component="p" data-saved-as>
-        Proposal{' '}
-        <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name: edit.proposal }}>
-          {edit.proposal}
-        </TextLink>
-      </Body>
-    ) : null;
+  const saved = press === 'save' && edit.offer === 'unchanged' ? edit.proposal : null;
   const [goTo, setGoTo] = useState<{ line: number; at: number } | undefined>(undefined);
   const kind = String(written.nodes.find((node) => node.name === step)?.keys.kind ?? 'step');
   const failing = edit.offer === 'problems' || edit.offer === 'conflict';
@@ -148,7 +155,7 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
         kind={kind}
         line={`${fromWord(written.from, place.factory)} · ${line}`}
         press={press}
-        saved={savedAs}
+        saved={factory !== undefined && saved !== null && <SavedAs factory={factory} proposal={saved} />}
         onDiscard={() => void navigate(workflowLink(place, from, workflow, step))}
         onPress={onPress}
         edit={edit}
@@ -162,6 +169,7 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
         <ReadTrouble what="Nemia's check" error={edit.checkError} then="Type again to ask once more." size="small" />
       )}
       {edit.conflict && <StepConflict rows={edit.theirs === null ? null : rowsOf(step, edit.theirs, edit.text)} onTake={edit.take} />}
+      <StepSettings folded factory={factory} step={{ workflow, step, agent: agentOf(page) }} />
       <div className="grid min-w-0 grid-cols-1 items-start gap-6 @3xl/page:grid-cols-[minmax(0,1fr)_340px]">
         <MarkdownEditor
           name={`${step}.md`}

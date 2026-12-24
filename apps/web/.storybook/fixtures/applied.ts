@@ -17,6 +17,8 @@ import {
   appliedWorkflowsQuery,
   templatesQuery,
 } from '../../src/lib/api/templates';
+import { factorySettingsQuery } from '../../src/lib/api/settings';
+import { settingsOf } from './factorySettings';
 import { FACTORY, seeded } from './proposals';
 import { settingsSeeded, settingsFactory } from './settings';
 
@@ -198,6 +200,7 @@ export const appliedSeeded = (
     [appliedSkillsQuery(FACTORY).queryKey, SKILLS],
     [appliedProgramsQuery(FACTORY).queryKey, PROGRAMS],
     [appliedFilesQuery(FACTORY).queryKey, applied.files ?? FILES],
+    [factorySettingsQuery(FACTORY).queryKey, settingsOf(applied.template ?? MILL, factory)],
     [templatesQuery.queryKey, applied.builtin ?? BUILTIN('2.0.0')],
     ...(refused === null ? [[appliedTemplateQuery(FACTORY).queryKey, applied.template ?? MILL] as [readonly unknown[], unknown]] : []),
   ];

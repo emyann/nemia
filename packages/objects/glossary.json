@@ -1119,6 +1119,15 @@
       }
     },
     {
+      "term": "Setting reader",
+      "meaning": "what of a factory reads one of its settings: a step, a workflow by its page's machine needs, an agent, a program, or the factory itself by its hires, triggers, labels, instruction and rules (`SETTING_READERS`, `packages/objects/src/words.ts`), served on each setting of `GET /api/factories/<name>?include=settings` (`FactorySettings`, `packages/objects/src/factory-settings.ts`, `nemia factory settings`).",
+      "type": "SettingReaderKind",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out from the factory's files at each read, never stored"
+      }
+    },
+    {
       "term": "Setting type",
       "meaning": "the type a workflow's page gives a setting it declares, served on `status.settings`: `string`, `number` or `boolean` (`SETTING_TYPES`, `packages/objects/src/words.ts`).",
       "type": "SettingType",

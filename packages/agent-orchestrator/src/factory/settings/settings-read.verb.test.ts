@@ -1,0 +1,168 @@
+/**
+ * A factory's settings read whole (`factorySettings`), over a factory made from a template whose workflows, one agent, one program and
+ * instruction each read a setting: every reader of each, a setting nothing reads, a file that does not read named beside the answer; a
+ * factory made from no template; the default factory. And, against the render itself, that a setting changes what is rendered exactly where
+ * an agent, a program or the factory is said to read it.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Effect } from 'effect';
+import type { FactorySettings } from 'objects';
+import { parse, stringify } from 'yaml';
+import { scratch } from 'test-kit/scratch';
+import { setKey } from '../../../test/step-key.ts';
+import { staged } from '../../../test/story.ts';
+import { teamCopy } from '../../../test/team.ts';
+import { templated } from '../../../test/templated.ts';
+import { told } from '../../../test/typed.ts';
+import { plantFactory, readFactoryAt } from '../../../testing.ts';
+import { OWNER } from '../../caller/index.ts';
+import type { Env } from '../../config/config.store.ts';
+import { factorySettings, runWith } from '../../runner.ts';
+import { engineOf } from '../../runtime-client.ts';
+import { declaredSettings } from '../../template/index.ts';
+import { treeDir } from '../applied/applied.store.ts';
+import { renderFactory, resolveSettings } from '../applied/index.ts';
+
+const ROOT = scratch('wf-settings-read-');
+const ENV: Env = { ...process.env, WF_ROOT: ROOT };
+const stage = staged({ runWith, main: told, engineOf, env: ENV });
+const { exportTemplate, openTemplate, reconciled } = templated(ROOT);
+
+const run = <A, E>(program: Effect.Effect<A, E, any>) => stage.runWith(stage.board().e, program) satisfies Promise<A>;
+const read = (name: string) => run(factorySettings(OWNER, name, { home: ROOT }));
+
+/** Who reads each setting `answer` lists, each reader a word. */
+const readersIn = ({ settings }: FactorySettings) =>
+  Object.fromEntries(
+    settings.map(({ name, readers }) => [
+      name,
+      readers.map((r) => (r.workflow === null ? `${r.kind} ${r.name}` : `${r.kind} ${r.workflow}/${r.name}`)).sort(),
+    ]),
+  );
+
+/** A setting's declaration, a string that says `fallback`. */
+const text = (fallback: string) => ({ type: 'string', description: 'What a test reads.', default: fallback });
+
+const PAGE =
+  "{ memory: { type: string, description: Memory., default: 1Gi }, probe: { type: string, description: A probe., default: 'true' } }";
+
+/** A template: the tests' team and a second workflow, with a setting read by each kind of reader and one, `spare`, by none. */
+function template() {
+  const repo = scratch('wf-settings-read-repo-');
+  fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
+  fs.mkdirSync(path.join(repo, 'workflows', 'tidy'));
+  fs.writeFileSync(path.join(repo, 'workflows', 'tidy', 'WORKFLOW.md'), `---\ndescription: Tidies.\nsettings: ${PAGE}\n---\nTidies.\n`);
+  fs.writeFileSync(
+    path.join(repo, 'workflows', 'tidy', 'sweep.md'),
+    '---\nkind: step\nplace: folder\n# ${{ settings.probe }}\nmemoryRequest: "${{ settings.memory }}"\n---\nSweep.\n',
+  );
+  stage.place().world.repository(repo, {});
+  stage.place().world.commit(repo, 'base');
+  const dir = path.join(scratch('wf-settings-read-template-'), 'team');
+  exportTemplate({ dir, from: repo });
+  const manifest = path.join(dir, 'nemia.yaml');
+  const doc = parse(fs.readFileSync(manifest, 'utf8'));
+  doc.spec.settings = { tone: text('plain'), guard: text('node guard.ts'), who: text('the team'), spare: text('unused') };
+  fs.writeFileSync(manifest, stringify(doc, { lineWidth: 0 }));
+  fs.writeFileSync(path.join(dir, 'NEMIA.md'), 'You serve ${{ settings.who }}.\n');
+  const words = path.join(dir, 'agents', 'implementer', 'instructions.md');
+  fs.appendFileSync(words, '\nWrite in a ${{ settings.tone }} tone.\n');
+  fs.mkdirSync(path.join(dir, 'programs', 'guard'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'programs', 'guard', 'program.yaml'),
+    "apiVersion: nemia.dev/v1alpha1\nkind: Program\nmetadata:\n  name: guard\n  description: Guards the runs.\nspec:\n  run: '${{ settings.guard }}'\n  writes: [guarded]\n",
+  );
+  setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', PAGE);
+  setKey(dir, 'workflows/dev/WORKFLOW.md', 'needs', "[{ name: ready, message: The machine is ready., check: '${{ settings.probe }}' }]");
+  setKey(dir, 'workflows/dev/implement.md', 'memoryRequest', '${{ settings.memory }}');
+  return { repo, dir };
+}
+
+/** The factory `name` made from the template and rendered once. */
+async function made(name: string) {
+  const { repo, dir } = template();
+  await stage.main(['factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`, '--set', 'memory=2Gi']);
+  await reconciled(readFactoryAt(ROOT, name) as Parameters<typeof reconciled>[0]);
+  return dir;
+}
+
+const READERS = {
+  guard: ['program guard'],
+  memory: ['step dev/implement', 'step tidy/sweep'],
+  probe: ['workflow dev'],
+  spare: [],
+  tone: ['agent implementer'],
+};
+
+describe("a factory's settings, and who reads each", () => {
+  test('each setting has its value, its default and exactly its readers, and one nothing reads has none', async () => {
+    await made('read');
+    const answer = await read('read');
+    assert.deepEqual(readersIn(answer), { ...READERS, who: ['factory read'] });
+    assert.deepEqual(answer.unread, []);
+    assert.equal(answer.savesApproved, true);
+    const memory = answer.settings.find((one) => one.name === 'memory');
+    assert.deepEqual([memory?.type, memory?.value, memory?.default, memory?.group], ['string', '2Gi', '1Gi', null]);
+  });
+
+  test('a step whose expressions do not parse is named, and the other readers still answer', async () => {
+    await made('broken');
+    const step = path.join(treeDir(ROOT, 'broken'), 'workflows', 'tidy', 'sweep.md');
+    fs.appendFileSync(step, '${{ if settings.memory }}\n');
+    const answer = await read('broken');
+    assert.deepEqual(
+      answer.unread.map((one) => one.file),
+      ['workflows/tidy/sweep.md'],
+    );
+    assert.deepEqual(readersIn(answer).memory, ['step dev/implement']);
+  });
+
+  test("where the template's kept source is gone, it is named, and the workflows' settings still answer", async () => {
+    await made('unkept');
+    fs.rmSync(path.join(ROOT, 'factories', 'unkept', 'applied-source'), { recursive: true, force: true });
+    const answer = await read('unkept');
+    assert.deepEqual(
+      answer.unread.map((one) => one.file),
+      ['nemia.yaml'],
+    );
+    assert.deepEqual(readersIn(answer), { memory: READERS.memory, probe: READERS.probe });
+  });
+
+  test("a problem of the template's kept source is named by its file, and every setting still answers with its readers", async () => {
+    await made('flawed');
+    const kept = path.join(ROOT, 'factories', 'flawed', 'applied-source');
+    const loose = path.join(kept, fs.readdirSync(kept)[0] ?? '', 'workflows', 'loose');
+    fs.mkdirSync(loose);
+    fs.writeFileSync(path.join(loose, 'step.md'), '---\nkind: step\n---\nDo it.\n');
+    const answer = await read('flawed');
+    assert.ok(answer.unread.some((one) => one.file.startsWith('workflows/loose')));
+    assert.deepEqual(readersIn(answer), { ...READERS, who: ['factory flawed'] });
+  });
+
+  test("a factory made from no template reads its workflows' own, and the default factory holds none", async () => {
+    const { repo } = template();
+    plantFactory(ROOT, 'handmade', JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['tidy'] }));
+    const answer = await read('handmade');
+    assert.deepEqual(readersIn(answer), { memory: ['step tidy/sweep'], probe: [] });
+    assert.deepEqual((await read('default')).settings, []);
+  });
+
+  test('a setting changes what is rendered outside the workflows exactly where an agent, a program or the factory reads it', async () => {
+    const dir = await made('drift');
+    const opened = openTemplate(dir);
+    const declared = declaredSettings(opened.folder, opened.text);
+    const rendered = (sets: readonly string[]) =>
+      JSON.stringify(renderFactory(opened, resolveSettings(declared, sets).settings, []).files.map((file) => file.text));
+    const { settings } = await read('drift');
+    assert.equal(settings.length, 6);
+    for (const { name, readers } of settings)
+      assert.equal(
+        rendered([`${name}=moved`]) !== rendered([]),
+        readers.some(({ kind }) => kind === 'agent' || kind === 'program' || kind === 'factory'),
+        name,
+      );
+  });
+});

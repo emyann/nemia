@@ -15,11 +15,11 @@ import { programsOf } from '../factory/applied/applied.store.ts';
 import { renderedAt, renderedOrNot, setsOf, type RenderedAt } from '../factory/applied/applied.verb.ts';
 import { filedFactory } from '../factory/door/factories.store.ts';
 import { workedOn, type Factory } from '../factory/factory.ts';
-import { offered } from '../factory/object/hire.verb.ts';
+import { declarationsOf, offeredDirs, type Declarations } from '../factory/settings/declared.verb.ts';
 import { stepFiles, stepFilled } from '../folder/folder.ts';
-import { BUILTIN_WORKFLOWS, BUILTIN_WORKFLOW_NAMES, workflowDirAt, workflowNeedsRead, workflowSettings } from '../folder/folder.store.ts';
+import { workflowDirAt, workflowNeedsRead, workflowSettings } from '../folder/folder.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { settingChange, type SettingDeclaration, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
+import { settingChange, type SettingsHeld } from '../setting/setting.ts';
 import { WorkflowError } from '../step/step.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { factoryDraftIn } from '../workflows/workflows.verb.ts';
@@ -27,9 +27,6 @@ import { settingsPairs, type SettingsFilled } from './settings-access.ts';
 
 /** The settings a proposal of a Factory names: each its value, or null to take the held one off, so its default is read again. */
 export type SettingsSent = Readonly<Record<string, SettingValue | null>>;
-
-/** Where the settings of a factory are declared: by name, and the words that say, of a name that is not, where and what to do instead. */
-type Declarations = { readonly declared: SettingsDeclared; readonly undeclared: (key: string) => string };
 
 /** The refusal of a change of the settings of the factory `name`, at the setting `key` where one is at fault. */
 const refused = (
@@ -45,50 +42,6 @@ const refused = (
       causes: [{ reason, field: `spec.objects[Factory/${name}].spec.settings${key === undefined ? '' : `.${key}`}` }],
     },
   });
-
-/** The names `declared` holds, as a refusal lists them. */
-const namesSaid = (declared: SettingsDeclared) => {
-  const names = Object.keys(declared).sort();
-  return names.length > 0 ? `those it declares are ${names.join(', ')}` : 'it declares none';
-};
-
-/** The settings the pages of the workflows at `dirs` declare, by name, the first page's where two declare one. */
-const pagesDeclare = (dirs: Iterable<string>) => {
-  const declared: Record<string, SettingDeclaration> = {};
-  for (const dir of dirs)
-    for (const [name, setting] of Object.entries(workflowSettings(dir))) if (!Object.hasOwn(declared, name)) declared[name] = setting;
-  return declared satisfies SettingsDeclared as SettingsDeclared;
-};
-
-/**
- * What `factory` declares: its template's settings, its add-ons' among them, where `render` is the template at the version the factory is
- * applied at; else those the workflows of its own tree declare, the rest known only once the factory is upgraded; and, made from no
- * template, those of the workflows it offers.
- */
-const declarationsOf = (factory: Factory, render: RenderedAt | undefined, dirs: ReadonlyMap<string, string>) => {
-  const { name, template, tree } = factory;
-  if (template === undefined) {
-    const declared = pagesDeclare(dirs.values());
-    return {
-      declared,
-      undeclared: () =>
-        `no workflow it offers declares it: ${namesSaid(declared)}. Name one of them, or declare it first under settings: in the WORKFLOW.md of the workflow that reads it`,
-    } satisfies Declarations;
-  }
-  if (render !== undefined)
-    return {
-      declared: render.declared,
-      undeclared: () => `the template ${render.name} declares no such setting: ${namesSaid(render.declared)}. Name one of them`,
-    } satisfies Declarations;
-  const declared = pagesDeclare(
-    [...dirs.values()].filter((dir) => tree !== undefined && dir.startsWith(`${path.resolve(tree)}${path.sep}`)),
-  );
-  return {
-    declared,
-    undeclared: (key) =>
-      `no workflow of its tree declares it, and its template does not render at ${template.version}, the version applied: upgrade it first, nemia factory upgrade ${name} --to <version> --set ${key}=<value> --dry-run`,
-  } satisfies Declarations;
-};
 
 /** Each setting `asked` judged by its declaration (`settingChange`), the first refused naming its fix. */
 const eachJudged = (name: string, { declared, undeclared }: Declarations, asked: SettingsSent) => {
@@ -160,9 +113,7 @@ export const settingsAsked = Effect.fn('settingsAsked')(
     const keys = Object.keys(asked);
     const only = keys.length === 1 ? keys[0] : undefined;
     const repo = workedOn(factory)[0];
-    const dirs = new Map(yield* offered({ name, hires: factory.hires, workflows: factory.workflows, tree: factory.tree, repo }, home));
-    for (const builtin of BUILTIN_WORKFLOW_NAMES)
-      if (factory.workflows.includes(builtin) && !dirs.has(builtin)) dirs.set(builtin, path.join(BUILTIN_WORKFLOWS, builtin));
+    const dirs = yield* offeredDirs(factory, home);
 
     const now = template === undefined ? undefined : yield* renderWith(template, held);
     const render = now === undefined || 'problems' in now || now.version !== template?.version ? undefined : now;

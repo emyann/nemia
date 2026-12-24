@@ -9,7 +9,7 @@ import type { FactoryCommand } from 'objects';
 import type { Runner } from '../runner.ts';
 import { factoryHome } from './home.ts';
 import { factoryMove } from './move.ts';
-import { factoryCommands, factoryPermissions, factoryServerSignIn } from './reads.ts';
+import { factoryCommands, factoryPermissions, factoryServerSignIn, factorySettings } from './reads.ts';
 import { factoryAdopt, factoryResolve, factoryUpgrade } from './templated.ts';
 import { factoryWords } from './words.ts';
 import { factoryAdd, factoryTrust } from './writes.ts';
@@ -23,6 +23,7 @@ export const FACTORY_RUNNERS: Readonly<Record<FactoryCommand, Runner>> = {
   'factory server sign-in': factoryServerSignIn,
   'factory commands': factoryCommands,
   'factory permissions': factoryPermissions,
+  'factory settings': factorySettings,
   'factory words': factoryWords,
   'factory trust': factoryTrust,
   'factory move': factoryMove,

@@ -1,7 +1,7 @@
 /**
  * The builtin templates on the api, on a scratch builtin folder, never the package's own: listed and read as `Template`s, and each one's
  * documents — its workflows, agents, skills and programs — served as the Workflows, Agents, Skills and Programs a namespace serves, read
- * from its render with its parameters' defaults, origin `builtin`, in no namespace, each step filled
+ * from its render with its settings' defaults, origin `builtin`, in no namespace, each step filled
  * by the template's
  * hires as in a factory applied from it; a document it lacks a 404, an unknown
  * template a 404, and one that does not render with its defaults a 422 on its documents while the template itself still reads.
@@ -39,8 +39,8 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(file, text);
 };
 
-/** The manifest of the template `name`, its `parameters` given as the YAML lines under `spec.parameters`, where it has any. */
-const manifest = (name: string, parameters?: string) =>
+/** The manifest of the template `name`, its `settings` given as the YAML lines under `spec.settings`, where it has any. */
+const manifest = (name: string, settings?: string) =>
   [
     'apiVersion: nemia.dev/v1alpha1',
     'kind: FactoryTemplate',
@@ -49,7 +49,7 @@ const manifest = (name: string, parameters?: string) =>
     '  description: A mill that presses drafts.',
     'spec:',
     '  version: 0.1.0',
-    ...(parameters === undefined ? [] : ['  parameters:', parameters]),
+    ...(settings === undefined ? [] : ['  settings:', settings]),
     '  hires:',
     '    press/draft: drafter',
     '  triggers:',
@@ -62,9 +62,9 @@ const manifest = (name: string, parameters?: string) =>
   ].join('\n');
 
 /** The template `name` in `folder`: one workflow, `press`, whose step `draft` the agent `drafter` fills, and one skill, `inking`. */
-function template(folder: string, name: string, parameters?: string) {
+function template(folder: string, name: string, settings?: string) {
   const at = path.join(folder, name);
-  write(path.join(at, 'nemia.yaml'), manifest(name, parameters));
+  write(path.join(at, 'nemia.yaml'), manifest(name, settings));
   write(path.join(at, 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a draft.\n---\nPress a draft.\n');
   write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nkind: step\nplace: git\n---\nDraft the page.\n');
   write(
@@ -104,7 +104,7 @@ function template(folder: string, name: string, parameters?: string) {
   );
 }
 
-/** A builtin folder holding `mill`, and `asks`, the same with a parameter that has no default. */
+/** A builtin folder holding `mill`, and `asks`, the same with a setting that has no default. */
 const folder = scratch('nemia-api-builtins-');
 template(folder, 'mill');
 template(folder, 'asks', '    budget:\n      type: number\n      description: dollars for a draft\n');
@@ -248,7 +248,7 @@ test('a document the template lacks is a 404, and so is every read of a template
   }
 });
 
-test('a template with a parameter that has no default does not render: its documents a 422, the template itself still read', async () => {
+test('a template with a setting that has no default does not render: its documents a 422, the template itself still read', async () => {
   assert.equal((await get('/api/templates/asks')).status, 200);
   for (const plural of ['workflows', 'agents', 'skills', 'programs']) {
     assert.equal((await get(`/api/templates/asks/${plural}`)).status, 422, `its ${plural} listed`);

@@ -146,7 +146,7 @@ function filedLines(filed: FactoryUpgraded) {
     first
       ? firstLine(name)
       : from === filed.to
-        ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${filed.to}`
+        ? `${name}: its ${addOns === undefined ? 'settings' : 'add-ons'} at ${filed.to}`
         : `${name}: ${from ?? UNKNOWN} → ${filed.to}`,
     ...addOnLines(addOns),
     `filed: ${file}`,

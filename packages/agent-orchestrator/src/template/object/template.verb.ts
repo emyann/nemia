@@ -150,17 +150,17 @@ function mcpServersOf(folder: { documents: ReadonlyMap<string, unknown> }) {
 }
 
 /** The keys a manifest gives the spec in, in the order they are read: `description` from its `metadata`, the rest from its `spec`. */
-const SPEC_KEYS = ['version', 'description', 'instruction', 'rules', 'parameters', 'hires', 'revisions', 'addOns', 'upgrade'] as const;
+const SPEC_KEYS = ['version', 'description', 'instruction', 'rules', 'settings', 'hires', 'revisions', 'addOns', 'upgrade'] as const;
 
-/** The spec of a template whose manifest gives none: no parameters, no hires. */
-const NO_SPEC: TemplateSpec = { parameters: {}, hires: {} };
+/** The spec of a template whose manifest gives none: no settings, no hires. */
+const NO_SPEC: TemplateSpec = { settings: {}, hires: {} };
 
-/** What the manifest gives the spec's `key`: `metadata` for the description, the settings `declared` for `parameters`, else `spec`. */
+/** What the manifest gives the spec's `key`: `metadata` for the description, the settings `declared` for `settings`, else `spec`. */
 const specKeyValue = (key: (typeof SPEC_KEYS)[number], manifest: Record<string, unknown>, declared: Readonly<Record<string, unknown>>) => {
   const written = isMap(manifest.spec) ? manifest.spec : {};
   const metadata = isMap(manifest.metadata) ? manifest.metadata : {};
   if (key === 'description') return metadata.description;
-  return key === 'parameters' ? declared : written[key];
+  return key === 'settings' ? declared : written[key];
 };
 
 /** The spec the manifest `doc` writes, each key kept where it decodes as `TemplateSpec`'s; each other a problem of `place`'s manifest. */
@@ -282,7 +282,7 @@ export const templateTree = Effect.fn('templateTree')(function* (name: string) {
     const problems = 'problems' in read ? read.problems : wiring !== undefined && 'error' in wiring ? [wiring.error] : [];
     return yield* Effect.fail(
       new Invalid({
-        message: `the template ${name} does not render with its parameters' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}Give each setting a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`,
+        message: `the template ${name} does not render with its settings' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}Give each setting a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`,
         details: { kind: 'Template', name },
       }),
     );

@@ -17,7 +17,7 @@ export const SDLC: Template = {
   spec: {
     version: '3.11.0',
     description: 'A software team: an idea to an intent, an intent to main through a design, an implement and a review.',
-    parameters: {
+    settings: {
       github: {
         type: 'boolean',
         description: 'Whether the factory judges and lands its work on GitHub.',

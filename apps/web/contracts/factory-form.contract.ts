@@ -61,7 +61,7 @@ const templateChoiceOfSpec = spec<(facts: TemplateChoiceFacts) => TemplateChoice
 /** `templateChoiceOf`'s type, which src/lib/factoryForm.ts takes. */
 export type TemplateChoiceOf = Implementation<typeof templateChoiceOfSpec>;
 
-/** Where the form says a refusal: under the name, under the template and its parameters, or at the form's foot beside Create. */
+/** Where the form says a refusal: under the name, under the template and its settings, or at the form's foot beside Create. */
 export type RefusalPlace = 'name' | 'template' | 'form';
 
 /**

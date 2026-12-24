@@ -1,8 +1,8 @@
 /**
  * The status columns of the runs' rows (`runStatusesWritten`, `runStatusesHeld`): the first observation of a run writes its row, the same
  * again keeps it so the head stands, a status that moved updates it, a run with no row is passed over, a run left unjudged is recorded as
- * so, and a status past what a record holds is recorded as a run left unjudged while the others are written as they are. A run removed while
- * the statuses are written is passed over too, and costs no other run its status.
+ * so, and a status past what a record holds is recorded as a run left unjudged while the others are written as they are. A run removed
+ * while the statuses are written is passed over too, and costs no other run its status.
  */
 import { test, vi } from 'vitest';
 import { scratch } from 'test-kit/scratch';

@@ -2,7 +2,8 @@
  * A run read alone while it is being removed is the run or a 404, never a run left unjudged: found, then gone with the steps it froze
  * before it is judged, it answers `NotFound`, as it would asked a moment later.
  *
- * On the stand-ins: the runtime's test engine, whose `list` a read asks between finding the run and judging it, and the test place.
+ * A boundary test because its engine is made by hand: the runtime's test engine, but for a `list` that removes the run as it is asked,
+ * between finding the run and judging it, which the stand-in has no way to be told. The place is the test place.
  */
 import { root } from '../../test/harness.ts';
 import { test } from 'vitest';

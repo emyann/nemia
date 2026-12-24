@@ -310,7 +310,7 @@
     },
     {
       "term": "Adoption",
-      "meaning": "a factory made by hand taken over in place by a template: `nemia factory adopt <name> --template … --dry-run` previews it as a plan with its digest, and `nemia factory adopt … --plan <digest>` writes it, the render staged as the factory's base and tree and the template named in its file; its name, repositories, schedules, instruction, cards, runs and stats stay. The plan is `AdoptPlan`, judged by `adoptRefusal` in `packages/agent-orchestrator/src/adopt/adopt.ts`.",
+      "meaning": "a factory made by hand taken over in place by a template: `nemia factory adopt <name> --template … --dry-run` previews it as a plan with its digest, and `nemia factory adopt … --plan <digest>` writes it, the render staged as the factory's base and tree and the template named in its file; its name, repositories, schedules, instruction, cards, runs and stats stay, and so does each setting it holds that the template or a workflow it will offer declares; the plan names the settings dropped. The plan is `AdoptPlan`, judged by `adoptRefusal` in `packages/agent-orchestrator/src/adopt/adopt.ts`.",
       "type": "AdoptPlan"
     },
     {

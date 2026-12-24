@@ -834,7 +834,8 @@ export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 /**
  * The preview of a hand-made factory's takeover by a template: what it keeps, the workflows added, dropped and kept, each hire changed,
  * the revisions policy before and after, the store's rules no longer read (their file, null where they hold no words), its runs waiting
- * or in flight and the policy they follow after, and each card and schedule it would strand; with the plan's digest and the adopt line.
+ * or in flight and the policy they follow after, each card and schedule it would strand, and the settings it drops; with the plan's
+ * digest and the adopt line.
  */
 export const FactoryAdoptPlan = Schema.Struct({
   kind: Schema.Literal('adopt').annotate({ description: 'Which preview this is: the takeover of a hand-made factory.' }),
@@ -886,6 +887,10 @@ export const FactoryAdoptPlan = Schema.Struct({
       ).annotate({ description: 'The cards the takeover would strand.' }),
       schedules: Schema.Array(Schema.String).annotate({ description: 'The schedules the takeover would strand.' }),
     }).annotate({ description: 'The cards and schedules the takeover would strand.' }),
+    dropped: Schema.Array(Schema.String).annotate({
+      description:
+        'The settings the factory holds that the takeover drops: neither the template nor a workflow it will offer declares them.',
+    }),
   }).annotate({ description: 'What the takeover changes of the factory.' }),
   digest: Schema.String.annotate({ description: "The plan's digest." }),
   line: Schema.String.annotate({ description: "The line that adopts the factory, with the plan's digest." }),

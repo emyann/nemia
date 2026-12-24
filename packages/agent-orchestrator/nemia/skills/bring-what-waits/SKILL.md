@@ -167,7 +167,7 @@ upgrade, merged three ways.
 ## A factory's takeover
 
 A factory made by hand can be taken over by a template, in place: its name, repositories, schedules, instruction, cards, runs and stats
-stay, and its workflows, hires and revisions policy become the template's. The takeover is the person's.
+stay, with each setting it holds that the template or a workflow it will offer declares, and its workflows, hires and revisions policy become the template's. The takeover is the person's.
 
 When they ask for one, preview it first with `nemia factory adopt <factory> --dry-run --template <name|folder|archive>` (`--set <key>=<value>` once per
 setting the template takes). It writes nothing, and prints the plan and its digest.
@@ -175,6 +175,7 @@ setting the template takes). It writes nothing, and prints the plan and its dige
 Bring it:
 
 - **What stays**: the factory, its repositories, its schedules and its instruction.
+- **The settings dropped**: each setting the factory holds that nothing will declare, by the name the plan gives it.
 - **What is rewired**: the workflows added and dropped, each hire added, dropped or changed, and the revisions policy before and after.
 - **The rules no longer read**: where the factory keeps rules of its own, the plan says they stop being told once the tree's are, and
   prints the `nemia factory words <factory> --rules <path>` line that writes them into the tree after the takeover; ask whether they want it.

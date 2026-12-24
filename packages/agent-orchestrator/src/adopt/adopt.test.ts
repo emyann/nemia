@@ -29,38 +29,43 @@ const adoption = (over: Partial<Adoption> = {}) => ({
 
 describe("a takeover's plan, row by row", () => {
   test('the workflows added and dropped, and each hire added, dropped or changed', () => {
-    const plan = adoptPlan(made, adoption(), [], null);
+    const plan = adoptPlan(made, adoption(), [], null, []);
     assert.deepEqual(plan.workflows, { added: ['c'], dropped: ['b'], kept: ['a'] });
     assert.deepEqual(plan.hires, [
       { step: 'a/x', kind: 'changed', was: 'p', now: 'q' },
       { step: 'c/y', kind: 'added', now: 'r' },
     ]);
-    assert.deepEqual(adoptPlan(made, adoption({ wiring: { workflows: ['a'], hires: {} } }), [], null).hires, [
+    assert.deepEqual(adoptPlan(made, adoption({ wiring: { workflows: ['a'], hires: {} } }), [], null, []).hires, [
       { step: 'a/x', kind: 'dropped', was: 'p' },
     ]);
   });
   test('what stays: the repositories, the schedules, whether it keeps an instruction, and its volumes', () => {
-    const plan = adoptPlan({ ...made, instruction: { store: true } }, adoption(), [], null);
+    const plan = adoptPlan({ ...made, instruction: { store: true } }, adoption(), [], null, []);
     assert.deepEqual(plan.kept, { schedules: ['a'], instruction: true, volumes: ['/r:rw'], settings: [] });
-    const mounting = adoptPlan({ ...made, volumes: [...made.volumes, { path: '/notes', readOnly: true }] }, adoption(), [], null);
+    const mounting = adoptPlan({ ...made, volumes: [...made.volumes, { path: '/notes', readOnly: true }] }, adoption(), [], null, []);
     assert.deepEqual(mounting.kept.volumes, ['/notes:ro', '/r:rw']);
     assert.ok(adoptLines(mounting, 'sha256:d', 'adopt').some((l) => l.includes('(/notes:ro, /r:rw)')));
-    const set = adoptPlan({ ...made, harnessSettings: { claude: { attribution: false } } }, adoption(), [], null);
+    const set = adoptPlan({ ...made, harnessSettings: { claude: { attribution: false } } }, adoption(), [], null, []);
     assert.deepEqual(set.kept.settings, ['claude.attribution']);
     assert.ok(adoptLines(set, 'sha256:d', 'adopt').some((l) => l.includes('its harness settings (claude.attribution)')));
   });
+  test('the settings dropped are named, on a line only where there is one', () => {
+    const lines = adoptLines(adoptPlan(made, adoption(), [], null, ['lost', 'old']), 'sha256:d', 'adopt');
+    assert.ok(lines.includes('settings dropped: lost, old'));
+    assert.ok(!adoptLines(adoptPlan(made, adoption(), [], null, []), 'sha256:d', 'adopt').some((l) => l.includes('dropped')));
+  });
   test('the revisions policy before and after: pinned by default, follow where the wiring says it', () => {
-    const plan = adoptPlan(made, adoption({ wiring: { workflows: ['a'], hires: {}, revisions: 'follow' } }), [], null);
+    const plan = adoptPlan(made, adoption({ wiring: { workflows: ['a'], hires: {}, revisions: 'follow' } }), [], null, []);
     assert.deepEqual(plan.revisions, { was: 'pinned', now: 'follow' });
     assert.ok(adoptLines(plan, 'sha256:d', 'adopt').some((l) => l.includes('pinned → follow')));
   });
   test("the store's rules are said unread, with the line that writes them into the tree", () => {
-    const lines = adoptLines(adoptPlan(made, adoption(), [], '/s/factories/f/RULES.md'), 'sha256:d', 'adopt');
+    const lines = adoptLines(adoptPlan(made, adoption(), [], '/s/factories/f/RULES.md', []), 'sha256:d', 'adopt');
     assert.ok(lines.some((l) => l.includes('nemia factory words f --rules /s/factories/f/RULES.md')));
-    assert.ok(!adoptLines(adoptPlan(made, adoption(), [], null), 'sha256:d', 'adopt').some((l) => l.includes('nemia factory words')));
+    assert.ok(!adoptLines(adoptPlan(made, adoption(), [], null, []), 'sha256:d', 'adopt').some((l) => l.includes('nemia factory words')));
   });
   test('the runs waiting or in flight are counted under the policy after', () => {
-    const plan = adoptPlan(made, adoption({ wiring: { workflows: ['a'], hires: {}, revisions: 'follow' } }), ['r2', 'r1'], null);
+    const plan = adoptPlan(made, adoption({ wiring: { workflows: ['a'], hires: {}, revisions: 'follow' } }), ['r2', 'r1'], null, []);
     assert.deepEqual(plan.runs, { ids: ['r1', 'r2'], policy: 'follow' });
   });
   test('a started card is not stranded, nor one naming no workflow; one filed for a dropped workflow is', () => {
@@ -70,7 +75,7 @@ describe("a takeover's plan, row by row", () => {
       { name: 'kept', workflow: 'a', started: false },
       { name: 'left', workflow: 'b', started: false },
     ];
-    const plan = adoptPlan({ ...made, schedules: {} }, adoption({ cards }), [], null);
+    const plan = adoptPlan({ ...made, schedules: {} }, adoption({ cards }), [], null, []);
     assert.deepEqual(
       plan.stranded.cards.map((c) => c.name),
       ['left'],
@@ -78,14 +83,14 @@ describe("a takeover's plan, row by row", () => {
     assert.deepEqual(plan.stranded.schedules, []);
   });
   test('a schedule of a dropped workflow is stranded, and the plan then offers no adopt line', () => {
-    const plan = adoptPlan({ ...made, schedules: { b: { cron: '0 9 * * *', brief: 'b', since: 'x' } } }, adoption(), [], null);
+    const plan = adoptPlan({ ...made, schedules: { b: { cron: '0 9 * * *', brief: 'b', since: 'x' } } }, adoption(), [], null, []);
     assert.deepEqual(plan.stranded.schedules, ['b']);
     const lines = adoptLines(plan, 'sha256:d', 'nemia factory adopt f');
     assert.ok(!lines.some((l) => l.includes('nemia factory adopt f')));
     assert.ok(lines.some((l) => l.includes('nemia delete schedules/b -n f')));
   });
   test('a plan that strands nothing carries its digest and the adopt line', () => {
-    const lines = adoptLines(adoptPlan(made, adoption(), [], null), 'sha256:d', 'nemia factory adopt f --plan sha256:d');
+    const lines = adoptLines(adoptPlan(made, adoption(), [], null, []), 'sha256:d', 'nemia factory adopt f --plan sha256:d');
     assert.ok(lines.some((l) => l.includes('sha256:d')));
     assert.ok(lines.some((l) => l.includes('nemia factory adopt f --plan sha256:d')));
   });

@@ -272,10 +272,13 @@ const aboveIn = (paths: readonly string[], denied: readonly string[]) => {
   return [...new Set(above)];
 };
 
-/** The nearest folder above this file that holds `node_modules`: what the runtime's own bins import. */
+/**
+ * The nearest folder above this file whose `node_modules` holds `effect`, which the runtime's own bins import: a workspace's own
+ * `node_modules` may hold a tool's cache and nothing else, its packages being installed above it.
+ */
 const installRoot = () => {
   let dir = import.meta.dirname;
-  while (!exists(path.join(dir, 'node_modules')) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  while (!exists(path.join(dir, 'node_modules', 'effect')) && path.dirname(dir) !== dir) dir = path.dirname(dir);
   return dir;
 };
 

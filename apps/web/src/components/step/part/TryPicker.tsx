@@ -7,7 +7,8 @@ import { useNavigate } from '@tanstack/react-router';
 import type { StepTry } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
 import { setTry } from '@/lib/tryAddress';
-import { Label, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Choice, ChoiceGroup } from '@/components/look';
+import { Label } from '@/components/ui/ds';
 import { triesByRound } from '../Closeout';
 
 /** The picker of the tries of the step `step`, showing `shown`. */
@@ -23,27 +24,21 @@ export function TryPicker({ step, tries, shown }: { step: string; tries: readonl
       resetScroll: false,
     });
   return (
-    <SegmentedButton
-      aria-label={`Which try of ${step}`}
-      data-try-picker={step}
-      selectionMode="single"
-      disallowEmptySelection
-      selectedKeys={[String(shown)]}
-      onSelectionChange={(keys) => pick(Number([...keys][0]))}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1"
-    >
-      {triesByRound(tries).map(({ round, tries: ofRound }) => (
-        <span key={round} data-round={round} className="flex items-center">
-          <Label size="small" component="span" colorRole="on-surface-variant" className="me-2 uppercase">
-            round {round}
-          </Label>
-          {ofRound.map((t) => (
-            <Segment key={t.try} id={String(t.try)} data-try={t.try} className="flex-none">
-              {t.current ? `try ${t.try} (current)` : `try ${t.try}`}
-            </Segment>
-          ))}
-        </span>
-      ))}
-    </SegmentedButton>
+    <div data-try-picker={step}>
+      <ChoiceGroup aria-label={`Which try of ${step}`} value={String(shown)} onChange={(n) => pick(Number(n))} className="gap-x-3 gap-y-1">
+        {triesByRound(tries).map(({ round, tries: ofRound }) => (
+          <span key={round} data-round={round} className="flex flex-wrap items-center gap-0.5">
+            <Label size="small" component="span" colorRole="on-surface-variant" className="me-2 uppercase">
+              round {round}
+            </Label>
+            {ofRound.map((t) => (
+              <Choice key={t.try} id={String(t.try)} data-try={t.try}>
+                {t.current ? `try ${t.try} (current)` : `try ${t.try}`}
+              </Choice>
+            ))}
+          </span>
+        ))}
+      </ChoiceGroup>
+    </div>
   );
 }

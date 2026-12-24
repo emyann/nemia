@@ -853,7 +853,7 @@ test('a step of several tries keeps its own try picker, its tries by round and t
   const run = runWith('round 2 of 3');
   const step = { ...run.steps[0], ...coded('running (working)'), attempts: threeTries[2].attempts, tries: threeTries, shown: 3 };
   const html = await partOf(withStep(run, step));
-  const picker = /<div[^>]*data-try-picker="review"[\s\S]*?<\/div>/.exec(html)?.[0];
+  const picker = /<div[^>]*data-try-picker="review"[\s\S]*?<\/div><\/div>/.exec(html)?.[0];
   assert.ok(picker, `a try picker: ${html}`);
   assert.deepEqual(
     [...picker.matchAll(/data-round="(\d+)"/g)].map((m) => m[1]),

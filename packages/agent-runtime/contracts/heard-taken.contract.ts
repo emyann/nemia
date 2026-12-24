@@ -28,18 +28,16 @@ const heardTakenSpec = spec<(keptAt: number | null, saidAt: number, now: number)
     },
     newerIsTaken: {
       description: 'A reading newer than the kept one is taken, since the newest is the one the plan is at',
-      condition: ({ input: [keptAt, saidAt, now], output }) =>
-        keptAt === null || !hasBeen(saidAt, now) || !(saidAt > keptAt) || output,
+      condition: ({ input: [keptAt, saidAt, now], output }) => keptAt === null || !hasBeen(saidAt, now) || !(saidAt > keptAt) || output,
     },
     keptStandsAgainstNoNewer: {
       description: 'A reading no newer than a kept one from a moment that has been leaves it, so the same reading is never written twice',
-      condition: ({ input: [keptAt, saidAt, now], output }) =>
-        keptAt === null || !hasBeen(keptAt, now) || saidAt > keptAt || !output,
+      condition: ({ input: [keptAt, saidAt, now], output }) => keptAt === null || !hasBeen(keptAt, now) || saidAt > keptAt || !output,
     },
     keptFromAheadGivesWay: {
-      description: 'A kept reading from a moment that has not been gives way to any from one that has, so none stands in front of the true ones',
-      condition: ({ input: [keptAt, saidAt, now], output }) =>
-        keptAt === null || hasBeen(keptAt, now) || !hasBeen(saidAt, now) || output,
+      description:
+        'A kept reading from a moment that has not been gives way to any from one that has, so none stands in front of the true ones',
+      condition: ({ input: [keptAt, saidAt, now], output }) => keptAt === null || hasBeen(keptAt, now) || !hasBeen(saidAt, now) || output,
     },
   },
 });

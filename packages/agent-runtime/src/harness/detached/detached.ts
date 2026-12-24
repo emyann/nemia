@@ -27,6 +27,7 @@ import { readTranscript } from '../transcript.ts';
 import { countRead, readText } from '../../core/engine/tally.ts';
 import { instantNow } from '../../core/engine/now.ts';
 import { elapsedMs, type Instant } from '../../core/clock.ts';
+import { ownBytesOf } from '../../core/own-bytes.ts';
 import { quote } from '../../core/quote.ts';
 import { outputIn, saidFilesAt, saidWhen, type SaidMemo } from './said.ts';
 import { compactOps } from './compact.ts';
@@ -42,6 +43,7 @@ import { workerBoundsOf, type DetachedOptions } from './detached-options.ts';
 import { startable, startWorker } from './start-worker.ts';
 import { hostBackend } from '../host.ts';
 import type { Backend, Wrap, WrapFile } from '../backend.ts';
+import { CLOSEOUT_FILE, ownFolderOf, writtenFile } from './own-folder.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import type { HarnessIO } from './harness-io.ts';
 import type { Capability } from '../declaration.ts';
@@ -77,11 +79,11 @@ export type HarnessSpec = {
    * What this harness needs to know about the machine before it runs — read from disk, from git —
    * kept out of `command` so that stays a pure function of what it is given. Merged into the `io`
    * the command receives. A throw refuses the spawn: nothing has run, and the attempt ends
-   * `unstartable` in its words. `beside` names a file beside the run's own under the end it is given (`<name>.<end>`), which
-   * the runner keeps with the run's — `forget` removes it, `kept` lists it — for a harness whose process writes a file of its
-   * own there (a job's bridge, `bridgeFile`); an end of `json` is the runner's own, and refused.
+   * `unstartable` in its words. `own` gives the path of a file by its name in the run's own folder
+   * (`own-folder.ts`), made empty before this is called and the one place under the runtime's store a walled harness writes: for a
+   * harness whose process writes a file of its own there (a job's bridge, `bridgeFile`), read back by `writtenBy`.
    */
-  prepare?: (r: SpawnRequest, beside: (end: string) => string) => Partial<HarnessIO>;
+  prepare?: (r: SpawnRequest, own: (file: string) => string) => Partial<HarnessIO>;
   /**
    * This spec with its program looked for first in `harnessBin` (`EngineOptions.harnessBin`), at every spawn: what the engine runs in
    * its place where it is given one. Absent: the spec runs as it is, its `cmd` found as it names it.
@@ -378,25 +380,38 @@ const sayingUnread = <A, E>(look: Effect.Effect<{ value: A; warnings: readonly s
   );
 
 /**
- * The ends of the JSON files beside a run's that are not run files: its closing statement, its schema, its MCP config, its spawn
- * request.
+ * The ends of the JSON files beside a run's that are not run files: its schema, its MCP config, its spawn request, and the closing
+ * statement of a run started before it had a folder of its own.
  */
 const NO_RUN_FILES = ['.closeout.json', '.schema.json', '.mcp.json', '.request.json'];
+
+/** The path of the run of `spec` under `name` in its harness's folder, with no end: what each of its files is named from. */
+const runPathOf = (spec: Pick<HarnessSpec, 'name'>, root: string, name: string) => path.join(root, 'runs', spec.name, safe(name));
+
+/**
+ * Where the session of the run of `spec` under `name` wrote `file` (`writtenFile`), for its runner to read as what a session wrote.
+ * Undefined where what stands at its folder's path is none of the runner's making.
+ * @param spec The harness, by its name.
+ * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
+ * @param name The run's name.
+ * @param file The file's name, as `prepare` was given it to name (`HarnessSpec.prepare`).
+ */
+export const writtenBy = (spec: Pick<HarnessSpec, 'name'>, root: string, name: string, file: string) =>
+  writtenFile(runPathOf(spec, root, name), file);
 
 const runFileOf = (spec: HarnessSpec, root: string, name: string) => path.join(root, 'runs', spec.name, `${safe(name)}.json`);
 
 /**
- * A file beside the run of `spec` under `name`, `<name>.<end>`, kept with the run's own: what a spec's `prepare` is given to name one
- * of its process's (`HarnessSpec.prepare`), and what its runner reads it by. An end of `json` would be listed as a run file, and is
- * refused.
+ * A file the runner keeps beside the run of `spec` under `name`, `<name>.<end>`, which no session writes. An end of `json` would be
+ * listed as a run file, and is refused.
  * @param spec The harness, by its name.
  * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
  * @param name The run's name.
  * @param end The file's end, a lowercase word other than `json`.
  */
-export const besideRun = (spec: Pick<HarnessSpec, 'name'>, root: string, name: string, end: string) => {
+const besideRun = (spec: Pick<HarnessSpec, 'name'>, root: string, name: string, end: string) => {
   if (end === 'json' || end.endsWith('.json') || !/^[a-z][a-z.-]*$/.test(end))
-    throw new Error(`\`${end}\` is no end for a file beside a run: give a lowercase word other than \`json\`, as \`bridge\` is`);
+    throw new Error(`\`${end}\` is no end for a file beside a run: give a lowercase word other than \`json\`, as \`stop\` is`);
   return path.join(root, 'runs', spec.name, `${safe(name)}.${end}`);
 };
 const inboxFileOf = (spec: HarnessSpec, root: string, name: string) => path.join(root, 'runs', spec.name, `${safe(name)}.inbox.jsonl`);
@@ -609,8 +624,8 @@ const sessionFilesOf = (spec: HarnessSpec, root: string) => {
 };
 
 /**
- * A detached runner's `forget`: the session's run file and every file beside it, each named by the run's name and an end
- * after a dot; the harness's own record of its conversation, when the spec keeps one, left and named.
+ * A detached runner's `forget`: the session's run file and every file beside it, its own folder whole among them, each named by the
+ * run's name and an end after a dot; the harness's own record of its conversation, when the spec keeps one, left and named.
  */
 const forgetRunOf = (spec: HarnessSpec, root: string) =>
   ((session, { dry }) =>
@@ -620,16 +635,17 @@ const forgetRunOf = (spec: HarnessSpec, root: string) =>
     })) satisfies NonNullable<RunnerOps['forget']>;
 
 /** The harness's `command` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the rest as it was. */
-const walledOf = <C extends { cmd: string; args: string[] }>(wrap: Wrap | undefined, command: C, io: HarnessIO) =>
-  wrap ? { ...command, ...wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io) }) } : command;
+const walledOf = <C extends { cmd: string; args: string[] }>(wrap: Wrap | undefined, command: C, io: HarnessIO, own: string) =>
+  wrap ? { ...command, ...wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io, own) }) } : command;
 
-/** The files the runner named for a harness's command, which a wall gives back: what it reads, and what it writes. */
-const walledFilesOf = (io: HarnessIO) =>
+/**
+ * What the runner named for a harness's command, which a wall gives back: the files it reads, and the run's own folder (`own`), the one
+ * path it writes.
+ */
+const walledFilesOf = (io: HarnessIO, own: string) =>
   [
     ...[io.closeoutSchemaFile, io.mcpConfigFile, io.requestFile, io.drainFile].flatMap((p) => (p === undefined ? [] : [{ path: p }])),
-    ...[io.closeoutFile, io.bridgeFile, io.holdFile, io.heardFile].flatMap((p) =>
-      p === undefined ? [] : [{ path: p, write: true as const }],
-    ),
+    { path: own, write: true },
   ] satisfies WrapFile[];
 
 /** How a spawn's worker is started: its log, whether it starts bare where its scope is refused, and this spawn's secrets. */
@@ -726,20 +742,20 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
 /**
  * The runner of a detached harness: a worker per session (`bin/ae-worker.ts`), and the directory `runs/<spec's name>`
  * under `root` as its registry, read fresh every pass, the same shape as `claude agents`. Beside each run file: the
- * harness's output (`.log`), what was read of it once the run was over (`.said`, `harness/detached/said.ts`), its closeout
- * and the closeout's schema, its MCP config, the spawn request where its spec reads one (`.request.json`, left out of the
- * listing as the closeout and the schema are), its inbox (`.inbox.jsonl`, so never read as a run file), and a stop asked of it
- * (`.stop`: a file of its own, so the run file keeps one writer, the worker, and not `.json`, so never a run file).
+ * harness's output (`.log`), what was read of it once the run was over (`.said`, `harness/detached/said.ts`), the folder
+ * its session writes, its closeout in it (`.own`, `own-folder.ts`), the closeout's schema, its MCP config, the spawn request where its spec
+ * reads one (`.request.json`, left out of the listing as the schema is), its inbox (`.inbox.jsonl`, so never read as a run file), and a
+ * stop asked of it (`.stop`: a file of its own, so the run file keeps one writer, the worker, and not `.json`, so never a run file).
  *
  * A look told which sessions to read (`observeFor`) reads each one's own run file, output and closeout, and no other run's;
  * `observe` lists them all (`readAll`), for the views and verbs that read every session. A run file is listed by its name
- * alone: a closeout, a schema or an MCP config is also JSON, and a payload that carried a `name` would otherwise be read as a
+ * alone: a schema or an MCP config is also JSON, and a payload that carried a `name` would otherwise be read as a
  * session. Listed, a half-written file, one in no shape a worker writes, or one gone between the listing and the read, is
  * skipped: the next pass reads it whole. Asked for by name, one there that cannot be read is `unread`, never gone.
  *
  * What a run said, as a sighting carries it:
  *
- * - `statementOf`: the harness's final answer, if it wrote one, with no time: `spawn` cleared the file before it launched the
+ * - `statementOf`: the harness's final answer, if it wrote one, with no time: `spawn` made its folder anew before it launched the
  *   run, so the run's own process wrote it, and a resumed run's parent wrote its own under its own name. Text that does not
  *   parse is carried as text — what counts as a valid closeout is the reader's business, not the runner's.
  * - `outputOf`: what the spec reads in the harness's output, whose statement has no time for the same reason: `spawn`
@@ -949,12 +965,26 @@ const resumedOf = <C>(spec: HarnessSpec, r: SpawnRequest, carried: (resumeFrom: 
 /** What a look at a run finds: its sighting, a warning, or both. */
 type Looked = { sighting?: Sighting; warning?: string };
 
+/** The closing statement the session of the run of `spec` under `name` wrote (`detachedOps`), its bytes counted; none if it wrote none. */
+const statementOf = (spec: HarnessSpec, root: string, name: string) => {
+  const file = writtenBy(spec, root, name, CLOSEOUT_FILE);
+  let bytes: Buffer | null;
+  try {
+    bytes = file === undefined ? null : ownBytesOf(file);
+  } catch {
+    return undefined;
+  }
+  if (bytes === null) return undefined;
+  countRead(bytes.length);
+  const text = bytes.toString('utf8');
+  return { payload: Option.getOrElse(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text), () => text) };
+};
+
 /** `detachedOps`, its workers' bounds read. */
 const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof workerBoundsOf> & { wake: string }, backend: Backend) => {
   const dir = path.join(root, 'runs', spec.name);
   const runFile = (name: string) => runFileOf(spec, root, name);
   const logFile = (name: string) => path.join(dir, `${safe(name)}.log`);
-  const closeoutFile = (name: string) => path.join(dir, `${safe(name)}.closeout.json`);
   const schemaFile = (name: string) => path.join(dir, `${safe(name)}.schema.json`);
   const mcpFile = (name: string) => path.join(dir, `${safe(name)}.mcp.json`);
   const requestFile = (name: string) => path.join(dir, `${safe(name)}.request.json`);
@@ -974,16 +1004,6 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
       } catch {}
     }
     return out;
-  };
-
-  const statementOf = (name: string) => {
-    let text: string;
-    try {
-      text = readText(closeoutFile(name));
-    } catch {
-      return undefined;
-    }
-    return { payload: Option.getOrElse(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text), () => text) };
   };
 
   const outputs: SaidMemo = new Map();
@@ -1006,7 +1026,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
     const { as, output, warning } = lookOf(spec, name, run, word, () => outputOf(name, run, word), logFile(name));
     if (as === 'unread') return { warning } satisfies Looked as Looked;
     const usage = usageOf(run, output?.read, all);
-    return withSpent(spec, run, sightingOf(name, run, word, statementOf(name), output, usage, as === 'failed'), warning);
+    return withSpent(spec, run, sightingOf(name, run, word, statementOf(spec, root, name), output, usage, as === 'failed'), warning);
   };
 
   return {
@@ -1019,9 +1039,8 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
           const streams = { stdout: streamFileOf(dir, r.name, 'stdout'), stderr: streamFileOf(dir, r.name, 'stderr') };
           outputs.delete(r.name);
           const io = spawnFiles(spec, r, {
-            beside: (end) => besideRun(spec, root, r.name, end),
+            run: runPathOf(spec, root, r.name),
             schema: schemaFile(r.name),
-            answer: closeoutFile(r.name),
             mcp: mcpFile(r.name),
             request: requestFile(r.name),
             log: logFile(r.name),
@@ -1030,7 +1049,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
             launched: launchedFile(r.name),
             streams,
           });
-          const { cmd, args, env, ranIn } = walledOf(wrap, spec.command(r, io), io);
+          const { cmd, args, env, ranIn } = walledOf(wrap, spec.command(r, io), io, ownFolderOf(runPathOf(spec, root, r.name)));
           const input = spawnInput(spec, r, inboxFile(r.name));
           const plan = {
             name: r.name,

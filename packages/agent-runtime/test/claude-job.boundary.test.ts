@@ -200,10 +200,10 @@ test(
     const asks = wrote(dir, 'taken.jsonl').filter((r) => (r as { subtype?: string }).subtype === 'remote_control');
     assert.equal(asks.length, 1, 'one bridge control request');
     assert.equal((asks[0] as { keep_session_on_exit?: boolean }).keep_session_on_exit, false, "a job's claude.ai session closes with it");
-    const files = fs.readdirSync(path.join(root, 'runs', 'claude'));
+    const files = fs.readdirSync(path.join(root, 'runs', 'claude'), { recursive: true });
     assert.ok(
-      files.some((f) => f.endsWith('.bridge')),
-      `the facts on a file beside the run, not only in a process's memory: ${files}`,
+      files.some((f) => String(f).endsWith('.own/bridge')),
+      `the facts on a file in the run's own folder, not only in a process's memory: ${files}`,
     );
   },
 );

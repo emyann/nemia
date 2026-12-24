@@ -8,18 +8,19 @@ import { RunnerError } from './error.ts';
 import type { SessionKept } from './seam.ts';
 
 /**
- * The answer of the harness `harness`'s `forget`: each of `files` that is there, removed unless `dry`, and what `left` names,
+ * The answer of the harness `harness`'s `forget`: each of `files` that is there, removed unless `dry`, a folder with
+ * all in it and a link itself, never what it leads to, and what `left` names,
  * asked as the files are. A file already gone is no error, and not in the answer; one that cannot be removed fails the verb.
  * @param harness The harness's name, which a failure is worded by.
- * @param files The session's files to remove.
+ * @param files The session's files and folders to remove.
  * @param left Names what is left of the session that is not removed, asked once the files are.
  * @param dry Whether only to say what would be removed, removing nothing.
  */
 export const forgetFiles = (harness: string, files: readonly string[], left: () => readonly string[], dry: boolean) =>
   Effect.try({
     try: () => {
-      const there = files.filter((file) => fs.existsSync(file));
-      if (!dry) for (const file of there) fs.rmSync(file, { force: true });
+      const there = files.filter((file) => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined);
+      if (!dry) for (const file of there) fs.rmSync(file, { recursive: true, force: true });
       return { files: there, left: [...left()] };
     },
     catch: (cause) => new RunnerError({ verb: 'forget', message: `${harness}: ${cause instanceof Error ? cause.message : String(cause)}` }),

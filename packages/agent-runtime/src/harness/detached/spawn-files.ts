@@ -1,20 +1,21 @@
 /**
  * The files a spawn clears and writes beside a detached run before it launches the worker, and what the written ones say to the
  * harness (`HarnessIO`): the schema its answer must take and where to write it, the MCP config a command line names, what the spec
- * prepares, and the spawn request itself for a spec that reads it (`HarnessSpec.needsRequest`). `detachedOps`' spawn alone calls
- * this, once, before it launches the worker.
+ * prepares, the run's own folder made for what its harness writes, and the spawn request itself for a spec that reads it
+ * (`HarnessSpec.needsRequest`). `detachedOps`' spawn alone calls this, once, before it launches the worker.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import type { SpawnRequest } from '../seam.ts';
 import { sessionMcp, writeMcpConfig } from '../mcp.ts';
 import type { HarnessIO, HarnessSpec } from './detached.ts';
+import { CLOSEOUT_FILE, ownFolderMade } from './own-folder.ts';
 
 /** Where each of a run's files goes, by what it holds: the names `detachedOps` keeps for the run. */
 type SpawnAt = {
-  /** A file beside the run's own under an end (`besideRun`), for what the spec prepares. */
-  beside: (end: string) => string;
+  /** The run's path with no end, whose own folder is made here (`ownFolderMade`). */
+  run: string;
   schema: string;
-  answer: string;
   mcp: string;
   request: string;
   log: string;
@@ -27,29 +28,29 @@ type SpawnAt = {
 
 /**
  * The files for the run `r` of `spec`, written, and the `io` they give its command. What the previous attempt under the name left
- * goes first — its answer, its output and its streams, what was read of that output, its own request, who its worker was, and the
- * stop asked of it, which its worker would otherwise read as asked of this one and start nothing. A spec with `needsRequest` is handed its
- * servers in the request and names no config file, though its own config under the name is written or cleared all the same, so a
- * re-spawn leaves no servers behind; `sessionMcp` is read on either road, since it is what refuses a `projectMcp` name the
- * checkout does not declare, before anything runs. The request is written owner-only: it carries the task's `config`, whose `mcp`
- * may hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`) are left out: the worker holds
- * them in its environment.
+ * goes first — its own folder whole, its answer in it, its output and its streams, what was read of that output, its own request, who its
+ * worker was, and the stop asked of it, which its worker would otherwise read as asked of this one and start nothing. A spec with
+ * `needsRequest` is handed its servers in the request and names no config file, though its own config under the name is written or cleared
+ * all the same, so a re-spawn leaves no servers behind; `sessionMcp` is read on either road, since it is what refuses a `projectMcp` name
+ * the checkout does not declare, before anything runs. The request is written owner-only: it carries the task's `config`, whose `mcp` may
+ * hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`) are left out: the worker holds them
+ * in its environment.
  * @param spec The harness the run is spawned on.
  * @param r The spawn asked for: the schema of its final answer, its servers, its `cwd` and `config`.
  * @param at Where each of the run's files goes.
  */
 export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
-  for (const f of [at.answer, at.log, at.kept, at.stop, at.launched, at.request, ...Object.values(at.streams)])
-    fs.rmSync(f, { force: true });
+  for (const f of [at.log, at.kept, at.stop, at.launched, at.request, ...Object.values(at.streams)]) fs.rmSync(f, { force: true });
+  const own = ownFolderMade(at.run);
   let io: HarnessIO = {};
   if (r.closeoutSchema) {
     fs.writeFileSync(at.schema, JSON.stringify(r.closeoutSchema));
-    io = { closeoutSchemaFile: at.schema, closeoutFile: at.answer };
+    io = { closeoutSchemaFile: at.schema, closeoutFile: path.join(own, CLOSEOUT_FILE) };
   }
   const mcp = sessionMcp(r.cwd, r.config);
   const mcpConfigFile = writeMcpConfig(at.mcp, spec.needsRequest ? undefined : mcp);
   if (mcpConfigFile) io = { ...io, mcpConfigFile };
-  io = { ...io, ...spec.prepare?.(r, at.beside) };
+  io = { ...io, ...spec.prepare?.(r, (file) => path.join(own, file)) };
   if (!spec.needsRequest) return io;
   const { secretEnv: _handedToTheWorker, ...request } = r;
   fs.writeFileSync(at.request, JSON.stringify({ request, io }), { mode: 0o600 });

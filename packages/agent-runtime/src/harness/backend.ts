@@ -53,7 +53,10 @@ export type Processes = 'own' | 'shared';
  */
 export type Need = { readonly met: true } | { readonly met: false; readonly words: string };
 
-/** One file a session's harness reads or writes at a path the runner named, which the wall must give back: `write` where it writes it. */
+/**
+ * One file or folder a session's harness reads or writes at a path the runner named, which the wall must give back: `write` where it
+ * writes it. One to write is there already, made by the runner, and is refused otherwise.
+ */
 export type WrapFile = { readonly path: string; readonly write?: true };
 
 /**

@@ -21,6 +21,7 @@ import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
 import { declaredSettings } from './declared.ts';
+import { dutiesRefused } from './duties.ts';
 import { BARE_HOST, startingOriginRefusals } from './starting-origin.ts';
 import { removedOutputRefusals } from './removed-outputs.ts';
 import { removedRefusals } from './upgrade-add-ons.ts';
@@ -291,9 +292,11 @@ function requiredLabelsRefusals(held: Held) {
 const CONDITION_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
- * What a program declares that cannot run or write: a `run:` that is blank, and a condition it writes whose name no check could wait on.
+ * What a program declares that cannot run or write: a `run:` that is blank, a condition it writes whose name no check could wait on, and
+ * a duty that names nothing (`dutiesRefused`).
  */
 function programRefusals(held: Held) {
+  const refusedDuties = dutiesRefused([...held.programs].map(([name, { writes, duties }]) => ({ name, writes, duties })));
   return [...held.programs].flatMap(([name, spec]) => {
     const file = `programs/${name}/program.yaml`;
     const blank =
@@ -313,7 +316,10 @@ function programRefusals(held: Held) {
         at: ['spec', 'writes', i],
         message: `the program ${name} writes \`${written}\`, which is no condition's name: lower-case letters, digits and dashes, opening on a letter.`,
       }));
-    return [...blank, ...names] satisfies Refusal[];
+    const duties = refusedDuties
+      .filter((refused) => refused.name === name)
+      .map(({ at, message }) => ({ file, at: ['spec', ...at], message }));
+    return [...blank, ...names, ...duties] satisfies Refusal[];
   });
 }
 

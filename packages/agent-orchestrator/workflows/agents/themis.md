@@ -10,7 +10,43 @@ context: 400k
 claude:
   fence:
     permissionMode: auto
-    disallowedTools: SendMessage, CronCreate, CronDelete, RemoteTrigger, Bash(git push), Bash(git push:*), Bash(*pkill *), Bash(*killall *), Bash(*kill *pgrep*), Bash(*pgrep*kill *), Bash(*xargs kill*), Bash(claude *--bg*), Bash(claude *--background*), Bash(claude *remote-control*), Edit(//**/.claude/settings.local.json), Edit(~/.claude/settings.json), Edit(~/.claude.json), mcp__playwright__browser_run_code_unsafe, mcp__github__merge_pull_request, mcp__github__pull_request_review_write, mcp__github__push_files, mcp__github__create_or_update_file, mcp__github__delete_file, mcp__github__actions_run_trigger, Bash(nemia service install:*), Bash(nemia service uninstall:*), Bash(nemia service restart:*), Bash(nemia upgrade:*), Bash(nemia up:*), Bash(nemia tick:*), Bash(nemia claude-token set:*), Bash(nemia claude-token rm:*), Bash(nemia template export:*), Bash(nemia template pack:*), Bash(nemia template unpack:*), Bash(nemia frontmatter rewrite:*), Bash(nemia config:*), Bash(nemia pair:*), Read(~/.config/nemia/**), Bash(*nemia/config.yaml*), Bash(nemia doctor carry:*), Bash(nemia factory home:*), Bash(nemia open:*), Bash(*WF_SESSION_TOKEN=*), Bash(unset *WF_SESSION_TOKEN*), Bash(*env -u*), Bash(*env --unset*), Bash(*env -i*), Bash(*env - *), Bash(*env --ignore-environment*), Bash(*/credential), Bash(*/credential *), Bash(*/credential"*), Bash(*/credential'*), Read(~/.agent-workflows/credential), Edit(~/.agent-workflows/factories/**), Edit(~/.agent-workflows/workflows/**), Edit(~/.agent-workflows/inbox/**)
+    # What reaches past the step and the wall a session runs behind does not hold, each group with why. The wall holds the rest: the store,
+    # its credential and definitions, the client's config and whatever else of the home the session is not given.
+    disallowedTools:
+      # Messages, schedules and triggers that reach past the step's own session.
+      - SendMessage
+      - CronCreate
+      - CronDelete
+      - RemoteTrigger
+      # A push. The wall leaves the network open and lets a credential through: a session is given the daemon's environment and the person's
+      # git configuration, either of which may hold a token, and on macOS the keychain and the ssh agent answer it.
+      - Bash(git push)
+      - Bash(git push:*)
+      # A kill by name. On Linux and WSL2 the wall gives a session a process namespace of its own; on macOS it gives none, so a kill reaches
+      # the daemon and every other run's processes.
+      - Bash(*pkill *)
+      - Bash(*killall *)
+      - Bash(*kill *pgrep*)
+      - Bash(*pgrep*kill *)
+      - Bash(*xargs kill*)
+      # A session started by hand, in the background or under remote control, which no fence reaches. On macOS, with no process namespace to
+      # end it, it outlives the step.
+      - Bash(claude *--bg*)
+      - Bash(claude *--background*)
+      - Bash(claude *remote-control*)
+      # The harness's settings, whose allows would widen this fence for every later session: the wall lets a session write its workspace and
+      # the harness's own folder.
+      - Edit(//**/.claude/settings.local.json)
+      - Edit(~/.claude/settings.json)
+      - Edit(~/.claude.json)
+      # GitHub's merge, its approval, its writes of files and its run trigger, made over the network, which the wall leaves open: a reviewer
+      # reads.
+      - mcp__github__merge_pull_request
+      - mcp__github__pull_request_review_write
+      - mcp__github__push_files
+      - mcp__github__create_or_update_file
+      - mcp__github__delete_file
+      - mcp__github__actions_run_trigger
 output: themis.schema.json
 view: themis.view.json
 ---

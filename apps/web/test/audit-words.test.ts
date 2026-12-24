@@ -1,12 +1,13 @@
 /**
  * A recorded write in a person's words (`src/lib/auditWords.ts`): every endpoint that writes has its own, and none that does not; a
  * step's write names the step and its run; one that did not go through is said as tried, refused under 500 and failed from there; a
- * take-back is told from the ask it takes back; and the writes fall on the days of the person's own zone.
+ * take-back is told from the ask it takes back; an edit made outside Nemia names what it changed and nobody; and the entries fall on the
+ * days of the person's own zone.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { READS_BY_POST, REQUEST_ATTRIBUTES, type AuditEvent } from 'objects';
-import { auditBy, auditDays, auditSaid, DEEDS } from '../src/lib/auditWords.ts';
+import { READS_BY_POST, REQUEST_ATTRIBUTES, type AuditEvent, type OutsideEdit } from 'objects';
+import { auditBy, auditDays, auditSaid, DEEDS, outsideSaid } from '../src/lib/auditWords.ts';
 
 const event = (over: Partial<AuditEvent>) =>
   ({
@@ -96,4 +97,35 @@ test('the writes fall on the days of the zone asked, in the order they came', ()
     ['2026-12-06', 1],
     ['2026-12-05', 2],
   ]);
+});
+
+/** An edit made outside Nemia to what `objectRef` names. */
+const outside = (objectRef: OutsideEdit['objectRef']) =>
+  ({
+    auditID: 'o',
+    noticedTimestamp: '2026-12-06T03:00:00Z',
+    origin: 'outside',
+    objectRef,
+    files: [{ path: 'tree/workflows/dev/plan.md', change: 'changed' }],
+  }) satisfies OutsideEdit;
+
+test('an edit made outside Nemia says what it changed and where, and names nobody', () => {
+  const said = (objectRef: OutsideEdit['objectRef']) => {
+    const { what, name, done, factory } = outsideSaid(outside(objectRef));
+    return [`${what} ${name} ${done}`, factory];
+  };
+  assert.deepEqual(said({ resource: 'workflows', name: 'dev', namespace: 'kit' }), ['The workflow dev was changed outside Nemia', 'kit']);
+  assert.deepEqual(said({ resource: 'agents', name: 'scribe', namespace: 'kit' }), ['The agent scribe was changed outside Nemia', 'kit']);
+  assert.deepEqual(said({ resource: 'factories', name: 'kit' }), ['The factory kit was changed outside Nemia', null]);
+});
+
+test('an edit made outside Nemia falls on the day it was noticed, in the zone asked', () => {
+  const entries = [event({ requestReceivedTimestamp: '2026-12-06T08:00:00Z' }), outside({ resource: 'factories', name: 'kit' })];
+  assert.deepEqual(
+    auditDays(entries, 'America/Toronto').map((day) => [day.day, day.events.length]),
+    [
+      ['2026-12-06', 1],
+      ['2026-12-05', 1],
+    ],
+  );
 });

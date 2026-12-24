@@ -78,4 +78,14 @@ export { Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinte
 export { UngrantedCall, UngrantedCallList, UngrantedCallStatus, UngrantedCallsGroup, UngrantedRow } from './ungranted.ts';
 export { User, UserList, UserStatus, UserToken, UsersGroup } from './user.ts';
 export { AuthGroup, SelfSubjectReview, UserInfo } from './auth.ts';
-export { AuditEvent, AuditEventList, AuditGroup, AuditObjectRef } from './audit.ts';
+export {
+  auditAt,
+  AuditEntry,
+  AuditEvent,
+  AuditEventList,
+  AuditGroup,
+  AuditObjectRef,
+  isOutsideEdit,
+  OutsideEdit,
+  OutsideEditFile,
+} from './audit.ts';

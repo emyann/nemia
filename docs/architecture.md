@@ -182,7 +182,8 @@ A check that waits on a condition is judged again by the tick once that conditio
 and its harness's pool, the highest priority first (`agent-runtime/src/core/admission.ts`); the orchestrator hands it the ceiling
 (`WF_MAX_CONCURRENT`) and files each step's momentum as its task's priority, and keeps its run slots (`src/cap/cap.ts`, `WF_MAX_RUNS`). A
 turn carries a priority of its own where its answer gives one (`Engine.answer`'s `priority`), and the engine keeps room for the turns
-at a priority or above (`keptRoom`: places beyond the ceiling, memory within the machine's room), kept by admission alone; while it is
+at a priority or above (`keptRoom`: places beyond the ceiling, memory within the machine's room), kept by admission alone, and may
+lend that memory, never the places, to the pools the orchestrator names (`memoryLentTo`: its checks); while it is
 `unschedulable` for a pool, the wait of every queued task there says so: a pause is so for every pool but `machine`, the server's own jobs. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
 is the orchestrator's (`storeAdmission`, `src/runtime-client.ts`).
 
@@ -444,7 +445,8 @@ each step's tries whole and what it was told, which are its sub-resources, each 
 factory, `default` for none; another namespace's is a 404), the route of the run's `record` read's own object (`nemia record` takes its record, its lines and what it concluded as `?include=` parts), and refuses any `?view=` with a 422 naming what to read instead. The runs are a `RunList` at
 `GET /api/runs` and `GET /api/namespaces/<factory>/runs`, paged by `?limit=` and `?continue=` and selected by `?labelSelector=`, for
 a client and for the board: its floor, strips and pickers read the RunList whole, and its frame the RunList asked by state
-(`?fieldSelector=status.state=<state>`, `==` or `!=`), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
+(`?fieldSelector=status.state=<state>`, `==` or `!=`), by a duty it owes (`status.owes=<duty>`, `==` or `!=`, by which a factory's program
+follows the runs that wait on it), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
 which the floor reads the runs nobody decided beside those not finished), which counts them by a query of the `runs` table (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
 newest first by their own `continue` token. **Known limit:** a finished run's status record is rewritten only when something names
 that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
@@ -518,6 +520,13 @@ append-only record, plain rows with no revision and no change log (nothing compa
 time; `nemia audit` and the board's Audit log read it. Each entry carries the command that takes the write back where one exists
 (`writeTakeBack`); no new take-back is built for it. Of a request's body it keeps only the words given with the write (`words`), for the endpoints
 `apps/api/src/audit` names.
+
+**An edit made outside Nemia** is in the same list, as an entry of its own shape (`OutsideEdit`) that names nobody. It is told from Nemia's own write by the factory ledger
+(`packages/agent-orchestrator/src/audit/ledger.store.ts`), kept beside the entries in `db/audit.db`: what each file a factory's definitions are read from in its own folder held (its `tree/`, `RULES.md` and
+`NEMIA.md`) when Nemia last wrote them or last looked. Every write Nemia makes to those files runs in `nemiaWrites`, which opens a write in the ledger before it and takes the files as they stand after; the daemon looks every five
+seconds (`outsideEditSweep`), and a difference with no write open, still for ten seconds, is recorded and taken (`ledgerTurn`, proved by `packages/agent-orchestrator/contracts/outside-edit.contract.ts`). A look
+reads the ledger and the files as they stand, so an edit made while the daemon was stopped is found when it starts. A file the daemon cannot read is logged, and the ledger keeps what it holds of it until it can. Nothing is refused or undone. **A new writer of a factory's files runs in `nemiaWrites`**, or its write
+is reported as made outside, and is a row of the table in `packages/agent-orchestrator/test/definition-writers.test.ts`.
 
 ## The controllers
 
@@ -984,6 +993,10 @@ one:
   the store and the function together, and another refuses a file of `src` besides the store that names those facts.
 - **What a state means elsewhere is a table over the states** — the words said of it, what a pass does under it — typed
   `Record<State, …>`, so a state added with no line fails the typecheck. A reader never re-derives the state from the facts.
+
+A duty a factory's program holds in a run's setup or teardown is written so: `dutyMove` (`src/duty/duty.ts`) is its machine,
+`src/runs/duties.store.ts` its one writer, asked by the pass, by the teardown's sweep and by an answer (`nemia condition <run> <duty>`), and
+its contract, `contracts/run-duty.contract.ts`, names no run, so a step or a session may hold one later by the same machine.
 
 **Where a state is worked out and never written, there is no move to ask for.** A run's status is `assess`'s reading of its steps on
 every pass: nothing writes it, so it has no event and no writer, and the second and third parts above do not apply to it. What applies

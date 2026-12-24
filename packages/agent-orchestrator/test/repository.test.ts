@@ -21,6 +21,7 @@ const PKG = path.join(import.meta.dirname, '..');
 const OWNERS: Readonly<Record<string, readonly string[]>> = {
   runs: ['runs'],
   run_asks: ['runs'],
+  run_duties: ['runs'],
   run_said: ['runs'],
   run_children: ['runs'],
   card_claims: ['runs'],

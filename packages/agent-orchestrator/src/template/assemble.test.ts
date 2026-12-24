@@ -167,6 +167,17 @@ describe('a template assembled with add-ons is a template: each step in its plac
     assert.equal(textOf(made, 'workflows/dev/security.view.json'), VIEW);
     assert.equal(textOf(made, 'workflows/dev/security.gate-view.json'), `${VIEW}\n`);
   });
+  test("a setting read by a check's memoryRequest: alone is declared on the page of the step it is added to, as one its run: reads is", () => {
+    const made = assemble(
+      extending(
+        'heavy',
+        '      checks: [ { name: heavy, memoryRequest: "${{ settings.heavyMemory }}", run: ./heavy } ]\n  settings:\n    heavyMemory: { type: string, description: What it asks., default: 2560Mi }\n',
+      ),
+    );
+    assert.deepEqual(made.problems, []);
+    const { block } = splitFrontmatter('WORKFLOW', textOf(made, 'workflows/dev/WORKFLOW.md'));
+    assert.match(block ?? '', /settings:\n +heavyMemory:/);
+  });
   test("an extension adds a closeout field, words, a check, a deny and a setting, beside the step's own", () => {
     const made = assemble(
       extending(

@@ -816,14 +816,14 @@ test("the live host's pause names this process, so the daemon's pass lifts it on
   }
 });
 
-test('--size auto on a 16 GiB, 8 CPU machine writes four sessions asking 2.5 GiB under 8 GiB each and a check asking 3 GiB, 2 GiB kept, read back off the unit; --bind writes the address and marks the store exposed', async () => {
+test('--size auto on a 16 GiB, 8 CPU machine writes four sessions asking 2.5 GiB under 8 GiB each, no request of a check, 2 GiB kept, read back off the unit; --bind writes the address and marks the store exposed', async () => {
   const { host } = hostOf({ lease: { kind: 'none' }, unitPid: null, size: { memoryMiB: 16384, cpus: 8 } });
   const done = await install({ size: 'auto', bind: '100.64.0.7' }, host);
   const env = new Map(unitRead(fs.readFileSync(UNIT, 'utf8')).env);
   assert.equal(env.get('WF_MAX_CONCURRENT'), '4');
   assert.equal(env.get('WF_MEMORY_LIMIT'), '8192Mi');
   assert.equal(env.get('WF_MEMORY_REQUEST'), '2560Mi');
-  assert.equal(env.get('WF_CHECK_MEMORY_REQUEST'), '3072Mi');
+  assert.equal(env.has('WF_CHECK_MEMORY_REQUEST'), false, 'a check that names nothing asks the daemon’s small default');
   assert.equal(env.has('WF_MEMORY_RESERVED'), false, 'the floor is the default, not written');
   assert.equal(env.get('NEMIA_BIND'), '100.64.0.7');
   assert.equal(env.get('WF_EXPOSED'), '1');

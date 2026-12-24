@@ -24,6 +24,7 @@ import {
   CANCEL,
   concludedOf,
   CONDITION,
+  dutyAnswered,
   dropInformed,
   factoryOrNone,
   HOLD,
@@ -57,6 +58,7 @@ import {
   type RunList,
   type RunApprove,
   type RunConditionWrite,
+  type RunDutyWrite,
   type RunPrune,
   type RunRefresh,
   type RunRetry,
@@ -397,6 +399,14 @@ const written = (at: At & { readonly step: string; readonly condition: string },
     };
   });
 
+/**
+ * The duty `at.condition` of the run answered (`nemia condition <run> <duty>`), by the caller the request is (`Served.caller`, by its
+ * session token), for the asking the body names: refused to anyone but a person or the program that declares it now, for a duty the run
+ * has not, for one nobody asked yet and for another asking. Answers where the duty stands once it is written.
+ */
+const dutyWritten = (at: At & { readonly condition: string }, payload: RunDutyWrite) =>
+  acted(at, async (s) => ({ duty: await s.inRequest(dutyAnswered({ runId: at.name, duty: at.condition, ...payload, caller: s.caller })) }));
+
 export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
   handlers
     .handle('listAll', ({ query }) => page(undefined, query))
@@ -456,6 +466,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
       acted(params, (s) => s.inRequest(ROUTE.handler({ runId: params.name, step: params.step, route }))),
     )
     .handle('condition', ({ params, payload }) => written(params, payload))
+    .handle('duty', ({ params, payload }) => dutyWritten(params, payload))
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
     .handle('record', ({ params: { name }, query: { include } }) => {

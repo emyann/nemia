@@ -14,8 +14,11 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { AskTakenOf } from './ask-take-back.contract.ts';
 
-/** An entry as a read filters it: when it was written, in milliseconds since the epoch, and the username of who wrote it. */
-export type AuditFiltered = { readonly at: number; readonly username: string };
+/**
+ * An entry as a read filters it: when it was written or noticed, in milliseconds since the epoch, and the username of who wrote it, null
+ * for an edit made outside Nemia, whose author nobody knows, so a read that names a user never holds one.
+ */
+export type AuditFiltered = { readonly at: number; readonly username: string | null };
 
 /** What a read asks: one user's writes (null: every user's) since a time (null: every entry kept). */
 export type AuditAsked = { readonly user: string | null; readonly since: number | null };

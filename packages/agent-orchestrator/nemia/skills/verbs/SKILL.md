@@ -186,7 +186,9 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                endpoint, what it was aimed at, how it was answered and its take-back
                                where one exists. --user keeps one user's writes, --since 12h (s, m,
                                h or d) or --since-time <ISO time> keeps the writes after a time.
-                               Reads are not recorded, and nor are the writes of nemia --local
+                               Reads are not recorded, and nor are the writes of nemia --local.
+                               A factory's files changed outside Nemia are listed too, with what
+                               changed; --user leaves them out, since nothing says who made them
                                each tool's words: tools.md#audit
                                on the port: audit
   nemia pairings ls
@@ -402,7 +404,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                nemia cancel <runId>, and start again.
                                each tool's words: tools.md#route
                                on the port: route
-  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
+  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
                                write a condition a check of the step waits on (condition: <name> in its checks:): True lets
                                the step go on, False refuses it as a failed check is (it counts against retries:, then waits
                                on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -419,6 +421,10 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
                                says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
                                writes it, at the gate or once the step is approved; a wait is met by the work it names.
+                               nemia condition <runId> <name>, with no step: answer a duty a program of the factory holds in the
+                               run's setup or teardown. True says it is done, and typed by a person skips it; False says it failed
+                               and Unknown that it is under way, and it is owed still. Only the program that declares it now or a
+                               person writes it, once it was asked; --try is the asking it speaks of, else the one it is on.
                                each tool's words: tools.md#condition
                                on the port: condition
   nemia refresh <runId> [<step>] [--base [--message <text>] [--off]]
@@ -733,9 +739,9 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                in flight of its sessions, stops that pid and starts the service
                                (checks and jobs run on, as nemia service restart --help says).
                                --size auto: the sessions at once and each one's memory limit and
-                               request, and what a check asks, read off this machine
-                               (WF_MAX_CONCURRENT, WF_MEMORY_LIMIT, WF_MEMORY_REQUEST,
-                               WF_CHECK_MEMORY_REQUEST; no memory one on macOS), each but one --env
+                               request, read off this machine with room for a heavy check
+                               (WF_MAX_CONCURRENT, WF_MEMORY_LIMIT, WF_MEMORY_REQUEST;
+                               no memory one on macOS), each but one --env
                                gives; the floor kept, WF_MEMORY_RESERVED, is its default (an eighth
                                of the machine, 1 GiB at least). On systemd it also writes
                                <name>-sessions.slice, its MemoryMax at the machine less that floor,

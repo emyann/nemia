@@ -8,11 +8,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Clock, Effect } from 'effect';
 import { isCommandNode } from '../command-node/index.ts';
+import { dutiesHolding, dutiesIn, heldNow } from '../duty/index.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
+import { dutyHoldersAt } from '../program/program.verb.ts';
+import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { Retry } from '../retry/index.ts';
 import type { Refusal } from '../refusal/refusal.ts';
+import { RunDoor } from '../runs/runs.store.ts';
 import { isScript } from '../script/script.store.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { Round } from '../status/status.ts';
@@ -142,7 +146,31 @@ const readyOn = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, nam
 });
 
 /**
- * The setup of a pass, before it files: each worktree a filing due needs and is not on disk made again from its branch, at its path
+ * The setup duties of the run's programs asked, before anything of it is made, and whether one keeps it from filing. A run whose teardown
+ * duties were asked has every duty opened again first, since what its setup made may be gone. Who holds each is read now and written where
+ * it moved, so a duty no program declares any more holds nothing. The run handed in carries the duties as they are left.
+ */
+const heldByDuties = Effect.fnUntraced(function* (f: Setting, now: number) {
+  const { run } = f;
+  if (!run.duties?.length) return false;
+  const { duties } = yield* RunDoor;
+  const id = RunId.read(run.id);
+  if (dutiesIn(run, 'teardown').some((duty) => duty.mark !== 'idle')) run.duties = yield* duties.reopen(id);
+  const open = dutiesIn(run, 'setup').filter((duty) => duty.mark !== 'done');
+  if (open.length === 0) return false;
+  const holders = (yield* dutyHoldersAt(f.home))(run.factory);
+  if (open.some((duty) => duty.mark === 'idle' || heldNow(duty, holders) !== duty))
+    run.duties = (yield* duties.ask(id, 'setup', holders)) ?? run.duties;
+  return dutiesHolding(dutiesIn(run, 'setup'), now, null).length > 0;
+});
+
+/** Whether `due` holds anything the setup comes before: a try that only stops what came before it needs none. */
+const filesAnything = (due: Filed) =>
+  due.tries.some((r) => !r.stopFirst) || due.rounds.length > 0 || due.checks.length > 0 || due.ready.length > 0;
+
+/**
+ * The setup of a pass, before it files: the duties its programs hold asked, and nothing filed while one the run needs is not done
+ * (`heldByDuties`); then each worktree a filing due needs and is not on disk made again from its branch, at its path
  * (`workspaceMove`), and what of the filing is ready to go, a step whose worktree failed left out until its next attempt. A ready step's
  * new worktree is cut as it is filed (`cutFor`). A run that cuts no worktree, and one whose worktrees all stand, files as it was due.
  * @param f The pass's filing, whose run is written.
@@ -150,8 +178,10 @@ const readyOn = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, nam
  */
 export const setUp = Effect.fn('setUp')(function* (f: Setting, due: Filed) {
   const { run } = f;
-  if (!isRepositoryRun(run) || !run.isolate) return due;
   const now = yield* Clock.currentTimeMillis;
+  if (filesAnything(due) && (yield* f.mayFile) && (yield* heldByDuties(f, now)))
+    return { tries: due.tries.filter((r) => r.stopFirst), rounds: [], checks: [], ready: [] } satisfies Filed;
+  if (!isRepositoryRun(run) || !run.isolate) return due;
   const held = new Set<string>();
   const tried = due.tries.filter((r) => !r.stopFirst).map((r) => r.step);
   const filed = new Set([...tried, ...due.rounds.map((r) => r.target), ...due.checks]);

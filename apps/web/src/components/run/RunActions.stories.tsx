@@ -40,6 +40,7 @@ const OVER: ListedRun = {
   onDisk: { worktrees: false, files: true },
   setup: [],
   teardown: null,
+  owes: [],
 };
 
 /** Every run the stories draw. */

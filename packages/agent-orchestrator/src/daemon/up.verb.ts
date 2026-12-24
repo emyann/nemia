@@ -43,6 +43,7 @@ import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { teardown } from '../teardown/teardown.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
+import { outsideEditSweep } from '../audit/outside-edit.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { journalsMoved } from '../task-events/task-events.store.ts';
 import { proposalKeyspace } from '../proposal/proposal.store.ts';
@@ -416,11 +417,11 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * once the first pass has answered and every `NEEDS_EVERY` after, it reads the store's readiness over that memory (`readied`),
  * and hands each pass the latest read, whose moves the pass writes to the feed: `not ready` while a piece a run waits on is
  * missing, `ready` once none is. On another it reads the definitions' files again every `DEFINITIONS_EVERY` for the index
- * (`definitionSweep`), and compacts the keyspace every `KEYSPACE_COMPACT_EVERY` (`compaction`), keeping at least the last 5
- * minutes of revisions a watch can start from. All of it with its event loop watched (`eventLoopWatched`): the loop's delay
- * recorded into a histogram exported with the rest (`EVENT_LOOP_DELAY`), and a stall of a second or more logged once, naming the
- * span that was running as the loop came back; and its memory recorded every 10 s (`memoryWatched`), its V8 heap and its resident
- * size, exported beside it (`MEMORY`).
+ * (`definitionSweep`), looks at the factories' files for edits made outside Nemia (`outsideEditSweep`), and compacts the keyspace
+ * every `KEYSPACE_COMPACT_EVERY` (`compaction`), keeping at least the last 5 minutes of revisions a watch can start from. All of it with
+ * its event loop watched (`eventLoopWatched`): the loop's delay recorded into a histogram exported with the rest (`EVENT_LOOP_DELAY`), and
+ * a stall of a second or more logged once, naming the span that was running as the loop came back; and its memory recorded every 10 s
+ * (`memoryWatched`), its V8 heap and its resident size, exported beside it (`MEMORY`).
  * @param e The engine every pass runs on, whose sessions the daemon holds.
  * @param options Its interval, its repository, its kind and the rest of what it runs with (`UpOptions`).
  */
@@ -464,6 +465,16 @@ const stillOwned = (home: string, held: TakenStore['held'], holder: HolderKind) 
       : Effect.void;
   });
 
+/** The settings a sweep reads later, read as the daemon starts, so one that does not read stops it there. */
+const settingsRead = (config: Settings) => [
+  config.verifyRest,
+  config.keepWorktrees,
+  config.teardownSucceededDays,
+  config.teardownFailedDays,
+  config.teardownDutyHours,
+  config.dutyLateMinutes,
+];
+
 /** The daemon `up` runs with its event loop watched: its doc says what it does. */
 const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, models, scope }: UpOptions) =>
   Effect.gen(function* () {
@@ -472,7 +483,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const unheld = yield* Effect.try({ try: () => limitRefusal(config, scope), catch: (err) => err });
     if (unheld) return yield* Effect.fail(unheld);
     yield* Effect.try({
-      try: () => [config.verifyRest, config.keepWorktrees, config.teardownSucceededDays, config.teardownFailedDays],
+      try: () => settingsRead(config),
       catch: (err) => err,
     });
     const taken = yield* Effect.acquireRelease(
@@ -512,6 +523,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(over(e)(nemiaController()));
     yield* Effect.forkScoped(factoryController());
     yield* Effect.all([Effect.forkScoped(clones()), Effect.forkScoped(compaction()), Effect.forkScoped(definitionSweep())]);
+    yield* Effect.forkScoped(outsideEditSweep());
     yield* Effect.forkScoped(needs(memo));
     const finished = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
     const ws = freshWorkingSet({ finished });

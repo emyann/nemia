@@ -58,7 +58,12 @@ export const TABLE_ABOUT: Record<string, string> = {
   frozen: 'What runs froze, kept once under the digest of its content, which each run that names it points to.',
   servers: 'The MCP servers of each factory, one row for each factory.',
   changes: 'A log of every write to the store, one row each, which clients that follow changes read.',
-  audit_events: 'The writes the api took, one row for each, by the day it took them and who made them, kept 30 days.',
+  audit_events:
+    'The writes the api took and the edits of factories’ files made outside Nemia, one row for each, by day and by who made a write, kept 30 days.',
+  factory_ledgers: 'The factories whose definition files are watched for edits made outside Nemia, one row for each.',
+  factory_ledger_files:
+    'What each definition file of a factory held when Nemia last wrote or looked at it, one row for each file: its digest and, for text, its content.',
+  factory_ledger_writes: 'The writes Nemia has open on factories’ files, one row for each, removed as the write ends.',
   card_files: 'The files each inbox card carries, one row for each file of each card.',
   card_tries: 'The tick’s last try to start each inbox card, one row for each card it tried.',
   cards: 'The inbox cards, one row for each, with when it was filed and its document.',
@@ -79,6 +84,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   proposal_objects: 'The objects a proposal adds, changes or removes, in order, on each side of it.',
   proposals: 'The proposals, one row for each, with their phase, title and the files they use.',
   run_asks: 'The asks of each run, waiting and spent, one row for each, with the step they are about.',
+  run_duties:
+    'The duties each run holds of its factory’s programs, one row for each, with how often and when it was asked and its last answer.',
   tries:
     'The tries of each run, one row for each try of a step, with the task it filed and, once it ended, its figures: cost, time, the verdict of its checks, the wait at its gate and the calls refused.',
   checks: 'The checks of each try, one row for each, with the task that ran it, how long it ran and its verdict.',

@@ -1,10 +1,12 @@
 /**
  * The Audit door over a keyspace in memory: entries of several days are read newest first, a page and its `continue` skip and repeat none
- * across a day, `since` and `user` narrow the read, and the sweep removes the days before the kept ones and keeps the boundary day.
+ * across a day, an edit made outside Nemia among them by when it was noticed and never in a user's read; `since` and `user` narrow the
+ * read, and the sweep removes the days before the kept ones and keeps the boundary day.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
+import type { OutsideEdit } from 'objects';
 import type { AuditEventRecord } from './audit.model.ts';
 import { auditDoorMemory } from './memory.store.ts';
 import { auditRecords, AuditDoor } from './audit.store.ts';
@@ -119,4 +121,31 @@ test('the read of a day and a user is answered by the rows, the entries of anoth
     mine.map((e) => e.auditID),
     ['b'],
   );
+});
+
+test('an edit made outside Nemia is ordered and paged by when it was noticed, and a read that names a user, none among them, leaves it out', async () => {
+  const outside = {
+    auditID: 'o',
+    noticedTimestamp: '2026-12-02T10:30:00.000Z',
+    origin: 'outside',
+    objectRef: { resource: 'workflows', name: 'dev', namespace: 'team' },
+    files: [{ path: 'tree/workflows/dev/plan.md', change: 'removed' }],
+  } satisfies OutsideEdit;
+  const read = await on(
+    Effect.gen(function* () {
+      yield* (yield* AuditDoor).events.record(outside);
+      const first = yield* auditRead({ limit: 3 });
+      return {
+        first,
+        second: yield* auditRead({ limit: 3, continue: first.metadata.continue }),
+        bob: yield* auditRead({ user: 'bob', limit: null }),
+        nobody: yield* auditRead({ user: '', limit: null }),
+      };
+    }),
+  );
+  assert.deepEqual(
+    [read.first, read.second, read.bob, read.nobody].map((page) => page.items.map((e) => e.auditID)),
+    [['d', 'c', 'o'], ['b', 'a'], ['b'], []],
+  );
+  assert.deepEqual(read.first.items[2], outside);
 });

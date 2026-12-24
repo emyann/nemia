@@ -117,6 +117,11 @@ Every write the api takes is recorded: who made it, what it was aimed at, the wo
 what happened, link to what was written and, under *To undo, run*, offer the take-back command to copy. Only the owner reads it, entries are kept 30 days, reads and
 previews (`--dry-run`) are not recorded, and a write made with `--local` never reaches the api, so it is not there.
 
+A file of a factory changed outside Nemia (in an editor, by a script, over ssh) is in the same list, as *The workflow build was changed outside Nemia*: the
+factory, the workflow, agent or skill, each file with its diff, and when it was noticed, about ten seconds after the last save, or when the daemon starts if it was stopped. The edit takes effect as it always did.
+Nemia cannot know who made it, so the entry names nobody and `--user` leaves it out. It covers what a factory's definitions are read from in its own folder: everything under `factories/<name>/tree/`, and
+its `RULES.md` and `NEMIA.md`. Your library and the repositories a factory works on are not watched. The diff is kept 30 days with its entry, so a secret typed into a definition is there too.
+
 ## Reading what an agent handed on
 
 A step's closeout is read with `nemia step <run> <step>`: the daemon keeps its tasks as rows of the store's database
@@ -401,12 +406,21 @@ each asks is `WF_MEMORY_REQUEST` (a Kubernetes quantity, `2560Mi`), else its lim
 the machine, 1 GiB at least. A step that does not fit waits, and `nemia get runs` says so in its note: `waits for memory: needs 6Gi, 2.5Gi
 free`. A server already installed keeps the settings its person wrote: nothing rewrites its unit. With a limit and no request, each
 session asks its whole limit, so a machine sized for its sessions' limits may admit fewer than `WF_MAX_CONCURRENT`. A step's check asks
-its own `memoryRequest:` where it names one (an item of `checks:`), else its step's `checkMemory:`, else `WF_CHECK_MEMORY_REQUEST` (`3072Mi` from `--size auto`, the highest peak of one of its commands), else what a session asks.
+its own `memoryRequest:` where it names one (an item of `checks:`), else its step's `checkMemory:`, else `WF_CHECK_MEMORY_REQUEST`, else
+`256Mi` (or `WF_MEMORY_LIMIT` where that is lower), never what a session asks. A check known to be heavy names its own amount. In a factory
+on sdlc these are settings: `checkMemoryRequest` (`256Mi`) for every check that names none, `localCheckMemoryRequest` (`2560Mi`) for `local`,
+`implementCheckMemoryRequest` (empty: the small default) for the factory's own `implementCheck`, to set at `2560Mi` where that command builds,
+typechecks or tests, and github-landing's `roundCheckMemoryRequest` (`2560Mi`) for `round`. Where the repository declares CI, `local` only
+prints a line: empty its amount as you upgrade the factory, `--set localCheckMemoryRequest=`.
+A request is not a limit: a check that outgrows it runs on, up to the daemon's `WF_MEMORY_LIMIT`. What it takes is off the memory available,
+so the next passes admit less, and nothing at work is stopped for it; where the sessions together pass their slice's ceiling, the kernel
+kills within the slice, and with no slice it may be anything on the machine. A check the machine killed is run again as its step's
+`retries:` allow. So name an amount above the peak of a check you know is heavy.
 Admission reads the slice the sessions run under (`WF_CGROUP_PARENT`) as well as the machine: a task waits for what the slice has left, too. A
 check is admitted before any newer session, and a task that waits for memory holds its need against the lower-priority tasks behind it,
 so a waiting check is never starved; less what the higher-priority tasks at work give back as they end, so a session still starts where the check
 fits once those have ended. A factory's program goes before every check and step, since steps wait on what it writes. The floor is kept off the available memory once: what is used outside the slice (the daemon itself, other services) fills it first. Such a task's note may read `waits for memory: needs 1Gi, 0 free` while the machine shows free
-memory: the room told is the room left to that task, less what is held ahead of it. A check that asks more than the room the machine has left, with nothing running to free it, waits for good, though it holds nothing back from other tasks: set `WF_CHECK_MEMORY_REQUEST` under it. A step's sessions ask its
+memory: the room told is the room left to that task, less what is held ahead of it. A check that asks more than the room the machine has left, with nothing running to free it, waits for good, though it holds nothing back from other tasks: lower the amount the check names under that room (in a factory on sdlc, `localCheckMemoryRequest`, `roundCheckMemoryRequest` or `implementCheckMemoryRequest`; elsewhere its `memoryRequest:`, or its step's `checkMemory:`), and `WF_CHECK_MEMORY_REQUEST` only for a check nothing names an amount for. A step's sessions ask its
 `memoryRequest:` where it names one, apart from its limit, and so does a command node's task: sdlc's light steps (front-door's door and answer, intake, and the step the approve-candidates add-on adds to build and quick), which run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
 a routing call is admitted while heavy sessions wait; its implement steps, which build, typecheck and run tests, name `implementMemoryRequest`, `4Gi` by default, so admission counts what they use. Keep that ask within the machine's idle room (its available memory, less `WF_MEMORY_RESERVED` and the room kept for a person's turn): an ask that never fits waits in the queue with no word to anyone. `--set lightMemoryRequest=` or `--set implementMemoryRequest=` asks the daemon's default again. Pick each number from
 the peaks measured, never by guess: `nemia stats` says, for each workflow step, the median, p90 and highest peak its sessions reached,
@@ -419,14 +433,15 @@ estimated. To size it:
 
 Room is kept for a turn a person waits on: the next turn after they answer a step, a `nemia retry` or `--round` they ask for, and an
 upgrade they start. `WF_KEPT_TURNS` (default 1, 0 for none) keeps that many places per pool beyond `WF_MAX_CONCURRENT`, and as many
-of a session's ask of the memory, which no other work is admitted into, so a person's answer starts on the next pass while builds hold
-the rest. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_KEPT_TURNS` per pool; `nemia up` says the bound.
+of a session's ask of the memory, which no other work is admitted into but a check, so a person's answer starts on the next pass while
+builds hold the rest, or, where a check has taken that memory, once the check ends. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_KEPT_TURNS` per pool; `nemia up` says the bound.
 
 1. **Read whether it fits**: `nemia doctor`. Its `memory-fit` piece counts every session at once and one check beside them, says how many sessions fit, and what to set.
-2. **Size it**, either by `nemia service install --size auto`, which writes `WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`,
-   `WF_MEMORY_REQUEST` and `WF_CHECK_MEMORY_REQUEST` for this machine (`--env` keeps what you give it; a 16 GiB, 8 CPU machine gets four
-   sessions and a 3 GiB check), or by setting them yourself, in the unit's `--env` or the drop-in beside `WF_MEMORY_LIMIT`:
-   `Environment=WF_MEMORY_REQUEST=2560Mi`, at or under the limit.
+2. **Size it**, either by `nemia service install --size auto`, which writes `WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`
+   and `WF_MEMORY_REQUEST` for this machine (`--env` keeps what you give it; a 16 GiB, 8 CPU machine gets four sessions, with room for a
+   3 GiB check beside them), or by setting them yourself, in the unit's `--env` or the drop-in beside `WF_MEMORY_LIMIT`:
+   `Environment=WF_MEMORY_REQUEST=2560Mi`, at or under the limit. A unit an older `--size auto` wrote sets
+   `WF_CHECK_MEMORY_REQUEST=3072Mi`, which every check that names no amount then asks: take the line out.
 3. **Cap the sessions together.** Admission bounds what starts, not what grows: sessions admitted by their requests can still grow
    together toward their limits and take the machine. `nemia doctor`'s `sessions-slice` piece reads the ceiling of the slice the
    daemon's sessions run under (`WF_CGROUP_PARENT`) and says when there is no slice, it has no ceiling, or its ceiling is above what
@@ -440,6 +455,10 @@ the rest. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_K
 The daemon removes an ended run's worktree by itself: at once when merged, after `WF_TEARDOWN_SUCCEEDED_DAYS` (3) when it succeeded and
 nobody merged it, after `WF_TEARDOWN_FAILED_DAYS` (7) when it failed or was cancelled. Set either in the daemon's environment, a whole
 number of days, 0 for at once. `status.teardown` of `nemia get run <run> -o json` says where one stands and what to do.
+
+Where a program of the factory holds a duty in the teardown, the worktree waits for it `WF_TEARDOWN_DUTY_HOURS` (24) at most, then goes, and
+the run still shows the duty as owed. A duty of a setup or a teardown not done after `WF_DUTY_LATE_MINUTES` (60) says so on the run, with the
+program and whether it runs. To go on without it, skip it: `nemia condition <run> <duty> --status True`.
 
 `nemia doctor` says how many worktrees are kept because their work is unsaved, and their disk. For each, commit what is worth keeping on the
 run's branch in its worktree, or drop it there (`git -C <worktree> status` shows it): the daemon looks again within 10 minutes.

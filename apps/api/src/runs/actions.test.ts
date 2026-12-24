@@ -17,15 +17,19 @@ import { COMMANDS, engine, parseArgv, RM, TokenDoor, tokenDoorAt, triesDir } fro
 import { forgottenOf } from '../objects/forgotten.ts';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { runWith } from '../../test/builtin-place.ts';
-import type { RunConditionWritten, Status } from 'objects';
+import type { RunConditionWritten, RunDutyWritten, Status } from 'objects';
 import {
   askNames,
   askText,
   askWhere,
   keepSteps,
   markerText,
+  plantDuties,
+  plantFactory,
   plantMarker,
   plantRun,
+  RunId,
+  runDoorAt,
   runText,
   taskJournalWritten,
 } from 'agent-orchestrator/testing';
@@ -570,6 +574,81 @@ const sessionOf = (run: string, step: string) => ({
       });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   )}`,
+});
+
+describe('PUT …/runs/:name/conditions/:condition answers a duty of the run: its program or a person does, and nobody else', () => {
+  const url = (run: string, duty = 'database') => `/api/namespaces/mill/runs/${run}/conditions/${duty}`;
+  const body = (tried = 1) => JSON.stringify({ status: 'True', try: tried, message: 'ready' });
+
+  const dutied = async (id: string, isAsked = true) => {
+    const tree = path.join(root, 'factories', 'mill', 'tree');
+    fs.mkdirSync(tree, { recursive: true });
+    const duties = [{ condition: 'database', phase: 'setup', optional: false }];
+    const programs = {
+      preview: { run: 'node preview.ts', writes: ['database'], duties },
+      other: { run: 'node other.ts', writes: ['lit'] },
+    };
+    fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {}, programs }));
+    plantFactory(root, 'mill', JSON.stringify({ volumes: [], template: { source: root, version: '1.0.0', params: {} } }));
+    runRecord(id, [{ name: 'plan', after: [], body: 'Plan it.' }], { plan: { taskId: `${id}-plan` } }, { factory: 'mill' });
+    plantDuties(root, id, [{ name: 'database', phase: 'setup', program: 'preview' }]);
+    if (isAsked) await runDoorAt(root, (door) => door.duties.ask(RunId.read(id), 'setup', null));
+  };
+  const tokenOf = (agent: string, step?: { readonly run: string }) => {
+    const task = step === undefined ? `program-mill-${agent}` : `${step.run}-plan`;
+    taskJournalWritten(
+      root,
+      task,
+      jsonl([
+        { kind: 'filed', at: at(0), brief: 'work', cwd: '/code/app', maxAttempts: 1, harness: 'command' },
+        { kind: 'starting', at: at(1), attempt: 1 },
+        { kind: 'spawned', at: at(1), attempt: 1 },
+      ]),
+    );
+    const held =
+      step === undefined
+        ? ({ holds: 'program', run: null, step: null } as const)
+        : ({ holds: 'agent', run: step.run, step: 'plan' } as const);
+    const token = Effect.runSync(
+      Effect.flatMap(TokenDoor, (door) => door.tokens.mint({ agent, factory: 'mill', workflow: null, attempt: 1, task, ...held })).pipe(
+        Effect.provide(tokenDoorAt(root)),
+      ),
+    );
+    return { ...BOARD, authorization: `Bearer ${token}` };
+  };
+  const answer = (address: string, headers: Record<string, string>, tried?: number) =>
+    app.request(address, { method: 'PUT', headers, body: body(tried) });
+  const markOf = async (id: string) => (await runDoorAt(root, (door) => door.duties.of(RunId.read(id)))).map((duty) => duty.mark);
+
+  test('the program that declares it answers it, and a person does', async () => {
+    for (const [id, headers] of [
+      ['r-duty-program', tokenOf('preview')],
+      ['r-duty-person', BOARD],
+    ] as const) {
+      await dutied(id);
+      const res = await answer(url(id), headers);
+      assert.equal(res.status, 200, await res.clone().text());
+      const { duty } = (await res.json()) as RunDutyWritten;
+      assert.deepEqual(duty, { name: 'database', phase: 'setup', try: 1, state: 'done', reason: null });
+      assert.deepEqual(await markOf(id), ['done']);
+    }
+  });
+
+  test('REFUSED: a step session of the run and another program of its factory are a 403, nothing written', async () => {
+    await dutied('r-duty-others');
+    for (const headers of [tokenOf('other'), tokenOf('planner', { run: 'r-duty-others' })])
+      assert.equal((await answer(url('r-duty-others'), headers)).status, 403);
+    assert.deepEqual(await markOf('r-duty-others'), ['asked']);
+  });
+
+  test('REFUSED: a duty the run has not is a 422, one nobody asked yet and another asking of it a 409, a run not there a 404', async () => {
+    await dutied('r-duty-asked');
+    await dutied('r-duty-idle', false);
+    assert.equal((await answer(url('r-duty-asked', 'furnace'), BOARD)).status, 422);
+    assert.equal((await answer(url('r-duty-asked'), BOARD, 2)).status, 409);
+    assert.equal((await answer(url('r-duty-idle'), BOARD)).status, 409);
+    assert.equal((await answer(url('r-duty-none'), BOARD)).status, 404);
+  });
 });
 
 describe('PUT …/conditions/:condition judged by the session that presents it: the step’s own is refused, another step’s writes', () => {

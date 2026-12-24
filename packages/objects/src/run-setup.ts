@@ -1,5 +1,6 @@
 /** What must be ready before a run's steps start, as the run serves it: the shape of one duty of its setup. */
 import { Schema } from 'effect';
+import { DutyAsked } from './run-duty.ts';
 import { DUTY_STATES, SETUP_REASONS } from './words.ts';
 
 /**
@@ -17,8 +18,14 @@ export const SetupDuty = Schema.Struct({
   }),
   reason: Schema.NullOr(Schema.Literals(SETUP_REASONS)).annotate({
     description:
-      'Why it is not done: NotMade, never made yet; Removed, made once and removed since; SourceGone, what it is made from is gone; MakeFailed, making it failed. Null once done.',
+      "Why it is not done: NotMade, never made yet; Removed, made once and removed since; SourceGone, what it is made from is gone; MakeFailed, making it failed; and of a program's duty: NotAsked, nothing of the run was due yet; Asked, it is not answered; Failed, it was answered so; HolderGone, no program of the factory declares it any more. Null once done.",
   }),
   message: Schema.NullOr(Schema.String).annotate({ description: 'What a person reads of it, and what to do; null once done.' }),
+  asked: Schema.optionalKey(
+    DutyAsked.annotate({
+      description:
+        "When a program's duty was asked, which asking it is and whether it is late; absent on Nemia's own and on one not asked.",
+    }),
+  ),
 });
 export type SetupDuty = typeof SetupDuty.Type;

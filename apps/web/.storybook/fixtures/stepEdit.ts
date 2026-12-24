@@ -6,9 +6,10 @@
 import { createElement, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import type { DefinitionOrigin, StatusCause, Workflow } from 'objects';
+import type { DefinitionOrigin, FactorySettings, StatusCause, Workflow } from 'objects';
 import { stepQuery, workflowQuery, writtenStepOf, type WorkflowListing } from '../../src/lib/api/workflows';
 import { REVIEW } from './stepPage';
+import { settingsReads } from './factorySettings';
 import { BUILD } from './workflows';
 import { FACTORY, proposal, seeded } from './proposals';
 import { refusal } from './refusal';
@@ -177,6 +178,7 @@ export const editAnswers = (
  * @param props.width The column's width in pixels.
  * @param props.text The text of `review.md` as it is read.
  * @param props.savesApproved What the api's read says of the caller's own save; left out, nothing.
+ * @param props.settings The factory's settings, as the page reads them; none leaves them unread.
  * @param props.children The page.
  */
 export function EditGround({
@@ -184,17 +186,20 @@ export function EditGround({
   width,
   text = CLEAN,
   savesApproved,
+  settings,
   children,
 }: {
   from: DefinitionOrigin;
   width: number;
   text?: string;
   savesApproved?: boolean;
+  settings?: FactorySettings;
   children: ReactNode;
 }) {
   const client = seeded([
     [stepQuery(from, 'build', 'review', PLACE).queryKey, { ...REVIEW, from, source: text }],
     [workflowQuery(from, 'build', PLACE).queryKey, workflowFrom(from, text, 'v-1', savesApproved)],
+    ...(settings === undefined ? [] : settingsReads(settings)),
   ]);
   return createElement(QueryClientProvider, { client }, createElement('div', { className: '@container/page', style: { width }, 'data-ground': '' }, children));
 }

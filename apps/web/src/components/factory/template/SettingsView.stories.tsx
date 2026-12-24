@@ -1,10 +1,11 @@
 import { expect, waitFor, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type Width, noSideways, viewOf, shaped } from '../../../../.storybook/appliedTab';
-import { atRest } from '../../../../.storybook/play';
-import { FLAT, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
+import { atRest, settled } from '../../../../.storybook/play';
+import { FLAT, MILL, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
+import { settingsAnswers, settingsOf, type Sent } from '../../../../.storybook/fixtures/factorySettings';
 
-/** The part as the Template tab draws it, one story a state, wide and at 360 pixels. Nothing moves. */
+/** The part as the Template tab draws it, one story a state, wide and at 360 pixels. */
 const meta: Meta<Width> = {
   title: 'Factory/TemplateSettingsView',
   parameters: { layout: 'fullscreen' },
@@ -72,7 +73,7 @@ export const SettingsFlat: Story = {
   },
 };
 
-/** A setting opened by the keyboard: its meaning, its whole value, and its default; nothing to edit. */
+/** A setting opened by the keyboard: its meaning, and its field. */
 export const SettingOpened: Story = {
   args: { width: 1100 },
   render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width, 'settings'),
@@ -81,9 +82,30 @@ export const SettingOpened: Story = {
     const trigger = canvasElement.querySelector('[data-setting="heat"] button') as HTMLElement;
     trigger.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvasElement.querySelector('[data-setting="heat"] [data-setting-whole]')).not.toBeNull());
-    await expect(canvasElement.querySelector('[data-setting="heat"] [data-setting-whole]')?.textContent).toBe('5');
-    await expect(canvasElement.querySelector('[data-setting="heat"] input, [data-setting="heat"] textarea'), 'nothing to edit').toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-setting="heat"] input')).toHaveValue('5'));
     atRest();
+  },
+};
+
+/** What the stand-in api was sent, newest last. */
+const sent: Sent[] = [];
+
+/** A changed setting put back to its default: it folds out of the changed ones, and a line over them says it was saved, with the focus. */
+export const LeavesTheChanged: Story = {
+  args: { width: 1100 },
+  tags: ['network'],
+  parameters: { msw: settingsAnswers(sent, settingsOf(MILL, millFactory())) },
+  beforeEach: () => {
+    sent.length = 0;
+  },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width, 'settings'),
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(await waitFor(() => canvasElement.querySelector('[data-setting="heat"] button')!));
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Default' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-setting-saved="heat"]')).toHaveFocus());
+    await waitFor(() => expect(canvasElement.querySelector('[data-setting="heat"]'), 'the row has gone').toBeNull());
+    await expect(canvasElement.querySelector('h2')?.textContent).toBe('1 of 5 changed');
+    await settled(canvasElement);
   },
 };

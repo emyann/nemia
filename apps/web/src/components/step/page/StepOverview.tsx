@@ -5,6 +5,7 @@ import type { PagePlace, WorkflowStepPage } from '@/lib/api/workflows';
 import { stepAnchor } from '@/lib/asks';
 import { titleOf } from '@/lib/factory';
 import { AgentLink, RouteLink } from '../../agent/AgentParts';
+import { StepSettings } from '../../setting/StepSettings';
 import { LayerRead } from './LayerRead';
 import { Note, Pane } from './Pane';
 import { agentOf } from './StepAgentTab';
@@ -153,7 +154,7 @@ function Aside({ page, place, lines, onFile }: { page: WorkflowStepPage; place: 
 
 /**
  * A step's Overview: the five layers it is told, each with its size and a Read; its checks as a chain with retries and the exit codes
- * that fail it; the keys every harness takes, each with where its value comes from; and an aside with its agent, its file and its newest
+ * that fail it; the keys every harness takes, each with where its value comes from; the factory's settings it reads; and an aside with its agent, its file and its newest
  * runs, beside the rest where the page is wide and under it where it is not.
  * @param props.page The step's page.
  * @param props.place The factory and repository the page is read in.
@@ -177,6 +178,7 @@ export function StepOverview({
         <Told page={page} />
         <Checks checks={page.checks} />
         <Keys settings={page.settings} />
+        <StepSettings factory={place.factory} step={{ workflow: page.workflow, step: page.step, agent: agentOf(page) }} />
       </div>
       <Aside page={page} place={place} lines={lines} onFile={onFile} />
     </div>

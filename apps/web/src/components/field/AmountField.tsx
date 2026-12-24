@@ -15,7 +15,7 @@ type AmountFieldProps = Omit<NumberFieldProps, 'value' | 'defaultValue' | 'onCha
 
 /**
  * The kit's `NumberField` over an amount of `kind`, in its format (`AMOUNT_FORMATS`: dollars to the cent as the board writes money, a
- * count whole), never below zero. The kit's field says its value only once it commits it (blur, Enter, an arrow key), so the text is
+ * count whole), never below zero but for a plain number. The kit's field says its value only once it commits it (blur, Enter, an arrow key), so the text is
  * read as it is typed too, off the input's own `input` event, which React Aria hands the input (`amountTyped`): `onAmount` hears each
  * keystroke that leaves an amount in the field, or none where it is emptied, and the committed amount again where the commit changed it.
  *
@@ -38,7 +38,7 @@ export function AmountField({ value, onAmount, kind = 'dollars', ...field }: Amo
     <NumberField
       {...field}
       formatOptions={AMOUNT_FORMATS[kind]}
-      minValue={0}
+      minValue={kind === 'number' ? undefined : 0}
       value={held ?? Number.NaN}
       onInput={(event) => {
         const typed = amountTyped(event.currentTarget.value, kind);

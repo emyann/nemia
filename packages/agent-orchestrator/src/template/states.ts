@@ -17,7 +17,6 @@ const listed = (states: unknown) =>
 /**
  * Why each state a program declares is refused, at its place in the program's spec: its condition is none the program writes, its list is
  * empty, or its word is no condition's reason. Pure.
- * @param declared The program's document.
  */
 export const statesRefused = ({ name, writes, states }: StatesDeclared) =>
   listed(states).flatMap(({ condition, words }) => {

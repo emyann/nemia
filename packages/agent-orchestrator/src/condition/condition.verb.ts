@@ -81,10 +81,9 @@ const fieldSaid = (text: string | undefined, fits: (text: string) => boolean) =>
 
 /**
  * Refuses what a write says of its condition where it may not be kept (`conditionSaidRefusal`), each naming the fix. Asked by both writes
- * of a condition, a step's and a duty's answer, once the caller is known to be one that may write it.
- * @param at The run, the condition's name and the line that writes it, which the fix completes.
+ * of a condition, a step's and a duty's answer, once the caller is known to be one that may write it. The first names the run, the
+ * condition and the line that writes it, which the fix completes; the last is the state, the subject and the link the write gives.
  * @param declared What the caller's program declares, null where the caller is none.
- * @param said The state, the subject and the link the write gives.
  */
 export const saidAllowed = (
   { runId, condition, line }: { readonly runId: string; readonly condition: string; readonly line: string },

@@ -78,8 +78,16 @@ describe("a step's checks resolve into the plan the pass files by", () => {
     const read = parseWorkflow('implement', step('checks:\n  - name: a\n    run: one'));
     const edited = (memoryRequest: string) => renderStep({ ...read, checks: [{ name: 'a', run: 'one', after: [], memoryRequest }] });
     assert.match(edited('${{ settings.ownMemory }}'), /memoryRequest: "?\$\{\{ settings\.ownMemory \}\}/);
-    for (const refused of ['lots', '${{ settings.ownMemory }}Mi']) assert.throws(() => edited(refused), /is not a memory request/);
-    assert.throws(() => parseWorkflow('implement', edited('${{ settings.ownMemory }}')), /is not a memory request/);
+    const unread = (err: unknown) => {
+      assert.ok(err instanceof WorkflowError);
+      assert.deepEqual(
+        err.causes.map(({ reason, field }) => ({ reason, field })),
+        [{ reason: 'FieldValueInvalid', field: 'checks.a.memoryRequest' }],
+      );
+      return true;
+    };
+    for (const refused of ['lots', '${{ settings.ownMemory }}Mi']) assert.throws(() => edited(refused), unread);
+    assert.throws(() => parseWorkflow('implement', edited('${{ settings.ownMemory }}')), unread);
   });
 
   test('a step file renders its checks back, and the render reads as the same plan', () => {

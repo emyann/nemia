@@ -1,11 +1,12 @@
 /**
  * A factory's add-ons read from their places: the template with each of them in it, opened as one template (`assembledAt`), and the list a
  * factory is to have once some are attached, moved or detached (`addOnsWanted`). Each is pinned by its version and the digest of its
- * files: one read at another version, or with other files under its version, is refused, so nothing a factory runs changes by itself.
+ * files: one read at another version, or with other files under its version, is said as a fault (`pins.ts`), so nothing a factory runs
+ * changes by itself.
  */
 import { Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
-import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
+import { Conflict, Invalid, isRefusal, NotFound } from '../../refusal/refusal.ts';
 import { assembledTree, checkedTree, openedTree, packageSkillNames, problemLine } from '../../template/template.store.ts';
 import { addOnSpec, BLOCK_NAME, isAddOn } from '../../template/index.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
@@ -14,6 +15,7 @@ import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { VERSION } from '../../version/version.store.ts';
 import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
+import { addOnsUnfit, addOnsUnready, type PinRead } from './pins.ts';
 import { renamesRefusal } from './renames.ts';
 import { catalogPackage, fetchedBlock, fetchedPackage, templateRead } from './from-catalog.verb.ts';
 
@@ -33,18 +35,27 @@ const addOnAt = Effect.fn('addOnAt')(function* (source: string, from: PackageFro
   return { tree, checked: yield* tried(() => checkedTree(tree, packageSkillNames())) };
 });
 
-/** Why the add-on read now is not the one `pin` names: at another version, or other files under that version; null where it is. */
-function pinRefusal(pin: FactoryAddOn, now: { version: unknown; digest?: string | undefined }) {
-  if (now.version !== pin.version)
-    return `The add-on ${pin.name} at ${pin.source} is at version ${String(now.version)}, and the factory has it at ${pin.version}: put ${pin.version} back there, or move to the other with nemia factory upgrade <factory> --add-on ${pin.source}.`;
-  if (now.digest !== pin.digest)
-    return `The files of the add-on ${pin.name} at ${pin.source} changed under version ${pin.version}: give the add-on a new version for the change, or put its files back.`;
-  return null;
-}
+/** Why the add-on read as `tree` and `checked` cannot be attached, a line each: its problems, or its kind; none where it can. */
+const addOnProblems = ({ checked }: Effect.Success<ReturnType<typeof addOnAt>>) =>
+  isAddOn(checked.folder) ? checked.problems.map(problemLine) : [`its nemia.yaml is not of kind AddOn`];
+
+/** The add-on `pin` names read from its place, by itself: its tree and its files, or why it does not read, in the refusal's words. */
+const pinRead = Effect.fn('pinRead')(function* (pin: FactoryAddOn) {
+  const at = yield* addOnAt(pin.source, pin.from, pin.as).pipe(
+    Effect.catchIf(isRefusal, (refusal) => Effect.succeed({ why: refusal.message })),
+  );
+  if ('why' in at) return { pin, tree: undefined, read: { now: null, why: at.why } satisfies PinRead as PinRead };
+  const { tree, checked } = at;
+  const problems = addOnProblems(at);
+  if (problems.length || typeof checked.version !== 'string' || tree.digest === undefined)
+    return { pin, tree, read: { now: null, why: problems.join('\n') } satisfies PinRead as PinRead };
+  return { pin, tree, read: { now: { version: checked.version, digest: tree.digest } } satisfies PinRead as PinRead };
+});
 
 /**
  * The template at `source` with `addOns` in it, opened as one template, and the digest of the template's own files; or every problem, a
- * line each: an add-on that is not the one pinned, and what `assembledTree` refuses.
+ * line each, with the template's version and, where add-ons are why, each as data (`addOns`): one that is not the one pinned, each read
+ * on its own so one that does not read hides no other, and what `assembledTree` refuses of one.
  * @param template The template's source, as the factory records it, and where it is pinned if a catalog's.
  * @param addOns The add-ons pinned, in order; none opens the template alone.
  */
@@ -53,18 +64,31 @@ export const assembledAt = Effect.fn('assembledAt')(function* (template: Templat
   const place = yield* templateRead(template);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   if (addOns.length === 0) return { opened: yield* tried(() => openedTree(place, tree, packageSkillNames())), digest: tree.digest ?? '' };
-  const read = yield* Effect.forEach(addOns, (pin) => Effect.map(addOnAt(pin.source, pin.from, pin.as), (now) => ({ pin, now })));
-  const moved = read.flatMap(({ pin, now }) => pinRefusal(pin, { version: now.checked.version, digest: now.tree.digest }) ?? []);
-  if (moved.length) return { problems: moved, name: tree.name };
+  const read = yield* Effect.forEach(addOns, pinRead);
+  const unready = addOnsUnready(read);
+  if (unready !== undefined)
+    return yield* tried(() => {
+      const { version } = checkedTree(tree, packageSkillNames());
+      const problems = unready.faults.map((one) => one.message);
+      return { problems, name: tree.name, addOns: unready, ...(typeof version === 'string' ? { version } : {}) };
+    });
   return yield* tried(() => {
-    const trees = read.map(({ pin, now }) => ({ ...now.tree, source: pin.from?.repository ?? pin.source }));
+    const trees = read.flatMap(({ pin, tree: own }) => (own === undefined ? [] : [{ ...own, source: pin.from?.repository ?? pin.source }]));
     const { name, files, digest, problems, version } = assembledTree(
       { ...tree, source: template.from?.repository ?? source },
       trees,
       VERSION,
       packageSkillNames(),
     );
-    if (problems.length) return { problems: problems.map(problemLine), name, ...(typeof version === 'string' ? { version } : {}) };
+    if (problems.length) {
+      const unfit = addOnsUnfit(addOns, problems);
+      return {
+        problems: problems.map(problemLine),
+        name,
+        ...(typeof version === 'string' ? { version } : {}),
+        ...(unfit === undefined ? {} : { addOns: unfit }),
+      };
+    }
     return { opened: openedTree(place, { name, files, digest, problems }, packageSkillNames()), digest: tree.digest ?? '' };
   });
 });
@@ -82,8 +106,9 @@ const pinned = Effect.fn('pinned')(function* (
   const block = catalogNamed(source)?.block;
   const kept = block === undefined || from === undefined ? undefined : held.find((one) => one.source === source)?.as;
   const as = block === 'workflow' ? (renamed ?? kept) : undefined;
-  const { tree, checked } = yield* addOnAt(source, from, as);
-  const problems = isAddOn(checked.folder) ? checked.problems.map(problemLine) : [`its nemia.yaml is not of kind AddOn`];
+  const at = yield* addOnAt(source, from, as);
+  const { tree, checked } = at;
+  const problems = addOnProblems(at);
   if (problems.length || typeof checked.version !== 'string' || tree.digest === undefined)
     return yield* Effect.fail(
       new Invalid({

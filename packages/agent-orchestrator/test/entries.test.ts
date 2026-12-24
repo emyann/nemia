@@ -127,6 +127,7 @@ const PINNED: Record<string, string[]> = {
     'ASSIGN',
     'CANCEL',
     'CONDITION',
+    'dutyAnswered',
     'ROUTE',
     'WAIT',
     'REFRESH',

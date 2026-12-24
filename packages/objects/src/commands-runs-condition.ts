@@ -31,20 +31,15 @@ function conditionRefusal({ status, try: tried, unblock, reason, condition }: Ar
   return null;
 }
 
-/** The tool of the endpoint a duty is answered by, the one the command calls where it names no step. */
-const DUTY_TOOL = 'condition_duty';
-
-/** The tools of a condition of a step and of a duty's answer, whose bodies hold the keys both take. */
-const BOTH_TOOLS = ['condition', DUTY_TOOL] as const;
-
 /**
  * `nemia condition`: a condition of a step written for its try, or a duty of the run answered for its asking, True, False or Unknown, with
- * the writer's words. Given two names, the second is the duty's: the parser puts it under `step`, the first of the two it fills.
+ * the writer's words. Given two names, the second is the duty's: the parser puts it under `step`, the first of the two it fills. The MCP
+ * port's tool writes a step's alone, since no agent may answer a duty.
  */
 export const CONDITION_WORDS = {
   name: 'condition',
   port: { own: NAMESPACE_FOUND },
-  served: [{ endpoint: 'runs.condition' }, { endpoint: 'runs.duty', as: DUTY_TOOL }],
+  served: [{ endpoint: 'runs.condition' }, { endpoint: 'runs.duty', tool: false }],
   usage:
     '<runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]',
   help: [
@@ -72,7 +67,7 @@ export const CONDITION_WORDS = {
   spec: {
     positionals: [
       { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
-      { key: 'step', takes: 'required', kind: 'name', port: { keys: ['step'], on: ['condition'] } },
+      { key: 'step', takes: 'required', kind: 'name' },
       { key: 'condition', takes: 'optional', kind: 'name' },
     ],
     flags: [
@@ -80,7 +75,6 @@ export const CONDITION_WORDS = {
         flag: '--status',
         kind: 'name',
         key: 'status',
-        port: { keys: ['status'], on: BOTH_TOOLS },
         takes: `--status takes ${WRITTEN_CONDITION_STATUSES.join(', ')}: ${CONDITION_SHAPE}.`,
         twice: `nemia condition takes --status once: ${CONDITION_SHAPE}.`,
       },
@@ -88,7 +82,6 @@ export const CONDITION_WORDS = {
         flag: '--message',
         kind: 'text',
         key: 'message',
-        port: { keys: ['message'], on: BOTH_TOOLS },
         takes: `--message takes the words that go with the status, quoted: ${CONDITION_SHAPE}.`,
         twice: `nemia condition takes --message once: put all your words in it, quoted — ${CONDITION_SHAPE}.`,
       },
@@ -96,7 +89,6 @@ export const CONDITION_WORDS = {
         flag: '--try',
         kind: 'name',
         key: 'try',
-        port: { keys: ['try'], on: BOTH_TOOLS },
         takes: `--try takes the try of the step the status speaks of: ${CONDITION_SHAPE}.`,
         twice: `nemia condition takes --try once: ${CONDITION_SHAPE}.`,
       },
@@ -104,7 +96,6 @@ export const CONDITION_WORDS = {
         flag: '--reason',
         kind: 'name',
         key: 'reason',
-        port: { keys: ['reason'], on: BOTH_TOOLS },
         takes: `--reason takes a CamelCase code, such as --reason Queued: ${CONDITION_SHAPE}.`,
         twice: `nemia condition takes --reason once: ${CONDITION_SHAPE}.`,
       },

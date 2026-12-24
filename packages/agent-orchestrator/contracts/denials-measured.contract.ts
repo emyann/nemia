@@ -9,8 +9,19 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A denied call as the runtime records it (agent-runtime's `Denial`): a Bash call's `command` is its redacted text. */
-export type DeniedCall = { readonly tool: string; readonly what?: string; readonly command?: string };
+/** Why nobody judged a refused call, in the runtime's words (agent-runtime's `UncheckedReason`). */
+export type UncheckedReason = 'NoCheckInSession' | 'NoVerdict' | 'NobodyToAsk' | 'Unknown';
+
+/**
+ * A denied call as the runtime records it (agent-runtime's `Denial`): a Bash call's `command` is its redacted text, and `unchecked` why
+ * it was refused with nobody judging it, absent on a call a rule, a mode or a check refused.
+ */
+export type DeniedCall = {
+  readonly tool: string;
+  readonly what?: string;
+  readonly command?: string;
+  readonly unchecked?: UncheckedReason;
+};
 
 /**
  * What `deniedCallsOf` reads of a task's view: its attempts, how each ended (its outcome, null while it runs), and what each was denied

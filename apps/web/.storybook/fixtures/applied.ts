@@ -5,7 +5,7 @@
  * the keys the tab reads; the story's query client holds each under its query's key (`appliedSeeded`).
  */
 import { http, HttpResponse } from 'msw';
-import type { AgentList, FactoryUpgradePlan, FactoryUpgraded, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
+import type { AddOnToMove, AgentList, FactoryUpgradePlan, FactoryUpgraded, FactoryUpgradeWrite, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
 import type { Factory } from '../../src/lib/api/factories';
 import { ReadRefusal } from '../../src/lib/api/read';
 import {
@@ -237,18 +237,29 @@ export const upgradePlan = (over: Partial<FactoryUpgradePlan> = {}) => ({
   ...over,
 }) satisfies FactoryUpgradePlan;
 
-/** The body a story's filing of the upgrade was sent with, as the handler of `upgradeHandler` last read it. */
-export const filed: { body: unknown } = { body: null };
+/** The bodies a story's upgrade was last sent with, as the handler of `upgradeHandler` read them: the filing's, and the dry run's. */
+export const filed: { body: unknown; previewed: unknown } = { body: null, previewed: null };
+
+/** A dry run refused: the api's words, and the add-ons it says must move, none where no move settles it. */
+export type DryRefusal = { message: string; addOns?: readonly AddOnToMove[] };
 
 /**
  * The api's upgrade endpoint for a story: the plan under `?dryRun=All`, the filing otherwise, whose body it keeps in `filed`.
  * @param plan What the dry run answers.
  * @param refusal The api's words refusing the filing; none files it.
+ * @param dry What refuses a dry run that names no add-on; none answers the plan to every one.
  */
-export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string) =>
+export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string, dry?: DryRefusal) =>
   http.post('/api/factories/:name/upgrade', async ({ request }) => {
-    if (new URL(request.url).searchParams.get('dryRun') === 'All') return HttpResponse.json(plan);
-    filed.body = await request.json();
+    const body = (await request.json()) as FactoryUpgradeWrite;
+    if (new URL(request.url).searchParams.get('dryRun') === 'All') {
+      filed.previewed = body;
+      if (dry === undefined || body.addOns !== undefined) return HttpResponse.json(plan);
+      const { message, addOns } = dry;
+      const details = { kind: 'Factory', name: plan.name, ...(addOns === undefined ? {} : { addOns }) };
+      return HttpResponse.json({ kind: 'Status', status: 'Failure', reason: 'Invalid', message, code: 422, details }, { status: 422 });
+    }
+    filed.body = body;
     if (refusal !== undefined) return HttpResponse.json({ kind: 'Status', status: 'Failure', message: refusal, code: 409 }, { status: 409 });
     const done: FactoryUpgraded = {
       name: plan.name,

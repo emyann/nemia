@@ -11,8 +11,14 @@ import { OUT, storeStatus, dropStoredFactory, store, storeFactory } from '../wor
 const BEHIND = 'behind';
 /** The version its base holds, below every version Nemia ships. */
 const OLD = '1.0.0';
-/** The template it is made from: a builtin one, whose newer version the board learns from the api's list. */
-const TEMPLATE = { source: 'sdlc', version: OLD };
+/** An add-on Nemia ships, held at a version below the one it ships now. */
+const ADD_ON = 'approve-candidates';
+/** The template it is made from: a builtin one, whose newer version the board learns from the api's list, with an add-on behind too. */
+const TEMPLATE = {
+  source: 'sdlc',
+  version: OLD,
+  addOns: [{ name: ADD_ON, source: ADD_ON, version: OLD, digest: 'sha256:e2e' }],
+};
 /** What the daemon last wrote of the factory: the base at the old version, no upgrade under way. */
 const STATUS = {
   version: OLD,
@@ -56,8 +62,9 @@ async function templateOf(page: Page, name: string) {
 
 export default {
   /**
-   * A factory whose builtin template has a newer version shows its upgrade on the Template tab: a Preview press asks the api's dry run
-   * and draws what it merges, what it installs and what it would break, with one press that files the upgrade with the plan's digest,
+   * A factory whose builtin template has a newer version shows its upgrade on the Template tab: a Preview press asks the api's dry run,
+   * which names the add-on that must move too, and the press under it previews the upgrade with it: the page
+   * draws what it merges, what it installs and what it would break, with one press that files the upgrade with the plan's digest,
    * offered only where nothing breaks. Where it is held, the page says why and offers no press.
    */
   name: 'factory-upgrade',
@@ -75,8 +82,14 @@ export default {
       if ((await available.locator('[data-upgrade-plan]').count()) !== 0)
         throw new Refused('the plan is not asked before Preview is pressed');
       await available.locator('[data-upgrade-preview-press]').click();
+      const moves = available.locator('[data-upgrade-moves]');
+      await expectVisible(moves.locator(`[data-upgrade-move="${ADD_ON}"]`), 'Preview names the add-on that must move too');
       const plan = available.locator('[data-upgrade-plan]');
-      await expectVisible(plan, "Preview draws the api's plan");
+      if ((await plan.count()) !== 0) throw new Refused('no plan is drawn before the add-on to move was seen');
+      await moves.locator('[data-upgrade-moves-press]').click();
+      await expectVisible(plan, "Preview with it draws the api's plan");
+      if (!(await plan.locator('[data-plan-section="addons"]').innerText()).includes(ADD_ON))
+        throw new Refused(`the plan names the move of ${ADD_ON}`);
       await expectVisible(plan.locator('[data-plan-section="merged"]'), 'with the files that merge cleanly');
       await expectVisible(plan.locator('[data-plan-section="installs"]'), 'what it installs, read from the files');
       if ((await available.locator('[data-upgrade-held]').count()) !== 0) throw new Refused('a clean merge is not held');
@@ -90,11 +103,14 @@ export default {
       const answer = await filed;
       if (answer.status() !== 200)
         throw new Refused(`Upgrade files the plan's digest — the api answered ${answer.status()} ${await answer.text()}`);
-      const wanted = await page.evaluate(async (name) => {
+      type Held = { version?: string; addOns?: { name: string; version: string }[] };
+      const held = await page.evaluate(async (name) => {
         const read = await fetch(`/api/factories/${name}`);
-        return ((await read.json()) as { spec?: { template?: { version?: string } } }).spec?.template?.version;
+        return ((await read.json()) as { spec?: { template?: Held } }).spec?.template;
       }, BEHIND);
-      if (wanted !== newest) throw new Refused(`the filed upgrade wants ${newest}, the factory's record says ${wanted}`);
+      if (held?.version !== newest) throw new Refused(`the filed upgrade wants ${newest}, the factory's record says ${held?.version}`);
+      const moved = held.addOns?.find((one) => one.name === ADD_ON)?.version;
+      if (moved === undefined || moved === OLD) throw new Refused(`the filed upgrade moves ${ADD_ON}, the factory's record says ${moved}`);
       await expectVisible(page.locator('[data-upgrade="applying"]'), 'and the page says it is being applied, until a pass has');
       await idle(page);
     } finally {

@@ -20,7 +20,7 @@
  * - **The drain.** A file naming the holder's pid and when it started, and the process that put it (`putDrain`): while it names this
  *   process and its putter runs, the new calls of each session with none in flight wait at their hook, so a restart can wait for the
  *   calls in flight before it signals, and a restart killed before it lifts the drain leaves nothing held.
- * - **The sessions' drain.** The store's drain a person's pause puts (`putSessionDrain`, `job-hold.ts`), which holds the jobs too: while
+ * - **The sessions' drain.** The store's drain a person's pause puts (`putSessionDrain`, `core/engine/drain.ts`), which holds the jobs too: while
  *   it stands, the new calls of each session with none in flight wait at their hook, as under the holder's. Read on every look, never
  *   as a transition (`paused`): past its `at` plus its `graceMs` with a call in flight, the session's turn is interrupted through the SDK
  *   and the call it cut kept on its run file (`cut`), the session left answering under its id with its input open; once a look reads

@@ -339,18 +339,18 @@ const machineOf = (r: SpawnRequest, own: readonly string[], told: readonly strin
 };
 
 /**
- * What a harness's command names, as grants: each path there as itself, and one to read that is not left out. One to write that is not
- * there is refused, never widened to the folder it would be made in, which may be every session's.
+ * What a harness's command names, as grants: each path as itself. One that is not there is refused: one to write is never widened to the
+ * folder it would be made in, which may be every session's, and one to read is never left out, since the session would miss it in silence.
  */
 const filesOf = (files: readonly WrapFile[] = []) => {
-  const missing = files.find((f) => f.write === true && !exists(f.path));
+  const missing = files.find((f) => !exists(f.path));
   if (missing !== undefined)
     throw new Error(
-      `The wall cannot give a session \`${missing.path}\` to write: it is not there, and the folder around it is not the session's. The runner that names it makes it first.`,
+      `The wall cannot give a session \`${missing.path}\` to ${missing.write === true ? 'write' : 'read'}: it is not there, and the folder around it is not the session's. The runner that names it makes it first.`,
     );
   return {
     writes: files.flatMap((f) => (f.write === true ? [f.path] : [])),
-    reads: files.flatMap((f) => (f.write === true ? [] : [f.path])).filter(exists),
+    reads: files.flatMap((f) => (f.write === true ? [] : [f.path])),
   };
 };
 

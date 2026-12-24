@@ -13,6 +13,8 @@ import { Layer } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { HarnessQuota, HeardQuota } from 'agent-orchestrator';
+import { keepSteps, plantRun, RunId, runDoorAt, taskJournalWritten } from 'agent-orchestrator/testing';
+import { Effect } from 'effect';
 import { appOf, liveOf } from '../app.ts';
 import {
   backoffOf,
@@ -21,7 +23,9 @@ import {
   QUOTA_KEEP_MS,
   QUOTA_LAST_MS,
   QUOTA_MARK_PERCENT,
+  QUOTA_OLD_MS,
   QUOTA_WAIT_MS,
+  pastBound,
   quotaOf,
   makeQuota,
   QuotaAsker,
@@ -31,6 +35,7 @@ import {
 } from './quota.ts';
 
 type Quota = import('./quota.ts').Quota;
+type ServedQuota = import('objects').Quota;
 type Held = import('./quota.ts').Held;
 type ReadQuota = import('./quota.ts').ReadQuota;
 
@@ -82,10 +87,41 @@ const read = (opts: Omit<Parameters<ReadQuota>[0], 'ask'> = {}) =>
     },
   }) satisfies Promise<Quota>;
 
+/**
+ * A run `id` whose one step was filed and its session on `harness` started `began` ago, ended `ended` ago or, for null, still at work; no
+ * session where `began` is null, the step queued.
+ */
+const ran = async (id: string, harness: string, began: number | null = 0, ended: number | null = 0) => {
+  const taskId = `${id}-implement`;
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const at = ago(began ?? 0);
+  const lines = [
+    { kind: 'filed', at, brief: 'Do it.', cwd: root, maxAttempts: 1, harness },
+    ...(began === null
+      ? []
+      : [
+          { kind: 'starting', at, attempt: 1 },
+          { kind: 'spawned', at, attempt: 1, sessionId: `ae/${taskId}/1` },
+        ]),
+    ...(began === null || ended === null
+      ? []
+      : [
+          { kind: 'ended', at: ago(ended), attempt: 1, sessionId: `ae/${taskId}/1`, observed: 'done', reason: 'harness' },
+          { kind: 'settled', at: ago(ended), outcome: 'succeeded' },
+        ]),
+  ];
+  taskJournalWritten(root, taskId, lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+  const stepsFiles = keepSteps(root, [{ name: 'implement', after: [], body: 'Do it.', harness }]);
+  const of = { id, repo: '/repos/home', baseRef: 'abc', workspace: '/repos/home', branch: 'main', isolate: true, brief: id, createdAt: at };
+  const run = { ...of, workflowDir: path.join('/repos/home', 'workflows', 'dev'), stepsFiles, steps: { implement: { taskId } } };
+  plantRun(root, id, JSON.stringify(run));
+  await runDoorAt(root, (door) => Effect.flatMap(door.runs.read(RunId.read(id)), (read) => door.runs.rewrite(read)));
+};
+
 const get = async () => {
   const res = await app.request('/api/daemon?include=quota');
   assert.equal(res.status, 200);
-  return ((await res.json()) as { quota: Quota }).quota;
+  return ((await res.json()) as { quota: ServedQuota }).quota;
 };
 
 /** Before each test that asks: nothing held, the fake ask and the harness answering the plan. */
@@ -322,6 +358,20 @@ describe('quotaOf and harnessQuotaOf: what the board and the daemon are shown of
       "an ask's answer is recorded as before, whatever was heard",
     );
   });
+  test('a reading is past its bound a millisecond over the hour and not at it, by the turn that heard it, the ask, or the last good ask', () => {
+    const turn = quotaOf(heard(tokenHeard(), NOW), null, NOW);
+    const ask = quotaOf(heard(plan()), null, NOW);
+    const last = quotaOf(heard(UNANSWERED), heard(plan(), NOW - 60e3), NOW);
+    for (const [name, q, at] of [
+      ['heard', turn, HEARD_AT],
+      ['asked', ask, new Date(NOW).toISOString()],
+      ['last', last, new Date(NOW - 60e3).toISOString()],
+    ] as const) {
+      assert.equal(pastBound(q, Date.parse(at) + QUOTA_OLD_MS), null, name);
+      assert.equal(pastBound(q, Date.parse(at) + QUOTA_OLD_MS + 1), at, name);
+    }
+    assert.equal(pastBound(quotaOf(heard(UNANSWERED), null, NOW), NOW + 10 * QUOTA_OLD_MS), null, 'no reading is none to be old');
+  });
   test("the daemon's answer is the board's: a fresh quota's windows the board shows, and no windows for any other state", () => {
     assert.deepEqual(harnessQuotaOf(quotaOf(heard(plan()), null, NOW)), {
       kind: 'windows',
@@ -449,6 +499,25 @@ describe('The board polls the quota: one ask through the harness, kept, asked ag
           ['fresh', [['seven_day', 40, '2026-11-18T11:00:00.000Z']], at],
         );
         assert.ok(q.heard && q.heard.ageMs >= 5 * 60e3, 'the reading is as old as the turn that received it');
+        const readAgo = async (ms: number) => {
+          fs.writeFileSync(kept, JSON.stringify({ at: new Date(Date.now() - ms).toISOString(), limits }));
+          forgetQuota();
+          return (await get()).stale;
+        };
+        assert.equal(await readAgo(2 * QUOTA_OLD_MS), false, 'past the bound with no session since: still the last word');
+        const minute = 60_000;
+        await ran('quota-its-own', 'claude', 5 * QUOTA_OLD_MS, 4 * QUOTA_OLD_MS - minute);
+        assert.equal(await readAgo(4 * QUOTA_OLD_MS), false, 'the session that gave the reading ends after it, and is no later use');
+        await ran('quota-went-on', 'claude', 9 * QUOTA_OLD_MS, 6 * QUOTA_OLD_MS);
+        assert.equal(await readAgo(8 * QUOTA_OLD_MS), true, 'a session filed before the reading worked on past its bound, and has ended');
+        assert.equal(await readAgo(2 * QUOTA_OLD_MS), false, 'and is no sign for a reading after its end');
+        await ran('quota-since', 'claude', 3 * QUOTA_OLD_MS, 3 * QUOTA_OLD_MS - minute);
+        for (let n = 0; n < 25; n += 1) await ran(`quota-elsewhere-${n}`, n % 2 ? 'codex' : 'claude', n % 2 ? 0 : null);
+        assert.equal(await readAgo(2 * QUOTA_OLD_MS), false, "another harness's session and a queued step renew no reading of this one");
+        assert.equal(await readAgo(3.5 * QUOTA_OLD_MS), true, 'a session started since, however many of the others were filed after it');
+        await ran('quota-at-work', 'claude', 5 * QUOTA_OLD_MS, null);
+        assert.equal(await readAgo(2 * QUOTA_OLD_MS), true, 'a session filed before the reading is still at work');
+        assert.equal(await readAgo(QUOTA_OLD_MS / 2), false, 'within the bound, whatever ran since');
       } finally {
         if (token === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
         else process.env.CLAUDE_CODE_OAUTH_TOKEN = token;

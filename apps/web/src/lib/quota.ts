@@ -4,6 +4,7 @@
  */
 import { format, isSameDay } from 'date-fns';
 import type { Quota, QuotaWindow } from './api/quota.ts';
+import { durationWords } from './duration.ts';
 import { agoWords } from './runWords.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 
@@ -67,6 +68,17 @@ export function lastWords(q: Quota, now: Date, timeZone?: string) {
 export function readingAge(q: Quota, now: Date) {
   if (q.heard) return `as of a session's turn ${agoWords(new Date(q.heard.at), now)}`;
   return q.askedAt ? `read ${agoWords(new Date(q.askedAt), now)}` : null;
+}
+
+/**
+ * The age of a reading the api says is old (`stale`), beside its figure: `old 10h 22m`, the word first so that it is
+ * read where the room runs out. Null for any other.
+ * @param q The quota, as the api judged it.
+ * @param now The instant it is now, against which the reading's age is said.
+ */
+export function oldWords(q: Quota, now: Date) {
+  const at = q.heard?.at ?? (q.state === 'fresh' ? q.askedAt : q.last?.askedAt);
+  return q.stale && at ? `old ${durationWords(now.getTime() - Date.parse(at), 'minute')}` : null;
 }
 
 /**

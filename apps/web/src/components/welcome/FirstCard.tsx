@@ -184,7 +184,7 @@ function CostLine({ workflow }: { workflow: string }) {
   const quota = useQuery(quotaQuery);
   const line = costLineOf(stats.data, FIRST_RUN_ESTIMATE);
   const now = useNow(60_000);
-  const short = quota.data?.state === 'fresh' ? quotaShort(quota.data, null, new Date(now)).text : undefined;
+  const short = quota.data?.state === 'fresh' ? quotaShort(quota.data, null, new Date(now)) : undefined;
   return (
     <p
       data-cost-line={line.kind}
@@ -194,7 +194,7 @@ function CostLine({ workflow }: { workflow: string }) {
       {line.kind === 'measured'
         ? `About ${durationWords(line.ms, 'minute')} and ${dollars(line.dollars)} per run here.`
         : `Estimate: ${ESTIMATE_WORDS}.`}
-      {short === undefined ? '' : ` Quota: ${short}.`}
+      {short === undefined ? '' : ` Quota: ${short.text}${short.old ? `, ${short.old}` : ''}.`}
     </p>
   );
 }

@@ -1,12 +1,12 @@
 /**
- * The terminal's numbering of a step's questions (`numbered.ts`), one table per function: letters past `z` (`letterOf`), the block
- * `nemia decide` prints (`questionLines`), the `--answer` form it offers (`answerForm`), and each `--answer` value resolved to the
+ * The terminal's numbering of a step's questions (`numbered.ts`), one table per function: the block `nemia
+ * decide` prints (`questionLines`), the `--answer` form it offers (`answerForm`), and each `--answer` value resolved to the
  * board's answer or refused (`numberedAnswers`), each refusal row breaking one rule and asserted by the facts it names. The questions
  * as data are in `question.test.ts`; a run's questions answered at the terminal in `test/retry.test.ts` and `test/closeouts.test.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { answerForm, letterOf, numberedAnswers, questionLines } from './numbered.ts';
+import { answerForm, numberedAnswers, questionLines } from './numbered.ts';
 import type { Asked, Question } from './question.ts';
 import { namesFor } from '../../test/assessed.ts';
 
@@ -45,12 +45,6 @@ const unresolved = (typed: string[]) => {
   assert.ok(!Array.isArray(read), `${JSON.stringify(typed)} was resolved: ${JSON.stringify(read)}`);
   return read.error;
 };
-
-describe('letterOf', () => {
-  test('letters options a to z, then aa, ab', () => {
-    assert.deepEqual([0, 1, 25, 26, 27, 51, 52].map(letterOf), ['a', 'b', 'z', 'aa', 'ab', 'az', 'ba']);
-  });
-});
 
 describe('questionLines', () => {
   test('numbers the questions on across the fields, letters each option on its own line and marks the recommended one', () => {

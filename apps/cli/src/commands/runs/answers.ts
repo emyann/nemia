@@ -5,17 +5,12 @@
  * what is left to refuse — a question answered twice or not at all, several labels where one is taken, a step that asks none — is the
  * api's, in its words.
  */
-import { type StepTries, wholeOf } from 'objects';
+import { optionLetter, type StepTries, wholeOf } from 'objects';
 import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
 
 /** A question a closeout asks. */
 type Question = NonNullable<StepTries['tries'][number]['closeout']>['questions'][number]['questions'][number];
-
-/** The letter of the option at `index` from 0: `a` to `z`, then `aa`, `ab`… */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-const letterOf = (index: number): string =>
-  index < 26 ? String.fromCharCode(97 + index) : `${letterOf(Math.floor(index / 26) - 1)}${letterOf(index % 26)}`;
 
 /** The forms an `--answer` takes, as its refusal says them. */
 const FORMS =
@@ -44,10 +39,10 @@ function typedOf(value: string) {
 
 /** `typed` resolved against question `q`: its letters as the labels they name; refused where one names none. */
 function resolved(q: Question, typed: Typed, value: string) {
-  const letters = q.options.map((_, i) => letterOf(i));
+  const letters = q.options.map((_, i) => optionLetter(i));
   const stray = typed.letters.find((l) => !letters.includes(l));
   if (stray !== undefined) {
-    const offered = q.options.map((o, i) => `${letterOf(i)} (${o.label})`).join(', ');
+    const offered = q.options.map((o, i) => `${optionLetter(i)} (${o.label})`).join(', ');
     throw new Refused(`--answer ${value}: "${q.title}" offers no ${stray}: its options are ${offered}.`);
   }
   const chose = typed.letters.flatMap((l) => {

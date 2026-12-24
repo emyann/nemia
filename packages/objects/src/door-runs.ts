@@ -86,6 +86,7 @@ export {
   DecisionTouched,
   DiffFile,
   Lesson,
+  optionLetter,
   RunDecision,
   RunSlot,
   SensitiveDiff,

@@ -4,18 +4,10 @@
  * (`questionLines`), and `--answer 1=a` names them back, resolved to the board's own answers, by question title and option label
  * (`numberedAnswers`), before the package's `answerRefusal` and `answerText` read them. Pure.
  */
-import type { DecisionQuestion } from 'objects';
+import { optionLetter, type DecisionQuestion } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import type { StepSpec } from '../step/step.ts';
 import { askedQuestions, recommendedOf, type Answer, type Asked, type Question } from './question.ts';
-
-/**
- * The letter of the option at `index` from 0: `a` to `z`, then `aa`, `ab`…
- * @param index The option's place among its question's options, from 0.
- */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-export const letterOf = (index: number): string =>
-  index < 26 ? String.fromCharCode(97 + index) : `${letterOf(Math.floor(index / 26) - 1)}${letterOf(index % 26)}`;
 
 /**
  * What a closeout asks, as data an answer names back: each question numbered on across the fields from 1, under the field it was asked in,
@@ -32,7 +24,7 @@ export function numberedQuestions(asked: readonly Asked[]) {
       title: q.title,
       body: q.body,
       options: q.options.map((o, i) => ({
-        letter: letterOf(i),
+        letter: optionLetter(i),
         label: o.label,
         meaning: o.meaning,
         recommended: recommendedOf(q).includes(o.label),
@@ -109,10 +101,10 @@ function typedOf(value: string) {
 
 /** `typed` resolved against question `q`: its letters as the labels they name, or why one names none. */
 function resolved(q: Question, typed: Typed, value: string) {
-  const letters = q.options.map((_, i) => letterOf(i));
+  const letters = q.options.map((_, i) => optionLetter(i));
   const stray = typed.letters.find((l) => !letters.includes(l));
   if (stray !== undefined) {
-    const offered = q.options.map((o, i) => `${letterOf(i)} (${o.label})`).join(', ');
+    const offered = q.options.map((o, i) => `${optionLetter(i)} (${o.label})`).join(', ');
     return { error: `--answer ${value}: "${q.title}" offers no ${stray}: its options are ${offered}.` } satisfies
       | Answer
       | { error: string } as Answer | { error: string };

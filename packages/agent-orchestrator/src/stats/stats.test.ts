@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { Run } from '../record/record.ts';
 import type { EarlierTry } from '../retry/index.ts';
 import type { StepSpec } from '../step/step.ts';
+import { taskSpend } from '../status/status.ts';
 import { timeline, type TaskClock } from '../timeline/timeline.ts';
 import { filedViews } from '../../test/filed.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -144,7 +145,9 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
         ids[i - 1].cause = 'continue';
         views.set(taskId, answeredBy(views.get(taskId)!, sessionEnd));
       } else if (!t.wait) {
-        views.set(taskId, ended(sessionEnd, t.cost === undefined ? 1 : t.cost, t.failed));
+        const view = ended(sessionEnd, t.cost === undefined ? 1 : t.cost, t.failed);
+        const command = steps.find((s) => s.name === name)?.run !== undefined;
+        views.set(taskId, command ? { ...view, state: { ...view.state, harness: 'command' } } : view);
         filed.set(taskId, minus(sessionEnd, 70 * MIN));
       }
       if (t.denied) denied.set(taskId, t.denied);
@@ -186,6 +189,7 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
     timeline: timeline(run, filedViews(views, filed), steps),
     succeeded: (taskId: string) => views.get(taskId)?.phase === 'succeeded',
     verdictOf: (taskId: string) => verdicts.get(taskId) ?? null,
+    spendOf: (taskId: string) => taskSpend(views.get(taskId)),
     /** What its end says it was denied, read as the stats read a view (`deniedCallsOf`): a try given no `denied` ends saying none. */
     deniedOf: (taskId: string) => {
       const said = denied.get(taskId);
@@ -539,6 +543,15 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
       check: () => {
         assert.equal(factsOf(twoRounds('measured')).runs[0].costUsd, 6, 'six sessions at $1');
         assert.equal(factsOf(partly(1)).runs[0].costUsd, null);
+      },
+    },
+    {
+      name: 'a command node ran no session: its run costs what its sessions did, and one of them unmeasured still leaves it unknown',
+      check: () => {
+        const lands = [step('implement', []), { ...step('file', ['implement']), run: 'node file.ts' }];
+        const costing = (cost: number | null) =>
+          factsOf(readOf('c', lands, { implement: [{ end: at(1), cost }], file: [{ end: at(2), cost: null }] })).runs.map((r) => r.costUsd);
+        assert.deepEqual([costing(3), costing(null)], [[3], [null]]);
       },
     },
     {

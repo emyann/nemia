@@ -15,7 +15,7 @@ import { declaredOutput, isLoopTarget, type Closeout } from '../closeout/index.t
 import { filedOwed } from '../pinned/pinned.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import { budgetOf } from '../budget/budget.ts';
-import { declarationOf } from '../harness/harness.ts';
+import { declarationOf, runsSession } from '../harness/harness.ts';
 import type { Actor } from 'objects';
 export { budgetOf } from '../budget/budget.ts';
 import type { RetryHow } from '../retry/index.ts';
@@ -477,10 +477,12 @@ const unaccepted = (step: StepSpec, run: Run, steps: readonly StepSpec[], said: 
 
 /**
  * What sessions cost, as the engine measured them: the dollars of the attempts that ended with a cost on them, how many did (`measured`),
- * and how many ended with none (`unmeasured`) — killed before its harness wrote one, or on a model it could not price. An attempt still
- * running is in neither: a job writes its cost as it prints its result (agent-runtime's open issue 18). What the attempts still running
- * have spent so far, as their harness last said it, is `live` beside them — its dollars together and the latest time said — never in
- * `usd`, which stays what was measured; absent where no attempt at work said one.
+ * and how many ended with none (`unmeasured`) — killed before its harness wrote one, or on a model it could not price. An attempt that is
+ * no session is in neither, there being nothing to price: one of a command node's or a script condition's task, whose harness runs no
+ * agent (`runsSession`), and one that never started (`unstartable`). Nor is one still running: a job writes its cost as it prints its
+ * result (agent-runtime's open issue 18). What the attempts still running have spent so far, as their harness last said it, is `live`
+ * beside them — its dollars together and the latest time said — never in `usd`, which stays what was measured; absent where no attempt at
+ * work said one.
  */
 export type Spend = { usd: number; measured: number; unmeasured: number; live?: { usd: number; at: string } };
 
@@ -499,12 +501,13 @@ const NOTHING_SPENT: Spend = { usd: 0, measured: 0, unmeasured: 0 };
 
 /**
  * What one task cost, off the engine's view of it. Pure. An attempt counts once it is over — its end written, or its task settled with it
- * open, as a deadline leaves one — and one that never started (`unstartable`) ran no session. Undefined for no view.
+ * open, as a deadline leaves one — and only where it ran a session (`Spend`). Undefined for no view.
  * @param view The engine's view of the task, or undefined where there is none.
  */
 export function taskSpend(view: TaskClock | undefined) {
   if (!view) return undefined;
-  const over = view.state.attempts.filter((a) => a.reason !== 'unstartable' && (a.endedAt != null || view.state.settled != null));
+  const sessions = runsSession(view.state.harness) ? view.state.attempts.filter((a) => a.reason !== 'unstartable') : [];
+  const over = sessions.filter((a) => a.endedAt != null || view.state.settled != null);
   const costs = over.map((a) => a.usage?.costUsd);
   const last = view.state.attempts.at(-1);
   const atWork = last !== undefined && last.endedAt == null && view.state.settled == null;

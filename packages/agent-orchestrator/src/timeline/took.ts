@@ -7,6 +7,7 @@
  */
 import { runTasks, type Run } from '../record/record.ts';
 import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
+import { runsSession } from '../harness/harness.ts';
 import { sessionTasks } from '../status/status.ts';
 import { count, type Consumed } from '../usage/usage.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
@@ -123,12 +124,17 @@ function partOf(used: readonly Consumed[], key: 'cacheReadTokens' | 'cacheWriteT
 /** A session's usage that measured both its input and its output tokens. */
 type Measured = Consumed & { inputTokens: number; outputTokens: number };
 
-/** Whether a task's view shows a session that ran: an attempt that spawned, other than one that never could start. */
-const ran = (view: TaskClock | undefined) => Boolean(view?.state.attempts.some((a) => a.reason !== 'unstartable' && a.spawnedAt));
+/**
+ * Whether a task's view shows a session that ran: an attempt that spawned, other than one that never could start, on a harness that runs
+ * sessions (`runsSession`).
+ */
+const ran = (view: TaskClock | undefined) =>
+  view !== undefined && runsSession(view.state.harness) && view.state.attempts.some((a) => a.reason !== 'unstartable' && a.spawnedAt);
 
 /**
  * The tokens a run's sessions used (`RunTokens`), off the engine's views of their tasks (`taskUsage`); null where no session that ran
- * measured any, so nobody reads a 0 nobody counted. A session that never spawned used nothing, and is in neither count. Pure.
+ * measured any, so nobody reads a 0 nobody counted. A session that never spawned used nothing, and a command node ran none: neither is in
+ * either count. Pure.
  * @param run The run's steps, whose tries name its sessions' tasks.
  * @param views The engine's views of tasks, by task id.
  */

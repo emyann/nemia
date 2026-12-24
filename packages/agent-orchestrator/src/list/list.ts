@@ -830,14 +830,10 @@ const callsAfter = (word: string, calls: readonly string[]) => {
  * of each are named, then how many more.
  * @param refused The calls the step's sessions were refused, each in the harness's own words, the judged apart from the others.
  */
-export const deniedWords = ({ denied, unchecked }: RefusedCalls) =>
-  [
-    ...callsAfter('denied', denied),
-    ...callsAfter(
-      'not checked',
-      unchecked.map((u) => u.call),
-    ),
-  ].join(' · ');
+export function deniedWords(refused: RefusedCalls) {
+  const unchecked = refused.unchecked.map((u) => u.call);
+  return [...callsAfter('denied', refused.denied), ...callsAfter('not checked', unchecked)].join(' · ');
+}
 
 /**
  * What a person does about such a wait: `answer it in Claude Code: claude agents, session ae/<task>/1`, naming the session `claude agents`

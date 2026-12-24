@@ -303,6 +303,12 @@ const STEP_WORDS: readonly Rule[] = [
   { is: 'unknown', reason: 'Unknown' },
 ];
 
+/** The words of a call a step's harness refused, tried before any other: the call after the prefix may hold any word. */
+const REFUSED_WORDS: readonly Rule[] = [
+  { starts: DENIED, reason: 'ToolDenied' },
+  { starts: NOT_CHECKED, reason: 'ToolUnchecked' },
+];
+
 /**
  * The store's words: its pause put and lifted, each a person's verb, said once per pause (`storeOnce`); and the store's readiness, a word
  * that stands until a piece a
@@ -368,8 +374,8 @@ export function codesOf(said: Said, kind: InvolvedKind) {
   const { word } = said;
   if (kind === 'Store') return { reason: STORE_WORDS.find((rule) => matches(rule, word))?.reason ?? 'Unknown' } satisfies Codes;
   if (kind === 'Factory') return { reason: FACTORY_WORDS.find((rule) => matches(rule, word))?.reason ?? 'Unknown' } satisfies Codes;
-  if (word.startsWith(DENIED)) return { reason: 'ToolDenied' } satisfies Codes;
-  if (word.startsWith(NOT_CHECKED)) return { reason: 'ToolUnchecked' } satisfies Codes;
+  const refused = REFUSED_WORDS.find((rule) => matches(rule, word));
+  if (refused) return codesOfRule(refused) satisfies Codes;
   if (word.endsWith(BLOCKED_END)) return { reason: 'AwaitingAnswer', via: 'closeout' } satisfies Codes;
   const said0 = firstPiece(word, PART);
   const base = kind === 'Run' && said0.endsWith(PRUNED) ? said0.slice(0, -PRUNED.length) : said0;

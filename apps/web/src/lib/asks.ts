@@ -263,6 +263,9 @@ const askedFacts = (run: Offerable, step: string, state: StepState) => ({
   waits: waitsOnPerson(state, false),
 });
 
+/** What the harness refused a denied step's try, as its offer says it: the line naming the calls, and whether any was judged. */
+const refusedOf = ({ denied }: Pick<StepView, 'denied'>) => ({ calls: denied?.words ?? null, judged: Boolean(denied?.calls.length) });
+
 /**
  * The offers of a run's page, in the run's order: one per step waiting on you that a try or an approval can answer, and one per session
  * the harness blocked. A session the harness blocked is not waiting on you in the package's words — it asked nothing — and is offered
@@ -307,10 +310,7 @@ export function offersOf(run: Offerable) {
     }
     if (answers === 'retry')
       return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null }];
-    if (answers === 'denied') {
-      const judged = Boolean(step.denied?.calls.length);
-      return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null, judged }];
-    }
+    if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', ...refusedOf(step) }];
     if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];
   }) satisfies Offer[];

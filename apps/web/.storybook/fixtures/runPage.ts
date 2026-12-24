@@ -96,7 +96,7 @@ export const HANDS_ON = runOfSteps(
       sent: { cards: [{ card: 'c-1', act: 'create' as const }, { card: 'c-2', act: 'create' as const }], at: '2026-10-12T17:30:00.000Z' },
     },
   ],
-  { 'to-build': { kind: 'workflow', workflow: 'build' }, 'file-cards': { kind: 'workflow', workflow: 'cards' } },
+  { 'to-build': { kind: 'workflow', workflow: 'build' }, 'file-cards': { kind: 'card' } },
   { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } },
 );
 

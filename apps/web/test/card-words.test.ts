@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { cardsWords } from '../src/lib/cardWords';
+import { cardsFiled, cardsSaid, cardsWords, sentNothing } from '../src/lib/cardWords';
 
 test('a card node says what it did to its cards, not filed for each', () => {
   assert.equal(
@@ -27,4 +27,26 @@ test('a card node says what it did to its cards, not filed for each', () => {
     'filed 1 card, refused 1',
   );
   assert.equal(cardsWords([]), 'no card');
+});
+
+test('what a node sent: how many cards it filed, whether it had nothing to do, and its words', () => {
+  const at = '2026-12-24T10:00:00.000Z';
+  const proposal = { item: 'a', proposal: 'p-1', act: 'approved', message: null } as const;
+  const read = (sent: Parameters<typeof cardsFiled>[0]) => [cardsFiled(sent), sentNothing(sent), cardsSaid(sent)];
+  assert.deepEqual(read(undefined), [0, false, null], 'a step that sent nothing yet');
+  assert.deepEqual(read({ cards: [], at }), [0, true, 'no card']);
+  assert.deepEqual(read({ cards: [], proposals: [proposal], at }), [0, false, null], 'definitions and no card: not nothing');
+  assert.deepEqual(
+    read({
+      cards: [
+        { card: 'a', act: 'create' },
+        { card: 'b', act: 'filed' },
+      ],
+      at,
+    }),
+    [1, false, 'filed 1 card, left 1'],
+    'a card that stood already is not counted',
+  );
+  assert.deepEqual(read({ cards: [{ card: 'a', act: 'patch' }], at }), [0, false, 'amended 1 card'], 'amended: no count, yet not nothing');
+  assert.deepEqual(read({ runs: [], at }), [0, false, null], 'a node that starts runs');
 });

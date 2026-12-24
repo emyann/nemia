@@ -1,5 +1,8 @@
 import type { StepView } from './runView';
 
+/** What a node sent, as the run's record has it: a run, runs, a card, or what a card node did to its list; absent where it sent nothing. */
+type Sent = StepView['sent'];
+
 /** What a card node's list says it did, card by card, as the run's record has it. */
 type CardsSent = Extract<NonNullable<StepView['sent']>, { cards: unknown }>['cards'];
 
@@ -25,3 +28,25 @@ export const cardsWords = (cards: CardsSent) => {
   if (said.length === 0) return 'no card';
   return said.map(({ word, n }, at) => (at === 0 ? `${word} ${n} ${n === 1 ? 'card' : 'cards'}` : `${word} ${n}`)).join(', ');
 };
+
+/**
+ * Whether what a node sent is an empty list: a card node that ran and had nothing to do, no card and no definition.
+ * @param sent What the node sent; undefined for a step that sent nothing.
+ */
+export const sentNothing = (sent: Sent) =>
+  sent !== undefined && 'cards' in sent && sent.cards.length === 0 && (sent.proposals ?? []).length === 0;
+
+/**
+ * How many cards a card node filed: 0 for one that only amended, removed or left cards, and for any other step.
+ * @param sent What the node sent; undefined for a step that sent nothing.
+ */
+export const cardsFiled = (sent: Sent) =>
+  sent !== undefined && 'cards' in sent ? sent.cards.filter((one) => one.act === 'create').length : 0;
+
+/**
+ * What a card node did to its cards, in words (`cardsWords`), or null where its state's word says it: any other step, and a node that
+ * had definitions and no card.
+ * @param sent What the node sent; undefined for a step that sent nothing.
+ */
+export const cardsSaid = (sent: Sent) =>
+  sent !== undefined && 'cards' in sent && (sent.cards.length > 0 || sentNothing(sent)) ? cardsWords(sent.cards) : null;

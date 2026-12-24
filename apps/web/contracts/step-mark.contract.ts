@@ -1,12 +1,13 @@
 /**
  * How the board draws a step on a run's graph (apps/web, src/lib/stepMark.ts): its mark (`stepMark`), from its state and whether it
- * waits on something now — a run, a run slot, a hold — rather than only its turn (`waitsNow`, the rail's rule before it).
+ * waits on something now — a run, a run slot, a hold — rather than only its turn (`waitsNow`, the rail's rule before it), and, for a
+ * card node, whether its list was empty (`sentNothing`).
  *
  * The meanings are the rail's, as its bars drew them, moved onto a node: a session or its check at work is alive; a state that waits on
  * a person is yours; a failure is failure; a step done, by its check or its own word, or a workflow node that filed its card, is done; a
  * step not started is drawn by its four corners where it waits on something now and hollow where it only waits its turn — a held step
- * among them, drawn as not started (the person's rule of 1 Nov); a node its route passed by is off; and the rest (paused, queued for room
- * on the machine, called off, unknown) is at rest.
+ * among them, drawn as not started (the person's rule of 1 Nov); a node its route passed by is off, and so is a card node that ran and
+ * had nothing to do; and the rest (paused, queued for room on the machine, called off, unknown) is at rest.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StepState } from '../src/lib/status.ts';
@@ -35,8 +36,11 @@ const onAPerson = (s: StepState) =>
 /** The step failed, or the board could not read it as anything but a failure: no person's word makes it go on. */
 const failedState = (s: StepState) => s === 'failed' || s === 'unreadable';
 
-/** The step is done: verified by its check, done on its own word, or a workflow node that filed its card. */
-const doneState = (s: StepState) => s === 'verified' || s === 'unverified' || s === 'sent';
+/** A card node ran and had nothing to do: its list was empty. */
+const sentNone = (s: StepState, nothing: boolean) => s === 'sent' && nothing;
+
+/** The step is done: verified by its check, done on its own word, or a node that sent something. */
+const doneState = (s: StepState, nothing: boolean) => s === 'verified' || s === 'unverified' || (s === 'sent' && !nothing);
 
 /** The step has not started: waiting its turn or a run slot, or held by a person. */
 const notStarted = (s: StepState) => s === 'waiting' || s === 'waiting-for-slot' || s === 'held';
@@ -44,7 +48,7 @@ const notStarted = (s: StepState) => s === 'waiting' || s === 'waiting-for-slot'
 /** The rest, at rest: paused between two calls, filed and waiting for room to start, called off, or a state the engine does not know. */
 const atRest = (s: StepState) => s === 'paused' || s === 'queued' || s === 'cancelled' || s === 'unknown';
 
-const stepMarkSpec = spec<(state: StepState, waits: boolean) => StepMark>({
+const stepMarkSpec = spec<(state: StepState, waits: boolean, nothing: boolean) => StepMark>({
   ensures: {
     aliveExactlyWhileWorkMoves: {
       description: 'A step is drawn alive exactly while its session or its check is at work',
@@ -59,8 +63,8 @@ const stepMarkSpec = spec<(state: StepState, waits: boolean) => StepMark>({
       condition: ({ input: [state], output }) => (output === 'failure') === failedState(state),
     },
     doneExactlyWhenDone: {
-      description: 'A step is drawn done exactly when its check verified it, its own word says so, or its workflow node filed its card',
-      condition: ({ input: [state], output }) => (output === 'done') === doneState(state),
+      description: 'A step is drawn done exactly when its check verified it, its own word says so, or its node sent something',
+      condition: ({ input: [state, , nothing], output }) => (output === 'done') === doneState(state, nothing),
     },
     cornersExactlyWhereNotStartedAndWaitingNow: {
       description: 'A step is drawn by its four corners exactly where it has not started and waits on something now',
@@ -70,9 +74,9 @@ const stepMarkSpec = spec<(state: StepState, waits: boolean) => StepMark>({
       description: 'A step is drawn hollow exactly where it has not started and only waits its turn',
       condition: ({ input: [state, waits], output }) => (output === 'todo') === (notStarted(state) && !waits),
     },
-    offExactlyWhenItsRoutePassedItBy: {
-      description: 'A node is drawn off exactly when the route of its condition passed it by',
-      condition: ({ input: [state], output }) => (output === 'off') === (state === 'skipped'),
+    offExactlyWhenNothingHappened: {
+      description: 'A node is drawn off exactly when its route passed it by, or it is a card node that ran and had nothing to do',
+      condition: ({ input: [state, , nothing], output }) => (output === 'off') === (state === 'skipped' || sentNone(state, nothing)),
     },
     restExactlyForTheRest: {
       description: 'A step paused, queued for room, called off or unknown is drawn at rest, and no other is',

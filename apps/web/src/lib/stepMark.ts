@@ -39,13 +39,16 @@ const MARK: Record<Exclude<StepState, 'waiting' | 'waiting-for-slot' | 'held'>, 
 
 /**
  * A step's mark on the graph: alive at work or checked, yours where it waits on a person, failure, done, off where its route passed it
- * by, at rest paused, called off or unknown; and a step not started — held among them — by its corners where it waits on something
- * now, else hollow.
+ * by or where it is a card node that had nothing to do, at rest paused, called off or unknown; and a step not started — held among
+ * them — by its corners where it waits on something now, else hollow.
  * @param state The step's state.
  * @param waits Whether it waits on something now (`waitsNow`), not only its turn.
+ * @param nothing Whether it is a card node whose list was empty (`sentNothing`).
  */
-export const stepMark: StepMarkOf = (state, waits) =>
-  state === 'waiting' || state === 'waiting-for-slot' || state === 'held' ? (waits ? 'waits' : 'todo') : MARK[state];
+export const stepMark: StepMarkOf = (state, waits, nothing) => {
+  if (state === 'sent' && nothing) return 'off';
+  return state === 'waiting' || state === 'waiting-for-slot' || state === 'held' ? (waits ? 'waits' : 'todo') : MARK[state];
+};
 
 /**
  * The mark a step is drawn by on a run: its own (`stepMark`), except that where someone has the run in hand (`assignee`) a step that
@@ -79,5 +82,5 @@ export function nowMark(run: Parameters<typeof nowOf>[0]) {
   const held = run.holding != null;
   const drawn = railStates(run.steps, Boolean(run.cancelledAt), held);
   const at = drawn.findIndex((step) => step.name === now.step);
-  return markInHand(stepMark(drawn[at].state, waitsNow(drawn, at, held)), run.assignee != null);
+  return markInHand(stepMark(drawn[at].state, waitsNow(drawn, at, held), false), run.assignee != null);
 }

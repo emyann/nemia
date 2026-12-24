@@ -9,6 +9,7 @@ import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
 import { actorWords, askingWords, type CheckUnblock, type WaitOn } from 'objects';
+import { cardsSaid } from './cardWords.ts';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
@@ -381,20 +382,21 @@ export const railStates = (
 
 /**
  * What the rail says aloud: each step and its word, in the run's order: `design verified, land waiting`, a step a
- * check verified told from one done on its own word.
+ * check verified told from one done on its own word, and a card node by what it did to its cards, `file-cards filed 2 cards`.
  * @param steps The run's steps, each with its name and its codes.
  * @param cancelled Whether the run was called off.
  * @param held Whether a person holds the run.
  */
 export const railSaid = (
   steps: ReadonlyArray<
-    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> & Partial<Pick<RunView['steps'][number], 'queuedFor'>>
+    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> &
+      Partial<Pick<RunView['steps'][number], 'queuedFor' | 'sent'>>
   >,
   cancelled: boolean,
   held: boolean,
 ) =>
   railStates(steps, cancelled, held)
-    .map((step) => `${step.name} ${stateWordsOf(step.state, step.on, held).rail}`)
+    .map((step, i) => `${step.name} ${cardsSaid(steps[i]?.sent) ?? stateWordsOf(step.state, step.on, held).rail}`)
     .join(', ');
 
 /**

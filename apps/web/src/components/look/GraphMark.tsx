@@ -16,6 +16,7 @@ import {
   type GraphGate,
 } from '@/lib/graphMark';
 import { handoffsOf, lanesOf } from '@/lib/handoffs';
+import { cardsFiled, cardsSaid, sentNothing } from '@/lib/cardWords';
 import { runHandoffsOf } from '@/lib/runHandoffs';
 import { useFrameSize } from '@/lib/useFrameSize';
 import type { HandoffLine } from '../../../contracts/hand-offs.contract';
@@ -44,8 +45,8 @@ const NAME_INK: Partial<Record<StepMark, string>> = {
   rest: 'text-on-surface-variant',
 };
 
-/** A step of the run as the graph reads it: its name, its codes, its note and whether its next round is due. */
-type GraphStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue'>;
+/** A step of the run as the graph reads it: its name, its codes, its note, whether its next round is due, and what it sent. */
+type GraphStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue' | 'sent'>;
 
 /** The run the graph draws: its steps, its graph, its gates, when it was called off, its hold and who has it in hand. */
 export type GraphRun = {
@@ -255,6 +256,40 @@ const wordOf = (step: WrappedStep | undefined, held: boolean) => (step ? stateWo
 /** What a workflow node says under its name at M: its agent is not served, so its kind's word. */
 const kindWord = (node: { kind: NodeKind; forEach?: string }) => (node.forEach !== undefined ? EACH_WORD : NODE_WORDS[node.kind]);
 
+/** How far right of a node's centre the count of its cards starts, clear of its outline, and of the one stacked behind it. */
+const countLeft = (each: boolean, size: MarkSize) => (each ? 10.2 : 7) * GEOMETRY[size].k + 3;
+
+/** How wide a figure of a count stands, in pixels: the mono face at the small body role. */
+const FIGURE = 7.2;
+
+/**
+ * How many cards a card node filed, a small mono figure at its glyph's upper right, over the line that leaves it; nothing for none. The
+ * graph's sentence and the node's tooltip say it in words, so a reader is not read the bare figure.
+ */
+function Filed({ facts, name, size }: { facts: Facts; name: string; size: MarkSize }) {
+  const point = facts.layout.points.find((one) => one.name === name);
+  const filed = facts.at.get(name)?.filed ?? 0;
+  if (!point || filed === 0) return null;
+  const each = facts.nodes.find((node) => node.name === name)?.forEach !== undefined;
+  return (
+    <Body
+      size="small"
+      component="span"
+      colorRole="on-surface-variant"
+      aria-hidden="true"
+      data-filed={name}
+      className="pointer-events-none absolute font-mono leading-none whitespace-nowrap"
+      style={{ left: point.x + countLeft(each, size), top: point.y - 12 - 2 * GEOMETRY[size].k }}
+    >
+      {filed}
+    </Body>
+  );
+}
+
+/** Where a name at its node's side starts, right of the node's centre: past the glyph, and past its count where it has one. */
+const sideLeft = (h: number, size: MarkSize, filed: number, each: boolean) =>
+  filed === 0 ? h + 6 : Math.max(h + 6, countLeft(each, size) + String(filed).length * FIGURE + 4);
+
 /** A name written under its node, centred on `x`, or at its side; a workflow's word is mono and underlined, as a link is. */
 function Written({
   node,
@@ -264,22 +299,24 @@ function Written({
   size,
   side,
   pitch,
+  filed,
   ink,
   under,
 }: {
-  node: { name: string; word: string; kind: NodeKind };
+  node: { name: string; word: string; kind: NodeKind; forEach?: string };
   x: number;
   y: number;
   h: number;
   size: MarkSize;
   side: boolean;
   pitch: number;
+  filed: number;
   ink?: string;
   under: ReadonlyArray<{ text: string; quiet?: boolean }>;
 }) {
   const link = node.kind === 'workflow';
   const style: CSSProperties = side
-    ? { left: x + h + 6, top: y - (link ? 7 : 6) }
+    ? { left: x + sideLeft(h, size, filed, node.forEach !== undefined), top: y - (link ? 7 : 6) }
     : { left: x - pitch / 2, top: y + h + 4, width: pitch, textAlign: 'center' };
   return (
     <span
@@ -350,11 +387,15 @@ function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
   const nodes = markNodesOf(graph, run?.steps ?? []);
   const drawn = run ? railStates(run.steps, cancelled, held) : [];
   const at = new Map(
-    drawn.map((step, i) => [step.name, { step, mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run?.assignee != null) }]),
+    drawn.map((step, i) => {
+      const sent = run?.steps[i]?.sent;
+      const markAs = (nothing: boolean) => markInHand(stepMark(step.state, waitsNow(drawn, i, held), nothing), run?.assignee != null);
+      return [step.name, { step, mark: markAs(sentNothing(sent)), ran: markAs(false), filed: cardsFiled(sent), said: cardsSaid(sent) }];
+    }),
   );
   const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run), run.taken).map((edge) => [edge.id, edge]) : []);
   const { carried, marks } =
-    run && picked !== undefined ? runHandoffsOf(run) : { carried: [], marks: [...at].map(([name, one]) => ({ name, mark: one.mark })) };
+    run && picked !== undefined ? runHandoffsOf(run) : { carried: [], marks: [...at].map(([name, one]) => ({ name, mark: one.ran })) };
   const lanes = carried.length === 0 ? 0 : Math.max(...nodes.map((node) => lanesOf(handoffsOf(node.name, carried, marks), node.name)));
   const layout = markLayout(nodes, edges, size, lanes * GEOMETRY[size].lane);
   const sentence = run
@@ -370,14 +411,17 @@ type Facts = ReturnType<typeof factsOf>;
 /** A node's mark: a run step's, hollow for a node the run lists no step of, and none for a workflow alone. */
 const markOf = (facts: Facts, run: boolean, name: string) => facts.at.get(name)?.mark ?? (run ? ('todo' as const) : null);
 
+/** A node's mark as its lines read it: a card node that had nothing to do still ran, so the run walked to it and on. */
+const ranOf = (facts: Facts, run: boolean, name: string) => facts.at.get(name)?.ran ?? markOf(facts, run, name);
+
 /** One line of the graph, by what rule C says of it (`markLine`). */
 function Line({ facts, run, line }: { facts: Facts; run: boolean; line: Facts['layout']['lines'][number] }) {
   const key = `${line.kind === 'loop' ? 'loop:' : ''}${line.from}->${line.to}`;
   const edge = facts.canvas.get(key);
   const how = markLine({
     kind: line.kind,
-    from: run ? markOf(facts, run, line.from) : null,
-    to: run ? markOf(facts, run, line.to) : null,
+    from: run ? ranOf(facts, run, line.from) : null,
+    to: run ? ranOf(facts, run, line.to) : null,
     untaken: line.kind === 'route' && edge?.untaken === true,
     goneRound: line.kind === 'loop' && edge?.label != null,
   });
@@ -543,7 +587,7 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
       props.wrap ? (
         <Fragment>{props.wrap(shape, own.step)}</Fragment>
       ) : (
-        <Told said={`${own.step.name} · ${wordOf(own.step, facts.held)}`}>{shape}</Told>
+        <Told said={`${own.step.name} · ${own.said ?? wordOf(own.step, facts.held)}`}>{shape}</Told>
       )
     ) : props.workflow && props.wrap ? (
       <Fragment>{props.wrap(shape, { name })}</Fragment>
@@ -567,8 +611,9 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
 /** What is under a node's name at M: a run's agent and state word, a workflow's kind word, and the line of its own. */
 function underOf(facts: Facts, run: boolean, name: string, named: StepNamed | undefined) {
   const info = facts.nodes.find((node) => node.name === name)!;
+  const own = facts.at.get(name);
   const sub = run
-    ? [named?.agent, wordOf(facts.at.get(name)?.step, facts.held)].filter(Boolean).join(' · ')
+    ? [named?.agent, own?.mark === 'off' && own.said !== null ? own.said : wordOf(own?.step, facts.held)].filter(Boolean).join(' · ')
     : (named?.agent ?? kindWord(info));
   const lines: Array<{ text: string; quiet?: boolean }> = [];
   if (sub) lines.push({ text: sub });
@@ -791,7 +836,8 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its natural width:
  * nothing is folded, and a graph wider than its room scrolls inside its box. Each kind has its outline (a step a diamond, a condition a
  * circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an hourglass), a gate a
- * tick, a node that runs once for each item stacked, a loop above the row with its count. A line is solid where walked, dashed for a
+ * tick, a node that runs once for each item stacked, a loop above the row with its count. A card node that filed cards has their number at
+ * its upper right, and one that ran with nothing to do is drawn off, its lines still walked. A line is solid where walked, dashed for a
  * choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round (`markLine`). A run's graph is read aloud
  * as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button that opens the step); without, each says
  * its name and word in the kit's tooltip. A run listed without its graph says what to do (`UNGRAPHED`).
@@ -870,11 +916,15 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
                   size={size}
                   side={one.label === 'side'}
                   pitch={g.px - 8}
+                  filed={own?.filed ?? 0}
                   ink={own ? NAME_INK[own.mark] : undefined}
                   under={size === 'm' ? underOf(facts, run !== undefined, one.name, props.named?.get(one.name)) : []}
                 />
               );
             })}
+          {layout.points.map((one) => (
+            <Filed key={one.name} facts={facts} name={one.name} size={size} />
+          ))}
           {size !== 'xs' && <Words facts={facts} props={props} />}
           <PickedHandoffs facts={facts} props={props} />
         </div>

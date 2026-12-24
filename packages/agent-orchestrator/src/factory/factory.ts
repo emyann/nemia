@@ -1050,7 +1050,7 @@ export const unofferedTriggerRefusal = (factory: string, workflow: string) =>
  * @param triggers The names of its own triggers.
  */
 export const untriggeredRefusal = (factory: string, name: string, triggers: readonly string[]) =>
-  `${factory} has no trigger ${name} of its own. ${triggers.length ? `Its own: ${[...triggers].sort().join(', ')}.` : 'It has none of its own.'} A trigger its template defines is taken back by setting the setting its selector reads empty and nemia factory upgrade ${factory}, one it accepted by nemia factory upgrade ${factory} --decline <name>. Nothing was untriggered.`;
+  `${factory} has no trigger ${name} of its own. ${triggers.length ? `Its own: ${[...triggers].sort().join(', ')}.` : 'It has none of its own.'} A trigger its template defines is taken back by emptying the setting its selector reads, with nemia factory upgrade ${factory}, one it accepted by nemia factory upgrade ${factory} --decline <name>. Nothing was untriggered.`;
 
 /**
  * Why `factory` cannot be relieved of `workflow` while a trigger of it targets the workflow: the trigger taken back, then the detach.

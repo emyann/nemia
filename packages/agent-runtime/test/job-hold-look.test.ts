@@ -3,8 +3,8 @@
  * in and the call it holds back while it works, its end under the sessions' drain once it has ended, and — for a job whose worker died
  * with no end written (a stale lease) — whether it is read `parked`, to be continued, or failed, as an ordinary crash is.
  *
- * Over the files a worker and a job's process leave: a run file, the hold file beside it and the store's sessions' drain, each written
- * here, read through the runner's own look (`observe`). No process runs.
+ * Over the files a worker and a job's process leave: a run file, the hold file in the run's own folder and the store's sessions' drain,
+ * each written here, read through the runner's own look (`observe`). No process runs.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ const JOB_ID = '5e551011-0000-4000-8000-0000000000d1';
 const CALL = { tool: 'Bash', since: '2026-11-03T10:00:00.000Z' };
 
 /**
- * The runner's sighting of one job whose worker wrote `run` (its state, its heartbeat's age, its session id), with `hold` beside it
+ * The runner's sighting of one job whose worker wrote `run` (its state, its heartbeat's age, its session id), with `hold` in its own folder
  * and the sessions' drain put where `drained`.
  */
 const sightingOf = async (run: { state: string; staleMs?: number; nativeId?: string }, hold?: JobHold, drained = false) => {
@@ -45,7 +45,7 @@ const sightingOf = async (run: { state: string; staleMs?: number; nativeId?: str
       ...(run.state === 'working' ? {} : { exitCode: 1 }),
     }),
   );
-  if (hold) writeJobHold(path.join(dir, 'ae_h1_1.hold'), hold);
+  if (hold) writeJobHold(path.join(dir, 'ae_h1_1.own', 'hold'), hold);
   if (drained) putSessionDrain(root, { graceMs: 60_000 });
   const seen = await Effect.runPromise(claudeCodeOps({ root }).observe);
   const s = seen.get(name);

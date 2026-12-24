@@ -56,10 +56,11 @@ import {
 } from '../src/harness/detached/detached.ts';
 import { claudeResultOutput, claudeStreamKept, claudeStreamOutput, deniedCommandOf } from '../src/harness/detached/output.ts';
 import { carriedOf } from '../src/harness/detached/carried.ts';
+import { ownFolderMade } from '../src/harness/detached/own-folder.ts';
 import { claudeTranscriptSpent } from '../src/harness/claude/transcript.ts';
 import { H4SJ_IMPLEMENT, H4SJ_IMPLEMENT_TRY2, UV7V_IMPLEMENT } from './session-results.ts';
 import { codex, trustedProjects } from '../src/harness/codex/codex.ts';
-import { claudeJob } from '../src/harness/claude/code.ts';
+import { claudeCodeOps, claudeJob } from '../src/harness/claude/code.ts';
 import { Engine } from '../src/index.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { composite } from '../src/harness/seam.ts';
@@ -84,6 +85,7 @@ import {
   VERSIONED_STREAM,
 } from './reader-streams.ts';
 import { IMAGE } from '../src/harness/image.ts';
+import { diskBytesOf } from '../src/core/engine/kept.ts';
 import { ioCounts } from '../src/core/engine/tally.ts';
 import { monoNow } from '../src/core/engine/now.ts';
 import { builtEngine } from './engine.ts';
@@ -1563,8 +1565,8 @@ const namedDir = (trust: boolean) => {
   return { dir, home };
 };
 
-/** Where a spec names a file beside its run: what `prepare` is handed, which Codex names none by. */
-const beside = (end: string) => `/runs/codex/ae_t_1.${end}`;
+/** Where a spec names a file of its run's own folder: what `prepare` is handed, which Codex names none by. */
+const own = (file: string) => `/runs/codex/ae_t_1.own/${file}`;
 
 describe('codex.prepare: the trust a run is given is the trust you gave in Codex, from the directory the task names alone', () => {
   test('trusted projects are read the way Codex writes them, and only those', () => {
@@ -1583,21 +1585,21 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
   test('a worktree of a repository you trust in Codex, which the task names, is trusted for the run, repository included', () => {
     const { repo, wt, home } = repoWithWorktree(true);
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own),
     );
     assert.deepEqual(io.trustedDirs, [repo, wt]);
   });
   test('a repository you never trusted gets no trust from the engine', () => {
     const { repo, wt, home } = repoWithWorktree(false);
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own),
     );
     assert.equal(io.trustedDirs, undefined, "trusting it would also load whatever Codex settings it ships: not the engine's call");
   });
   test('a worktree of a repository you trust in Codex gets no trust unless the task names the directory, and no git is spawned', () => {
     const { wt, home } = repoWithWorktree(true);
     const before = ioCounts().spawned;
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt }, beside));
+    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt }, own));
     assert.equal(io.trustedDirs, undefined);
     assert.equal(ioCounts().spawned, before, 'the repository behind the cwd is never asked of git');
   });
@@ -1605,14 +1607,14 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const { dir, home } = namedDir(true);
     const cwd = scratch('ae-trust-cwd-');
     const before = ioCounts().spawned;
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, beside));
+    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own));
     assert.deepEqual(io.trustedDirs, [dir, cwd]);
     assert.equal(ioCounts().spawned, before, 'no git is spawned for a directory the task names');
   });
   test('a directory the task names, which you never trusted, gets no trust from the engine', () => {
     const { dir, home } = namedDir(false);
     const cwd = scratch('ae-trust-cwd-');
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, beside));
+    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own));
     assert.equal(io.trustedDirs, undefined);
   });
   test('a directory the task names decides alone: a worktree of a trusted repository is not trusted from an untrusted one, and no git is asked', () => {
@@ -1620,7 +1622,7 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const untrusted = scratch('ae-trust-from-');
     const before = ioCounts().spawned;
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: untrusted } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: untrusted } } }, own),
     );
     assert.equal(io.trustedDirs, undefined, 'the repository behind the cwd is not asked for');
     assert.equal(ioCounts().spawned, before);
@@ -1629,11 +1631,11 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const { dir, home } = namedDir(true);
     const cwd = scratch('ae-trust-cwd-');
     const slashed = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: `${dir}/` } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: `${dir}/` } } }, own),
     );
     assert.deepEqual(slashed.trustedDirs, [dir, cwd]);
     const itself = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: dir, config: { codex: { trustFrom: dir } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: dir, config: { codex: { trustFrom: dir } } }, own),
     );
     assert.deepEqual(itself.trustedDirs, [dir]);
   });
@@ -1700,9 +1702,10 @@ describe(
         dir,
       );
     s.test('a re-spawn of the same attempt does not find the last answer waiting for it, in its closeout file or its output', async () => {
-      const leftover = path.join(dir, 'runs', 'quiet', 'ae_t10_1.closeout.json');
-      fs.mkdirSync(path.dirname(leftover), { recursive: true });
-      fs.writeFileSync(leftover, '{"outcome":"done"}');
+      const run = path.join(dir, 'runs', 'quiet', 'ae_t10_1');
+      const leftovers = [`${run}.own/closeout.json`, `${run}.closeout.json`, `${run}.hold`, `${run}.bridge`];
+      fs.mkdirSync(`${run}.own`, { recursive: true });
+      for (const leftover of leftovers) fs.writeFileSync(leftover, '{"outcome":"done"}');
       const leftLog = path.join(dir, 'runs', 'quietp', 'ae_t25_1.log');
       fs.mkdirSync(path.dirname(leftLog), { recursive: true });
       fs.writeFileSync(leftLog, `${resultLine({ structured_output: { outcome: 'done' } })}\n`);
@@ -1710,6 +1713,11 @@ describe(
       await Effect.runPromise(quiet.spawn({ name: 'ae/t10/1', brief: 'x', cwd: dir, closeoutSchema: {} }));
       await Effect.runPromise(quietPrints.spawn({ name: 'ae/t25/1', brief: 'x', cwd: dir, closeoutSchema: {} }));
       assert.equal((await Effect.runPromise(quiet.observe)).get('ae/t10/1')?.closeout, undefined, 'its closeout file');
+      assert.deepEqual(
+        leftovers.filter((leftover) => fs.existsSync(leftover)),
+        [],
+        'nor any file the attempt before wrote',
+      );
       assert.equal((await Effect.runPromise(quietPrints.observe)).get('ae/t25/1')?.closeout, undefined, 'its output');
     });
     s.test("a detached harness's final answer is its closing statement — with no time: its own process wrote the file", async (sub) => {
@@ -2026,6 +2034,86 @@ describe(
     });
   },
 );
+
+/** A store with the run file of the job `ae/f1/1`, ended or at work. */
+const jobIn = (state: 'working' | 'done') => {
+  const dir = root();
+  const run = path.join(dir, 'runs', 'claude', 'ae_f1_1');
+  fs.mkdirSync(path.dirname(run), { recursive: true });
+  const at = new Date().toISOString();
+  const ended = state === 'done' ? { exitCode: 0 } : {};
+  fs.writeFileSync(
+    `${run}.json`,
+    JSON.stringify({ name: 'ae/f1/1', state, pid: 999_999, logFile: '/dev/null', heartbeatAt: at, startedAt: at, ...ended }),
+  );
+  const ops = claudeCodeOps({ root: dir });
+  const seen = async () => (await Effect.runPromise(ops.observeFor!([{ name: 'ae/f1/1' }]))).seen.get('ae/f1/1');
+  return { run, ops, seen };
+};
+describe("a run's own folder, which its session writes", () => {
+  const bridge = { url: 'https://claude.ai/s/cse_former' };
+
+  test('a run started before it had one is read to its end, its hold, its bridge and its closeout beside its run file', async () => {
+    const working = jobIn('working');
+    fs.writeFileSync(`${working.run}.hold`, JSON.stringify({ calling: { tool: 'Bash', since: '2026-11-03T10:00:00.000Z' } }));
+    fs.writeFileSync(`${working.run}.bridge`, JSON.stringify(bridge));
+    const atWork = await working.seen();
+    assert.deepEqual([atWork?.calling?.tool, atWork?.bridge?.url], ['Bash', bridge.url]);
+    const done = jobIn('done');
+    fs.writeFileSync(`${done.run}.closeout.json`, '{"outcome":"done"}');
+    assert.deepEqual((await done.seen())?.closeout?.payload, { outcome: 'done' });
+  });
+
+  test('REFUSED: a link its session left there is not followed, the folder itself or a file in it', async () => {
+    const elsewhere = root();
+    fs.writeFileSync(path.join(elsewhere, 'closeout.json'), '{"outcome":"not its own"}');
+    const linked = jobIn('done');
+    fs.symlinkSync(elsewhere, `${linked.run}.own`);
+    assert.equal((await linked.seen())?.closeout, undefined);
+    const inside = jobIn('done');
+    fs.mkdirSync(`${inside.run}.own`);
+    fs.symlinkSync(path.join(elsewhere, 'closeout.json'), `${inside.run}.own/closeout.json`);
+    assert.equal((await inside.seen())?.closeout, undefined);
+  });
+
+  test('a forget and a re-spawn remove one whose session took its own modes away, and a measure of it answers', async () => {
+    for (const mode of [0o500, 0o400, 0o000]) {
+      const closed = (run: string) => {
+        fs.mkdirSync(`${run}.own/deep/deeper`, { recursive: true });
+        fs.writeFileSync(`${run}.own/deep/deeper/file`, 'its own');
+        for (const dir of ['/deep/deeper', '/deep', '']) fs.chmodSync(`${run}.own${dir}`, mode);
+      };
+      const { run, ops } = jobIn('done');
+      closed(run);
+      assert.ok(diskBytesOf(`${run}.own`) !== undefined, 'measured by what of it reads');
+      await Effect.runPromise(ops.forget!({ name: 'ae/f1/1' }, { dry: false }));
+      assert.deepEqual(fs.readdirSync(path.dirname(run)), [], mode.toString(8));
+      closed(run);
+      assert.deepEqual(fs.readdirSync(ownFolderMade(run, 'closeout.json')), [], mode.toString(8));
+    }
+  });
+
+  test('a forget takes it with all in it, a link removed and what it leads to kept', async () => {
+    const { run, ops } = jobIn('done');
+    const kept = path.join(root(), 'kept');
+    fs.mkdirSync(kept);
+    fs.writeFileSync(path.join(kept, 'file'), 'kept');
+    fs.chmodSync(kept, 0o500);
+    fs.mkdirSync(`${run}.own/deep`, { recursive: true });
+    fs.writeFileSync(`${run}.own/deep/file`, 'its own');
+    fs.symlinkSync(kept, `${run}.own/link`);
+    fs.symlinkSync(path.join(kept, 'gone'), `${run}.dangling`);
+    const forgotten = await Effect.runPromise(ops.forget!({ name: 'ae/f1/1' }, { dry: false }));
+    assert.deepEqual(
+      [...forgotten.files].sort(),
+      ['.dangling', '.json', '.own'].map((end) => `${run}${end}`),
+    );
+    assert.deepEqual(fs.readdirSync(path.dirname(run)), []);
+    assert.equal(fs.readFileSync(path.join(kept, 'file'), 'utf8'), 'kept');
+    assert.equal(fs.statSync(kept).mode & 0o777, 0o500, 'its modes as they were');
+    fs.chmodSync(kept, 0o700);
+  });
+});
 
 describe('spawn: refused before the worker launches, saying nothing started, where the run could never start', () => {
   test('a detached spawn that throws says nothing started — the worker is never launched', async () => {

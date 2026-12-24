@@ -7,7 +7,7 @@
  * What it holds: the job completes; its closeout, its usage and its denials are read off the capture its own process printed;
  * `say` reaches the session mid-turn; `follow` gives the text in pieces as it is written; `transcript` reads the conversation;
  * and **no `claude` on PATH is called** — one that records every call is never called: the job is no Claude Code command line. A
- * job that asked for the claude.ai bridge opens it at init, its own process writing the bridge's facts beside its run.
+ * job that asked for the claude.ai bridge opens it at init, its own process writing the bridge's facts in its run's own folder.
  *
  * A boundary test: a real store, a real detached worker, a second real process running the SDK, and a real child CLI.
  */
@@ -165,7 +165,7 @@ describe('an engine with no holder runs a Claude Code job to its end on the Agen
 });
 
 test(
-  'a job with no holder that asked for the bridge opens it at init: its own process writes the facts beside its run, and a look reads the link',
+  "a job with no holder that asked for the bridge opens it at init: its own process writes the facts in its run's own folder, and a look reads the link",
   WAITED,
   async (t) => {
     const root = scratch('ae-job-bridge-');
@@ -200,10 +200,10 @@ test(
     const asks = wrote(dir, 'taken.jsonl').filter((r) => (r as { subtype?: string }).subtype === 'remote_control');
     assert.equal(asks.length, 1, 'one bridge control request');
     assert.equal((asks[0] as { keep_session_on_exit?: boolean }).keep_session_on_exit, false, "a job's claude.ai session closes with it");
-    const files = fs.readdirSync(path.join(root, 'runs', 'claude'));
+    const files = fs.readdirSync(path.join(root, 'runs', 'claude'), { recursive: true });
     assert.ok(
-      files.some((f) => f.endsWith('.bridge')),
-      `the facts on a file beside the run, not only in a process's memory: ${files}`,
+      files.some((f) => String(f).endsWith('.own/bridge')),
+      `the facts on a file in the run's own folder, not only in a process's memory: ${files}`,
     );
   },
 );

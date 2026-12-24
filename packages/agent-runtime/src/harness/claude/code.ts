@@ -13,20 +13,19 @@
  * is refused, `unstartable`, in words naming the holder to start (`LONG_LIVED_UNHELD`).
  *
  * Either is bridged to claude.ai where its task asks (`claude.remoteControl`), on its first message (`session-bridge.ts`): a held
- * session's bridge is on its run file, a job's on the bridge file its own process writes beside its run (`HarnessIO.bridgeFile`),
+ * session's bridge is on its run file, a job's on the bridge file its own process writes in its run's own folder (`HarnessIO.bridgeFile`),
  * which this runner reads into the job's sighting on every look.
  *
  * A job is held by the store's sessions' drain (`job-hold.ts`): its own process holds its next main-thread call at its hook while the drain
- * stands, and parks past the drain's grace or its bound, saying so on the hold file it writes beside its run (`HarnessIO.holdFile`),
- * which this runner reads into the job's sighting on every look (`withHoldFiles`): the call it is in, the call it holds back, and its
- * end under the drain (`parked`), which the engine continues as a new attempt once the drain is lifted.
+ * stands, and parks past the drain's grace or its bound, saying so on the hold file it writes in its run's own folder
+ * (`HarnessIO.holdFile`), which this runner reads into the job's sighting on every look (`withHoldFiles`): the call it is in, the call it
+ * holds back, and its end under the drain (`parked`), which the engine continues as a new attempt once the drain is lifted.
  *
  * A job's own options are the attached road's, fact for fact (`attachedOptions`), built in its process from the spawn request the
  * runner wrote for it: one translation of a task into a Claude Code session, whether a daemon holds it or nothing does. It runs with
  * background tasks off (`CLAUDE_JOB_ENV`, laid on its session's own environment by `attachedOptions`).
  */
 import { Effect, Schema } from 'effect';
-import fs from 'node:fs';
 import path from 'node:path';
 import { claudeOwn, claudeReads } from './folder.ts';
 import { claudeHandedOn } from './handed.ts';
@@ -34,13 +33,13 @@ import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
 import { claudeModels } from './models.ts';
 import { claudeQuota } from './quota.ts';
-import { claudeHeardFile } from './heard.ts';
+import { claudeHeardFile, heardCopied } from './heard.ts';
 import type { Observation, RunnerOps, SpawnRequest } from '../seam.ts';
 import {
-  besideRun,
   detachedFind,
   detachedOps,
   leaseGone,
+  writtenBy,
   type HarnessIO,
   type HarnessSpec,
   type StartEvent,
@@ -51,6 +50,7 @@ import { claudeTranscriptEvents, claudeTranscriptFile, claudeTranscriptRecords, 
 import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, bridgeAsked, claudeRefuses } from './vocabulary.ts';
 import { claudePartials, claudeStreamKept, claudeStreamOutput } from '../detached/output.ts';
 import { mcpFolderOf, projectMcpConfig } from '../mcp.ts';
+import { ownBytesOf } from '../../core/own-bytes.ts';
 import { programIn } from '../harness-bin.ts';
 import { refusedOsError, RunnerError } from '../error.ts';
 import { BridgeFactsSchema, bridgeOf } from './session-bridge.ts';
@@ -61,7 +61,7 @@ import { claudeSignedOutRefusal } from './sign-in.ts';
 /** What Claude Code's runner is built from (`claudeCodeOps`). */
 export type ClaudeOptions = {
   /**
-   * Where the runner keeps its jobs' run files and what their processes write beside them. Required, and with no default: a runner
+   * Where the runner keeps its jobs' run files and the folders their processes write. Required, and with no default: a runner
    * made with no root writes into the person's own `~/.agent-engine`.
    */
   root: string;
@@ -96,18 +96,21 @@ export { CLAUDE_JOB_ENV } from './job-env.ts';
  */
 export const CLAUDE_INIT_START: StartEvent = { event: { type: 'system', subtype: 'init' }, id: 'session_id' };
 
-/** The end of the file a job's process writes its bridge on, beside its run (`besideRun`). */
-const BRIDGE_END = 'bridge';
+/** The file a job's process writes its bridge on, in its run's own folder (`HarnessSpec.prepare`). */
+const BRIDGE_FILE = 'bridge';
 
-/** The end of the file a job's process writes its hold on, beside its run (`besideRun`). */
-const HOLD_END = 'hold';
+/** The file a job's process writes its hold on, in its run's own folder. */
+const HOLD_FILE = 'hold';
+
+/** The file a job's process keeps what it hears of the plan on, in its run's own folder. */
+const HEARD_FILE = 'heard';
 
 /**
  * What a job is given of the machine before it runs: the checkout's `.mcp.json`, found on disk here so that `command` stays a function
  * of what it is given — none for a task that says which of its servers it loads (`projectMcp`), those being in the task's own config
- * — and, where the task asks for a bridge (`bridgeAsked`), the file its process writes the bridge's facts on (`bridgeFile`), beside its
- * run, a former attempt's under the name cleared first so a look never reads its bridge as this one's. Where it is handed the store a
- * job is held by (`hold`), the job's hold file beside its run (`holdFile`), cleared the same way, the store's sessions' drain
+ * — and, where the task asks for a bridge (`bridgeAsked`), the file its process writes the bridge's facts on (`bridgeFile`), in its
+ * run's own folder, which the runner makes anew at each spawn. Where it is handed the store a
+ * job is held by (`hold`), the job's hold file there (`holdFile`), the store's sessions' drain
  * (`drainFile`), and the bounds a test shortened (`holdMs`, `holdPollMs`), each only where given.
  *
  * Before any of it, the Claude Code the session would run (`executable`) is asked whether this machine is signed in, within `signInMs`
@@ -116,7 +119,7 @@ const HOLD_END = 'hold';
  */
 const claudePrepare = (
   r: SpawnRequest,
-  beside?: (end: string) => string,
+  own?: (file: string) => string,
   hold?: JobHoldOptions,
   executable?: string,
   signInMs?: number,
@@ -129,26 +132,20 @@ const claudePrepare = (
   const io: Partial<HarnessIO> = {
     ...(found ? { projectMcpConfig: found } : {}),
     ...(program ? { program } : {}),
-    ...(beside ? holdIo(beside, hold) : {}),
+    ...(own ? holdIo(own, hold) : {}),
   };
-  if (!bridgeAsked(r) || beside === undefined) return io;
-  const bridgeFile = beside(BRIDGE_END);
-  fs.rmSync(bridgeFile, { force: true });
-  return { ...io, bridgeFile };
+  return bridgeAsked(r) && own !== undefined ? { ...io, bridgeFile: own(BRIDGE_FILE) } : io;
 };
 
 /**
- * The hold a job's process is handed (`claudePrepare`): none without a store, its hold file cleared of a former attempt's; and with the
- * store, the file its sessions keep the newest event they heard of the plan on (`claudeHeardFile`).
+ * The hold a job's process is handed (`claudePrepare`): none without a store; with one, its hold file and the file it keeps
+ * the newest event it hears of the plan on, both in its run's own folder.
  */
-const holdIo = (beside: (end: string) => string, hold?: JobHoldOptions) => {
+const holdIo = (own: (file: string) => string, hold?: JobHoldOptions) => {
   if (hold === undefined) return {};
-  const holdFile = beside(HOLD_END);
-  const heardFile = claudeHeardFile(hold.root);
-  fs.rmSync(holdFile, { force: true });
   return {
-    holdFile,
-    heardFile,
+    holdFile: own(HOLD_FILE),
+    heardFile: own(HEARD_FILE),
     drainFile: sessionDrainFile(hold.root),
     ...(hold.holdMs !== undefined ? { holdMs: hold.holdMs } : {}),
     ...(hold.holdPollMs !== undefined ? { holdPollMs: hold.holdPollMs } : {}),
@@ -239,7 +236,7 @@ export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signIn
     },
     streams: true,
     partials: claudePartials,
-    prepare: (r, beside) => claudePrepare(r, beside, hold, executable, signInMs, harnessBin),
+    prepare: (r, own) => claudePrepare(r, own, hold, executable, signInMs, harnessBin),
     refuses: claudeRefuses,
     bridgeAsked,
     can: CLAUDE_DECLARATION.can,
@@ -261,17 +258,18 @@ const LONG_LIVED_UNHELD = (name: string) =>
   `\`${name}\` is a long-lived Claude Code session (\`restartPolicy: 'Always'\`), which runs attached in the process that holds this runtime's sessions, and no process holds them now: start the daemon that holds them, then file the task again — or leave \`restartPolicy\` off to run it as a job.`;
 
 /**
- * The bridge a job's process wrote beside its run under `name` (`HarnessIO.bridgeFile`), decoded (`BridgeFactsSchema`): nothing where
+ * The bridge the process of the job under `name` wrote (`HarnessIO.bridgeFile`, `writtenBy`), decoded (`BridgeFactsSchema`): nothing where
  * there is no file, and why where one is there that does not read — never read as no bridge.
  */
 const bridgeFileOf = (root: string, name: string) => {
-  const file = besideRun(claudeJob, root, name, BRIDGE_END);
-  let text: string;
+  const file = writtenBy(claudeJob, root, name, BRIDGE_FILE);
+  let text: string | undefined;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = file === undefined ? undefined : ownBytesOf(file)?.toString('utf8');
   } catch {
     return undefined;
   }
+  if (text === undefined) return undefined;
   try {
     return Schema.decodeUnknownSync(Schema.fromJsonString(BridgeFactsSchema))(text);
   } catch (e) {
@@ -281,7 +279,7 @@ const bridgeFileOf = (root: string, name: string) => {
   }
 };
 
-/** A job's sightings, each with the bridge its process wrote beside its run, where it wrote one (`bridgeFileOf`). */
+/** A job's sightings, each with the bridge its process wrote, where it wrote one (`bridgeFileOf`). */
 const bridgedJobs = (root: string, seen: ReadonlyMap<string, Sighting>) =>
   new Map([...seen].map(([name, s]) => [name, { ...s, ...bridgeOf(bridgeFileOf(root, name)) }]));
 
@@ -318,21 +316,24 @@ const workingWith = (s: Sighting, hold: JobHold | null) => ({
   ...(hold?.heldBack ? { heldBack: hold.heldBack } : {}),
 });
 
+/** What the job of `spec` under `name` wrote on its hold file (`HarnessIO.holdFile`, `writtenBy`); null where it wrote none that reads. */
+const holdOf = (spec: HarnessSpec, root: string, name: string) => {
+  const file = writtenBy(spec, root, name, HOLD_FILE);
+  return file === undefined ? null : readJobHold(file);
+};
+
 /** A park's facts with the call it cut, where there was one. */
 const callOf = (calling: JobHold['calling']) => (calling ? { calling: { tool: calling.tool, since: calling.since } } : {});
 
 /**
- * A job's sightings, each with what its process wrote on its hold file beside its run (`heldSighting`): the sessions' drain read once per
+ * A job's sightings, each with what its process wrote on its hold file (`heldSighting`): the sessions' drain read once per
  * look, and only where a job's lease is gone.
  */
 const heldJobs = (spec: HarnessSpec, root: string, seen: ReadonlyMap<string, Sighting>) => {
   let drain: boolean | undefined;
   const drained = () => (drain ??= sessionDrainOf(sessionDrainFile(root)) !== null);
   return new Map(
-    [...seen].map(([name, s]) => [
-      name,
-      heldSighting(s, readJobHold(besideRun(spec, root, name, HOLD_END)), () => leaseGone(spec, root, name), drained),
-    ]),
+    [...seen].map(([name, s]) => [name, heldSighting(s, holdOf(spec, root, name), () => leaseGone(spec, root, name), drained)]),
   ) satisfies Map<string, Sighting>;
 };
 
@@ -343,6 +344,29 @@ const withHoldFiles = (job: RunnerOps, spec: HarnessSpec, root: string) =>
     observe: job.observe.pipe(Effect.map((seen) => heldJobs(spec, root, seen))),
     observeFor: (expected) =>
       verbOf(job, 'observeFor')(expected).pipe(Effect.map((o) => ({ ...o, seen: heldJobs(spec, root, o.seen) }) satisfies Observation)),
+  }) satisfies RunnerOps as RunnerOps;
+
+/**
+ * The jobs' runner `job`, each look of the engine's pass (`observeFor`) copying what the jobs it saw heard of the plan to the store's
+ * file, the newest alone (`heardCopied`): a job writes its run's own folder and no other place of the store.
+ */
+const withHeardFiles = (job: RunnerOps, spec: HarnessSpec, root: string) =>
+  ({
+    ...job,
+    observeFor: (expected) =>
+      verbOf(
+        job,
+        'observeFor',
+      )(expected).pipe(
+        Effect.tap(({ seen }) =>
+          Effect.sync(() =>
+            heardCopied(
+              claudeHeardFile(root),
+              [...seen.keys()].flatMap((name) => writtenBy(spec, root, name, HEARD_FILE) ?? []),
+            ),
+          ),
+        ),
+      ),
   }) satisfies RunnerOps as RunnerOps;
 
 /**
@@ -368,10 +392,11 @@ const unhanded = (root: string) => (cause: unknown) =>
  * Claude Code's runner: each task a job (`claudeJobSpec`), on its own process, held by the store's sessions' drain, whether or not this
  * process holds the attached sessions; a long-lived task attached beside them (`withAttached`), refused `unstartable` with no holder
  * (`LONG_LIVED_UNHELD`). Every verb is the jobs' runner's, each look reading a job's bridge file and hold file into its sighting
- * (`withBridgeFiles`, `withHoldFiles`). A spawn the backend walls is first handed copies of the sign-ins it may read (`claudeHandedOn`), a
- * refresh once sent not cut by an interruption, and is refused where they cannot be written. `quota` asks Claude Code for the plan's usage
- * through the Agent SDK (`claudeQuota`), of the Claude Code its jobs run, a token's answer carrying what the store's sessions last heard
- * (`claudeHeardFile`), and `answer` is the holder's, where this engine holds the sessions.
+ * (`withBridgeFiles`, `withHoldFiles`) and the engine's pass copying what it heard to the store (`withHeardFiles`). A spawn the backend
+ * walls is first handed copies of the sign-ins it may read (`claudeHandedOn`), a refresh once sent not cut by an interruption, and is
+ * refused where they cannot be written. `quota` asks Claude Code for the plan's usage through the Agent SDK (`claudeQuota`), of the Claude
+ * Code its jobs run, a token's answer carrying what the store's sessions last heard (`claudeHeardFile`), and `answer` is the holder's,
+ * where this engine holds the sessions.
  * @param options The runner's store root, the Claude Code it runs, and the bounds and scope parent its jobs are given.
  * @param attached The attached sessions this process holds; absent where it holds none, so a long-lived task is refused.
  */
@@ -389,7 +414,7 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
     options.harnessBin,
   );
   const scoped = options.backend ? { backend: options.backend } : {};
-  const plain = withHoldFiles(withBridgeFiles(detachedOps(spec, root, scoped), root), spec, root);
+  const plain = withHeardFiles(withHoldFiles(withBridgeFiles(detachedOps(spec, root, scoped), root), spec, root), spec, root);
   const job = attached ? withAttached(plain, attached) : plain;
   const plainFind = detachedFind(spec, root);
   const handed = claudeHandedOn(options.backend, { root, executable: options.claudeExecutable, harnessBin: options.harnessBin });

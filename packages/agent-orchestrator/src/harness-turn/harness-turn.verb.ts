@@ -4,7 +4,6 @@
  * a one-word statement — or answers the one of that harness still running; `turnOf` reads it back through the engine and judges it
  * (`turnCheckOf`), in the harness's own words where it failed. A verb, reaching the runtime through the client, as a fix is.
  */
-import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { Effect } from 'effect';
 import { HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
@@ -16,7 +15,7 @@ import { MOMENTUM } from '../status/status.ts';
 import { signInNeedOf } from '../needs/index.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory, needsOnce } from '../needs/needs.verb.ts';
 import { TURN_BUDGET_USD, TURN_DEADLINE_SECONDS, TURN_PROMPT, TURN_SCHEMA, turnCheckOf } from './harness-turn.ts';
-import { latestTurnRecord, readTurnRecord, turnsDir, writeTurnRecord, type TurnRecord } from './harness-turn.store.ts';
+import { latestTurnRecord, readTurnRecord, turnFolder, writeTurnRecord, type TurnRecord } from './harness-turn.store.ts';
 
 /** How much of the end of a turn's stderr and stdout a failed check reads its harness's words from. */
 const TAIL_BYTES = 4096;
@@ -153,9 +152,9 @@ const readingsOf = Effect.fnUntraced(function* (home: string) {
  * `turnModel` — and (`Invalid`,
  * naming the fix) while its install or its sign-in is not met; the turn of that harness still running answered in place of a second,
  * unless it was started more than twice its deadline ago, which a task the engine no longer holds reads as.
- * Otherwise filed on the runtime as a job of the harness under `TURN_DEADLINE_SECONDS`, in `<home>/turns`, told `TURN_PROMPT`, asked for
- * a one-word statement (`TURN_SCHEMA`), on its declared `turnModel`, in its held fence with no allow rule, capped at `TURN_BUDGET_USD`;
- * its record kept under `<home>/turns/<id>.json`.
+ * Otherwise filed on the runtime as a job of the harness under `TURN_DEADLINE_SECONDS`, in a folder of its own (`turnFolder`), told
+ * `TURN_PROMPT`, asked for a one-word statement (`TURN_SCHEMA`), on its declared `turnModel`, in its held fence with no allow rule, capped
+ * at `TURN_BUDGET_USD`; its record kept under `<home>/turns/<id>.json`.
  */
 export const startTurn = Effect.fn('startTurn')(function* (start: TurnStart) {
   const home = yield* StoreRoot;
@@ -193,7 +192,7 @@ export const startTurn = Effect.fn('startTurn')(function* (start: TurnStart) {
   const id = `turn-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
   const held = declaration.reach?.().held;
   const fence = declaration.knobs?.fence.key;
-  fs.mkdirSync(turnsDir(home), { recursive: true });
+  const cwd = turnFolder(home, id);
   yield* asked(
     'file',
     e.file({
@@ -201,7 +200,7 @@ export const startTurn = Effect.fn('startTurn')(function* (start: TurnStart) {
       harness: start.harness,
       priority: MOMENTUM,
       brief: TURN_PROMPT,
-      cwd: turnsDir(home),
+      cwd,
       deadlineSeconds: TURN_DEADLINE_SECONDS,
       closeoutSchema: TURN_SCHEMA,
       config: {

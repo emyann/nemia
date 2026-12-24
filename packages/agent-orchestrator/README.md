@@ -156,7 +156,7 @@ fold, and is written once however many passes read it: what says it has been wri
 own lines with that step and that try, counted, so a restarted daemon writes it neither again nor never. A call the harness refused
 without judging it (its safety check gave no answer) is a line of its own words, `not checked: Bash(make)`, `reason: "ToolUnchecked"`:
 no rule would have let it through, so what proposes a grant selects `ToolDenied` alone. Claude Code says so only as the turn ends, so a
-call written `denied` while its session worked gains that line then.
+call written `denied` while its session worked gains that line then, and its first line no longer counts among the try's judged ones.
 
 **A step's closeout is logged once, as JSON**, the same way: the first pass that reads a try's closeout writes a one-shot line,
 `reason: "ClosedOut"`, `closed out  · try 2`, and the daemon's log record of that line carries the closeout itself as its message
@@ -4698,7 +4698,8 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   for each denial of each attempt that ended, a call denied twice being two, whatever the attempt's turn signed and whatever came of its
   try, as `nemia stats` counts them. It is a root of its own trace, at the moment its attempt ended, and carries `run`, `task` (the
   session's task in the runtime), `tool`, `call` (the call as a permission rule names it, `Skill(look)`: a command's own words leave for
-  the collector with it) , `unchecked` (why nobody judged the call, or `none`) and the step's `factory`, `workflow`, `step` and `agent`. What is counted is marked on the run record
+  the collector with it), `unchecked` (why nobody judged the call, or `none`) and the step's `factory`, `workflow`, `step` and `agent`.
+  What is counted is marked on the run record
   (`deniedCounted`, each session's attempts from the first), by the pass that counts, before the span is made: a daemon restarted
   counts none twice, one that dies between the two loses that pass's, and a run started before the mark existed counts none.
 - **A finished run's timeline is spans, `run.timeline`, and no metric** (`TIMELINE_SPAN`, `timelineFacts` in `src/meter/step.ts`): one
@@ -5338,6 +5339,7 @@ holding a concurrency slot forever.
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |
+| `src/feed/denied-once.ts` | a refused call as the feed's one-shot — pure: `ToolDenied` or `ToolUnchecked` (`denialOnce`), the key every one-shot is counted under (`onceKey`), and the `ToolDenied` lines a call later found unjudged gives back (`takenBack`) |
 | `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the teardown sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |

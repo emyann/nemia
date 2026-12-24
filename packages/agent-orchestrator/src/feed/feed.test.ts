@@ -156,6 +156,28 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       ['r-2', 'ToolDenied', 'denied: Bash(make)'],
       ['r-2', 'ToolUnchecked', 'not checked: Bash(make)'],
     ]);
+    const judged = { step: 'plan', try: 1, call: 'WebFetch' };
+    for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-2', atWork([told, judged])]]), { at, memo: freshMemo() });
+    assert.deepEqual(
+      said().slice(3),
+      [['r-2', 'ToolDenied', 'denied: WebFetch']],
+      'the line first said of the unjudged call uses up no place of a judged one',
+    );
+    for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-2', atWork([told, judged, live])]]), { at, memo: freshMemo() });
+    assert.equal(said().length, 4, 'a denial of the same call by a rule is the one the feed holds in those words');
+    recordFeed(ROOT, new Map([['r-3', atWork([live])]]), { at, memo: freshMemo() });
+    const memo = freshMemo();
+    for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-3', atWork([judged, told])]]), { at, memo });
+    assert.deepEqual(
+      said()
+        .slice(5)
+        .sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
+      [
+        ['r-3', 'ToolDenied', 'denied: WebFetch'],
+        ['r-3', 'ToolUnchecked', 'not checked: Bash(make)'],
+      ],
+      'so is a judged call first read as the turn ends, whatever its place',
+    );
   });
   test('REFUSED: a one-shot is counted by the step and the try, not by what it reads back as a message', () => {
     emptyStore();

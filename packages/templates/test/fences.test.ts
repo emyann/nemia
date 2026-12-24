@@ -3,7 +3,7 @@
  * classifier judges each call and no allow list bounds it, so a fence is short: what reaches past the step, written once in `sdlc/fences/`
  * (each rule with its reason beside it) and named by each agent as a `{ path }` item.
  *
- * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, a harness's settings, GitHub's merge), and
+ * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, the workspace's harness settings, GitHub's merge), and
  *   denies nothing of the store: the wall a session runs behind holds that (the orchestrator's `check-wall.boundary.test.ts`).
  * - The three that work on the repository (Seldon, Agora, Grace) deny `gh` whole.
  * - None lists its tools: each has its harness's own. Three are read-only (Iris, Agora, Usher) by their instructions alone,
@@ -204,8 +204,6 @@ const NEVER: Call[] = [
     'claude --background x',
     'claude remote-control',
   ].map(bash),
-  { tool: 'Edit', path: '/home/u/.claude.json' },
-  { tool: 'Edit', path: '/home/u/.claude/settings.json' },
   { tool: 'Edit', path: '/wt/run/.claude/settings.local.json' },
   ...linesOf('every-agent.deny.yaml')
     .filter((rule) => !rule.includes('('))

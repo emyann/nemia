@@ -34,11 +34,9 @@ claude:
       - Bash(claude *--bg*)
       - Bash(claude *--background*)
       - Bash(claude *remote-control*)
-      # The harness's settings, whose allows would widen this fence for every later session: the wall lets a session write its workspace and
-      # the harness's own folder.
+      # The workspace's own harness settings, whose allows would widen this fence for every later session there: the wall lets a session
+      # write its workspace.
       - Edit(//**/.claude/settings.local.json)
-      - Edit(~/.claude/settings.json)
-      - Edit(~/.claude.json)
       # GitHub's merge, its approval, its writes of files and its run trigger, made over the network, which the wall leaves open: a reviewer
       # reads.
       - mcp__github__merge_pull_request

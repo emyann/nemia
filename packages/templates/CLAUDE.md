@@ -22,7 +22,7 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
   assembles each alone and both together, and loads their workflows. An add-on has its own version and its own record in `released.json`.
 - `sdlc/fences/` — the fence lines all of sdlc's agents share, a YAML list of strings with each rule's reason beside it, named
   by an agent's list as `- { path: fences/<file>.yaml }` and written out whole by the render. Every agent runs `auto` with no allow list and
-  no `tools:` list (front-door's `door` has one, since a judge whose fence writes is refused at load), and takes the one file, `every-agent.deny.yaml`: what reaches past the step and the wall does not hold (a push, a kill by name, a session by hand, the harness's settings,
+  no `tools:` list (front-door's `door` has one, since a judge whose fence writes is refused at load), and takes the one file, `every-agent.deny.yaml`: what reaches past the step and the wall does not hold (a push, a kill by name, a session by hand, the workspace's harness settings,
   GitHub's merge). The wall a session runs behind holds the rest: the store, the client's config and whatever else of the home it is not given. Each group kept says what the wall lets
   through, and goes when it no longer does. A fence is one text on every machine, so a rule macOS alone needs stays on all. **A rule is added only for harm outside the step's own workspace**; what an agent should not do inside it is said in its
   instructions, as the read-only agents' (Iris, Agora, Usher) say they change nothing, and Seldon's that he writes what his step names alone. `test/fences.test.ts` proves on the rendered fences what

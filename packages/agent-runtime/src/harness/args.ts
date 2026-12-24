@@ -66,10 +66,10 @@ export type HarnessArgs = {
    */
   projectMcpFrom?: string;
   /**
-   * The harness's own config folder for this task's sessions, absolute: where it keeps what it writes about a session — its own
+   * The harness's own config folder for this task's sessions, absolute: where what it writes about a session is kept — its own
    * settings, trust records, transcripts and server-state caches — as a Pod's volume gives a container a folder of its own. Read by a
-   * harness that declares `harnessFolder` (Claude Code, which runs under it as `CLAUDE_CONFIG_DIR`, its credentials staying in the
-   * engine's own store, of which a walled session reads copies); refused on any other, and beside an `env` that sets the variables it
+   * harness that declares `harnessFolder` (Claude Code, which runs under it as `CLAUDE_CONFIG_DIR`, or walled under one of its own made
+   * from it, `SpawnRequest.sessionFolder`, its credentials staying in the engine's own store); refused on any other, and beside an `env` that sets the variables it
    * sets. Absent: the engine's own folder, or for a walled Claude Code session one the runtime keeps in its store.
    * Journalled with the task, and kept by every attempt of it. Refused unless an absolute path with no NUL in it.
    */

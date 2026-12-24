@@ -147,7 +147,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
 - **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all five: what reaches past the step and the wall does not hold is in
   `packages/templates/sdlc/fences/every-agent.deny.yaml`, each rule with its reason beside it (a push, a kill by name, a session by
-  hand, the harness's settings, GitHub's merge); Seldon, Agora and Grace deny `gh` whole besides. The store, its definitions and the client's config are the wall's to
+  hand, the workspace's harness settings, GitHub's merge); Seldon, Agora and Grace deny `gh` whole besides. The store, its definitions and the client's config are the wall's to
   hold (`packages/agent-orchestrator/test/check-wall.boundary.test.ts`), and no fence names them. **Add a deny only for harm outside the step's
   own workspace that the wall lets through**: a rule that stops ordinary work costs more than it saves. Iris, Agora
   and Usher are read-only, and Seldon writes only what his step names (a contract), by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).

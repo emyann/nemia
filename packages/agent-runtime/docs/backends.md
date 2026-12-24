@@ -74,7 +74,7 @@ command it writes into the run file's plan (`detached.ts`), and the attached hol
 harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-exec` with a generated profile on macOS, bubblewrap on Linux and WSL2.
 
 **What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
-harness writes of its own (`HarnessSpec.own`, Claude Code's config folder, Codex's home)
+harness writes of its own (`HarnessSpec.own`, Codex's home; Claude Code's config folder is in the run's own folder, or a held session's alone)
 and the run's own folder, `<run>.own` beside its run file (`src/harness/detached/own-folder.ts`), where it writes its closeout, its hold, its
 bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
 Claude Code its prompt's file, its plugins' folders and a settings file), the system's folders and the file that names its name servers, the folders of `PATH`, the program's, the runtime's install, the
@@ -91,12 +91,20 @@ tokens included, in one `.credentials.json`, which no path of a wall can split. 
 writes what one session may read under the runtime's store (`src/harness/claude/handed.ts`): the login without its refresh token
 (`claude-login`, `SpawnRequest.credentialsFolder`), and the access token of each server the task names (`claude-tokens`,
 `SpawnRequest.mcpTokenFiles`). Each is granted to read. What is due is refreshed by Claude Code itself, run outside the wall on its own
-file and under a config folder no session is granted, before a session starts and on the engine's tick while it runs; with no engine running, a session's login and tokens lapse. A walled
-task that names no harness folder runs under `claude-folder` in the store, since Claude Code's own config folder is the one that holds the
-file. That folder is made ready on the host at each hand-out, since a job prepares its own inside the wall, where Claude Code's is not there to
-read: it trusts the folders the engine's own `.claude.json` trusts then and no other (`claudeTrustFollowed`, which replaces a link, a FIFO or a folder a session left there), and a session to resume has its
-transcript carried in. A task whose `env` or `secretEnv` sets `CLAUDE_CONFIG_DIR` keeps the folder it names, and is handed no login. Where a copy
+file and under a config folder no session is granted, before a session starts and on the engine's tick while it runs; with no engine running, a session's login and tokens lapse. A task
+whose `env` or `secretEnv` sets `CLAUDE_CONFIG_DIR` keeps the folder it names, and is handed no login. Where a copy
 cannot be written the spawn is refused, naming the folder. On macOS the sign-ins are in the Keychain, and where there is no file nothing is copied.
+
+**Each walled Claude Code session runs under a config folder of its own** (`SpawnRequest.sessionFolder`, `<run>.own/claude`), on Linux and
+macOS alike, so a setting, a server, a plugin or a folder's trust a session leaves there is obeyed by no other session and no `claude` the
+engine runs. The host's folder is the one the task names (`config.harnessFolder`), or `claude-folder` in the store, which trusts what the
+engine's own `.claude.json` trusts then and no more (`claudeTrustFollowed`); no session is granted it. Before the start the host makes the
+session's folder ready (`claudeFolderReady`, `src/harness/claude/taken.ts`): the accepted trust of the host's folder, and the conversation
+the session resumes. Once nothing of the session runs, the engine's `release` takes that one conversation back into the host's folder and
+removes the session's (`recordsTaken`), again at each pass until it is done. A session that names another conversation's id has its record
+left where it is, with a warning, and never replaces the other's (`recordTaken`, proved by `contracts/record-taken.contract.ts`). What a
+session left there is its word: no link is followed, no FIFO waited on, and an id that is no plain one names no file. Codex still shares its
+home between sessions (`docs/open-issues.md`, 42).
 
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
   parents first, so a read-only mount inside the session's folder is bound after it. Nothing else of the filesystem exists. The session has a

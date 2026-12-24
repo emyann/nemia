@@ -43,7 +43,7 @@ import { workerBoundsOf, type DetachedOptions } from './detached-options.ts';
 import { startable, startWorker } from './start-worker.ts';
 import { hostBackend } from '../host.ts';
 import type { Backend, Wrap, WrapFile } from '../backend.ts';
-import { CLOSEOUT_FILE, ownFolderOf, writtenFile } from './own-folder.ts';
+import { ownFolderOf, writtenFile } from './own-folder.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import type { HarnessIO } from './harness-io.ts';
 import type { Capability } from '../declaration.ts';
@@ -379,11 +379,14 @@ const sayingUnread = <A, E>(look: Effect.Effect<{ value: A; warnings: readonly s
     Effect.map(({ value }) => value),
   );
 
+/** The closing statement's file, in a run's own folder. */
+const ANSWER_FILE = 'closeout.json';
+
 /**
  * The ends of the JSON files beside a run's that are not run files: its schema, its MCP config, its spawn request, and the closing
  * statement of a run started before it had a folder of its own.
  */
-const NO_RUN_FILES = ['.closeout.json', '.schema.json', '.mcp.json', '.request.json'];
+const NO_RUN_FILES = [`.${ANSWER_FILE}`, '.schema.json', '.mcp.json', '.request.json'];
 
 /** The path of the run of `spec` under `name` in its harness's folder, with no end: what each of its files is named from. */
 const runPathOf = (spec: Pick<HarnessSpec, 'name'>, root: string, name: string) => path.join(root, 'runs', spec.name, safe(name));
@@ -967,7 +970,7 @@ type Looked = { sighting?: Sighting; warning?: string };
 
 /** The closing statement the session of the run of `spec` under `name` wrote (`detachedOps`), its bytes counted; none if it wrote none. */
 const statementOf = (spec: HarnessSpec, root: string, name: string) => {
-  const file = writtenBy(spec, root, name, CLOSEOUT_FILE);
+  const file = writtenBy(spec, root, name, ANSWER_FILE);
   let bytes: Buffer | null;
   try {
     bytes = file === undefined ? null : ownBytesOf(file);
@@ -1040,6 +1043,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
           outputs.delete(r.name);
           const io = spawnFiles(spec, r, {
             run: runPathOf(spec, root, r.name),
+            answer: ANSWER_FILE,
             schema: schemaFile(r.name),
             mcp: mcpFile(r.name),
             request: requestFile(r.name),

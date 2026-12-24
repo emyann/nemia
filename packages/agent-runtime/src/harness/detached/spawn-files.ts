@@ -9,12 +9,14 @@ import path from 'node:path';
 import type { SpawnRequest } from '../seam.ts';
 import { sessionMcp, writeMcpConfig } from '../mcp.ts';
 import type { HarnessIO, HarnessSpec } from './detached.ts';
-import { CLOSEOUT_FILE, ownFolderMade } from './own-folder.ts';
+import { ownFolderMade } from './own-folder.ts';
 
 /** Where each of a run's files goes, by what it holds: the names `detachedOps` keeps for the run. */
 type SpawnAt = {
   /** The run's path with no end, whose own folder is made here (`ownFolderMade`). */
   run: string;
+  /** The closing statement's file, by its name in the run's own folder. */
+  answer: string;
   schema: string;
   mcp: string;
   request: string;
@@ -41,11 +43,11 @@ type SpawnAt = {
  */
 export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
   for (const f of [at.log, at.kept, at.stop, at.launched, at.request, ...Object.values(at.streams)]) fs.rmSync(f, { force: true });
-  const own = ownFolderMade(at.run);
+  const own = ownFolderMade(at.run, at.answer);
   let io: HarnessIO = {};
   if (r.closeoutSchema) {
     fs.writeFileSync(at.schema, JSON.stringify(r.closeoutSchema));
-    io = { closeoutSchemaFile: at.schema, closeoutFile: path.join(own, CLOSEOUT_FILE) };
+    io = { closeoutSchemaFile: at.schema, closeoutFile: path.join(own, at.answer) };
   }
   const mcp = sessionMcp(r.cwd, r.config);
   const mcpConfigFile = writeMcpConfig(at.mcp, spec.needsRequest ? undefined : mcp);

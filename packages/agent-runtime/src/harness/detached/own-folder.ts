@@ -1,9 +1,9 @@
 /**
  * A run's own folder, `<run>.own` beside its run file: the one place of the runtime's store the run's session writes, where its harness
- * says its closeout, its hold, its bridge and what it heard of the plan. A folder of each run's own, since the folder around it holds
- * every session's run file, whose command the worker starts outside the wall, and every session's request, which may hold a secret. And a
- * folder rather than the files themselves, since the hold and the bridge are replaced by a rename beside them, which a wall that binds
- * one file refuses.
+ * says its closing statement, its hold, its bridge and what it heard of the plan. A folder of each run's own, since the folder around it
+ * holds every session's run file, whose command the worker starts outside the wall, and every session's request, which may hold a secret.
+ * And a folder rather than the files themselves, since the hold and the bridge are replaced by a rename beside them, which a wall that
+ * binds one file refuses.
  *
  * Everything in it is the session's word: a reader follows no link there and waits on no FIFO (`ownBytesOf`), and decodes what it reads.
  *
@@ -16,11 +16,8 @@ import path from 'node:path';
 /** The end of a run's own folder, after the run's name. */
 const OWN_END = '.own';
 
-/** The closing statement's file, in a run's own folder. */
-export const CLOSEOUT_FILE = 'closeout.json';
-
-/** The files a run started before it had a folder of its own wrote beside its run file, by their names in the folder. */
-const FORMER_FILES = [CLOSEOUT_FILE, 'hold', 'bridge'];
+/** The files a run started before it had a folder of its own wrote beside its run file, but its answer, by their names in the folder. */
+const FORMER_FILES = ['hold', 'bridge'];
 
 /**
  * The own folder of the run at `run`.
@@ -32,10 +29,11 @@ export const ownFolderOf = (run: string) => `${run}${OWN_END}`;
  * The own folder of the run at `run` made anew and empty, before its harness is started: what the attempt before left under the name goes,
  * a link removed and never followed, and so do the files a former runtime kept beside the run file.
  * @param run The run's path in its harness's folder, with no end.
+ * @param answer The closing statement's file, by its name in the folder.
  */
-export const ownFolderMade = (run: string) => {
+export const ownFolderMade = (run: string, answer: string) => {
   const own = ownFolderOf(run);
-  for (const at of [own, ...FORMER_FILES.map((file) => `${run}.${file}`)]) fs.rmSync(at, { recursive: true, force: true });
+  for (const at of [own, ...[answer, ...FORMER_FILES].map((file) => `${run}.${file}`)]) fs.rmSync(at, { recursive: true, force: true });
   fs.mkdirSync(own);
   return own;
 };

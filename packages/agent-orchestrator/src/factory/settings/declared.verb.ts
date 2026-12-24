@@ -77,10 +77,11 @@ export const offeredSettings = Effect.fn('offeredSettings')(function* (factory: 
  * @param dirs The folder of each workflow the factory offers, by name (`offeredDirs`).
  */
 export const declarationsOf = (
-  { name, template }: Factory,
+  factory: Factory,
   render: { readonly name: string; readonly declared: SettingsDeclared; readonly offered: SettingsDeclared } | undefined,
   dirs: ReadonlyMap<string, string>,
 ) => {
+  const { name, template } = factory;
   if (template !== undefined && render !== undefined) {
     const declared = firstDeclared([render.declared, render.offered]);
     return {

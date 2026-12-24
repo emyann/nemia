@@ -5,7 +5,7 @@ place: ${{ case(factory.repository, 'git', 'folder') }}
 reads: inbox
 produces: cleanup
 memoryRequest: ${{ settings.lightMemoryRequest }}
-checks: [ { name: cards, run: 'node "${WF_WORKFLOW_FILES:?nemia check: cards.ts is read from the frozen workflow files of a run, which sets this: run this check in a run}/cards.ts" check "${WF_CLOSEOUT:-}" --sign-runs "${{ settings.skillSignRuns }}" --skill-window-days "${{ settings.skillWindowDays }}" --kept "${{ settings.keptSkills }}"', after: [] }, { name: groom, run: 'node "${WF_WORKFLOW_FILES:?nemia check: groom.ts is read from the frozen workflow files of a run, which sets this: run this check in a run}/groom.ts" "${WF_CLOSEOUT:-}"', after: [ cards ] } ]
+checks: [ { name: cards, memoryRequest: 512Mi, run: 'node "${WF_WORKFLOW_FILES:?nemia check: cards.ts is read from the frozen workflow files of a run, which sets this: run this check in a run}/cards.ts" check "${WF_CLOSEOUT:-}" --sign-runs "${{ settings.skillSignRuns }}" --skill-window-days "${{ settings.skillWindowDays }}" --kept "${{ settings.keptSkills }}"', after: [] }, { name: groom, memoryRequest: 512Mi, run: 'node "${WF_WORKFLOW_FILES:?nemia check: groom.ts is read from the frozen workflow files of a run, which sets this: run this check in a run}/groom.ts" "${WF_CLOSEOUT:-}"', after: [ cards ] } ]
 gate: true
 ---
 Read the factory's stats since the last review, against the same length of time before it, and propose what to correct.

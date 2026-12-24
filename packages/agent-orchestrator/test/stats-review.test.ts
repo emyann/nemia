@@ -24,6 +24,17 @@ function rootWith(name: string) {
   return root;
 }
 
+test('its checks, heavier than one that only reads a folder, each ask an amount of their own, never the small default', () => {
+  const [argus] = loadWorkflows(SHIPPED);
+  assert.deepEqual(
+    argus?.checks?.map((check) => [check.name, check.memoryRequest]),
+    [
+      ['cards', '512Mi'],
+      ['groom', '512Mi'],
+    ],
+  );
+});
+
 describe('the shipped workflow is found last', () => {
   test('Nemia ships stats-review and instructions-review and nothing else, with their agents and skills in the same root', () => {
     assert.deepEqual(BUILTIN_WORKFLOW_NAMES, ['instructions-review', 'stats-review']);

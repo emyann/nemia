@@ -19,6 +19,7 @@ import { renderFactory, resolveSettings } from './index.ts';
 import { declaredSettings } from '../../template/index.ts';
 import { workflowBody, workflowDescription, workflowNeeds, workflowNeedsRead } from '../../folder/folder.store.ts';
 import { parseAgent } from '../../agents/agents.ts';
+import { WorkflowError } from '../../step/step.ts';
 
 const ROOT = scratch('wf-render-');
 const { exportTemplate, openTemplate } = templated(ROOT);
@@ -687,4 +688,44 @@ describe("a template's workflow is a factory's folder: copied byte for byte, its
     for (const file of ['a.md', 'WORKFLOW.md', 'tool.ts', 'a.schema.json'])
       assert.equal(renderedFile(dir, file, ['q=say', 'm=1Gi', 'gh=true']), fs.readFileSync(path.join(dir, 'workflows/w', file), 'utf8'));
   });
+});
+
+describe('a memory amount written wholly as one setting, as the workflow loads', () => {
+  const amount = { type: 'string', description: 'an amount', default: '1Gi' };
+  const page = stringify({ description: 'Does it.', settings: { sessionMemory: amount, checksMemory: amount, heavyCheck: amount } });
+  const step = [
+    'memory: ${{ settings.sessionMemory }}',
+    'checkMemory: ${{ settings.checksMemory }}',
+    "checks: [ { name: heavy, memoryRequest: '${{ settings.heavyCheck }}', run: 'true' }, { name: light, run: 'true' } ]",
+  ].join('\n');
+  const loaded = (settings: Record<string, string>) => {
+    const dir = path.join(scratch('wf-render-amounts-'), 'w');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), `---\n${page}---\n`);
+    fs.writeFileSync(path.join(dir, 'a.md'), `---\nkind: step\nplace: git\n${step}\n---\nDo it.\n`);
+    return loadWorkflows(dir, {}, { factory: 'team', workflow: 'w', agents: {}, settings })[0];
+  };
+  test('a check asks its own setting, and one set blank names none, so its step’s checkMemory: stands', () => {
+    const asked = (settings: Record<string, string>) => {
+      const a = loaded(settings);
+      return [a?.checkMemory, ...(a?.checks ?? []).map((check) => check.memoryRequest)];
+    };
+    assert.deepEqual(asked({ checksMemory: '256Mi', heavyCheck: '3Gi' }), ['256Mi', '3Gi', undefined]);
+    assert.deepEqual(asked({ checksMemory: '256Mi', heavyCheck: '' }), ['256Mi', undefined, undefined]);
+    assert.deepEqual(asked({ checksMemory: '', heavyCheck: ' ' }), [undefined, undefined, undefined]);
+  });
+  for (const name of ['sessionMemory', 'checksMemory', 'heavyCheck'])
+    test(`REFUSED: ${name} set to no quantity, by the setting's name`, () => {
+      assert.throws(
+        () => loaded({ [name]: 'lots' }),
+        (err) => {
+          assert.ok(err instanceof WorkflowError);
+          assert.deepEqual(
+            err.causes.map(({ reason, field }) => ({ reason, field })),
+            [{ reason: 'FieldValueInvalid', field: `steps[a].settings.${name}` }],
+          );
+          return true;
+        },
+      );
+    });
 });

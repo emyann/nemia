@@ -43,7 +43,7 @@
     },
     {
       "term": "Kept room",
-      "meaning": "the room an engine keeps for the turns of a priority or higher (`keptRoom`): places in each pool beyond its ceiling and memory within the machine's room, which no lower turn is admitted into, kept by admission alone since nothing running is stopped for it, as a ResourceQuota scoped to a PriorityClass bounds the other classes. A turn's priority is its last answer's where that answer gave one, else its filing's (`packages/agent-runtime/contracts/admission.contract.ts`, `packages/agent-runtime/src/core/admission.ts`).",
+      "meaning": "the room an engine keeps for the turns of a priority or higher (`keptRoom`): places in each pool beyond its ceiling and memory within the machine's room, which no lower turn is admitted into, kept by admission alone since nothing running is stopped for it, as a ResourceQuota scoped to a PriorityClass bounds the other classes. Its memory, never its places, may be lent to the pools the engine names (`memoryLentTo`), whose tasks may start in it. A turn's priority is its last answer's where that answer gave one, else its filing's (`packages/agent-runtime/contracts/admission.contract.ts`, `packages/agent-runtime/src/core/admission.ts`).",
       "type": "KeptRoom"
     },
     {

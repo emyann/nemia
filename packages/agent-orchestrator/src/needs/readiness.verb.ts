@@ -326,7 +326,7 @@ const sessions = (n: number) => `${n} session${n === 1 ? '' : 's'}`;
 type MemorySet = {
   readonly limit: string | undefined;
   readonly request: string | undefined;
-  readonly check: string | undefined;
+  readonly check: string;
   readonly reserved: string | undefined;
   readonly at: number;
 };
@@ -364,7 +364,6 @@ function fitPiece(fit: MemoryFit, set: MemorySet, floor: string) {
       );
     case 'over': {
       const asked = set.request === undefined ? 'its limit, WF_MEMORY_LIMIT, with no WF_MEMORY_REQUEST set' : 'WF_MEMORY_REQUEST';
-      const checkAsked = set.check === undefined ? "a session's ask, with no WF_CHECK_MEMORY_REQUEST set" : 'WF_CHECK_MEMORY_REQUEST';
       const beside = fit.allocatableBytes - fit.perCheckBytes;
       const change =
         fit.sessionsFit >= 1
@@ -373,7 +372,7 @@ function fitPiece(fit: MemoryFit, set: MemorySet, floor: string) {
       return piece(
         MEMORY_FIT,
         'missing',
-        `${sessions(set.at)} at once (WF_MAX_CONCURRENT=${set.at}), each asking ${mib(fit.perSessionBytes)} (${asked}), and a check beside them asking ${mib(fit.perCheckBytes)} (${checkAsked}), are more than the ${mib(fit.allocatableBytes)} of ${floor}: ${sessions(fit.sessionsFit)} ${fit.sessionsFit === 1 ? 'fits' : 'fit'} beside the check. ${change}, or size them with nemia service install --size auto`,
+        `${sessions(set.at)} at once (WF_MAX_CONCURRENT=${set.at}), each asking ${mib(fit.perSessionBytes)} (${asked}), and a check beside them asking ${mib(fit.perCheckBytes)} (WF_CHECK_MEMORY_REQUEST, or its default), are more than the ${mib(fit.allocatableBytes)} of ${floor}: ${sessions(fit.sessionsFit)} ${fit.sessionsFit === 1 ? 'fits' : 'fit'} beside the check. ${change}, or size them with nemia service install --size auto`,
         [SIZED],
       );
     }
@@ -470,7 +469,7 @@ function sessionsSlicePiece(facts: ReadinessFacts) {
 /**
  * Whether the settings the daemon runs under fit this machine (`memoryFit`): the sessions at once (`WF_MAX_CONCURRENT`), each counted
  * at its default request (`WF_MEMORY_REQUEST`), else its default limit (`WF_MEMORY_LIMIT`), and a check beside them at its own
- * (`WF_CHECK_MEMORY_REQUEST`, else a session's), against the machine's memory less the floor
+ * (`WF_CHECK_MEMORY_REQUEST`, else its small default), against the machine's memory less the floor
  * kept (`WF_MEMORY_RESERVED`, else an eighth of it, 1 GiB at least: `reservedFor`), and one session's limit against the same. NotFound,
  * naming how many fit and the setting to change, where they do not, or where a setting is one the daemon refuses, in its words; not
  * known where nothing is counted or the memory was not read.
@@ -494,7 +493,7 @@ function memoryFitPiece(facts: ReadinessFacts) {
     maxConcurrent: set.at,
     limitBytes: bytesOrNull(set.limit),
     requestBytes: bytesOrNull(set.request),
-    checkRequestBytes: bytesOrNull(set.check),
+    checkRequestBytes: memoryBytesOf(set.check) ?? 0,
   });
   return fitPiece(
     fit,

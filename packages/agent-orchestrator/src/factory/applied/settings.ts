@@ -1,17 +1,35 @@
 /**
  * A template's settings given values: each `--set <key>=<value>` read against the settings the template declares (its manifest's and its
- * workflows' pages'), typed as declared, a default filling a value not given (`resolveSettings`); and each `${{ settings.<name> }}`
- * inside a string of a document the manifest names written with its value (`substitute`). A shell's `$VAR` and `${VAR}` are no
- * expression, and stay as they are. Pure.
+ * workflows' pages') and those the workflows a factory offers beside it do, the template's first (`settingRendered`), typed as declared, a
+ * default of the template's filling a value not given (`resolveSettings`); and each `${{ settings.<name> }}` inside a string of a
+ * document the manifest names written with its value (`substitute`). A shell's `$VAR` and `${VAR}` are no expression, and stay as they
+ * are. Pure.
  */
 import { isMap } from '../../template/index.ts';
-import { settingsWritten, type SettingDeclaration } from '../../setting/setting.ts';
+import { settingsWritten, type SettingDeclaration, type SettingsDeclared } from '../../setting/setting.ts';
+import type { SettingRenderedOf } from '../../../contracts/setting-render.contract.ts';
 
 /** A setting's value: a string, a number or a boolean, as its declaration types it. */
 type SettingValue = string | number | boolean;
 
 /** Every declared setting, by name, with its value. */
 export type Settings = Readonly<Record<string, SettingValue>>;
+
+/**
+ * What a render makes of one setting, proved by contracts/setting-render.contract.ts.
+ * @param template What the template declares of it, where it does.
+ * @param offered What a workflow the factory offers beside the template's own declares of it, where one does.
+ * @param given How a value reached the render: asked for by name, carried over as the factory holds it, or none.
+ */
+export const settingRendered: SettingRenderedOf = (template, offered, given) => {
+  if (given === 'none') {
+    if (template === undefined) return { kind: 'left' };
+    return template.default === undefined ? { kind: 'refused', reason: 'unset' } : { kind: 'default', value: template.default };
+  }
+  const declared = template ?? offered;
+  if (declared !== undefined) return { kind: 'typed', type: declared.type };
+  return given === 'set' ? { kind: 'refused', reason: 'undeclared' } : { kind: 'dropped' };
+};
 
 /** The value `given` as the setting `name` of `type` takes it, or why it does not read as one. */
 function typed(name: string, type: SettingDeclaration['type'], given: string) {
@@ -30,67 +48,85 @@ function typed(name: string, type: SettingDeclaration['type'], given: string) {
   return given;
 }
 
-/** The declared settings' names, as a refusal lists them. */
-const declaredWords = (declared: Readonly<Record<string, SettingDeclaration>>) => {
-  const names = Object.keys(declared).sort();
-  return names.length ? `it declares: ${names.join(', ')}` : 'it declares none';
+/** What the template and the workflows offered beside it each declare of a setting: what `settingRendered` decides by. */
+type Sources = { readonly declared: SettingsDeclared; readonly offered: SettingsDeclared };
+
+/** What the render makes of the setting `name`, a value of it having reached the render as `given`. */
+const renderedOf = ({ declared, offered }: Sources, name: string, given: Parameters<SettingRenderedOf>[2]) =>
+  settingRendered(
+    Object.hasOwn(declared, name) ? declared[name] : undefined,
+    Object.hasOwn(offered, name) ? offered[name] : undefined,
+    given,
+  );
+
+/** The names of the settings `sources` declare, as a refusal lists them, and what to do of a name that is none of them. */
+const declaredWords = ({ declared, offered }: Sources, key: string) => {
+  const names = [...new Set([...Object.keys(declared), ...Object.keys(offered)])].sort();
+  const off = `take ${key} off the factory's settings`;
+  return names.length ? `those declared are ${names.join(', ')}. Name one of them, or ${off}` : `none is declared, so ${off}`;
 };
 
-/** The value each `--set <key>=<value>` of `sets` gives a key `declared` holds, the last winning; a `--set` refused into `refusals`. */
-function givenOf(declared: Readonly<Record<string, SettingDeclaration>>, sets: readonly string[], refusals: string[]) {
+/** The value each `--set <key>=<value>` of `sets` gives a key `sources` declare, the last winning; a `--set` refused into `refusals`. */
+function givenOf(sources: Sources, sets: readonly string[], refusals: string[]) {
   const given = new Map<string, string>();
   for (const set of sets) {
     const at = set.indexOf('=');
     const key = set.slice(0, at);
     if (at <= 0)
       refusals.push(`--set ${set}: a setting is given as <key>=<value>, and this has no key before an =. Write --set <key>=<value>.`);
-    else if (!Object.hasOwn(declared, key))
-      refusals.push(`--set ${set}: the template declares no setting ${key}; ${declaredWords(declared)}.`);
+    else if (renderedOf(sources, key, 'set').kind === 'refused')
+      refusals.push(
+        `--set ${set}: neither the template nor a workflow the factory offers declares a setting ${key}; ${declaredWords(sources, key)}.`,
+      );
     else given.set(key, set.slice(at + 1));
   }
   return given;
 }
 
 /**
- * The value of every setting `declared`, from `sets` (each `<key>=<value>`, the last of a key winning) or its default. Refused, each by
- * name, every one at once: a `--set` with no `=`, a key not declared, a number or a boolean that does not read as one, and a setting
+ * The value of every setting `declared`, from `sets` (each `<key>=<value>`, the last of a key winning) or its default, and of each one
+ * `offered` alone that `sets` gives: one of those nobody gives is absent, the workflow's to default. Refused, each by name, every one at
+ * once: a `--set` with no `=`, a key neither declares, a number or a boolean that does not read as one, and a setting of the template
  * with no default that no `--set` gives.
  * @param declared The settings the template declares, by name.
  * @param sets The `--set` words given, each `<key>=<value>`.
+ * @param offered The settings the workflows the factory offers beside the template's own declare, by name.
  */
-export function resolveSettings(declared: Readonly<Record<string, SettingDeclaration>>, sets: readonly string[]) {
+export function resolveSettings(declared: SettingsDeclared, sets: readonly string[], offered: SettingsDeclared) {
   const refusals: string[] = [];
-  const given = givenOf(declared, sets, refusals);
+  const sources = { declared, offered } satisfies Sources;
+  const given = givenOf(sources, sets, refusals);
   const resolved: Record<string, SettingValue> = {};
-  for (const [name, setting] of Object.entries(declared).sort(([a], [b]) => a.localeCompare(b))) {
+  for (const name of [...new Set([...Object.keys(declared), ...given.keys()])].sort((a, b) => a.localeCompare(b))) {
     const written = given.get(name);
-    if (written === undefined) {
-      if (setting.default === undefined)
-        refusals.push(`${name} has no default, and no --set gives it (${setting.description}): add --set ${name}=<${setting.type}>.`);
-      else resolved[name] = setting.default;
-      continue;
+    const made = renderedOf(sources, name, written === undefined ? 'none' : 'set');
+    if (made.kind === 'default') resolved[name] = made.value;
+    else if (made.kind === 'refused')
+      refusals.push(
+        `${name} has no default, and no --set gives it (${declared[name]?.description}): add --set ${name}=<${declared[name]?.type}>.`,
+      );
+    else if (made.kind === 'typed' && written !== undefined) {
+      const value = typed(name, made.type, written);
+      if (Array.isArray(value)) refusals.push(...value);
+      else resolved[name] = value;
     }
-    const value = typed(name, setting.type, written);
-    if (Array.isArray(value)) refusals.push(...value);
-    else resolved[name] = value;
   }
   return { settings: resolved, refusals };
 }
 
 /**
- * A factory's `held` settings as `--set` words a template that `declared` its settings takes, followed by `sets`, so a `--set` of
- * the same key wins (`givenOf`); and the held keys it does not declare, sorted, which the words leave out. A key of `sets` is not
- * filtered: one the template does not declare is refused by `resolveSettings`, never dropped.
+ * A factory's `held` settings as the `--set` words of a render, followed by `sets`, so a `--set` of the same key wins (`givenOf`); and
+ * the held keys neither the template nor an offered workflow declares, sorted, which the words leave out. A key of `sets` is not
+ * filtered: one neither declares is refused by `resolveSettings`, never dropped.
  * @param declared The settings the template declares, by name.
  * @param held The factory's own settings, by name.
  * @param sets The `--set` words given, each `<key>=<value>`, which follow the held ones.
+ * @param offered The settings the workflows the factory offers beside the template's own declare, by name.
  */
-export function overlaid(declared: Readonly<Record<string, SettingDeclaration>>, held: Settings, sets: readonly string[]) {
-  const kept = Object.entries(held).filter(([key]) => Object.hasOwn(declared, key));
-  const dropped = Object.keys(held)
-    .filter((key) => !Object.hasOwn(declared, key))
-    .sort();
-  return { sets: [...kept.map(([key, value]) => `${key}=${String(value)}`), ...sets], dropped };
+export function overlaid(declared: SettingsDeclared, held: Settings, sets: readonly string[], offered: SettingsDeclared) {
+  const isDropped = (key: string) => renderedOf({ declared, offered }, key, 'held').kind === 'dropped';
+  const kept = Object.entries(held).filter(([key]) => !isDropped(key));
+  return { sets: [...kept.map(([key, value]) => `${key}=${String(value)}`), ...sets], dropped: Object.keys(held).filter(isDropped).sort() };
 }
 
 /**

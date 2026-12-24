@@ -85,9 +85,12 @@ describe('wallReadOf: what to install or change where the machine cannot wall', 
   test('a missing bubblewrap names the install commands', () => {
     assert.match(commandsFor({ platform: 'linux', program: 'missing' }) ?? '', /apt-get install bubblewrap/);
   });
-  test("Ubuntu's AppArmor restriction names the sysctl, and its file that keeps it", () => {
+  test("Ubuntu's AppArmor restriction names the profile for bubblewrap alone, then the sysctl, and its file that keeps it", () => {
     const denied = { status: 1, said: 'setting up uid map: Permission denied' };
     const commands = commandsFor({ platform: 'linux', program: denied, apparmor: '1\n' }) ?? '';
+    const [profile, everyProgram] = [commands.indexOf('/etc/apparmor.d/bwrap'), commands.indexOf('sysctl')];
+    assert.ok(profile !== -1 && profile < everyProgram, commands);
+    assert.match(commands, /^EOF$/m, 'the line that ends the profile stands alone');
     assert.match(commands, /sysctl -w kernel\.apparmor_restrict_unprivileged_userns=0/);
     assert.match(commands, /sysctl\.d/);
   });

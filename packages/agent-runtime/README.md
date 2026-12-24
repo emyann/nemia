@@ -2014,7 +2014,7 @@ with `claude.remoteControl` — a job or a long-lived one, every one of them on 
 `system`/`init` message (`bridgeDue`), through the SDK's `enableRemoteControl`, the one door to that undeclared control request
 (`harness/claude/session-bridge.ts`): a long-lived session keeps its claude.ai session past a process and re-attaches it
 (`keepSessionOnExit`, `reattach`), a job's closes with it. A held session keeps the bridge's facts on its run file; a job's own process
-writes them on a file beside its run (`<name>.bridge`), which a look reads — never only in a process's memory. The sighting carries
+writes them on a file of its run's own folder (`<name>.own/bridge`), which a look reads — never only in a process's memory. The sighting carries
 `{ url }` or `{ url: null, why }` (`bridgeOf`), and the view tells three cases apart (`bridgeOfTask`): a task that asked and is up
 carries `{ url }`; one that asked and is not up carries `{ url: null, why }` — not answered yet, refused, an SDK with no such method
 (`BRIDGE_ABSENT`), or a session ended; one that did not ask carries none. An absent link is never read as not bridged.
@@ -2113,7 +2113,7 @@ itself detached and listed in `claude agents`; and a job could run as `claude -p
 and `drainSessions(null)` lifts it; anything else is refused `DrainRefused`. It is a fact apart from the holder's drain (`drain`), so a
 daemon's restart, which puts and lifts that one, never holds or releases a job. Every job's own process reads it on each poll
 (`bin/ae-claude-job.ts`): a call in flight finishes, and the next call of the main thread waits at its `PreToolUse` hook, as an
-attached session's does under a let-go; a sub-agent's call is never held. The job writes what it does beside its run (`<name>.hold`:
+attached session's does under a let-go; a sub-agent's call is never held. The job writes what it does in its run's own folder (`<name>.own/hold`:
 `calling`, `draining`, `heldBack`), which each look reads into its sighting (`heldBack` on the view).
 
 Past the drain's grace with a call still in flight, or held past `JOB_HOLD_MS` (23 h, under Claude Code's 24 h hook timeout,
@@ -2384,7 +2384,7 @@ of pure code sits beside it.
 | `src/harness/claude/store.ts` | Claude Code's own credentials file, read and never written: the login and each server's browser sign-in by its key (`claudeStored`, `mcpKeyOf`), of a refresh token only whether there is one |
 | `src/harness/claude/handed.ts` | what a walled Claude Code session is handed of those sign-ins (`withClaudeHanded`): copies with no refresh token, alone in folders it may only read, refreshed by Claude Code outside the wall and synced as its file changes (`claudeSynced`, `claudeWatch`), under a config folder made ready on the host; what a copy needs, `handedStepOf`, is proved by `contracts/claude-handed.contract.ts` |
 | `src/harness/claude/quota.ts` | Claude Code's quota (`claudeQuota`): the Agent SDK's usage question put to the Claude Code the sessions run (`quotaExecutable`) with no prompt, and its answer read (`quotaOfUsage`) or its refusal (`quotaOfRefusal`) |
-| `src/harness/claude/heard.ts` | the plan's utilization as the sessions heard it: the newest `rate_limit_event` any session of the store received, decoded (`heardOf`), kept in one file of the store (`claudeHeardFile`, `keepHeard`) by a job's process and a held session, and read (`readHeard`) onto a token's quota |
+| `src/harness/claude/heard.ts` | the plan's utilization as the sessions heard it: the newest `rate_limit_event` any session of the store received, decoded (`heardOf`), kept in one file of the store (`claudeHeardFile`, `keepHeard`) by a held session, copied there from each job's own by the runner's look (`heardCopied`), the newest alone (`heardTaken`, proved by `contracts/heard-taken.contract.ts`), and read (`readHeard`) onto a token's quota |
 | `src/harness/claude/lines.ts` | the transcript lines the runtime reads (`LINES`), each decoded where it is read, and why a line is refused |
 | `src/harness/claude/stream.ts` | the lines of a Claude Code job's stream the runtime reads (`PRINTED`), decoded, and why an output is refused |
 | `src/harness/claude/transcript.ts` | a Claude Code session's transcript: where it is, its closeout, its lines as events, and its usage and cost |
@@ -2417,6 +2417,7 @@ of pure code sits beside it.
 | `src/harness/detached/output.ts` | what a detached session's output says: a Claude Code job's result and stream, decoded by `stream.ts` or refused, read for closeout, usage (every model's, `modelUsage`, else the main thread's), cost, a spent budget and denials, and the stream for the skills loaded and the files touched |
 | `src/harness/detached/harness-io.ts` | what a detached harness's command is told of the files its runner named for it (`HarnessIO`): the closeout's schema and answer, the MCP config, the spawn request, a Claude Code job's bridge file, and its hold file, the sessions' drain and the hold's bounds |
 | `src/harness/detached/spawn-files.ts` | the files a spawn clears and writes beside a run before the worker is launched, and what they say to the harness (`spawnFiles`, `HarnessIO`): the closeout's schema, the MCP config, what the spec prepares, and the spawn request a spec that reads one is given (`needsRequest`); and the stdin the worker writes (`spawnInput`) |
+| `src/harness/detached/own-folder.ts` | a run's own folder, `<run>.own/`, the one place under `runs/` its walled session writes: its name, its making anew at a spawn (`ownFolderMade`), and where a file of it is read (`writtenFile`), at its former place beside the run file for a run started before there was such a folder |
 | `src/harness/detached/run-file.ts` | a detached run's file as the worker and the spawn write it: its schema (`RunFileSchema`), its read (`runFileIn`), the first one a spawn writes, and its state as a sighting says it, its heartbeat's lease (`STALE_MS`, `leaseWord`, proved by `contracts/lease.contract.ts`) included |
 | `src/harness/detached/launched.ts` | who a detached run's worker is: the process the spawn launched, by its pid, start and boot (`writeLaunched`, `.launched`), and whether a look finds it running, gone or cannot tell (`workerSeen`) |
 | `src/harness/detached/left.ts` | what an ended detached run left in its harness's process group (`groupLeft`), the first time a stop was asked of it (`firstAsked`, `.stop`), and the signal it is sent (`leftSignal`, proved by `contracts/left.contract.ts`) |
@@ -2507,6 +2508,7 @@ of pure code sits beside it.
 | `src/core/engine/counted.test.ts` | a long-lived attempt's counts journalled once a reading, none for a job, and how `fold` and the view read them |
 | `src/core/engine/journal.test.ts` | the store and the feed's cursor, and a journal written before the harness's arguments were one `config`, read in today's shape |
 | `src/core/engine/drain.ts` | the store's drain record: its files' names, written by `replaceFile` and decoded by schema; a harness's sessions are held by it where the harness declares `drain` |
+| `src/core/own-bytes.ts` | the read of a file a session can write (`ownBytesOf`): no link followed, no FIFO waited on, and none but a regular file read |
 | `src/core/replace.ts` | `replaceFile`, the one write-to-a-temporary-then-rename of the runtime's files, with fsync where asked |
 | `test/harness-args.test.ts` | the checks every harness shares of a task's `config`, made to refuse in their own file and through a `Runner` |
 | `test/core-reads.test.ts` | `domain.ts` and `engine.ts` read no harness argument: the `config` they carry is handed on unopened |

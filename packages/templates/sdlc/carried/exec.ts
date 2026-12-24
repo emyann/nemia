@@ -88,7 +88,7 @@ function gitEnv(cwd: string) {
   ]);
   return {
     ...process.env,
-    ...(shared ? { GIT_COMMON_DIR: shared } : {}),
+    ...(shared && !keepsRepository(cwd) ? { GIT_COMMON_DIR: shared } : {}),
     ...Object.fromEntries(pairs),
     GIT_CONFIG_COUNT: String(from + GIT_CONFIG.length),
   };

@@ -55,7 +55,8 @@ const MAKES: readonly (string | undefined)[] = ['init', 'clone'];
 
 /**
  * How git may be started in `cwd` with `args` on the host: the environment to give it, or why it is not started, in words that name the
- * file. Pairs `env` already configures git with are kept, the host's after them, which win.
+ * file. Pairs `env` already configures git with are kept, the host's after them, which win. Git typed in the shared folder itself is not
+ * told which it is, since it would then read past the checkout that folder names (`core.worktree`).
  * @param env The environment the command would run in.
  * @param cwd The folder it is typed in.
  * @param args Its arguments, the command first.
@@ -75,7 +76,7 @@ export function hostGit(env: NodeJS.ProcessEnv, cwd: string, args: readonly stri
   return {
     env: {
       ...env,
-      ...(shared === undefined ? {} : { GIT_COMMON_DIR: shared }),
+      ...(shared === undefined || keepsRepository(cwd) ? {} : { GIT_COMMON_DIR: shared }),
       ...Object.fromEntries(pairs),
       GIT_CONFIG_COUNT: String(from + HOST_CONFIG.length),
     },

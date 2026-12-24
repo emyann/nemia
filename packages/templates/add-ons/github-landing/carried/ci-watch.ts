@@ -91,7 +91,8 @@ import {
 } from './ci-write.ts';
 import { Refusal, pushTo, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
-import { Unread, gh, parsed } from './github.ts';
+import { dispatchStuck, runsAt, stuckIn } from './dispatch.ts';
+import { Unread, gh, hinted, jobsOf, parsed, read } from './github.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { judgePushed } from './pushed.ts';
 import { Unmerged, lacksBase, refresh } from './refresh.ts';
@@ -183,22 +184,6 @@ const STUCK_SECONDS = 900;
 /** The most seconds between two full passes; `WF_CI_WATCH_SECONDS` sets it. */
 const BACKSTOP_SECONDS = 30;
 
-/** What starts a message the watcher writes after a dispatch GitHub refused, so that the same refusal is not asked again each pass. */
-const REFUSED_DISPATCH = 'not dispatched';
-
-/** Whatever `gh` printed for `args` in `cwd`, a failure included, for a read whose failure is no refusal. */
-const read = (cwd: string, ...args: string[]) => run('gh', args, cwd);
-
-/** `read` parsed as JSON; undefined where it failed or is none. */
-function hinted<T>(cwd: string, ...args: string[]) {
-  const ran = read(cwd, ...args);
-  try {
-    return ran.status === 0 ? (JSON.parse(ran.out) as T) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** What GitHub's REST API answers at `repos/{owner}/{repo}/<path>`, parsed; refuses where `gh` fails or the answer is no JSON. */
 const api = <T>(cwd: string, path: string) => parsed<T>(`gh api ${path}`, gh(cwd, 'api', `repos/{owner}/{repo}/${path}`));
 
@@ -241,12 +226,6 @@ function declaresAt(cwd: string, ref: string) {
   const files = parsed<{ name?: string }[]>(`the workflows of ${ref.slice(0, 12)}`, ran.out);
   return Array.isArray(files) && declaresCi(files.map((f) => ['.github/workflows', f.name ?? ''].join('/')));
 }
-
-/** The job GitHub names in `entry`'s workflow run, as `gh api repos/{owner}/{repo}/actions/runs/<id>/jobs` gives one. */
-type Job = { id?: number; name?: string; status?: string; conclusion?: string | null; html_url?: string };
-
-/** The jobs of the workflow run `id`, its latest attempt's; undefined where they cannot be read. */
-const jobsOf = (cwd: string, id: string) => hinted<{ jobs?: Job[] }>(cwd, 'api', `repos/{owner}/{repo}/actions/runs/${id}/jobs`)?.jobs;
 
 /**
  * `entry` as the jobs that failed it: itself where it names a job or no Actions run, and where it names only a run — the rollup entry of
@@ -381,99 +360,6 @@ function baseRed(cwd: string, pr: Pr, check: string) {
   } catch {
     return [];
   }
-}
-
-/**
- * A workflow run of a commit, as `gh run list --commit <sha> --json databaseId,workflowName,status,event,createdAt` gives one.
- */
-type Listed = { databaseId?: number; workflowName?: string; status?: string; event?: string; createdAt?: string };
-
-/** The workflow runs of the commit `sha`; undefined where they cannot be read. */
-const runsAt = (cwd: string, sha: string) =>
-  hinted<Listed[]>(cwd, 'run', 'list', '--commit', sha, '--json', 'databaseId,workflowName,status,event,createdAt');
-
-/**
- * Whether a workflow run of `runs` was queued past the stuck bound and never started, with no run of the head dispatched already: a
- * run GitHub creates during an incident of its Actions can stay `queued` with no job for good.
- */
-const stuckIn = (runs: readonly Listed[] | undefined, bound: number) =>
-  Array.isArray(runs) &&
-  !runs.some((r) => r.event === 'workflow_dispatch') &&
-  runs.some((r) => (r.status ?? '').toLowerCase() === 'queued' && Date.now() - Date.parse(r.createdAt ?? '') >= bound * 1000);
-
-/** The workflow file of the run `id`, by the name `gh workflow run` takes; undefined where it cannot be read. */
-function fileOf(cwd: string, id: string) {
-  const at = hinted<{ path?: string }>(cwd, 'api', `repos/{owner}/{repo}/actions/runs/${id}`)?.path;
-  return at ? (at.split('@')[0] ?? at).split('/').pop() : undefined;
-}
-
-/**
- * The inputs `yaml`, a workflow file, requires of a `workflow_dispatch`: each input under its `workflow_dispatch:`'s `inputs:` that says
- * `required: true`. Read by indentation, as no YAML parser is beside this script; a file it cannot read so gives none, and the command
- * it is told then is one GitHub refuses naming the input it lacks.
- */
-function requiredInputs(yaml: string) {
-  const lines = yaml.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#'));
-  const indent = (line: string) => line.search(/\S/);
-  const under = (at: number) => {
-    const out: number[] = [];
-    for (let i = at + 1; i < lines.length && indent(lines[i] ?? '') > indent(lines[at] ?? ''); i++) out.push(i);
-    return out;
-  };
-  const key = (at: number, word: string) => new RegExp(`^\\s*${word}:\\s*(?:#.*)?$`).test(lines[at] ?? '');
-  const dispatch = lines.findIndex((_, at) => key(at, 'workflow_dispatch'));
-  const inputs = dispatch === -1 ? undefined : under(dispatch).find((at) => key(at, 'inputs'));
-  const listed = inputs === undefined ? [] : under(inputs);
-  const child = Math.min(...listed.map((at) => indent(lines[at] ?? '')));
-  const names: string[] = [];
-  let current: string | undefined;
-  for (const at of listed) {
-    const line = lines[at] ?? '';
-    if (indent(line) === child) current = /^\s*["']?([\w-]+)["']?:/.exec(line)?.[1];
-    else if (current && /^\s*required:\s*true\b/.test(line) && !names.includes(current)) names.push(current);
-  }
-  return names;
-}
-
-/**
- * The workflows of the head `sha` whose run GitHub queued and never started, dispatched once each on `branch`: a `workflow_dispatch` at
- * the branch frees what no re-run or cancel does, its check runs attaching to the head commit, where the pull request's rollup reads
- * them. The workflow is the stuck run's own, read from GitHub, never a name the template knows. A run whose jobs cannot be read is not
- * dispatched, and a dispatch GitHub refuses names the stuck run and the command a person types, with `-f` for each input the file
- * requires. Answers the words for the step's note, and whether any dispatch was made.
- */
-function dispatchStuck(cwd: string, sha: string, branch: string) {
-  const lines: string[] = [];
-  let dispatched = false;
-  const handled = new Set<string>();
-  for (const r of runsAt(cwd, sha) ?? []) {
-    const name = r.workflowName ?? '';
-    if ((r.status ?? '').toLowerCase() !== 'queued' || r.event === 'workflow_dispatch' || r.databaseId === undefined || handled.has(name))
-      continue;
-    const id = String(r.databaseId);
-    const jobs = jobsOf(cwd, id);
-    if (!jobs) {
-      lines.push(`  ${REFUSED_DISPATCH}: run ${id} of ${name} is queued, and its jobs could not be read`);
-      continue;
-    }
-    if (jobs.some((job) => (job.status ?? '').toLowerCase() !== 'queued')) continue;
-    handled.add(name);
-    const file = fileOf(cwd, id) ?? name;
-    const command = `gh workflow run ${file} --ref ${branch}`;
-    if (read(cwd, 'workflow', 'run', file, '--ref', branch).status === 0) {
-      dispatched = true;
-      lines.push(`  dispatched ${name} once (\`${command}\`): its run ${id} on this head was queued with no job started`);
-      continue;
-    }
-    const yaml = read(cwd, 'workflow', 'view', file, '--yaml', '--ref', branch);
-    const inputs = yaml.status === 0 ? requiredInputs(yaml.out) : [];
-    lines.push(
-      `  ${REFUSED_DISPATCH}: run ${id} of ${name} is queued with no job started, which no re-run or cancel frees, and \`${command}\` failed.`,
-      `  Dispatch it on the branch yourself, giving the workflow a \`workflow_dispatch\` trigger first where it has none:`,
-      `  ${[command, ...inputs.map((input) => `-f ${input}=<value>`)].join(' ')}`,
-    );
-  }
-  return { lines, dispatched };
 }
 
 /** The pull requests of `branch`, every state, with what the watcher reads of each. */
@@ -620,7 +506,7 @@ function readCi(a: Asked, pr: Pr, check: string, served: ServedStepCheck) {
   const ci: Ci = found === 'absent' && !declaresAt(a.cwd, pr.headRefOid) && !declaresAt(a.cwd, pr.baseRefName) ? 'undeclared' : found;
   const none: { red: Red; line: string } = { red: 'again', line: '' };
   const red = ci === 'failed' ? redOf(a.cwd, ourEntries, entries, check) : none;
-  const kept = (served.condition?.message ?? '').includes(REFUSED_DISPATCH);
+  const kept = (served.condition?.message ?? '').includes('not dispatched');
   const stuck = ci === 'absent' && !kept && stuckIn(runsAt(a.cwd, pr.headRefOid), seconds('WF_CI_STUCK_SECONDS', STUCK_SECONDS));
   return { ci, entries, ourEntries, red, stuck };
 }
@@ -709,7 +595,7 @@ function headSaid(a: Asked, act: Act, r: HeadReading) {
   }
   if (act === 'refuse') return waitNode(a.step) ? redSentBack(a, r) : falsely(a, r, [], 'retry');
   if (act === 'wait' && rerunning(r)) return undefined;
-  if (act === 'wait' && !((r.served.condition?.message ?? '').includes(REFUSED_DISPATCH) && r.ci === 'absent'))
+  if (act === 'wait' && !((r.served.condition?.message ?? '').includes('not dispatched') && r.ci === 'absent'))
     return { status: 'Unknown' as const, message: headWaitSaid(r) };
   return undefined;
 }

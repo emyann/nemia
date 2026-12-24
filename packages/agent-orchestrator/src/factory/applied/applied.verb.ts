@@ -141,8 +141,16 @@ type RenderWith = {
  */
 export const setsOf = (params: Settings) => Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
 
-/** What a render answers where it does not render: every problem a line, with the template's name and version where they were read. */
-export type Unrendered = { problems: string[]; version?: string; name?: string };
+/**
+ * What a render answers where it does not render: every problem a line, with the template's name and version where they were read, and
+ * the settings it and the workflows offered beside it declare, where the template itself reads.
+ */
+export type Unrendered = {
+  problems: string[];
+  version?: string;
+  name?: string;
+  settings?: { readonly declared: SettingsDeclared; readonly offered: SettingsDeclared };
+};
 
 /**
  * The template `template`: at its `source`, a folder or an archive by its whole path or the name of a builtin template
@@ -162,7 +170,10 @@ export const renderedAt = Effect.fn('renderedAt')(function* (template: TemplateA
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
   if (!addOns.length && template.from === undefined) return acceptedInto(rendered, template.accepts) satisfies RenderedAt | Unrendered;
   const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
-  if (problems.length) return { problems, version: rendered.version, name: rendered.name } satisfies RenderedAt | Unrendered;
+  if (problems.length) {
+    const { version, name, declared, offered } = rendered;
+    return { problems, version, name, settings: { declared, offered } } satisfies RenderedAt | Unrendered;
+  }
   const { source, from } = template;
   const lock = lockText(
     { name: rendered.name, source, version: rendered.version, digest: read.digest, ...(from === undefined ? {} : { from }) },
@@ -203,13 +214,11 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
   const declared = declaredSettings(read.folder, read.text);
   const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given, offered);
   const { settings: params, refusals } = resolveSettings(declared, sets, offered);
-  if (refusals.length)
-    return { problems: refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
+  const unrendered = { version: spec.version, name: read.name, settings: { declared, offered } };
+  if (refusals.length) return { problems: refusals, ...unrendered } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const rendered = renderFactory(read, params, BUILTIN_WORKFLOW_NAMES);
   if (rendered.refusals.length)
-    return { problems: rendered.refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as
-      | RenderedAt
-      | Unrendered;
+    return { problems: rendered.refusals, ...unrendered } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const entries: Entry[] = [
     ...rendered.files.map((file) => ({ path: file.path, bytes: Buffer.from(file.text) })),
     ...rendered.copies.map((copy) => {

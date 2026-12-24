@@ -11,6 +11,8 @@
 import { root } from '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { addFactory, attachWorkflow, factoryText } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
@@ -129,5 +131,57 @@ describe('a person checks a factory PUT with ?dryRun=All: every refusal of the w
     assert.deepEqual((await read('mill')).spec, was.spec, 'and so is the factory read');
     const real = await answered<Factory>(put('mill', spec, was.metadata.resourceVersion));
     assert.deepEqual([real.spec, real.metadata.generation], [dry.spec, dry.metadata.generation], 'the write answers what the dry run did');
+  });
+});
+
+describe("a factory's settings written whole: one added or changed is judged as a proposal's is, and one left as it is never", () => {
+  const s = story(test);
+  const place = scratch('nemia-api-factory-settings-');
+  const page = path.join(place, 'workflows', 'spending', 'WORKFLOW.md');
+  fs.mkdirSync(path.dirname(page), { recursive: true });
+  fs.writeFileSync(
+    page,
+    '---\ndescription: Spends.\nsettings:\n  budget: { type: number, description: Dollars a run., default: 5 }\n---\n',
+  );
+  fs.writeFileSync(path.join(path.dirname(page), 'spend.md'), '---\nkind: step\n---\nSpend it.\n');
+  const notes = path.join(scratch('nemia-api-factory-settings-notes-'), 'notes');
+  fs.mkdirSync(notes);
+  addFactory({ name: 'spender', volumes: [`${place}:rw`, `${notes}:ro`], settings: { stray: 'old', budget: 7 } });
+  attachWorkflow({ factory: 'spender', workflow: 'spending' });
+  const put = async (spec: Partial<Factory['spec']>, query = '') => {
+    const was = await answered<Factory>(app.request('/api/factories/spender'));
+    const { resourceVersion } = was.metadata;
+    return send('PUT', `/api/factories/spender${query}`, { metadata: { resourceVersion }, spec: { ...was.spec, ...spec } });
+  };
+  const held = () => (JSON.parse(fileOf('spender') ?? '{}') as { settings?: unknown }).settings;
+  for (const [what, settings, reason, key] of [
+    ['a misspelt setting added', { stray: 'old', budget: 7, budgte: 9 }, 'FieldValueNotFound', 'budgte'],
+    ['a setting nothing declares given another value', { stray: 'new', budget: 7 }, 'FieldValueNotFound', 'stray'],
+    ['a declared setting given another type', { stray: 'old', budget: 'nine' }, 'FieldValueInvalid', 'budget'],
+  ] as const)
+    s.test(`REFUSED: ${what} is a 422 at that setting, the same under ?dryRun=All, the file kept`, async () => {
+      const before = fileOf('spender');
+      for (const query of ['?dryRun=All', '']) {
+        const answer = await put({ settings }, query);
+        const { details } = (await answer.json()) as { details?: unknown };
+        assert.equal(answer.status, 422, query);
+        assert.deepEqual(details, { kind: 'Factory', name: 'spender', causes: [{ reason, field: `spec.settings.${key}` }] });
+        assert.equal(fileOf('spender'), before);
+      }
+    });
+  s.test('a cost line and a volume change while a setting nothing declares is held, and it is held still', async () => {
+    assert.deepEqual((await answered<Factory>(put({ costLines: { spending: 5 } }))).spec.costLines, { spending: 5 });
+    await answered(
+      send('PUT', '/api/namespaces/spender/volumes/notes', { metadata: {}, spec: { path: notes, readOnly: true, claudeMd: true } }),
+    );
+    assert.deepEqual(held(), { stray: 'old', budget: 7 });
+  });
+  s.test('a declared setting changes beside it', async () => {
+    await answered(put({ settings: { stray: 'old', budget: 9 } }));
+    assert.deepEqual(held(), { stray: 'old', budget: 9 });
+  });
+  s.test('left out, it is taken off', async () => {
+    await answered(put({ settings: { budget: 9 } }));
+    assert.deepEqual(held(), { budget: 9 });
   });
 });

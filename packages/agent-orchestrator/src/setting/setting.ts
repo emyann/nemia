@@ -10,6 +10,7 @@
  */
 import type { Expression, ExpressionWritten } from '../../contracts/expression-written.contract.ts';
 import type { SettingChange } from '../../contracts/setting-change.contract.ts';
+import type { SettingAskedOf } from '../../contracts/setting-asked.contract.ts';
 import type { SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
 
 export type { Expression };
@@ -67,15 +68,27 @@ export const settingValue: SettingValueOf = (declared, held) => {
 };
 
 /**
- * What a proposal's change of a setting does (`contracts/setting-change.contract.ts`): the value it sets, the held value it takes off so
- * the declared default is read again, or why it is refused; a value is never converted.
+ * What a change of a setting does (`contracts/setting-change.contract.ts`): the value it sets, the held value it takes off, or why it is
+ * refused; a value is never converted, and a held one nothing declares can be taken off alone.
  * @param declared The setting's declaration, or undefined where nothing in the factory declares it.
  * @param asked The value asked, or null to take the held one off.
+ * @param held Whether the factory holds a value of it.
  */
-export const settingChange: SettingChange = (declared, asked) => {
-  if (declared === undefined) return { kind: 'refused', reason: 'undeclared' };
+export const settingChange: SettingChange = (declared, asked, held) => {
+  if (declared === undefined) return asked === null && held ? { kind: 'cleared' } : { kind: 'refused', reason: 'undeclared' };
   if (asked === null) return declared.default === undefined ? { kind: 'refused', reason: 'unset' } : { kind: 'cleared' };
   return typeof asked === declared.type ? { kind: 'set', value: asked } : { kind: 'refused', reason: 'mistyped' };
+};
+
+/**
+ * What a write of a whole factory asks of a setting (`contracts/setting-asked.contract.ts`): nothing where it leaves the value as it is,
+ * else the value to set, null to take the held one off.
+ * @param held The value the factory holds, or undefined where it holds none.
+ * @param written The value the write gives, or undefined where it leaves the setting out.
+ */
+export const settingAsked: SettingAskedOf = (held, written) => {
+  if (held === written) return { kind: 'kept' };
+  return { kind: 'asked', value: written ?? null };
 };
 
 /**

@@ -16,8 +16,8 @@
     "digest": "sha256:462031d6a846b8987e06d14d420a479e802fffaee95442469d3b04fb8660a732"
   },
   "add-ons/github-landing": {
-    "version": "2.5.0",
-    "digest": "sha256:eeeaaa267e7201df0898d2afe595a73bb2feb907d137f0aee8d1709bc53a4fcb"
+    "version": "2.5.1",
+    "digest": "sha256:d38d68cadeef4b2ecdd5350e79b04432e2d1c68892049af39287647d1fa1613e"
   },
   "add-ons/local-landing": {
     "version": "2.2.0",

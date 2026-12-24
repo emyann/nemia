@@ -2,8 +2,8 @@
  * An attached session's face to every other process: its run file under `<root>/runs/attached/`, written by the process that holds the
  * session alone, and the files another process writes beside it, each its own: a stop (`<name>.stop`), the words said to the session
  * (`<name>.say.jsonl`, appended, which its holder hands it as it looks), the person's answers to the questions it holds open
- * (`<name>.answers.jsonl`, appended by the answer verb), and the holder's drain (`core/engine/drain.ts`), kept in the same folder, as a copy of
- * the sessions' drain is for now, at its former path.
+ * (`<name>.answers.jsonl`, appended by the answer verb), and the holder's drain (`core/engine/drain.ts`), kept in the same folder,
+ * as a copy of the sessions' drain is for now, at its former path.
  * The questions it asked, each opened and closed, are its own (`<name>.asks.jsonl`), written by its holder alone and composed on read
  * (`openAsks`, `asksTaken`). What the session said is its capture (`<name>.out.jsonl`), the SDK's
  * messages a reader reads (`claudeStreamKept`), appended as they come.

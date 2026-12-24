@@ -92,6 +92,12 @@ describe('fold: an attempt denials grown by each denied entry, and replaced by a
   test('FOLD: an end that names its own denials replaces them: the list of the end stands', () => {
     assert.deepEqual(fold(TASK, [...live, ended([LS, LS, GLOB])]).attempts[0]?.denials, [LS, LS, GLOB]);
   });
+  test('FOLD: why nobody judged a call is kept off its live entry, and an end that says it replaces an entry that could not', () => {
+    const unchecked: Denial = { ...LS, unchecked: 'NoVerdict' };
+    const read = deniedFacts(fold(TASK, inFlight()), seen([unchecked]), at(20));
+    assert.deepEqual(fold(TASK, inFlight(...read)).attempts[0]?.denials, [unchecked]);
+    assert.deepEqual(fold(TASK, inFlight(denied(LS), ended([unchecked]))).attempts[0]?.denials, [unchecked]);
+  });
   test('FOLD: an end that names none keeps what was seen', () => {
     assert.deepEqual(fold(TASK, [...live, ended()]).attempts[0]?.denials, [LS, GLOB]);
   });

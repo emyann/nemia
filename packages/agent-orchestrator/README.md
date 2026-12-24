@@ -153,7 +153,10 @@ denial the runtime journalled, `reason: "ToolDenied"`, `source: "runtime"`, `typ
 `call` as a permission rule names it (`Bash(git push)`) and the `try` it belongs to, from 1, as fields a
 selector matches — `denied: Bash(git push)  · try 2` on a screen. It waits on nobody, holds no place in the
 fold, and is written once however many passes read it: what says it has been written already is the feed's
-own lines with that step and that try, counted, so a restarted daemon writes it neither again nor never.
+own lines with that step and that try, counted, so a restarted daemon writes it neither again nor never. A call the harness refused
+without judging it (its safety check gave no answer) is a line of its own words, `not checked: Bash(make)`, `reason: "ToolUnchecked"`:
+no rule would have let it through, so what proposes a grant selects `ToolDenied` alone. Claude Code says so only as the turn ends, so a
+call written `denied` while its session worked gains that line then, and its first line no longer counts among the try's judged ones.
 
 **A step's closeout is logged once, as JSON**, the same way: the first pass that reads a try's closeout writes a one-shot line,
 `reason: "ClosedOut"`, `closed out  · try 2`, and the daemon's log record of that line carries the closeout itself as its message
@@ -276,7 +279,8 @@ wf stats --json                            # what GET /api/stats answers
 - **`--view` answers one view** (`headline`, `factories` (every factory against the window before, and the machine), or a tab of the Stats page: `overview`, `steps`, `agents`, `skills`, `checks`) as JSON, each against the same number of days before its range and with no tallies; `all`, the default, is the whole read, and the only one with tallies, `--by` and `--line`. The overview also carries its Insights, worked out by four fixed rules (an agent refused more calls a try, runs taking longer, a step's checks failing, one call refused often) over the range and the window before; their bars are `INSIGHT_BARS` in `src/stats/insights.ts`, and the decision is proved by `contracts/stats-insight.contract.ts`.
 - **A refused call counts where each ended attempt's record says them**: every call each ended attempt of a try's
   own session was denied, one per call, where the runtime wrote `denials` on the end (`[]` for none denied); one end
-  without it leaves the try unmeasured (`deniedCallsOf`). `denied` is their mean per measured try (`0.5/try`); a step's row sums them,
+  without it leaves the try unmeasured (`deniedCallsOf`). A call nobody judged is no denial and is not counted (`deniedApart`,
+  `src/keys/denied-apart.ts`), though it breaks a skill's rule as any refused call does. `denied` is their mean per measured try (`0.5/try`); a step's row sums them,
   says how many of its tries were measured where not all (`3 (2 of 4)`), and names each call with its
   count. A try on codex or on a remote agent, whose harness cannot say, and a recheck's try, which
   ran no session, are not measured, so a day of only those reads `—`. Nor is an end from before 2026-09-30 that said no skills:
@@ -1149,7 +1153,9 @@ runtime keeps a command's first word), and a denied write, by any file-editing t
 every file write against `Edit` rules alone. A path in the step's own directory is offered from it, `Edit(notes.md)`, since
 the next run's step works in a worktree named by its own id; any other absolute path is written `//path`, with this run's id
 as `*`. A call the step's own `disallowedTools:` may have denied is offered no rule, since a deny beats every allow: the offer names
-the deny rule instead. There is no verb that widens `allowedTools:` on a live run.
+the deny rule instead. A call nobody judged (`not checked: …`) is offered no rule either: none decided it, and a new try may pass; it
+stops a step that says `denials: fail` all the same, which went without the call. There is no verb that widens `allowedTools:` on a
+live run.
 
 Refused at load: any word but `fail`, and the key on `codex`, which records no denials (its fence is the sandbox): there the line
 would never stop anything.
@@ -4008,10 +4014,15 @@ reverts what a step writes there, and the brief, `wf start` and `nemia get facto
 
 A factory's harness settings ride beside them too: settings of a harness every session of its runs' steps on it is given, on top of
 the repository's own (`nemia edit factories/<factory>.<key> <json>`, kept as `harnessSettings` in the factory's own file,
-never in a template, and kept by adopt and upgrade). A factory sets `claude.attribution`, `claude.includeGitInstructions` and
-`claude.language` alone (`SETTABLE`, `src/harness-settings/harness-settings.ts`): each changes what a session writes or
-says and none what it may reach or run, and every other key is refused at the Factory door, at `wf start` and at each filing
-(`harnessSettingsRefusal`, `filedSettings`), since a list of what is allowed makes each new Claude Code setting a decision. A run
+never in a template, and kept by adopt and upgrade). A factory sets `claude.attribution`, `claude.includeGitInstructions`,
+`claude.language` and `claude.autoMode` alone (`SETTABLE`, `src/harness-settings/harness-settings.ts`): the first three change what a
+session writes or says, the last what auto mode's safety check reads as routine, and every other key is refused at the Factory door, at
+`wf start` and at each filing (`harnessSettingsRefusal`, `filedSettings`), since a list of what is allowed makes each new Claude Code
+setting a decision. `autoMode` takes `allow` and `environment` alone, each a list of lines in prose; `$defaults` is put first in a list
+that leaves it out, so Claude Code's own rules are kept (`autoModeLines`, proved by `contracts/auto-mode-lines.contract.ts`). It is the
+factory's because Claude Code reads `autoMode` from no project's settings file, where a repository could allow itself; and a deny rule
+is applied before the check, so no line lifts one. A step whose own settings are no JSON object is refused as it is filed where its
+factory sets any, never given less in silence. A run
 copies them at start onto its record as `harnessSettings`, and `filedConfig` lays each Claude Code step's own rendered settings over
 them in `config.claude.settings`, which the runtime hands the Agent SDK as `Options.settings`: the factory names them, the runtime
 carries them, as a Pod gives a container its configuration.
@@ -4693,7 +4704,8 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   for each denial of each attempt that ended, a call denied twice being two, whatever the attempt's turn signed and whatever came of its
   try, as `nemia stats` counts them. It is a root of its own trace, at the moment its attempt ended, and carries `run`, `task` (the
   session's task in the runtime), `tool`, `call` (the call as a permission rule names it, `Skill(look)`: a command's own words leave for
-  the collector with it) and the step's `factory`, `workflow`, `step` and `agent`. What is counted is marked on the run record
+  the collector with it), `unchecked` (why nobody judged the call, or `none`) and the step's `factory`, `workflow`, `step` and `agent`.
+  What is counted is marked on the run record
   (`deniedCounted`, each session's attempts from the first), by the pass that counts, before the span is made: a daemon restarted
   counts none twice, one that dies between the two loses that pass's, and a run started before the mark existed counts none.
 - **A finished run's timeline is spans, `run.timeline`, and no metric** (`TIMELINE_SPAN`, `timelineFacts` in `src/meter/step.ts`): one
@@ -5273,6 +5285,7 @@ holding a concurrency slot forever.
 | `src/harness/harness.ts` | the harnesses — pure: `HARNESSES`, `DEFAULT_HARNESS`, and a step on a remote agent, how it is named (`remoteNameOf`) and the keys it may not set (`REMOTE_REFUSED_KEYS`) |
 | `src/keys/keys.ts` | a step's keys read one each — pure: a value as written, the value the step carries, or the refusal that names the fix (`wordOf`, `contextOf`, `budgetOf`, `gateOf`, `slotOf`, `outputOf`), and skills or a system prompt a step's sessions cannot reach (`composedRefusal`) |
 | `src/keys/tools.ts` | a step's tool rules — pure: its `tools` (`toolsOf`), its allow and deny rules, a write named as anything but `Edit` refused (`rulesOf`), and the rule offered for a call a fenced step was denied (`allowRuleOf`, `disallowedBy`) |
+| `src/keys/denied-apart.ts` | a session's refused calls split once, for every reader: the judged ones, and those nobody judged, each with why (`deniedApart`, `refusedCallsOf`) — pure |
 | `src/former/former.ts` | a key under the name it had before — pure: `FORMER_KEYS`, and an agent's own `FORMER_OWN_KEYS` with its words (`harnessPromptNamed`), read in a file (`readKeys`) and on a frozen record (`asNamed`), written back in the form the file has (`formerKeyWritten`), and the fence a step asks for under either key (`modeOf`) |
 | `src/frontmatter/frontmatter.ts`, `frontmatter.verb.ts` | a frontmatter block as YAML 1.2 — pure: the one reader of every step, agent, skill and card (`readFrontmatter`, `frontmatterOrNull`), the former line form refused at its line, the YAML to write named (`inFormerForm`), a list key's value as its one string (`flatValue`), the one writer (`renderFrontmatter`), a key set or taken out (`withKey`), a former file rewritten (`rewriteFormer`); and `nemia frontmatter rewrite` (`FRONTMATTER_REWRITE`) |
 | `src/workflow/step-file.ts` | one step file — pure: read into a `Workflow` through each key's reader, an unknown key refused (`parseWorkflow`), and written back, the parser run backwards (`renderStep`) |
@@ -5332,6 +5345,7 @@ holding a concurrency slot forever.
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |
+| `src/feed/denied-once.ts` | a refused call as the feed's one-shot — pure: `ToolDenied` or `ToolUnchecked` (`denialOnce`), the key every one-shot is counted under (`onceKey`), and the `ToolDenied` lines a call later found unjudged gives back (`takenBack`) |
 | `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the teardown sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |

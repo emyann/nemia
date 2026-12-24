@@ -29,6 +29,7 @@ import {
   StepAsk,
   StepAsking,
 } from './run-step.ts';
+import { RunStepDenied } from './run-denied.ts';
 import { SetupDuty } from './run-setup.ts';
 import { RunTeardown } from './run-teardown.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
@@ -412,15 +413,7 @@ export const RunStepStatus = Schema.Struct({
   approve: NullString.annotate({
     description: 'What nemia get runs asks of a person for a step waiting at its gate (approve plan); null for any other step.',
   }),
-  denied: Schema.NullOr(
-    Schema.Struct({
-      words: Schema.String.annotate({ description: 'The line that says what was denied.' }),
-      calls: Strings.annotate({ description: 'Each denied call as a permission rule names it.' }),
-    }),
-  ).annotate({
-    description:
-      'What the harness denied its current try: each call as a permission rule names it, and the line that says them; null where nothing was denied.',
-  }),
+  denied: RunStepDenied,
   sessionUnread: NullString.annotate({
     description: "Why the runtime could not read the step's session, in its words; null where it was read.",
   }),

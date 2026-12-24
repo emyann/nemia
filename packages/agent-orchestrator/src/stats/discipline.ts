@@ -12,7 +12,7 @@
  * and words each call with the runtime's `denialText`.
  */
 import path from 'node:path';
-import type { DeniedCallsOf } from '../../contracts/denials-measured.contract.ts';
+import type { DeniedCall, DeniedCallsOf } from '../../contracts/denials-measured.contract.ts';
 import type { DueAppliesOf, SkillApplies } from '../../contracts/due-applies.contract.ts';
 import { WORKSPACE } from '../filed/filed.ts';
 import type {
@@ -30,7 +30,7 @@ import type {
   SkillRowsOf,
   SkillTry,
 } from '../../contracts/skill-rows.contract.ts';
-import { bareSkillOf, disallowedBy } from '../keys/index.ts';
+import { bareSkillOf, deniedApart, disallowedBy } from '../keys/index.ts';
 import { appliesMatch, type SkillRule } from '../skills/index.ts';
 
 /**
@@ -44,6 +44,17 @@ export const deniedCallsOf: DeniedCallsOf = (view) => {
   if (!ends.length || !ends.every((a) => a.denials !== undefined)) return null;
   return ends.flatMap((a) => [...(a.denials ?? [])]);
 };
+
+/**
+ * The calls a task's sessions were refused, in words: the judged ones (`denied`), which the stats count, and `every` one, judged or not,
+ * which a skill's rule is broken by all the same. Null where `deniedCallsOf` measured none.
+ * @param view The task's view, its attempts among it, or undefined where there is none.
+ * @param wordOf A call as a permission rule names it.
+ */
+export function refusedOf(view: Parameters<DeniedCallsOf>[0], wordOf: (call: DeniedCall) => string) {
+  const calls = deniedCallsOf(view);
+  return calls && { denied: deniedApart(calls).denied.map(wordOf), every: calls.map(wordOf) };
+}
 
 /** What `skillsLoadedOf` reads of a task's view: its attempts, whether each ended, and the skills each loaded, where its end says. */
 export type SkillsClock = { state: { attempts: ReadonlyArray<{ ended: unknown; skills?: readonly string[] }> } };
@@ -152,9 +163,10 @@ export type RuleFact = { skill: string; rule: string; says: string; broken: bool
 export type RuleRow = { skill: string; rule: string; says: string; kept: number; broken: number };
 
 /**
- * Each rule each skill declares (`declared`, by skill), kept or broken by the calls a try was denied, in the order declared. Null where the
- * try's denials were not measured (`denied` null), so an unmeasured try is never counted as kept; `[]` with no rule declared.
- * @param denied The calls the try was denied, or null where they were not measured.
+ * Each rule each skill declares (`declared`, by skill), kept or broken by the calls a try was refused, judged or not, in the order
+ * declared. Null where the try's denials were not measured (`denied` null), so an unmeasured try is never counted as kept; `[]` with no
+ * rule declared.
+ * @param denied Every call the try was refused, or null where they were not measured.
  * @param declared The rules each skill declares, by skill.
  */
 export function rulesOfTry(denied: readonly string[] | null, declared: ReadonlyMap<string, readonly SkillRule[]>) {

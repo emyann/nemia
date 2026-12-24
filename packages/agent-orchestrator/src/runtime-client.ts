@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Cause, Context, Effect, Exit, Layer, References, Scope } from 'effect';
-import type { RuntimeRefusal, SignInStateWord } from 'objects';
+import type { RuntimeRefusal, SignInStateWord, UncheckedReason } from 'objects';
 import {
   type AdmissionWait,
   BEARER,
@@ -45,6 +45,7 @@ import {
   refusalWords,
   WordedRefusal,
   type RefusalReason,
+  type UncheckedReason as RuntimeUncheckedReason,
   memoryBytesOf,
   type EngineShape,
 } from 'agent-runtime';
@@ -98,6 +99,13 @@ export const signInWordsHeld: Same<SignInStateWord, McpSignInState['state']> = t
  * @public
  */
 export const runtimeRefusalHeld: Same<RuntimeRefusal, RefusalReason> = true;
+
+/**
+ * The words objects serves for why nobody judged a refused call (`UncheckedReason`) held equal to the runtime's own
+ * (`Denial.unchecked`, which may not import objects): a word added to or dropped from either fails the typecheck here.
+ * @public
+ */
+export const uncheckedReasonHeld: Same<UncheckedReason, RuntimeUncheckedReason> = true;
 
 /**
  * The orchestrator's copy of the kinds a said message may follow (`SaidAfterKind`), held equal to the runtime's `TranscriptEvent['kind']`.

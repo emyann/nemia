@@ -156,6 +156,7 @@ const ONE_SHOTS: readonly Case[] = [
   { kind: 'Run', word: 'revisions behind', note: 'agent coder: rev 5, now 6 · skill look: rev 1, now 3', reason: 'RevisionsBehind' },
   { kind: 'Step', word: `${DENIED}Bash(grep)`, note: 'try 2', reason: 'ToolDenied' },
   { kind: 'Step', word: `${DENIED}Skill(look)`, note: 'try 1', reason: 'ToolDenied' },
+  { kind: 'Step', word: 'not checked: Bash(make)', note: 'try 1', reason: 'ToolUnchecked' },
   { kind: 'Daemon', word: 'daemon started', note: 'first daemon on this store', reason: 'DaemonStarted' },
 ];
 
@@ -292,10 +293,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      67,
-      "the table the owner named has 67 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), and the keeper's failing beats one (NemiaUnkept)",
+      68,
+      "the table the owner named has 68 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
     );
-    assert.equal(REASON_CODES.length, 54, 'of 54 distinct codes');
+    assert.equal(REASON_CODES.length, 55, 'of 55 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],

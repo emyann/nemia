@@ -179,7 +179,7 @@ const stepOf = (extra: Partial<Step> = {}) =>
     needs: null,
     waitingFor: null,
     approve: 'approve implement',
-    denied: { words: 'denied: Skill(look)', calls: ['Skill(look)'] },
+    denied: { words: 'denied: Skill(look)', calls: ['Skill(look)'], unchecked: [] },
     sessionUnread: null,
     queuedFor: null,
     gate: { awaiting: false, approval: { try: 2, at: '2026-09-30T05:10:00.000Z', message: 'Go.' } },

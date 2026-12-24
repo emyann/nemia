@@ -61,6 +61,8 @@ export {
   RUN_STATES,
   TEARDOWN_REASONS,
   TEARDOWN_STATES,
+  UNCHECKED_REASONS,
+  type UncheckedReason,
   DUTY_PHASES,
   type DutyPhase,
   DUTY_REASONS,

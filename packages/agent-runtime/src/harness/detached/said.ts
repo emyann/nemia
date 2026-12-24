@@ -18,7 +18,7 @@
 import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { UsageSchema } from '../../core/event-schema.ts';
+import { DenialFields, UsageSchema } from '../../core/event-schema.ts';
 import { readText } from '../../core/engine/tally.ts';
 import { replaceFile } from '../../core/replace.ts';
 import type { HarnessOutput, HarnessSpec } from './detached.ts';
@@ -29,7 +29,7 @@ import type { RunFile } from './run-file.ts';
  * version is read again from its capture. Goes up with every change to what a reader reads, as `SAID_DIGEST` does.
  * Exported only for the tests that import it.
  */
-export const SAID_VERSION = 14;
+export const SAID_VERSION = 15;
 
 /**
  * The former versions whose kept output the shipped readers would read the same but for the fields they have added since:
@@ -46,7 +46,7 @@ export const SAID_EXTENDED: readonly number[] = [];
  * `test/said.test.ts` until this is recorded again, beside a `SAID_VERSION` gone up with it.
  * Exported only for the tests that import it.
  */
-export const SAID_DIGEST = '809aac55cad8ee962643e389978d026e5a539983993167383187e1688039ea26';
+export const SAID_DIGEST = '27b932b2c5a104320e8c7b7e57544bebe5d41c7e47d0c31af8f206caa429fb41';
 
 /** What a capture is known by: its size and mtime, as `fs.statSync` gives them. */
 export type SaidKey = { size: number; mtimeMs: number };
@@ -75,13 +75,7 @@ const KeptSchema = Schema.Struct({
     usage: Schema.optionalKey(UsageSchema),
     ownTokens: Schema.optionalKey(UsageSchema),
     limit: Schema.optionalKey(Schema.String),
-    denials: Schema.optionalKey(
-      Schema.mutable(
-        Schema.Array(
-          Schema.Struct({ tool: Schema.String, what: Schema.optionalKey(Schema.String), command: Schema.optionalKey(Schema.String) }),
-        ),
-      ),
-    ),
+    denials: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.Struct(DenialFields)))),
     skills: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
     files: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
     ranOn: Schema.optionalKey(Schema.String),

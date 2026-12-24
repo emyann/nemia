@@ -10,6 +10,7 @@ import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
 import { SETUP_WAIT } from '../setup/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
+import { refusedCallsOf, type RefusedCalls } from '../keys/index.ts';
 import {
   byHandOffers,
   conditionWaitWords,
@@ -207,11 +208,12 @@ export interface ListingInput {
    */
   readonly admissionWaitOf?: (taskId: string) => HeldBack | undefined;
   /**
-   * What each task's sessions were denied, as permission rules name them (`deniedOf` in views.verb.ts): the row's `denied`,
-   * `denied: Skill(look), Bash(pytest)` (`deniedWords`), for the step's current try, and neither in its status nor its note; `nemia get
-   * runs` prints it last in the note (`shownNote`), and the api carries the list as a field of its own (`StepNeeds.denied`).
+   * What each task's sessions were refused, as permission rules name the calls (`deniedOf` in views.verb.ts): the row's `denied`,
+   * `denied: Skill(look), Bash(pytest) · not checked: Bash(npm)` (`deniedWords`), for the step's current try, and neither in its status
+   * nor its note; `nemia get runs` prints it last in the note (`shownNote`), and the api carries the list as a field of its own
+   * (`StepNeeds.denied`).
    */
-  readonly deniedOf?: (taskId: string) => readonly string[];
+  readonly deniedOf?: (taskId: string) => RefusedCalls;
   /**
    * What the session of each task at work runs on, in words (`ranOnOf` in views.verb.ts): the row's `ranOn`,
    * `on v1.2.0, <harness> <version>`, for a step whose current try is at work, beside its status and note and never in them;
@@ -543,7 +545,7 @@ function listedSteps(
     saidTo = () => 0,
     slot,
     waitingOf = () => undefined,
-    deniedOf = () => [],
+    deniedOf = () => refusedCallsOf(undefined),
     ranOnOf = () => undefined,
     parkedOf = () => undefined,
     holds,
@@ -837,20 +839,27 @@ export function waitingWords(waitingFor: string) {
   return `waiting for ${article}${shown}`;
 }
 
+/** The calls `calls` after `word`, each one line, at most `DENIED_SHOWN` named, then how many more; nothing for none. */
+const callsAfter = (word: string, calls: readonly string[]) => {
+  if (!calls.length) return [];
+  const named = calls.slice(0, DENIED_SHOWN).map((d) => oneLine(d, DENIED_CAP));
+  const more = calls.length - named.length;
+  return [`${word}: ${named.join(', ')}${more ? ` and ${more} more` : ''}`];
+};
+
 /**
- * What a step's sessions were denied, in a line a person reads: `denied: Skill(look), Bash(pytest)` — or nothing, for none. Pure.
+ * What a step's sessions were refused, in a line a person reads: `denied: Skill(look), Bash(pytest)` for the calls judged,
+ * `not checked: Bash(npm)` for those nobody judged, both joined by ` · ` — or nothing, for none. Pure.
  *
  * **One writer for these words**, as `waitingWords` is for a wait: `nemia get runs`, `nemia decide` and the board say the same fact. Each
  * call is the harness's own free text — a path, a command's first word — so each is made one line (`oneLine`) before it is joined: `nemia
  * get runs` prints the line in its note, `nemia decide` under the step, and a newline in either breaks the screen. At most `DENIED_SHOWN`
- * are named, then how many more.
- * @param denied The calls the step's sessions were denied, each in the harness's own words.
+ * of each are named, then how many more.
+ * @param refused The calls the step's sessions were refused, each in the harness's own words, the judged apart from the others.
  */
-export function deniedWords(denied: readonly string[]) {
-  if (!denied.length) return '';
-  const named = denied.slice(0, DENIED_SHOWN).map((d) => oneLine(d, DENIED_CAP));
-  const more = denied.length - named.length;
-  return `denied: ${named.join(', ')}${more ? ` and ${more} more` : ''}`;
+export function deniedWords(refused: RefusedCalls) {
+  const unchecked = refused.unchecked.map((u) => u.call);
+  return [...callsAfter('denied', refused.denied), ...callsAfter('not checked', unchecked)].join(' · ');
 }
 
 /**
@@ -881,7 +890,6 @@ export const answerIn = (session: string | null, remote?: { run: string; step: s
 export const harnessWaitLine = (waitingFor: string, session: string | null, remote?: { run: string; step: string }) =>
   `${waitingWords(waitingFor)} — ${answerIn(session, remote)}`;
 
-/** A row's `denied`, what a step's current try was denied (`deniedWords`); none for a step denied nothing. */
 /**
  * What a step's current task says beside its note: what its session runs on (`ranOn`), then what it was denied (`denied`), each where
  * it says one; nothing for a step with no task.
@@ -889,12 +897,12 @@ export const harnessWaitLine = (waitingFor: string, session: string | null, remo
 const taskRow = (
   taskId: string | null | undefined,
   ranOnOf: (taskId: string) => string | undefined,
-  deniedOf: (taskId: string) => readonly string[],
+  deniedOf: (taskId: string) => RefusedCalls,
 ) => {
   if (!taskId) return {};
   const ranOn = ranOnOf(taskId);
-  const denied = deniedOf(taskId);
-  return { ...(ranOn ? { ranOn } : {}), ...(denied.length ? { denied: deniedWords(denied) } : {}) };
+  const denied = deniedWords(deniedOf(taskId));
+  return { ...(ranOn ? { ranOn } : {}), ...(denied ? { denied } : {}) };
 };
 
 /**

@@ -8,9 +8,18 @@
  * task is null and never counted as one that kept every rule (`rulesOfTry`).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { UncheckedReason } from 'objects';
 
-/** A denied call as the runtime records it (agent-runtime's `Denial`): a Bash call's `command` is its redacted text. */
-export type DeniedCall = { readonly tool: string; readonly what?: string; readonly command?: string };
+/**
+ * A denied call as the runtime records it (agent-runtime's `Denial`): a Bash call's `command` is its redacted text, and `unchecked` why
+ * it was refused with nobody judging it, absent on a call a rule, a mode or a check refused.
+ */
+export type DeniedCall = {
+  readonly tool: string;
+  readonly what?: string;
+  readonly command?: string;
+  readonly unchecked?: UncheckedReason;
+};
 
 /**
  * What `deniedCallsOf` reads of a task's view: its attempts, how each ended (its outcome, null while it runs), and what each was denied

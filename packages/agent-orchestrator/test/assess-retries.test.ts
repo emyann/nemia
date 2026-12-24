@@ -48,6 +48,7 @@ import {
 import { PRECEDENCE } from '../src/brief/index.ts';
 import { CLOSEOUT_SCHEMA, type Closeout } from '../src/closeout/closeout.ts';
 import { closeoutAsked, closeoutOf, deniedOf, harnessBlocked } from '../src/views/views.verb.ts';
+import type { RefusedCalls } from '../src/keys/index.ts';
 import { endWords, phaseOfView } from '../src/views/views-words.ts';
 import type { Verdict } from '../src/check/check.ts';
 import type { StepSpec } from '../src/workflow.ts';
@@ -135,6 +136,8 @@ const askFor = (n: number, mode: RetryMode = 'continue', model?: string) =>
     ...(model ? { model } : {}),
     at: '2026-09-13T10:00:00.000Z',
   }) satisfies RetryAsk;
+/** The refused calls of a task whose `denied` were each judged. */
+const judged = (...denied: string[]) => ({ denied, unchecked: [] }) satisfies RefusedCalls;
 /** What each task was denied, as the spend it reads off. */
 const deniedSpend = (denied: Record<string, string[]>) =>
   ((id) => (id in denied ? { usd: 0, measured: 0, unmeasured: 0, budgetEnded: false, denied: denied[id] } : undefined)) satisfies SpendOf;
@@ -1657,7 +1660,7 @@ describe("`nemia get runs` says what a step's current try was denied after its n
   beforeAll(() => {
     r = run({ implement: 't1', review: 't2' });
   });
-  const ls = (deniedOf?: (id: string) => readonly string[]) =>
+  const ls = (deniedOf?: (id: string) => RefusedCalls) =>
     fullListing({
       steps: STEPS,
       run: r,
@@ -1666,7 +1669,7 @@ describe("`nemia get runs` says what a step's current try was denied after its n
       deniedOf,
     }).steps;
   test('the status every reader compares is as it was; `nemia get runs` prints the denials in the note', () => {
-    const [implement, review] = ls((id) => (id === 't1' ? ['Skill(look)', 'Bash(pytest)'] : []));
+    const [implement, review] = ls((id) => judged(...(id === 't1' ? ['Skill(look)', 'Bash(pytest)'] : [])));
     assert.deepEqual(implement, {
       name: 'implement',
       message: 'unverified · done',
@@ -1681,7 +1684,7 @@ describe("`nemia get runs` says what a step's current try was denied after its n
   test('a caller that asks nothing reads as one told of none', () => {
     assert.deepEqual(
       ls(),
-      ls(() => []),
+      ls(() => judged()),
     );
     assert.deepEqual([ls()[0].note, ls()[0].denied], [undefined, undefined]);
   });
@@ -1690,7 +1693,7 @@ describe("`nemia get runs` says what a step's current try was denied after its n
       steps: RETRIED,
       run: onTry([{ taskId: 't0', cause: 'continue' }], null),
       phaseOf: shown({ t1: 'working' }),
-      deniedOf: (id) => (id === 't1' ? ['Bash(npm)'] : ['Skill(look)']),
+      deniedOf: (id) => judged(id === 't1' ? 'Bash(npm)' : 'Skill(look)'),
     }).steps[0];
     assert.equal(tried.denied, 'denied: Bash(npm)');
     assert.match(shownNote(tried) ?? '', /^try 2.* · denied: Bash\(npm\)$/);
@@ -1709,7 +1712,7 @@ describe('`nemia get runs` says what the session of a step at work runs on in it
       run: r,
       phaseOf: shown({ t1: 'succeeded', t2: 'working' }),
       closeoutOf: signedOff({ implement: said('done') }),
-      deniedOf: (id) => (id === 't2' ? ['Bash(npm)'] : []),
+      deniedOf: (id) => judged(...(id === 't2' ? ['Bash(npm)'] : [])),
       ranOnOf: (id) => (id === 't2' ? 'on v1.2.0, claude 2.1.316' : undefined),
     }).steps;
     [implement, review] = listed;
@@ -1742,6 +1745,11 @@ describe('`denials: fail`: a step that signed off denied a call reads denied', (
     );
     assert.equal(stepStatus(DENYING[0], r, p, signedDone, asked, DENYING, deniedSpend({ t1: [] })), 'checking', 'denied nothing');
     const CHECKED: StepSpec[] = [{ ...step('implement'), check: 'npm test' }, step('review', ['implement'])];
+    const unjudged: SpendOf = (id) =>
+      id === 't1'
+        ? { usd: 0, measured: 0, unmeasured: 0, budgetEnded: false, denied: [], unchecked: [{ call: 'Bash(pytest)', reason: 'NoVerdict' }] }
+        : undefined;
+    assert.equal(stepStatus(DENYING[0], r, p, signedDone, asked, DENYING, unjudged), 'denied', 'the step went without it, judged or not');
     assert.equal(stepStatus(CHECKED[0], r, p, signedDone, asked, CHECKED, denied), 'checking', 'no `denials:` line: a note, never a stop');
     assert.equal(
       stepStatus(DENYING[0], r, p, () => undefined, asked, DENYING, denied),
@@ -1801,7 +1809,7 @@ describe('`denials: fail`: a step that signed off denied a call reads denied', (
       phaseOf: shown({ t1: 'succeeded' }),
       closeoutOf: signedOff({ implement: signedDone() }),
       spendOf: denied,
-      deniedOf: (id) => denied(id)?.denied ?? [],
+      deniedOf: (id) => judged(...(denied(id)?.denied ?? [])),
     });
     assert.deepEqual(
       [l.steps[0].message, l.steps[0].denied, shownNote(l.steps[0]), l.waitingOnYou],
@@ -1989,13 +1997,13 @@ describe("closeoutOf, deniedOf and closeoutAsked of a task held open: its curren
   const held = { id: 'r', steps: { plan: { taskId: 't' } } } as never;
   test("an answered turn still running has not signed: the last turn's blocked closeout is not its", () =>
     assert.equal(closeoutOf(answered, held, 'plan'), undefined));
-  test('nor are its denials', () => assert.deepEqual(deniedOf(answered)('t'), []));
+  test('nor are its denials', () => assert.deepEqual(deniedOf(answered)('t'), judged()));
   test('the turn that signed is read while it waits', () => {
     const read = closeoutOf(waiting, held, 'plan');
     assert.ok(read && !('error' in read), JSON.stringify(read));
     assert.equal(read.outcome, 'blocked');
   });
-  test('and its denials', () => assert.deepEqual(deniedOf(waiting)('t'), ['Skill(look)']));
+  test('and its denials', () => assert.deepEqual(deniedOf(waiting)('t'), judged('Skill(look)')));
   test('waiting, it reads settled, as it signed', () => assert.equal(phaseOfView(waiting.get('t')), 'succeeded'));
   test("an unsigned attempt of the last turn is not this turn's", () =>
     assert.equal(closeoutAsked(new Map([['t', view([unsigned], 1)]]))('t'), true));

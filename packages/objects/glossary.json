@@ -436,7 +436,7 @@
     },
     {
       "term": "Template document",
-      "meaning": "one of a template's workflows, agents or skills, served under its template (`/api/templates/<name>/<plural>/<doc>`) in the Schema a namespace serves it in, rendered with the parameters' defaults, with origin `builtin` (`TemplatesGroup`, `packages/objects/src/api.ts`)."
+      "meaning": "one of a template's workflows, agents or skills, served under its template (`/api/templates/<name>/<plural>/<doc>`) in the Schema a namespace serves it in, rendered with the settings' defaults, with origin `builtin` (`TemplatesGroup`, `packages/objects/src/api.ts`)."
     },
     {
       "term": "Subscription",
@@ -1129,12 +1129,22 @@
     },
     {
       "term": "Setting type",
-      "meaning": "the type a workflow's page gives a setting it declares, served on `status.settings`: `string`, `number` or `boolean` (`SETTING_TYPES`, `packages/objects/src/words.ts`).",
+      "meaning": "the type a workflow's page or a template's manifest gives a setting it declares, served on a Workflow's `status.settings` and a Template's `spec.settings`: `string`, `number` or `boolean` (`SETTING_TYPES`, `packages/objects/src/words.ts`).",
       "type": "SettingType",
       "lifecycle": {
         "is": "not-a-lifecycle",
-        "why": "read from the page at each read, never stored by the reader"
-      }
+        "why": "read from the page or the manifest at each read, never stored by the reader"
+      },
+      "retired": [
+        {
+          "spelling": "TemplateParameterType",
+          "card": "board: The welcome says settings"
+        },
+        {
+          "spelling": "TEMPLATE_PARAMETER_TYPES",
+          "card": "board: The welcome says settings"
+        }
+      ]
     },
     {
       "term": "Check killed by",

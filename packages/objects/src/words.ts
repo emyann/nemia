@@ -932,16 +932,13 @@ export const EVENT_WAITS = ['person'] as const;
 /** One of `EVENT_WAITS`. */
 export type EventWaits = (typeof EVENT_WAITS)[number];
 
-/** The type of a value a template's parameter takes when the template is applied. */
-export const TEMPLATE_PARAMETER_TYPES = ['string', 'number', 'boolean'] as const;
-
 /** Who declares a field of a step's merged output: its agent, or the step itself. */
 export const OUTPUT_DECLARERS = ['agent', 'step'] as const;
 
 /** One of `OUTPUT_DECLARERS`. */
 export type OutputDeclarerBy = (typeof OUTPUT_DECLARERS)[number];
 
-/** The types a workflow's page gives a setting it declares. */
+/** The types a setting may be declared with, by a workflow's page or a template's manifest. */
 export const SETTING_TYPES = ['string', 'number', 'boolean'] as const;
 
 /** One of `SETTING_TYPES`. */
@@ -958,9 +955,6 @@ export const FACTORY_INCLUDES = ['settings'] as const;
 
 /** One of `SETTING_READERS`. */
 export type SettingReaderKind = (typeof SETTING_READERS)[number];
-
-/** One of `TEMPLATE_PARAMETER_TYPES`. */
-export type TemplateParameterType = (typeof TEMPLATE_PARAMETER_TYPES)[number];
 
 /**
  * What a watch of a list says, in Kubernetes' words: an object it holds that the watcher was not sent (`ADDED`), one sent that changed

@@ -1,7 +1,7 @@
 /**
  * A factory's template read at the version it applied, on the api: `GET /api/factories/<name>/template` and its sub-reads. A builtin
  * template `mill` at 0.1.0 is applied to a factory and kept by one pass of the controller; the builtin is then rewritten at 0.2.0, and
- * the factory's read still answers 0.1.0 — its description, its parameter's default, its hires, its workflows and its files — while
+ * the factory's read still answers 0.1.0 — its description, its setting's default, its hires, its workflows and its files — while
  * `GET /api/templates/mill` answers 0.2.0. A factory whose kept source is gone is kept again by the next pass where the template has
  * not moved, and refused `404` where it has; a factory not made from a template and an unknown one are `404`.
  *
@@ -109,7 +109,7 @@ test("a factory's template is read at the version it applied, not the one Nemia 
     const template = Schema.decodeUnknownSync(Template)(one.body);
     assert.equal(template.spec.version, '0.1.0');
     assert.equal(template.spec.description, 'A mill that presses drafts.');
-    assert.equal(template.spec.parameters.budget?.default, 5);
+    assert.equal(template.spec.settings.budget?.default, 5);
     assert.deepEqual(template.spec.hires, { 'press/draft': 'drafter' });
     assert.deepEqual(template.status.workflows, ['press']);
     assert.deepEqual(template.status.programs, ['proofing']);

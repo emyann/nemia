@@ -35,7 +35,7 @@ export const MILL: Template = {
   spec: {
     version: '2.0.0',
     description: 'A small mill: orders are cast, packed and sent, and the floor is swept.',
-    parameters: {
+    settings: {
       heat: { type: 'number', description: 'How hot the furnace runs, in hundreds of degrees.', default: 3, group: 'Mill floor' },
       shift: { type: 'string', description: 'Which shift the floor works.', default: 'day', group: 'Mill floor' },
       courier: { type: 'string', description: 'How the orders leave the mill.', default: 'van', group: 'Dispatch' },
@@ -58,12 +58,12 @@ export const MILL: Template = {
   },
 };
 
-/** A template whose parameters name no group: its settings read as a flat list. */
+/** A template whose settings name no group: they read as a flat list. */
 export const FLAT: Template = {
   ...MILL,
   spec: {
     ...MILL.spec,
-    parameters: Object.fromEntries(Object.entries(MILL.spec.parameters).map(([k, p]) => [k, { type: p.type, description: p.description, default: p.default }])),
+    settings: Object.fromEntries(Object.entries(MILL.spec.settings).map(([k, p]) => [k, { type: p.type, description: p.description, default: p.default }])),
   },
 };
 

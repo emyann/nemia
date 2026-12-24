@@ -3,13 +3,14 @@
  * so one body serves both ways of asking. `answeredNow` runs each command with `spawnSync` and holds the process until the verb ends;
  * `answered` runs each off the event loop. Either way a command leads a process group of its own, the verb's deadline bounds the whole
  * of it, and a command still running at the deadline is stopped with everything it started: SIGTERM, on which git takes its locks away,
- * then SIGKILL after `STOP_GRACE_MS`.
+ * then SIGKILL after `STOP_GRACE_MS`. Each git is started as `host.ts` says, and a verb whose git may not be is refused in its words.
  */
 import { type ChildProcessWithoutNullStreams, spawn, spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Exit } from 'effect';
 import { Malformed } from './asked.ts';
+import { hostGit, nestedOf } from './host.ts';
 import { stopChild, stopGroup, stoppedWords, threwWords, unreadNow } from '../../src/place/place.store.ts';
 import type { PlaceAnswers, PlaceVerb } from '../../src/place/place.ts';
 
@@ -95,6 +96,14 @@ export function* gitSays(cwd: string, args: readonly string[]) {
   }
 }
 
+/** What a `status` or a `diff` of a folder a session wrote is given, so it enters no repository inside it. */
+export const ENTERS_NONE = '--ignore-submodules=dirty';
+
+/** The repositories inside `workspace` that git would enter (`nestedOf`), read off its index, which enters none. */
+export function* nestedIn(workspace: string) {
+  return nestedOf(yield* printed({ cmd: 'git', cwd: workspace, args: ['ls-files', '-s', '-z'] }), workspace);
+}
+
 /**
  * The branch the git place names for the cut `leaf` of `run`: the run's prefix (`runBranches`), then the leaf — the one spelling of a
  * run's branches, which every branch a run left already has (decision 2), so none is renamed. The core names the leaf (`cutName`) and
@@ -177,8 +186,11 @@ export type Asked = {
   readonly started: () => void;
 };
 
-/** The environment `command` runs in: the place's own, its own variables laid over it. */
-const envOf = (command: Command, asked: Asked) => (command.env ? { ...asked.env, ...command.env } : asked.env);
+/** How `command` is started: the environment it runs in, the place's own with its own variables laid over it, or why it may not be. */
+const startOf = (command: Command, asked: Asked) => {
+  const env = command.env ? { ...asked.env, ...command.env } : asked.env;
+  return command.cmd === 'git' ? hostGit(env, command.cwd ?? process.cwd(), command.args) : { env, refused: undefined };
+};
 
 /** `body` resumed with how its last command ended, or started with none. */
 function moved<V extends PlaceVerb>(body: Asking<Reply<V>>, ran?: Ran) {
@@ -196,8 +208,17 @@ const thrownWords = (verb: PlaceVerb, threw: unknown) => (threw instanceof Malfo
 const outcomeOf = <V extends PlaceVerb>(reply: Reply<V>) =>
   'refused' in reply ? { refused: reply.refused, ...(reply.sourceGone ? { sourceGone: true as const } : {}) } : { answer: reply };
 
-/** How a command run with `spawnSync` ended, and whether it was stopped at the deadline, and had to be killed. */
-function ranNow(command: Command, leftMs: number, asked: Asked) {
+/**
+ * `body` ended before a command of its that may not be started, its own clean-up done, refused as `words` say: never handed to the body,
+ * which would read it as git's answer.
+ */
+function endedBy<V extends PlaceVerb>(body: Asking<Reply<V>>, words: string) {
+  body.return(refused(words));
+  return refused(words);
+}
+
+/** How a command run with `spawnSync` in `env` ended, and whether it was stopped at the deadline, and had to be killed. */
+function ranNow(command: Command, env: NodeJS.ProcessEnv, leftMs: number, asked: Asked) {
   asked.started();
   const options: SpawnSyncOptionsWithStringEncoding & { readonly detached: boolean } = {
     cwd: command.cwd,
@@ -207,7 +228,7 @@ function ranNow(command: Command, leftMs: number, asked: Asked) {
     timeout: Math.max(1, Math.ceil(leftMs)),
     killSignal: 'SIGTERM',
     maxBuffer: MAX_PRINTED,
-    env: envOf(command, asked),
+    env,
     detached: true,
   };
   const child = spawnSync(command.cmd, command.args, options);
@@ -228,7 +249,9 @@ export function answeredNow<V extends PlaceVerb>(verb: V, body: Asking<Reply<V>>
   for (;;) {
     if ('threw' in at) return unreadNow(verb, thrownWords(verb, at.threw));
     if (at.step.done) return outcomeOf(at.step.value);
-    const { ran, timedOut, killed } = ranNow(at.step.value, until - performance.now(), asked);
+    const start = startOf(at.step.value, asked);
+    if (start.refused !== undefined) return endedBy(body, start.refused);
+    const { ran, timedOut, killed } = ranNow(at.step.value, start.env, until - performance.now(), asked);
     if (timedOut) return unreadNow(verb, stoppedWords(asked.deadlineMs, killed, ran.stderr, asked.graceMs));
     at = moved(body, ran);
   }
@@ -237,10 +260,10 @@ export function answeredNow<V extends PlaceVerb>(verb: V, body: Asking<Reply<V>>
 /** What the command running now printed on stderr, and whether stopping it had to kill. */
 type Heard = { stderr: Buffer[]; killed: boolean };
 
-/** `command` started in a group of its own, handed its input, what it prints kept. */
-function startedChild(command: Command, asked: Asked, out: Buffer[], heard: Heard) {
+/** `command` started in `env` in a group of its own, handed its input, what it prints kept. */
+function startedChild(command: Command, env: NodeJS.ProcessEnv, asked: Asked, out: Buffer[], heard: Heard) {
   asked.started();
-  const child = spawn(command.cmd, command.args, { cwd: command.cwd, env: envOf(command, asked), detached: true, stdio: 'pipe' });
+  const child = spawn(command.cmd, command.args, { cwd: command.cwd, env, detached: true, stdio: 'pipe' });
   heard.stderr = [];
   child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
   child.stderr.on('data', (chunk: Buffer) => heard.stderr.push(chunk));
@@ -262,12 +285,12 @@ const ended = (child: ChildProcessWithoutNullStreams) =>
     });
   }) satisfies Effect.Effect<Pick<Ran, 'status' | 'signal' | 'error'>>;
 
-/** `command` run off the event loop: taken in a scope, and stopped with what it started when the scope closes before it ended. */
-const ranLater = (command: Command, asked: Asked, heard: Heard) =>
+/** `command` run in `env` off the event loop: taken in a scope, and stopped with what it started when the scope closes before it ended. */
+const ranLater = (command: Command, env: NodeJS.ProcessEnv, asked: Asked, heard: Heard) =>
   Effect.suspend(() => {
     const out: Buffer[] = [];
     return Effect.acquireRelease(
-      Effect.sync(() => startedChild(command, asked, out, heard)),
+      Effect.sync(() => startedChild(command, env, asked, out, heard)),
       (child, exit) =>
         Exit.isSuccess(exit) ? Effect.void : Effect.map(stopChild(child, asked.graceMs), (killed) => void (heard.killed = killed)),
     ).pipe(
@@ -291,7 +314,9 @@ export const answered = <V extends PlaceVerb>(verb: V, make: () => Asking<Reply<
       for (;;) {
         if ('threw' in at) return unreadNow(verb, thrownWords(verb, at.threw));
         if (at.step.done) return outcomeOf(at.step.value);
-        at = moved(body, yield* ranLater(at.step.value, asked, heard));
+        const start = startOf(at.step.value, asked);
+        if (start.refused !== undefined) return endedBy(body, start.refused);
+        at = moved(body, yield* ranLater(at.step.value, start.env, asked, heard));
       }
     });
     return run.pipe(

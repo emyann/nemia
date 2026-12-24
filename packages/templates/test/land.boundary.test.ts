@@ -547,11 +547,10 @@ test('with no remote, a merge git does not start and a commit it refuses are eac
   fs.writeFileSync(path.join(held.repo, 'r-1.ts'), 'a file of the person’s, tracked by nobody\n');
   assert.deepEqual(refused(held), ['landed', 'False', 'Unstarted', 'person']);
 
-  const hooked = world('held');
-  const hooks = path.join(hooked.repo, '.git', 'hooks');
-  fs.mkdirSync(hooks, { recursive: true });
-  fs.writeFileSync(path.join(hooks, 'prepare-commit-msg'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-  assert.deepEqual(refused(hooked), ['landed', 'False', 'Uncommitted', 'person']);
+  const unsigned = world('held');
+  gitIn(unsigned.repo, 'config', 'commit.gpgsign', 'true');
+  gitIn(unsigned.repo, 'config', 'gpg.program', 'false');
+  assert.deepEqual(refused(unsigned), ['landed', 'False', 'Uncommitted', 'person']);
 });
 
 test('with no remote, a checkout that is a person’s is waited on and left as it is: another merge in progress, or another branch', () => {

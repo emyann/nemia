@@ -35,6 +35,7 @@ import {
   world,
 } from './land.ts';
 import { SEND_BACKS as SENT_BACKS } from '../sdlc/carried/land-write.ts';
+import { forwarded } from '../sdlc/carried/send-back.ts';
 
 /** The run every fixture here lands, and the branch its result is on. */
 const RUN = 'r-1';
@@ -150,16 +151,97 @@ test('REFUSED: a conflict outside the derived paths, a command that writes outsi
   assert.ok(written(r).message.includes('cannot cut: fix it'), `the command's stderr is quoted:\n${written(r).message}`);
 });
 
-test('the push of a refresh runs no hook of the worktree, which a session may have written', () => {
-  const w = world('derived');
-  const ran = `${w.marker}-hook`;
+/** What a fixture plants for the program's git: a folder of hooks and a file monitor, each touching `ran` where git starts it. */
+function planted(w: World) {
+  const ran = `${w.marker}-planted`;
   const hooks = path.join(path.dirname(w.marker), 'planted-hooks');
   fs.mkdirSync(hooks);
-  fs.writeFileSync(path.join(hooks, 'pre-push'), `#!/bin/sh\ntouch '${ran}'\nexit 1\n`, { mode: 0o755 });
-  gitIn(w.repo, 'config', 'core.hooksPath', hooks);
-  assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed']);
+  for (const hook of ['pre-merge-commit', 'prepare-commit-msg', 'post-commit', 'post-checkout', 'pre-push', 'monitor'])
+    fs.writeFileSync(path.join(hooks, hook), `#!/bin/sh\ntouch '${ran}'\n`, { mode: 0o755 });
+  const configured = `[core]\n\thooksPath = ${hooks}\n\tfsmonitor = ${path.join(hooks, 'monitor')}\n`;
+  return { ran, hooks, configured };
+}
+
+test('a refresh runs no hook a session wrote in the worktree, where core.hooksPath is relative, and no file monitor', () => {
+  const w = world('clean');
+  const { ran, hooks } = planted(w);
+  gitIn(w.repo, 'config', 'core.hooksPath', path.relative(fs.realpathSync(w.runs[RUN].run), fs.realpathSync(hooks)));
+  gitIn(w.repo, 'config', 'core.fsmonitor', path.join(hooks, 'monitor'));
+  assert.deepEqual(stateOf(turn(w, given(commands(w).nothing))), ['True', 'Refreshed']);
   assert.notEqual(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'the branch is pushed');
-  assert.ok(!fs.existsSync(ran), 'the hook did not run');
+  assert.ok(!fs.existsSync(ran), 'no hook and no monitor ran');
+});
+
+test("a refresh reads no configuration of the folder a worktree's own commondir leads to", () => {
+  const w = world('derived');
+  const { ran } = planted(w);
+  const elsewhere = path.join(path.dirname(w.marker), 'elsewhere');
+  fs.cpSync(path.join(w.repo, '.git'), elsewhere, { recursive: true });
+  const signer = path.join(path.dirname(w.marker), 'signer');
+  fs.writeFileSync(signer, `#!/bin/sh\ntouch '${ran}'\n`, { mode: 0o755 });
+  fs.appendFileSync(path.join(elsewhere, 'config'), `[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${signer}\n`);
+  const own = gitIn(w.runs[RUN].run, 'rev-parse', '--absolute-git-dir').trim();
+  fs.writeFileSync(path.join(own, 'commondir'), `${elsewhere}\n`);
+  turn(w, given(commands(w).cut));
+  assert.ok(!fs.existsSync(ran), 'nothing that folder names ran');
+});
+
+test('the checkout is asked how it stands without entering a repository inside it, before it is fast-forwarded', () => {
+  const w = world('held');
+  const { ran, configured } = planted(w);
+  const nested = path.join(w.repo, 'nested');
+  fs.mkdirSync(nested);
+  gitIn(nested, 'init', '-q');
+  fs.writeFileSync(path.join(nested, 'x'), 'x\n');
+  gitIn(nested, 'add', 'x');
+  gitIn(nested, 'commit', '-q', '-m', 'nested');
+  gitIn(w.repo, 'add', 'nested');
+  gitIn(w.repo, 'commit', '-q', '-m', 'nested');
+  gitIn(w.repo, 'push', '-q', 'origin', 'main');
+  const filter = `[filter "planted"]\n\tclean = touch '${ran}'; cat\n`;
+  fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
+  fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
+  fs.writeFileSync(path.join(nested, 'x'), 'y\n');
+  assert.ok(forwarded(w.repo, 'main').includes('is fast-forwarded to'));
+  assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');
+});
+
+test('REFUSED: a clone whose shared folder was given a commondir, named, and nothing of the folder it leads to is run', () => {
+  const w = world('derived');
+  const { ran, configured } = planted(w);
+  const shared = path.join(w.repo, '.git');
+  const elsewhere = path.join(path.dirname(w.marker), 'elsewhere');
+  fs.cpSync(shared, elsewhere, { recursive: true });
+  const upload = path.join(path.dirname(w.marker), 'upload-pack');
+  fs.writeFileSync(upload, `#!/bin/sh\ntouch '${ran}'\nexec git-upload-pack "$@"\n`, { mode: 0o755 });
+  fs.appendFileSync(path.join(elsewhere, 'config'), `${configured}[remote "origin"]\n\tuploadpack = ${upload}\n`);
+  const commondir = path.join(shared, 'commondir');
+  fs.writeFileSync(commondir, `${elsewhere}\n`);
+  const r = turn(w, given(commands(w).cut));
+  fs.rmSync(commondir);
+  assert.ok(!fs.existsSync(ran), 'nothing planted ran');
+  assert.ok(`${r.err}${JSON.stringify(r.written)}`.includes(commondir), `the file is named: ${r.err}`);
+  assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
+});
+
+test('REFUSED: a run worktree that holds a repository of its own, named, and nothing its configuration names is run', () => {
+  const w = world('derived');
+  const { ran, configured } = planted(w);
+  const { run } = w.runs[RUN];
+  const nested = path.join(run, 'nested');
+  fs.mkdirSync(nested);
+  gitIn(nested, 'init', '-q');
+  gitIn(nested, 'commit', '-q', '--allow-empty', '-m', 'nested');
+  gitIn(run, 'add', 'nested');
+  gitIn(run, 'commit', '-q', '-m', 'nested');
+  gitIn(run, 'push', '-q', 'origin', `HEAD:refs/heads/${RESULT}`);
+  const tip = gitIn(run, 'rev-parse', 'HEAD').trim();
+  fs.appendFileSync(path.join(nested, '.git', 'config'), configured);
+  const r = turn({ ...w, runs: { ...w.runs, [RUN]: { ...w.runs[RUN], tip } } }, given(commands(w).cut));
+  assert.ok(!fs.existsSync(ran), 'nothing planted ran');
+  assert.deepEqual([...stateOf(r), written(r).unblock], ['False', 'RefreshRefused', 'person']);
+  assert.ok(written(r).message.includes(nested), written(r).message);
+  assert.equal(tipIn(w.bare, RESULT), tip, 'nothing is pushed');
 });
 
 test("the factory's install runs on the merged tree before the refresh, which reads what it installed", () => {

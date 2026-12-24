@@ -1,6 +1,7 @@
 /**
  * The wall on real processes (`wallBackend`, `src/harness/wall-backend.ts`): a walled session's shell and a child it starts are
- * refused a write into a read-only mount, read it, write the session's folder, and find a denied folder unreadable; on Linux a walled
+ * refused a write into a read-only mount, read it, write the session's folder, and find a denied folder unreadable; neither moving the
+ * folder above a read-only mount nor a hard link writes what is in it; on Linux a walled
  * process can neither list nor signal a process outside its wall; and a child shaped as a harness's, a node process writing its config
  * folder under the home, reading a `PATH` entry that links into the system and writing its worktree, runs inside the wall. A session that
  * runs on while the host refreshes its MCP server's token, against a stub provider that takes each refresh token once, reads the new one,
@@ -120,6 +121,19 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.equal(written.status, 0, written.said);
     assert.equal(fs.existsSync(path.join(dirs.inner, 'new.txt')), false);
     assert.equal(fs.existsSync(path.join(dirs.work, 'new.txt')), true);
+  });
+
+  test('a read-only mount is not had by moving the folder above it, nor by a hard link to its file', (t) => {
+    const dirs = planted(t);
+    const outer = path.join(dirs.work, 'outer');
+    const given = { ...dirs, inner: path.join(outer, 'sub') };
+    fs.mkdirSync(given.inner, { recursive: true });
+    const kept = path.join(given.inner, 'inner.txt');
+    fs.writeFileSync(kept, 'inner');
+    walled(given, `mv ${outer} ${dirs.work}/was; mkdir -p ${given.inner}; echo x > ${kept}`);
+    assert.equal(fs.readFileSync(kept, 'utf8'), 'inner', 'the folder above is where it was');
+    walled(given, `ln ${kept} ${dirs.work}/linked; echo x > ${dirs.work}/linked`);
+    assert.equal(fs.readFileSync(kept, 'utf8'), 'inner', 'no link writes it');
   });
 
   test('a folder of the home is unreadable, and the session refused a folder that holds the home', (t) => {

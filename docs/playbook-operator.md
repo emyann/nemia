@@ -582,7 +582,8 @@ The owner's own tokens (the board's, the laptop's, `local`) are not touched: eac
   (`context-is-not-a-wait-a-run-zovw`).
 - **Pace by the harness quota.** Before running work side by side instead of waiting, read `nemia daemon --include quota` (its tool on the port: `daemon`): the week's use against the
   share of the window elapsed, the last day's burn, the idle slots. Size a dollar against the week (2026-10-05: about $1,200 of runs was
-  67%), spend when on or under pace, wait when ahead of it, and say the numbers.
+  67%), spend when on or under pace, wait when ahead of it, and say the numbers. A reading said to be old (`stale`) misses what
+  ran since: find why it is no longer renewed before you pace by it.
 - **Park, don't widen:** a reviewer's finding "not worth a round", an architect's out-of-scope item, a follow-up the person agreed to,
   all become inbox cards (`nemia inbox add`) with enough context to start cold. Name the run they came from.
 - **Write a brief for the level it acts at:** a build card's brief fences its scope ("Build this card and no more", an Out: list, the

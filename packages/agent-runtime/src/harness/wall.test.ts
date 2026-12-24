@@ -32,6 +32,26 @@ describe('bwrapArgvOf: the grants laid as bubblewrap binds', () => {
     assert.equal(argv.includes('--new-session'), false);
     assert.equal(argv.includes('--unshare-net'), false);
   });
+  test('a folder around a read-only mount is bound to write, between the two, but none inside a read-only one', () => {
+    const nested = bwrapArgvOf(
+      [
+        { path: '/work', mode: 'write' },
+        { path: '/work/a/b/kept', mode: 'read' },
+        { path: '/work/a/b/kept/c/deep', mode: 'read' },
+      ],
+      '/people/me',
+      '/work',
+      ['claude'],
+    );
+    const binds = nested.flatMap((arg, i) => (arg === '--bind' || arg === '--ro-bind' ? [`${arg} ${nested[i + 1]}`] : []));
+    assert.deepEqual(binds, [
+      '--bind /work',
+      '--bind /work/a',
+      '--bind /work/a/b',
+      '--ro-bind /work/a/b/kept',
+      '--ro-bind /work/a/b/kept/c/deep',
+    ]);
+  });
   test('a PATH entry that is a link is made inside the wall, after the binds', () => {
     const linked = bwrapArgvOf(GRANTS, '/home/me', '/work', ['claude'], [['/opt/tools/bin', '/home/me/.local/bin']]);
     assert.deepEqual(linked.slice(linked.indexOf('--symlink'), linked.indexOf('--symlink') + 3), [
@@ -62,6 +82,20 @@ describe('seatbeltProfileOf: the grants laid as Seatbelt rules', () => {
       '(allow file-read-metadata (literal "/Users/me/code"))',
       '(allow file-read-metadata (literal "/Users/me"))',
     ]);
+  });
+  test('no folder between a writable grant and a read-only path inside it is moved, said after every allow', () => {
+    const rules = seatbeltProfileOf(
+      [...GRANTS, { path: '/work/z/deep/kept', mode: 'read' }, { path: '/usr/lib', mode: 'read' }],
+      ['/Users/me'],
+      [['/opt/dot', '/Users/me/.dot']],
+    ).split('\n');
+    const moves = rules.filter((rule) => rule.includes('file-write-unlink'));
+    assert.deepEqual(moves, [
+      '(deny file-write-unlink (literal "/work"))',
+      '(deny file-write-unlink (literal "/work/z/deep"))',
+      '(deny file-write-unlink (literal "/work/z"))',
+    ]);
+    assert.deepEqual(rules.slice(-moves.length), moves);
   });
   test('no rule touches the network', () => {
     assert.equal(

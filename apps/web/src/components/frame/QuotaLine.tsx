@@ -10,8 +10,9 @@ import { troubleOf } from '@/lib/api/read';
  * machine signed in by a token, the windows its sessions' own turns were told, and how long ago a turn was told them — or, when
  * there is nothing to show as now, the api's sentence saying why and what to do, with the last good reading under it, dimmed and dated, so
  * that nobody takes it for now. A window used past the api's mark is marked. A row of its own under the counts, since it never fits beside
- * them. Nothing until it is read; why, when it cannot be. The age moves between reads: the api is read again every minute, and answers from
- * an ask up to ten minutes old — or hours, for the last good reading.
+ * them. A reading the api says is old is said so before its age. Nothing until it is read; why, when it
+ * cannot be. The age moves between reads: the api is read again every minute, and answers from an ask up to ten minutes old — or hours,
+ * for the last good reading.
  */
 export function QuotaLine({ quota, error }: { quota: Quota | undefined; error: Error | null }) {
   const now = new Date(useNow(30_000));
@@ -39,7 +40,10 @@ export function QuotaLine({ quota, error }: { quota: Quota | undefined; error: E
             {last.windows.map((w) => (
               <Window key={w.key} words={w} markAt={quota.markAt} data={{ 'data-quota-last-window': w.key }} />
             ))}
-            <span data-quota-last-age>{last.asOf}</span>
+            <span data-quota-last-age>
+              {quota.stale && 'old, '}
+              {last.asOf}
+            </span>
           </p>
         )}
       </div>
@@ -58,6 +62,7 @@ export function QuotaLine({ quota, error }: { quota: Quota | undefined; error: E
       ))}
       {age && (
         <span data-quota-age data-quota-heard={quota.heard ? '' : undefined} className="text-body-small">
+          {quota.stale && 'old, '}
           {age}
         </span>
       )}

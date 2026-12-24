@@ -9,7 +9,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { costsOf, RECENT_RUNS } from '../costs/index.ts';
 import type { Run } from '../record/record.ts';
-import { keysOf, type Facts } from './stats.ts';
+import { dayOf, keysOf, type Facts } from './stats.ts';
 import { factsOfRows, type CheckRowHeld, type RunDoc, type RunFactsHeld, type TryDocHeld, type TryRowHeld } from './try-rows.ts';
 
 const docIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -84,6 +84,21 @@ export const costRowsRead = Effect.fnUntraced(function* (of: { readonly factory:
   );
   const { facts } = yield* factsRead(runs);
   return { tries: facts.tries, runs: facts.runs };
+});
+
+/**
+ * The tasks a session may have run for since `since`, whenever they were filed, the newest filed first: those of the tries not ended, and
+ * of those that spent tokens and ended on its UTC day or a later one, the row holding no closer time.
+ * @param since The moment, as an ISO 8601 time.
+ */
+export const triesSince = Effect.fnUntraced(function* (since: string) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  const rows = yield* keyspace.rows.all<{ readonly task: string }>(
+    'SELECT task FROM tries WHERE task IS NOT NULL AND (ended = 0 OR (input_tokens IS NOT NULL AND day >= ?)) ORDER BY rowid DESC',
+    [dayOf(since)],
+  );
+  return rows.map((row) => row.task);
 });
 
 /** What the rows of one run hold, as the pass asks it: each try's row (`ended`, whether its gate wait is known), each check's verdict. */

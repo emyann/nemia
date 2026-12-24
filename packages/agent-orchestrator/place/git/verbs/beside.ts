@@ -1,14 +1,20 @@
 /**
- * `beside`: what a workspace's own programs need that lies outside it, asked as a step's session is filed, so a session its machine walls
- * is given it. Takes `{ workspace }`; answers `{ beside }`: the folder git keeps the repository in, written, since a commit in a worktree
- * writes there; and, read, each file git took its configuration from in that workspace, the files those include among them, and the
- * person's ignore file. Each is absolute, there and named once, by the name git reads it by, a link as the link; what lies inside the
- * workspace or the repository's folder is left out. A folder in no repository answers none. Refuses a `workspace` that is no directory.
+ * `beside`: what a workspace's own programs need that lies outside it, or that they may only read inside what they write, asked as a step's
+ * session is filed, so a session its machine walls is given it. Takes `{ workspace }`; answers `{ beside }`: the folder git keeps the
+ * repository in, and for a worktree its own folder inside it, written, since a commit writes there; in them, each entry git obeys, read, as
+ * `gitAccess` says; the `.git` file of a worktree, read; and, read, each file git took its configuration from in that workspace, the files
+ * those include among them, and the person's ignore file. So nothing the session writes is what a git outside the wall is configured by.
+ * Each is absolute, there and named once, by the name git reads it by, a link as the link. An entry git would obey if it appeared is made
+ * first, empty, since what is not there cannot be mounted: a `config.worktree` in each folder, and the folders of hooks, attributes,
+ * submodules, remotes and worktrees. A file an include names is read too where the session could write it, whether git takes it now or
+ * not. A folder in no repository answers none. Refuses a `workspace` that is no directory, a file an include names that is not there and
+ * that the session could make, and a file to read reached through a link the session could replace.
  *
  * No credential is among them: a key and a credential helper's store are read by other programs, and the place names neither.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { gitAccess, NAMED } from '../access.ts';
 import { git, gitSays, isDirectory, refused } from '../git.ts';
 import type { PlaceAnswers, PlaceRequests } from '../../../src/place/place.ts';
 
@@ -34,22 +40,108 @@ const originsIn = (listed: string) =>
     .filter((said, i) => i % 2 === 0 && said.startsWith(FILE_ORIGIN))
     .map((said) => said.slice(FILE_ORIGIN.length));
 
+/** What names a file git includes in its configuration, whether its condition holds or not. */
+const INCLUDE = '^include(if\\..*)?\\.path$';
+
 /** The ignore file git reads for the person where they name none (`core.excludesFile`), as git finds it, `~` left for git to spell out. */
 const ignoreFile = () => path.join(process.env.XDG_CONFIG_HOME || '~/.config', 'git', 'ignore');
+
+/** The entries made where they are missing: the folders git would obey in the shared one. */
+const MADE = ['hooks', 'info', 'modules', 'objects/info', 'remotes', 'branches'];
+
+/**
+ * The entry kept in a checkout's folder of worktrees. Git takes that folder away with the last worktree, and a mount over it with it, so a
+ * session could then make its own; git passes over an entry that is `locked` and names no worktree, and leaves the folder.
+ */
+const HELD = path.join('worktrees', 'nemia-held');
+
+/** What git would obey if it appeared in the folder `shared`, or in the worktree's folder `own`, made there empty. */
+function madeIn(shared: string, own: string) {
+  for (const name of MADE) fs.mkdirSync(path.join(shared, name), { recursive: true });
+  for (const dir of [shared, own]) fs.writeFileSync(path.join(dir, 'config.worktree'), '', { flag: 'a' });
+  if (own !== shared) return;
+  fs.mkdirSync(path.join(shared, HELD), { recursive: true });
+  fs.writeFileSync(path.join(shared, HELD, 'locked'), 'keeps this folder there, so that a session can only read it\n');
+}
+
+/** The folder `dir`, git's shared one or a worktree's own as `folder` says, to write, and what is there of its entries named one by one. */
+const foldersOf = (folder: (typeof NAMED)[number]['folder'], dir: string) => [
+  { path: dir, access: 'write' } satisfies Beside,
+  ...NAMED.filter((entry) => entry.folder === folder)
+    .map((entry) => ({ path: path.join(dir, entry.name), access: gitAccess(entry) }) satisfies Beside)
+    .filter((entry) => fs.existsSync(entry.path)),
+];
+
+/** `file`, then each folder above it. */
+function upFrom(file: string) {
+  const all = [file];
+  for (let at = file; path.dirname(at) !== at; at = path.dirname(at)) all.push(path.dirname(at));
+  return all;
+}
+
+/** Whether `file` is a link. */
+const isLink = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+
+/** Whether a session that writes the folders `dirs` could make or write the entry at `file`, there or not. */
+const writable = (dirs: readonly string[], file: string) => {
+  const there = upFrom(path.dirname(file)).find((dir) => fs.existsSync(dir)) ?? file;
+  return dirs.some((dir) => holds(dir, there));
+};
+
+/** Whether `file` is reached through a link that a session that writes `dirs` could replace, itself or a folder above it. */
+const replaceable = (dirs: readonly string[], file: string) => upFrom(file).some((at) => isLink(at) && writable(dirs, at));
+
+/** Every file an include names in the configuration files `origins`, or in one so named, from its own folder, there or not. */
+function* includedFrom(workspace: string, origins: readonly string[]) {
+  const seen = new Set(origins);
+  for (const file of seen) {
+    if (!isFile(file)) continue;
+    const said = yield* gitSays(workspace, ['config', '-f', file, '--no-includes', '--type=path', '-z', '--get-regexp', INCLUDE]);
+    for (const pair of (said ?? '').split('\0').filter(Boolean))
+      seen.add(path.resolve(path.dirname(file), pair.slice(pair.indexOf('\n') + 1)));
+  }
+  return [...seen].slice(origins.length);
+}
 
 /** The verb's body. */
 export function* beside({ workspace }: PlaceRequests['beside']) {
   if (!isDirectory(workspace)) return refused(`${workspace} is not a directory, so nothing is beside it: name a workspace that is there`);
-  const common = yield* gitSays(workspace, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-  if (!common) return { beside: [] };
-  const origins = originsIn(yield* git(workspace, ['config', '--list', '--show-origin', '-z']));
-  const ignore = yield* git(workspace, ['config', '--type=path', '--default', ignoreFile(), '--get', 'core.excludesFile']);
-  const files = [...new Set([...origins, ignore].map((file) => path.resolve(workspace, file)))];
-  const read = files.filter((file) => isFile(file) && ![workspace, common].some((dir) => holds(dir, file)));
-  return {
-    beside: [
-      ...(holds(workspace, common) ? [] : [{ path: path.resolve(common), access: 'write' } satisfies Beside]),
-      ...read.map((file) => ({ path: file, access: 'read' }) satisfies Beside),
-    ],
-  };
+  const said = yield* gitSays(workspace, ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir']);
+  const [shared, own] = said?.split('\n').map((dir) => path.resolve(dir)) ?? [];
+  if (shared === undefined || own === undefined) return { beside: [] };
+  madeIn(shared, own);
+  const top = yield* gitSays(workspace, ['rev-parse', '--path-format=absolute', '--show-toplevel']);
+  const pointer = path.join(top ?? workspace, '.git');
+  const kept = [
+    ...foldersOf('shared', shared),
+    ...(own === shared ? [] : foldersOf('own', own)),
+    ...(isFile(pointer) ? [{ path: pointer, access: 'read' } satisfies Beside] : []),
+  ];
+  const origins = originsIn(yield* git(workspace, ['config', '--list', '--show-origin', '-z'])).map((file) =>
+    path.resolve(workspace, file),
+  );
+  const ignore = path.resolve(
+    workspace,
+    yield* git(workspace, ['config', '--type=path', '--default', ignoreFile(), '--get', 'core.excludesFile']),
+  );
+  const written = [workspace, shared];
+  const included = (yield* includedFrom(workspace, [...new Set(origins)])).filter(
+    (file) => writable(written, file) || replaceable(written, file),
+  );
+  const missing = included.find((file) => !isFile(file));
+  if (missing)
+    return refused(
+      `${missing} is not there, a session could make it, and git's configuration includes it: make the file, or take the include out`,
+    );
+  const known = new Set(kept.map((b) => fs.realpathSync(b.path)));
+  const read = [...new Set([...origins, ...included, ...(isFile(ignore) && !writable(written, ignore) ? [ignore] : [])])].filter(
+    (file) => isFile(file) && !known.has(fs.realpathSync(file)),
+  );
+  const answer = [...kept, ...read.map((file) => ({ path: file, access: 'read' }) satisfies Beside)];
+  const linked = answer.find((b) => b.access === 'read' && isFile(b.path) && replaceable(written, b.path));
+  if (linked)
+    return refused(
+      `${linked.path} is reached through a link, which a session could replace, and git reads its configuration there: put the file it leads to in its place`,
+    );
+  return { beside: answer };
 }

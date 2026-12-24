@@ -105,7 +105,8 @@ export type Made = {
 
 /**
  * What `beside` answers of a workspace: each path its own programs need that lies outside it, a folder or a file, and whether they read it
- * or write it (`Beside`). Each is absolute, there, and named once. None for a folder that needs nothing besides itself.
+ * or write it (`Beside`). A path may lie inside another, or inside the workspace, to be read there and not written. Each is absolute,
+ * there, and named once. None for a folder that needs nothing besides itself.
  */
 type BesideOf = { readonly beside: readonly Beside[] };
 

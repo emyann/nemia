@@ -206,6 +206,7 @@ const quota = (over: Partial<Quota>) =>
     subscription: 'max',
     windows: [],
     last: null,
+    stale: false,
     keepMs: 300000,
     markAt: 80,
     said: null,
@@ -240,6 +241,14 @@ describe("`nemia quota`'s lines", () => {
     assert.match(week, /2026-11-19T09:00:00\.000Z/);
     assert.ok(!week.includes('80%'), week);
     assert.ok(!/^ {2}week: 86% used/.test(week), week);
+  });
+
+  test('a reading a session heard is dated by its turn, not by the ask, and says old only where the api says it is', () => {
+    const heard = { at: '2026-11-19T23:00:00.000Z', ageMs: 1000 };
+    const [said = ''] = quotaLines(quota({ windows, heard }));
+    assert.ok(said.includes(heard.at) && !said.includes('2026-11-20T10:00:00.000Z'), said);
+    assert.doesNotMatch(said, /\bold\b/);
+    assert.match(quotaLines(quota({ windows, heard, stale: true }))[0] ?? '', /\bold\b/);
   });
 
   test("not fresh: the api's own sentence first, and no window line where it held none", () => {

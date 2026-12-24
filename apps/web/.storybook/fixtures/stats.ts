@@ -160,6 +160,7 @@ const QUOTA: Quota = {
     { key: 'seven_day', label: 'weekly', usedPercentage: 24, resetsAt: '2026-12-15T10:00:00.000Z', reset: false, marked: false },
   ],
   last: null,
+  stale: false,
   keepMs: 300_000,
   markAt: 80,
   said: null,

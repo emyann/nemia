@@ -47,9 +47,10 @@ export function presenceWord(presence: Presence) {
  * The machine bar, at the window's foot across the whole frame, one line as tall as `--frame-foot` on `surface-container`: the machine in
  * short, the kit's `Pressable`, the line pressed whole, that opens and closes its gauges in the side sheet (`GaugesBar`, `?bar=gauges`),
  * the daemon's state said on hover — the daemon's dot and whether the store ticks or is paused, the runs and sessions at work, the feed
- * (`feed`), Nemia's session at the page at `path`, the quota (marked by weight while it nears its limit) and the version the api
- * runs — then, while sessions run with no wall, the mark that says so (`WallMark`), and Pause every factory (`PauseButton`). A narrow
- * window has no room for both the mark and the quota: the quota gives its place, and stays in the line's name and in the gauges.
+ * (`feed`), Nemia's session at the page at `path`, the quota (marked by weight while it nears its limit, its age beside it once the api
+ * says it is old) and the version the api runs — then, while sessions run with no wall, the mark that says so (`WallMark`), and Pause
+ * every factory (`PauseButton`). A narrow window has no room for both the mark and the quota: the quota gives its place, and stays in the
+ * line's name and in the gauges.
  */
 export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
   const now = new Date(useNow(30_000));
@@ -85,13 +86,13 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
         data-quota-short={short.text}
         data-marked={short.marked ? '' : undefined}
         aria-expanded={open?.kind === 'gauges'}
-        aria-label={`This machine: daemon ${parts.join(', ')}, quota ${short.text}${short.marked ? ', near its limit' : ''}`}
+        aria-label={`This machine: daemon ${parts.join(', ')}, quota ${short.text}${short.old ? `, ${short.old}` : ''}${short.marked ? ', near its limit' : ''}`}
         onPress={() => toggle(GAUGES)}
         className="flex h-full min-w-0 flex-1 overflow-hidden"
       >
         <span title={dot.title} className="flex h-full min-w-0 flex-1 items-center gap-2 px-2">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[dot.tone]}`} />
-          <span className="min-w-0 truncate">{parts.join(' · ')}</span>
+          <span className="min-w-0 max-w-max flex-1 truncate">{parts.join(' · ')}</span>
           <span aria-hidden className={yields}>
             ·
           </span>
@@ -102,6 +103,11 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
           >
             {short.text}
           </span>
+          {short.old && (
+            <span data-quota-old className={cn('h-lh min-w-min overflow-hidden', yields)}>
+              ·&nbsp;{short.old}
+            </span>
+          )}
           {version.data && (
             <span data-version-line className="ml-auto shrink-0 max-md:hidden">
               {versionWords(version.data).text}

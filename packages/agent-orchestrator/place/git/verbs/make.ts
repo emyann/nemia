@@ -13,7 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { failedWords, git, gitSays, isDirectory, readInclude, refusalLines, refused, runBranch } from '../git.ts';
+import { ENTERS_NONE, failedWords, git, gitSays, isDirectory, nestedIn, readInclude, refusalLines, refused, runBranch } from '../git.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 import { worktreeMake, type BranchFound, type WorktreeFound } from '../../../src/place/worktree-make/worktree-make.ts';
 
@@ -88,18 +88,26 @@ function* stood({ repo, at, from, again }: PlaceRequests['make'], name: string) 
 
 /**
  * Merge each branch of `also` into `at`: the paths left unmerged, and a note for each merge that failed with nothing unmerged to show for
- * it — a branch git does not have, say.
+ * it — a branch git does not have, say. Where `at` holds a repository its index records, which a merge may enter, a branch not merged yet
+ * is left out and noted.
  */
 function* mergeAll(at: string, also: readonly string[]) {
   const failed: string[] = [];
+  const nested = also.length ? yield* nestedIn(at) : [];
   for (const branch of also) {
+    if (nested.length && (yield* gitSays(at, ['merge-base', '--is-ancestor', branch, 'HEAD'])) === undefined) {
+      failed.push(
+        `merge: ${branch} was not merged — ${at} holds a repository of its own at ${nested.join(', ')}: move it away, then merge the branch there`,
+      );
+      continue;
+    }
     try {
       yield* git(at, [...AS_RUN, 'merge', '--no-edit', branch]);
     } catch (err) {
       failed.push(`merge: ${branch} was not merged — ${failedWords(err)}`);
     }
   }
-  const conflicts = ((yield* gitSays(at, ['diff', '--name-only', '--diff-filter=U'])) ?? '').split('\n').filter(Boolean);
+  const conflicts = ((yield* gitSays(at, ['diff', '--name-only', '--diff-filter=U', ENTERS_NONE])) ?? '').split('\n').filter(Boolean);
   return { conflicts, notes: conflicts.length ? [] : failed };
 }
 

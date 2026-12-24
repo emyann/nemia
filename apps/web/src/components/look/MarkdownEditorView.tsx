@@ -17,7 +17,8 @@ import {
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { parser } from '@lezer/markdown';
-import { Body, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Body } from '@/components/ui/ds';
+import { Choice, ChoiceGroup } from './ChoiceGroup';
 import { cn } from '@/components/ui/ds/utils';
 
 /** One problem to mark: the line it is on and its place in it, and its words; the editor puts it on that line and keeps it in its list. */
@@ -60,9 +61,6 @@ export type MarkdownEditorProps = {
 const markdown = new LanguageSupport(
   new Language(defineLanguageFacet({ commentTokens: { block: { open: '<!--', close: '-->' } } }), parser, [], 'markdown'),
 );
-
-/** A segment's words on one line, with no check mark before them. */
-const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
 
 /** The editor's line height and the lines it shows before it scrolls inside itself. */
 const LINE = 21;
@@ -338,20 +336,12 @@ function EditorHead({
           Source
         </Body>
       ) : (
-        <SegmentedButton
-          aria-label="View"
-          className="w-auto"
-          disallowEmptySelection
-          selectedKeys={[reading ? 'read' : 'write']}
-          onSelectionChange={(keys) => onMode([...keys][0] === 'read' ? 'read' : 'write')}
-        >
-          <Segment id="write" classNames={SEGMENT} className="flex-none basis-auto">
-            Write
-          </Segment>
-          <Segment id="read" isDisabled={!canRead} classNames={SEGMENT} className="flex-none basis-auto">
+        <ChoiceGroup aria-label="View" value={reading ? 'read' : 'write'} onChange={onMode}>
+          <Choice id="write">Write</Choice>
+          <Choice id="read" isDisabled={!canRead}>
             Read
-          </Segment>
-        </SegmentedButton>
+          </Choice>
+        </ChoiceGroup>
       )}
     </div>
   );

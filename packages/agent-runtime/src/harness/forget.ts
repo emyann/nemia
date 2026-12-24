@@ -8,7 +8,7 @@ import { Effect } from 'effect';
 import { RunnerError } from './error.ts';
 import type { SessionKept } from './seam.ts';
 
-/** The folder at `at` and each one in it given its owner's read, write and search back; nothing where a link or a file is there, or none. */
+/** The folder at `at` and each one in it given its owner's read, write and search back; nothing for a link, a file or none. */
 const givenBack = (at: string) => {
   const stat = fs.lstatSync(at, { throwIfNoEntry: false });
   if (!stat?.isDirectory()) return;

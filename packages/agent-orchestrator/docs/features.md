@@ -2733,7 +2733,7 @@ What was built:
 - **The mark, `runs/<id>.pruned`**, is a person's fact beside the record, composed on read as `.cancelled` is (`readRun`), stripped by
   `rewriteRun`, and removed by `wf rm`. `mayFile` reads it before each filing, and `advance` skips the hand-off of a pruned run. `assess` drops
   the asks of a pruned run, so a retry written by hand is neither due in `wf get runs` nor `asked` on the board, and `listing` waits on nobody.
-- **The board.** The api carries `pruned` on a run's detail and offers no command in its Decide section; the run page has a `pruned`
+- **The board.** The api carries `pruned` on a run's detail and offers no command in its Decide section; the run page has a `torn down`
   row with when, what was removed and freed, and what was kept.
 
 Where it departs from the plan:
@@ -2775,7 +2775,7 @@ What was built:
   removed at …`, not missing.
 - **The api** answers the artifacts route 410 for a pruned run's file, saying when and by what, where it answered 404 as if the file had
   never been made; a closeout's file there is `{path, pruned}`, and the detail's `pruned.artifacts` is `{at, bytes}` or null. **The board**
-  draws such a file greyed with the words, and the run's `pruned` row names what the files freed.
+  draws such a file greyed with the words, and the run's `torn down` row names what the files freed.
 
 Left for later:
 

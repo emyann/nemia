@@ -292,7 +292,6 @@ const ledgered = (home: string, layer: FactoryLayer) =>
       rewrite: (factory) =>
         factory.tree === undefined ? layer.factories.rewrite(factory) : nemiaWrites(home, factory.name, layer.factories.rewrite(factory)),
     },
-    access: { ...layer.access, write: (name, mode) => nemiaWrites(home, name, layer.access.write(name, mode)) },
     rules: {
       ...layer.rules,
       write: (name, words) => nemiaWrites(home, name, layer.rules.write(name, words)),

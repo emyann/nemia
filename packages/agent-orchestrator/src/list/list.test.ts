@@ -100,24 +100,28 @@ describe('a step killed at its memory limit says so in its note, and one with no
 });
 
 describe('a step whose session or check never started says why in its note, and nothing else of its row moves', () => {
-  const listed = (startErrorOf?: (id: string) => string | undefined) =>
+  const listed = (startErrorOf?: (id: string) => string | undefined, tasks?: Record<string, string>) =>
     listing({
       steps: STEPS,
       run: run(
         { implement: 't1', review: null },
-        { steps: { implement: { taskId: 't1', check: { taskId: 'c1' } }, review: { taskId: null } } },
+        { steps: { implement: { taskId: 't1', check: { taskId: 'c1', ...(tasks ? { tasks } : {}) } }, review: { taskId: null } } },
       ),
-      phaseOf: phases({ t1: 'failed', c1: 'failed' }),
+      phaseOf: phases({ t1: 'failed', c1: 'failed', c2: 'failed' }),
       closeoutOf: () => undefined,
       ...(startErrorOf ? { startErrorOf } : {}),
     });
-  for (const [name, taskId] of [
-    ['its session', 't1'],
-    ['its check', 'c1'],
-  ])
+  const checks = { types: 'c1', own: 'c2' };
+  for (const [name, taskId, tasks, says] of [
+    ['its session', 't1', undefined, ''],
+    ['its check', 'c1', undefined, 'check'],
+    ['the first of its named checks', 'c1', checks, 'types'],
+    ['a later one of its named checks', 'c2', checks, 'own'],
+  ] as const)
     test(`${name} refused: the words are in the note`, () => {
-      const [before, after] = [listed(), listed((id) => (id === taskId ? 'no path /a/next' : undefined))].map((l) => l.steps[0]);
-      assert.ok(after?.note?.includes('no path /a/next'), after?.note);
+      const refused = (id: string) => (id === taskId ? 'no path /a/next' : undefined);
+      const [before, after] = [listed(undefined, tasks), listed(refused, tasks)].map((l) => l.steps[0]);
+      assert.ok(after?.note?.includes('no path /a/next') && after.note.includes(says), after?.note);
       assert.deepEqual({ ...after, note: before?.note }, { ...before, note: before?.note });
     });
   test('nothing refused: the listing is the one built without startErrorOf', () =>

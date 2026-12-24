@@ -534,8 +534,8 @@ the peak of each try beside its request and limit (`tryPeakOf`); a peak is kept 
 sets no request from it. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
 variable to unset (`limitRefusal`). A session or a check the kernel killed a process of at its limit says so in its step's note — on the
 feed, `nemia get runs` and the run page — with the limit, the peak, and the knob to raise: the step's `memory:` where it names one, else
-`WF_MEMORY_LIMIT` (`outOfMemoryWords`). One that never started, its spawn refused or its process ended by the wall before it had a session,
-says why there too, in the words of what refused it (`startErrorOf`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
+`WF_MEMORY_LIMIT` (`outOfMemoryWords`). One whose start was refused, as the wall refuses a folder that is not there, says why
+there too, each named check by its name, and so does a session whose harness ended before it began (`startErrorOf`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
 any OOM killer ended in the cgroup, `oom` the times its own limit was reached. A kill with no `oom` is the machine's: the whole machine
 ran out of memory, under the task's own limit. Its note says so, with the peak and the limit, and names fewer sessions at once
 (`WF_MAX_CONCURRENT`) or the machine's memory, never a limit knob, since a higher limit squeezes the machine further. A check the

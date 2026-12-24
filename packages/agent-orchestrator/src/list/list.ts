@@ -436,8 +436,8 @@ const memoryNoted = ({ steps, read, memoryOf }: ListingInput, listed: Listing) =
 };
 
 /**
- * Each step's note with why its current try's session, or its check, never started (`startErrorOf`), after the note's own words: a bare
- * `failed` would leave a person to find the refusal in the engine's files.
+ * Each step's note with why its current try's session, or its checks, never started (`startErrorOf`, each named check said by its name),
+ * after the note's own words: a bare `failed` would leave a person to find the refusal in the engine's files.
  */
 const startErrorNoted = ({ read, startErrorOf }: ListingInput, listed: Listing) => {
   if (!startErrorOf) return listed;
@@ -449,7 +449,9 @@ const startErrorNoted = ({ read, startErrorOf }: ListingInput, listed: Listing) 
     ...listed,
     steps: listed.steps.map((s) => {
       const rec = read.run.steps[s.name];
-      const words = [said(rec?.taskId, 'did not start'), said(rec?.check?.taskId, 'check did not start')].filter(Boolean);
+      const named = Object.entries(rec?.check?.tasks ?? {}).map(([name, id]) => said(id, `check ${name} did not start`));
+      const checks = named.length ? named : [said(rec?.check?.taskId, 'check did not start')];
+      const words = [said(rec?.taskId, 'did not start'), ...checks].filter(Boolean);
       return words.length ? { ...s, note: [s.note, ...words].filter(Boolean).join(' · ') } : s;
     }),
   };

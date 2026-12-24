@@ -5,8 +5,9 @@
  * folder under the home, reading a `PATH` entry that links into the system and writing its worktree, runs inside the wall. A session that
  * runs on while the host refreshes its MCP server's token, against a stub provider that takes each refresh token once, reads the new one,
  * asks the provider nothing and reaches no other token. A session whose task names one of two servers a person signed in to by the browser
- * reads that one's token, and neither Claude Code's credentials file nor the other's. Skipped, with the probe's words, where the
- * machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ * reads that one's token, and neither Claude Code's credentials file nor the other's. A read-only mount that is not there is left out; one
+ * the session could make, and a writable one, refuse the start, and the path the wall could not find is on the attempt. Skipped, with the
+ * probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -26,7 +27,12 @@ import { heldToken, holdToken, tokenFileOf, tokensGiven } from '../src/harness/m
 import type { RemoteMcpServer, SpawnRequest } from '../src/harness/seam.ts';
 import { pathWithWall } from 'test-kit/unwalled';
 import { Effect } from 'effect';
+import { CODEX_START } from '../src/harness/codex/stream.ts';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
+import { Engine } from '../src/service/engine.ts';
+import { until, WAITED } from '../src/waits/index.ts';
+import { builtEngine } from './engine.ts';
+import { printed, sh, THREAD, threadStarted } from './start-runs.ts';
 
 process.env.PATH = pathWithWall();
 const machine = await Effect.runPromise(wallNow);
@@ -201,6 +207,54 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.equal(fs.readFileSync(path.join(config, 'settings.json'), 'utf8'), '{}');
     assert.equal(fs.readFileSync(path.join(dirs.work, 'out.txt'), 'utf8'), 'done');
   });
+});
+
+/** A session of the engine over a store of the home, walled, with `mounts`, run to its end: how it settled and why it never started. */
+const settled = async (t: TestContext, mounts: { path: string; readOnly: boolean }[]) => {
+  const dirs = planted(t);
+  const spec = sh(printed(threadStarted(THREAD)), CODEX_START, { can: ['readOnlyMount', 'writableMount'] });
+  const engine = builtEngine(Engine.layer({ root: dirs.root, harnesses: { sh: spec } }));
+  const given = mounts.map((m) => ({ ...m, path: path.resolve(dirs.work, m.path), backendOnly: true as const }));
+  const id = await Effect.runPromise(engine.file({ brief: 'x', cwd: dirs.work, harness: 'sh', config: { mounts: given } }));
+  const state = async () => (await Effect.runPromise(engine.view(id))).state;
+  await until(
+    t,
+    async () => {
+      await Effect.runPromise(engine.tick());
+      return (await state()).settled !== null;
+    },
+    'the walled session settled',
+    { everyMs: 100 },
+  );
+  const { settled: outcome, attempts } = await state();
+  return { outcome, error: attempts.at(-1)?.error, at: given.map((m) => m.path) };
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('a mount that is not there', () => {
+  test('read-only, outside what the session writes: left out, and the session starts', WAITED, async (t) => {
+    const { outcome, error } = await settled(t, [{ path: '../next', readOnly: true }]);
+    assert.equal(outcome, 'succeeded', error);
+  });
+
+  test.skipIf(process.platform !== 'linux')(
+    'REFUSED: writable, whose writes would be lost, and the attempt says the path the wall could not find',
+    WAITED,
+    async (t) => {
+      const { outcome, error, at } = await settled(t, [{ path: '../gone', readOnly: false }]);
+      assert.equal(outcome, 'failed');
+      assert.ok(error?.includes(at[0] ?? ''), error);
+    },
+  );
+
+  test.skipIf(process.platform !== 'linux')(
+    'REFUSED: read-only inside the folder the session writes, which it could make, never left writable',
+    WAITED,
+    async (t) => {
+      const { outcome, error, at } = await settled(t, [{ path: 'kept', readOnly: true }]);
+      assert.equal(outcome, 'failed');
+      assert.ok(error?.includes(at[0] ?? ''), error);
+    },
+  );
 });
 
 /** A token endpoint that takes each refresh token once, as a provider that rotates them does, writing down those it was shown. */

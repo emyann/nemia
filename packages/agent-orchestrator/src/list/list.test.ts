@@ -3,6 +3,7 @@
  * the listing's `parkedOf`; the feed's word for it names the same reason (`test/assessed.ts`'s `listing`). And a step whose session or
  * check the kernel killed at its memory limit, said in its note off the listing's `memoryOf`, with nothing else of its row changed; and
  * so a queued step the runtime holds back, off the listing's `admissionWaitOf`: the memory it needs and the room, or its pool's slots.
+ * So a step whose session or check never started, with why, off the listing's `startErrorOf`.
  * And an `unsigned` command node whose answer the runtime cut at its cap, said in its note off the listing's `answerOf`.
  */
 import { describe, test } from 'vitest';
@@ -96,6 +97,34 @@ describe('a step killed at its memory limit says so in its note, and one with no
       listed(),
     );
   });
+});
+
+describe('a step whose session or check never started says why in its note, and nothing else of its row moves', () => {
+  const listed = (startErrorOf?: (id: string) => string | undefined) =>
+    listing({
+      steps: STEPS,
+      run: run(
+        { implement: 't1', review: null },
+        { steps: { implement: { taskId: 't1', check: { taskId: 'c1' } }, review: { taskId: null } } },
+      ),
+      phaseOf: phases({ t1: 'failed', c1: 'failed' }),
+      closeoutOf: () => undefined,
+      ...(startErrorOf ? { startErrorOf } : {}),
+    });
+  for (const [name, taskId] of [
+    ['its session', 't1'],
+    ['its check', 'c1'],
+  ])
+    test(`${name} refused: the words are in the note`, () => {
+      const [before, after] = [listed(), listed((id) => (id === taskId ? 'no path /a/next' : undefined))].map((l) => l.steps[0]);
+      assert.ok(after?.note?.includes('no path /a/next'), after?.note);
+      assert.deepEqual({ ...after, note: before?.note }, { ...before, note: before?.note });
+    });
+  test('nothing refused: the listing is the one built without startErrorOf', () =>
+    assert.deepEqual(
+      listed(() => undefined),
+      listed(),
+    ));
 });
 
 describe('an unsigned command node whose answer filled the runtime cap says the cap and the bytes kept in its note', () => {

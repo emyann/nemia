@@ -555,6 +555,11 @@ longer file is cut there with nothing said, as a Pod's status says nothing: a ca
 by its size reaching the cap. Its stdout never answers for
 it: what a caller reads off the attempt is only what the process wrote to that file. `decide` never reads it.
 
+A session that ended before it had one — the wall refused its process, or its harness failed before its start event — says why on the
+attempt's `error`: the last line its process wrote on stderr, which the worker keeps on the run file (`startError`), or the spawn's own
+error. It ends `failed`, reason `harness`, with its exit code; a spawn refused before any process keeps `unstartable`, its words in the same
+field. A command has no start event, so its stderr is its own output and only a command that could not be spawned has one.
+
 ### Beneath the harnesses: an A2A seam
 
 Each harness is an [A2A](https://a2a-protocol.org) agent of its own, and the engine reaches it through the

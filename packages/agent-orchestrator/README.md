@@ -534,7 +534,8 @@ the peak of each try beside its request and limit (`tryPeakOf`); a peak is kept 
 sets no request from it. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
 variable to unset (`limitRefusal`). A session or a check the kernel killed a process of at its limit says so in its step's note — on the
 feed, `nemia get runs` and the run page — with the limit, the peak, and the knob to raise: the step's `memory:` where it names one, else
-`WF_MEMORY_LIMIT` (`outOfMemoryWords`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
+`WF_MEMORY_LIMIT` (`outOfMemoryWords`). One that never started, its spawn refused or its process ended by the wall before it had a session,
+says why there too, in the words of what refused it (`startErrorOf`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
 any OOM killer ended in the cgroup, `oom` the times its own limit was reached. A kill with no `oom` is the machine's: the whole machine
 ran out of memory, under the task's own limit. Its note says so, with the peak and the limit, and names fewer sessions at once
 (`WF_MAX_CONCURRENT`) or the machine's memory, never a limit knob, since a higher limit squeezes the machine further. A check the
@@ -1844,7 +1845,8 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   command node reads its first parent's files (`WF_PARENT_ARTIFACTS`) too. The network is open, and the rest of the home is out of reach: a
   tool's cache or folder that is not on `PATH` is given to steps and checks alike as a volume of the factory. A place that does not answer
   leaves the check unfiled, and the next pass asks again. A folder that holds the home or the store is refused, never given behind a weaker
-  wall. **A factory's programs, a need's fix and a server's upgrade run on the host**, outside the wall: the engine's `program` and
+  wall. A read-only folder that is not there, such as the artifacts folder of a step that ran no session, is left out, and the session or
+  the check starts. **A factory's programs, a need's fix and a server's upgrade run on the host**, outside the wall: the engine's `program` and
   `machine` harnesses are `privileged` (`HARNESSES`, `src/runtime-client.ts`), and no step, agent or workflow can name either. So a
   sign-in a program uses, such as the one that lands a run, stays with the program and is mounted into no session and no check.
 - **A run's steps are kept once, by digest**: the parsed steps (each with its agent's text) are one file, `steps.json`, in the frozen

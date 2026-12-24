@@ -260,6 +260,11 @@ export interface ListingInput {
    */
   readonly memoryOf?: (taskId: string) => AttemptMemory | undefined;
   /**
+   * Why each task's session never started (`startErrorOf` in views-words.ts): a step whose session or check it says so of carries the
+   * words in its note (`startErrorNoted`). Left out, or undefined for a task, no note says one.
+   */
+  readonly startErrorOf?: (taskId: string) => string | undefined;
+  /**
    * The answer the runtime kept of each task's last attempt, its `terminationMessage`: an `unsigned` command node whose answer filled the
    * runtime's cap says so in its note (`answerNoted`). Left out, or undefined for a task, no note says one.
    */
@@ -292,7 +297,7 @@ export function listing(input: ListingInput) {
   const words = steps.some(routes) ? routedWords(steps, run, statuses, read.signedOff) : statuses;
   const listed = answerNoted(
     input,
-    conditionNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words)))),
+    conditionNoted(input, startErrorNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words))))),
   );
   const routed = routedRows({ steps, run, closeoutOf: input.closeoutOf }, words);
   if (!routed.size) return listed;
@@ -425,6 +430,26 @@ const memoryNoted = ({ steps, read, memoryOf }: ListingInput, listed: Listing) =
     steps: listed.steps.map((s) => {
       const rec = run.steps[s.name];
       const words = [said(rec?.taskId, owns.get(s.name), 'session'), said(rec?.check?.taskId, undefined, 'check')].filter(Boolean);
+      return words.length ? { ...s, note: [s.note, ...words].filter(Boolean).join(' · ') } : s;
+    }),
+  };
+};
+
+/**
+ * Each step's note with why its current try's session, or its check, never started (`startErrorOf`), after the note's own words: a bare
+ * `failed` would leave a person to find the refusal in the engine's files.
+ */
+const startErrorNoted = ({ read, startErrorOf }: ListingInput, listed: Listing) => {
+  if (!startErrorOf) return listed;
+  const said = (taskId: string | null | undefined, words: string) => {
+    const why = taskId ? startErrorOf(taskId) : undefined;
+    return why ? `${words}: ${why}` : '';
+  };
+  return {
+    ...listed,
+    steps: listed.steps.map((s) => {
+      const rec = read.run.steps[s.name];
+      const words = [said(rec?.taskId, 'did not start'), said(rec?.check?.taskId, 'check did not start')].filter(Boolean);
       return words.length ? { ...s, note: [s.note, ...words].filter(Boolean).join(' · ') } : s;
     }),
   };

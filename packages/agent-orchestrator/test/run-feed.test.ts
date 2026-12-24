@@ -876,6 +876,28 @@ describe('a step whose session was killed at its memory limit says so in its not
   });
 });
 
+describe('a step whose session the wall refused says why on the feed', () => {
+  const s = story(test);
+  beforeAll(() => {
+    const t = teardowns();
+    emptyStore();
+    return t.end;
+  });
+  s.test('its attempt ended before it had a session: its failed line carries the wall’s words', async () => {
+    const run = await started('the wall');
+    await tick();
+    const words = "bwrap: Can't find source path /store/artifacts/next: No such file or directory";
+    settle(task(run, 'plan'), 'failed');
+    Object.assign(stage.board().tasks.get(task(run, 'plan'))!.attempt!, { nativeId: null, exitCode: 1, error: words });
+    await tick();
+    const said = lines().filter((l) => l.run === run.id && l.note?.includes(words));
+    assert.deepEqual(
+      said.map((l) => [l.step, l.reason]),
+      [['plan', 'Failed']],
+    );
+  });
+});
+
 describe("a step's closeout read is a one-shot `closed out` of its step and try, said once across passes and a restart, and never written whole", () => {
   let run!: Run;
   beforeAll(() => {

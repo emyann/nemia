@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { photograph, themeOf } from '../board.ts';
-import { expectVisible, idle, Refused, settled } from '../checks.ts';
+import { expectVisible, idle, Refused, settled, watch } from '../checks.ts';
 import { worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, storeStatus, dropStoredFactory, store, storeFactory } from '../world.ts';
@@ -11,13 +11,13 @@ import { OUT, storeStatus, dropStoredFactory, store, storeFactory } from '../wor
 const BEHIND = 'behind';
 /** The version its base holds, below every version Nemia ships. */
 const OLD = '1.0.0';
-/** An add-on Nemia ships, held at a version below the one it ships now. */
-const ADD_ON = 'approve-candidates';
-/** The template it is made from: a builtin one, whose newer version the board learns from the api's list, with an add-on behind too. */
+/** Two add-ons Nemia ships, each held at a version below the one it ships now: the second goes before the step the first brings. */
+const ADD_ONS = ['local-landing', 'approve-candidates'];
+/** The template it is made from: a builtin one, whose newer version the board learns from the api's list, with its add-ons behind too. */
 const TEMPLATE = {
   source: 'sdlc',
   version: OLD,
-  addOns: [{ name: ADD_ON, source: ADD_ON, version: OLD, digest: 'sha256:e2e' }],
+  addOns: ADD_ONS.map((name) => ({ name, source: name, version: OLD, digest: 'sha256:e2e' })),
 };
 /** What the daemon last wrote of the factory: the base at the old version, no upgrade under way. */
 const STATUS = {
@@ -54,28 +54,31 @@ function plantBase(folder: string) {
   );
 }
 
-/** Go to the template tab of the factory `name`'s settings, read again. */
-async function templateOf(page: Page, name: string) {
-  await page.goto(new URL(`/factories/${name}/settings?tab=template`, page.url()).href, { waitUntil: 'load' });
+/** Go to the template tab of the factory `name`'s settings, on the board `base` is an address of. */
+async function templateOf(page: Page, name: string, base: string) {
+  await page.goto(new URL(`/factories/${name}/settings?tab=template`, base).href, { waitUntil: 'load' });
   await idle(page);
 }
 
 export default {
   /**
    * A factory whose builtin template has a newer version shows its upgrade on the Template tab: a Preview press asks the api's dry run,
-   * which names the add-on that must move too, and the press under it previews the upgrade with it: the page
+   * which names the add-ons that must move too, and the press under them previews the upgrade with them: the page
    * draws what it merges, what it installs and what it would break, with one press that files the upgrade with the plan's digest,
-   * offered only where nothing breaks. Where it is held, the page says why and offers no press.
+   * offered only where nothing breaks. Where it is held, the page says why and offers no press. It runs in a page of its own, whose watch
+   * sees that one refusal and nothing else.
    */
   name: 'factory-upgrade',
   route: '/',
-  expect: async (page) => {
+  expect: async (visited) => {
+    const page = await visited.context().newPage();
+    const { problems } = watch(page);
     const folder = path.join(store!, 'factories', BEHIND);
     try {
       storeFactory(BEHIND, `${JSON.stringify({ volumes: worked([path.join(store!, 'checkout')]), template: TEMPLATE }, null, 2)}\n`);
       plantBase(folder);
       storeStatus(BEHIND, STATUS);
-      await templateOf(page, BEHIND);
+      await templateOf(page, BEHIND, visited.url());
       const available = page.locator('[data-upgrade="available"]');
       await expectVisible(available, 'a newer builtin version than the one applied is offered');
       await expectVisible(available.locator('[data-upgrade-preview-press]'), 'with a Preview press');
@@ -83,13 +86,14 @@ export default {
         throw new Refused('the plan is not asked before Preview is pressed');
       await available.locator('[data-upgrade-preview-press]').click();
       const moves = available.locator('[data-upgrade-moves]');
-      await expectVisible(moves.locator(`[data-upgrade-move="${ADD_ON}"]`), 'Preview names the add-on that must move too');
+      for (const name of ADD_ONS)
+        await expectVisible(moves.locator(`[data-upgrade-move="${name}"]`), `Preview names ${name}, which must move too`);
       const plan = available.locator('[data-upgrade-plan]');
-      if ((await plan.count()) !== 0) throw new Refused('no plan is drawn before the add-on to move was seen');
+      if ((await plan.count()) !== 0) throw new Refused('no plan is drawn before the add-ons to move were seen');
       await moves.locator('[data-upgrade-moves-press]').click();
-      await expectVisible(plan, "Preview with it draws the api's plan");
-      if (!(await plan.locator('[data-plan-section="addons"]').innerText()).includes(ADD_ON))
-        throw new Refused(`the plan names the move of ${ADD_ON}`);
+      await expectVisible(plan, "Preview with them draws the api's plan");
+      const named = await plan.locator('[data-plan-section="addons"]').innerText();
+      for (const name of ADD_ONS) if (!named.includes(name)) throw new Refused(`the plan names the move of ${name}`);
       await expectVisible(plan.locator('[data-plan-section="merged"]'), 'with the files that merge cleanly');
       await expectVisible(plan.locator('[data-plan-section="installs"]'), 'what it installs, read from the files');
       if ((await available.locator('[data-upgrade-held]').count()) !== 0) throw new Refused('a clean merge is not held');
@@ -109,11 +113,21 @@ export default {
         return ((await read.json()) as { spec?: { template?: Held } }).spec?.template;
       }, BEHIND);
       if (held?.version !== newest) throw new Refused(`the filed upgrade wants ${newest}, the factory's record says ${held?.version}`);
-      const moved = held.addOns?.find((one) => one.name === ADD_ON)?.version;
-      if (moved === undefined || moved === OLD) throw new Refused(`the filed upgrade moves ${ADD_ON}, the factory's record says ${moved}`);
+      for (const name of ADD_ONS) {
+        const moved = held.addOns?.find((one) => one.name === name)?.version;
+        if (moved === undefined || moved === OLD) throw new Refused(`the filed upgrade moves ${name}, the factory's record says ${moved}`);
+      }
       await expectVisible(page.locator('[data-upgrade="applying"]'), 'and the page says it is being applied, until a pass has');
       await idle(page);
+      const seen = problems();
+      const refusals = seen.filter((one) => one.startsWith('request answered 422: POST ') && one.endsWith('/upgrade?dryRun=All'));
+      const others = seen.filter((one) => !refusals.includes(one) && !(one.startsWith('console error: ') && one.includes('status of 422')));
+      if (refusals.length !== 1 || others.length)
+        throw new Refused(
+          `the first preview is the one request refused, and nothing else fails — ${seen.length} seen:\n    ${seen.join('\n    ')}`,
+        );
     } finally {
+      await page.close();
       dropStoredFactory(BEHIND);
       fs.rmSync(folder, { recursive: true, force: true });
     }

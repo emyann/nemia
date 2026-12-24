@@ -686,9 +686,10 @@ e2e page*.
 
 ### Motion
 
-- The board gives the kit its recipes once, in `MotionRoot` (`RECIPES`, `look/Moving.tsx`, by the kit's `RecipesProvider`), which the root
-  route and every story's stage hold: a recipe of the board's is added there. It holds a table's and a grid list's rows still, since the
-  kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
+- A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/Moving.tsx`, by the kit's `RecipesProvider`), which
+  the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` holds a table's and a grid list's rows
+  still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is flat in `DESIGN.md`'s reference block, and
   `test/motion.test.ts` refuses any curve of the theme that overshoots.
 - A kit `Row` given to `Moving` takes `render` with a plain `tr` (`InboxRow`): the kit's own row is a Motion element too, and two on one

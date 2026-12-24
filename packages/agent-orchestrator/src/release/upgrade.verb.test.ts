@@ -689,6 +689,33 @@ describe('an upgrade onto a release whose read is not ready says each missing pi
       }
     },
   );
+  s.test(
+    "a newer release's read holds words this code does not know: every missing piece a run may wait on is said with its fix",
+    async () => {
+      const signIn = { message: 'sign in to the account', command: 'nemia doctor sign-in claude', startable: false, kind: 'a-later-kind' };
+      const newer = [
+        { ...piece('claude-sign-in'), harness: { name: 'claude', part: 'a-later-part' }, fixes: [signIn] },
+        { ...piece('later-area'), area: 'a-later-area' },
+        { ...piece('later-cost'), cost: 'a-later-cost' },
+        { ...piece('later-state'), state: 'a-later-state' },
+        { ...piece('later-client'), area: 'client', cost: 'a-later-cost' },
+      ];
+      fs.writeFileSync(READ, JSON.stringify({ ready: false, pieces: newer }));
+      try {
+        const done = await run({ tag: 'v13', repo: REPO }, onPointer());
+        const said = done.lines.join('\n');
+        assert.ok(
+          done.lines.some((l) => l.includes(signIn.command) && l.includes(signIn.message)),
+          said,
+        );
+        const marked = done.lines.filter((l) => l.includes('✗')).map((l) => newer.find((p) => l.includes(`${p.name} `))?.name);
+        assert.deepEqual(marked, ['claude-sign-in', 'later-area', 'later-cost'], said);
+      } finally {
+        readAs({ ready: true, pieces: [] });
+        fs.rmSync(UNIT, { force: true });
+      }
+    },
+  );
   s.test('a read that does not answer is one line naming nemia doctor, and the upgrade still succeeds', async () => {
     fs.writeFileSync(READ, 'not json');
     try {

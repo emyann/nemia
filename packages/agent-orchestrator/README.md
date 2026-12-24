@@ -2651,7 +2651,10 @@ spec:
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
   runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes and the factory's generation, so a daemon that files a program another way stops each task filed the old way and files it again in one beat, and a beat after it, or a daemon restarted, files nothing twice. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
-  `contracts/programs-due.contract.ts`), so a factory taken away stops its programs.
+  `contracts/programs-due.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
+  the same id (a downgrade and the upgrade back, a factory removed and restored) is filed again, its stopped task forgotten first, with what
+  that task printed; one the runtime settled with no stop asked (its spawn refused) stays `Down` until its declaration changes, and a
+  daemon restarted does not bring it back.
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
   `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
@@ -4136,7 +4139,8 @@ workflows, rules, instruction and settings — change through a Proposal (its st
 approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/`): the very objects apply takes, each at the
 `resourceVersion` it was read at, never what is the person's (volumes, harness settings, cost lines, revisions, template). A Factory's
 `settings` are named one by one: each named is set, `null` takes its value off, each left out is kept. They are judged as proposed and
-again as applied (`settingsAsked`, `src/propose/settings.verb.ts`): a setting nothing declares, a value of another type and one that stops
+again as applied (`settingsAsked`, `src/propose/settings.verb.ts`), by the declaration of the template or, for a name it has none of, of a
+workflow the factory offers (`declarationsOf`): a setting nothing declares, a value of another type and one that stops
 a workflow from loading are refused, and the steps, agents, programs and hires are filled with the old settings and the new to say what
 the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
 approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it

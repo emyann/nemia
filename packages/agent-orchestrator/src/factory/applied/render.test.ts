@@ -37,7 +37,7 @@ function exported() {
 /** The template `dir` rendered with `sets`, written into a new tree. */
 function rendered(dir: string, sets: string[] = []) {
   const read = openTemplate(dir);
-  const out = renderFactory(read, resolveSettings(declaredSettings(read.folder, read.text), sets).settings, ['stats-review']);
+  const out = renderFactory(read, resolveSettings(declaredSettings(read.folder, read.text), sets, {}).settings, ['stats-review']);
   const tree = scratch('wf-render-tree-');
   for (const file of out.files) {
     fs.mkdirSync(path.dirname(path.join(tree, file.path)), { recursive: true });

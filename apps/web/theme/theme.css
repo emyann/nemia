@@ -112,10 +112,6 @@
   --md-sys-color-on-tertiary-fixed-variant: hsl(216 3% 28%);
 
   /* Component tokens: where this project differs from Material (DESIGN.md) */
-  --md-comp-switch-selected-track-color: var(--md-sys-color-on-surface);
-  --md-comp-switch-selected-handle-color: var(--md-sys-color-surface);
-  --md-comp-switch-selected-hover-handle-color: var(--md-sys-color-surface-container-highest);
-  --md-comp-switch-selected-icon-color: var(--md-sys-color-on-surface);
   --md-comp-checkbox-selected-container-color: var(--md-sys-color-on-surface);
   --md-comp-checkbox-selected-icon-color: var(--md-sys-color-surface);
   --md-comp-radio-button-selected-icon-color: var(--md-sys-color-on-surface);
@@ -189,10 +185,6 @@
     --md-sys-color-tertiary-fixed-dim: hsl(240 4% 78%);
     --md-sys-color-on-tertiary-fixed-variant: hsl(216 3% 28%);
 
-    --md-comp-switch-selected-track-color: var(--md-sys-color-on-surface);
-    --md-comp-switch-selected-handle-color: var(--md-sys-color-surface);
-    --md-comp-switch-selected-hover-handle-color: var(--md-sys-color-surface-container-highest);
-    --md-comp-switch-selected-icon-color: var(--md-sys-color-on-surface);
     --md-comp-checkbox-selected-container-color: var(--md-sys-color-on-surface);
     --md-comp-checkbox-selected-icon-color: var(--md-sys-color-surface);
     --md-comp-radio-button-selected-icon-color: var(--md-sys-color-on-surface);

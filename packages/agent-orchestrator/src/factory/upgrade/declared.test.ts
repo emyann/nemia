@@ -47,6 +47,7 @@ type Plan = {
   addOns?: readonly { name: string; to?: string; when?: string }[];
   switched?: unknown;
   breaks?: readonly string[];
+  unwalled?: { message: string; fixes: readonly { message: string; command: string }[] };
   next: { digest: string; dropped: readonly string[]; removed?: readonly string[] };
 };
 
@@ -202,6 +203,44 @@ describe('the declaration is read only where an upgrade crosses into a higher ma
     assert.ok(plan.switched !== undefined, 'it is a switch');
     assert.equal(plan.addOns, undefined);
     assert.equal(plan.next.removed, undefined);
+  });
+});
+
+describe('a version that counts on the wall warns on a machine that cannot make one, and refuses nothing', () => {
+  const fix = { message: 'install the wall', command: 'install-the-wall' };
+  const noWall = () => stood().plantWall({ kind: 'missing', why: 'no wall here', words: 'no wall here', fixes: [fix] });
+  const unwalled = { message: 'no wall here', fixes: [fix] };
+  const COUNTS = { countsOnWall: true };
+
+  test('the plan and the upgrade filed both carry what the machine lacks and what to install', async () => {
+    millAfter(await made('unwalled'), COUNTS);
+    noWall();
+    const plan = (await upgrade('unwalled', '--to', '1.0.0', '--dry-run')) as Plan;
+    assert.deepEqual(plan.unwalled, unwalled);
+    const answer = (await upgrade('unwalled', '--to', '1.0.0', '--plan', plan.next.digest)) as Pick<Plan, 'unwalled'>;
+    assert.deepEqual(answer.unwalled, unwalled);
+  });
+  test('nothing is said where the machine walls', async () => {
+    millAfter(await made('walled'), COUNTS);
+    stood().plantWall({ kind: 'walls' });
+    assert.equal(((await upgrade('walled', '--to', '1.0.0', '--dry-run')) as Plan).unwalled, undefined);
+  });
+  test('nothing is said where the version declares nothing, or declares that it does not', async () => {
+    const dir = await made('silent');
+    noWall();
+    for (const declared of [undefined, { countsOnWall: false }]) {
+      millAfter(dir, declared);
+      assert.equal(((await upgrade('silent', '--to', '1.0.0', '--dry-run')) as Plan).unwalled, undefined);
+    }
+  });
+  test('nothing is said of an upgrade inside the major, which the factory crossed into before', async () => {
+    const dir = await made('inside');
+    millAfter(dir, undefined);
+    await filed('inside', '--to', '1.0.0');
+    await reconciled(readFactoryAt(ROOT, 'inside') as never);
+    millAfter(dir, COUNTS, '1.1.0');
+    noWall();
+    assert.equal(((await upgrade('inside', '--to', '1.1.0', '--dry-run')) as Plan).unwalled, undefined);
   });
 });
 

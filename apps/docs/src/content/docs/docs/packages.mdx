@@ -45,8 +45,8 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
   it afterwards: `nemia factory upgrade <factory> --detach <name>`.
 
 - **A template version can attach add-ons on an upgrade.** Under `spec.upgrade` it lists `addOns`, each picked by the values a setting had
-  in the factory before the upgrade, `removedSettings`, the settings the version removes, and `removedOutputs`, the sign-off fields its
-  steps no longer give:
+  in the factory before the upgrade, `removedSettings`, the settings the version removes, `removedOutputs`, the sign-off fields its
+  steps no longer give, and `countsOnWall`, whether its agents count on the machine's wall:
 
   ```yaml
   spec:
@@ -56,6 +56,7 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
         - { name: rival, whenSetting: { remote: false } }
       removedSettings: [remote]
       removedOutputs: [build/implement.address]
+      countsOnWall: true
   ```
 
   Only an upgrade into the version's major from a lower one reads it, and `nemia factory upgrade --dry-run` names each add-on it
@@ -65,6 +66,10 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
   A removed output is written `<workflow>/<step>.<field>`. While a Markdown or JSON file of that workflow in the factory still names the
   field, and its step no longer declares it, the preview lists the file under `breaks:` and the upgrade waits until you correct it.
   `nemia template lint` refuses an entry whose step still declares the field.
+
+  Set `countsOnWall` where the version's agents no longer refuse something because the wall stops it. On a machine that can't make a wall,
+  the preview and the upgrade then print `no wall:` with the commands that install one, before anything is written. They refuse nothing.
+  Keep it in each later major that still counts on the wall, since an upgrade reads only the version it goes to.
 
 - `nemia template lint <folder>` checks a template's folder: every problem at once, each at its file and line.
 

@@ -13,8 +13,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { tried } from '../../runtime-client.ts';
-import { DRY_RUN_ALL, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, type CatalogTrust } from 'objects';
+import { EngineService, tried } from '../../runtime-client.ts';
+import { DRY_RUN_ALL, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, type CatalogTrust, type Wall } from 'objects';
+import { wallOf } from '../../wall/read.verb.ts';
 import type { Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
@@ -121,11 +122,15 @@ type Asked = {
   moves: readonly AddOnMove[];
   accepts: readonly string[];
   removed: readonly string[];
+  unwalled: Unwalled | undefined;
 };
 
+/** What the machine lacks to make the wall the version counts on, and the commands that mend it. */
+type Unwalled = Pick<Wall, 'message' | 'fixes'>;
+
 /**
- * The entries of `spec.upgrade` of the template `at` names, and the keys it declares removed: what an upgrade that crosses into its
- * major reads.
+ * The entries of `spec.upgrade` of the template `at` names, the keys it declares removed and whether it counts on the machine's wall:
+ * what an upgrade that crosses into its major reads.
  */
 const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
   const place = yield* templateRead(at);
@@ -137,8 +142,8 @@ const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
  * What the declaration of the template version an upgrade crosses into adds to it: none for a switch, which the target's name against the
  * status's decides before any render; else the add-ons it
  * picks on the settings the factory held (`upgradePicks`) with the words each was picked by, the names of every entry that holds (what
- * `--detach` may name before the factory has it), and the settings it declares removed. None where the upgrade does not cross into a
- * higher major, which reads no declaration.
+ * `--detach` may name before the factory has it), the settings it declares removed, and whether it counts on the wall. None where the
+ * upgrade does not cross into a higher major, which reads no declaration.
  */
 const declaredFor = Effect.fn('declaredFor')(function* (
   at: TemplateAt,
@@ -146,7 +151,7 @@ const declaredFor = Effect.fn('declaredFor')(function* (
 ) {
   const { factory, status } = asked;
   if (!crossesMajor(asked.from, asked.to)) return NO_DECLARATION;
-  const { name: templateName, listed, removed } = yield* declaredAt(at);
+  const { name: templateName, listed, removed, countsOnWall } = yield* declaredAt(at);
   if (status?.template !== undefined && mergeBaseOf(status.template, templateName) === 'none') return NO_DECLARATION;
   const entries = listed.map(({ entry }) => entry);
   const held = Object.entries(status?.params ?? factory.settings ?? {}).flatMap(([key, value]) =>
@@ -161,14 +166,31 @@ const declaredFor = Effect.fn('declaredFor')(function* (
       .join(', ');
     return { name, when: when ?? '' };
   });
-  return { picks, holding: holding.map((one) => one.name), removed } satisfies Declared;
+  return { picks, holding: holding.map((one) => one.name), removed, countsOnWall } satisfies Declared;
 });
 
-/** What a declaration adds to an upgrade: the add-ons it picks and the words each was picked by, those that hold, and what it removes. */
-type Declared = { picks: readonly { name: string; when: string }[]; holding: readonly string[]; removed: readonly string[] };
+/**
+ * What a declaration adds to an upgrade: the add-ons it picks and the words each was picked by, those that hold, what it removes, and
+ * whether it counts on the machine's wall.
+ */
+type Declared = {
+  picks: readonly { name: string; when: string }[];
+  holding: readonly string[];
+  removed: readonly string[];
+  countsOnWall: boolean;
+};
 
 /** The declaration of an upgrade that reads none. */
-const NO_DECLARATION = { picks: [], holding: [], removed: [] } satisfies Declared;
+const NO_DECLARATION = { picks: [], holding: [], removed: [], countsOnWall: false } satisfies Declared;
+
+/**
+ * What an upgrade onto a version that counts on the wall warns of: what the machine lacks to make one, whether or not a person allowed
+ * bare; undefined where it walls its sessions.
+ */
+const unwalledNow = Effect.fnUntraced(function* () {
+  const { state, message, fixes } = yield* wallOf(yield* EngineService, yield* StoreRoot);
+  return state === 'missing' ? ({ message, fixes } satisfies Unwalled) : undefined;
+});
 
 /** A version as a template declares it: three numbers, `x.y.z`. */
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -386,6 +408,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
     const when = declared.picks.find((one) => one.name === move.name)?.when;
     return when === undefined ? move : { ...move, when };
   });
+  const unwalled = declared.countsOnWall ? yield* unwalledNow() : undefined;
   return yield* tried(() =>
     upgradeChecked(
       {
@@ -402,6 +425,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
         moves,
         accepts,
         removed: declared.removed,
+        unwalled,
         ...(same ? { same } : {}),
       },
       verb,
@@ -564,7 +588,11 @@ type Planned = {
   first?: true;
   personOnly?: true;
   suggests?: readonly Suggested[];
+  unwalled?: Unwalled;
 };
+
+/** What an upgrade says of a machine with no wall, as its answers say it: left out where there is nothing to say. */
+const unwalledSaid = (unwalled: Unwalled | undefined) => (unwalled === undefined ? {} : { unwalled });
 
 /** The add-ons an upgrade changes, as its answers say them: left out where it changes none. */
 const movesSaid = (moves: readonly AddOnMove[]) => (moves.length ? { addOns: moves } : {});
@@ -624,6 +652,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     ...(switched ? { switched } : {}),
     ...movesSaid(moves),
     ...personSaid(yield* tried(() => personOnlyOf(asked))),
+    ...unwalledSaid(asked.unwalled),
     ...(yield* tried(() => suggestsSaid(base, render.entries, asked.accepts))),
     ...(yield* reliesSaid(factory, base, render.entries)),
     ...(yield* tried(() => installsSaid(factory, base, render))),
@@ -720,6 +749,7 @@ type Upgraded = {
   addOns?: readonly AddOnMove[];
   first?: true;
   suggests?: readonly Suggested[];
+  unwalled?: Unwalled;
 };
 
 /** A templated factory's upgrade written into its file (`FACTORY_UPGRADE`). */
@@ -760,6 +790,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
     conflicts,
     ...movesSaid(moves),
     ...suggests,
+    ...unwalledSaid(asked.unwalled),
   };
 });
 

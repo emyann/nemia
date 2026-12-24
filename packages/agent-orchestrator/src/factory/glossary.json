@@ -244,6 +244,10 @@
       "meaning": "a closeout field a template version lists under `spec.upgrade.removedOutputs`, as `<workflow>/<step>.<field>`, because its step no longer declares it. An upgrade onto the version is held (`MergeBreaks`) while a page, a step or a schema of that workflow in the factory's tree still names the field, each file said in the preview's *Would break*: `packages/agent-orchestrator/src/template/removed-outputs.ts`."
     },
     {
+      "term": "Counts on the wall",
+      "meaning": "what a template version declares by `spec.upgrade.countsOnWall`: its agents' fences no longer refuse what the machine's wall holds. An upgrade that crosses into the version's major, and its `--dry-run`, warn where the machine cannot make a wall, with what to install (the plan's `unwalled`), and refuse nothing."
+    },
+    {
       "term": "Block",
       "meaning": "one building piece a factory uses: a workflow, an agent, a skill or an MCP server. A template is mostly blocks, an add-on may bring whole ones, and an add-on lists under `spec.blocks` those it shares with other add-ons, kept once beside the add-ons' folder (`blocksListed`, `packages/agent-orchestrator/src/template/add-on.ts`): a factory has one copy of each, and detaching one add-on keeps a block another lists.",
       "see": {

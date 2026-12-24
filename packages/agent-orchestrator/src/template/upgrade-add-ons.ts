@@ -72,7 +72,8 @@ const valueOf = (value: unknown) =>
 
 /**
  * The entries of `spec.upgrade.addOns` of the template `folder` holds, in order, each with its place in the list, and the keys of its
- * `spec.upgrade.removedSettings`; none where it gives none. An item that is no entry, which the template's check refuses, is left out.
+ * `spec.upgrade.removedSettings`, none where it gives none; and whether it counts on the machine's wall (`countsOnWall`). An item that is
+ * no entry, which the template's check refuses, is left out.
  * @param folder The template's documents, read.
  */
 export function upgradeDeclaredIn(folder: ReadFolder) {
@@ -90,7 +91,7 @@ export function upgradeDeclaredIn(folder: ReadFolder) {
     return [{ at, entry: { name: entry.name, whenSetting } satisfies UpgradeAddOn }];
   });
   const removed = Array.isArray(upgrade.removedSettings) ? upgrade.removedSettings.filter((one) => typeof one === 'string') : [];
-  return { listed, removed };
+  return { listed, removed, countsOnWall: upgrade.countsOnWall === true };
 }
 
 /**

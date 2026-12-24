@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
 import { CutPress, PendingButton } from '@/components/look';
+import { WallFixes } from '@/components/setup/WallRow';
 import { Body, Title } from '@/components/ui/ds';
 import { fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { upgradeOffer } from '@/lib/upgradeOffer';
@@ -90,8 +91,9 @@ function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
 }
 
 /**
- * An upgrade plan drawn whole: the add-ons it moves, what it would break, what it installs, the settings it drops, its conflicts and
- * the files that merge cleanly. Each section is marked `data-plan-section`; a section with nothing to say is not drawn.
+ * An upgrade plan drawn whole: the wall this machine lacks where the version counts on one, the add-ons it moves, what it would break,
+ * what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section is marked `data-plan-section`; a
+ * section with nothing to say is not drawn.
  * @param props.plan What the api's dry run answered.
  */
 export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
@@ -109,6 +111,14 @@ export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
           <Body size="medium" component="p">
             It goes onto the blank template, keeping its workflows.
           </Body>
+        </Part>
+      )}
+      {plan.unwalled !== undefined && (
+        <Part name="unwalled" title="No wall" tone="yours">
+          <Body size="medium" component="p" className="break-words">
+            This version counts on a wall. {plan.unwalled.message}
+          </Body>
+          <WallFixes fixes={plan.unwalled.fixes} />
         </Part>
       )}
       {plan.addOns !== undefined && plan.addOns.length > 0 && (

@@ -170,6 +170,7 @@ export function planLines(plan: FactoryUpgradePlan) {
   const { name, merge, next } = plan;
   const lines = [
     ...headLines(plan),
+    ...unwalledLines(plan),
     ...(plan.personOnly === undefined ? [] : [`person only: ${PERSON}`]),
     ...addOnLines(plan.addOns),
     ...breaksLines(plan.breaks),
@@ -199,6 +200,19 @@ export function planLines(plan: FactoryUpgradePlan) {
     'the daemon merges once each conflict is resolved.',
   ];
 }
+
+/**
+ * What an upgrade warns of where the version counts on the machine's wall and the machine cannot make one: what it lacks, and a line for
+ * each command that mends it.
+ * @param plan The upgrade's plan as the api answers it.
+ */
+export const unwalledLines = ({ name, to, unwalled }: Pick<FactoryUpgradePlan, 'name' | 'to' | 'unwalled'>) =>
+  unwalled === undefined
+    ? []
+    : [
+        `no wall: ${name} at ${to} counts on a wall around each session, and this machine cannot make one: ${unwalled.message}`,
+        ...unwalled.fixes.map(({ message, command }) => `  to ${message}: ${command}`),
+      ];
 
 /** `names` as a list a person reads, or `none`. */
 const listed = (names: readonly string[]) => (names.length ? names.join(', ') : 'none');

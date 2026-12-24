@@ -346,8 +346,8 @@ rm "$S"/node_modules; git worktree remove "$S"
 - **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
   credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
   `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then
-  `nemia factory upgrade <factory> --to 20.0.0`. Nothing in the machinery holds the order, and a factory on an sdlc before 20 goes straight there
-  at its next upgrade.
+  `nemia factory upgrade <factory> --to 20.0.0`. From sdlc 20.7.0 (`countsOnWall`) the upgrade and its `--dry-run` warn, with what to
+  install, where the machine cannot make a wall; they refuse nothing, so the order is still yours to hold.
 - **Never touch the main checkout** (npm, git, a file) while a landing is checking in it.
 
 ### A harness update

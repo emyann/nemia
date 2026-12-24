@@ -54,7 +54,8 @@ export type TeardownState = 'waiting' | 'kept' | 'owed' | 'done';
 /**
  * Why a teardown is not done: its delay runs (`NotDue`); something of the run is still to settle (`NotSettled`); a hold stands on it
  * (`Held`); the store keeps every worktree (`KeepWorktrees`); a person locked it (`Locked`); a process works in it (`InUse`); what is there
- * could not be read (`Unread`); it holds work no branch has (`Unsaved`); or removing it failed (`RemoveFailed`).
+ * could not be read (`Unread`); it holds work no branch has (`Unsaved`); removing it failed (`RemoveFailed`); it is ready to go and waits for
+ * a duty that was asked (`DutyAsked`); or nothing is left on disk and a duty is still not done (`DutyOwed`).
  */
 export type TeardownReason =
   | 'NotDue'
@@ -65,15 +66,24 @@ export type TeardownReason =
   | 'InUse'
   | 'Unread'
   | 'Unsaved'
-  | 'RemoveFailed';
+  | 'RemoveFailed'
+  | 'DutyAsked'
+  | 'DutyOwed';
 
 /** What was read of the work an ended run holds: every change on a branch, some on none, or it could not be read. */
 export type TeardownWork = 'saved' | 'unsaved' | 'unread';
+
+/**
+ * What the run's teardown duties that others than Nemia hold ask of it: none is left to do, one keeps what is on disk (`holding`), or one is
+ * not done and keeps nothing (`owed`).
+ */
+export type TeardownOwes = 'none' | 'holding' | 'owed';
 
 /** What `teardownStanding` reads of an ended run. */
 export type TeardownFacts = {
   /** Something of the run is still on disk where its worktrees go. */
   readonly stands: boolean;
+  readonly duties: TeardownOwes;
   /** Its delay has passed. */
   readonly due: boolean;
   /** No task of it runs, and no ask, hand-off or filing of it is owed. */
@@ -94,35 +104,48 @@ export type TeardownStood = { readonly state: TeardownState; readonly reason: Te
 /** The run keeps what it holds whatever the clock says: a person's hold, or the store's setting. */
 const keptByAPerson = (f: TeardownFacts) => f.held || f.keeps;
 
-/** Nothing stands in the way of giving it back but what is read of the worktree itself. */
-const askable = (f: TeardownFacts) => f.stands && !keptByAPerson(f) && f.due && f.settled;
+/** Something is left to do: a folder on disk, or a duty not done. */
+const left = (f: TeardownFacts) => f.stands || f.duties !== 'none';
 
-/** It may be given back now. */
-const free = (f: TeardownFacts) => askable(f) && !f.locked && !f.inUse && f.work === 'saved';
+/** Nothing stands in the way of finishing but what is read of the worktree itself. */
+const askable = (f: TeardownFacts) => left(f) && !keptByAPerson(f) && f.due && f.settled;
+
+/** It may be finished now: nothing of it is on disk, or what is there may go. */
+const free = (f: TeardownFacts) => askable(f) && (!f.stands || (!f.locked && !f.inUse && f.work === 'saved'));
 
 const teardownStandingSpec = spec<(facts: TeardownFacts) => TeardownStood>({
   ensures: {
-    doneExactlyWhenNothingStands: {
-      description: 'A teardown is done exactly when nothing of the run is left where its worktrees go',
-      condition: ({ input: [f], output }) => (output.state === 'done') === !f.stands,
+    doneExactlyWhenNothingIsLeft: {
+      description: 'A teardown is done exactly when nothing of the run is left where its worktrees go and no duty of it is left to do',
+      condition: ({ input: [f], output }) => (output.state === 'done') === !left(f),
     },
     owedExactlyWhenNothingKeepsIt: {
-      description: 'What a run holds is removed only once it is due and settled, saved on a branch, and nobody holds, locks or works in it',
+      description:
+        'A teardown is owed, and so its duties asked, only once it is due and settled, its work saved, and nobody holds, locks or works in it',
       condition: ({ input: [f], output }) => (output.state === 'owed') === free(f),
     },
     unsavedWorkIsNeverRemoved: {
       description: 'A run with work no branch has, or whose work could not be read, is never owed a removal',
-      condition: ({ input: [f], output }) => f.work === 'saved' || output.state !== 'owed',
+      condition: ({ input: [f], output }) => !f.stands || f.work === 'saved' || output.state !== 'owed',
+    },
+    aDutyThatHoldsKeepsTheWorktree: {
+      description: 'An owed run with a worktree waits for a duty exactly while one holds it, and says so; past that the worktree goes',
+      condition: ({ input: [f], output }) =>
+        !(output.state === 'owed' && f.stands) || (output.reason === 'DutyAsked') === (f.duties === 'holding'),
+    },
+    aDutyLeftIsStillOwed: {
+      description: 'A run whose teardown may finish, with nothing on disk and a duty not done, says that duty is owed, and no other run says so',
+      condition: ({ input: [f], output }) => (output.reason === 'DutyOwed') === (free(f) && !f.stands),
     },
     aPersonsHoldIsSaidWhateverTheClockSays: {
       description: 'A run held, or in a store that keeps its worktrees, is kept and says which, before and after its delay',
       condition: ({ input: [f], output }) =>
-        !(f.stands && keptByAPerson(f)) || (output.state === 'kept' && output.reason === (f.held ? 'Held' : 'KeepWorktrees')),
+        !(left(f) && keptByAPerson(f)) || (output.state === 'kept' && output.reason === (f.held ? 'Held' : 'KeepWorktrees')),
     },
     beforeItIsDueItWaits: {
       description: 'A run nobody keeps waits exactly while its delay runs or something of it is still to settle, and says which',
       condition: ({ input: [f], output }) =>
-        (output.state === 'waiting') === (f.stands && !keptByAPerson(f) && !(f.due && f.settled)) &&
+        (output.state === 'waiting') === (left(f) && !keptByAPerson(f) && !(f.due && f.settled)) &&
         (output.state !== 'waiting' || output.reason === (f.due ? 'NotSettled' : 'NotDue')),
     },
     whatKeepsADueRunIsSaid: {
@@ -132,9 +155,10 @@ const teardownStandingSpec = spec<(facts: TeardownFacts) => TeardownStood>({
         output.reason === (f.locked ? 'Locked' : f.inUse ? 'InUse' : f.work === 'unread' ? 'Unread' : 'Unsaved'),
     },
     aFailureIsSaidWhileItIsOwed: {
-      description: 'An owed teardown says its last removal failed exactly while that failure stands, and a done one gives no reason',
+      description:
+        'A teardown whose worktree is to go says its last removal failed exactly while that failure stands, and a done one gives no reason',
       condition: ({ input: [f], output }) =>
-        (output.state !== 'owed' || output.reason === (f.failed ? 'RemoveFailed' : null)) &&
+        (output.state !== 'owed' || !f.stands || f.duties === 'holding' || output.reason === (f.failed ? 'RemoveFailed' : null)) &&
         (output.state !== 'done' || output.reason === null),
     },
   },
@@ -185,11 +209,13 @@ export type TeardownLookFacts = {
   readonly againMs: number;
   /** The wait after the removals that failed so far. */
   readonly retryMs: number;
+  /** Where a duty is what is left, the next moment the clock alone changes it: it is late, or it stops holding; null where none is. */
+  readonly dutyAt: number | null;
 };
 
 const teardownLookSpec = spec<(facts: TeardownLookFacts) => number | null>({
   requires: ({ input: [f] }) =>
-    whole(f.dueAt) && whole(f.now) && whole(f.againMs) && whole(f.retryMs) && f.againMs > 0 && f.retryMs > 0 && f.retryMs <= f.againMs,
+    (f.dutyAt === null || whole(f.dutyAt)) && whole(f.dueAt) && whole(f.now) && whole(f.againMs) && whole(f.retryMs) && f.againMs > 0 && f.retryMs > 0 && f.retryMs <= f.againMs,
   ensures: {
     aRunTornDownIsNeverLookedAtAgain: {
       description: 'The sweep looks again at every run whose teardown is not done, and at none whose is',
@@ -205,7 +231,14 @@ const teardownLookSpec = spec<(facts: TeardownLookFacts) => number | null>({
     },
     aFailedRemovalIsTriedAfterItsWait: {
       description: 'An owed run whose removal did not finish is tried again after the wait its failures call for',
-      condition: ({ input: [f], output }) => f.state !== 'owed' || output === f.now + f.retryMs,
+      condition: ({ input: [f], output }) => f.state !== 'owed' || f.dutyAt !== null || output === f.now + f.retryMs,
+    },
+    aDutyIsLookedAtWhenItsTimeComes: {
+      description: 'An owed run a duty is left of is looked at when that duty is late or stops holding, or at the backstop, whichever is first',
+      condition: ({ input: [f], output }) =>
+        f.state !== 'owed' ||
+        f.dutyAt === null ||
+        output === (f.dutyAt > f.now && f.dutyAt < f.now + f.againMs ? f.dutyAt : f.now + f.againMs),
     },
     aKeptRunWaitsTheBackstop: {
       description: 'A kept run is looked at again at the backstop, since what keeps it writes nothing',

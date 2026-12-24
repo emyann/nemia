@@ -1,6 +1,6 @@
 /**
  * The signal the keyspace and the chat publish to (`StoreWrites`): a name published where a hub is provided reaches a loop that
- * subscribed, and where none is, nothing happens. What a loop does with it is `paced`'s (`forget/prune/paced.verb.test.ts`).
+ * subscribed, and where none is, nothing happens. What a loop does with it is `paced`'s (`paced.verb.test.ts`).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

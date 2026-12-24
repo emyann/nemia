@@ -23,7 +23,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { thawed } from '../runs/kept-runs.store.ts';
 import { unloadedFolder } from '../steps/steps.ts';
 import { hasStarted } from '../wait/wait.ts';
-import { runOver } from '../run-ending/run-ending.ts';
+import { runEnded } from '../run-ending/run-ending.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { dropInformed, Informer, informedJudgements, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementOfRead, judgementsOf, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
@@ -320,11 +320,11 @@ const judgedEach = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, judgi
 });
 
 /**
- * The runs of `started` that are over, at rest and whose status is settled handed to the sweeps (`finishing`), the others taken back.
+ * The runs of `started` that have ended, at rest and whose status is settled handed to the sweeps (`finishing`), the others taken back.
  * @param ws The working set the runs are kept in.
  * @param judging What the pass keeps of each judgement.
  * @param started The runs judged.
- * @param statusSettled Whether a run's observed status is written as finished.
+ * @param statusSettled Whether a run's observed status is written as ended.
  */
 const finishing = Effect.fnUntraced(function* (
   ws: WorkingSet,
@@ -334,7 +334,7 @@ const finishing = Effect.fnUntraced(function* (
 ) {
   for (const run of started) {
     const advanced = judging.done.get(run.id);
-    if (advanced && statusSettled(run) && runOver(advanced.status) && advanced.feed.atRest === true) {
+    if (advanced && statusSettled(run) && runEnded(advanced.status) && advanced.feed.atRest === true) {
       if (!ws.finishing.has(run.id)) {
         ws.finishing.add(run.id);
         yield* finishedSaid(ws, run.id);
@@ -346,8 +346,8 @@ const finishing = Effect.fnUntraced(function* (
 /**
  * The runs `ids` reconciled: each read from the store (its stamp first, so a write between the two is read as changed next time), those
  * the store no longer has taken out of the working set, those with something filed or called off judged, the rest kept for the step
- * across runs; and the runs judged have their observed status written, whatever the process. A run finished whose status is written is
- * handed to the sweeps (`finishing`) and leaves in the store step once they have done.
+ * across runs; and the runs judged have their observed status written, whatever the process. A run that has ended and whose status is
+ * written is handed to the sweeps (`finishing`) and leaves in the store step.
  * @param e The engine the runs are judged through.
  * @param ws The working set the runs are kept in.
  * @param ids The runs to reconcile.

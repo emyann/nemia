@@ -16,8 +16,7 @@ import { unloadedFolder } from '../steps/steps.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { lastCeilings } from '../daemon/daemon.store.ts';
 import type { Settings } from '../config/config.store.ts';
-import { parentsRead, passParents, somethingDue, type AtRest, type Parents } from '../views/views.verb.ts';
-import { keptAtRest, runEndingOf } from '../run-ending/run-ending.ts';
+import { parentsRead, passParents, type AtRest, type Parents } from '../views/views.verb.ts';
 import { type PassStanding } from '../standing/standing.verb.ts';
 import type { PassRevisions } from '../revisions/pin.verb.ts';
 import { readRun } from '../tick/told.verb.ts';
@@ -43,7 +42,7 @@ const seenIn = (e: Engine, listed: ReadonlyMap<string, TaskView>) => ({
 
 /**
  * What a run asks of the cap (`slotNeed`), judged off `listed` and `seen`, as a pass judges it; the run's parents read through `seen`, and
- * answered from `parents` where it holds them. And whether the judgement may be kept while the run's stamp holds (`keptAtRest`).
+ * answered from `parents` where it holds them.
  */
 const needOf = Effect.fnUntraced(function* (
   seen: Engine,
@@ -57,15 +56,7 @@ const needOf = Effect.fnUntraced(function* (
   const a = assess(read);
   const parent = yield* parentsRead(run, parents).pipe(over(seen));
   const need = slotNeed(run, phaseOf, a, (id) => parent(id).standing.kind === 'released', steps);
-  const inFlight = runTasks(run).some((taskId) => {
-    const phase = phaseOf(taskId);
-    return phase === 'pending' || phase === 'running';
-  });
-  const atRest =
-    !need.inFlight &&
-    !need.wants &&
-    keptAtRest({ known: true, unread: false, ending: runEndingOf(a.status), inFlight, due: somethingDue(a) });
-  return { need, atRest };
+  return need;
 });
 
 /**
@@ -91,29 +82,14 @@ const needJudged = Effect.fnUntraced(function* (
   parents: Parents,
 ) {
   const read = yield* Effect.result(stepsOf(run));
-  if (Result.isFailure(read)) return unloadedFolder(read.failure) !== undefined ? { need: UNJUDGED, atRest: false } : undefined;
+  if (Result.isFailure(read)) return unloadedFolder(read.failure) !== undefined ? UNJUDGED : undefined;
   const steps: StepSpec[] = read.success;
-  if (runTasks(run).some((taskId) => unreadable.has(taskId))) return { need: UNJUDGED, atRest: false };
+  if (runTasks(run).some((taskId) => unreadable.has(taskId))) return UNJUDGED;
   const judged = yield* Effect.exit(needOf(seen, listed, run, steps, parents));
   if (Exit.isSuccess(judged)) return judged.value;
   if (unreadableJournal(Cause.squash(judged.cause)) === undefined) return yield* Effect.failCause(judged.cause);
-  return { need: UNJUDGED, atRest: false };
+  return UNJUDGED;
 });
-
-/** The entry the daemon kept of what a run asked of the cap, where the stamp its record was read at has not moved since. */
-const keptNeed = ({ rest }: Parents, run: Run) => {
-  const entry = rest?.needs.get(run.id);
-  const stamp = rest?.stamps.get(run.id);
-  return entry !== undefined && stamp !== undefined && entry.stamp === stamp ? entry : undefined;
-};
-
-/** Keeps what a run asked of the cap across passes where it was at rest, at the stamp its record was read at; forgets it where not. */
-const needKept = ({ rest }: Parents, run: Run, atRest: boolean) => {
-  const stamp = rest?.stamps.get(run.id);
-  if (rest === undefined) return;
-  if (atRest && stamp !== undefined) rest.needs.set(run.id, { stamp, asked: true });
-  else rest.needs.delete(run.id);
-};
 
 /**
  * The cap on runs in flight, and the runs it counts and holds (`Slots`): every run of `runs` read as a pass reads it, between passes, over
@@ -140,25 +116,15 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
   const runs = given ?? (yield* storeRuns());
   const cap = lastCeilings(home)?.runs ?? config.maxRuns;
   if (cap <= 0) return { cap: 0, inFlight: null, held: new Map() } satisfies Slots;
-  const verify = parents.rest !== undefined && parents.verify === true;
-  const judging = runs.filter((run) => verify || keptNeed(parents, run) === undefined);
-  const read = yield* asked('list', e.list(judging.flatMap(runTasks)));
+  const read = yield* asked('list', e.list(runs.flatMap(runTasks)));
   const listed = new Map(read.views.map((view) => [view.id, view]));
   const unreadable = new Set(read.unreadable.map((u) => u.taskId));
   const seen = seenIn(e, listed);
   const needs: Array<Pick<Run, 'id' | 'createdAt'> & { inFlight: boolean; wants: boolean }> = [];
   for (const run of runs) {
-    const kept = keptNeed(parents, run);
-    if (kept !== undefined) kept.asked = true;
-    if (kept !== undefined && !verify) {
-      needs.push({ id: run.id, createdAt: run.createdAt, inFlight: false, wants: false });
-      continue;
-    }
-    const judged = yield* needJudged(seen, listed, unreadable, run, parents);
-    if (judged === undefined) continue;
-    const { need, atRest } = judged;
-    if (settled.has(run.id) || kept !== undefined) leftOutRightly(run.id, need);
-    needKept(parents, run, atRest);
+    const need = yield* needJudged(seen, listed, unreadable, run, parents);
+    if (need === undefined) continue;
+    if (settled.has(run.id)) leftOutRightly(run.id, need);
     needs.push({ id: run.id, createdAt: run.createdAt, ...need });
   }
   return { cap, inFlight: admissionOrder(needs.filter((n) => n.inFlight)).map((n) => n.id), held: heldRuns(needs, cap) } satisfies Slots;

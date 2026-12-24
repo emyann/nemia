@@ -124,7 +124,7 @@ doctor fix mise --factory nemia --workflow quick; …`), again only where what i
 "Ready"`, both the tick's. Each is read off the feed's own lines, never remembered, so a restarted daemon says it again exactly where the
 read moved, and a store the feed never called not ready is never said ready. Her session's definition is another such word, `definition behind`, `reason: "NemiaOutdated"`, while her open session was filed with another definition than the one shipped, and `definition current`, `reason: "NemiaCurrent"`, once it no longer was, after one that said behind; both the tick's, read off the feed the same way. `nemia upgrade`, once it has restarted the daemon onto the
 new release, runs that release's `nemia doctor --json` and prints the same pieces under a line saying the store is not ready, and still
-succeeds. The daemon's free sweep writes one more line of the store: `left running, ended`, `reason: "LeftEnded"`, `type: "Warning"`,
+succeeds. The daemon's teardown sweep writes one more line of the store: `left running, ended`, `reason: "LeftEnded"`, `type: "Warning"`,
 `source: "daemon"`, labelled with its run alone (`labels.run`), once a sweep has ended processes a finished run's sessions left
 running (below, *The daemon frees a finished run itself*), its note the run and each process by its pid and command
 (`r-1 had finished, and a process it started still ran: pid 4242 (node)`); a deed, not a word that stands, so the fold keeps none
@@ -4934,68 +4934,36 @@ daemon's sweep of the same run leave it marked with every worktree either remove
 was not heard and removed all the same leaves the run pruned. The read and the write are one stretch of
 one process, not a lock: two processes can still cross inside it.
 
-**The daemon frees a finished run itself.** A run that is finished — every result branch on its base,
-merged by hand, or cancelled with its tasks settled — has its worktrees removed
-with no person's act: beside its passes the daemon sweeps every 5 seconds (`free`, `freeOnce` in
-`src/forget/prune/free.verb.ts`), and asks of each such run exactly what `wf prune <id> --yes` asks, with no flag.
-So everything below holds for it: what is kept is kept, what is refused is refused, and the run is marked
-`(pruned)` the same way. It is at once, with no delay to set, and it reads the state, never a merge: a
-finished run whose `worktrees/<id>` is still on disk is freed on a later sweep whatever happened between, a
-restart included. No pass waits on it: the place is asked off the daemon's loop.
+**The daemon tears an ended run down itself**, by the same judgement and the same removal, with no person's act: *A run's teardown*,
+below. Beside it, in the same loop:
 
-- **What a session left beside its worktree stays.** A file in `worktrees/<id>` that is in no worktree is not removed, and it does not keep the
-  finished run in the daemon's working set.
-- **A few runs a sweep.** A sweep judges 4 runs at most (`FREE_A_SWEEP`) and removes them with one
-  `git worktree remove` pass a repository, so a store with hundreds of finished runs is freed over as many
-  sweeps as that takes, never in one.
-- **A run left is judged again when what it read moved.** A run judged and not freed (awaiting its merge, a
-  worktree a person must see to) costs no judgement, no `inventory` and no walk while its stamp — the
-  revisions of its record, asks and markers (`runs.stamps()`) — is the one it was judged at. A merge on the
-  base or a person's fix in a worktree writes nothing to the store, so a judgement stands for at most
-  10 minutes (`FREE_AGAIN`), and the sweep then judges again the one judged longest ago (`freeTurn`,
-  proved by `contracts/free-turn.contract.ts`). A restart judges every run once.
-- **A run at rest for an hour has its installed dependencies cleared** (`clearIdleDeps`, `src/forget/prune/deps.verb.ts`, run by the same sweep
-  after `freeOnce`): failed, waiting on a person or at a gate included, and every finished run, whatever its outcome, whether
-  the pass found it at rest or not and whether its row is closed or still open (a run that succeeded and kept its worktree never
-  closes it). Each of its worktrees' `node_modules` goes (`DEPS_IDLE`, an hour at one
+- **A run at rest for an hour has its installed dependencies cleared** (`clearIdleDeps`, `src/forget/prune/deps.verb.ts`, run by the teardown's loop
+  after its sweep): failed, waiting on a person or at a gate included, and every finished run, whatever its outcome, whether
+  the pass found it at rest or not and whether its row is closed or still open. It stays apart from the teardown: it reaches runs that have
+  not ended, and takes no worktree. Each of its worktrees' `node_modules` goes (`DEPS_IDLE`, an hour at one
   stamp, proved by `contracts/deps-idle.contract.ts`; 4 runs a sweep, `DEPS_A_SWEEP`); the checkout, the branches and everything a person reads to
   decide the run stay. The next step, try, round or approval installs them again before it runs, from the main checkout's hardlinks or by
   `npm ci`, and the run's log says how long that took. A process working in a worktree keeps its run's dependencies, and
   `WF_KEEP_WORKTREES=1` keeps all of them. Someone who opens such a worktree by hand runs `npm ci` there.
-- **A run that is not finished is none of its business** for the freeing of worktrees: in flight, failed, stopped, over its budget or
-  waiting at a gate, it can still be tried again from its worktree, and nothing is asked of its place. A
-  run that succeeded and waits on a person's merge is judged and left, without a word. A held run is not
-  finished: a hold is no decision about the work, and the run reads running until the hold lifts.
-- **A cancelled run is freed whatever else stands**: held (`nemia hold`, put before the cancel), at a gate
-  awaiting approval, or waiting on another run. It can never go on, so a hold keeps it out of nothing
-  (`holdKeepsOut`, `src/rest/rest.ts`), and `nemia get runs` says its gate can never be approved.
-- **A finished run it can never find at rest is said once**: an old record that froze no workflow reads
-  its folder on every pass, so the sweep never takes it, and `nemia up` warns `<id>  not freed: …` once,
-  naming `nemia prune <id>` (`untaken`, `src/forget/prune/prune.ts`).
-- **A worktree it will not remove is said once.** A finished run whose worktree is dirty, locked or
-  detached stays, and `nemia up` warns `<id>  not freed: …` once while those words stand (once more after
-  a restart), with the fix. A run it frees is one line: `<id>  freed: removed 1 worktree, 13.2 MB; …`.
-- **Keeping a worktree on purpose**: `git worktree lock <path>` keeps one, and the daemon started with
-  `WF_KEEP_WORKTREES=1` keeps them all, as before.
-- **Nothing a finished run started runs on.** The runtime ends a session's scope with the session; behind it,
+- **Nothing a finished run started runs on.** It stays apart from the teardown, which comes days later. The runtime ends a session's scope with the session; behind it,
   each sweep reads this user's processes (`processesNow`, through `src/runtime-client.ts`), tells each one's run
   by the folder of this store its environment names (a session's `WF_STEP_FILES`, else a check's
   `WF_ARTIFACTS`, under `runs/<id>/`: `runOfEnvironment`; a bare `WF_RUN` names no store, and attributes
-  nothing), and of a run at rest that succeeded or was cancelled, a folder run's
-  too, ends each one still running — SIGTERM, then SIGKILL after `LEFT_GRACE` (2 seconds) — whatever
+  nothing), and of a run whose row is closed and that succeeded or was cancelled, a folder run's
+  too, or that failed once its teardown is due, ends each one still running — SIGTERM, then SIGKILL after `LEFT_GRACE` (2 seconds) — whatever
   `WF_KEEP_WORKTREES` says, and writes one `left running, ended` line a run on the feed (`endLeftBehind`,
   `src/forget/prune/left-behind.verb.ts`; `leftBehindOf`, proved by `contracts/left-behind.contract.ts`).
-  A failed run's are not: it may be tried again. The daemon's own process is never ended, nor a process
+  Until then a failed run's are left: it may be tried again. The daemon's own process is never ended, nor a process
   no session of the run started.
-- **A worktree another process works in is not freed.** A process of no session of the run's — a person's
-  shell, an editor, another run's session — whose working folder is in a finished run's worktree holds it:
-  the sweep leaves that run, unjudged, and `nemia up` warns `<id>  not freed: pid … (…) works in …` once
+- **A worktree another process works in is not removed.** A process of no session of the run's — a person's
+  shell, an editor, another run's session — whose working folder is in an ended run's worktree holds it: once the run is due, the
+  sweep reads it `kept` / `InUse` on its row, and `nemia up` warns `<id>  not torn down: pid … (…) works in …` once
   while the same processes hold it.
 
-A retry, a round, an approval or a merge of a freed run brings its worktree back (*A run's setup*, below).
+A retry, a round, an approval or a merge of a run whose worktree was removed brings it back (*A run's setup*, below).
 
-`wf prune` is then for what the rule leaves: a finished run nobody will merge (`--unmerged`), a run's files
-(`--artifacts`), a worktree a person has since seen to, and a store no daemon ticks.
+`wf prune` is then for what the rule leaves: a run whose worktree is wanted gone before its delay (`--unmerged`), a run's files
+(`--artifacts`), and a store no daemon ticks.
 
 **What it removes, and how:** each worktree git lists inside `worktrees/<id>/`, by `git worktree remove`,
 never `--force`, then `git worktree prune`. What git ignores (`node_modules`, `.e2e/`) goes with it, and
@@ -5044,6 +5012,54 @@ a failed install shows there and is tried again, and the step starts and is told
 - **With the branch gone too**, the duty is `failed` with `SourceGone` and says how to go on: put the branch back, or start a new run.
 - **Nothing of it is a state written down.** Only a duty's last failure is recorded (`Run.setup`), by the pass, so a daemon restarted in the
   middle finishes the setup on its next pass (`src/setup/setup.ts`, proved by `contracts/run-setup.contract.ts`).
+
+## A run's teardown
+
+An ended run gives back its worktree by one rule, whatever its workflow's last step is and whether or not its branch still exists on a
+remote. A sweep looks every 5 seconds at the rows that are due, and at no others (`teardownOnce`, `src/teardown/teardown.verb.ts`):
+
+| The run | Its worktree goes |
+| --- | --- |
+| succeeded, every result branch on its base | at once |
+| succeeded, not merged | 3 days after its last activity (`WF_TEARDOWN_SUCCEEDED_DAYS`) |
+| failed or cancelled, merged or not | 7 days after its last activity (`WF_TEARDOWN_FAILED_DAYS`) |
+
+A run whose row is closed, held or already pruned is looked at as soon as it is due; one that ended and never comes to rest, as where the
+repository refused to commit what a step left, is looked at from a minute after its last activity, so its unsaved work is said and counted.
+
+Both settings are whole numbers of days from 0, read when the daemon starts. The last activity is the last thing written of the run: a step's
+end, a retry, an approval, a condition. What a prune or the teardown writes is none. A run tried again starts its delay anew at its next end.
+
+- **Where it stands is served beside the result**, which never changes: `status.teardown`, null while the run has not ended, else a state, a
+  reason, since when, a message that says what to do, and its duties in the shape a setup's have. The one duty is `worktree`, held by Nemia; a
+  run in a folder has none.
+
+  | State | Reason | Why |
+  | --- | --- | --- |
+  | `waiting` | `NotDue` | its delay runs: the message says until when |
+  | `waiting` | `NotSettled` | something of it is still to settle, or no sweep has looked yet |
+  | `kept` | `Held` | cancelled while held: lift the hold |
+  | `kept` | `KeepWorktrees` | `WF_KEEP_WORKTREES=1` keeps every worktree of the server |
+  | `kept` | `Locked` | `git worktree lock` keeps it |
+  | `kept` | `InUse` | a process works in it, named |
+  | `kept` | `Unread` | the place did not answer, or its status did not read |
+  | `kept` | `Unsaved` | it holds changes no commit has, or a commit on no branch |
+  | `owed` | `RemoveFailed` | git would not remove it: tried again after 30 seconds, then longer each time up to 10 minutes |
+  | `done` | | nothing of it is left on the disk |
+
+- **Saved work comes first.** A worktree goes only once all of it is committed and on a branch of the server's repository; it is never removed by
+  force and no branch is deleted. What git ignores in it does not come back. `nemia doctor` counts the worktrees kept for unsaved work and their disk.
+- **Files left beside a worktree are kept.** What is in `worktrees/<id>` and in no worktree moves to `runs/<id>/artifacts/.beside-worktree/<time>/`
+  once the place says no worktree is left there and no process works there (`keepBeside`, `src/record/files.store.ts`), and the message says so.
+  `nemia prune <id> --artifacts` removes them with the run's files.
+- **A run that waits is not in the daemon's memory.** Its row holds its last activity, what the last look found and when to look again, so it
+  comes due by the clock. A look that finds a worktree kept is repeated after 10 minutes, or at once when the run is written: a merge on the base
+  or a worktree a person cleaned writes nothing to the store.
+- **A restart in the middle finishes.** The run is marked pruned before anything is removed, and a marked run with a folder still standing is due at once.
+- **At most 4 runs a sweep** are judged and removed (`TEARDOWN_A_SWEEP`), by one `git worktree remove` pass a repository. `nemia up` warns
+  `<id>  not torn down: …` once while the words stand, and says `<id>  torn down: removed 1 worktree, 13.2 MB; …` of one that went.
+
+The rule is `src/teardown/teardown.ts`, proved by `contracts/run-teardown.contract.ts`.
 
 ## Choosing the model per step
 
@@ -5204,7 +5220,7 @@ holding a concurrency slot forever.
 | `src/step-machine/step-machine.ts` | a step's lifecycle as a machine — pure: **`stepMove`**, whether two words read on two passes are a move it draws (`STEP_EDGES`), and its drawing (`stepMachineGraph`, `stepDiagram`); it decides nothing, held to `stepStatus` by its replay |
 | `src/wait/wait.ts` | what a run waits on before its steps are filed — pure: **`runReady`**, whether a run's roots may be filed yet (`--after`, `waitsOf`), where a wait on one run stands (`waitStanding`: succeeded, released by a person, or yours), the holds a person put on it (`holdsOf`), their words and advice, and what they refuse (`holdRefusal`, `afterRefusal`) |
 | `src/artifacts/artifacts.ts` | the files a step leaves — pure: what its brief says of them (`artifactsContract`), where one it names is found (`artifactPlace`), and the lines that list them (`artifactLines`); `artifacts/artifacts.store.ts` copies them |
-| `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the free sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), the runs it ends processes of (`finishedAtRest`), and its words (`leftLineNote`, `heldWords`) |
+| `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the teardown sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
@@ -5216,6 +5232,7 @@ holding a concurrency slot forever.
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |
 | `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`) |
 | `src/setup/setup.ts` | a run's setup — pure: its duties and where each stands (`setupOf`, `dutyStanding`), whether they hold the run (`setupHolds`), what a pass does about a missing workspace (`workspaceMove`), and the last failure and when to try again; `setup.verb.ts` beside it makes what is missing (`setUp`), and `brought-back.store.ts` takes a pruned mark back (`broughtBack`) |
+| `src/teardown/teardown.ts` | a run's teardown — pure: when it is due (`teardownDueAt`), where it stands (`teardownStanding`, `teardownDuty`), when the sweep looks again (`teardownLook`), what a person reads of each reason, and the teardown as served (`teardownOf`); `teardown.verb.ts` beside it is the sweep (`teardownOnce`, `teardown`) |
 | `src/cap/cap.ts` | which queued tasks a pass lets start, the only ceiling on sessions since the runtime retired its own — pure: the pool each harness counts against (`POOLS`, `poolOf`), what holds a slot (`holdsSlot`), each task's momentum off the run records (`momentumOf`), and the tasks to admit under the ceiling, per pool, in order (`toAdmit`); **`runAdmitted`**, whether the cap on runs in flight leaves a run a slot, and which runs it holds (`heldRuns`), one run's step in a repository's own checkout at a time (`heldCheckouts`), and what is still in flight when a run is called off (`inFlight`) |
 | `src/rest/rest.ts` | a finished run a pass may answer from memory — pure: what makes a run at rest (`atRest`), and which runs a task on the runtime's feed names (`evictedBy`) |
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
@@ -5226,7 +5243,7 @@ holding a concurrency slot forever.
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |
-| `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the free sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |
+| `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the teardown sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
@@ -5264,7 +5281,7 @@ holding a concurrency slot forever.
 | `src/forget/forget.verb.ts` | a run forgotten (`wf rm`): the program `forgetRun`, and what it would forget of the engine's tasks of each run, counted dry for `wf prune` (`runsForgetting`) |
 | `src/forget/forgetting/forgetting.verb.ts` | the engine's tasks of a removed run forgotten through the runtime's `forget`: by `wf rm` (`forgetTasks`), and by the tick for what had not settled (`finishForgetting`); asked dry by `runsForgetting` (`engineForgetting`) |
 | `src/forget/prune/prune.verb.ts` | a finished run's worktrees pruned (`prune`, `wf prune`) |
-| `src/forget/prune/left-behind.verb.ts` | what a finished run left running ended by the free sweep, said on the feed, and the processes that hold a worktree answered (`endLeftBehind`, `LEFT_GRACE`) |
+| `src/forget/prune/left-behind.verb.ts` | what a finished run left running ended by the teardown sweep, said on the feed, and the processes that hold a worktree answered (`endLeftBehind`, `LEFT_GRACE`) |
 | `src/list/list.verb.ts` | what a person reads of the runs: `wf get runs` (`list`) |
 | `src/decide/decide.verb.ts` | what a person reads of a run: `wf decide` (`decideRun`) |
 | `src/decide/decision.verb.ts` | a run's decision, the one read model of it (`decisionRead`, `runDecision`): objects' `RunDecision`, which `GET /api/runs/:runId/decision` serves and `wf decide` prints its screen off |

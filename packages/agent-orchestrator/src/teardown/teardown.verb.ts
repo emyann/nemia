@@ -1,0 +1,306 @@
+/**
+ * The teardown sweep: an ended run gives back its worktrees once it is due, and its row says where that stands (`teardownOnce`, one sweep;
+ * `teardown`, the loop the daemon forks). It reads the rows that are due for a look and no others (`runs.teardownDue`), judges and removes
+ * as `nemia prune` does (`judging`, `freedByRepo`), and is the one writer of what a run's teardown is found at (`runs.looked`). A verb: it
+ * keeps nothing in memory of a teardown, so a daemon restarted in the middle of one finds the run marked pruned with its folder still
+ * standing, due at once, and finishes it. It touches no cgroup: a run is judged once every task of it is settled, after each session's
+ * end has been read. Beside it, in the same loop and for a reason of their own: the processes a run left are ended when the run is over
+ * (`endLeftBehind`), and a resting run's dependencies cleared after an hour, ended or not (`clearIdleDeps`).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Cause, Clock, type Duration, Effect, Exit, type PubSub } from 'effect';
+import type { TeardownReason } from 'objects';
+import { setting } from '../config/config.store.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { clearIdleDeps, freshDepsMemory } from '../forget/prune/deps.verb.ts';
+import { freedBytes } from '../forget/prune/freed.store.ts';
+import { endLeftBehind, LEFT_GRACE } from '../forget/prune/left-behind.verb.ts';
+import { freedLine, heldWords, leftLines, pruneLines, type Answered, type Pruning } from '../forget/prune/prune.ts';
+import { forgetGone, freedByRepo, judging, sized, type Judged, type Ready } from '../forget/prune/prune.verb.ts';
+import { paced, whyOf } from '../pace/paced.verb.ts';
+import { RunId } from '../record/record.model.ts';
+import type { EndedRow, TeardownFound, TeardownLooked } from '../runs/index.ts';
+import { RunDoor } from '../runs/runs.store.ts';
+import { standingLive } from '../standing/standing.verb.ts';
+import {
+  besideWords,
+  endingOf,
+  foundAt,
+  heldKeptWords,
+  keepsWords,
+  readOfFacts,
+  TEARDOWN_AGAIN,
+  teardownDueAt,
+  teardownLook,
+  teardownRetry,
+  teardownStanding,
+  waitingWords,
+} from './teardown.ts';
+
+/** The sweep's backstop: how long after one the next starts, where no run ends before. */
+const TEARDOWN_EVERY: Duration.Input = '5 seconds';
+
+/** The most runs one sweep asks the place about, and so removes the worktrees of. */
+export const TEARDOWN_A_SWEEP = 4;
+
+/** The most rows one sweep reads: those with nothing on disk are settled together. */
+const ROWS_A_SWEEP = 1000;
+
+/** A day, in milliseconds. */
+const DAY = 24 * 60 * 60 * 1000;
+
+/** The reasons a person must act on, said once in the daemon's log while their words stand. */
+const WARNED: ReadonlySet<TeardownReason> = new Set(['Locked', 'InUse', 'Unread', 'Unsaved', 'RemoveFailed']);
+
+/** What a sweep reads once for every run it looks at. */
+type Sweep = {
+  readonly now: number;
+  readonly keeps: boolean;
+  readonly succeededMs: number;
+  readonly failedMs: number;
+  readonly holds: ReadonlyMap<string, Parameters<typeof heldWords>[0]>;
+};
+
+/** What a look answers of a run: what is written of it, or its worktrees to remove, judged ready, or what is left of them to settle. */
+type Looked =
+  | { readonly row: EndedRow; readonly wrote: TeardownLooked }
+  | { readonly row: EndedRow; readonly ready: Ready }
+  | { readonly row: EndedRow; readonly gone: Parameters<typeof forgetGone>[0] };
+
+/** When `row` is due, `merged` where its result was read as merged. */
+const dueOf = (row: EndedRow, merged: boolean, { succeededMs, failedMs }: Pick<Sweep, 'succeededMs' | 'failedMs'>) =>
+  teardownDueAt({ ending: endingOf(row), merged, begun: row.pruned, activeAt: row.activeAt, succeededMs, failedMs });
+
+/** What is written of `row`: what the look found, and when the sweep looks again. */
+const wroteOf = (row: EndedRow, now: number, dueAt: number, found: Omit<TeardownFound, 'at'>) =>
+  ({
+    id: row.id,
+    stamp: row.stamp,
+    found: foundAt(row.found, now, found),
+    again: teardownLook({ state: found.state, dueAt, now, againMs: TEARDOWN_AGAIN, retryMs: teardownRetry(found.failures ?? 0) }),
+  }) satisfies TeardownLooked;
+
+/** The bytes a judged run's worktrees take on disk. */
+const unsavedBytes = (judged: Judged) =>
+  Effect.map(freedBytes((judged.facts?.worktrees ?? []).map((w) => w.path)), (bytes) => bytes.reduce((sum, n) => sum + n, 0));
+
+/** Why the judgement left a run, in the prune's words. */
+const refusalOf = (judged: Judged) => ('ready' in judged ? '' : (judged.pruning.refusal ?? pruneLines(judged.pruning).join(' ')));
+
+/** The judgement of a run asked of its place, or, where it failed, the words of why, which read nothing of the run. */
+const judgedOrWhy = Effect.fnUntraced(function* (row: EndedRow, standing: Effect.Success<ReturnType<typeof standingLive>>) {
+  const exit = yield* Effect.exit(judging(row.id, { unmerged: true, standing }));
+  const judged: Judged = Exit.isSuccess(exit)
+    ? exit.value
+    : { pruning: { id: row.id, kind: 'refused', refusal: `it could not be judged: ${whyOf(exit.cause)}`, worktrees: [], left: [] } };
+  return judged;
+});
+
+/** One run looked at off its row and the place: where its teardown stands, or what of it is to be removed now. */
+const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, standing: Effect.Success<ReturnType<typeof standingLive>>) {
+  const home = yield* StoreRoot;
+  const judged = yield* judgedOrWhy(row, standing);
+  const nothing = !('ready' in judged) && judged.pruning.kind === 'nothing';
+  const dueAt = dueOf(row, judged.facts?.decided === 'merged', sweep);
+  const holders = sweep.holds.get(row.id);
+  const read = nothing ? { settled: judged.left !== undefined, locked: false, work: 'saved' as const } : readOfFacts(judged.facts);
+  const stands = teardownStanding({
+    stands: true,
+    held: false,
+    keeps: false,
+    due: nothing || dueAt <= sweep.now,
+    inUse: holders !== undefined,
+    failed: false,
+    ...read,
+  });
+  if (stands.state === 'owed') {
+    if ('ready' in judged) return { row, ready: { ...judged.ready, stamp: row.stamp } } satisfies Looked;
+    if (judged.left) return { row, gone: judged.left } satisfies Looked;
+  }
+  const message =
+    stands.reason === 'NotDue'
+      ? waitingWords(row.id, endingOf(row), dueAt)
+      : stands.reason === 'InUse' && holders !== undefined
+        ? heldWords(holders, path.join(home, 'worktrees', row.id))
+        : refusalOf(judged);
+  const bytes = stands.reason === 'Unsaved' ? { bytes: yield* unsavedBytes(judged) } : {};
+  return { row, wrote: wroteOf(row, sweep.now, dueAt, { ...stands, message, ...bytes }) } satisfies Looked;
+});
+
+/** What the row alone says of a run whose folder of worktrees stands, or null where its place is to be asked. */
+const offTheRow = (row: EndedRow, sweep: Sweep) => {
+  const dueAt = dueOf(row, false, sweep);
+  const stands = teardownStanding({
+    stands: true,
+    held: row.held,
+    keeps: sweep.keeps,
+    due: dueAt <= sweep.now || endingOf(row) === 'succeeded',
+    settled: true,
+    locked: false,
+    inUse: false,
+    work: 'saved',
+    failed: false,
+  });
+  if (stands.reason === null) return null;
+  const message =
+    stands.reason === 'Held'
+      ? heldKeptWords(row.id)
+      : stands.reason === 'KeepWorktrees'
+        ? keepsWords(row.id)
+        : waitingWords(row.id, endingOf(row), dueAt);
+  return wroteOf(row, sweep.now, dueAt, { ...stands, message });
+};
+
+/**
+ * What each removal did, by run: the worktrees of those ready measured, then through one `remove` a repository, each marked only while its
+ * row is at the stamp it was judged at; then the folders of those with none. A run written since is left out, and looked at again.
+ */
+const removed = Effect.fnUntraced(function* (looks: readonly Looked[]) {
+  const done = new Map<string, Pick<Pruning, 'id' | 'worktrees' | 'left'>>();
+  const ready = yield* Effect.forEach(
+    looks.flatMap((l) => ('ready' in l ? [l.ready] : [])),
+    sized,
+    { concurrency: TEARDOWN_A_SWEEP },
+  );
+  for (const { group, exit } of yield* freedByRepo(ready, TEARDOWN_A_SWEEP))
+    group.forEach((r, k) => {
+      const pruning = Exit.isSuccess(exit) ? exit.value[k] : undefined;
+      if (pruning?.kind === 'refused') return;
+      const failed = Exit.isSuccess(exit) ? 'the removal answered nothing of it' : whyOf(exit.cause);
+      done.set(r.run.id, pruning ?? { id: r.run.id, worktrees: [], left: [{ path: r.within, unread: failed }] });
+    });
+  for (const l of looks) if ('gone' in l) done.set(l.row.id, { id: l.row.id, worktrees: [], ...(yield* forgetGone(l.gone)) });
+  return done;
+});
+
+/** What is written of a run once its removal was tried, off its row as it reads then; null where the run moved meanwhile. */
+const triedOf = Effect.fnUntraced(function* (before: EndedRow, did: Pick<Pruning, 'id' | 'left'>, sweep: Sweep) {
+  const home = yield* StoreRoot;
+  const door = (yield* RunDoor).runs;
+  const [row] = yield* door.ended([before.id]);
+  if (row === undefined || row.activeAt !== before.activeAt) return null;
+  if (did.left.length === 0 && !fs.existsSync(path.join(home, 'worktrees', row.id)))
+    return wroteOf(row, sweep.now, sweep.now, {
+      state: 'done',
+      reason: null,
+      message: besideWords(row.id, yield* door.keptBeside(RunId.read(row.id))),
+    });
+  const message = did.left.length ? leftLines(did).join(' ').trim() : `${path.join(home, 'worktrees', row.id)} still stands`;
+  const failures = (before.found?.failures ?? 0) + 1;
+  return wroteOf(row, sweep.now, sweep.now, { state: 'owed', reason: 'RemoveFailed', message, failures });
+});
+
+/** What was found of each run written on its row, and said in the log where a person must act and its words are new. */
+const written = Effect.fnUntraced(function* (looks: ReadonlyArray<{ readonly row: EndedRow; readonly wrote: TeardownLooked }>) {
+  const ids = new Set(yield* (yield* RunDoor).runs.looked(looks.map((l) => l.wrote)));
+  const said: string[] = [];
+  for (const { row, wrote } of looks) {
+    const { reason, message } = wrote.found;
+    if (!ids.has(row.id) || reason === null || !WARNED.has(reason) || row.found?.message === message) continue;
+    const line = `${row.id}  not torn down: ${message}`;
+    said.push(line);
+    yield* Effect.logWarning(line).pipe(Effect.annotateLogs({ run: row.id }));
+  }
+  return said;
+});
+
+/**
+ * One sweep. The processes ended runs left are ended first, whatever the store keeps. Then, of the rows due for a look:
+ *
+ * - those with no folder of worktrees are done, written together, and never looked at again until the run is written;
+ * - those held, kept by `WF_KEEP_WORKTREES`, or failed or cancelled and inside their delay are written off their row;
+ * - up to `TEARDOWN_A_SWEEP` of the rest are judged, each repository's branches read once, and those due with their work saved have their
+ *   worktrees removed, once measured and only while their row is unmoved; what the removal did is written over the row as it reads then.
+ *
+ * What it writes is no activity of the run and never moves its stamp, and is dropped where the run moved while it was judged: its row is
+ * due still. Answers what it tore down, and the lines it said of what it left.
+ * @param grace How long a process a run left is given to end.
+ */
+export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration.Input = LEFT_GRACE) {
+  const home = yield* StoreRoot;
+  const door = (yield* RunDoor).runs;
+  const now = yield* Clock.currentTimeMillis;
+  const times = {
+    succeededMs: (yield* setting('teardownSucceededDays')) * DAY,
+    failedMs: (yield* setting('teardownFailedDays')) * DAY,
+  };
+  const rows = yield* door.teardownDue(now, ROWS_A_SWEEP);
+  const [standing, bare] = [true, false].map((there) =>
+    rows.filter((row) => fs.existsSync(path.join(home, 'worktrees', row.id)) === there),
+  );
+  const { ended, holds } = yield* endLeftBehind(
+    (standing ?? []).map((row) => row.id),
+    (row) => endingOf(row) !== 'failed' || dueOf(row, false, times) <= now,
+    grace,
+  );
+  const sweep: Sweep = { now, keeps: yield* setting('keepWorktrees'), ...times, holds };
+
+  const settled = yield* Effect.forEach(bare ?? [], (row) =>
+    Effect.map(door.keptBeside(RunId.read(row.id)), (beside) => ({
+      row,
+      wrote: wroteOf(row, now, now, { state: 'done', reason: null, message: besideWords(row.id, beside) }),
+    })),
+  );
+  const offRow = (standing ?? []).flatMap((row) => {
+    const wrote = offTheRow(row, sweep);
+    return wrote === null ? [] : [{ row, wrote }];
+  });
+  const off = new Set(offRow.map(({ row }) => row.id));
+  const asked = (standing ?? []).filter((row) => !off.has(row.id)).slice(0, TEARDOWN_A_SWEEP);
+  const runs = (yield* Effect.forEach(asked, (row) => door.find(RunId.read(row.id)))).filter((run) => run !== undefined);
+  const branches = yield* standingLive(runs);
+  const looks = yield* Effect.forEach(asked, (row) => lookedAt(row, sweep, branches), { concurrency: TEARDOWN_A_SWEEP });
+
+  const toRemove = looks.filter((l) => l.wrote === undefined);
+  const did = yield* removed(toRemove);
+  const tried = yield* Effect.forEach(toRemove, ({ row }) => {
+    const one = did.get(row.id);
+    return one === undefined ? Effect.succeed(null) : Effect.map(triedOf(row, one, sweep), (wrote) => wrote && { row, wrote });
+  });
+  const said = yield* written([
+    ...settled,
+    ...offRow,
+    ...looks.flatMap((l) => (l.wrote === undefined ? [] : [{ row: l.row, wrote: l.wrote }])),
+    ...tried.flatMap((t) => (t === null ? [] : [t])),
+  ]);
+  const freed = [...did.values()].filter((p) => p.worktrees.length > 0);
+  for (const p of freed) yield* Effect.logInfo(freedLine(p)).pipe(Effect.annotateLogs({ run: p.id }));
+  yield* Effect.annotateCurrentSpan({
+    ended: [...ended.values()].flat().length,
+    due: rows.length,
+    judged: asked.length,
+    freed: freed.length,
+  });
+  return { freed: freed.map((p) => p.id), said };
+});
+
+/**
+ * The teardown for as long as the daemon runs: a sweep (`teardownOnce`), then the clearing of resting runs' dependencies
+ * (`clearIdleDeps`), woken when a run ends (`finished`, which the run controller publishes to) and again after `TEARDOWN_EVERY`
+ * (`paced`), whichever comes first.
+ * @param answers What the working set holds of each run, read again at each sweep: the runs not ended whose dependencies may be cleared.
+ * @param finished Where the daemon says a run ended; none where the sweep runs on its timer alone.
+ */
+export const teardown = (answers: () => readonly Answered[], finished?: PubSub.PubSub<string>) => {
+  const memory = freshDepsMemory();
+  return paced(
+    () =>
+      teardownOnce().pipe(
+        Effect.tap(() =>
+          Effect.suspend(() => clearIdleDeps(answers(), memory)).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning(
+                `The dependencies of resting runs could not be cleared this sweep: ${Cause.pretty(cause)}; the next sweep tries again, or set WF_KEEP_WORKTREES=1 to keep them`,
+              ),
+            ),
+          ),
+        ),
+      ),
+    {
+      every: TEARDOWN_EVERY,
+      words: 'The worktrees of ended runs could not be torn down this sweep',
+      ...(finished ? { wakes: { hub: finished, under: [''] } } : {}),
+    },
+  );
+};

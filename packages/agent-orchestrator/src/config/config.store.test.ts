@@ -21,6 +21,8 @@ import {
   memoryReserved,
   metricsHourDays,
   metricsMinuteDays,
+  teardownFailedDays,
+  teardownSucceededDays,
   releaseCheck,
   folderRoots,
   servedNames,
@@ -51,6 +53,8 @@ describe('REFUSED at shipped defaults: each WF_ variable set to what it does not
     ],
     'WF_VERIFY_REST neither 1 nor 0 — a word, true, 2, a padded 1': [verifiesRest, 'WF_VERIFY_REST', ['yes', 'true', '2', ' 1']],
     'WF_KEEP_WORKTREES neither 1 nor 0': [keepsWorktrees, 'WF_KEEP_WORKTREES', ['yes', 'true', '2', ' 1']],
+    'WF_TEARDOWN_SUCCEEDED_DAYS not a whole number from 0': [teardownSucceededDays, 'WF_TEARDOWN_SUCCEEDED_DAYS', ['-1', '1.5', 'x']],
+    'WF_TEARDOWN_FAILED_DAYS not a whole number from 0': [teardownFailedDays, 'WF_TEARDOWN_FAILED_DAYS', ['-1', '1.5', 'x']],
     'WF_METRICS_MINUTE_DAYS below 2 or not a whole number': [metricsMinuteDays, 'WF_METRICS_MINUTE_DAYS', ['1', 'x', '-3', '0', '2.5']],
     'WF_METRICS_HOUR_DAYS not a whole number from 1': [metricsHourDays, 'WF_METRICS_HOUR_DAYS', ['abc', '0', '-1']],
     'WF_MEMORY_LIMIT not a quantity the runtime reads — a spaced unit, a lower-case one, an exponent, thousandths, a fraction, zero': [
@@ -219,6 +223,16 @@ describe('each WF_ variable reads its default unset, empty or blank, and the val
       'WF_KEEP_WORKTREES: 1 keeps the worktrees, and 0, empty or unset frees them',
       () => [{ WF_KEEP_WORKTREES: '1' }, { WF_KEEP_WORKTREES: '0' }, { WF_KEEP_WORKTREES: '' }, {}].map((env) => keepsWorktrees(env)),
       [true, false, false, false],
+    ],
+    [
+      'a succeeded run keeps its worktree 3 days and a failed one 7 when unset, and the days a value names, 0 among them',
+      () => [
+        teardownSucceededDays({}),
+        teardownSucceededDays({ WF_TEARDOWN_SUCCEEDED_DAYS: '0' }),
+        teardownFailedDays({}),
+        teardownFailedDays({ WF_TEARDOWN_FAILED_DAYS: '0' }),
+      ],
+      [3, 0, 7, 0],
     ],
     [
       'the series keep 30 days of minutes when unset, and the days a value names',

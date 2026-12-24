@@ -590,11 +590,36 @@ const runFactsRecounted = Effect.gen(function* () {
   yield* sql.unsafe(`DELETE FROM run_facts WHERE run IN (${UNFINISHED_FACTS}) AND run IN (${SUCCEEDED_RUNS})`);
 });
 
+/** The ISO 8601 time the SQL `text` answers, in whole epoch milliseconds, null where it is none. */
+const msOf = (text: string) => `CAST(ROUND(unixepoch(${text}, 'subsec') * 1000) AS INTEGER)`;
+
+/**
+ * What a run's teardown is judged by, on its row: its last activity (`active_ms`), the next moment the sweep looks at it
+ * (`teardown_due`, none once its teardown is done) and what the last look found (`teardown`). A run of before was last active at the
+ * latest of when its work stopped, its cancellation and any time its record holds, and each is due for a look.
+ */
+const runTeardown = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE runs ADD COLUMN active_ms INTEGER`;
+  yield* sql`ALTER TABLE runs ADD COLUMN teardown_due INTEGER`;
+  yield* sql`ALTER TABLE runs ADD COLUMN teardown TEXT`;
+  yield* sql.unsafe(
+    `UPDATE runs SET teardown_due = 0, active_ms = MAX(
+      CASE WHEN state = 'finished' THEN COALESCE(finished_ms, 0) ELSE 0 END,
+      COALESCE(${msOf('created_at')}, 0),
+      COALESCE(${msOf("CASE WHEN json_valid(status) THEN json_extract(status, '$.status.cancelledAt') END")}, 0),
+      COALESCE((SELECT MAX(${msOf('t.value')}) FROM json_tree(CASE WHEN json_valid(doc) THEN doc ELSE '{}' END) AS t
+        WHERE t.type = 'text' AND t.value GLOB '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:*Z' AND length(t.value) <= 30), 0))`,
+  );
+  yield* sql`CREATE INDEX runs_teardown_index ON runs (teardown_due) WHERE teardown_due IS NOT NULL`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
   '0014_kine_dropped': kineDropped,
   '0015_run_facts_recounted': runFactsRecounted,
+  '0016_run_teardown': runTeardown,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

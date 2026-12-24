@@ -164,6 +164,7 @@ const object = () =>
       pruned: null,
       onDisk: { worktrees: true, files: false },
       setup: [],
+      teardown: null,
       holdUntil: [],
       read: null,
       waitingOnYou: [],

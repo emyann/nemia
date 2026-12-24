@@ -58,9 +58,10 @@ const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims', 'refs'
 
 /**
  * The other calls that name no run: the controller's `opened` and `settle` (open flags, which finished runs have closed), and
- * `fromCards`, which finds by their claims the runs of the cards another card waits on, and no others.
+ * `fromCards`, which finds by their claims the runs of the cards another card waits on, and no others; and `unsaved`, a count over the rows
+ * whose teardown is not done.
  */
-const BOUNDED: ReadonlySet<string> = new Set(['opened', 'settle', 'fromCards']);
+const BOUNDED: ReadonlySet<string> = new Set(['opened', 'settle', 'fromCards', 'unsaved']);
 
 /** The door's methods that read every run the store holds, and so name no run. */
 const LISTINGS: ReadonlySet<string> = new Set(['page', 'refs', 'stamps', 'ids']);

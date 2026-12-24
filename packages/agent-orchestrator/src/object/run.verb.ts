@@ -55,6 +55,7 @@ import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold } fr
 import { runNamespace } from '../run-list/index.ts';
 import { firstSentence, prunedWords } from '../record/record.ts';
 import { setupOf } from '../setup/index.ts';
+import { teardownOf } from '../teardown/index.ts';
 import { stepChecks } from '../step/step.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
@@ -408,6 +409,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
     pruned: prunedOf(run),
     onDisk: { worktrees: false, files: false },
     setup: [],
+    teardown: null,
     holdUntil: judged.holding ? [...(holdOf(run)?.until ?? [])] : [],
     read: runRead(at),
     waitingOnYou: judged.waitingOnYou,
@@ -445,7 +447,9 @@ const runObjectOf = Effect.fnUntraced(function* (
   at: RunReading,
   reads: { readonly said: LastSaid } & Pick<RunReads, 'inRequest' | 'listed'>,
 ) {
-  return withDiskParts(yield* runObjectCore(run, at, reads), diskPartsOf(run, at.home, at.folder, reads.listed ?? false));
+  const [row] = yield* (yield* RunDoor).runs.ended([run.id]);
+  const teardown = teardownOf({ ended: row !== undefined, cuts: isRepositoryRun(run) && run.isolate, found: row?.found ?? null });
+  return withDiskParts(yield* runObjectCore(run, at, reads), diskPartsOf(run, at.home, at.folder, reads.listed ?? false, teardown));
 });
 
 /** A digest of `value`, as every other kind's `resourceVersion` is taken (`valueVersion`). */
@@ -505,14 +509,15 @@ export const runObjectCore = Effect.fnUntraced(function* (
 
 /**
  * The parts of a run's object that rest on the disk and on no input the informer checks, read on every request: what `nemia prune` would
- * find (`onDisk`, which a prune, the free sweep or a hand removes with no stamp moved), where its setup stands (`setup`, which looks for a
- * worktree only of a run still in play, a run that is over being read off its record), each step's files in a folder run's step folder
- * (`files`, `filesError`) and in its artifacts folder (`artifactsFolder`, which a list's item leaves out), and what the workflow folder
- * as it loads now says against the run (`warning`).
+ * find (`onDisk`, which a prune, the teardown or a hand removes with no stamp moved), where its teardown stands (`teardown`, off its
+ * row), where its setup stands (`setup`, which looks for a worktree only of a run still in play, a run that is over being read off its
+ * record), each step's files in a folder run's step folder (`files`, `filesError`) and in its artifacts folder (`artifactsFolder`, which
+ * a list's item leaves out), and what the workflow folder as it loads now says against the run (`warning`).
  */
 export type RunDiskParts = {
   readonly onDisk: RunStatus['onDisk'];
   readonly setup: (over: boolean) => RunStatus['setup'];
+  readonly teardown: RunStatus['teardown'];
   readonly warning: RunStatus['warning'];
   readonly files: (step: string) => Pick<RunStepStatus, 'files' | 'filesError' | 'artifactsFolder'>;
 };
@@ -532,11 +537,13 @@ export const diskPartsHeld: Same<keyof RunDiskParts, InputsWatchedBy<'request'>>
  * @param home The store's root.
  * @param folder The run's workflow folder as it loads now: its steps, or the warning of why it does not load.
  * @param listed Whether the object is a list's item, which reads no step's artifacts folder and lays no `artifactsFolder`.
+ * @param teardown Where its teardown stands, off its row (`teardownOf`); null for a status recorded, which each read lays its own over.
  */
-export const diskPartsOf = (run: Run, home: string, folder: RunReading['folder'], listed: boolean) =>
+export const diskPartsOf = (run: Run, home: string, folder: RunReading['folder'], listed: boolean, teardown: RunStatus['teardown']) =>
   ({
     onDisk: onDiskOf(run, home),
     setup: (over) => setupOf(run, over ? () => true : fs.existsSync),
+    teardown,
     warning: folder.steps ? driftOf(run, folder.steps) : folder.warning,
     files: (step) => filesOf(run, home, step, listed),
   }) satisfies RunDiskParts;
@@ -555,6 +562,7 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
     core: object.metadata.resourceVersion,
     onDisk: parts.onDisk,
     setup,
+    teardown: parts.teardown,
     warning: parts.warning,
     files: laid.map(({ files }) => files),
   });
@@ -565,6 +573,7 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
       ...object.status,
       onDisk: parts.onDisk,
       setup,
+      teardown: parts.teardown,
       warning: parts.warning,
       steps: laid.map(({ step, files }) => ({ ...step, ...files })),
     },

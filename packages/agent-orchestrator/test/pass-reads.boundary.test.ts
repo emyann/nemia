@@ -52,7 +52,7 @@ import { reportedEngine } from '../src/views/views.verb.ts';
 import { metered } from '../src/meter/tally.store.ts';
 import { freshAtRest, passParents, type AtRest } from '../src/views/views.verb.ts';
 import { releasedThrough } from '../src/inbox/card-look.verb.ts';
-import { freshWorkingSet, openRuns, sweptWorkingSet } from '../src/tick/working-set.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { readStanding, standingFile } from '../src/standing/standing.store.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { onYouWords, shownNote, shownStatus, standingLine } from '../src/list/list.ts';
@@ -749,7 +749,7 @@ row(KEPT, 'a parent whose run is still going is read on every pass, and never ke
   const run = await runPlaced(startRun({ brief: 'going', repo, workflowDir: oneStep }));
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
   b.tasks.get(`${run.id}-implement`)!.phase = 'running';
-  const rest = freshAtRest(new Map());
+  const rest = freshAtRest();
   for (let pass = 0; pass < 2; pass++) await releasedOver(b, rest, run.id, `${run.id}-implement`);
   assert.equal(rest.parents.size, 0, 'a run not ended is read again');
 });
@@ -757,7 +757,9 @@ row(KEPT, 'a parent whose run is still going is read on every pass, and never ke
 row(KEPT, 'a pass keeps the parents it reads in the working set, and a parent nothing asks for any more is swept', async () => {
   const { b } = await theStore();
   const { parent, child } = await waitedOnFailed(b);
-  const ws = sweptWorkingSet();
+  const ws = freshWorkingSet();
+  await runQuiet(b.e, tickRun({ workingSet: ws }));
+  assert.ok(!ws.runs.has(parent.id), 'the parent has ended, and left the set');
   await runQuiet(b.e, tickRun({ workingSet: ws }));
   assert.ok(ws.rest.parents.has(parent.id), 'the pass kept the parent a run waits on');
   await runQuiet(b.e, cancelRun(child.id));
@@ -766,32 +768,10 @@ row(KEPT, 'a pass keeps the parents it reads in the working set, and a parent no
   assert.ok(!ws.rest.parents.has(parent.id), 'nothing asked for it since: it is swept');
 });
 
-row(
-  KEPT,
-  "a finished run's need of the cap is listed once across slots reads over one working set, and again once its stamp moves",
-  async () => {
-    const { b } = await theStore();
-    const { parent, task } = await waitedOnFailed(b);
-    const ws = sweptWorkingSet();
-    await runQuiet(b.e, tickRun({ workingSet: ws }));
-    const slots = async () => {
-      b.listed.clear();
-      const read = passRead(ROOT, b.e, openRuns(ws), settingsOf(QUIET), NOTHING_READ, aPassRevisions(), ws.rest);
-      await Effect.runPromise(read.slots);
-      return b.listed.get(task) ?? 0;
-    };
-    assert.ok((await slots()) > 0, 'the first read lists its task');
-    assert.equal(await slots(), 0, 'the second does not, its stamp holding');
-    plantMarker(ROOT, parent.id, 'pruned', pruned());
-    await runQuiet(b.e, tickRun({ workingSet: ws }));
-    assert.ok((await slots()) > 0, 'its stamp moved and the pass read it: the next read lists it again');
-  },
-);
-
 row(KEPT, 'WF_VERIFY_REST: a parent kept and moved by the engine alone, with no write to its row, dies naming it', async () => {
   const { b } = await theStore();
   const { parent, task } = await waitedOnFailed(b);
-  const rest = freshAtRest(new Map());
+  const rest = freshAtRest();
   await releasedOver(b, rest, parent.id, task, true, runWith);
   assert.ok(rest.parents.has(parent.id), 'the parent is kept');
   b.settle(task, 'succeeded', SIGNED);

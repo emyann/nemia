@@ -361,9 +361,9 @@ test('a run at rest is answered the same bytes by a warm informer, by one that l
         ),
       }),
     );
-  const plain = await answers(undefined);
   const informer = informerMemo();
   await tick(informer);
+  const plain = await answers(undefined);
   assert.ok(informer.whole.has(id));
   assert.deepEqual(await answers(informer), plain, 'with its whole judgement kept');
   informer.whole.clear();

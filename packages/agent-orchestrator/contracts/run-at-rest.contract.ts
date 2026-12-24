@@ -1,11 +1,11 @@
 /**
  * Whether what a pass read of a run may be kept across passes while the run's stamp holds (agent-orchestrator,
- * src/run-ending/run-ending.ts, `keptAtRest`): a run another waits on (`parentRead`), and a run the cap on runs in flight judged
- * (`slotsOf`). The stamp (`runs.stamp_revision`, `run-write.contract.ts`) moves with every input a pass reads of the run's row — its
- * record, an ask, a marker — but not with its tasks' journals, which the engine writes, nor with its workflow folder. So a read is kept
- * only where neither can move it: the run has ended (`runEnded`, `run-ending.contract.ts`), no task of it is in flight, nothing of it is
- * due to be filed, and its steps were read. Anything that sends such a run on — a person's retry, a release, a cancellation — writes its
- * row, moves its stamp, and the next pass reads it afresh.
+ * src/run-ending/run-ending.ts, `keptAtRest`): a run another waits on (`parentRead`). The stamp (`runs.stamp_revision`,
+ * `run-write.contract.ts`) moves with every input a pass reads of the run's row — its record, an ask, a marker — but not with its tasks'
+ * journals, which the engine writes, nor with its workflow folder. So a read is kept only where neither can move it: the run has ended
+ * (`runEnded`, `run-ending.contract.ts`), no task of it is in flight, nothing of it is due to be filed, and its steps were read. Anything
+ * that sends such a run on — a person's retry, a release, a cancellation — writes its row, moves its stamp, and the next pass reads it
+ * afresh.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { RunEnding } from './run-ending.contract.ts';

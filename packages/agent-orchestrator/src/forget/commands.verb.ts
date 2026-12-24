@@ -108,7 +108,8 @@ export const PruneInput = Schema.Struct({
 export type PruneInput = typeof PruneInput.Type;
 
 /**
- * What pruned nothing, as a refusal: refused, or nothing to prune, a `Conflict` in `nemia prune`'s words; else none.
+ * What pruned nothing, as a refusal: refused, or nothing to prune, a `Conflict` in `nemia prune`'s words; else none, as where what was
+ * beside its worktrees was moved into the run's files, or would not move.
  * @param pruning What `prune` judged of the run.
  */
 export const pruneRefusal = (pruning: Pruning) => {
@@ -117,7 +118,7 @@ export const pruneRefusal = (pruning: Pruning) => {
       message: pruning.refusal ?? pruneLines(pruning).join('\n'),
       details: { kind: 'Run', name: pruning.id, causes: [{ reason: 'NotPrunable' }] },
     });
-  return pruning.kind === 'nothing'
+  return pruning.kind === 'nothing' && pruning.beside === undefined && pruning.left.length === 0
     ? new Conflict({
         message: `Nothing to prune: ${pruning.nothing}.`,
         details: { kind: 'Run', name: pruning.id, causes: [{ reason: 'NothingToPrune' }] },

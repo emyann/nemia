@@ -3,12 +3,13 @@
  * activated, with the command or the fix that puts it there and what it costs while missing (`cost`: a run waits on it, or it keeps the
  * server up or open) — each declared harness's two needs (installed, signed in), the service and its linger, the bind, the machine
  * (cgroup v2, the user's service manager, the tools folder, whether the sessions' memory fits it, whether their slice holds them to
- * what it allocates, and Nemia's folder where the keeper could not trust it), the places' needs, every factory's
- * workflows' needs, the places' repository needs in each factory's repository, a factory at all, and a newer release — and whether a
- * run was ever started here (`ran`). Composed
+ * what it allocates, the worktrees kept for unsaved work, and Nemia's folder where the keeper could not trust it), the places' needs,
+ * every factory's workflows' needs, the places' repository needs in each factory's repository, a factory at all, and a newer release —
+ * and whether a run was ever started here (`ran`). Composed
  * from facts the package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it
  * reads the store, this process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
  */
+import { sizeOf } from '../artifacts/artifacts.ts';
 import { workedOn } from '../factory/factory.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
 import fs from 'node:fs';
@@ -170,6 +171,19 @@ const SESSIONS_SLICE: Of = { name: 'sessions-slice', area: 'machine', cost: 'ser
 
 /** The wall each session runs inside: where the machine makes none and nobody allowed bare, every run waits. */
 const WALL: Of = { name: WALL_NEED, area: 'machine', cost: 'run' };
+
+/** The worktrees kept because their work is unsaved take disk and keep nothing up: no run waits on them. */
+const UNSAVED: Of = { name: 'unsaved-worktrees', area: 'machine', cost: 'server' };
+
+/** How many ended runs keep their worktrees for work no commit or no branch holds, and the disk they took when last looked at. */
+const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: number }) =>
+  piece(
+    UNSAVED,
+    'met',
+    runs === 0
+      ? 'no ended run keeps its worktree for unsaved work'
+      : `${runs} ended ${runs === 1 ? 'run keeps its worktree' : 'runs keep their worktrees'} for unsaved work, ${sizeOf(bytes)}: read which work in each run's status.teardown (nemia get runs -o json), commit it on its branch or discard it, and the worktree is removed`,
+  );
 
 /** The machine's wall, with its commands to type; met with none where a person allowed bare, saying who and since when. */
 const wallPiece = (wall: Wall) => {
@@ -959,6 +973,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
     bindPiece(facts),
     ...machinePieces(home, facts),
     wallPiece(wall),
+    unsavedPiece(yield* (yield* RunDoor).runs.unsaved()),
     ...needPieces(memo, workflows, untrusted),
     ...repositoryPieces(memo, factories, untrusted),
     factoryPiece(factories),

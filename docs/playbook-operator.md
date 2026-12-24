@@ -435,6 +435,15 @@ the rest. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_K
 4. **Restart the daemon** (`systemctl --user daemon-reload`, then `systemctl --user restart nemia.service`), and read `nemia doctor`
    again: its `memory-fit` and `sessions-slice` pieces are met.
 
+### Worktrees of ended runs
+
+The daemon removes an ended run's worktree by itself: at once when merged, after `WF_TEARDOWN_SUCCEEDED_DAYS` (3) when it succeeded and
+nobody merged it, after `WF_TEARDOWN_FAILED_DAYS` (7) when it failed or was cancelled. Set either in the daemon's environment, a whole
+number of days, 0 for at once. `status.teardown` of `nemia get run <run> -o json` says where one stands and what to do.
+
+`nemia doctor` says how many worktrees are kept because their work is unsaved, and their disk. For each, commit what is worth keeping on the
+run's branch in its worktree, or drop it there (`git -C <worktree> status` shows it): the daemon looks again within 10 minutes.
+
 ### A heap snapshot of the live daemon
 
 The service's daemon writes a heap snapshot when sent `SIGUSR2`: `nemia service install` writes node's

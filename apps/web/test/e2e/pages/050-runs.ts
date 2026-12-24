@@ -157,7 +157,7 @@ async function threeParts(page: Page, open: OpenRuns, finished: FinishedPage) {
   await expectBeneath(section(page, 'in-flight'), section(page, 'waiting'), 'the runs in flight are beneath what waits on you');
   await expectBeneath(section(page, 'finished'), section(page, 'in-flight'), 'and the finished beneath those');
   await expectCount(
-    page.locator('[data-in-flight], [data-to-decide], [data-filtered-out], [data-pruned], main [role="switch"]'),
+    page.locator('[data-in-flight], [data-to-decide], [data-filtered-out], [data-torn-down], main [role="switch"]'),
     0,
     'no switch, nothing to decide from the list',
   );

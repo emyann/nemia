@@ -123,40 +123,23 @@ function Skills({ run }: { run: RunDetail }) {
 }
 
 /**
- * When the CLI's `prune` removed a run's worktrees, how many and what they held, and what it kept — in the CLI `prune`'s words. And when
- * `--artifacts` removed its files, what that freed: the files then go from what is kept. One prune took both, or its files alone, or the
- * files went later than the worktrees, each at its own time.
+ * When the run was torn down and how much that freed, whether its files went too, each at its own time where they went later, and, once its
+ * teardown is done, what the api says of it: files kept from beside its worktree. Each place and what it held is on hover.
  */
-function Pruned({ pruned: { at, worktrees, artifacts } }: { pruned: NonNullable<RunDetail['pruned']> }) {
-  const bytes = worktrees.reduce((sum, w) => sum + w.bytes, 0);
-  const count = `${worktrees.length} worktree${worktrees.length === 1 ? '' : 's'}`;
+function tornDownRow({ pruned, teardown }: RunDetail) {
+  if (!pruned) return undefined;
+  const { at, worktrees, artifacts } = pruned;
+  const bytes = worktrees.reduce((sum, w) => sum + w.bytes, artifacts?.bytes ?? 0);
   const title = [
     ...worktrees.map((w) => `${w.path}  ${bytesWord(w.bytes)}`),
     ...(artifacts ? [`its files  ${bytesWord(artifacts.bytes)}`] : []),
   ].join('\n');
-  if (!artifacts) {
-    return (
-      <span data-pruned title={title}>
-        {when(at)} — removed {count}, {bytesWord(bytes)} freed
-      </span>
-    );
-  }
-  const files = `its files, ${bytesWord(artifacts.bytes)} freed`;
+  const later = artifacts && worktrees.length > 0 && artifacts.at !== at;
   return (
-    <span data-pruned data-files-pruned title={title}>
-      {!worktrees.length ? (
-        <>
-          {when(artifacts.at)} — removed {files}
-        </>
-      ) : artifacts.at === at ? (
-        <>
-          {when(at)} — removed {count}, {bytesWord(bytes)} freed, and {files}
-        </>
-      ) : (
-        <>
-          {when(at)} — removed {count}, {bytesWord(bytes)} freed; {when(artifacts.at)} — removed {files}
-        </>
-      )}
+    <span data-torn-down data-files-gone={artifacts ? '' : undefined} title={title}>
+      {when(at)}, {bytesWord(bytes)} freed{artifacts && ', files gone'}
+      {later && <> {when(artifacts.at)}</>}
+      {teardown?.state === 'done' && teardown.message !== null && <span className="block wrap-anywhere">{teardown.message}</span>}
     </span>
   );
 }
@@ -189,7 +172,7 @@ function startedRow(run: RunDetail) {
 
 /**
  * Where the run ran: a folder run has no repository, base or branch, and names where its work is instead, the one thing a person needs
- * to find what it made; when it was created and started, when it was called off, what a prune took, its workflow, and what it was
+ * to find what it made; when it was created and started, when it was called off, when it was torn down, its workflow, and what it was
  * started from.
  */
 function Where({ run }: { run: RunDetail }) {
@@ -207,7 +190,7 @@ function Where({ run }: { run: RunDetail }) {
           ['created', when(run.createdAt)],
           ['started', startedRow(run)],
           [ENDED.cancelled.word, cancelledRow(run)],
-          ...(run.pruned ? ([['pruned', <Pruned key="pruned" pruned={run.pruned} />]] satisfies Array<[string, ReactNode]>) : []),
+          [ENDED.pruned.word, tornDownRow(run)],
           ['workflow', code(run.workflowDir)],
         ]}
       />

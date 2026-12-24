@@ -5,7 +5,8 @@
  * `status.ts` reads a step's codes into its state, `runWords.ts` and `stepPart.ts` compose; each reads its words from here. No word here is
  * the runtime's: a person hovering over a chip reads what the state means to them, never how it is kept.
  */
-import type { ProposalPhase } from 'objects';
+import type { Program, ProposalPhase } from 'objects';
+import type { DutySaid, WorktreeSaid } from '../../contracts/run-owes.contract.ts';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
 import type { NodeKind, StepCheck, TryCause, WaitOn } from 'objects';
@@ -328,10 +329,48 @@ export const ENDED: Record<RunOutcome, Ended> = {
   failed: { word: 'failed', title: 'It stopped on a step that failed.', hue: 'failure' },
   undecided: { word: 'undecided', title: 'Nobody has decided its result.', hue: 'yours' },
   pruned: {
-    word: 'pruned',
-    title: 'Pruned before it ended.',
+    word: 'torn down',
+    title: 'Torn down before it ended.',
     hue: 'grey',
   },
+};
+
+/** What a row of what a run owes says: its word, the hue it is drawn in, and whether the api's sentence stands under it. */
+type Owed = { readonly word: string; readonly hue: Hue; readonly says: boolean };
+
+/** Why an ended run's worktree still stands (`worktreeSaid`), as its row says it; `goesAt` says the first with its moment. */
+export const WORKTREE_OWED = {
+  NotDue: { word: 'Goes later', hue: 'grey', says: false },
+  NotSettled: { word: 'Settling', hue: 'grey', says: true },
+  Held: { word: 'Held', hue: 'grey', says: true },
+  KeepWorktrees: { word: 'Kept', hue: 'grey', says: true },
+  Locked: { word: 'Locked', hue: 'grey', says: true },
+  InUse: { word: 'In use', hue: 'grey', says: true },
+  Unread: { word: 'Unreadable', hue: 'grey', says: true },
+  Unsaved: { word: 'Unsaved work', hue: 'grey', says: true },
+  RemoveFailed: { word: 'Not removed', hue: 'failure', says: true },
+} as const satisfies Record<WorktreeSaid, Owed>;
+
+/**
+ * When an ended run's worktree goes, as its row says it.
+ * @param at The moment, in words.
+ */
+export const goesAt = (at: string) => `Goes ${at}`;
+
+/** How a duty the run owes stands (`dutySaid`), as its row says it; a late one says no sentence, since Skip stands for its command. */
+export const DUTY_OWED = {
+  asked: { word: 'Asked', hue: 'grey', says: false },
+  late: { word: 'Late', hue: 'failure', says: false },
+  failed: { word: 'Failed', hue: 'failure', says: true },
+  unheld: { word: 'No program', hue: 'grey', says: false },
+} as const satisfies Record<DutySaid['how'], Owed>;
+
+/** The hue each phase of a program is drawn in: Running as alive, Down as failure, the others at rest. */
+export const PROGRAM_HUE: Record<NonNullable<Program['status']>['phase'], Hue> = {
+  Pending: 'grey',
+  Waiting: 'grey',
+  Running: 'alive',
+  Down: 'failure',
 };
 
 /**

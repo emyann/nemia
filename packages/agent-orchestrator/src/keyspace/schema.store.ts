@@ -614,12 +614,31 @@ const runTeardown = Effect.gen(function* () {
   yield* sql`CREATE INDEX runs_teardown_index ON runs (teardown_due) WHERE teardown_due IS NOT NULL`;
 });
 
+/**
+ * The factory ledger (`src/audit/ledger.store.ts`): the factories it holds, what each of their definition files held when Nemia last
+ * wrote or looked at them, and the writes Nemia has open on them. Used in `db/audit.db` alone.
+ */
+const factoryLedgers = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE factory_ledgers (factory TEXT NOT NULL PRIMARY KEY)`;
+  yield* sql`CREATE TABLE factory_ledger_files
+(
+	factory TEXT NOT NULL,
+	path TEXT NOT NULL,
+	digest TEXT NOT NULL,
+	text TEXT,
+	PRIMARY KEY (factory, path)
+)`;
+  yield* sql`CREATE TABLE factory_ledger_writes (id TEXT NOT NULL PRIMARY KEY, factory TEXT NOT NULL, opened_at INTEGER NOT NULL)`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
   '0014_kine_dropped': kineDropped,
   '0015_run_facts_recounted': runFactsRecounted,
   '0016_run_teardown': runTeardown,
+  '0017_factory_ledgers': factoryLedgers,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

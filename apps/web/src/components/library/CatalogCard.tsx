@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CATALOG_SHAPE_WORDS, type Catalog } from 'objects';
 import { CutFrame, Glyph, PendingButton, TextLink } from '@/components/look';
@@ -19,7 +20,8 @@ const OVER_BUTTON = -32;
 /**
  * Remove, which grows where it stands into its question: the kit's popover laid over the button, unrolled from its edge, with no scrim. It
  * says what stays installed; Cancel, Escape or a press outside folds it back and returns the focus to the button. While the removal is
- * out it stays, and a refusal is said in it.
+ * out it stays, and a refusal is said in it. While it is open the page behind it is inert and takes no focus, so once the catalog is
+ * removed its close is drawn at once (`flushSync`), before `onRemoved`, which may then put the focus where it goes.
  */
 function RemoveCatalog({
   catalog,
@@ -39,7 +41,7 @@ function RemoveCatalog({
   const remove = useMutation({
     mutationFn: () => removeCatalog(name),
     onSuccess: async () => {
-      setAsking(false);
+      flushSync(() => setAsking(false));
       queryClient.setQueryData(catalogsQuery.queryKey, (held) => held?.filter((one) => one.metadata.name !== name));
       await onRemoved?.();
       queryClient.removeQueries({ queryKey: catalogQuery(name).queryKey });
@@ -132,7 +134,8 @@ export function CatalogActions({
 
 /**
  * One catalog as a card: its name (a link), trust label, repository, shape, what it holds and when it was read, with Update and Remove
- * at its foot, which wrap under the time where the card is narrow. `onRemoved` is told once the catalog is gone.
+ * at its foot, which wrap under the time where the card is narrow. `onRemoved` is told once the catalog is removed and the question has
+ * closed, so it may move the focus.
  */
 export function CatalogCard({ catalog, onRemoved }: { catalog: Catalog; onRemoved?: () => void }) {
   return (

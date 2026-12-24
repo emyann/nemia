@@ -54,6 +54,7 @@ import {
   workflowsIn,
 } from '../folder/folder.store.ts';
 import { versionDigest, versionGathered, versionNamed, type VersionGathered } from '../folder/version.store.ts';
+import { nemiaWritesAt } from '../audit/ledger.store.ts';
 import { knownIn, NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { placesAroundAt, removeWorkflowAt, writeWorkflowAt, type WorkflowRemoved, type WorkflowWritten } from '../folder/write.store.ts';
 import { isStepText, type StepText } from '../step/step.ts';
@@ -370,8 +371,8 @@ function workflowFiles(home: string) {
         if (stat === undefined) return { kind: 'none' };
         return stat.isDirectory() ? { kind: 'folder', version: versionDigest(versionNamed(dir).files, gathered) } : { kind: 'file' };
       },
-      write: (dir, draft, found, places, fills) =>
-        Effect.flatMap(draft.page === undefined ? leftPageChecked(dir) : Effect.void, () =>
+      write: (dir, draft, found, places, fills) => {
+        const written = Effect.flatMap(draft.page === undefined ? leftPageChecked(dir) : Effect.void, () =>
           Effect.flatMap(knownIn(home), (known) =>
             fromThrow(() =>
               writeWorkflowAt(home, dir, draft.steps, draft.page, {
@@ -385,8 +386,15 @@ function workflowFiles(home: string) {
               }),
             ),
           ),
+        );
+        return draft.dryRun === true ? written : nemiaWritesAt(home, dir, written);
+      },
+      remove: (dir, users) =>
+        nemiaWritesAt(
+          home,
+          dir,
+          Effect.flatMap(knownIn(home), (known) => fromThrow(() => removeWorkflowAt(home, dir, users, known))),
         ),
-      remove: (dir, users) => Effect.flatMap(knownIn(home), (known) => fromThrow(() => removeWorkflowAt(home, dir, users, known))),
       hints: (dir) => formerKeyLines(dir),
     },
   } satisfies WorkflowLayer;

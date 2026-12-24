@@ -4,7 +4,8 @@
  * first, with the take-back of a retry and none for a label; a write the roles refuse is recorded as a failure; a request with no token
  * on an open route is the anonymous user; a file sent to an upload link is recorded as whoever asked for the link, its secret nowhere;
  * the words given with a write are kept on one line and cut, and nothing else of a body is; a preview is not recorded; a take-back is
- * said as one; a read is never recorded; and the read is the owner's, a user bound to view refused it.
+ * said as one; a read is never recorded; and the read is the owner's, a user bound to view refused it. A workflow's file edited on the
+ * disk is one entry, made outside Nemia and naming nobody; the same change sent to the api is its request's entry alone.
  *
  * On the stand-ins: the runtime's test engine, its task `t-audit` at work so the session's token is live, and the test place, under the
  * run record this file seeds.
@@ -12,17 +13,19 @@
 import { NO_TOKEN, root, userToken, PERSON_TOKEN } from './harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
-import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import type { AuditEvent, AuditEventList } from 'objects';
-import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
+import { definitionsIndexed, keepSteps, plantFactory, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { outsideEditsNoticed, RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { isOutsideEdit, type AuditEvent, type AuditEventList, type Workflow } from 'objects';
+import { appOver, beforeEachTest, eachTest, engineFor, runOver } from './placed.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
 const app = eachTest(() => appOver(standIn(), stand()));
+const runWith = runOver(() => stand().layer);
 
 const R = 'r-audit';
 beforeEachTest(() => {
@@ -83,11 +86,16 @@ const RUN = `/api/namespaces/default/runs/${R}`;
 const label = (bearer: string, value: string) => send('POST', `${RUN}/labels`, bearer, { labels: [`audit=${value}`], overwrite: true });
 const retry = (bearer: string) => send('POST', `${RUN}/steps/implement/retry`, bearer, {});
 
-const read = async (query: string, bearer: string = PERSON_TOKEN) => {
+/** Every entry the record answers for `query`: the writes, and the edits made outside Nemia. */
+const entries = async (query: string, bearer: string = PERSON_TOKEN) => {
   const res = await send('GET', `/api/auditevents?${query}`, bearer);
   assert.equal(res.status, 200);
-  return ((await res.json()) as AuditEventList).items satisfies readonly AuditEvent[];
+  return ((await res.json()) as AuditEventList).items;
 };
+
+/** The writes the record answers for `query`. */
+const read = async (query: string, bearer: string = PERSON_TOKEN) =>
+  (await entries(query, bearer)).filter((entry): entry is AuditEvent => !isOutsideEdit(entry));
 
 test('a read of one user’s writes since a time answers theirs alone, newest first, each with who, what and its take-back', async () => {
   await label(BOB, 'before');
@@ -243,4 +251,67 @@ test('the draft of a file’s spec, a POST that writes nothing, is not recorded;
 test('REFUSED 403: the record is the owner’s to read, a user bound to view is refused it', async () => {
   const res = await send('GET', '/api/auditevents', VIEWER);
   assert.equal(res.status, 403);
+});
+
+/** A factory `name` with a workflow `dev` of one step, planted, and looked at once: the step's file. */
+const factoryWithDev = async (name: string) => {
+  const tree = path.join(root, 'factories', name, 'tree');
+  const file = path.join(tree, 'workflows', 'dev', 'plan.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.mkdirSync(path.join(root, 'audited-repo'), { recursive: true });
+  fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
+  fs.writeFileSync(file, '---\nkind: step\nplace: folder\nbudget: 5\n---\nPlan the change.\n');
+  plantFactory(
+    root,
+    name,
+    JSON.stringify({
+      volumes: [{ path: path.join(root, 'audited-repo'), readOnly: false }],
+      template: { source: '/t/team', version: '0.1.0', params: {} },
+    }),
+  );
+  await look();
+  return file;
+};
+
+/** One look at every factory's files, as the daemon's loop looks: how many edits made outside Nemia it recorded. */
+const look = () => runWith(engineFor(standIn()), outsideEditsNoticed({ stillAsked: 0 }));
+
+test('a workflow’s file edited on the disk is one entry: the factory, the workflow, the file and what changed in it, made outside Nemia and by nobody named', async () => {
+  const file = await factoryWithDev('edited');
+  const since = `since=${encodeURIComponent(new Date().toISOString())}`;
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('budget: 5', 'budget: 9'));
+  await look();
+  const kept = await entries(since);
+  assert.equal(kept.length, 1);
+  const [edit] = kept.filter(isOutsideEdit);
+  assert.equal(edit?.origin, 'outside');
+  assert.deepEqual(edit?.objectRef, { resource: 'workflows', name: 'dev', namespace: 'edited' });
+  const [changed] = edit?.files ?? [];
+  assert.deepEqual(
+    [edit?.files.length, changed?.path, changed?.change, changed?.added, changed?.removed],
+    [1, 'tree/workflows/dev/plan.md', 'changed', 1, 1],
+  );
+  assert.ok(changed?.diff?.split('\n').includes('+budget: 9'), changed?.diff);
+  assert.ok(edit !== undefined && !('user' in edit) && !('actor' in edit));
+  assert.match(fs.readFileSync(file, 'utf8'), /budget: 9/, 'the edit stands');
+  await look();
+  assert.equal((await entries(since)).length, 1, 'a second look adds none');
+});
+
+test('the same change sent to the api is the entry of its request, and no edit made outside Nemia', async () => {
+  const file = await factoryWithDev('sent');
+  await definitionsIndexed(root);
+  const since = `since=${encodeURIComponent(new Date().toISOString())}`;
+  const url = '/api/namespaces/sent/workflows/dev';
+  const served = (await (await send('GET', url, PERSON_TOKEN)).json()) as Workflow;
+  const put = await send('PUT', url, PERSON_TOKEN, {
+    metadata: { resourceVersion: served.metadata.resourceVersion },
+    spec: JSON.parse(JSON.stringify(served.spec).replace('"budget":5', '"budget":9')),
+  });
+  assert.equal(put.status, 200, await put.clone().text());
+  assert.match(fs.readFileSync(file, 'utf8'), /budget: 9/, 'the change is written');
+  await look();
+  const kept = await entries(since);
+  assert.deepEqual([kept.length, kept.filter(isOutsideEdit).length], [1, 0]);
 });

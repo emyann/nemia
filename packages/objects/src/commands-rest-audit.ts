@@ -21,7 +21,7 @@ export function sinceOf(word: string, now: Date) {
   return found === null || unit === undefined ? undefined : new Date(now.getTime() - Number(found[1]) * unit).toISOString();
 }
 
-/** `nemia audit`: every write the api recorded, newest first. */
+/** `nemia audit`: every write the api recorded and every edit made outside Nemia, newest first. */
 export const AUDIT_WORDS = {
   name: 'audit',
   usage: '[--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]',
@@ -30,7 +30,9 @@ export const AUDIT_WORDS = {
     'endpoint, what it was aimed at, how it was answered and its take-back',
     "where one exists. --user keeps one user's writes, --since 12h (s, m,",
     'h or d) or --since-time <ISO time> keeps the writes after a time.',
-    'Reads are not recorded, and nor are the writes of nemia --local',
+    'Reads are not recorded, and nor are the writes of nemia --local.',
+    "A factory's files changed outside Nemia are listed too, with what",
+    'changed; --user leaves them out, since nothing says who made them',
   ],
   spec: {
     positionals: [],

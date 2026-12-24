@@ -157,6 +157,8 @@ export {
   type AccessChange,
   AUDIT_OUTCOMES,
   type AuditOutcome,
+  OUTSIDE_FILE_CHANGES,
+  type OutsideFileChange,
   CALLER_KINDS,
   type CallerKind,
   APPROVED_BY,

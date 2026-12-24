@@ -15,6 +15,7 @@ import path from 'node:path';
 import { replaceFile } from '../../core/replace.ts';
 import { setsFolderVariable, type HarnessArgs } from '../args.ts';
 import { claudeConfigFile, claudeHome, claudeSeeded, ownBytesOf } from './trust.ts';
+import { settingsObject } from './vocabulary.ts';
 
 /** The needs-auth cache's file name, inside a config folder. */
 const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json';
@@ -50,6 +51,18 @@ export const claudeOwn = (config: HarnessArgs | undefined) => {
   if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return [];
   const folder = config?.harnessFolder;
   return [claudeFolderOf(folder), ...(folder === undefined && !process.env.CLAUDE_CONFIG_DIR ? [claudeConfigFile()] : [])];
+};
+
+/**
+ * What a session of a task was told to read outside its folder, which a wall gives back to it to read alone: the file of its prompt, the
+ * folder of each plugin, and its settings where they are a file, each absolute, a relative one read against the session's folder.
+ * @param task The task's folder and its configuration.
+ */
+export const claudeReads = (task: { cwd: string; config?: HarnessArgs }) => {
+  const flags = task.config?.claude;
+  const settings = flags?.settings !== undefined && settingsObject(flags.settings) === undefined ? flags.settings : undefined;
+  const named = [flags?.appendSystemPromptFile, flags?.systemPromptFile, ...(flags?.pluginDir ?? []), settings];
+  return named.flatMap((file) => (file === undefined ? [] : [path.resolve(task.cwd, file)]));
 };
 
 const Cache = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));

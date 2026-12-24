@@ -206,6 +206,6 @@ for (const [older, old, resources] of [
     assert.deepEqual(stand.stopped, [old]);
     const refiled = stand.specs.at(-1);
     assert.notEqual(refiled?.id, old);
-    assert.deepEqual(refiled?.resources, { requests: { memory: '256Mi' } });
+    assert.deepEqual(refiled?.resources, { requests: { memory: '128Mi' } });
     assert.deepEqual(refiled?.resources, PROGRAM_RESOURCES);
   });

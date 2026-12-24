@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { claudeTranscriptCarried } from './transcript.ts';
-import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, claudeOwn, forgetHeldNeedsAuth } from './folder.ts';
+import type { ClaudeFlags } from './vocabulary.ts';
+import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, claudeOwn, claudeReads, forgetHeldNeedsAuth } from './folder.ts';
 
 const KEYS = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
 const before = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
@@ -29,6 +30,24 @@ afterEach(() => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+});
+
+describe('claudeReads: what a task has Claude Code read is said, for a wall to give it back', () => {
+  const reads = (claude?: ClaudeFlags) => claudeReads({ cwd: '/work', config: claude === undefined ? {} : { claude } });
+  test("the agent's prompt, in either form, its plugins and a settings file, each against the session's folder", () => {
+    assert.deepEqual(reads({ appendSystemPromptFile: '/a/prompt.md', pluginDir: ['/a/one', 'two'], settings: 'set.json' }), [
+      '/a/prompt.md',
+      '/a/one',
+      '/work/two',
+      '/work/set.json',
+    ]);
+    assert.deepEqual(reads({ systemPromptFile: '/a/prompt.md' }), ['/a/prompt.md']);
+  });
+  test('settings given as JSON are no file, and a task that names nothing reads nothing', () => {
+    assert.deepEqual(reads({ settings: '{"outputStyle":"plain"}' }), []);
+    assert.deepEqual(reads(), []);
+    assert.deepEqual(claudeReads({ cwd: '/work' }), []);
+  });
 });
 
 describe("claudeFolderEnv: a task with a folder runs under it and keeps the engine's credentials", () => {

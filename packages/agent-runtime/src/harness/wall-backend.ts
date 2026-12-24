@@ -283,16 +283,22 @@ const installRoot = () => {
  * What a session reads and writes at the machine's own places, besides what the task and the engine gave. A server's token is granted by
  * its folder, so the file the host renames over it as it refreshes is seen by the session, and so is the folder of its login's copy.
  */
-const machineOf = (r: SpawnRequest, own: readonly string[], at: WallAt) => {
+const machineOf = (r: SpawnRequest, own: readonly string[], told: readonly string[], at: WallAt) => {
   const darwin = process.platform === 'darwin';
   const tokens = Object.values(r.mcpTokenFiles ?? {}).map((file) => path.dirname(file));
   const login = r.credentialsFolder === undefined ? [] : [r.credentialsFolder];
   const tmp = darwin && process.env.TMPDIR ? [realOf(process.env.TMPDIR)] : [];
   return {
     writes: [...own, ...tmp].filter(exists).map(realOf),
-    reads: [...(darwin ? [] : LINUX_READS), ...programsOf(process.env), installRoot(), ...tokens, ...login, ...(at.reads ?? [])].filter(
-      exists,
-    ),
+    reads: [
+      ...(darwin ? [] : LINUX_READS),
+      ...programsOf(process.env),
+      installRoot(),
+      ...tokens,
+      ...login,
+      ...told.map(realOf),
+      ...(at.reads ?? []),
+    ].filter(exists),
   };
 };
 
@@ -414,7 +420,7 @@ export const wallBackend = (at: WallAt) => {
       },
       refusals,
     },
-    place: (r, own = []) => {
+    place: (r, own = [], reads = []) => {
       const placement = placementOf(askedOf(r), holds());
       if (placement.kind === 'refused') return { refused: refusals(placement.word) };
       const scoped = host.place(r);
@@ -422,7 +428,7 @@ export const wallBackend = (at: WallAt) => {
       const denied = deniedNow();
       const cwd = realOf(r.cwd);
       const mounts = (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly }));
-      const machine = machineOf(r, own, at);
+      const machine = machineOf(r, own, reads, at);
       const given = { cwd, mounts, writes: machine.writes, reads: machine.reads, denied };
       const first = wallOf(given);
       if (first.kind === 'refused') {
@@ -434,10 +440,7 @@ export const wallBackend = (at: WallAt) => {
         const extra = filesOf(p.files);
         const plan = wallOf({ ...given, writes: [...given.writes, ...extra.writes], reads: [...given.reads, ...extra.reads] });
         if (plan.kind === 'refused') throw new Error(`The wall cannot give a session \`${plan.path}\`: it holds \`${plan.holds}\`.`);
-        const links = linksOf(
-          plan.grants,
-          (r.config?.mounts ?? []).map((m) => m.path),
-        );
+        const links = linksOf(plan.grants, [...(r.config?.mounts ?? []).map((m) => m.path), ...reads]);
         if (process.platform === 'darwin') {
           return { cmd: SEATBELT, args: ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args] };
         }

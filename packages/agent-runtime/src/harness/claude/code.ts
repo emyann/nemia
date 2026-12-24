@@ -28,7 +28,7 @@
 import { Effect, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
-import { claudeOwn } from './folder.ts';
+import { claudeOwn, claudeReads } from './folder.ts';
 import { claudeHandedOn } from './handed.ts';
 import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
@@ -211,6 +211,7 @@ export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signIn
   ({
     name: 'claude',
     own: (r) => claudeOwn(r.config),
+    reads: claudeReads,
     command: (_r, io) => {
       const requestFile = io?.requestFile;
       if (requestFile === undefined)

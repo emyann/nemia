@@ -14,7 +14,7 @@ const VALUES = [
   '[--plate-shape:polygon(0_0,calc(100%-var(--plate-cut))_0,100%_var(--plate-cut),100%_100%,0_100%)]',
   '[--plate-across:linear-gradient(var(--plate-ink),var(--plate-ink))] [--plate-ticks:var(--plate-across)_0_0/8px_1.5px_no-repeat,var(--plate-across)_0_0/1.5px_8px_no-repeat,var(--plate-across)_0_100%/8px_1.5px_no-repeat,var(--plate-across)_0_100%/1.5px_8px_no-repeat,var(--plate-across)_100%_100%/8px_1.5px_no-repeat,var(--plate-across)_100%_100%/1.5px_8px_no-repeat]',
   'data-hovered:[--plate-ground:var(--md-sys-color-surface-container-highest)] data-pressed:[--plate-ground:var(--md-sys-color-outline-variant)]',
-  'data-disabled:[--plate-ink:color-mix(in_srgb,var(--md-sys-color-on-surface)_38%,var(--md-sys-color-surface))]',
+  'data-disabled:[--plate-ink:color-mix(in_srgb,var(--md-sys-color-on-surface)_38%,var(--md-sys-color-background))]',
 ].join(' ');
 
 /** The word in the cell, whichever it is. */

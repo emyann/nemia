@@ -6,14 +6,15 @@
  * their headers served masked, beside Nemia's builtin ones.
  */
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { Schema } from 'effect';
+import { Option, Schema } from 'effect';
 import type { FactoryApply } from '../../../contracts/factory-apply.contract.ts';
 import { factoryApply } from './factoryApply.ts';
-import { UnreadAnswer } from './read.ts';
+import { UnreadAnswer, WriteRefusal } from './read.ts';
 import { SIGN_IN_HELD } from './signInHeld.ts';
 import { askOnMount } from './mounted.ts';
 import {
   type AccessMode,
+  AddOnToMove,
   DEFAULT_NAMESPACE,
   type Factory as FactoryObject,
   type FactoryCommands,
@@ -300,19 +301,44 @@ export const factoryViewQuery = (name: string) =>
  */
 export const setAccess = (name: string, mode: AccessMode, dryRun: boolean) => factories.setAccess(name, mode, dryRun);
 
+/** An upgrade refused because the factory's add-ons must move too: each, with what to send back in the upgrade's `addOns` to move it. */
+export class AddOnsToMove extends WriteRefusal {
+  readonly addOns: readonly AddOnToMove[];
+  /**
+   * @param message What the api said.
+   * @param status The answer's HTTP status.
+   * @param addOns The add-ons to move.
+   */
+  constructor(message: string, status: number, addOns: readonly AddOnToMove[]) {
+    super(message, status);
+    this.addOns = addOns;
+  }
+}
+
+/** The add-ons a Status says an upgrade must also move, `details.addOns`: present only where moving them is all that is left. */
+const MovesOf = Schema.Struct({ details: Schema.Struct({ addOns: Schema.Array(AddOnToMove) }) });
+
+/** How an upgrade's answer is read: its plan or its filing, and a refusal that names add-ons to move as `AddOnsToMove`. */
+const UPGRADE_SCHEMA = Schema.Union([FactoryUpgraded, FactoryUpgradePlan]);
+const UPGRADE_MAY = 'The upgrade may be filed: read the factory again.';
+const plainly = write(UPGRADE_SCHEMA, UPGRADE_MAY);
+const UPGRADE = write(UPGRADE_SCHEMA, UPGRADE_MAY, undefined, (words, status, answer) =>
+  Option.match(Schema.decodeUnknownOption(MovesOf)(answer), {
+    onNone: () => plainly.refuse(words, status, answer),
+    onSome: ({ details }) => new AddOnsToMove(words, status, details.addOns),
+  }),
+);
+
 /**
  * Kept here, not in the `factories` group of objects.ts, which is at its line cap. The upgrade `ask` of the factory `name`, filed, or
  * with `dry` only previewed: the api's answer, a plan or the filing.
  */
 const asked = (name: string, ask: FactoryUpgradeWrite, dry: boolean) =>
-  call(
-    (c) => c.factories.upgrade({ params: { factory: name }, query: dry ? { dryRun: 'All' } : {}, payload: ask }),
-    write(Schema.Union([FactoryUpgraded, FactoryUpgradePlan]), 'The upgrade may be filed: read the factory again.'),
-  );
+  call((c) => c.factories.upgrade({ params: { factory: name }, query: dry ? { dryRun: 'All' } : {}, payload: ask }), UPGRADE);
 
 /**
  * Preview the upgrade `ask` of the factory `name`: the plan the api answered, with its digest. Rejects with a `WriteRefusal` in the
- * package's words.
+ * package's words, an `AddOnsToMove` where the factory's add-ons must move too.
  * @param name The factory's name.
  * @param ask What the upgrade asks: a version, add-ons to attach, move or detach.
  */

@@ -7,10 +7,11 @@ import type { CardAct, ChangeAction } from 'objects';
 
 /**
  * The contract's words are exactly objects' (`CARD_ACTS`, `CHANGE_ACTIONS`), which tsverify cannot import: a word added to one and not the
- * other is no `true`. `declined` is the node's own, and never asked of the contract: a person said no before the card was read.
+ * other is no `true`. `declined` and `refused` are the node's own, and never asked of the contract: a person said no before the card was
+ * read, or the card's factory did as the act was carried out.
  */
-export const CARD_WORDS_ARE_OBJECTS: [Exclude<CardAct, 'declined'>, ChangeAction] extends [ContractAct, CardVerb]
-  ? [ContractAct, CardVerb] extends [Exclude<CardAct, 'declined'>, ChangeAction]
+export const CARD_WORDS_ARE_OBJECTS: [Exclude<CardAct, 'declined' | 'refused'>, ChangeAction] extends [ContractAct, CardVerb]
+  ? [ContractAct, CardVerb] extends [Exclude<CardAct, 'declined' | 'refused'>, ChangeAction]
     ? true
     : never
   : never = true;

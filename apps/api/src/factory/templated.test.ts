@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { BuiltinTemplates, addFactory, factoryText, testPlace } from 'agent-orchestrator/testing';
 import {
@@ -35,6 +35,7 @@ import {
 } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
+import { Status } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { OBJECT_BODY_LIMIT } from '../objects/serve.ts';
 
@@ -410,17 +411,47 @@ describe("a person previews a templated factory's upgrade, files it by its diges
   });
 });
 
+/** The add-on `proof` at `version`, in the folder `at`: a step of `mill`'s workflow that reads the draft again. */
+const proof = (at = path.join(scratch('nemia-api-templated-add-on-'), 'proof'), version = '1.0.0') => {
+  write(
+    path.join(at, 'nemia.yaml'),
+    `apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: proof\n  description: Reads a draft again.\nspec:\n  version: ${version}\n  needs: { template: { name: mill } }\n  hires:\n    press/proof: drafter\n  insert:\n    - { workflow: [press], node: proof, after: draft }\n`,
+  );
+  write(path.join(at, 'steps', 'proof.md'), '---\nkind: step\nplace: git\n---\nRead the draft again.\n');
+  return at;
+};
+
+test('an upgrade whose add-on is behind is a 422 that names the move as data; sent back, it is planned and filed with the version', async () => {
+  const mine = template(scratch('nemia-api-templated-mine-'), 'mill');
+  const at = proof();
+  const url = '/api/factories/lagging/upgrade';
+  await answered(send('POST', '/api/factories', { name: 'lagging', template: { path: mine }, volumes: [`${repo}:rw`], noTrust: true }));
+  await reconciled();
+  const attach = { addOns: [{ path: at }] };
+  const first = await answered<FactoryUpgradePlan>(send('POST', `${url}?dryRun=All`, attach));
+  await answered<FactoryUpgraded>(send('POST', url, { ...attach, plan: first.next.digest }));
+  await reconciled();
+  template(path.dirname(mine), 'mill', '0.2.0');
+  proof(at, '1.1.0');
+  const before = fileOf('lagging');
+  const status = Schema.decodeUnknownSync(Status)(await answered(send('POST', `${url}?dryRun=All`, { to: '0.2.0' }), 422));
+  assert.equal(status.reason, 'Invalid');
+  assert.deepEqual(
+    status.details?.causes?.map(({ reason, field }) => [reason, field]),
+    [['AddOnMoved', 'addOns[proof]']],
+  );
+  assert.deepEqual(status.details?.addOns, [{ name: 'proof', from: '1.0.0', to: '1.1.0', given: { path: at } }]);
+  assert.equal(fileOf('lagging'), before);
+  const ask = { to: '0.2.0', addOns: status.details?.addOns?.map((one) => one.given) };
+  const plan = await answered<FactoryUpgradePlan>(send('POST', `${url}?dryRun=All`, ask));
+  assert.deepEqual(plan.addOns, [{ name: 'proof', from: '1.0.0', to: '1.1.0' }]);
+  await answered<FactoryUpgraded>(send('POST', url, { ...ask, plan: plan.next.digest }));
+  const held = JSON.parse(fileOf('lagging') ?? '{}').template;
+  assert.deepEqual([held.version, held.addOns[0].version], ['0.2.0', '1.1.0']);
+});
+
 describe('a person attaches an add-on sent packed and detaches it by its name; its archive is kept where the factory names it', () => {
   const s = story(test);
-  const proof = () => {
-    const at = path.join(scratch('nemia-api-templated-add-on-'), 'proof');
-    write(
-      path.join(at, 'nemia.yaml'),
-      'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: proof\n  description: Reads a draft again.\nspec:\n  version: 1.0.0\n  needs: { template: { name: mill } }\n  hires:\n    press/proof: drafter\n  insert:\n    - { workflow: [press], node: proof, after: draft }\n',
-    );
-    write(path.join(at, 'steps', 'proof.md'), '---\nkind: step\nplace: git\n---\nRead the draft again.\n');
-    return at;
-  };
   const step = () => path.join(root, 'factories', 'proofed', 'tree', 'workflows', 'press', 'proof.md');
   s.test('its preview names it and writes nothing; filed by that plan, the next pass puts its step in the tree', async () => {
     await answered(send('POST', '/api/factories', { name: 'proofed', template: { name: 'mill' }, volumes: [`${repo}:rw`], noTrust: true }));

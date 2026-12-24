@@ -19,6 +19,7 @@ export type Finding =
   | { kind: 'NetworkBusy'; timeout: number; open: string[] }
   | { kind: 'NotVisible'; timeout: number }
   | { kind: 'NotLoaded'; timeout: number }
+  | { kind: 'NeverCame'; timeout: number; showed: string[] }
   | { kind: 'NotAtRest'; why: 'gone' | 'reading' | 'moving' }
   | { kind: 'NoFrame' }
   | { kind: 'Outside'; names: string[] }
@@ -69,6 +70,8 @@ export function said(finding: Finding) {
       return `not visible after ${finding.timeout} ms`;
     case 'NotLoaded':
       return `the image did not load: no pixels after ${finding.timeout} ms`;
+    case 'NeverCame':
+      return `it did not come in ${finding.timeout} ms: the page shows ${finding.showed.join(', ') || 'nothing of it'}`;
     case 'NotAtRest':
       return {
         gone: 'it is not on the page',

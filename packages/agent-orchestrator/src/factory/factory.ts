@@ -325,6 +325,7 @@ export const FACTORY_CONDITION_REASONS = [
   'NoUpgrade',
   'TemplateInvalid',
   'VersionDrift',
+  'AddOnDrift',
   'Rendered',
   'ParamsChanged',
   'ContentChanged',

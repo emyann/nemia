@@ -721,7 +721,7 @@
     },
     {
       "term": "Card act",
-      "meaning": "what a card node did to one card of its list, or why it left it, as the node's record says it (`StepRecord.sent.cards`): it filed, wrote or removed the card, or the card was filed already, read so already, gone, the run's own, started, written since the step read it, or declined by the person at the gate before it (`CARD_ACTS`, `packages/objects/src/words.ts`).",
+      "meaning": "what a card node did to one card of its list, or why it left it, as the node's record says it (`StepRecord.sent.cards`): it filed, wrote or removed the card, or the card was filed already, read so already, gone, the run's own, started, written since the step read it, declined by the person at the gate before it, or refused for what its item says (`CARD_ACTS`, `packages/objects/src/words.ts`).",
       "type": "CardAct"
     },
     {
@@ -1157,7 +1157,7 @@
     },
     {
       "term": "Status",
-      "meaning": "what every refusal of the api answers, as Kubernetes' `Status` of its `meta` group: `kind`, `apiVersion`, `status: Failure`, the HTTP `code`, a closed `reason`, a `message` that names what to do next, and `details` with the object it is about and a cause for each thing at fault (`Status`, `packages/objects/src/api-errors.ts`). `metadata` is left out, and `details` also carries Nemia's `users`, `exposed` and `pruned`.",
+      "meaning": "what every refusal of the api answers, as Kubernetes' `Status` of its `meta` group: `kind`, `apiVersion`, `status: Failure`, the HTTP `code`, a closed `reason`, a `message` that names what to do next, and `details` with the object it is about and a cause for each thing at fault (`Status`, `packages/objects/src/api-errors.ts`). `metadata` is left out, and `details` also carries Nemia's `users`, `exposed`, `pruned` and `addOns` (the add-ons an upgrade must also move, `AddOnToMove`).",
       "type": "Status",
       "retired": [
         {
@@ -1255,6 +1255,11 @@
     {
       "term": "Step field",
       "meaning": "a cause's `field` naming a workflow's step, as Kubernetes' field paths write a key: `steps[<name>]`, then `.<key>` where one key of the step's file is at fault (`stepField` and `stepOfField`, `packages/objects/src/step-field.ts`)."
+    },
+    {
+      "term": "AddOnMoved",
+      "meaning": "an upgrade refused for an add-on whose place holds another version than the factory has: the upgrade must move it too, as `details.addOns` says where that is all that is left.",
+      "type": "CauseCode"
     },
     {
       "term": "OtherHost",

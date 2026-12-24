@@ -1,13 +1,13 @@
 /**
  * How many filled actions each view of a drawn story holds (`afterEach`, `preview.tsx`): `DESIGN.md`, *Ink and the one action*, gives a
- * view at most one, the look's cut button, and a view is the page and each thing that opens over it, a dialog, a popover's form, a
- * side sheet, each drawn with the `dialog` role. A filled action is the look's cut button but its quiet form; the kit's filled button is
- * refused where it is written (`test/one-action.test.ts`), so it is not counted here.
+ * view at most one, the look's cut button, and a view is the page and each thing that opens over it, a dialog, a popover's form, a side
+ * sheet, each drawn with the `dialog` role. A filled action is the look's cut button but its quiet form, and a FAB; the kit's filled
+ * button is refused where it is written (`test/one-action.test.ts`), so it is not counted here.
  */
 import type { OverFilled, ViewFilled } from '../contracts/one-filled.contract.ts';
 
 /** What a filled action is drawn as. */
-const FILLED = '[data-cut-button]:not([data-quiet])';
+const FILLED = '[data-cut-button]:not([data-quiet]), [data-slot="button"][data-variant="fab"]';
 
 /** What a view open over the page is drawn as. */
 const VIEW = '[role="dialog"], [role="alertdialog"]';

@@ -197,6 +197,10 @@ follows the spec.
   around the kit.
 - **Elevation:** a hairline where Material has a two-layer shadow. On a
   ground nearly black a shadow is not seen, and height says no meaning.
+- **The FAB:** its top right corner is cut, where Material rounds all four,
+  and its words are in capitals, as every filled action's are. It stays at
+  elevation 3 under the pointer, where Material raises it to 4: what floats
+  has one height (*The floating layer*).
 - **A cap in a table row** (the gate's Budgets) is the filled field at 32
   pixels tall with no floating label, where Material's is 56: its column's
   head and its name to a reader say what it is, and a row stays a row.
@@ -330,8 +334,9 @@ There is one button pair, and no third style.
   File, Start a run that is opened, Approve, Try again. At most one to a
   view; a page of equal forms, such as a factory's Settings, has none. A
   view is the page, and each thing that opens over it: a dialog, a
-  popover's form, a side sheet. It is yellow because pressing it is your
-  move, which is what yellow says.
+  popover's form, a grown form, a side sheet. Where the page's one action
+  floats, the FAB is its filled button (*The floating layer*). It is yellow
+  because pressing it is your move, which is what yellow says.
 - **The outlined button** is every other action, in plain ink on an
   `outline` edge: Queue, Remove, Cancel, Send back, and an action repeated
   down a list, such as Start on each card of the inbox, Add in the skill
@@ -624,6 +629,13 @@ right corner, on a button, a frame and a tag alike:
   button) is square, but for the one chosen among a few, which is cut
   (*Choices*).
 
+Two cuts are drawn as a bevelled corner (`corner-shape`), not as a clip: the
+FAB's, 16 pixels, and the plate's it grows into, 12. The kit grows a surface
+from its button's own corner, which a clip would hide, and the FAB's cut
+closes to the plate's as it grows. A browser with no `corner-shape` draws
+both square. A question grown from an outlined button is square, as the
+button is.
+
 A view of square controls alone reads as a form, not as Nemia: the cut on
 its one action and on its frames is what carries the look once colour is
 spent sparingly.
@@ -720,6 +732,31 @@ No shadow, and no colour: height says no meaning. What is raised takes the
 ladder's Raised rung and a hairline that grows plainer as it rises, from
 `outline-variant` to `outline` to the text's ink.
 
+## The floating layer
+
+One thing floats over a page: its one main action, where the page is a list
+that scrolls and the action adds to it. It is a FAB with its words beside its
+icon, 16 pixels from the right and the bottom of the page's column, over the
+machine bar and beside a docked sheet, at every width. The layer leaves room
+under the page, so the last of it is read clear of the FAB. One action is
+never a menu.
+
+What floats has one elevation, level 3, an `outline` hairline: at rest, under
+the pointer and grown.
+
+**Which surface a form takes.**
+
+| The form or the question | Where it is asked |
+| --- | --- |
+| One or two fields, or a question about what can be done again | in place: the FAB or the button grows into it |
+| A decision that cannot be taken back, a long form, or one that must read or look something up before it can be sent | a dialog |
+
+What grows has no scrim and no blur: the page behind is read and scrolled. It
+folds back by Escape, by Cancel and, on a form, by the cross its icon turned
+into. A press outside does not close it, so what was typed is not lost to a
+stray press. One is open at a time. While what it sent is out it stays, and a
+refusal is said in it.
+
 ## Motion
 
 Every change a person causes moves once, from its cause. A thing that opens
@@ -733,6 +770,8 @@ press: a step that newly waits on the person, and a count that changed.
 | --- | --- | --- | --- |
 | A dialog or a side sheet opens | out of its press, in the press's colour for the first quarter | 300 | emphasized decelerate |
 | It closes | back into its press | 200 | emphasized accelerate |
+| A FAB or a button grows into its form or its question | from its own box, corners and colour, where it stands | 300 | emphasized decelerate |
+| It folds back | into the FAB or the button | 200 | emphasized accelerate |
 | A menu or a list of options | unrolls from its control | 200, and 150 to close | the kit's |
 | A card becomes the run it started | from the card's box to the run's head | 300 | emphasized |
 | A card or a row comes | up 8 pixels, fading in | 180 | standard decelerate |
@@ -751,7 +790,7 @@ press: a step that newly waits on the person, and a count that changed.
 
 Times are milliseconds. The press's yellow shows only where the press was the
 yellow one, the gate and New card. It is gone by 75, so no sheet reads as
-yellow.
+yellow. A FAB's yellow turns to the plate's grey as the plate grows.
 
 **What never moves.** A value that ticks: a clock, a cost, tokens. The figures
 of the Stats pages. The frame: the sidebar, the head and the machine bar,

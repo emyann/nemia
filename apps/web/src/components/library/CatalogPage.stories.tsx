@@ -11,6 +11,7 @@ import { upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { CatalogPage } from './CatalogPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
+import { grown } from '../../../.storybook/play';
 
 /** One catalog's page, its read seeded; one story a state: a marketplace, a skill repository with an installed skill, and a label set. */
 const meta: Meta<typeof CatalogPage> = {
@@ -95,7 +96,7 @@ export const RemovedLeaves: Story = {
     const press = within(canvasElement).getByRole('button', { name: 'Remove acme-market' });
     const top = press.getBoundingClientRect().top;
     await userEvent.click(press);
-    const asked = await within(document.body).findByRole('dialog', { name: 'Remove acme-market?' });
+    const asked = await grown('Remove acme-market?');
     await expect(Math.abs(asked.getBoundingClientRect().top - top)).toBeLessThan(3);
     await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(document.querySelector('[data-story-ground]')?.getAttribute('data-at')).toBe('/catalogs'));

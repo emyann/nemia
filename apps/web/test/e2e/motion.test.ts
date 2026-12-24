@@ -619,6 +619,86 @@ test('REFUSED: a card becomes the head of the run it started, once, and of no ot
   }
 });
 
+/** The surface of what grew in place, which alone changes size, from the box of what was pressed to its own. */
+const GROWN = '[data-slot="grow-surface-surface"]';
+
+/**
+ * Has the page hold the next growth or fold of the surface at its first frame and answer it: how long it takes, and the surface's box,
+ * ground and cut at its two ends; none where it is drawn at once.
+ */
+const growth = (page: Page) =>
+  page.evaluate(
+    (part) =>
+      new Promise<{ ms: number; ends: { box: DOMRect; ground: string; cut: string; shape: string }[] } | null>((done) => {
+        const was = document.querySelector(part) !== null;
+        const look = () => {
+          const surface = document.querySelector(part);
+          const moves = surface?.getAnimations() ?? [];
+          if (was !== (surface !== null) && moves.length === 0) return done(null);
+          if (!surface || moves.length === 0) return requestAnimationFrame(look);
+          const ms = Math.max(...moves.map((one) => Number(one.effect?.getComputedTiming().endTime)));
+          const ends = [0, ms - 0.001].map((time) => {
+            for (const one of moves) {
+              one.pause();
+              one.currentTime = time;
+            }
+            const { backgroundColor, borderTopRightRadius } = getComputedStyle(surface);
+            const shape = getComputedStyle(surface).getPropertyValue('corner-top-right-shape');
+            return { box: surface.getBoundingClientRect().toJSON(), ground: backgroundColor, cut: borderTopRightRadius, shape };
+          });
+          for (const one of moves) {
+            one.currentTime = 0;
+            one.play();
+          }
+          return done({ ms, ends });
+        };
+        look();
+      }),
+    GROWN,
+  );
+
+test(
+  'REFUSED: a FAB grows where it stands from its own box, yellow and cut into its plate, and folds back; at once under reduced motion',
+  WAITED,
+  async () => {
+    const id = 'store-addcatalog--grown';
+    for (const still of [false, true]) {
+      const page = await openStory(browser, served.at, 'dark', id, { still });
+      try {
+        await page.keyboard.press('Escape');
+        await page.locator(GROWN).waitFor({ state: 'detached' });
+        const fab = page.getByRole('button', { name: 'Add a catalog' });
+        const [from, yellow] = [
+          await boxOf(page, '[data-variant="fab"]'),
+          await fab.evaluate((it) => getComputedStyle(it).backgroundColor),
+        ];
+        const grows = growth(page);
+        await fab.click();
+        const grown = await grows;
+        await page.waitForFunction((part) => document.querySelector(part)?.getAnimations().length === 0, GROWN);
+        const plate = await boxOf(page, GROWN);
+        const folds = growth(page);
+        await page.keyboard.press('Escape');
+        const folded = await folds;
+        if (still) {
+          assert.deepEqual([grown, folded], [null, null], 'nothing moves for a person who asked for that');
+          continue;
+        }
+        assert.ok(grown && folded, 'it grows and it folds');
+        assert.deepEqual([grown.ms, folded.ms], [300, 200]);
+        const [first, last] = grown.ends;
+        assert.ok(first && same(first.box, from), `it starts on the FAB: ${JSON.stringify([first?.box, from])}`);
+        assert.deepEqual([first.ground, first.cut], [yellow, '16px'], "in the FAB's yellow and its cut");
+        assert.ok(last && same(last.box, plate) && last.cut.startsWith('12'), `and ends as the plate, its cut smaller: ${last?.cut}`);
+        const back = folded.ends[1];
+        assert.ok(back && same(back.box, from), `it folds into the FAB: ${JSON.stringify([back?.box, from])}`);
+      } finally {
+        await page.context().close();
+      }
+    }
+  },
+);
+
 /** Every animation a stylesheet names in what `within` finds, its own layers and pseudo-elements too: which, for how long, how often. */
 const named = (page: Page, within: string) =>
   page.locator(within).evaluateAll((all) =>

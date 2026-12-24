@@ -27,6 +27,7 @@ export { AtWorkSign, FactoryMark } from './FactoryMark';
 export { FileName } from './FileName';
 export { FileTree, type FileTreeRow } from './FileTree';
 export { FileView, type FileContent } from './FileView';
+export { FloatingAction, FloatingColumn } from './FloatingAction';
 export { Glyph, type GlyphName } from './Glyph';
 export { HeldTooltip } from './HeldTooltip';
 export { Marker } from './Marker';

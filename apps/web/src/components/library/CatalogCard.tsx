@@ -1,10 +1,10 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CATALOG_SHAPE_WORDS, type Catalog } from 'objects';
 import { CutFrame, Glyph, PendingButton, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { Body, Button, Popover, PopoverTrigger, Title } from '@/components/ui/ds';
+import { Body, Button, GrowSurface, type GrowSurfacePlacement, GrowTrigger } from '@/components/ui/ds';
 import { catalogQuery, CATALOGS_KEY, catalogsQuery, removeCatalog, updateCatalog } from '@/lib/api/catalogs';
 import { countsLine, staysLine } from '@/lib/catalogWords';
 import { cn } from '@/lib/utils';
@@ -12,16 +12,13 @@ import { Instant } from '@/components/time/Instant';
 import { TrustTag } from './TrustTag';
 
 /** Which way the question grows out of Remove, whose edge it keeps: up from a card's foot, down from a page's head. */
-const GROWS = { up: 'top end', down: 'bottom start' } as const;
-
-/** The height of Remove (the kit's `xsmall`), which the question is laid back over, so it opens where the button stands. */
-const OVER_BUTTON = -32;
+const GROWS = { up: 'top end', down: 'bottom start' } as const satisfies Record<string, GrowSurfacePlacement>;
 
 /**
- * Remove, which grows where it stands into its question: the kit's popover laid over the button, unrolled from its edge, with no scrim. It
- * says what stays installed; Cancel, Escape or a press outside folds it back and returns the focus to the button. While the removal is
- * out it stays, and a refusal is said in it. While it is open the page behind it is inert and takes no focus, so once the catalog is
- * removed its close is drawn at once (`flushSync`), before `onRemoved`, which may then put the focus where it goes.
+ * Remove, which grows where it stands into its question, by the kit's growing part, with no scrim. It says what stays installed; Cancel or
+ * Escape folds it back and returns the focus to the button. While the removal is out it stays, and a refusal is said in it. While it is
+ * open the kit holds the focus inside it, so once the catalog is removed its close is drawn at once (`flushSync`), before `onRemoved`,
+ * which may then put the focus where it goes.
  */
 function RemoveCatalog({
   catalog,
@@ -36,7 +33,6 @@ function RemoveCatalog({
 }) {
   const { name } = catalog.metadata;
   const queryClient = useQueryClient();
-  const heading = useId();
   const [asking, setAsking] = useState(false);
   const remove = useMutation({
     mutationFn: () => removeCatalog(name),
@@ -49,26 +45,24 @@ function RemoveCatalog({
     },
   });
   return (
-    <PopoverTrigger
+    <GrowTrigger
       isOpen={asking}
       onOpenChange={(open) => {
         if (remove.isPending) return;
-        remove.reset();
+        if (open) remove.reset();
         setAsking(open);
       }}
     >
       <Button variant="outlined" size="xsmall" aria-label={`Remove ${name}`} isDisabled={isDisabled} data-catalog-remove>
         Remove
       </Button>
-      <Popover
-        aria-labelledby={heading}
+      <GrowSurface
+        head="title"
+        title={`Remove ${name}?`}
         placement={GROWS[grows]}
-        offset={OVER_BUTTON}
-        className="flex max-h-[inherit] w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto"
+        className="w-96"
+        classNames={{ title: 'break-words', body: 'flex flex-col gap-3' }}
       >
-        <Title size="medium" component="h2" id={heading} className="break-words">
-          Remove {name}?
-        </Title>
         <Body size="small" component="p" className="text-on-surface-variant" data-catalog-stays>
           {staysLine(catalog.status.items)} Add the catalog again to get it back.
         </Body>
@@ -81,8 +75,8 @@ function RemoveCatalog({
             Remove
           </PendingButton>
         </div>
-      </Popover>
-    </PopoverTrigger>
+      </GrowSurface>
+    </GrowTrigger>
   );
 }
 

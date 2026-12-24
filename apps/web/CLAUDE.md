@@ -69,8 +69,11 @@ root.
 - A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`lib/useScrollMark.ts`) writes on what scrolls.
 - The CLI also raises packages the kit already accepts, and writes each with a caret: after an update put back every line of
   `package.json` the release's notes do not name, and take the lockfile again with `npm install`.
-- `GrowTrigger` and `GrowSurface`, a button or a FAB that grows into a surface where it stands, come from the kit's door; no page uses
-  them yet.
+- `GrowTrigger` and `GrowSurface`, a button or a FAB that grows into a surface where it stands, come from the kit's door. The board's
+  FAB and grown plate are recipes of the look's (`look/grow.recipe.ts`), cut by `corner-shape: bevel` and not by the look's clip, since the
+  kit grows the surface from its button's computed corners, ground and shadow; no other file may write a `corner-shape`
+  (`test/look.test.ts`). A grown surface takes no pointer for its first 500 ms and stays 200 ms as it folds: a story opens it by `grown`
+  (`.storybook/play.ts`).
 - The shadcn skill's CLI runs from `apps/web` (where `components.json` is), and `@/` is declared once, in `tsconfig.json`'s `paths`;
   Vite reads it from there (`resolve.tsconfigPaths` in `vite.config.ts`).
 
@@ -111,7 +114,7 @@ shape, where the kit's ground would fill the cut corner square, `CutTag` for a t
 with a cut corner, which takes off the border, ring and outline of what it holds and draws its own edge with `edge` (an outlined tag,
 a hairline) and its own focus ring in its cut, `CutBubble` for the agent's words in a cut bubble, `CutIconPress` for the kit's tonal
 icon button in a cut (a composer's send), `CutButton` for the filled cut button that is a link to a route and `CutPress` for the one that is pressed,
-`CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `MotionRoot`, `MovingGroup`, `Moving`, `useEmptied` and `PageFade` for what comes and goes (`look/Moving.tsx`, the one file of the components that imports Motion: a card or row that comes or goes, a list's empty form drawn once the last has gone, a page's content rising in, or sliding along the frame's tabs, under a still frame; the rule is `DESIGN.md`, *Motion*), `travelFrom` and `Travelled` for a card that becomes the head of the run it started (`data-travels` names the card, `look/Travelled.tsx`), `useArrivals` for whether a key has newly come to a list that waits on the person, which the caller writes as `data-arrives` on what wears `data-wait-edge` or `data-wait-ring` (`look/arriving.css`), `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
+`CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `MotionRoot`, `MovingGroup`, `Moving`, `useEmptied` and `PageFade` for what comes and goes (`look/Moving.tsx`, the one file of the components that imports Motion: a card or row that comes or goes, a list's empty form drawn once the last has gone, a page's content rising in, or sliding along the frame's tabs, under a still frame; the rule is `DESIGN.md`, *Motion*), `travelFrom` and `Travelled` for a card that becomes the head of the run it started (`data-travels` names the card, `look/Travelled.tsx`), `useArrivals` for whether a key has newly come to a list that waits on the person, which the caller writes as `data-arrives` on what wears `data-wait-edge` or `data-wait-ring` (`look/arriving.css`), `FloatingAction` for a page's one main action, a FAB that floats over its column, drawn from anywhere in the page into the floating layer the root route puts at the column's foot (`FloatingColumn`; `DESIGN.md`, *The floating layer*), `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
 a page's name; `Sticker` for a tile that carries a number and `StatTile` for one over its breakdown; `BreakdownRows` for a breakdown's rows and
 `BreakdownPreview` for one hung off a focusable trigger of your own; `GraphMark` for any small graph, a workflow's shape alone or a run of it painted by its marks, at `xs`, `s` and `m` (a workflow's takes `starts`, a bolt or a clock at its left, `named`, each step's agent under its name at `m`, and `wrap`, a press that opens the step: `pressStep`; a run's takes `picked`, the step whose handoffs are drawn as arcs with a packet chip each, whose rule is `handoffsOf`, `lib/handoffs.ts`: three of its laws proved by `contracts/hand-offs.contract.ts`, four tested by `test/handoffs.test.ts` (`handoffsTestedSpec`), and `fit`, to draw at the largest of m, s and xs its box holds; `MarkOutline` is one node's outline alone, for a table or a legend); `MarkLegend` for the legend of those marks behind an (i);
 `Run` for a run at any of its five sizes, from its mark in a sentence to its opened panel (`RunMeta`, `RunClock` and
@@ -414,7 +417,7 @@ here.
   meanings at `DESIGN.md`'s table (*For and against*), held by `test/meanings.test.ts` with contrast, and drawn only by the look's `Diff`
   part (`DiffLines`, `DiffCount`, `DiffBar`, `DiffSquares`) and its `ForAgainst` part (`FenceCount`, `FigureMove`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
   hue, and refuses a tint named in any other file.
-- A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`; every
+- A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`, or the page's FAB; every
   other action is the kit's outlined button, and a text action is the look's `TextLink` (`DESIGN.md`, *Ink and the one action*). A
   button of the kit's drawn filled, as words alone or in a variant it cannot read is refused where it is written, with no
   baseline (`buttonForms`, `test/stories.ts`, held by `test/one-action.test.ts`), and a story whose view holds two filled actions
@@ -696,7 +699,7 @@ e2e page*.
 
 - A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/Moving.tsx`, by the kit's `RecipesProvider`), which
   the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
-  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` holds a table's and a grid list's rows
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is flat in `DESIGN.md`'s reference block, and
   `test/motion.test.ts` refuses any curve of the theme that overshoots.

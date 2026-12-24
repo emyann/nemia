@@ -5,6 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { MARKETPLACE } from '../../../.storybook/fixtures/catalogs';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { holding } from '../../../.storybook/held';
+import { grown } from '../../../.storybook/play';
 import { CatalogCard } from './CatalogCard';
 
 /** One catalog's card, and what a person does to it: read it again, or remove it, the question asked where Remove stands. */
@@ -22,13 +23,10 @@ export default meta;
 
 type Story = StoryObj<typeof CatalogCard>;
 
-/** The question, which is drawn over the page and not in the card. */
-const question = () => within(document.body).findByRole('dialog', { name: 'Remove acme-market?' });
-
-/** Presses Remove on the card and answers its question. */
+/** Presses Remove on the card and answers its question, which is drawn over the page and not in the card, once it takes a pointer. */
 const ask = async (canvasElement: HTMLElement) => {
   await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove acme-market' }));
-  return question();
+  return grown('Remove acme-market?');
 };
 
 /** At rest: what the catalog holds, when it was read, and Update and Remove at its foot. */
@@ -48,7 +46,10 @@ export const Narrow: Story = {
   ),
 };
 
-/** Remove pressed: the question stands over the button and holds the focus; Escape and Cancel each fold it back to the button. */
+/**
+ * Remove pressed: it grows into the question, which keeps its foot and its end edge and holds the focus; Escape and Cancel each fold it
+ * back to the button.
+ */
 export const Asking: Story = {
   tags: ['overlay'],
   play: async ({ canvasElement }) => {
@@ -62,7 +63,8 @@ export const Asking: Story = {
     const asked = await ask(canvasElement);
     await expect(asked.querySelector('[data-catalog-stays]')).toHaveTextContent('1 plugin stays installed');
     const box = asked.getBoundingClientRect();
-    await expect(box.left < foot.left && box.top < foot.top && Math.abs(box.bottom - foot.bottom) < 3).toBe(true);
+    await expect(box.left < foot.left && box.top < foot.top).toBe(true);
+    await expect(Math.max(Math.abs(box.bottom - foot.bottom), Math.abs(box.right - foot.right))).toBeLessThan(1);
   },
 };
 
@@ -88,7 +90,7 @@ export const Removing: Story = {
     await expect(asked.getByRole('button', { name: 'Remove' })).toHaveAttribute('aria-disabled', 'true');
     await expect(asked.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     await userEvent.keyboard('{Escape}');
-    await expect(await question()).toBeInTheDocument();
+    await expect(await grown('Remove acme-market?')).toBeInTheDocument();
   },
 };
 

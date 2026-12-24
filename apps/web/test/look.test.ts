@@ -116,12 +116,12 @@ export const ringedCut = (source: string) =>
   ] satisfies string[];
 
 /**
- * Each cut written in `source`, a file's text: a clip path in either spelling, a polygon, and a call of the look's cut geometry. A cut
- * is the look's own, drawn by its parts (`src/components/look`), so a file outside it that writes one is cutting by hand, where a part
- * keeps the edge along the diagonal and what it holds inside it.
+ * Each cut written in `source`, a file's text: a clip path in either spelling, a polygon, a corner's shape (a bevel is a cut), and a call
+ * of the look's cut geometry. A cut is the look's own, drawn by its parts (`src/components/look`), so a file outside it that writes one
+ * is cutting by hand, where a part keeps the edge along the diagonal and what it holds inside it.
  */
 export const handCuts = (source: string) =>
-  (source.match(/clipPath|clip-path|polygon\(|\bcut(?:Shape|Ring|Points|Edge|Hold)\(/g) ?? []) satisfies string[];
+  (source.match(/clipPath|clip-path|corner-shape|cornerShape|polygon\(|\bcut(?:Shape|Ring|Points|Edge|Hold)\(/g) ?? []) satisfies string[];
 
 /** The files of `src` that may import Motion: the look's motion parts, and the file that loads its features, by their paths from `src`. */
 const MOTION_FILES = ['components/look/Moving.tsx', 'lib/motionFeatures.ts'];
@@ -204,6 +204,11 @@ describe("the cut and the grain in the board's source: no ring a clip breaks, th
       handCuts("'[clip-path:polygon(0_0)]' cutRing(10, 2, 3) cutPoints(10) cutEdge(10, 1) cutHold(10, 2)"),
       ['clip-path', 'polygon(', 'cutRing(', 'cutPoints(', 'cutEdge(', 'cutHold('],
       'every other spelling of a cut is found',
+    );
+    assert.deepEqual(
+      handCuts("'[corner-shape:bevel]' style={{ cornerShape: 'bevel' }}"),
+      ['corner-shape', 'cornerShape'],
+      'a bevelled corner',
     );
     assert.deepEqual(handCuts("'bg-surface-container-highest px-3.5 py-2.5'"), [], 'a plain class string is none');
     const sources = filesUnder(SRC).filter((file) => !file.startsWith('components/look/') && ours(`src/${file}`));

@@ -75,13 +75,16 @@ harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-ex
 
 **What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
 harness writes of its own (`HarnessSpec.own`, Claude Code's config folder, Codex's home)
-and the run's own files the runner named; and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
+and the run's own folder, `<run>.own` beside its run file (`src/harness/detached/own-folder.ts`), where it writes its closeout, its hold, its
+bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
 Claude Code its prompt's file, its plugins' folders and a settings file), the system's folders and the file that names its name servers, the folders of `PATH`, the program's, the runtime's install, the
 folder of each of its own remote servers' tokens, the folder of its login's copy and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
 token and its expiry; the refresh token stays in the runtime's store, outside the wall, and only the host spends it (`mcp-token.ts`). It is the folder
 and not the file, since a bound file stays the one that was there at the start and a file the host renames into a bound folder is seen. It keeps the rest of the home, the runtime's store and the engine's
 `wall.denied` (the orchestrator hands its store root and Nemia's client config), and the folder Claude Code keeps every sign-in in. What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
-**refused** with words naming both, never started with a weaker wall. `readOnly` is the system's for every process the session starts.
+**refused** with words naming both, never started with a weaker wall. A file or folder the runner names to write is one it has made: one that is
+not there refuses the start, and is never widened to the folder around it. A read-only mount may name the session's own folder, which it then
+reads and does not write: the orchestrator mounts so the frozen home a step starts in. `readOnly` is the system's for every process the session starts.
 
 **Claude Code's own sign-ins are copied, not granted.** Claude Code keeps the account's login and every server's browser sign-in, refresh
 tokens included, in one `.credentials.json`, which no path of a wall can split. So its folder is kept from every walled session, and the host
@@ -118,7 +121,8 @@ cannot be written the spawn is refused, naming the folder. On macOS the sign-ins
 
 The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
 git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, and a check's reach by its
-`test/check-wall.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`.
+`test/check-wall.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`. Beside them `test/walled-grants.boundary.test.ts`
+lists every path a filed session may write, each with why it is safe or which part or card still owes its closing: a grant no row names fails it.
 
 ## A privileged harness
 

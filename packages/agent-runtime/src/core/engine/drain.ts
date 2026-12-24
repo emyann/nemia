@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
+import { ownBytesOf } from '../own-bytes.ts';
 import { replaceFile } from '../replace.ts';
 import { instantNow } from './now.ts';
 
@@ -56,14 +57,15 @@ const HolderDrainSchema = Schema.Struct({ ...ProcessSchema.fields, by: Schema.op
 export type HolderDrain = typeof HolderDrainSchema.Type;
 
 /**
- * What `file` holds as JSON, through `decode`; `null` where it is absent, no JSON, or does not decode.
+ * What `file` holds as JSON, through `decode`; `null` where it is absent, no JSON, or does not decode. Read as a file a session can write
+ * (`ownBytesOf`), since a job's hold and what it heard of the plan are: a link, a FIFO or a folder there reads as absent.
  * @param file The path of the file to read.
  * @param decode The schema's decoder of the parsed JSON, answering none for a value it refuses.
  */
 export const decodedFile = <A>(file: string, decode: (u: unknown) => Option.Option<A>) => {
-  let text: string;
+  let text: string | undefined;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = ownBytesOf(file)?.toString('utf8');
   } catch {
     return null;
   }

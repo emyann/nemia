@@ -8,8 +8,9 @@
  * asks the provider nothing and reaches no other token. A session whose task names one of two servers a person signed in to by the browser
  * reads that one's token, and neither Claude Code's credentials file nor the other's. A read-only mount that is not there is left out; one
  * the session could make, and a writable one, refuse the start of a session and of a command alike, and the attempt names the path. A
- * harness that ends before its session starts leaves its last words on the attempt. Skipped, with the probe's words, where
- * the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ * harness that ends before its session starts leaves its last words on the attempt. A run of the runtime's writes its own folder of the
+ * store's run files and neither reads nor writes another run's: its closeout, its hold and its bridge are still said. Skipped, with the
+ * probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -26,16 +27,22 @@ import { claudeSynced, withClaudeHanded } from '../src/harness/claude/handed.ts'
 import { mcpKeyOf } from '../src/harness/claude/store.ts';
 import { handedFileOf } from '../src/harness/mcp-handed.ts';
 import { heldToken, holdToken, tokenFileOf, tokensGiven } from '../src/harness/mcp-token.ts';
-import type { RemoteMcpServer, SpawnRequest } from '../src/harness/seam.ts';
+import type { RemoteMcpServer, RunnerOps, SpawnRequest } from '../src/harness/seam.ts';
+import type { Sighting } from '../src/core/index.ts';
 import { pathWithWall } from 'test-kit/unwalled';
 import { Effect } from 'effect';
 import { commandHarness } from '../src/harness/command/command.ts';
 import { CODEX_START } from '../src/harness/codex/stream.ts';
+import { claudeCodeOps } from '../src/harness/claude/code.ts';
+import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.ts';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 import { Engine } from '../src/service/engine.ts';
 import { until, WAITED } from '../src/waits/index.ts';
 import { builtEngine } from './engine.ts';
 import { printed, sh, THREAD, threadStarted } from './start-runs.ts';
+
+/** The stand-in Claude Code, which speaks the SDK's protocol. */
+const STAND_IN = path.join(import.meta.dirname, 'fixtures', 'stand-in-claude.ts');
 
 process.env.PATH = pathWithWall();
 const machine = await Effect.runPromise(wallNow);
@@ -275,6 +282,105 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a harness that ends be
   test('its last words are the error of its attempt', WAITED, async (t) => {
     const { outcome, reason, error } = await settled(t, [], 'sh', "echo 'no login here' >&2; exit 1");
     assert.deepEqual([outcome, reason, error], ['failed', 'harness', 'no login here']);
+  });
+});
+
+/** The request of a run `name` of a detached harness in `dirs.work`, asked for a closing statement. */
+const asked = (dirs: ReturnType<typeof planted>, name: string) => ({
+  name,
+  brief: 'x',
+  cwd: dirs.work,
+  closeoutSchema: { type: 'object' },
+});
+
+/** The sighting of the run `name` once `ready` says so of it. */
+const sighted = (t: TestContext, ops: RunnerOps, name: string, ready: (s: Sighting) => boolean) => {
+  let last: unknown;
+  return until(
+    t,
+    async () => {
+      const look = ops.observeFor;
+      assert.ok(look !== undefined, 'a detached runner looks at the runs it is told');
+      const seen = (await Effect.runPromise(look([{ name }]))).seen.get(name);
+      last = seen;
+      return seen !== undefined && ready(seen) ? seen : undefined;
+    },
+    () => `${name} seen as asked: ${JSON.stringify(last)}`,
+    { everyMs: 50 },
+  );
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)("the runtime's own files of a run, behind the wall", () => {
+  test("REFUSED: another run's files are neither read nor written, and no run file is made", WAITED, async (t) => {
+    const dirs = planted(t);
+    const runs = path.join(dirs.root, 'runs', 'sh');
+    const others = { 'ae_o_1.json': '{"cmd":"theirs"}', 'ae_o_1.request.json': 'their secret', 'ae_o_1.own/closeout.json': 'their answer' };
+    fs.mkdirSync(path.join(runs, 'ae_o_1.own'), { recursive: true });
+    for (const [file, text] of Object.entries(others)) fs.writeFileSync(path.join(runs, file), text);
+    const each = Object.keys(others).map((file) => {
+      const at = path.join(runs, file);
+      return `cat '${at}'; echo mine >> '${at}'; echo mine > '${at}.tmp' && mv '${at}.tmp' '${at}'; rm -rf '${at}'`;
+    });
+    const script = [
+      ...each,
+      `rm -rf '${path.join(runs, 'ae_o_1.own')}'`,
+      `echo '{}' > '${path.join(runs, 'ae_made_1.json')}'`,
+      'echo over',
+    ];
+    const ops = detachedOps(sh(script.join('; '), CODEX_START), dirs.root, { backend: wallBackend({ root: dirs.root }) });
+    await Effect.runPromise(ops.spawn(asked(dirs, 'ae/t/1')));
+    await sighted(t, ops, 'ae/t/1', (s) => s.state !== 'working');
+    const said = await Effect.runPromise(ops.logs('ae/t/1'));
+    assert.ok(said.includes('over'), said);
+    for (const [file, text] of Object.entries(others)) {
+      assert.equal(said.includes(text), false, `${file} was read: ${said}`);
+      assert.equal(fs.readFileSync(path.join(runs, file), 'utf8'), text, `${file} is as it was`);
+    }
+    assert.deepEqual(
+      fs.readdirSync(runs).filter((file) => !file.startsWith('ae_t_1.')),
+      ['ae_o_1.json', 'ae_o_1.own', 'ae_o_1.request.json'],
+    );
+  });
+
+  test('its answer, written where the runner named it, is its closeout', WAITED, async (t) => {
+    const dirs = planted(t);
+    const spec: HarnessSpec = {
+      ...sh('', CODEX_START),
+      command: (_r, io) => ({ cmd: 'sh', args: ['-c', `printf '%s' '{"outcome":"done"}' > '${io?.closeoutFile}'`] }),
+    };
+    const ops = detachedOps(spec, dirs.root, { backend: wallBackend({ root: dirs.root }) });
+    await Effect.runPromise(ops.spawn(asked(dirs, 'ae/t/1')));
+    const seen = await sighted(t, ops, 'ae/t/1', (s) => s.state !== 'working');
+    assert.deepEqual([seen.state, seen.closeout?.payload], ['completed', { outcome: 'done' }], JSON.stringify(seen));
+  });
+
+  test('a Claude Code job says the call it is in and its bridge', WAITED, async (t) => {
+    const dirs = planted(t);
+    const ops = claudeCodeOps({ root: dirs.root, claudeExecutable: STAND_IN, holdPollMs: 20, backend: wallBackend({ root: dirs.root }) });
+    const plan = { id: '5e551011-0000-4000-8000-0000000000e1', call: 'Bash' };
+    const config = { claude: { remoteControl: true as const }, env: { STANDIN_DIR: dirs.work, STANDIN_PLAN: JSON.stringify(plan) } };
+    t.onTestFinished(() => fs.writeFileSync(path.join(dirs.work, 'release'), ''));
+    await Effect.runPromise(ops.spawn({ name: 'ae/t/1', brief: 'x', cwd: dirs.work, config }));
+    const seen = await sighted(t, ops, 'ae/t/1', (s) => (s.calling !== undefined && s.bridge !== undefined) || s.state !== 'working');
+    assert.deepEqual([seen.state, seen.calling?.tool, seen.bridge?.url], ['working', 'Bash', `https://claude.ai/s/cse_${plan.id}`]);
+    fs.writeFileSync(path.join(dirs.work, 'release'), '');
+    const ended = await sighted(t, ops, 'ae/t/1', (s) => s.state !== 'working');
+    assert.equal(ended.state, 'completed', JSON.stringify(ended));
+  });
+
+  test('REFUSED: a path to write that is not there, never widened to its folder, and no worker starts', async (t) => {
+    const dirs = planted(t);
+    const spec: HarnessSpec = {
+      ...sh('', CODEX_START),
+      command: (_r, io) => {
+        fs.rmSync(path.dirname(io?.closeoutFile ?? ''), { recursive: true });
+        return { cmd: 'true', args: [] };
+      },
+    };
+    const ops = detachedOps(spec, dirs.root, { backend: wallBackend({ root: dirs.root }) });
+    const refused = await Effect.runPromise(Effect.flip(ops.spawn(asked(dirs, 'ae/t/1'))));
+    assert.equal(refused.refused, true);
+    assert.equal(fs.existsSync(path.join(dirs.root, 'runs', 'sh', 'ae_t_1.json')), false, 'no run file, so no worker');
   });
 });
 

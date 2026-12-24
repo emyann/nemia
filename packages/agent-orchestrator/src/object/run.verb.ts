@@ -31,7 +31,6 @@ import { stepRaise } from '../retry/index.ts';
 import { gatesOf, stepStatus } from '../status/status.ts';
 import { sendBackOf } from '../merge/merge.ts';
 import { mergeReads } from '../merge/merge.verb.ts';
-import { writtenFor } from '../condition/condition.ts';
 import { budgetWord } from '../money/money.ts';
 import { runInputGraph } from '../summary/graph.ts';
 import { bare, tryOf } from '../summary/reads.verb.ts';
@@ -58,7 +57,6 @@ import { owedBy, type DutyTold } from '../duty/index.ts';
 import { dutyTelling } from '../duty/duty.verb.ts';
 import { setupOf } from '../setup/index.ts';
 import { teardownOf } from '../teardown/index.ts';
-import { stepChecks } from '../step/step.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepsReading, triesIn } from './read.verb.ts';
@@ -267,18 +265,14 @@ const sendBackIn = ({ run, steps, views, judged }: StepAt, step: StepSpec | unde
 };
 
 /**
- * What a step at work is about, as the step serves it (`now`): the first sentence of the first condition its check waits on that is
- * written Unknown for its try, or, while its session runs, what its work was sent back for. Nothing for any other step.
+ * What a step at work is about, as the step serves it (`now`): the condition its check waits on, in one sentence (`Judged`'s `awaited`),
+ * or, while its session runs, what its work was sent back for. Nothing for any other step.
  */
 const nowIn = ({ run, judged }: StepAt, step: StepSpec | undefined) => {
   if (!step) return {};
+  const awaited = judged.awaited.get(step.name);
+  if (awaited !== undefined) return { now: awaited.words };
   const reason = judged.codes.get(step.name)?.reason;
-  if (reason === 'Checking') {
-    const words = stepChecks(step)
-      .flatMap((c) => (c.condition === undefined ? [] : [writtenFor(run, step.name, c.condition)]))
-      .find((c) => c?.status === 'Unknown' && c.message !== '')?.message;
-    return words === undefined ? {} : { now: firstSentence(words) };
-  }
   const why = reason === 'Running' ? run.steps[step.name]?.tries?.at(-1)?.sentBack?.message : undefined;
   return why === undefined ? {} : { now: `sent back: ${firstSentence(why)}` };
 };

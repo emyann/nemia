@@ -394,7 +394,7 @@ export const RunStepStatus = Schema.Struct({
   filesError: NullString.annotate({ description: "Why the step's folder could not be read; null where it was." }),
   note: NullString.annotate({
     description:
-      'What nemia get runs prints beside the step, for one tried again or in a loop past its first round (try 2, by retries: 1; round 2 of 3); null where it prints nothing.',
+      'What nemia get runs prints beside the step, for one tried again or in a loop past its first round (try 2, by retries: 1; round 2 of 3), but not the condition it waits on, which now says; null where it prints nothing.',
   }),
   roundDue: Schema.Boolean.annotate({ description: "Whether a looping step's next round is due, which its note words." }),
   needs: NullString.annotate({
@@ -451,7 +451,7 @@ export const RunStepStatus = Schema.Struct({
   now: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'What the step at work is about, in one sentence: the first sentence of the condition its check waits on, where one is written Unknown for its try, or sent back and what for, where its work was sent back; absent otherwise.',
+        'What the step at work is about, in one sentence: the condition it waits on, with its state, its subject and the first sentence of its message (waits on ci (Running, #12): the tests run), or sent back and what for, where its work was sent back; absent otherwise.',
     }),
   ),
   said: List(Said).annotate({ description: "Words said to the step's session while it ran (nemia say), as the engine journalled them." }),

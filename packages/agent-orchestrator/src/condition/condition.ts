@@ -2,19 +2,20 @@
  * What a step's condition means (agent-orchestrator): where a check that waits on one stands off what was written for it
  * (`conditionStanding`, proved by contracts/condition-standing.contract.ts), whether a caller may write it (`conditionWriteRefusal`,
  * proved by contracts/condition-write.contract.ts) and whether what it says may be kept (`conditionSaidRefusal`, proved by
- * contracts/condition-said.contract.ts), and the file a write is kept in, read on every pass and laid on the run's record
+ * contracts/condition-said.contract.ts), whether the command that writes it by hand is offered (`conditionByHand`, proved by
+ * contracts/condition-by-hand.contract.ts), and the file a write is kept in, read on every pass and laid on the run's record
  * (`personConditions`, `withConditions`, `unconditioned`), as a person's route is (`src/route/person-route.ts`). Pure: the verb writes,
  * the pass reads, and nothing is carried between them.
  */
+import type { ByHandReason, ConditionByHand } from '../../contracts/condition-by-hand.contract.ts';
 import type { ConditionOverdue } from '../../contracts/condition-overdue.contract.ts';
 import type { ConditionRejudged } from '../../contracts/condition-rejudged.contract.ts';
 import type { ConditionStanding } from '../../contracts/condition-standing.contract.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
 import type { ConditionSaidRefusalOf } from '../../contracts/condition-said.contract.ts';
-import type { CheckUnblock, ConditionReason } from 'objects';
-import type { Actor } from 'objects';
-import { checkTaskId, type ConditionWritten, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
+import { type Actor, type CheckUnblock, type ConditionByHand as ByHandOffer, type ConditionReason, waitShownOf } from 'objects';
+import { checkTaskId, firstSentence, type ConditionWritten, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import { checkStandings } from '../check/index.ts';
 
@@ -200,45 +201,89 @@ export const standingOfCondition = (run: Pick<Run, 'steps'>, step: string, name:
   conditionStanding(writtenFor(run, step, name), (run.steps[step]?.tries?.length ?? 0) + 1);
 
 /**
- * What a step says while its checks wait on conditions that are not decided: for each, that it is not written for this try, or written
- * Unknown with its message, and what to do next. With `writerOf`, who writes it: the program of its factory that does, running, not yet
- * filed or down with what to type, or that none does; without, that its program runs in the factory (`nemia get runs`). A person may always
- * write it (`nemia condition`). Empty where every condition is decided.
+ * Whether the command that writes a condition by hand is offered, and why: null where the condition is decided, and where its writer runs
+ * within the hour or was not read.
+ * @param waited Whether the condition is decided for the step's try, where the program that writes it stands, and whether it is overdue.
+ */
+export const conditionByHand: ConditionByHand = (waited) => {
+  if (waited.decided) return null;
+  if (waited.writer === 'Absent' || waited.writer === 'Down') return waited.writer;
+  if (waited.writer === 'Pending' || waited.writer === 'Waiting') return 'Pending';
+  return waited.overdue ? 'Overdue' : null;
+};
+
+/** Where the program that writes a condition stands: `Unread` where the factory's programs were not read, `Absent` where none writes it. */
+const writerStands = (writer: ConditionWriter | undefined) => (writer === undefined ? 'Unread' : writer === null ? 'Absent' : writer.phase);
+
+/** What is wrong and what mends it, for each reason the command is offered, off the program that writes the condition. */
+const MENDS = {
+  Absent: () => 'No program of its factory writes this condition: write it by hand, or add the program that does.',
+  Down: (writer) =>
+    `The program ${writer?.program} is down and the runtime will not restart it: change its \`run:\` in programs/<name>/program.yaml and apply the template again (nemia factory upgrade), or restart the daemon.`,
+  Pending: (writer) =>
+    writer?.phase === 'Waiting'
+      ? `The program ${writer.program} waits to start${writer.message === undefined ? '' : `: ${writer.message}`}.`
+      : `The program ${writer?.program} is not started yet: the daemon starts it within seconds (nemia up keeps it).`,
+  Overdue: () => 'It has been written Unknown for an hour or longer: see what its message says, or write it by hand.',
+} satisfies Record<ByHandReason | ByHandOffer['reason'], (writer: ConditionWriter | undefined) => string>;
+
+/**
+ * The offers to write by hand the conditions a step waits on (`StepCondition.byHand`), by the condition's name: only those
+ * `conditionByHand` offers.
  * @param run The run, whose step record holds what was written for the try the step is on.
- * @param runId The run's id, which the command to type names.
  * @param step The step's name.
  * @param names The conditions the step's checks wait on.
- * @param writerOf Who writes a condition in the run's factory, as `programsStanding` read it; left out, not said.
+ * @param read Who writes a condition in the run's factory, left out where its programs were not read; and the pass's clock, in milliseconds
+ *   since the epoch, left out where no wait is timed.
+ */
+export const byHandOffers = (
+  run: Pick<Run, 'id' | 'steps'>,
+  step: string,
+  names: readonly string[],
+  read: { readonly writerOf?: ((condition: string) => ConditionWriter) | undefined; readonly now?: number | undefined },
+) => {
+  const overdue = read.now === undefined ? [] : overdueConditions(run, step, names, read.now);
+  const offers: Record<string, ByHandOffer> = {};
+  for (const name of names) {
+    const writer = read.writerOf?.(name);
+    const decided = standingOfCondition(run, step, name) !== 'running';
+    const reason = conditionByHand({ decided, writer: writerStands(writer), overdue: overdue.includes(name) });
+    if (reason === null) continue;
+    offers[name] = {
+      reason,
+      program: writer?.program ?? null,
+      message: MENDS[reason](writer),
+      command: `nemia condition ${run.id} ${step} ${name} --status True`,
+    };
+  }
+  return offers;
+};
+
+/**
+ * What a step says while its checks wait on conditions, in one sentence about the one it shows (`waitShownOf`): its name, its state (the
+ * writer's reason, else its status) and its subject, then the first sentence of its message; or that it is not written yet. Undefined where
+ * every condition is decided.
+ * @param run The run, whose step record holds what was written for the try the step is on.
+ * @param step The step's name.
+ * @param names The conditions the step's checks wait on.
+ * @param offers Those offered to be written by hand (`byHandOffers`), which are shown first.
  */
 export const conditionWaitWords = (
   run: Pick<Run, 'steps'>,
-  runId: string,
   step: string,
   names: readonly string[],
-  writerOf?: (condition: string) => ConditionWriter,
-) =>
-  names
-    .filter((name) => standingOfCondition(run, step, name) === 'running')
-    .map((name) => {
-      const written = writtenFor(run, step, name);
-      const said = written === null ? 'not written for this try' : `written Unknown${written.message === '' ? '' : `: ${written.message}`}`;
-      const byHand = `nemia condition ${runId} ${step} ${name} --status True`;
-      const writer = writerOf?.(name);
-      if (writerOf === undefined)
-        return `waits on condition ${name}, ${said}: its writer runs in the factory (a program task in \`nemia get runs\`), or write it: ${byHand}`;
-      if (writer === null || writer === undefined)
-        return `waits on condition ${name}, ${said}: no program of its factory writes it, so write it: ${byHand}`;
-      if (writer.phase === 'Running')
-        return `waits on condition ${name}, ${said}: its writer, the program ${writer.program}, is running; or write it: ${byHand}`;
-      if (writer.phase === 'Waiting')
-        return `waits on condition ${name}, ${said}: its writer, the program ${writer.program}, waits to start${writer.message === undefined ? '' : `: ${writer.message}`}; or write it: ${byHand}`;
-      const fix =
-        writer.phase === 'Pending'
-          ? 'is not started yet: the daemon starts it within seconds (nemia up keeps it)'
-          : 'is down and the runtime will not restart it: change its `run:` in programs/<name>/program.yaml and apply the template again (nemia factory upgrade), or restart the daemon';
-      return `waits on condition ${name}, ${said}: its writer, the program ${writer.program}, ${fix}; or write it: ${byHand}`;
-    })
-    .join(' · ');
+  offers: Readonly<Record<string, ByHandOffer>>,
+) => {
+  const waits = names.map((name) => ({ name, written: writtenFor(run, step, name) }));
+  const at = waitShownOf(waits.map(({ name, written }) => ({ status: written?.status ?? null, byHand: offers[name] !== undefined })));
+  const shown = at === null ? undefined : waits[at];
+  if (shown === undefined) return undefined;
+  const { name, written } = shown;
+  if (written === null) return `waits on ${name}, not written yet`;
+  const state = [written.reason ?? written.status, written.subject].filter(Boolean).join(', ');
+  const said = firstSentence(written.message);
+  return `waits on ${name} (${state})${said === '' ? '' : `: ${said}`}`;
+};
 
 /**
  * The checks of a step that are judged again, by name, because each one's condition was written again after its verdict was recorded

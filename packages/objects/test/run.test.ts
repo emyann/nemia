@@ -20,6 +20,7 @@ import {
   RunStatus,
   RunStepStatus,
   RunTimeline,
+  StepCheck,
   StepTries,
   WAIT_ON,
 } from 'objects';
@@ -319,4 +320,36 @@ test('a node that started several runs serves `sent.runs`, and a run started for
   assert.equal(Schema.decodeUnknownSync(Run)(part).spec.startedBy?.part, 'api');
   const plain = { ...run, spec: { ...run.spec, startedBy: { run: 'cut-9z8y', node: 'parts' } } };
   assert.equal(Schema.decodeUnknownSync(Run)(plain).spec.startedBy?.part, undefined);
+});
+
+test('a condition a check waits on decodes with the command that writes it by hand and without it; REFUSED: one offered for a reason not among its words', () => {
+  const condition = {
+    name: 'ci',
+    try: 1,
+    status: 'Unknown',
+    message: 'queued',
+    writtenAt: null,
+    lastTransitionTime: null,
+    reason: null,
+    subject: null,
+    link: null,
+    unblock: null,
+  };
+  const check = (byHand?: object) => ({
+    name: 'ci',
+    command: 'condition: ci',
+    started: null,
+    ended: null,
+    taskId: null,
+    verdict: null,
+    refused: null,
+    unblock: null,
+    oomKilled: null,
+    condition: { ...condition, ...(byHand ? { byHand } : {}) },
+  });
+  const offer = { reason: 'Down', program: 'watcher', message: 'mend it', command: 'nemia condition r-1 build ci --status True' };
+  const read = Schema.decodeUnknownSync(StepCheck);
+  assert.equal(read(check()).condition?.byHand, undefined);
+  assert.deepEqual(read(check(offer)).condition?.byHand, offer);
+  assert.throws(() => read(check({ ...offer, reason: 'Late' })));
 });

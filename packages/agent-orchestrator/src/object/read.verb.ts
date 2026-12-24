@@ -97,7 +97,7 @@ export const stepsReadingOf = Effect.fnUntraced(function* (
   if ('unjudged' in one) return { unjudged: one.unjudged, saidBy: one.saidBy, steps: one.steps };
   const { judgement } = one;
   const stderr = yield* Effect.promise(() => refusedStderr(e, run, judgement.views));
-  const checks = yield* Effect.promise(() => checksOf(e, run, judgement.steps, judgement.views, stderr));
+  const checks = yield* Effect.promise(() => checksOf(e, run, judgement.steps, judgement.views, stderr, judgement.judged.awaited));
   const source = run.stepsFiles !== undefined || folder.steps !== null ? judgement.steps : null;
   const at: StepsReading = { ...judgement, run, e, home, folder, source, checks, stderr, printed, releases: realReleasesDir(home), git };
   return at;

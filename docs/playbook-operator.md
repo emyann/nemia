@@ -329,7 +329,8 @@ rm "$S"/node_modules; git worktree remove "$S"
 - **A failed landing:** the landing program writes `turn` and `landed`, and says in the condition's words which read refused: a pull request that
   is not the run's own, a draft, a head that is not the branch's tip, one that GitHub calls unmergeable, a result branch the head leaves out, a refresh that
   failed. Read it and name the cause. A pull request merged by hand reads as landed: nothing is merged twice, and a restart of the program lands
-  nothing twice. A condition can be written by hand (`nemia condition <run> land <name> --status True`), and the program leaves it alone. After the merge,
+  nothing twice. A condition can be written by hand at any time (`nemia condition <run> land <name> --status True`), and the program leaves it alone; the board
+  and `nemia get runs <run>` show that command, with why, only where the program is down, not started or absent, or the wait is past its hour. After the merge,
   the step waits on the condition `base-ci`, which the factory's `ci-watch` program writes from main's `ci` at the merge commit: a refusal that says main
   is red there means the merge stands and main turned red. Read the jobs it names: re-run them where CI failed on its own account (a
   timeout), or land a fix; then `nemia retry <run> land --recheck`, and the program writes `True` once main's tip holding the merge is green. A

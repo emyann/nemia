@@ -25,7 +25,8 @@ export {
   isConditionSubject,
 } from './run-step.ts';
 export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
-export { askingWords, StepAsk, StepAsking } from './run-step.ts';
+export { askingWords, byHandWords, ConditionByHand, StepAsk, StepAsking } from './run-step.ts';
+export { waitShownOf } from './wait-shown.ts';
 export {
   CloseoutView,
   GateView,

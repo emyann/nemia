@@ -15,6 +15,7 @@ import {
   PROPOSABLE_KINDS,
   ARTIFACT_KINDS,
   ATTEMPT_ENDS,
+  BY_HAND_REASONS,
   CHECK_RESULTS,
   CHECK_UNBLOCKS,
   ENGINE_OUTCOMES,
@@ -265,6 +266,35 @@ export const isConditionSubject = (text: string) => CONDITION_SUBJECT_FORM.test(
 /** Whether a text is a condition's link (`CONDITION_LINK_FORM`), so none that runs is one. @param text What is asked. */
 export const isConditionLink = (text: string) => CONDITION_LINK_FORM.test(text);
 
+/** The command that writes a condition by hand, offered where nothing else will write it (`conditionByHand`, condition.ts). */
+export const ConditionByHand = Schema.Struct({
+  reason: Schema.Literals(BY_HAND_REASONS).annotate({
+    description:
+      'Why it is offered: Absent (no program of the factory writes the condition), Down (its program is down), Pending (its program has not started) or Overdue (it has stood Unknown for an hour or longer).',
+  }),
+  program: NullString.annotate({ description: 'The program that writes the condition; null where none does, or where it was not read.' }),
+  message: Schema.String.annotate({ description: 'What is wrong and what mends it, in words.' }),
+  command: Schema.String.annotate({ description: 'The command that writes the condition True by hand.' }),
+}).annotate({
+  identifier: 'ConditionByHand',
+  description:
+    'The command that writes the condition by hand, and why it is offered; present only while the condition is not decided and its program does not run, or its hour is past.',
+});
+export type ConditionByHand = typeof ConditionByHand.Type;
+
+/**
+ * Why a condition is offered to be written by hand, in a few words: `<program> is down`. Shared by the command line and the board, so both
+ * say it alike.
+ * @param byHand The offer: why it is made, and the program that writes the condition.
+ */
+export const byHandWords = ({ reason, program }: Pick<ConditionByHand, 'reason' | 'program'>) =>
+  ({
+    Absent: 'no program writes it',
+    Down: `${program ?? 'its program'} is down`,
+    Pending: `${program ?? 'its program'} is not started`,
+    Overdue: 'waiting over an hour',
+  })[reason];
+
 /**
  * The condition a check of a step waits on, as it stands for the try the step is on: its name, the try, what was written for that try
  * (`status`, null while nothing was), the writer's words and when. Where it stands is its `reason`, as a Kubernetes condition's is. What it
@@ -294,6 +324,7 @@ export const StepCondition = Schema.Struct({
     description:
       "What the writer said unblocks a False: recheck (run the check again), retry (try the step again) or person (a person's own fix first); null where it said none, or wrote none.",
   }),
+  byHand: Schema.optionalKey(ConditionByHand),
   by: Schema.optionalKey(Actor),
 }).annotate({
   identifier: 'StepCondition',

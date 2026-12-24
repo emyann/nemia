@@ -146,14 +146,17 @@ const ranOnOf = ({ attempts: { latest } }: RunStepStatus) =>
 /** How many questions a step's closeout asks of you, as `nemia get runs` notes it; nothing where it asks none. */
 const asksWords = ({ asks }: RunStepStatus) => (asks ? `asks ${asks} question${asks === 1 ? '' : 's'}` : undefined);
 
+/** The condition a step waits on, in one sentence, as its `now` says it; nothing for a step at anything else. */
+const awaitedWords = ({ reason, now }: RunStepStatus) => (reason === 'Checking' || reason === 'AwaitingCondition' ? now : undefined);
+
 /**
- * Each step in its word, its cost, its branch and its note — its own, the questions it asks, what it runs on and what it was denied — as
+ * Each step in its word, its cost, its branch and its note — its own, the condition it waits on, the questions it asks, what it runs on and what it was denied — as
  * `nemia get runs` printed a line per step.
  */
 const stepsCell = ({ status }: Run) =>
   status.steps
     .map((step) => {
-      const note = [step.note, asksWords(step), ranOnOf(step), step.denied?.words].filter(Boolean).join(' · ');
+      const note = [step.note, awaitedWords(step), asksWords(step), ranOnOf(step), step.denied?.words].filter(Boolean).join(' · ');
       const said = [step.name, stepWordOf(step), step.spent?.said, step.branch].filter(Boolean).join(' ');
       return note ? `${said} · ${note}` : said;
     })

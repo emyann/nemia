@@ -74,7 +74,7 @@ const rowOf = async ({ id, e }: Walk) => {
   return runs[0]?.listed && 'steps' in runs[0].listed ? runs[0].listed.steps.find((s) => s.name === 'ready') : undefined;
 };
 
-test('a wait node files no task: it reads checking, its row naming the condition and what to type', async () => {
+test('a wait node files no task: it reads checking, its row naming the condition beside its note, and the command to write it served on the condition', async () => {
   const w = await signedOff();
   await pass(w);
   const record = runRecord(ROOT, w.id).steps.ready;
@@ -84,9 +84,10 @@ test('a wait node files no task: it reads checking, its row naming the condition
   assert.ok(!w.b.filings.some((f) => f.includes('-ready') && !f.includes('check')), 'no session nor command is filed for it');
   const row = await rowOf(w);
   assert.equal(row?.message, 'checking');
-  const note = row && 'note' in row ? String(row.note) : '';
-  assert.match(note, /ready/);
-  assert.match(note, /nemia condition/);
+  const awaited = row && 'awaited' in row ? row.awaited : undefined;
+  assert.match(awaited?.words ?? '', /ready/);
+  assert.match(awaited?.byHand.ready?.command ?? '', /^nemia condition .* ready ready /);
+  assert.equal(row && 'note' in row ? row.note : undefined, undefined);
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
   assert.deepEqual(checks(w), [], 'Unknown decides nothing');

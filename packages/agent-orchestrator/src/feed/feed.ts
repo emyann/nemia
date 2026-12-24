@@ -1427,7 +1427,7 @@ export function feedWords(
     steps: l.steps.map((s) => {
       const labels = labelled.step?.(s.name);
       const calledOff = status === 'cancelled' && waitsOf(s.reason);
-      const note = [calledOff ? '' : needsNote(closeoutOf(s.name)), s.note].filter(Boolean).join(' · ');
+      const note = [calledOff ? '' : needsNote(closeoutOf(s.name)), s.note, calledOff ? '' : s.awaited?.words].filter(Boolean).join(' · ');
       return {
         name: s.name,
         word: calledOff ? CALLED_OFF.word : s.on === 'limit' ? SLOT_WAIT : shownStatus(s),

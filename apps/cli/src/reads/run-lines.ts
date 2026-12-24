@@ -1,11 +1,11 @@
 /**
  * The lines `nemia get runs <run>` prints of one run, off the `Run` the api answers (`GET /api/runs/:name`), in the words its status
  * already carries: its head line — its name, its brief's first line, whether it was called off, what it cost and the labels asked — then
- * a step a line, its word, its cost, its branch and its note, with its sign-off line under it where its current try has one, and under
- * them what it asks of a person: what to decide, the steps that wait on you, a run waited on that never succeeds, a hold and what lifts
+ * a step a line, its word, its cost, its branch and its note, with the command that writes a condition it waits on where that is offered
+ * and its sign-off line under it where its current try has one, and under them what it asks of a person: what to decide, the steps that wait on you, a run waited on that never succeeds, a hold and what lifts
  * it, and where its work ended up. Pure.
  */
-import { headline, type Run, type RunStepStatus, type TableAsked, waitingBesides } from 'objects';
+import { byHandWords, headline, type Run, type RunStepStatus, type TableAsked, waitingBesides } from 'objects';
 
 /** How much of a brief's first line the head line shows. */
 const BRIEF_WIDTH = 56;
@@ -36,9 +36,24 @@ const ranOnOf = ({ attempts: { latest } }: RunStepStatus) => {
   return said.length ? `on ${said.join(', ')}` : undefined;
 };
 
-/** A step's note: its own, how many questions its closeout asks, what it runs on and what its try was denied; none where it has none. */
+/** Whether a step waits on a condition, which its `now` then says. */
+const awaits = ({ reason }: RunStepStatus) => reason === 'Checking' || reason === 'AwaitingCondition';
+
+/** The conditions a waiting step offers to have written by hand, a line each: why, then the command. */
+const byHandLines = (step: RunStepStatus) =>
+  (step.checks ?? (step.check ? [step.check] : [])).flatMap(({ condition }) =>
+    condition?.byHand === undefined ? [] : [`by hand, ${byHandWords(condition.byHand)}: ${condition.byHand.command}`],
+  );
+
+/** A step's note: its own, the condition it waits on, how many questions its closeout asks, what it runs on and what its try was denied; none where it has none. */
 const noteOf = (step: RunStepStatus) =>
-  [step.note, step.asks ? `asks ${step.asks} question${step.asks === 1 ? '' : 's'}` : '', ranOnOf(step), step.denied?.words]
+  [
+    step.note,
+    awaits(step) ? step.now : '',
+    step.asks ? `asks ${step.asks} question${step.asks === 1 ? '' : 's'}` : '',
+    ranOnOf(step),
+    step.denied?.words,
+  ]
     .filter(Boolean)
     .join(' · ') || undefined;
 
@@ -85,7 +100,8 @@ export function runLines(run: Run, asked: TableAsked) {
       const note = noteOf(step);
       const line = `   ${step.name.padEnd(NAME_WIDTH)} ${word.padEnd(width)} ${step.branch ?? ''}${note ? `  · ${note}` : ''}`;
       const signedOff = step.current?.summary;
-      return signedOff ? [line, `${' '.repeat(SIGN_OFF_INDENT)}${signedOff}`] : [line];
+      const under = [...byHandLines(step), ...(signedOff ? [signedOff] : [])];
+      return [line, ...under.map((words) => `${' '.repeat(SIGN_OFF_INDENT)}${words}`)];
     }),
     ...asksLines(run),
   ];

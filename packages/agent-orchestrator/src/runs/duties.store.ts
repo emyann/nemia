@@ -6,7 +6,7 @@
  */
 import { Clock, Effect, Schema } from 'effect';
 import type { DutyPhase } from 'objects';
-import { dutyMove, heldNow, isOwed, type DutyAnswer, type DutyHolders } from '../duty/index.ts';
+import { dutyMove, dutyWriteRefusal, heldNow, isOwed, type DutyAnswer, type DutyHolders } from '../duty/index.ts';
 import { RunDuty } from '../duty/duty.model.ts';
 import type { KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Marking, Shape } from './marks.store.ts';
@@ -122,7 +122,15 @@ export function dutyMethods({ inside, held }: Marking) {
           return yield* movedIn(tx, id, (duty) => (duty.phase === phase ? askedOnce(heldNow(duty, holders), now) : duty));
         }),
       ),
-    answer: (id, name, answer) => inside((tx) => movedIn(tx, id, (duty) => (duty.name === name ? answered(duty, answer) : duty))),
+    answer: (id, name, { writer, tried }, answer) =>
+      inside((tx) =>
+        Effect.gen(function* () {
+          const before = yield* dutiesOf(tx, id);
+          const refusal = dutyWriteRefusal(writer, before.find((duty) => duty.name === name) ?? null, tried);
+          if (refusal !== null) return { refusal, duties: before };
+          return { refusal, duties: yield* movedIn(tx, id, (duty) => (duty.name === name ? answered(duty, answer) : duty)) };
+        }),
+      ),
     reopen: (id) => inside((tx) => movedIn(tx, id, reopened)),
   };
   return duties;

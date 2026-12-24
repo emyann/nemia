@@ -21,6 +21,7 @@ import { MARK_MEANS, runMarkOf } from '../run-marks/run-marks.ts';
 import type { Answered, Asked } from '../door/asked.ts';
 import type { EndedRow, RunRef, RunWhere, TeardownLooked } from '../runs/index.ts';
 import type { DutyAnswer, DutyHolders, RunDuty } from '../duty/index.ts';
+import type { DutyWriter, DutyWriteRefusal } from '../../contracts/run-duty.contract.ts';
 
 /**
  * A folder a step may reach beyond its workspace, as the runtime takes it (`config.mounts`): an absolute path, and whether the step may
@@ -1017,8 +1018,16 @@ export type RunStore = {
      * `stamp`, only while the run's row is at it, in one transaction, and null, nothing written, where it moved.
      */
     readonly ask: (id: string, phase: DutyPhase, holders: DutyHolders, stamp?: string) => readonly RunDuty[] | null;
-    /** Answer the duty `name`, as its machine allows: the run's duties as they stand. */
-    readonly answer: (id: string, name: string, answer: DutyAnswer) => readonly RunDuty[];
+    /**
+     * Answer the duty `name` for the asking `tried`, as `writer`: judged where it is written (`dutyWriteRefusal`), in one transaction, so
+     * nothing moves the duty between the two. Why it is refused, nothing written, or null, and the run's duties as they stand.
+     */
+    readonly answer: (
+      id: string,
+      name: string,
+      by: { readonly writer: DutyWriter; readonly tried: number },
+      answer: DutyAnswer,
+    ) => { readonly refusal: DutyWriteRefusal | null; readonly duties: readonly RunDuty[] };
     /** Have every duty the run was asked for asked anew when its phase comes again, since the run goes on: its duties as they stand. */
     readonly reopen: (id: string) => readonly RunDuty[];
   };

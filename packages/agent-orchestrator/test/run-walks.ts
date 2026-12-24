@@ -70,6 +70,9 @@ const madeOwing = (door: Door, id: string) =>
     }),
   );
 
+/** The first asking of a duty answered by the program that holds it. */
+const SPACES = { writer: { person: false, holds: true }, tried: 1 } as const;
+
 /** Each duty of `id` as the door reads it: its name, its mark and how often it was asked. */
 const dutiesRead = (door: Door, id: string) => done(door.duties.of(idOf(id))).map(({ name, mark, tries }) => [name, mark, tries]);
 
@@ -398,7 +401,7 @@ const RUNS: Record<string, Walk[]> = {
         madeOwing(door, 'w-duties-answer');
         done(door.duties.ask(idOf('w-duties-answer'), 'setup', null));
         for (const status of ['True', 'Unknown'] as const)
-          done(door.duties.answer(idOf('w-duties-answer'), 'space', { status, message: status, at, by: 'spaces' }));
+          done(door.duties.answer(idOf('w-duties-answer'), 'space', SPACES, { status, message: status, at, by: 'spaces' }));
         return dutiesRead(door, 'w-duties-answer');
       },
       says: [
@@ -408,6 +411,27 @@ const RUNS: Record<string, Walk[]> = {
     },
   ],
   'duties.reopen': [
+    {
+      name: 'an answer to the asking before is refused where it is written, once the duty is reopened and once it is asked again',
+      walk: ({ door }) => {
+        const id = idOf('w-duties-stale');
+        madeOwing(door, 'w-duties-stale');
+        const answer = () => done(door.duties.answer(id, 'space', SPACES, { status: 'True', message: 'ready', at, by: 'spaces' })).refusal;
+        done(door.duties.ask(id, 'setup', null));
+        done(door.duties.reopen(id));
+        const reopened = answer();
+        done(door.duties.ask(id, 'setup', null));
+        return [reopened, answer(), dutiesRead(door, 'w-duties-stale')];
+      },
+      says: [
+        'NotAsked',
+        'OtherTry',
+        [
+          ['space', 'asked', 2],
+          ['space-gone', 'idle', 0],
+        ],
+      ],
+    },
     {
       name: 'a duty asked is to be asked anew, how often it was asked kept',
       walk: ({ door }) => {

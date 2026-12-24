@@ -10,7 +10,8 @@ export const DutyAsked = Schema.Struct({
   at: Schema.String.annotate({ description: 'When it was asked, an ISO 8601 time.' }),
   try: describedNumber('Which asking it is, 1 for the first: an answer speaks of one asking, and one for another is refused.'),
   late: Schema.Boolean.annotate({
-    description: 'Whether it is asked, not done, and was asked long enough ago to say so (WF_DUTY_LATE_MINUTES, an hour by default).',
+    description:
+      'Whether the run owes it still and it was asked long enough ago to say so (WF_DUTY_LATE_MINUTES, an hour by default); a setup duty is owed until the run ends.',
   }),
 });
 export type DutyAsked = typeof DutyAsked.Type;

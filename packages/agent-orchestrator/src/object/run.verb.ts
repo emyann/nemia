@@ -452,7 +452,7 @@ const runObjectOf = Effect.fnUntraced(function* (
 ) {
   const [row] = yield* (yield* RunDoor).runs.ended([run.id]);
   const ended = row !== undefined;
-  const told = (yield* dutyTelling([run]))(run);
+  const told = (yield* dutyTelling([run]))({ id: run.id, ended, factory: run.factory });
   const cuts = isRepositoryRun(run) && run.isolate;
   const teardown = teardownOf({ ended, cuts, found: row?.found ?? null, duties: run.duties }, told);
   const kept = { teardown, owes: owedBy(run.duties, ended), told };

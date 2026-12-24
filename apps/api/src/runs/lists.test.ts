@@ -158,7 +158,9 @@ test('the runs that owe a duty are asked by its name, each saying what it owes; 
     ],
   );
   const answer = { status: 'True', message: '', at: at(55), by: 'preview' } as const;
-  await runDoorAt(root, (door) => door.duties.answer(RunId.read('l-first'), 'preview-gone', answer));
+  await runDoorAt(root, (door) =>
+    door.duties.answer(RunId.read('l-first'), 'preview-gone', { writer: { person: false, holds: true }, tried: 1 }, answer),
+  );
   assert.deepEqual(namesOf(await read<RunList>('/api/runs?fieldSelector=status.owes%3Dpreview-gone')), ['l-moves']);
   assert.ok(!namesOf(await read<RunList>('/api/runs?fieldSelector=status.owes!%3Dpreview-gone')).includes('l-moves'));
 });

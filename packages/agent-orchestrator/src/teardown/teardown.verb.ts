@@ -137,7 +137,14 @@ const judgedOrWhy = Effect.fnUntraced(function* (row: EndedRow, standing: Effect
   return judged;
 });
 
-/** One run looked at off its row and the place: where its teardown stands, or what of it is to be removed now. */
+/** Why a judged run keeps its worktrees: the processes `holders` that work in their `folder`, else the judgement's own words. */
+const keptWords = (judged: Judged, holders: Parameters<typeof heldWords>[0] | undefined, folder: string) =>
+  holders === undefined ? refusalOf(judged) : heldWords(holders, folder);
+
+/**
+ * One run looked at off its row and the place: where its teardown stands, or what of it is to be removed now. One with nothing left to
+ * remove is settled at once, but for a duty nobody was asked for, which waits the run's delay as it does beside a worktree.
+ */
 const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, standing: Effect.Success<ReturnType<typeof standingLive>>) {
   const home = yield* StoreRoot;
   const judged = yield* judgedOrWhy(row, standing);
@@ -149,7 +156,7 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
     stands: true,
     held: false,
     keeps: false,
-    due: nothing || dueAt <= sweep.now,
+    due: dueAt <= sweep.now || (nothing && !unasked(row)),
     inUse: holders !== undefined,
     failed: false,
     duties: owedOf(row, sweep),
@@ -160,12 +167,11 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
     if ('ready' in judged) return { row, ready: { ...judged.ready, stamp: row.stamp } } satisfies Looked;
     if (judged.left) return { row, gone: judged.left } satisfies Looked;
   }
+  const waits = nothing ? dutiesWaitWords(endingOf(row), dueAt) : waitingWords(row.id, endingOf(row), dueAt);
   const message =
     stands.reason === 'NotDue'
-      ? waitingWords(row.id, endingOf(row), dueAt)
-      : stands.reason === 'InUse' && holders !== undefined
-        ? heldWords(holders, path.join(home, 'worktrees', row.id))
-        : refusalOf(judged);
+      ? waits
+      : keptWords(judged, stands.reason === 'InUse' ? holders : undefined, path.join(home, 'worktrees', row.id));
   const bytes = stands.reason === 'Unsaved' ? { bytes: yield* unsavedBytes(judged) } : {};
   return { row, wrote: wroteOf(row, sweep, dueAt, { ...stands, message, ...bytes }) } satisfies Looked;
 });
@@ -202,14 +208,14 @@ const offTheRow = (row: EndedRow, sweep: Sweep) => {
 
 /**
  * What a look makes of a run with no folder of worktrees: done where no duty of it is left, else its duties waited out, asked, and owed
- * until each is done.
+ * until each is done. A server that keeps worktrees (`WF_KEEP_WORKTREES`) keeps none here, so it asks them all the same.
  */
 const bareLook = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
   const dueAt = dueOf(row, false, sweep);
   const stands = teardownStanding({
     stands: false,
     held: row.held,
-    keeps: sweep.keeps,
+    keeps: false,
     due: dueAt <= sweep.now,
     settled: true,
     locked: false,
@@ -224,11 +230,9 @@ const bareLook = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
       ? besideWords(row.id, yield* (yield* RunDoor).runs.keptBeside(RunId.read(row.id)))
       : stands.reason === 'Held'
         ? heldKeptWords(row.id)
-        : stands.reason === 'KeepWorktrees'
-          ? keepsWords(row.id)
-          : stands.reason === 'NotDue'
-            ? dutiesWaitWords(endingOf(row), dueAt)
-            : dutiesWords(row, sweep);
+        : stands.reason === 'NotDue'
+          ? dutiesWaitWords(endingOf(row), dueAt)
+          : dutiesWords(row, sweep);
   return { row, wrote: wroteOf(row, sweep, dueAt, { ...stands, message }) } satisfies Looked;
 });
 
@@ -351,12 +355,13 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
     grace,
   );
   const mostMs = (yield* setting('teardownDutyHours')) * HOUR;
+  const telling = yield* dutyTelling(rows);
   const sweep: Sweep = {
     now,
     keeps: yield* setting('keepWorktrees'),
     ...times,
     mostMs,
-    telling: yield* dutyTelling(rows),
+    telling: ({ id, factory }) => telling({ id, factory, ended: true }),
     holdersIn,
     holds,
   };

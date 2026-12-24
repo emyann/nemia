@@ -217,8 +217,8 @@ const writtenIn = (args: Args) => {
 export const dutyLines = ({ duty }: RunDutyWritten, runId: string) => [
   `${runId}  ${duty.name}: ${duty.state} for try ${duty.try}`,
   duty.state === 'done'
-    ? `   the run's ${duty.phase} goes on without waiting for it`
-    : `   the run still waits for it: nemia condition ${runId} ${duty.name} --status True says it is done`,
+    ? `   nothing of the run's ${duty.phase} waits for it any more`
+    : `   it is not done: nemia condition ${runId} ${duty.name} --status True says it is`,
 ];
 
 /** The duty `duty` of `run` answered, for the asking it is on, or the one `--try` names (the api refuses any other). */

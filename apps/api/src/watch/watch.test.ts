@@ -423,7 +423,9 @@ test('a watch of the runs that owe a duty sends a run ADDED when it is asked, an
     await runDoorAt(root, (door) => door.duties.ask(RunId.read('w-owes'), 'teardown', null));
     await waitFor(t, () => changes(w.events, 'w-owes').includes('ADDED'), 'the run is sent once it is asked');
     const answer = { status: 'True', message: '', at: '2026-11-05T07:00:00.000Z', by: 'preview' } as const;
-    await runDoorAt(root, (door) => door.duties.answer(RunId.read('w-owes'), 'preview-gone', answer));
+    await runDoorAt(root, (door) =>
+      door.duties.answer(RunId.read('w-owes'), 'preview-gone', { writer: { person: false, holds: true }, tried: 1 }, answer),
+    );
     await waitFor(t, () => changes(w.events, 'w-owes').includes('DELETED'), 'and leaves once it is answered');
     assert.deepEqual(changes(w.events, 'w-owes'), ['ADDED', 'DELETED']);
   } finally {

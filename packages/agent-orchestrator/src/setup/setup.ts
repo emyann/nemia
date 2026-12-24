@@ -142,7 +142,7 @@ export const setupWake = (run: Run, due: readonly string[], now: number, lateMs:
 const asked = (run: Pick<Run, 'id'>, duty: RunDuty) => ({
   required: duty.required,
   state: 'pending' as const,
-  message: dutyWords(duty, { run: run.id, now: duty.askedAt ?? 0, lateMs: Number.POSITIVE_INFINITY }) ?? '',
+  message: dutyWords(duty, { run: run.id, ended: false, now: duty.askedAt ?? 0, lateMs: Number.POSITIVE_INFINITY }) ?? '',
   duty,
 });
 

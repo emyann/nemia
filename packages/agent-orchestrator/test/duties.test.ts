@@ -36,7 +36,13 @@ const DAY = 24 * HOUR;
 const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
 
 let ROOT = '';
-const ENV: { -readonly [K in keyof Env]: Env[K] } = { ...process.env, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: '1' };
+const ENV: { -readonly [K in keyof Env]: Env[K] } = {
+  ...process.env,
+  WF_VERIFY_REST: '1',
+  WF_MAX_CONCURRENT: undefined,
+  WF_MAX_RUNS: '1',
+  WF_KEEP_WORKTREES: undefined,
+};
 const stage = staged({ runWith: runEngine, main: told, engineOf, env: ENV });
 const world = () => stage.place().world;
 
@@ -45,7 +51,10 @@ beforeEach(() => {
   ENV.WF_ROOT = ROOT;
   fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 });
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  ENV.WF_KEEP_WORKTREES = undefined;
+});
 
 /** The date moved `ms` on from now, by hand: no wait. */
 const later = (ms: number) => {
@@ -202,6 +211,34 @@ test('an optional setup duty is asked and shown, and the first step is filed on 
   assert.deepEqual((await pass(id)).filed, ['implement']);
   const duty = await dutyOf(id, 'cache');
   assert.deepEqual([duty.holder, duty.required, duty.state, duty.reason, duty.asked?.try], ['preview', false, 'pending', 'Asked', 1]);
+});
+
+test('an optional setup duty that is late offers nobody to go on without it, and none is late once its run has ended', async () => {
+  const { id } = await mill(WARM).start();
+  await pass(id);
+  later(HOUR);
+  const open = await dutyOf(id, 'cache');
+  assert.equal(open.asked?.late, true);
+  names(open.message, 'preview', `nemia condition ${id} cache --status True`);
+  assert.ok(!open.message?.includes('go on without it'), open.message ?? '');
+  await worked(id);
+  await swept();
+  const over = await dutyOf(id, 'cache');
+  assert.deepEqual([over.asked?.late, (await statusOf(id)).owes], [false, []]);
+  assert.ok(!over.message?.includes('--status'), over.message ?? '');
+});
+
+test('a run whose worktree was removed by hand is asked its teardown duty after its delay, and not before', async () => {
+  const { id } = await mill(GONE).start();
+  await pass(id);
+  const workspace = await worked(id);
+  fs.rmSync(workspace, { recursive: true });
+  assert.ok(fs.existsSync(path.join(ROOT, 'worktrees', id)), 'the folder of its worktrees stands');
+  await swept();
+  assert.deepEqual([(await statusOf(id)).teardown?.reason, (await dutyOf(id, 'preview-gone')).reason], ['NotDue', 'NotAsked']);
+  later(4 * DAY);
+  await swept();
+  assert.equal((await dutyOf(id, 'preview-gone')).reason, 'Asked');
 });
 
 test('a teardown duty is asked once the run is due and its work saved, and its worktree goes once it is answered', async () => {
@@ -421,7 +458,8 @@ test('an answer to a teardown duty is no activity of the run, so its delay does 
   assert.deepEqual(await activeAt(), before);
 });
 
-test('a run in a folder is asked its teardown duty after its delay, and is done once it is answered', async () => {
+test('a run in a folder is asked its teardown duty after its delay, and is done once it is answered, on a server that keeps worktrees too', async () => {
+  ENV.WF_KEEP_WORKTREES = '1';
   const { id } = await mill(GONE).startInFolder();
   await pass(id);
   await worked(id);

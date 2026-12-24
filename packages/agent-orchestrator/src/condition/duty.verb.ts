@@ -2,15 +2,15 @@
  * A duty of a run answered: `nemia condition <run> <duty>`, the command's form with no step, served by the api's Run `duty` (`PUT
  * /api/namespaces/:namespace/runs/:name/conditions/:condition`). The program that declares the duty now answers it, by the name it has
  * now, and a person answers for it, which is how one is skipped; who else writes one is refused (`dutyWriteRefusal`). A verb: the row is
- * the Run door's, moved by the duty's machine. Refused before anything is written, each refusal naming the fix: a run not there
- * (`NotFound`), a duty the run has not (`Invalid`), a writer who may not (`Forbidden`), a duty nobody asked yet or another asking of
- * it (`Conflict`).
+ * the Run door's, which judges the answer where it writes it and moves the duty by its machine. Refused before anything is written, each
+ * refusal naming the fix: a run not there (`NotFound`), a duty the run has not (`Invalid`), a writer who may not (`Forbidden`), a duty
+ * nobody asked yet or another asking of it (`Conflict`).
  */
 import { type CauseCode, ConditionReason, WRITTEN_CONDITION_STATUSES } from 'objects';
 import { Effect, Schema } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
-import { dutyServed, dutyWriteRefusal, heldNow, type RunDuty } from '../duty/index.ts';
-import { dutyTelling } from '../duty/duty.verb.ts';
+import { dutyStands, heldNow, type RunDuty } from '../duty/index.ts';
+import type { DutyWriteRefusal } from '../../contracts/run-duty.contract.ts';
 import { dutyHoldersAt } from '../program/program.verb.ts';
 import { RunId } from '../record/record.model.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -35,11 +35,7 @@ const holdsIt = (caller: DutyInput['caller'], duty: RunDuty, factory: string) =>
   caller.kind === 'agent' && caller.holds === 'program' && caller.factory === factory && duty.held && duty.program === caller.agent;
 
 /** The refusal `refused` of an answer, with what to do next. */
-const refusalOf = (
-  refused: NonNullable<ReturnType<typeof dutyWriteRefusal>>,
-  { runId, duty: name, status, try: tried }: DutyInput,
-  duties: readonly RunDuty[],
-) => {
+const refusalOf = (refused: DutyWriteRefusal, { runId, duty: name, status, try: tried }: DutyInput, duties: readonly RunDuty[]) => {
   const line = `nemia condition ${runId} ${name} --status ${status}`;
   const at = <R extends CauseCode>(reason: R) => ({ kind: 'Run', name: runId, causes: [{ reason, field: `duties[${name}]` }] }) as const;
   const duty = duties.find((d) => d.name === name);
@@ -84,20 +80,22 @@ export const dutyAnswered = Effect.fn('dutyAnswered')(function* (given: DutyInpu
   const duties = kept.map((duty) => heldNow(duty, holders));
   const duty = duties.find((d) => d.name === name);
   const writer = { person: caller.kind === 'user', holds: duty !== undefined && holdsIt(caller, duty, runNamespace(factory)) };
-  const refused = dutyWriteRefusal(writer, duty === undefined ? null : { mark: duty.mark, tries: duty.tries }, tried);
-  if (refused !== null) return yield* Effect.fail(refusalOf(refused, given, duties));
-  const after = yield* door.duties.answer(id, name, {
-    status,
-    message,
-    at: new Date().toISOString(),
-    by: caller.kind === 'agent' ? caller.agent : null,
-    ...(caller.kind === 'user' ? { actor: { kind: 'user' as const, user: caller.name } } : {}),
-    ...(reason === undefined ? {} : { reason }),
-  });
-  const told = (yield* dutyTelling([]))({ id: runId });
-  const [answer] = after
-    .filter((d) => d.name === name)
-    .map((d) => ({ served: dutyServed(heldNow(d, holders), told), phase: d.phase, tries: d.tries }));
+  const { refusal, duties: written } = yield* door.duties.answer(
+    id,
+    name,
+    { writer, tried },
+    {
+      status,
+      message,
+      at: new Date().toISOString(),
+      by: caller.kind === 'agent' ? caller.agent : null,
+      ...(caller.kind === 'user' ? { actor: { kind: 'user' as const, user: caller.name } } : {}),
+      ...(reason === undefined ? {} : { reason }),
+    },
+  );
+  const after = written.map((d) => heldNow(d, holders));
+  if (refusal !== null) return yield* Effect.fail(refusalOf(refusal, given, after));
+  const [answer] = after.filter((d) => d.name === name).map((d) => ({ ...dutyStands(d), phase: d.phase, tries: d.tries }));
   if (answer === undefined) return yield* Effect.die(new Error(`${runId} lost its duty ${name} while it was answered`));
-  return { name, phase: answer.phase, try: answer.tries, state: answer.served.state, reason: answer.served.reason };
+  return { name, phase: answer.phase, try: answer.tries, state: answer.state, reason: answer.reason };
 });

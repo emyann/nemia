@@ -24,9 +24,10 @@ export const dutyTelling = Effect.fnUntraced(function* (runs: readonly { readonl
   const lateMs = yield* dutyLateMs;
   const late = runs.some(({ duties }) => (duties ?? []).some((duty) => isLate(duty, { now, lateMs })));
   const standing = late ? yield* programsStanding(yield* EngineService, yield* StoreRoot) : undefined;
-  return (run: { readonly id: string; readonly factory?: string | undefined }) =>
+  return (run: { readonly id: string; readonly ended: boolean; readonly factory?: string | undefined }) =>
     ({
       run: run.id,
+      ended: run.ended,
       now,
       lateMs,
       ...(standing === undefined ? {} : { programs: standing.get(run.factory ?? DEFAULT_NAMESPACE) ?? [] }),

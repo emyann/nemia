@@ -122,6 +122,8 @@ export const dutyAt = (duties: readonly RunDuty[], now: number, after: readonly 
 /** What a duty is told against: its run, the time now, after how long it is late, and where the factory's programs stand, where read. */
 export type DutyTold = {
   readonly run: string;
+  /** Whether the run has ended: nothing waits for a duty of its setup then, and it owes none. */
+  readonly ended: boolean;
   readonly now: number;
   readonly lateMs: number;
   readonly programs?: readonly ProgramStanding[] | undefined;
@@ -150,15 +152,25 @@ const runsWords = (duty: RunDuty, programs: DutyTold['programs']) => {
 const askedWords = (askedAt: number | null) =>
   askedAt === null ? '' : ` at ${new Date(askedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
+/** Whether `duty` is of the setup of a run that ended: nothing waits for it, and the run owes it no more. */
+const isOver = (duty: RunDuty, told: Pick<DutyTold, 'ended'>) => duty.phase === 'setup' && told.ended;
+
+/** The command that skips `duty`, after what it is for: a required setup alone keeps the run from going on. */
+const skipWords = (duty: RunDuty, run: string) => {
+  if (duty.phase === 'teardown') return `To skip it: ${skipOf(duty, run)}`;
+  return duty.required ? `To go on without it: ${skipOf(duty, run)}` : `The run does not wait for it. To skip it: ${skipOf(duty, run)}`;
+};
+
 /**
  * What a person reads of a duty that is not done, null once it is: which program holds it, what it answered, and, where the duty is late or
  * nobody holds it, whether the program runs and the command that skips it. The words stay the same while the duty does. Pure.
  * @param duty The duty as its row keeps it.
- * @param told The run, the time now, after how long a duty is late, and where the programs stand, where read.
+ * @param told The run and whether it ended, the time now, after how long a duty is late, and where the programs stand, where read.
  */
 export const dutyWords = (duty: RunDuty, told: DutyTold) => {
   const { name, program, mark, answer } = duty;
   if (mark === 'done') return null;
+  if (isOver(duty, told)) return `the run ended before ${name} of its setup was done, and nothing waits for it any more`;
   if (!duty.held)
     return `no program of its factory takes ${name} any more (${program} did)${mark === 'idle' ? '' : `: skip it with ${skipOf(duty, told.run)}`}`;
   if (mark === 'idle')
@@ -166,7 +178,7 @@ export const dutyWords = (duty: RunDuty, told: DutyTold) => {
   const said = answer?.message ? `: ${answer.message}` : '';
   const stood = `the program ${program} ${mark === 'failed' ? `answered that ${name} failed` : `was asked for ${name}${askedWords(duty.askedAt)}`}${said}`;
   if (!isLate(duty, told)) return stood;
-  return `${stood}. It is late: ${program}${runsWords(duty, told.programs) || ' has not finished it'}. To go on without it: ${skipOf(duty, told.run)}`;
+  return `${stood}. It is late: ${program}${runsWords(duty, told.programs) || ' has not finished it'}. ${skipWords(duty, told.run)}`;
 };
 
 /**
@@ -181,5 +193,7 @@ export const dutyServed = (duty: RunDuty, told: DutyTold) =>
     required: duty.required,
     ...dutyStands(duty),
     message: dutyWords(duty, told),
-    ...(duty.askedAt === null ? {} : { asked: { at: new Date(duty.askedAt).toISOString(), try: duty.tries, late: isLate(duty, told) } }),
+    ...(duty.askedAt === null
+      ? {}
+      : { asked: { at: new Date(duty.askedAt).toISOString(), try: duty.tries, late: !isOver(duty, told) && isLate(duty, told) } }),
   }) satisfies SetupDuty;

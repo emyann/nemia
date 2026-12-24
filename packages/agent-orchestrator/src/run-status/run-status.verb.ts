@@ -85,7 +85,9 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
       continue;
     }
     const core = yield* runObjectCore(run, runReadingOf(steps), { said: SAID, listed: true });
-    const kept = { teardown: null, owes: owedBy(run.duties, runEnded(core.status.status)), told: telling(run) };
+    const over = runEnded(core.status.status);
+    const told = telling({ id: run.id, ended: over, factory: run.factory });
+    const kept = { teardown: null, owes: owedBy(run.duties, over), told };
     const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true, kept));
     const { parts, growing } = framedPartsOf(summaryOf(one.judgement, home), one.judgement, now);
     const record = observedRecordOf(framed(answer, parts), now, growing);

@@ -5050,7 +5050,7 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
   | `waiting` | `NotDue` | its delay runs: the message says until when |
   | `waiting` | `NotSettled` | something of it is still to settle, or no sweep has looked yet |
   | `kept` | `Held` | cancelled while held: lift the hold |
-  | `kept` | `KeepWorktrees` | `WF_KEEP_WORKTREES=1` keeps every worktree of the server |
+  | `kept` | `KeepWorktrees` | `WF_KEEP_WORKTREES=1` keeps every worktree of the server, and a run with none left goes on to its duties |
   | `kept` | `Locked` | `git worktree lock` keeps it |
   | `kept` | `InUse` | a process works in it, named |
   | `kept` | `Unread` | the place did not answer, or its status did not read |
@@ -5088,7 +5088,7 @@ later adds none to it, and who holds each is read off the factory as it is now, 
   done, False failed, Unknown still at work. Only the program that declares the duty now writes it, or a person, which is how one is skipped. It
   is for one asking (`--try`): an answer to an asking before is refused. It is no activity of the run, so it never restarts the teardown's delay.
 - **Late.** A duty not done `WF_DUTY_LATE_MINUTES` (60) after it was asked says on the run which program holds it, whether that program runs, and
-  the command that skips it. The daemon warns of a teardown's once while the words stand.
+  the command that skips it. A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
 - **No program holds it** (`HolderGone`): a setup goes on without it; a teardown duty keeps no worktree, and stays owed until a person skips it or
   a program that declares it again answers it. A factory whose file does not read changes nothing: the duty holds as it did.
 - **A run that goes on again is asked again.** A retry before the teardown is due finds everything as it was. Once a teardown duty was asked, a

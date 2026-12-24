@@ -167,7 +167,7 @@ const pageAnswered = Effect.fnUntraced(function* (names: readonly string[], rows
   for (const name of names) {
     const row = byName.get(name);
     if (row === undefined) continue;
-    const answer = answeredOf(row, asOf, telling({ id: row.name, factory: row.run_namespace }));
+    const answer = answeredOf(row, asOf, telling({ id: row.name, ended: row.ended === 1, factory: row.run_namespace }));
     if (answer.item !== undefined) items.push(answer.item);
     else if (answer.unjudged !== undefined) unjudged.push(answer.unjudged);
   }

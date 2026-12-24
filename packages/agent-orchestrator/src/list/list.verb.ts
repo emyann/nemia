@@ -157,7 +157,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     deniedOf: deniedOf(views),
     ...(how.releases === undefined ? {} : { ranOnOf: ranOnOf(views, how.releases) }),
     writerOf: how.programs && writerOfIn(how.programs),
-    dutyWordsOf: (duty) => dutyWords(duty, { run: run.id, now, lateMs, programs: how.programs }),
+    dutyWordsOf: (duty) => dutyWords(duty, { run: run.id, ended: false, now, lateMs, programs: how.programs }),
     now,
     parkedOf: (taskId) => parkedOf(views.get(taskId)),
     memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),

@@ -88,17 +88,24 @@ import { dropDatabase, makeDatabase } from './databases.ts';
 
 const nemia = (...args: string[]) => execFileSync('nemia', args, { encoding: 'utf8' });
 
-const owing = (duty: string) =>
-  JSON.parse(nemia('get', 'runs', '-n', process.env.WF_FACTORY ?? 'default', '--field-selector', `status.owes=${duty}`, '-o', 'json'))
-    .items;
+const owing = (duty: string): { run: string; asking: number }[] =>
+  JSON.parse(
+    nemia('get', 'runs', '-n', process.env.WF_FACTORY ?? 'default', '--field-selector', `status.owes=${duty}`, '-o', 'json'),
+  ).items.map(({ metadata, status }) => ({
+    run: metadata.name,
+    asking: [...status.setup, ...(status.teardown?.duties ?? [])].find(({ name }) => name === duty).asked.try,
+  }));
 
 const answer = async (duty: string, work: (run: string) => Promise<void>) => {
-  for (const { metadata } of owing(duty)) {
+  for (const { run, asking } of owing(duty)) {
+    const said = await work(run).then(
+      () => ['--status', 'True'],
+      (err) => ['--status', 'False', '--message', String(err)],
+    );
     try {
-      await work(metadata.name);
-      nemia('condition', metadata.name, duty, '--status', 'True');
+      nemia('condition', run, duty, '--try', String(asking), ...said);
     } catch (err) {
-      nemia('condition', metadata.name, duty, '--status', 'False', '--message', String(err));
+      console.error(`${duty} of ${run} was not answered: ${err}`);
     }
   }
 };
@@ -109,6 +116,9 @@ for (;;) {
   await wait(10_000);
 }
 ```
+
+Pass the number of the asking you worked for with `--try`. If someone retries the run while you work, the duty is asked again later and your
+answer is refused. Skip it, and read the list again: the run is there once more when it needs you.
 
 Make the work safe to do twice. A program can stop after the work and before the answer, and a failed duty stays in the list, so it is tried
 again.
@@ -121,7 +131,7 @@ again.
 is still there while you work. If someone retries the run before that, nothing was asked and nothing changed.
 
 A run that is retried after its teardown was asked is set up again: both duties are asked again. Each asking has a number, and an answer to an
-earlier one is refused. `nemia condition` answers the current one unless you pass `--try`.
+earlier one is refused. `nemia condition` answers the current one unless you pass `--try`, so a program always passes it.
 
 A failed teardown duty never changes the run's result.
 

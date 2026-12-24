@@ -155,7 +155,7 @@ const overshoots = (css: string) =>
     return [first, second].every((y) => y >= 0 && y <= 1) ? [] : [name];
   });
 
-/** The kit's rows that are Motion elements of their own (`GlideRow`), unless `render` draws them as another. */
+/** The kit's rows that are Motion elements of their own, unless `render` draws them as another. */
 const KIT_ROWS = ['Row', 'GridListItem', 'TreeItem'];
 
 /** Each kit row `source` hands to a part by `as` with no `render` beside it, by its name: two Motion elements on one node. */

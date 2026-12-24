@@ -98,8 +98,10 @@ export const LateDuty: Story = {
 export const NoProgram: Story = {
   args: { run: UNHELD },
   play: async ({ canvasElement }) => {
-    for (const box of await boxesOf(canvasElement))
+    for (const box of await boxesOf(canvasElement)) {
+      await expect(box.querySelector('[data-owes-program]')).toBeNull();
       await expect(within(box).getByRole('button', { name: 'Skip preview-gone…' })).toBeEnabled();
+    }
   },
 };
 

@@ -37,7 +37,7 @@ export type OwesRow = {
   /** What tells the row from another, and one asking of a duty from the next. */
   readonly key: string;
   readonly name: string;
-  /** The program that holds it; null for what Nemia sees to itself. */
+  /** The program that holds it; null for what Nemia sees to itself, and where no program holds it any more. */
   readonly program: string | null;
   readonly word: string;
   readonly hue: Hue;
@@ -59,7 +59,7 @@ const dutyRow = (duty: SetupDuty | TeardownDuty, phase: 'setup' | 'teardown', en
     {
       key: `${phase}/${name}/${asked?.try ?? 0}`,
       name,
-      program: asked === undefined ? null : holder,
+      program: asked === undefined || said.how === 'unheld' ? null : holder,
       word,
       hue,
       goes: null,

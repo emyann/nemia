@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Refusal, git, pushTo, run } from './exec.ts';
+import { ENTERS_NONE, Refusal, git, pushTo, run } from './exec.ts';
 
 /** What the program hands the refresh: the pull request at the reviewed tip of `branch`, the base, the factory's command and paths. */
 type Asked = {
@@ -87,9 +87,26 @@ function checkedOut(branch: string) {
     ?.slice('worktree '.length);
 }
 
-/** The worktree `at` read as a refresh needs it: clean, with no merge in progress. Refuses one a person is working in, naming it. */
+/** The repositories inside the worktree `at` that its index records and that are there, each by its path. */
+const nestedIn = (at: string) =>
+  gitAt(at, `which repositories ${at} holds`, 'ls-files', '-s', '-z')
+    .split('\0')
+    .filter((entry) => entry.startsWith('160000 '))
+    .map((entry) => path.join(at, entry.slice(entry.indexOf('\t') + 1)))
+    .filter((dir) => fs.existsSync(path.join(dir, '.git')));
+
+/**
+ * The worktree `at` read as a refresh needs it: clean, with no merge in progress, and no repository of its own inside it, which a merge
+ * would enter and run by that repository's configuration. Refuses one a person is working in, and one that holds a repository, naming it.
+ */
 function quiet(at: string, branch: string, retry: string) {
-  const dirty = gitAt(at, `whether ${at} is clean`, 'status', '--porcelain', '--untracked-files=no');
+  const nested = nestedIn(at);
+  if (nested.length)
+    throw new Refusal(
+      `${nested.join(', ')} is a repository inside the worktree \`${branch}\` is checked out in, and git would run what its configuration ` +
+        `names as the landing merges the base there: a person moves it away, then the step is retried. Nothing is merged or pushed.\n${retry}`,
+    );
+  const dirty = gitAt(at, `whether ${at} is clean`, 'status', '--porcelain', '--untracked-files=no', ENTERS_NONE);
   if (dirty || merging(at))
     throw new Refusal(
       `\`${at}\` has \`${branch}\` checked out with ${dirty ? `uncommitted changes:\n${dirty}\n ` : 'a merge in progress, and'} the ` +
@@ -151,7 +168,7 @@ function tried(at: string, a: Asked, spent: number) {
         `  Fix what it names on the branch, or run it by hand in \`${at}\` after \`git merge --no-ff --no-commit origin/${a.onto}\`` +
         `${a.install ? '' : ": a refresh that needs what the base added to the dependencies names the factory's install in `landingInstall`"}.\n${a.retry}`,
     );
-  const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U');
+  const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U', ENTERS_NONE);
   if (unmerged)
     throw unmergedAt(
       unmerged.split('\n'),
@@ -159,7 +176,7 @@ function tried(at: string, a: Asked, spent: number) {
         `resolves only the paths it derives (${a.derives || 'none'}): the work merges its base and goes round again, the landing ` +
         `sending it back. Nothing is pushed.\n${a.retry}`,
     );
-  const unstaged = gitAt(at, 'what the refresh left out of the index', 'diff', '--name-only');
+  const unstaged = gitAt(at, 'what the refresh left out of the index', 'diff', '--name-only', ENTERS_NONE);
   if (unstaged)
     throw new Refusal(
       `the factory's ${a.install ? 'install or refresh' : 'refresh'} changed ${unstaged.split('\n').join(', ')} and left ${unstaged.includes('\n') ? 'them' : 'it'} out of the ` +

@@ -4848,9 +4848,8 @@ each named with what to do:
 - **on no branch**: a session stopped in a rebase, a bisect or a checkout of a commit leaves HEAD detached.
   Removing it would leave its commits, and a hand-off onto it, on no branch. It is held unless it is clean
   and its HEAD is on a branch already.
-- **a hand-off git would not commit**: a pre-commit hook refused it, or a signature failed. The line gives
-  git's words; commit it there yourself. The repository's hooks are honoured, since one may be what keeps
-  a secret off a branch.
+- **a hand-off git would not commit**: a signature failed. The line gives git's words; commit it there yourself.
+  The repository's hooks are not run, since a session may have written them.
 - **a directory in `worktrees/<id>/` git does not know**, for a person to look in.
 
 Any of these holds the run: its record, files and branches stay, so `wf rm` finds it again and finishes

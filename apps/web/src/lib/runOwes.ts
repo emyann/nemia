@@ -45,7 +45,7 @@ export type OwesRow = {
   readonly hue: Hue;
   /** When the worktree goes, an ISO 8601 time; null for any other row. */
   readonly goes: string | null;
-  /** What stands under the row, where it says something: the api's sentence of it, or of a late duty that failed the words of that answer. */
+  /** What stands under the row: the api's sentence of it, or, of a late duty that failed, the words of that answer; null for neither. */
   readonly message: string | null;
   /** The asking of the duty a person may skip; null where the row offers no Skip. */
   readonly skip: number | null;

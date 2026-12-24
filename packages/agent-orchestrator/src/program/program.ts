@@ -79,13 +79,14 @@ export const isProgramTaskOf = (factory: string, name: string, id: string) => {
 };
 
 /**
- * What a beat does: each declared id the engine holds no task under is filed, and each live task the engine holds whose id is no longer
- * declared is asked to stop. A task a runtime settled is not filed again under its id.
+ * What a beat does: each declared id the engine holds no task under is filed, and so is one whose task settled after a stop was asked of
+ * it; each live task the engine holds whose id is no longer declared is asked to stop. A task that settled with no stop asked is not filed
+ * again under its id.
  * @param declared The ids the factories' templates declare now.
  * @param filed The tasks of programs the engine holds.
  */
 export const programsDue: ProgramsDueOf = (declared, filed) => ({
-  file: declared.filter((id) => !filed.some((f) => f.id === id)),
+  file: declared.filter((id) => !filed.some((f) => f.id === id && !(f.settled && f.stopRequested))),
   stop: filed.filter((f) => !f.settled && !f.stopRequested && !declared.some((id) => id === f.id)).map((f) => f.id),
 });
 
@@ -95,17 +96,21 @@ export type { ProgramHeld } from '../../contracts/program-status.contract.ts';
 type ProgramStatus = NonNullable<ProgramObject['status']>;
 
 /**
- * What a person reads of a program whose task the runtime settled: that it will not be started again, and what to type so it runs.
+ * What a person reads of a program whose task the runtime settled: where a stop was asked of it, that the daemon files it again
+ * (`programsDue`); otherwise that it will not be started again, and what to type so it runs.
  * @param id The program's task id.
+ * @param stopRequested Whether a stop was asked of the task before it settled.
  */
-export const programDownMessage = (id: string) =>
-  `The program task ${id} is down and the runtime will not restart it: change its \`run:\` in programs/<name>/program.yaml and apply the template again (nemia factory upgrade), or restart the daemon.`;
+export const programDownMessage = (id: string, stopRequested: boolean) =>
+  stopRequested
+    ? `The program task ${id} was stopped on request: the daemon files it again within seconds (nemia up keeps it).`
+    : `The program task ${id} is down and the runtime will not restart it: change its \`run:\` in programs/<name>/program.yaml and apply the template again (nemia factory upgrade).`;
 
 /**
  * Where a factory's program runs, read off its task: Pending where the engine holds none filed, Down where the runtime settled it (its
- * `message` says what to type), Waiting where its turn is not admitted and started yet (its `message` says why, `since` the filing), and
- * Running otherwise, its restarts the attempts after the first and `since` the start of the latest. Proved by
- * `contracts/program-status.contract.ts`.
+ * `message` says what to type, or that the daemon files it again), Waiting where its turn is not admitted and started yet (its
+ * `message` says why, `since` the filing), and Running otherwise, its restarts the attempts after the first and `since` the start of
+ * the latest. Proved by `contracts/program-status.contract.ts`.
  * @param held The program's task as the engine holds it, or undefined where it holds none.
  * @param id The task's id, which the message of a Down program names.
  */
@@ -127,7 +132,7 @@ export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id
     phase: 'Down',
     restarts,
     since: last?.endedAt ?? last?.startedAt ?? held.filedAt,
-    message: programDownMessage(id),
+    message: programDownMessage(id, held.stopRequested === true),
   } satisfies ProgramStatus;
 };
 

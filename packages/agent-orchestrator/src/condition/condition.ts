@@ -218,8 +218,7 @@ const writerStands = (writer: ConditionWriter | undefined) => (writer === undefi
 /** What is wrong and what mends it, for each reason the command is offered, off the program that writes the condition. */
 const MENDS = {
   Absent: () => 'No program of its factory writes this condition: write it by hand, or add the program that does.',
-  Down: (writer) =>
-    `The program ${writer?.program} is down and the runtime will not restart it: change its \`run:\` in programs/<name>/program.yaml and apply the template again (nemia factory upgrade), or restart the daemon.`,
+  Down: (writer) => writer?.message ?? `The program ${writer?.program} is down.`,
   Pending: (writer) =>
     writer?.phase === 'Waiting'
       ? `The program ${writer.program} waits to start${writer.message === undefined ? '' : `: ${writer.message}`}.`

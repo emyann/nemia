@@ -436,19 +436,11 @@ twice, in this order:
      `Button`'s `color`. It reaches the buttons inside the kit's own parts
      too: look at a date picker after changing a default size.
    - A variant of the project's needs a rule for `color="error"`, as above.
-   - An icon button's variant needs a rule for `selection: "selected"`, or a
-     toggle looks the same on and off, and for `container: "none"`, or
-     `isContained={false}` changes nothing; a transparent one needs
-     `isDisabled: true` too, or it turns grey when disabled. Nothing warns of
-     these.
    - A connected `ButtonGroup` and a `SplitButton` draw their own corners,
      whatever `Button`'s recipe says. Give each the same constant, or a cut
      button goes back to Material's corners there:
      `extendButtonGroupRecipe({ variants: { shape: { cut: { item: cut } } }, defaultVariants: { shape: "cut" } })`
      and `extendSplitButtonRecipe({ variants: { shape: { cut: { leading: cut, trailing: cut } } }, defaultVariants: { shape: "cut" } })`.
-   - A FAB takes no default shape: its corners are `Button`'s shape `fab`
-     (`variants: { shape: { fab: cut } }`), which win over corners written in
-     a variant `fab`.
    - A component with no axis is changed through `slots`: a class on a part
      wins over the kit's of the same property and state. A class one of its
      values sets wins over a slot's: change the value.
@@ -471,16 +463,26 @@ twice, in this order:
      (the dial), and `pickerDialog` for the pickers' dialog
      (`<kit>/components/picker-dialog-recipe.ts`). So are `imageField`,
      `dropZone`, `searchBar`, `searchView` and `searchViewItem`.
+   - A FAB takes no default shape: its corners are `Button`'s shape `fab`
+     (`variants: { shape: { fab: cut } }`), which win over corners written in
+     a variant `fab`.
+   - A card's variant needs a rule for `isDragged: true`, and for
+     `elevation: "medium"` and `"high"` where it answers them, or it has the
+     one shadow its value gives. It may style the parts of the `CardContent`
+     inside it.
+   - An icon button's variant needs a rule for `selection: "selected"`, or a
+     toggle looks the same on and off, and for `container: "none"`, or
+     `isContained={false}` changes nothing; a transparent one needs
+     `isDisabled: true` too, or it turns grey when disabled. Nothing warns of
+     these.
+   - A tab that is selected and disabled takes your rule for a selected tab:
+     follow it with one of `isDisabled: true`.
    - A tag's colour is one entry that works in every variant: it sets
      `--tag-tonal`, `--tag-on-tonal`, `--tag-filled`, `--tag-on-filled`, and,
      where the outline is coloured too, `--tag-outline` and
      `--tag-on-outline`:
      `extendTagRecipe({ variants: { color: { waiting: "[--tag-tonal:#ffe08a] [--tag-on-tonal:#3d2e00] …" } } })`.
      Name it in `TagColors`. Each text colour reads on its ground at 4.5:1.
-   - A card's variant needs a rule for `isDragged: true`, and for
-     `elevation: "medium"` and `"high"` where it answers them, or it has the
-     one shadow its value gives. It may style the parts of the `CardContent`
-     inside it.
    - A component whose axis is `selection` has the values `unselected` and
      `selected`: a `selected` of the project's says every part's colour.
    - The shape behind a selected destination is the part `indicator` of
@@ -491,8 +493,6 @@ twice, in this order:
      `extendSideSheetRecipe({ compoundVariants: [{ variant: "modal", class: { base: cut } }] })`.
      A bottom sheet's are in its slot `base`: `slots` changes both its forms,
      and a rule is only for the modal one alone.
-   - A tab that is selected and disabled takes your rule for a selected tab:
-     follow it with one of `isDisabled: true`.
    - `Dialog` has no key: `dialogContent` is its box (colour, corners,
      elevation, text), `modal` the scrim and the bare panel around it.
      `ContextMenu` has none either: `menu` and `menuItem` draw it.
@@ -515,90 +515,66 @@ component's own file.
 
 | Key | File in `<kit>/components/` | Parts beside `base` | Axes |
 | :-- | :-- | :-- | :-- |
-| `button` | `Button.tsx` | `stateLayer`, `content`, `icon`, `label` | `variant`, `size`, `shape`, `color`, `press` |
-| `iconButton` | `IconButton.tsx` | `stateLayer`, `icon` | `variant`, `size`, `shape`, `press`, `container` |
-| `buttonGroup` | `ButtonGroup.tsx` | `item`, `button`, `iconButton` | `size`, `shape`, `press` |
-| `splitButton` | `SplitButton.tsx` | `leading`, `trailing`, `chevron` | `variant`, `size`, `shape` |
-| `fabMenu` | `FabMenu.tsx` | `fab`, `fabStateLayer`, `fabIcons`, `fabIcon`, `closeIcon`, `list`, `row`, `connector`, `item`, `itemStateLayer`, `icon`, `label` | `color`, `size`, `shape`, `motion`, `press` |
-| `segmentedButton` | `SegmentedButton.tsx` | `segment`, `stateLayer`, `content`, `icon`, `label` | `selection`, `press` |
-| `pressable` | `Pressable.tsx` | `stateLayer` | none |
-| `chip` | `Chip.tsx` | `row`, `stateLayer`, `label`, `icon`, `checkIcon`, `trailingIcon`, `action`, `remove`, `partLayer` | `variant` (no new name), `press` |
-| `chipGroup` | `Chip.tsx` | `label`, `row`, `strip`, `message` | none |
-| `link` | `Link.tsx` | none | `color`, `underline` |
+| `avatar` | `Avatar.tsx` | `image`, `fallback` | none |
+| `badge` | `Badge.tsx` | `text` | `color` |
+| `bottomNavigation` | `BottomNavigation.tsx` | `list`, `item`, `destination`, `indicator`, `fill`, `stateLayer`, `iconBox`, `icon`, `label` | `selection` |
+| `bottomSheet` | `BottomSheet.tsx` | `dragHandle`, `dragHandlePill`, `header`, `content`, `scrim`, `panel` | none |
 | `breadcrumbs` | `Breadcrumbs.tsx` | `item`, `link`, `separator` | none |
+| `button` | `Button.tsx` | `stateLayer`, `content`, `icon`, `label` | `variant`, `size`, `shape`, `color`, `press` |
+| `buttonGroup` | `ButtonGroup.tsx` | `item`, `button`, `iconButton` | `size`, `shape`, `press` |
+| `card` | `Card.tsx` | `stateLayer`, `content`, `media`, `header`, `headline`, `supportingText`, `actions` | `variant` |
+| `carousel` | `Carousel.tsx` | `scroller`, `frame`, `track`, `spacer`, `layer`, `item`, `container`, `content`, `stateLayer` | none |
 | `checkbox` | `Checkbox.tsx` | `target`, `stateLayer`, `box`, `icon`, `field`, `error` | `selection` |
 | `checkboxGroup` | `Checkbox.tsx` | `label`, `supportingText`, `error` | none |
-| `radio` | `Radio.tsx` | `target`, `stateLayer`, `ring`, `dot` | `selection` |
-| `radioGroup` | `Radio.tsx` | `label`, `supportingText`, `error` | `orientation` |
-| `switch` | `Switch.tsx` | `track`, `target`, `stateLayer`, `handle`, `icon`, `text`, `label`, `supportingText` | `selection`, `labelPosition` |
-| `slider` | `Slider.tsx` | `label`, `output`, `track`, `segment`, `stop`, `thumb` | `track` |
-| `tag` | `Tag.tsx` | `label` | `variant`, `color` |
-| `card` | `Card.tsx` | `stateLayer`, `content`, `media`, `header`, `headline`, `supportingText`, `actions` | `variant` |
-| `badge` | `Badge.tsx` | `text` | `color` |
+| `chip` | `Chip.tsx` | `row`, `stateLayer`, `label`, `icon`, `checkIcon`, `trailingIcon`, `action`, `remove`, `partLayer` | `variant` (no new name), `press` |
+| `chipGroup` | `Chip.tsx` | `label`, `row`, `strip`, `message` | none |
+| `dialogContent` | `DialogContent.tsx` | `header`, `icon`, `title`, `supportingText`, `body`, `actions` | none |
+| `disclosure` | `Disclosure.tsx` | `group`, `header`, `trigger`, `stateLayer`, `leadingIcon`, `label`, `indicator`, `panel`, `panelContent` | `variant` |
 | `divider` | `Divider.tsx` | none | `variant` |
 | `emptyState` | `EmptyState.tsx` | `content`, `mediaContainer`, `media`, `textContainer`, `title`, `description`, `actionsContainer` | `size` |
-| `skeleton` | `Skeleton.tsx` | none | `shape` |
-| `listItem` | `ListItem.tsx` | `stateLayer`, `leadingElement`, `content`, `headline`, `supportingText`, `trailingElement` | `selection` |
-| `menuItem` | `MenuItem.tsx` | `stateLayer`, `leadingIcon`, `content`, `label`, `supportingText`, `shortcut`, `trailingIcon` | `selection` |
-| `dialogContent` | `DialogContent.tsx` | `header`, `icon`, `title`, `supportingText`, `body`, `actions` | none |
-| `growSurface` | `GrowSurface.tsx` | `surface`, `head`, `close`, `title`, `body` | none |
-| `topAppBar` | `TopAppBar.tsx` | `row`, `leading`, `inlineTitle`, `stackedTitle`, `title`, `subtitle`, `search`, `actions` | `variant` (no new name) |
-| `avatar` | `Avatar.tsx` | `image`, `fallback` | none |
-| `meter` | `Meter.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator` | `color` |
-| `progressIndicator` | `ProgressIndicator.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator`, `circle`, `activeStroke`, `remainingStroke` | none; the default of `shape` (`flat`, `wavy`) |
-| `tooltip` | `Tooltip.tsx` | `content`, `headline`, `supportingText`, `arrow` | `variant` |
-| `previewCard` | `PreviewTrigger.tsx` | none | none |
-| `snackbar` | `Snackbar.tsx` | `region`, `content`, `text`, `action`, `actionStateLayer`, `close`, `closeStateLayer` | none |
-| `modal` | `Modal.tsx` | `overlay` | none |
-| `popover` | `Popover.tsx` | `content` | none |
-| `bottomSheet` | `BottomSheet.tsx` | `dragHandle`, `dragHandlePill`, `header`, `content`, `scrim`, `panel` | none |
-| `sideSheet` | `SideSheet.tsx` | `header`, `content`, `footer`, `scrim`, `panel`, `track` | none |
-| `carousel` | `Carousel.tsx` | `scroller`, `frame`, `track`, `spacer`, `layer`, `item`, `container`, `content`, `stateLayer` | none |
-| `disclosure` | `Disclosure.tsx` | `group`, `header`, `trigger`, `stateLayer`, `leadingIcon`, `label`, `indicator`, `panel`, `panelContent` | `variant` |
+| `fabMenu` | `FabMenu.tsx` | `fab`, `fabStateLayer`, `fabIcons`, `fabIcon`, `closeIcon`, `list`, `row`, `connector`, `item`, `itemStateLayer`, `icon`, `label` | `color`, `size`, `shape`, `motion`, `press` |
 | `gridList` | `GridList.tsx` | `item` | none |
-| `table` | `Table.tsx` | `container`, `header`, `column`, `columnContent`, `columnResizable`, `columnLabel`, `resizer`, `sortIcon`, `body`, `row`, `cell`, `cellText`, `footer` | `density` |
-| `tree` | `Tree.tsx` | `item`, `row`, `stateLayer`, `chevron`, `chevronIcon`, `spacer`, `icon`, `title`, `trailing` | `density` |
-| `tabs` | `Tabs.tsx` | `list`, `tab`, `stateLayer`, `content`, `labelRow`, `iconBox`, `icon`, `label`, `indicator`, `panel` | `variant`, `selection` |
-| `bottomNavigation` | `BottomNavigation.tsx` | `list`, `item`, `destination`, `indicator`, `fill`, `stateLayer`, `iconBox`, `icon`, `label` | `selection` |
-| `navigationRail` | `NavigationRail.tsx` | `header`, `headerSpace`, `footer`, `list`, `item`, `destination`, `indicator`, `stateLayer`, `iconBox`, `icon`, `text`, `labelBox`, `labelPlace`, `label`, `badgePlace` | `selection` |
-| `navigationDrawer` | `NavigationDrawer.tsx` | `inner`, `header`, `footer`, `divider`, `headline`, `list`, `destination`, `stateLayer`, `icon`, `label`, `trailing`, `scrim`, `panel` | `selection` |
-| `toolbar` | `Toolbar.tsx` | `group`, `fab` | `color` |
-| `menu` | `Menu.tsx` | `header`, `divider` | none |
+| `growSurface` | `GrowSurface.tsx` | `surface`, `head`, `close`, `title`, `body` | none |
+| `iconButton` | `IconButton.tsx` | `stateLayer`, `icon` | `variant`, `size`, `shape`, `press`, `container` |
+| `link` | `Link.tsx` | none | `color`, `underline` |
+| `listItem` | `ListItem.tsx` | `stateLayer`, `leadingElement`, `content`, `headline`, `supportingText`, `trailingElement` | `selection` |
 | `loadingIndicator` | `LoadingIndicator.tsx` | `svg`, `container`, `activeIndicator` | `variant` (no new name), and `shapes`, below |
+| `menu` | `Menu.tsx` | `header`, `divider` | none |
+| `menuItem` | `MenuItem.tsx` | `stateLayer`, `leadingIcon`, `content`, `label`, `supportingText`, `shortcut`, `trailingIcon` | `selection` |
+| `meter` | `Meter.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator` | `color` |
+| `modal` | `Modal.tsx` | `overlay` | none |
+| `navigationDrawer` | `NavigationDrawer.tsx` | `inner`, `header`, `footer`, `divider`, `headline`, `list`, `destination`, `stateLayer`, `icon`, `label`, `trailing`, `scrim`, `panel` | `selection` |
+| `navigationRail` | `NavigationRail.tsx` | `header`, `headerSpace`, `footer`, `list`, `item`, `destination`, `indicator`, `stateLayer`, `iconBox`, `icon`, `text`, `labelBox`, `labelPlace`, `label`, `badgePlace` | `selection` |
+| `popover` | `Popover.tsx` | `content` | none |
+| `pressable` | `Pressable.tsx` | `stateLayer` | none |
+| `previewCard` | `PreviewTrigger.tsx` | none | none |
+| `progressIndicator` | `ProgressIndicator.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator`, `circle`, `activeStroke`, `remainingStroke` | none; the default of `shape` (`flat`, `wavy`) |
+| `radio` | `Radio.tsx` | `target`, `stateLayer`, `ring`, `dot` | `selection` |
+| `radioGroup` | `Radio.tsx` | `label`, `supportingText`, `error` | `orientation` |
+| `segmentedButton` | `SegmentedButton.tsx` | `segment`, `stateLayer`, `content`, `icon`, `label` | `selection`, `press` |
+| `sideSheet` | `SideSheet.tsx` | `header`, `content`, `footer`, `scrim`, `panel`, `track` | none |
+| `skeleton` | `Skeleton.tsx` | none | `shape` |
+| `slider` | `Slider.tsx` | `label`, `output`, `track`, `segment`, `stop`, `thumb` | `track` |
+| `snackbar` | `Snackbar.tsx` | `region`, `content`, `text`, `action`, `actionStateLayer`, `close`, `closeStateLayer` | none |
+| `splitButton` | `SplitButton.tsx` | `leading`, `trailing`, `chevron` | `variant`, `size`, `shape` |
+| `switch` | `Switch.tsx` | `track`, `target`, `stateLayer`, `handle`, `icon`, `text`, `label`, `supportingText` | `selection`, `labelPosition` |
+| `table` | `Table.tsx` | `container`, `header`, `column`, `columnContent`, `columnResizable`, `columnLabel`, `resizer`, `sortIcon`, `body`, `row`, `cell`, `cellText`, `footer` | `density` |
+| `tabs` | `Tabs.tsx` | `list`, `tab`, `stateLayer`, `content`, `labelRow`, `iconBox`, `icon`, `label`, `indicator`, `panel` | `variant`, `selection` |
+| `tag` | `Tag.tsx` | `label` | `variant`, `color` |
+| `toolbar` | `Toolbar.tsx` | `group`, `fab` | `color` |
+| `tooltip` | `Tooltip.tsx` | `content`, `headline`, `supportingText`, `arrow` | `variant` |
+| `topAppBar` | `TopAppBar.tsx` | `row`, `leading`, `inlineTitle`, `stackedTitle`, `title`, `subtitle`, `search`, `actions` | `variant` (no new name) |
+| `tree` | `Tree.tsx` | `item`, `row`, `stateLayer`, `chevron`, `chevronIcon`, `spacer`, `icon`, `title`, `trailing` | `density` |
 
-**A grow surface's look goes on `surface`, never on `base`**: its corners,
-colour, outline and shadow are what grows out of the trigger. A surface of
-another colour also says it to the fields it holds, on `base`:
-`[--md3-field-notch:var(--md-sys-color-surface-container)]`.
+Then look at it: the component's stories under the project's theme, a press
+and the keyboard ring included, in both schemes. A shape made of
+`border-radius` and `corner-shape` keeps the ring, the outline and the
+shadow; say in `DESIGN.md` that browsers without `corner-shape` draw it
+rounded.
 
-**The loading indicator's shapes** are chosen the same way. Material's
-indicator morphs through seven shapes; a project may keep one, or a few in its
-own order. Ask which, write it in words under `## Shapes and variants`
-("Loading: the sunny shape alone, turning."), then add it to the recipe file:
-
-```tsx
-const loadingIndicator = extendLoadingIndicatorRecipe({ shapes: ["sunny"] });
-const recipes = { button, iconButton, loadingIndicator };
-```
-
-- The seven names, in Material's order: `soft-burst`, `9-sided-cookie`,
-  `pentagon`, `pill`, `sunny`, `4-sided-cookie`, `oval`. There is no eighth: a
-  shape of the project's own is asked of the kit.
-- One shape turns without morphing. A shape with many equal sides (`sunny`,
-  the cookies) hardly seems to turn at 24 px, nor at the 20 px it has in a
-  small button: look at it at the size used.
-- Put first the shape that could stand alone: it is what reduced motion
-  shows, still, and what Safari turns without morphing.
-- One indicator chooses for itself with `shapes={["pill", "oval"]}`.
-- The choice reaches every loading `Button` (`isLoading`) under the provider:
-  a link, a toggle, a FAB and a dialog's actions too. The shapes stand in the
-  icon's place, at its size (20 px in the two smaller sizes) and in the
-  button's own colour. There is no second switch: a recipe that changes only
-  the indicator's colours gives the buttons Material's seven.
-- With no `loadingIndicator` in the recipes, a loading button keeps its round
-  arc, while `LoadingIndicator` draws Material's seven. To have the seven in
-  the buttons too, give `loadingIndicatorRecipe` itself, from
-  `<kit>/components/LoadingIndicator.tsx`.
+Nothing checks that the words and the recipe agree: change both together, in
+one commit. For a component with no recipe the look is written under `## Where we differ from Material` as wanted, and asked of the
+kit.
 
 ### A FAB menu's recipe
 
@@ -670,15 +646,43 @@ const fabMenu = extendFabMenuRecipe({
   duration at 350 ms together: the items stay until the last connector has
   gone.
 
-Then look at it: the component's stories under the project's theme, a press
-and the keyboard ring included, in both schemes. A shape made of
-`border-radius` and `corner-shape` keeps the ring, the outline and the
-shadow; say in `DESIGN.md` that browsers without `corner-shape` draw it
-rounded.
+### A grow surface's recipe
 
-Nothing checks that the words and the recipe agree: change both together, in
-one commit. For a component with no recipe the look is written under `## Where we differ from Material` as wanted, and asked of the
-kit.
+**A grow surface's look goes on `surface`, never on `base`**: its corners,
+colour, outline and shadow are what grows out of the trigger. A surface of
+another colour also says it to the fields it holds, on `base`:
+`[--md3-field-notch:var(--md-sys-color-surface-container)]`.
+
+### The loading indicator's shapes
+
+**The loading indicator's shapes** are chosen the same way. Material's
+indicator morphs through seven shapes; a project may keep one, or a few in its
+own order. Ask which, write it in words under `## Shapes and variants`
+("Loading: the sunny shape alone, turning."), then add it to the recipe file:
+
+```tsx
+const loadingIndicator = extendLoadingIndicatorRecipe({ shapes: ["sunny"] });
+const recipes = { button, iconButton, loadingIndicator };
+```
+
+- The seven names, in Material's order: `soft-burst`, `9-sided-cookie`,
+  `pentagon`, `pill`, `sunny`, `4-sided-cookie`, `oval`. There is no eighth: a
+  shape of the project's own is asked of the kit.
+- One shape turns without morphing. A shape with many equal sides (`sunny`,
+  the cookies) hardly seems to turn at 24 px, nor at the 20 px it has in a
+  small button: look at it at the size used.
+- Put first the shape that could stand alone: it is what reduced motion
+  shows, still, and what Safari turns without morphing.
+- One indicator chooses for itself with `shapes={["pill", "oval"]}`.
+- The choice reaches every loading `Button` (`isLoading`) under the provider:
+  a link, a toggle, a FAB and a dialog's actions too. The shapes stand in the
+  icon's place, at its size (20 px in the two smaller sizes) and in the
+  button's own colour. There is no second switch: a recipe that changes only
+  the indicator's colours gives the buttons Material's seven.
+- With no `loadingIndicator` in the recipes, a loading button keeps its round
+  arc, while `LoadingIndicator` draws Material's seven. To have the seven in
+  the buttons too, give `loadingIndicatorRecipe` itself, from
+  `<kit>/components/LoadingIndicator.tsx`.
 
 ## After a kit update
 

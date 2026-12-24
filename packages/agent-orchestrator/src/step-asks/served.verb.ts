@@ -15,7 +15,7 @@ import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { passParents, spendReader, taskPhasesRead, type Parents } from '../views/views.verb.ts';
 import { holdOf, releasedOf } from '../wait-point/wait-point.ts';
 import { waysOut } from '../wait/wait.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { waitsStood, type WaitStood } from './asks-read.verb.ts';
 import { askStateOf, heldFirst, stepAsksOf, type DoAsk, type GateAsking, type StepAskSaid } from './step-asks.ts';
 

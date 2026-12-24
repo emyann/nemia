@@ -135,7 +135,7 @@ Rules. This file and each folder's `CLAUDE.md` hold the facts.
   older sdlc sets them with `--set "landingRefresh=node packages/templates/released.ts cut" --set
   "landingDerives=packages/templates/released.json packages/templates/*/nemia.yaml"`). Before the refresh the program runs the
   factory's `landingInstall` in the same worktree, with the base's merge in progress, so the refresh reads the dependencies the merged
-  tree names: the nemia factory's is `npm ci`, set at its upgrade, `nemia factory upgrade nemia --to <that version> --set "landingInstall=npm ci"`, a setting of `github-landing` too.
+  tree names: the nemia factory's is `npm ci`, set at its upgrade, `nemia factory upgrade nemia --to <that version> --set "landingInstall=npm ci"`, a setting of `github-landing` too. Both commands, and local-landing's check, run behind the wall by `nemia exec`, with no sign-in; the commit and the push are the program's.
 
 ## Agents in this repository
 

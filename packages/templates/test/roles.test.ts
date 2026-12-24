@@ -74,6 +74,7 @@ const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[
           call('update', 'runs', 'conditions'),
           call('get', 'runs', 'steps'),
           call('create', 'runs', 'refresh'),
+          call('create', 'runs', 'exec'),
         ],
       ] as const,
   ),
@@ -104,6 +105,10 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
 
   test('REFUSED: grace asks a run to merge its base, which only the programs are granted', () => {
     assert.equal(grantOf(call('create', 'runs', 'refresh'), agent('grace', 'implement'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: grace asks for a line in a run, which only the landing programs are granted', () => {
+    assert.equal(grantOf(call('create', 'runs', 'exec'), agent('grace', 'implement'), held.grants.inFactory).decision, 'ungranted');
   });
 
   test('REFUSED: an agent that holds the name of a program updates a run condition, which only the programs are granted', () => {

@@ -18,7 +18,7 @@ import {
 } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
-import { LINE_NAME } from '../workspace/workspace.ts';
+import { LINE_NAME } from '../workspace/index.ts';
 import { flowGraph, flowNodes, flowOrdered, flowRefusal, TAKEN } from './flow.ts';
 import { gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
 import { judgeRefusal, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';

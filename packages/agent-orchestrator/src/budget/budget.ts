@@ -20,7 +20,7 @@ import { approvalsOf } from '../wait-point/wait-point.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { fieldsMatchingOnce, fieldsOf, itemsOf, knownSchemas } from '../shape/index.ts';
 import type { StepSpec } from '../step/step.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { tryOf, type Run } from '../record/record.ts';
 import type { StepBudget } from '../../contracts/budget.contract.ts';
 

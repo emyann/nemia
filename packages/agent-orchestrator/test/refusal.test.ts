@@ -254,8 +254,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `feed/reason.ts`, which it loads already, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 359, effect: 15 },
-  'agent-orchestrator/workflow': { all: 285, effect: 15 },
+  'agent-orchestrator/run': { all: 361, effect: 15 },
+  'agent-orchestrator/workflow': { all: 287, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

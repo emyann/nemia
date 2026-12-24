@@ -6,10 +6,14 @@
  * and `test/refusal.test.ts` pins how many modules they load. A reader of `exitCode === 2` needs no change, since each class carries it.
  */
 import { TaggedError } from 'effect/Data';
-import type { AccessRefusal, ConditionWriteRefusal, ProposalRefusal, StatusCause, StatusDetails } from 'objects';
+import type { AccessRefusal, ConditionWriteRefusal, ProposalRefusal, RunCause, StatusCause, StatusDetails } from 'objects';
 
 type ForbiddenCause = StatusCause & {
-  readonly reason: ProposalRefusal | AccessRefusal | Extract<ConditionWriteRefusal, 'OwnStep' | 'Unwritten'>;
+  readonly reason:
+    | ProposalRefusal
+    | AccessRefusal
+    | Extract<ConditionWriteRefusal, 'OwnStep' | 'Unwritten'>
+    | Extract<RunCause, 'NotAllowed'>;
 };
 
 /**

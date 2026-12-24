@@ -1,9 +1,11 @@
 /**
  * What a step's worktree is given when it is cut, on git and npm for real: what `.worktreeinclude` lists from the main checkout, a
- * `node_modules` of its own by hard links or by `npm ci`, the lines `nemia start` and `nemia start <folder>` refuse, a worktree a dying
- * pass left, read by its `.git`, a cancel that lands while `npm ci` runs, and a tree installed again from the lockfile its branch moved to
- * before a check or a try is filed in it. The test place models no ignore rule and no link, and no
- * stand-in starts `npm`, so these keep the git place; the rest of the run store is walked in store.test.ts.
+ * `node_modules` of its own by hard links or by `npm ci`, the lines `nemia start` and `nemia start <folder>` refuse, a worktree a
+ * dying pass left, read by its `.git`, a cancel that lands while a worktree is cut, and a tree installed again from the lockfile its
+ * branch moved to before a check or a try is filed in it. An install is a task of the engine, which this file's board runs as it is
+ * filed, on npm for real and with no wall (`walled-install.boundary.test.ts` has the wall), so the pass after it reads its end. The
+ * test place models no ignore rule and no link, and no stand-in starts `npm`, so these keep the git place; the rest of the run store is
+ * walked in store.test.ts.
  *
  * Its store is its own at `ROOT`, given as `ENV`.
  */
@@ -13,7 +15,8 @@ import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { Effect } from 'effect';
 import { type TaskSpec, ForgetRefused } from 'agent-runtime';
 import type { TaskPhase } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
@@ -22,6 +25,7 @@ import { runGiven, runOver } from './placed.ts';
 import { advanceRun, cancelRun, forgetRun, retryRun, startRun, startPlan, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { LINE_NAME } from '../src/run.ts';
 import { UNPROVISIONED } from '../src/check/index.ts';
+import { isInstallTask } from '../src/workspace/index.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-store-install-');
@@ -63,6 +67,8 @@ const gitOut = (cwd: string, ...args: string[]) => execFileSync('git', args, { c
  * - `closedOut`: whether each task's last attempt gave the statement it was asked for, as the runtime reports it (`Attempt.closedOut`):
  *   once it has settled, its attempt ended `done` by its harness with the fact beside it. Absent, the attempt carries no such key, as
  *   an older journal's does.
+ *
+ * The `npm` of an install it is filed is run then and there, in its folder, and its end and its words are the task's.
  */
 const board = () => {
   type Filed = TaskSpec & { id: string };
@@ -130,8 +136,18 @@ const board = () => {
     file: async (spec: Filed) => {
       filings.push(spec.id);
       tasks.set(spec.id, { spec, phase: 'pending' });
+      if (isInstallTask(spec.id)) {
+        const { command, env } = spec.config as { command: string[]; env: Record<string, string> };
+        const [npm, ...args] = command;
+        const ran = spawnSync(npm, args, { cwd: spec.cwd, encoding: 'utf8', env: { ...process.env, ...env } });
+        outputs.set(`${spec.id}.stdout`, ran.stdout);
+        outputs.set(`${spec.id}.stderr`, ran.stderr);
+        settle(spec.id, ran.status === 0 ? 'succeeded' : 'failed', undefined, ran.status ?? undefined);
+      }
       return spec.id;
     },
+    /** What is still to end on the board: no install is, each having ended as it was filed. */
+    unfinished: async () => ({ views: [], unreadable: [] }),
     stop: async (id: string) => {
       stopped.push(id);
     },
@@ -215,6 +231,23 @@ const aNodeRepo = (include?: string) => {
   fs.copyFileSync(path.join(repo, 'package-lock.json'), path.join(repo, 'node_modules', '.package-lock.json'));
   fs.symlinkSync('../packages/x', path.join(repo, 'node_modules', 'x'));
   return repo;
+};
+
+/** Whether the run waits for an install whose end no pass of it has read yet. */
+const waitsForInstall = (id: string) => Object.values(runRecord(ROOT, id).installs ?? {}).some((install) => !install.told);
+
+/**
+ * The run's passes until none waits for an install, and the last one's answer: at most one for the checkout, one for the worktree and the
+ * one that files. A pass that waits files nothing; what every pass noted is added to `notes`.
+ */
+const pastInstalls = async (e: import('agent-runtime').EngineShape, id: string, notes: string[] = []) => {
+  for (let waits = 0; ; waits += 1) {
+    const pass = await runWith(e, advanceRun(runRecord(ROOT, id)));
+    notes.push(...pass.notes);
+    if (!waitsForInstall(id)) return pass;
+    assert.deepEqual([pass.filed, pass.checked, pass.tried], [[], [], []], 'nothing is filed while its install is at work');
+    assert.ok(waits < 2, `still waiting for an install: ${String(pass.notes)}`);
+  }
 };
 
 /** `nemia start` as a person types it: worktrees, the default. */
@@ -340,7 +373,7 @@ test('a worktree whose lockfile asks for what the main checkout has not installe
 
   const run = await isolated(repo);
   const { e, tasks } = board();
-  const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
+  const pass = await pastInstalls(e, run.id);
   const wt = runRecord(ROOT, run.id).steps.implement.workspace!;
   assert.equal(
     fs.readFileSync(path.join(wt, 'package-lock.json'), 'utf8'),
@@ -369,12 +402,12 @@ test('a pass that dies after cutting a worktree does not wedge every pass after 
   const run = await isolated(aNodeRepo());
   const { e, filings } = board();
   const died = new Error('the tick died here');
-  const dying = promised({
-    ...(e as object),
+  const { file } = promised({
     file: async () => {
       throw died;
     },
   });
+  const dying = { ...e, file };
   await assert.rejects(runWith(dying, advanceRun(runRecord(ROOT, run.id))), (err: unknown) => err === died);
   const wt = path.join(ROOT, 'worktrees', run.id, LINE_NAME);
   assert.ok(fs.existsSync(path.join(wt, '.git')), 'the worktree and its branch were made');
@@ -429,43 +462,45 @@ const worktreesOf = (repo: string) =>
 const under = (...parts: string[]) => fs.existsSync(path.join(ROOT, ...parts));
 
 /**
- * A pass held inside `npm ci`, after it has cut its first step's worktree and before it files the step: a main checkout with a lockfile its
- * worktree does not have, and an `npm` first on PATH that waits to be let go. `release` lets it go, and answers with what the pass did.
+ * A pass held after it has cut its first step's worktree and before it files anything there: the engine keeps it waiting for its answer on
+ * the worktree's install, which is due, the branch's lockfile asking for what the checkout has not installed. `release` lets it go, and
+ * answers with what the pass did.
  */
-const heldInNpmCi = async (t: TestContext, b: ReturnType<typeof board>, brief: string) => {
-  const repo = aRepo();
-  fs.writeFileSync(path.join(repo, 'package-lock.json'), '{}\n');
-  const bin = fs.mkdtempSync(path.join(ROOT, 'bin-'));
-  const started = path.join(bin, 'started');
-  const let_go = path.join(bin, 'release');
-  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\n: > '${started}'\nwhile [ ! -e '${let_go}' ]; do sleep 0.02; done\n`, {
-    mode: 0o755,
-  });
-  const PATH = process.env.PATH;
-  process.env.PATH = `${bin}${path.delimiter}${PATH}`;
-  t.onTestFinished(() => {
-    process.env.PATH = PATH;
-    fs.writeFileSync(let_go, '');
-  });
+const heldInCut = async (b: ReturnType<typeof board>, brief: string) => {
+  const repo = aNodeRepo();
+  lockfileGains(repo, 'y');
+  let reached!: () => void;
+  let letGo!: () => void;
+  const asked = new Promise<void>((resolve) => (reached = resolve));
+  const answered = new Promise<void>((resolve) => (letGo = resolve));
   const run = await runPlaced(startRun({ brief, repo, workflowDir: folder() }));
-  const pass = runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-  while (!fs.existsSync(started)) await new Promise((r) => setTimeout(r, 10));
+  const e = {
+    ...b.e,
+    view: (id: string) =>
+      isInstallTask(id)
+        ? Effect.promise(() => {
+            reached();
+            return answered;
+          }).pipe(Effect.andThen(b.e.view(id)))
+        : b.e.view(id),
+  };
+  const pass = runWith(e, advanceRun(runRecord(ROOT, run.id)));
+  await asked;
   const wt = path.join(ROOT, 'worktrees', run.id, LINE_NAME);
   assert.ok(worktreesOf(repo).includes(wt), 'the pass has cut the worktree, and not filed the step');
   return {
     run,
-    repo,
     wt,
     release: () => {
-      fs.writeFileSync(let_go, '');
+      letGo();
       return pass;
     },
   };
 };
 
-test("REFUSED at shipped defaults: a pass that read a run before `nemia cancel` and is still cutting its step's worktree — `npm ci`, a minute — files nothing once the run is called off and forgotten under it: no session on the board, no record, no worktree made again", async (t) => {
+test("REFUSED at shipped defaults: a pass that read a run before `nemia cancel` and is still cutting its step's worktree files nothing, no install either, once the run is called off and forgotten under it: no session on the board, no record, no worktree made again", async () => {
   const b = board();
-  const { run, release } = await heldInNpmCi(t, b, 'called off while it is cut');
+  const { run, release } = await heldInCut(b, 'called off while it is cut');
   assert.deepEqual((await runWith(b.e, cancelRun(run.id))).plan, { kind: 'cancel', stop: [] }, 'nothing in flight to stop');
   assert.equal((await runWith(b.e, forgetRun(run.id))).kind, 'forgotten');
   await release();
@@ -474,9 +509,9 @@ test("REFUSED at shipped defaults: a pass that read a run before `nemia cancel` 
   assert.ok(runText(ROOT, run.id) === undefined && !under('runs', run.id) && !under('worktrees', run.id), 'nothing of the run made again');
 });
 
-test("REFUSED at shipped defaults: a pass still cutting a step's worktree when `nemia cancel` lands files no session for it — the worktree it cut stays, and `nemia delete runs` then forgets the run, with nothing in flight", async (t) => {
+test("REFUSED at shipped defaults: a pass still cutting a step's worktree when `nemia cancel` lands files no session for it — the worktree it cut stays, and `nemia delete runs` then forgets the run, with nothing in flight", async () => {
   const b = board();
-  const { run, wt, release } = await heldInNpmCi(t, b, 'cancelled while it is cut');
+  const { run, wt, release } = await heldInCut(b, 'cancelled while it is cut');
   await runWith(b.e, cancelRun(run.id));
   const pass = await release();
   assert.deepEqual([pass.filed, b.filings, b.stopped], [[], [], []], 'nothing filed, so nothing to stop');
@@ -527,7 +562,7 @@ describe('a clone nobody installed is installed at its first cut, its worktree h
     clone = aClone();
     first = await isolated(clone);
     ({ e, tasks } = board());
-    pass = await runWith(e, advanceRun(runRecord(ROOT, first.id)));
+    pass = await pastInstalls(e, first.id);
     assert.deepEqual(pass.filed, ['implement']);
     assert.ok(fs.lstatSync(path.join(clone, 'node_modules')).isDirectory(), 'the clone has a node_modules of its own now');
     wt = runRecord(ROOT, first.id).steps.implement.workspace!;
@@ -553,7 +588,7 @@ describe('a clone nobody installed is installed at its first cut, its worktree h
     gitIn(clone, 'add', '-A');
     gitIn(clone, 'commit', '-q', '-m', 'add y');
     const moved = await isolated(clone);
-    const cut = await runWith(e, advanceRun(runRecord(ROOT, moved.id)));
+    const cut = await pastInstalls(e, moved.id);
     assert.equal(cut.notes.length, 1, String(cut.notes));
     assert.ok(cut.notes[0].includes('node_modules/y'), cut.notes[0]);
     assert.ok(fs.existsSync(path.join(clone, 'node_modules/y')), "the clone's tree has y");
@@ -566,7 +601,7 @@ test("a clone whose install fails gives its step failed with npm's words and tel
   const { calls } = failingNpm(t);
   const run = await isolated(clone);
   const { e, tasks } = board();
-  const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
+  const pass = await pastInstalls(e, run.id);
   assert.deepEqual(pass.filed, ['implement'], 'the step is filed all the same');
   assert.ok(!fs.existsSync(path.join(clone, 'node_modules')), 'the clone has no tree, and none was made');
   assert.ok(
@@ -578,8 +613,21 @@ test("a clone whose install fails gives its step failed with npm's words and tel
   assert.ok(at >= 0 && brief.indexOf('npm error boom', at) > at, "npm's words, under Where to look");
   assert.ok(brief.indexOf('`npm ci`', at) > at, 'and what to run');
 
-  await runWith(e, advanceRun(runRecord(ROOT, (await isolated(clone)).id)));
+  await pastInstalls(e, (await isolated(clone)).id);
   assert.equal(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 2, 'read again at the next cut, and tried again');
+});
+
+test('a clone whose install fails is said so where the worktree then needs an install of its own', async (t) => {
+  const clone = aClone();
+  const { e } = board();
+  await pastInstalls(e, (await isolated(clone)).id);
+  lockfileGains(clone, 'y');
+  failingNpm(t);
+  const notes: string[] = [];
+  await pastInstalls(e, (await isolated(clone)).id, notes);
+  const told = notes.filter((n) => n.startsWith(`implement: node_modules: ${clone} not installed`));
+  assert.equal(told.length, 1, `said once: ${notes.join('; ')}`);
+  assert.ok(told[0].includes('npm error boom'), told[0]);
 });
 
 test("a person's checkout nobody installed is left as it is: no install, and its worktree has no node_modules", async (t) => {
@@ -641,7 +689,7 @@ describe('a worktree whose branch moved to another lockfile is installed from it
     lockfileGains(wt, 'y');
     assert.ok(!resolvesHere(wt, 'y'), 'the tree is still the one cut on lockfile A');
     settle(`${run.id}-implement`, 'succeeded', SIGNED);
-    const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
+    const pass = await pastInstalls(e, run.id);
     const check = tasks.get(`${run.id}-implement-check`);
     assert.ok(check, `the check is filed: ${String(pass.notes)}`);
     assert.ok(resolvesHere(wt, 'y'), 'with the package lockfile B names');
@@ -657,7 +705,7 @@ describe('a worktree whose branch moved to another lockfile is installed from it
   test('a try is filed on the tree its lockfile names', async () => {
     settle(`${run.id}-implement-check`, 'failed', undefined, 1);
     lockfileGains(wt, 'z');
-    const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
+    const pass = await pastInstalls(e, run.id);
     assert.deepEqual(pass.tried, ['implement']);
     assert.ok(resolvesHere(wt, 'z'), String(pass.notes));
   });
@@ -666,7 +714,7 @@ describe('a worktree whose branch moved to another lockfile is installed from it
     fs.writeFileSync(path.join(wt, 'package-lock.json'), '{ not a lockfile');
     gitIn(wt, 'commit', '-qam', 'a lockfile npm cannot read');
     settle(tryId, 'succeeded', SIGNED);
-    const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
+    const pass = await pastInstalls(e, run.id);
     const checkId = runRecord(ROOT, run.id).steps.implement.check?.taskId;
     const script = String(checkId && tasks.get(checkId)?.spec.config?.command);
     assert.ok(script.includes(UNPROVISIONED), script);
@@ -681,7 +729,7 @@ describe('a worktree whose branch moved to another lockfile is installed from it
     const waited = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
     assert.deepEqual(waited.tried, [], 'no verdict on the work, as an ending whose install failed');
     await runWith(e, retryRun(run.id, 'implement', { mode: 'continue' }));
-    const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
+    const pass = await pastInstalls(e, run.id);
     assert.deepEqual(pass.tried, ['implement']);
     const brief = tasks.get(runRecord(ROOT, run.id).steps.implement.taskId!)!.spec.brief;
     const at = brief.indexOf('## Where to look');

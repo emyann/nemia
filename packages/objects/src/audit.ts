@@ -4,6 +4,9 @@
  * is recorded, once the response is complete) and the request and response bodies (a pairing's claim carries a secret), and adds `actor`,
  * `endpoint`, `words` (those given with the write, the one text of a body it keeps), `takesBack` and `takeBack`. Plain Schemas of
  * JSON. Pure.
+ *
+ * Beside the writes the list holds the edits of a factory's files made outside Nemia (`OutsideEdit`): no request made them, so they have
+ * no user, endpoint or status, and say when they were noticed.
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
@@ -11,7 +14,7 @@ import { InternalError, Forbidden, Invalid } from './api-errors.ts';
 import { UserInfo } from './auth.ts';
 import { describedNumber, listOf } from './meta.ts';
 import { Actor } from './token.ts';
-import { AUDIT_OUTCOMES, RESOURCE_VERBS } from './words.ts';
+import { AUDIT_OUTCOMES, FILE_CHANGES, RESOURCE_VERBS } from './words.ts';
 
 /** The object a write was aimed at, as Kubernetes' ObjectReference says it, and the step it names where it names one. */
 export const AuditObjectRef = Schema.Struct({
@@ -75,8 +78,64 @@ export const AuditEvent = Schema.Struct({
 });
 export type AuditEvent = typeof AuditEvent.Type;
 
+/** One file an edit made outside Nemia changed. */
+export const OutsideEditFile = Schema.Struct({
+  path: Schema.String.annotate({ description: "The file's path in the factory's folder of the store, with /." }),
+  change: Schema.Literals(FILE_CHANGES).annotate({ description: 'What happened to the file: added, changed or removed.' }),
+  added: Schema.optionalKey(describedNumber('How many lines were added; absent where no diff was made.')),
+  removed: Schema.optionalKey(describedNumber('How many lines were removed; absent where no diff was made.')),
+  diff: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'What changed, as a unified diff with no file header; absent for a file that is no text or is too large, and past the first 20 files of an edit.',
+    }),
+  ),
+  cut: Schema.optionalKey(Schema.Boolean.annotate({ description: 'True where the diff was longer than 200 lines and is cut there.' })),
+}).annotate({
+  identifier: 'OutsideEditFile',
+  description: 'One file changed outside Nemia: what happened to it, and what changed in it where it is text.',
+});
+export type OutsideEditFile = typeof OutsideEditFile.Type;
+
+/** An edit of a factory's definition made outside Nemia, noticed after the fact. */
+export const OutsideEdit = Schema.Struct({
+  auditID: Schema.String.annotate({ description: 'A unique id for the entry.' }),
+  noticedTimestamp: Schema.String.annotate({
+    description: 'When the change was noticed, as an ISO 8601 time; it was made some time before.',
+  }),
+  origin: Schema.Literal('outside').annotate({
+    description: 'Always outside: the files were changed by something else than Nemia, which cannot say who.',
+  }),
+  objectRef: AuditObjectRef,
+  files: Schema.Array(OutsideEditFile).annotate({ description: "The definition's files that changed, by path." }),
+}).annotate({
+  identifier: 'OutsideEdit',
+  description:
+    "A change of a factory's definition made outside Nemia, by an editor, a script or another program: which definition, when it was noticed and what changed. It names nobody, since nothing says who made it.",
+});
+export type OutsideEdit = typeof OutsideEdit.Type;
+
+/** One item of the record: a write the api took, or an edit made outside Nemia. */
+export const AuditEntry = Schema.Union([AuditEvent, OutsideEdit]).annotate({
+  identifier: 'AuditEntry',
+  description: 'One entry of the audit log: a request that wrote, or a change of a factory’s files made outside Nemia.',
+});
+export type AuditEntry = typeof AuditEntry.Type;
+
+/**
+ * Whether an entry is an edit made outside Nemia, not a write the api took.
+ * @param entry The entry of the record.
+ */
+export const isOutsideEdit = (entry: AuditEntry): entry is OutsideEdit => 'origin' in entry;
+
+/**
+ * When an entry is dated, as an ISO 8601 time: when the request arrived, or when the edit was noticed.
+ * @param entry The entry of the record.
+ */
+export const auditAt = (entry: AuditEntry) => (isOutsideEdit(entry) ? entry.noticedTimestamp : entry.requestReceivedTimestamp);
+
 /** A page of the record, newest first. */
-export const AuditEventList = listOf('AuditEvent', AuditEvent);
+export const AuditEventList = listOf('AuditEvent', AuditEntry);
 export type AuditEventList = typeof AuditEventList.Type;
 
 /** The record's read: the owner's alone, by who wrote and since when. */
@@ -88,16 +147,16 @@ export class AuditGroup extends HttpApiGroup.make('audit').add(
         Schema.String.annotate({ description: 'The token the page before answered, to read the page after it; absent, the first page.' }),
       ),
       user: Schema.optionalKey(
-        Schema.String.annotate({ description: "Keeps one user's writes, by the username; absent, every caller's." }),
+        Schema.String.annotate({ description: "Keeps one user's writes, by the username, and leaves out the edits made outside Nemia, which name nobody; absent, every entry." }),
       ),
       since: Schema.optionalKey(
-        Schema.String.annotate({ description: 'Keeps the writes made at or after this ISO 8601 time; absent, every write kept.' }),
+        Schema.String.annotate({ description: 'Keeps the entries dated at or after this ISO 8601 time; absent, every entry kept.' }),
       ),
     },
     success: AuditEventList,
     error: [Invalid, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
-    'Lists the writes the api recorded, newest first, a page at a time, by who made them and since when. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.',
+    "Lists the writes the api recorded and the changes of a factory's files made outside Nemia, newest first, a page at a time, by who made them and since when; a read that names a user leaves out the changes made outside. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.",
   ),
 ) {}

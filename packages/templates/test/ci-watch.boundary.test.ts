@@ -101,6 +101,25 @@ test('a red whose log names a failing line writes False, naming the head, the jo
   assert.equal(asked(r.calls, 'run rerun').length, 0, 'a red the change made is never re-run');
 });
 
+test('two runs of the context at one head, on `opened` and then on `labeled`: the newer alone is read, passed or not over yet', () => {
+  const { repo, head } = placed();
+  const older = { ...RED, workflowName: 'CI', startedAt: '2026-01-01T10:00:00Z' };
+  const passed = { ...GREEN, workflowName: 'CI', startedAt: '2026-01-01T10:00:20Z' };
+  const queued = entry({ status: 'QUEUED', conclusion: '', workflowName: 'CI', startedAt: '0001-01-01T00:00:00Z' });
+  for (const [newer, status, reason] of [
+    [passed, 'True', 'Passed'],
+    [queued, 'Unknown', 'Queued'],
+  ] as const)
+    for (const rollup of [
+      [older, newer],
+      [newer, older],
+    ]) {
+      const r = pass(runOf(implement(repo)), [{ when: 'pr list', out: pull(head, rollup) }]);
+      assert.deepEqual([r.code, r.written.map((w) => [w.status, w.reason])], [0, [[status, reason]]], r.err);
+      assert.equal(asked(r.calls, 'run rerun').length, 0, 'a red a newer run replaced is never re-run');
+    }
+});
+
 test('a pull request whose head is not the tip of the step’s branch writes nothing', () => {
   const { repo } = placed();
   const r = pass(runOf(implement(repo)), [{ when: 'pr list', out: pull('f'.repeat(40), [GREEN]) }]);

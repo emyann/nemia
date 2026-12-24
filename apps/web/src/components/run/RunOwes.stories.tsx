@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { RunDetail } from '@/lib/runView';
-import { DUE_LATER, LATE, owesClient, SETUP_FAILED, THREE_LATE, UNHELD, UNSAVED } from '../../../.storybook/fixtures/owes';
+import { DUE_LATER, LATE, LATE_FAILED, owesClient, SETUP_FAILED, THREE_LATE, UNHELD, UNSAVED } from '../../../.storybook/fixtures/owes';
 import { MERGED } from '../../../.storybook/fixtures/runPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { settled } from '../../../.storybook/play';
@@ -90,6 +90,18 @@ export const LateDuty: Story = {
       await expect(box.querySelector('[data-program-phase]')).toHaveTextContent('Down');
       await expect(within(box).getByRole('button', { name: 'Skip preview-gone…' })).toBeEnabled();
       await expect(box.querySelector('[data-owes-message]')).toBeNull();
+    }
+  },
+};
+
+/** A late duty whose program answered that it failed: still late, and under it the program's reason alone, without the command. */
+export const LateFailed: Story = {
+  args: { run: LATE_FAILED },
+  play: async ({ canvasElement }) => {
+    for (const box of await boxesOf(canvasElement)) {
+      await expect(within(box).getByText('Late')).toBeVisible();
+      await expect(box.querySelector('[data-owes-message]')?.textContent).toBe('the preview host refused the connection');
+      await expect(within(box).getByRole('button', { name: 'Skip preview-gone…' })).toBeEnabled();
     }
   },
 };

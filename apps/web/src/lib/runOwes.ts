@@ -45,7 +45,7 @@ export type OwesRow = {
   readonly hue: Hue;
   /** When the worktree goes, an ISO 8601 time; null for any other row. */
   readonly goes: string | null;
-  /** The api's sentence of it, where the row says one. */
+  /** What stands under the row, where it says something: the api's sentence of it, or of a late duty that failed the words of that answer. */
   readonly message: string | null;
   /** The asking of the duty a person may skip; null where the row offers no Skip. */
   readonly skip: number | null;
@@ -57,6 +57,7 @@ const dutyRow = (duty: SetupDuty | TeardownDuty, phase: 'setup' | 'teardown', en
   const said = dutySaid({ phase, ended, state, reason, asked: asked !== undefined, late: asked?.late ?? false });
   if (said === null) return [];
   const { word, hue, says } = DUTY_OWED[said.how];
+  const failure = said.how === 'late' && reason === 'Failed' ? (asked?.message ?? null) : null;
   return [
     {
       key: `${phase}/${name}/${asked?.try ?? 0}`,
@@ -65,7 +66,7 @@ const dutyRow = (duty: SetupDuty | TeardownDuty, phase: 'setup' | 'teardown', en
       word,
       hue,
       goes: null,
-      message: says ? message : null,
+      message: says ? message : failure,
       skip: said.skip && asked !== undefined ? asked.try : null,
     },
   ] satisfies OwesRow[];

@@ -2633,7 +2633,7 @@ spec:
 ```
 
 - **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the `program` harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, so a program never waits behind another or takes a slot a fix or script condition waits for; its memory is still counted), long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY`, `NEMIA_SERVER` (the url of the api ticking the store, off the lease, where one does: the controller starts after the api's url is on it, and a daemon with no api files programs without it) and its own session
-  token, which writes through the api as any token holder does. Its task asks the memory a program holds at rest, a request of 256Mi
+  token, which writes through the api as any token holder does. Its task asks the memory a program holds at rest, a request of 128Mi
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   is filed at `PROGRAM_PRIORITY`, above every check and step and below a person's turn, so no step waiting for memory keeps out the program it waits on,
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program

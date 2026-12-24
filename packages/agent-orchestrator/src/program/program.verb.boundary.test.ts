@@ -99,7 +99,7 @@ const beatOn = (root: string, e: ReturnType<typeof engineAt>, factories: readonl
     ),
   );
 
-test('a program’s task asks 256Mi and no limit, the store’s admission counts it at that, where a session keeps the store’s default ask, and it starts under the store’s default limit', async () => {
+test('a program’s task asks 128Mi and no limit, the store’s admission counts it at that, where a session keeps the store’s default ask, and it starts under the store’s default limit', async () => {
   const root = scratch('wf-programs-admitted-');
   const env: Env = {
     ...process.env,
@@ -117,15 +117,15 @@ test('a program’s task asks 256Mi and no limit, the store’s admission counts
   const programs = pass.views.filter((v) => v.id.startsWith('program-'));
   assert.equal(programs.length, 2);
   for (const v of programs) {
-    assert.deepEqual(v.state.resources, { requests: { memory: '256Mi' } });
-    assert.equal(v.admission, 'admitted', 'two programs at 256Mi fit the 1Gi above the floor, where two at 2048Mi would not');
+    assert.deepEqual(v.state.resources, { requests: { memory: '128Mi' } });
+    assert.equal(v.admission, 'admitted', 'two programs at 128Mi fit the 1Gi above the floor, where two at 2048Mi would not');
   }
-  assert.deepEqual(pass.views.find((v) => v.id === session)?.waits, { for: 'memory', needBytes: 2048 * MI, roomBytes: 512 * MI });
+  assert.deepEqual(pass.views.find((v) => v.id === session)?.waits, { for: 'memory', needBytes: 2048 * MI, roomBytes: 768 * MI });
   await Effect.runPromise(e.tick());
   for (const v of programs)
     assert.deepEqual(
       (await Effect.runPromise(e.view(v.id))).state.attempts?.at(-1)?.resources,
-      { limits: { memory: '8Gi' }, requests: { memory: '256Mi' } },
+      { limits: { memory: '8Gi' }, requests: { memory: '128Mi' } },
       'it runs under the store’s default limit beside its own request',
     );
 });

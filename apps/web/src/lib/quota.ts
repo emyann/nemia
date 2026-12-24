@@ -71,13 +71,14 @@ export function readingAge(q: Quota, now: Date) {
 }
 
 /**
- * The age of a reading the api says is old (`stale`), beside its figure: `10h 22m old`. Null for any other.
+ * The age of a reading the api says is old (`stale`), beside its figure: `old 10h 22m`, the word first so that it is
+ * read where the room runs out. Null for any other.
  * @param q The quota, as the api judged it.
  * @param now The instant it is now, against which the reading's age is said.
  */
 export function oldWords(q: Quota, now: Date) {
   const at = q.heard?.at ?? (q.state === 'fresh' ? q.askedAt : q.last?.askedAt);
-  return q.stale && at ? `${durationWords(now.getTime() - Date.parse(at), 'minute')} old` : null;
+  return q.stale && at ? `old ${durationWords(now.getTime() - Date.parse(at), 'minute')}` : null;
 }
 
 /**

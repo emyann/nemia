@@ -159,10 +159,10 @@ describe('quotaShort: the quota, short', () => {
   });
   test('the quota, short: a reading the api says is old gives its age, counted from the turn that heard it or the last answer’s ask', () => {
     const heard = { at: '2026-09-29T18:48:00.000Z', ageMs: 0 };
-    assert.equal(quotaShort(quota({ heard, stale: true }), null, NOW).old, '10h 22m old');
+    assert.equal(quotaShort(quota({ heard, stale: true }), null, NOW).old, 'old 10h 22m');
     assert.equal(quotaShort(quota({ heard }), null, NOW).old, null, 'the api judges, never the board by the time alone');
     const last = { askedAt: '2026-09-30T03:00:00.000Z', windows: [win()] };
-    assert.equal(quotaShort(quota({ state: 'failed', windows: [], last, stale: true }), null, NOW).old, '2h 10m old');
+    assert.equal(quotaShort(quota({ state: 'failed', windows: [], last, stale: true }), null, NOW).old, 'old 2h 10m');
   });
   test('the quota, short: the last reading keeps its mark, and a window reset since loses it', () => {
     const last = { askedAt: '2026-09-30T04:00:00.000Z', windows: [win({ key: 'seven_day', label: 'week', usedPercentage: 86 })] };

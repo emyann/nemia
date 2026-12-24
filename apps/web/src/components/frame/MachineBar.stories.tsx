@@ -45,6 +45,12 @@ const oldQuota = () => {
   } satisfies Quota;
 };
 
+/** The two windows of a plan signed in to, neither marked. */
+const TWO_WINDOWS: Quota['windows'] = [
+  { key: 'five_hour', label: '5-hour', usedPercentage: 38, resetsAt: null, reset: false, marked: false },
+  { key: 'seven_day', label: 'week', usedPercentage: 86, resetsAt: null, reset: false, marked: false },
+];
+
 /** The machine bar at the foot of a window `width` wide, its reads seeded, her chat at rest. */
 const drawn = ({ read, waiting, version, wall, quota, width = 960 }: Args) => (
   <QueryClientProvider
@@ -134,8 +140,22 @@ export const Bare: Story = {
 export const OldQuota: Story = {
   args: { quota: oldQuota() },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-quota-old]')).toHaveTextContent('· 10h 22m old');
-    await expect(within(canvasElement).getByRole('button', { name: /, quota week 22%, 10h 22m old$/ })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-quota-old]')).toHaveTextContent('· old 10h 22m');
+    await expect(within(canvasElement).getByRole('button', { name: /, quota week 22%, old 10h 22m$/ })).toBeVisible();
+  },
+};
+
+/** The same at 360 with a sign-in's two windows: both figures and the word `old` are read whole, the age cut, whole in the line's name. */
+export const OldQuotaTwoWindowsNarrow: Story = {
+  args: { quota: { ...oldQuota(), windows: TWO_WINDOWS }, width: 360 },
+  play: async ({ canvasElement }) => {
+    const old = canvasElement.querySelector('[data-quota-old]')!;
+    const word = document.createRange();
+    const text = [...old.childNodes].find((node) => node.textContent?.startsWith('old'))!;
+    word.setStart(text, 0);
+    word.setEnd(text, 'old'.length);
+    await expect(word.getBoundingClientRect().right).toBeLessThan(old.getBoundingClientRect().right - 8);
+    await expect(within(canvasElement).getByRole('button', { name: /, quota 5-hour 38% · week 86%, old 10h 22m$/ })).toBeVisible();
   },
 };
 
@@ -144,7 +164,7 @@ export const OldQuotaNarrow: Story = {
   args: { quota: oldQuota(), width: 360 },
   play: async ({ canvasElement }) => {
     const old = canvasElement.querySelector('[data-quota-old]')!;
-    await expect(old).toHaveTextContent('· 10h 22m old');
+    await expect(old).toHaveTextContent('· old 10h 22m');
     const words = document.createRange();
     words.selectNodeContents(old);
     await expect(words.getBoundingClientRect().width).toBeLessThanOrEqual(old.getBoundingClientRect().width);

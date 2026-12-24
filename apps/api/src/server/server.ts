@@ -76,7 +76,7 @@ import {
 } from 'agent-orchestrator';
 import { DEFAULT_HARNESS } from 'agent-orchestrator/workflow';
 import { Api, DAEMON_PARTS, type Health, PAUSED_PARTS, SERVER_PARTS } from 'objects';
-import { ceilingsOf, feedOpened, metricsOf, modelsOf, pastBound, readDaemon } from '../gauges/index.ts';
+import { ceilingsOf, feedOpened, metricsOf, modelsOf, pastBound, QUOTA_OLD_MS, readDaemon } from '../gauges/index.ts';
 import type { Served } from '../layer.ts';
 import { answeredWrite, ServedNow } from '../objects/refused.ts';
 import { statsOf } from '../stats/stats.ts';
@@ -153,7 +153,7 @@ const serverRead = (include: string | undefined) => {
 const quotaRead = async (s: Served) => {
   const quota = await s.quota({ env: s.env, harness: DEFAULT_HARNESS, ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)) });
   const since = pastBound(quota, Date.now());
-  return { ...quota, stale: since !== null && (await s.inRequest(sessionRanSince(DEFAULT_HARNESS, since))) };
+  return { ...quota, stale: since !== null && (await s.inRequest(sessionRanSince(DEFAULT_HARNESS, since, QUOTA_OLD_MS))) };
 };
 
 /**

@@ -87,16 +87,28 @@ const read = (opts: Omit<Parameters<ReadQuota>[0], 'ask'> = {}) =>
     },
   }) satisfies Promise<Quota>;
 
-/** A run `id` whose one step is filed now and had its session on `harness`. */
-const ranNow = async (id: string, harness: string) => {
+/**
+ * A run `id` whose one step was filed and its session on `harness` started `began` ago, ended `ended` ago or, for null, still at work; no
+ * session where `began` is null, the step queued.
+ */
+const ran = async (id: string, harness: string, began: number | null = 0, ended: number | null = 0) => {
   const taskId = `${id}-implement`;
-  const at = new Date().toISOString();
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const at = ago(began ?? 0);
   const lines = [
     { kind: 'filed', at, brief: 'Do it.', cwd: root, maxAttempts: 1, harness },
-    { kind: 'starting', at, attempt: 1 },
-    { kind: 'spawned', at, attempt: 1, sessionId: `ae/${taskId}/1` },
-    { kind: 'ended', at, attempt: 1, sessionId: `ae/${taskId}/1`, observed: 'done', reason: 'harness' },
-    { kind: 'settled', at, outcome: 'succeeded' },
+    ...(began === null
+      ? []
+      : [
+          { kind: 'starting', at, attempt: 1 },
+          { kind: 'spawned', at, attempt: 1, sessionId: `ae/${taskId}/1` },
+        ]),
+    ...(began === null || ended === null
+      ? []
+      : [
+          { kind: 'ended', at: ago(ended), attempt: 1, sessionId: `ae/${taskId}/1`, observed: 'done', reason: 'harness' },
+          { kind: 'settled', at: ago(ended), outcome: 'succeeded' },
+        ]),
   ];
   taskJournalWritten(root, taskId, lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
   const stepsFiles = keepSteps(root, [{ name: 'implement', after: [], body: 'Do it.', harness }]);
@@ -493,10 +505,18 @@ describe('The board polls the quota: one ask through the harness, kept, asked ag
           return (await get()).stale;
         };
         assert.equal(await readAgo(2 * QUOTA_OLD_MS), false, 'past the bound with no session since: still the last word');
-        await ranNow('quota-elsewhere', 'codex');
-        assert.equal(await readAgo(2 * QUOTA_OLD_MS), false, "another harness's session renews no reading of this one");
-        await ranNow('quota-since', 'claude');
-        assert.equal(await readAgo(2 * QUOTA_OLD_MS), true, 'past the bound while a session ran since');
+        const minute = 60_000;
+        await ran('quota-its-own', 'claude', 5 * QUOTA_OLD_MS, 4 * QUOTA_OLD_MS - minute);
+        assert.equal(await readAgo(4 * QUOTA_OLD_MS), false, 'the session that gave the reading ends after it, and is no later use');
+        await ran('quota-went-on', 'claude', 9 * QUOTA_OLD_MS, 6 * QUOTA_OLD_MS);
+        assert.equal(await readAgo(8 * QUOTA_OLD_MS), true, 'a session filed before the reading worked on past its bound, and has ended');
+        assert.equal(await readAgo(2 * QUOTA_OLD_MS), false, 'and is no sign for a reading after its end');
+        await ran('quota-since', 'claude', 3 * QUOTA_OLD_MS, 3 * QUOTA_OLD_MS - minute);
+        for (let n = 0; n < 25; n += 1) await ran(`quota-elsewhere-${n}`, n % 2 ? 'codex' : 'claude', n % 2 ? 0 : null);
+        assert.equal(await readAgo(2 * QUOTA_OLD_MS), false, "another harness's session and a queued step renew no reading of this one");
+        assert.equal(await readAgo(3.5 * QUOTA_OLD_MS), true, 'a session started since, however many of the others were filed after it');
+        await ran('quota-at-work', 'claude', 5 * QUOTA_OLD_MS, null);
+        assert.equal(await readAgo(2 * QUOTA_OLD_MS), true, 'a session filed before the reading is still at work');
         assert.equal(await readAgo(QUOTA_OLD_MS / 2), false, 'within the bound, whatever ran since');
       } finally {
         if (token === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;

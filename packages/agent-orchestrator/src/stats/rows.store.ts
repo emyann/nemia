@@ -9,7 +9,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { costsOf, RECENT_RUNS } from '../costs/index.ts';
 import type { Run } from '../record/record.ts';
-import { keysOf, type Facts } from './stats.ts';
+import { dayOf, keysOf, type Facts } from './stats.ts';
 import { factsOfRows, type CheckRowHeld, type RunDoc, type RunFactsHeld, type TryDocHeld, type TryRowHeld } from './try-rows.ts';
 
 const docIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -86,21 +86,17 @@ export const costRowsRead = Effect.fnUntraced(function* (of: { readonly factory:
   return { tries: facts.tries, runs: facts.runs };
 });
 
-/** How many of the newest tries `triesFiledSince` looks among. */
-const NEWEST_TRIES = 20;
-
 /**
- * The tasks of the newest tries that are at work or spent tokens, filed after `since`, the newest first, at most `NEWEST_TRIES`. Read
- * from the end of the table, whose rows are in the order they were filed, so a store of many runs is not read whole.
- * @param since The time the tries were filed after, as an ISO 8601 time.
+ * The tasks a session may have run for since `since`, whenever they were filed, the newest filed first: those of the tries not ended, and
+ * of those that spent tokens and ended on its UTC day or a later one, the row holding no closer time.
+ * @param since The moment, as an ISO 8601 time.
  */
-export const triesFiledSince = Effect.fnUntraced(function* (since: string) {
+export const triesSince = Effect.fnUntraced(function* (since: string) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const rows = yield* keyspace.rows.all<{ readonly task: string }>(
-    `SELECT task FROM (SELECT task, filed_at FROM tries WHERE ended = 0 OR input_tokens IS NOT NULL ORDER BY rowid DESC LIMIT ${NEWEST_TRIES})
-      WHERE task IS NOT NULL AND filed_at > ?`,
-    [new Date(since).toISOString()],
+    'SELECT task FROM tries WHERE task IS NOT NULL AND (ended = 0 OR (input_tokens IS NOT NULL AND day >= ?)) ORDER BY rowid DESC',
+    [dayOf(since)],
   );
   return rows.map((row) => row.task);
 });

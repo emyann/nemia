@@ -807,8 +807,8 @@
     {
       "files": ["packages/agent-orchestrator/src/workspace/worktree.store.ts"],
       "rules": {
-        "complexity": ["error", { "max": 25 }],
-        "sonarjs/cognitive-complexity": ["error", 30]
+        "complexity": ["error", { "max": 21 }],
+        "sonarjs/cognitive-complexity": ["error", 25]
       }
     },
     {

@@ -16,7 +16,8 @@ const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'land.ts'
 
 /**
  * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the land step (`NEMIA_MERGES` of them moved behind by a merge),
- * `refresh` exits 0, or 1 saying `NEMIA_REFRESH_REFUSED`, and both are recorded as asked; any other call is a condition written.
+ * `refresh` exits 0, or 1 saying `NEMIA_REFRESH_REFUSED`, `exec` runs its line in its folder, or exits `NEMIA_EXEC_EXIT` and runs
+ * nothing, and all but `exec` are recorded as asked; any other call is a condition written.
  */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
@@ -37,6 +38,14 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
     process.stderr.write(process.env.NEMIA_REFRESH_REFUSED);
     process.exit(1);
   }
+} else if (argv[0] === 'exec') {
+  const exit = Number(process.env.NEMIA_EXEC_EXIT || 0);
+  if (exit) {
+    process.stderr.write('the line has no code of its own');
+    process.exit(exit);
+  }
+  const cwd = argv[argv.indexOf('--workdir') + 1];
+  process.exit(require('node:child_process').spawnSync('sh', ['-c', argv.at(-1)], { cwd, stdio: 'inherit' }).status ?? 1);
 } else {
   fs.appendFileSync(process.env.NEMIA_LOG, JSON.stringify(argv) + '\\n');
 }
@@ -129,6 +138,8 @@ export type Flags = {
   ancestryFails?: 'cat-file' | 'merge-base';
   /** How many tries of the land step a merge of the base already moved behind: the run was sent back that many times. */
   merges?: number;
+  /** What `nemia exec` exits with, the line not run: 125 where it ran to no end, 124 where it ran past its time. */
+  execExit?: 124 | 125;
   /** The words `nemia refresh` refuses with, where the stub is to refuse. */
   refused?: string;
   /** A factory's rendered `run:` line and the carried folder it freezes, run in place of the flags above, with `--once` after it. */
@@ -238,6 +249,7 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       NEMIA_LOG: log,
       NEMIA_ASKED: askedLog,
       NEMIA_MERGES: String(flags.merges ?? 0),
+      ...(flags.execExit ? { NEMIA_EXEC_EXIT: String(flags.execExit) } : {}),
       ...(flags.refused ? { NEMIA_REFRESH_REFUSED: flags.refused } : {}),
       ...(flags.unreadable ? { NEMIA_UNREADABLE: '1' } : {}),
       ...stub.env(),

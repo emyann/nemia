@@ -183,21 +183,87 @@ test('a pass that dies between the ask and the worktree leaves the next one to f
   assert.ok(fs.existsSync(path.join(workspace, 'fix.ts')));
 });
 
-test('a failed install of the dependencies holds nothing: the step is filed, and the duty says what failed', async () => {
+/** A repository whose lockfile parts from its checkout's, so each worktree cut from it is due an install of its own. */
+const parting = () => {
   const repo = aRepo({ 'README.md': 'readme\n', 'package-lock.json': '{ this is no lockfile' });
   fs.writeFileSync(path.join(repo, 'package-lock.json'), '{}');
-  const { id } = await started(ONE, repo);
+  return repo;
+};
+
+/** The installs the board was asked to file, in order. */
+const installsFiled = () => stage.board().filings.filter((id) => id.includes('-install.'));
+
+/** The one install filed last. */
+const lastInstall = () => {
+  const id = installsFiled().at(-1);
+  assert.ok(id, `an install was filed: ${stage.board().filings.join(', ')}`);
+  return id;
+};
+
+test('a step whose worktree is due an install waits for it, walled with no sign-in, and is filed once it ends', async () => {
+  const { id } = await started(ONE, parting());
+  const held = await pass(id);
+  assert.deepEqual([held.filed, held.status], [[], 'running']);
+  assert.ok(held.wakeAt !== undefined, 'the pass comes again by itself');
+  const install = lastInstall();
+  const spec = stage.board().tasks.get(install)?.spec;
+  assert.deepEqual([spec?.harness, spec?.cwd], ['command', path.join(ROOT, 'worktrees', id, 'run')]);
+  const { config } = spec ?? {};
+  assert.deepEqual(config && 'command' in config && config.command, ['npm', 'ci', '--no-audit', '--no-fund']);
+  assert.ok(config && !('secretEnv' in config), 'it is given no token');
+  const { dependencies } = await dutiesOf(id);
+  assert.equal(dependencies?.state, 'pending');
+  names(dependencies?.message, install);
+
+  assert.deepEqual((await pass(id)).filed, [], 'nor by a later pass while it is at work');
+  assert.deepEqual(installsFiled(), [install], 'and no second one is filed');
+
+  const { cwd } = spec ?? {};
+  assert.ok(cwd);
+  fs.mkdirSync(path.join(cwd, 'node_modules'));
+  stage.board().end(install, 'succeeded', { exitCode: 0 });
+  assert.deepEqual((await pass(id)).filed, ['implement']);
+  assert.equal((await dutiesOf(id)).dependencies?.state, 'done');
+});
+
+test('a pass that dies between filing an install and writing the run down leaves the next one to adopt it', async () => {
+  const { id } = await started(ONE, parting());
+  const before = runRecord(ROOT, id);
+  await pass(id);
+  const install = lastInstall();
+  rewriteRun(ROOT, { ...runRecord(ROOT, id), installs: before.installs });
+  assert.deepEqual((await pass(id)).filed, []);
+  assert.deepEqual(installsFiled(), [install]);
+  assert.equal(Object.values(runRecord(ROOT, id).installs ?? {})[0]?.task, install);
+});
+
+test('a cancelled run has its install stopped', async () => {
+  const { id } = await started(ONE, parting());
+  await pass(id);
+  const install = lastInstall();
+  stage.board().settle(install, 'working');
+  await stage.main(['cancel', id]);
+  await pass(id);
+  assert.equal(stage.board().tasks.get(install)?.stopRequested, true);
+});
+
+test('a failed install of the dependencies holds nothing: it is told once, the step is filed, and the duty says what failed', async () => {
+  const { id } = await started(ONE, parting());
+  await pass(id);
+  stage.board().end(lastInstall(), 'failed', { exitCode: 1, printed: { stderr: 'npm error the lockfile does not read\n' } });
   assert.deepEqual((await pass(id)).filed, ['implement']);
   const { worktree, dependencies } = await dutiesOf(id);
   assert.equal(worktree?.state, 'done');
   assert.deepEqual([dependencies?.required, dependencies?.state, dependencies?.reason], [false, 'failed', 'MakeFailed']);
-  assert.ok(dependencies?.message, 'it says what npm said');
+  names(dependencies?.message, 'the lockfile does not read');
+  await pass(id);
+  assert.equal(installsFiled().length, 1, 'and none is filed again while nothing is due in the worktree');
 });
 
 test('an install that failed for one step is cleared once another step finds the worktree they share good', async () => {
-  const repo = aRepo({ 'README.md': 'readme\n', 'package-lock.json': '{ this is no lockfile' });
-  fs.writeFileSync(path.join(repo, 'package-lock.json'), '{}');
-  const { id } = await started({ ...ONE, 'review.md': REVIEW }, repo);
+  const { id } = await started({ ...ONE, 'review.md': REVIEW }, parting());
+  await pass(id);
+  stage.board().end(lastInstall(), 'failed', { exitCode: 1 });
   await pass(id);
   assert.equal((await dutiesOf(id)).dependencies?.state, 'failed');
   const { workspace } = runRecord(ROOT, id).steps.implement;

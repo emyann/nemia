@@ -7,7 +7,7 @@ import { fenced, isRepositoryRun, placeOf, type RepositoryRun, type Run } from '
 import type { FiledFolders } from '../filed/filed.ts';
 import { closeoutContract, isLoopTarget, type Closeout } from '../closeout/index.ts';
 import { handedSection, type ParentCloseout } from './handed.ts';
-import { depsLines, givenPlan, inputsGiven, ranShape, workspacePlan, type Provisioned } from '../workspace/workspace.ts';
+import { depsLines, givenPlan, inputsGiven, ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts';
 import {
   acceptedSection,
   answeredSection,
@@ -208,7 +208,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  * @param closeoutOf How each step signed off. Read only for the producers of what this one consumes.
  * @param artifactsDir The directory the run made for this step's files (`artifactsDir` in record.store.ts).
  * @param deps What the run made of this worktree's `node_modules` when it cut it (`provisionDeps` in worktree.store.ts), or before this
- *   try or round (`keepWorktreeInstalled`): said to a session continued too, since its tree changed under it.
+ *   try or round (`treeFor`): said to a session continued too, since its tree changed under it.
  * @param retry For a step tried again: the try, and what became of the one before it (`retrySection`).
  * @param round For a loop's target filed as its next round: the round, and what the looping step asked (`roundSection`).
  * @param parents For a root of a run that waited on runs (`--after`), filed on the pass that saw them succeed, or was handed runs as

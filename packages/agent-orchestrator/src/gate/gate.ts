@@ -5,7 +5,7 @@
 import { producerOf, stepField, thingOf, type StepSpec } from '../step/step.ts';
 import { tryOf, type Approval, type Run, type StepStatus } from '../record/record.ts';
 import { heard, modeWord, retryable } from '../retry/index.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { approvedBefore, gatesOf, hasGate, standing } from '../status/status.ts';
 import { approvalOf, holdOf } from '../wait-point/wait-point.ts';
 import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';

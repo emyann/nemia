@@ -67,8 +67,8 @@ type DepsAction =
  * - `hardlinked`: made from `depsPlan`, main's packages hardlinked; `made` is how many entries this call added, so 0 on a second call.
  * - `linked`: made from `depsPlan` with main's packages linked, not hardlinked, where a hardlink to main's files cannot be made (another
  *   filesystem); `why` is what the hardlink met. A fenced step's reads through those links leave its working directory, and are denied.
- * - `own`: a tree npm installed here, because the lockfile asks for one main has not installed; `installed`: this call ran `npm ci`.
- * - `failed`: it could not be made: `npm ci` exited non-zero or timed out, or a link could not be written.
+ * - `own`: a tree npm installed here, because the lockfile asks for one main has not installed; `installed`: a task just ran `npm ci`.
+ * - `failed`: it could not be made: `npm ci` ended badly, or a link could not be written.
  * - `absent`: the main checkout has no `node_modules`, and the lockfiles agree: nothing to provision.
  * - `shared`: `node_modules` is one link to a whole tree: left as it is.
  */

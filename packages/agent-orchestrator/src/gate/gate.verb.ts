@@ -13,7 +13,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { cardsRefused } from '../card-node/listed-cards.store.ts';
 import { asksUnread, waitsRefused, waitsStood } from '../step-asks/asks-read.verb.ts';
 import { approvalHolds, stepAsksOf } from '../step-asks/step-asks.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';

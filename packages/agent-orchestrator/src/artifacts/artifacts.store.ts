@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { handedCloseout, type Closeout } from '../closeout/index.ts';
 import type { StepSpec } from '../step/step.ts';
-import { inside } from '../workspace/workspace.ts';
+import { inside } from '../workspace/index.ts';
 import { artifactPlace, HANDED_CLOSEOUT, type ArtifactFile, type MissingArtifact } from './artifacts.ts';
 import { isRepositoryRun, type LackedFile, type Run } from '../record/record.ts';
 import { artifactsDir, lstatOf, statUnder } from '../record/record.store.ts';

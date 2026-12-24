@@ -72,7 +72,7 @@ const DIAGONAL = 'polygon(0 0, 100% 100%, calc(100% - 1.41px) 100%, 0 1.41px)';
 function TileFrame({ chosen, disabled }: { chosen: boolean; disabled: boolean }) {
   const shape = { clipPath: cutShape(chosen ? CUT : 0, 'top-right') };
   return (
-    <span aria-hidden="true" data-tile-frame className="pointer-events-none absolute inset-0">
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0">
       <span
         className={cn(
           'absolute hidden group-data-focus-visible/tile:block',
@@ -187,7 +187,6 @@ export function TileFace({
           <Title
             size="small"
             component="span"
-            data-tile-title
             className={cn('inline-flex min-w-0 flex-wrap items-center gap-x-2.5', disabled ? 'text-on-surface-variant' : 'text-on-surface')}
           >
             <span className="min-w-0 break-words">{title}</span>
@@ -218,7 +217,7 @@ export function TileFace({
  */
 export function StillTile(words: TileWords) {
   return (
-    <div data-still-tile className={TILE}>
+    <div className={TILE}>
       <TileFace {...words} />
     </div>
   );

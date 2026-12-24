@@ -303,9 +303,11 @@ test('a teardown duty answered False leaves the outcome as it was, keeps the wor
   assert.ok(fs.existsSync(workspace));
   later(HOUR);
   const { asked } = await dutyOf(id, 'preview-gone');
+  const answer = (await rows(id)).find((duty) => duty.name === 'preview-gone')?.answer;
+  assert.ok(answer?.message);
   assert.deepEqual(
     [asked?.late, asked?.message],
-    [true, 'as the test says'],
+    [true, answer.message],
     'late, it still says why it failed, in the words of the answer alone',
   );
 });

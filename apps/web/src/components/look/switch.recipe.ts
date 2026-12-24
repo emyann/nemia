@@ -5,6 +5,7 @@
  * never read out: its text for a screen reader is empty, since the switch says its own state. The plate is two clipped layers under the
  * words, its line and its ground, so the clip takes nothing off the focus ring, the ticks or the press target.
  */
+import { focusRing } from '@/components/ui/ds';
 import { extendSwitchRecipe } from '@/components/ui/ds/components/Switch';
 
 /** What the parts read, set on the switch: its ink, its line and its ground by its state, the cut's shape, the ticks and their curve. */
@@ -50,12 +51,12 @@ export const switchPlateRecipe = extendSwitchRecipe({
       },
       selected: {
         base: '[--plate-ground:var(--md-sys-color-surface-container-high)] [--plate-line:var(--plate-ink)]',
-        track: "after:text-surface after:content-['On'_/_'']",
+        track: "after:text-background after:content-['On'_/_'']",
       },
     },
     labelPosition: {
       end: {
-        base: `relative isolate h-9 min-h-0 gap-4 pr-4.5 pl-px whitespace-nowrap outline-secondary data-focus-visible:outline-3 data-focus-visible:outline-offset-6 ${LAYERS}`,
+        base: `relative isolate h-9 min-h-0 gap-4 pr-4.5 pl-px whitespace-nowrap ${focusRing({ className: 'outline-offset-6 data-[focus-visible]:outline-solid' })} ${LAYERS}`,
         track: [
           'static w-[42px] border-r border-r-(--plate-line)',
           "before:pointer-events-none before:absolute before:-inset-1 before:content-[''] before:[background:var(--plate-ticks)]",
@@ -67,7 +68,7 @@ export const switchPlateRecipe = extendSwitchRecipe({
       start: {
         base: 'flex w-full justify-between gap-4 px-1 py-1.5',
         text: '-order-1 min-w-0',
-        track: `isolate w-13 outline-secondary group-data-focus-visible/sw:outline-3 group-data-focus-visible/sw:outline-offset-6 ${CELL}`,
+        track: `isolate w-13 ${focusRing({ className: 'outline-offset-6 group-data-focus-visible/sw:outline-solid' })} ${CELL}`,
         target:
           '-inset-1 size-auto translate-none [background:var(--plate-ticks)] transition-[opacity,scale] duration-[120ms,var(--md3-duration-medium-2)] ease-[linear,var(--plate-snap)]',
         stateLayer: 'hidden',

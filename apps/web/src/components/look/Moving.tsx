@@ -3,10 +3,10 @@
  * what moves on the board, by its motion rule (`DESIGN.md`, *Motion*), decided by `motionOf` (`src/lib/motion.ts`). `MotionRoot` loads
  * Motion's features once the first page is drawn, so they are not in Home's first load, and gives the kit the board's recipes, which hold
  * a table's and a grid list's rows still, draw a FAB and what grows in place (`grow.recipe.ts`), and draw every switch as a plate
- * (`switch.recipe.ts`); `MovingGroup` holds the items of one list and `Moving` is one of them, a card that rises in and closes the gap by its place, or a row that rises in and folds; `useEmptied`
- * says when the list's empty form may be drawn, after the last item has gone; and `PageFade` brings a page's content in when the person
- * moves to another page, rising, or along its tabs the way they went. Whoever asked their system for reduced motion sees none of it:
- * items come and go at once.
+ * (`switch.recipe.ts`); `MovingGroup` holds the items of one list and `Moving` is one of them, a card that rises in and closes the
+ * gap by its place, or a row that rises in and folds; `useEmptied` says when the list's empty form may be drawn, after the last item
+ * has gone; and `PageFade` brings a page's content in when the person moves to another page, rising, or along its tabs the way they
+ * went. Whoever asked their system for reduced motion sees none of it: items come and go at once.
  */
 import { AnimatePresence, LayoutGroup, LazyMotion, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ComponentPropsWithoutRef, type ComponentType, type ElementType, type ReactNode } from 'react';

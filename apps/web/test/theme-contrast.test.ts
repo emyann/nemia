@@ -66,7 +66,7 @@ for (const scheme of ['light', 'dark'] as const)
 
 /** Each pair a part draws: the ink, and the ground it is drawn on, both as component tokens or roles. */
 const PART_PAIRS = [
-  ['surface', 'on-surface'],
+  ['background', 'on-surface'],
   ['on-surface-variant', 'surface-container-low'],
   ['on-surface-variant', 'surface-container-highest'],
   ['on-surface-variant', 'outline-variant'],

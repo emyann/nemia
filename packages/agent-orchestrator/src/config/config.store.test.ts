@@ -21,6 +21,8 @@ import {
   memoryReserved,
   metricsHourDays,
   metricsMinuteDays,
+  dutyLateMinutes,
+  teardownDutyHours,
   teardownFailedDays,
   teardownSucceededDays,
   releaseCheck,
@@ -55,6 +57,8 @@ describe('REFUSED at shipped defaults: each WF_ variable set to what it does not
     'WF_KEEP_WORKTREES neither 1 nor 0': [keepsWorktrees, 'WF_KEEP_WORKTREES', ['yes', 'true', '2', ' 1']],
     'WF_TEARDOWN_SUCCEEDED_DAYS not a whole number from 0': [teardownSucceededDays, 'WF_TEARDOWN_SUCCEEDED_DAYS', ['-1', '1.5', 'x']],
     'WF_TEARDOWN_FAILED_DAYS not a whole number from 0': [teardownFailedDays, 'WF_TEARDOWN_FAILED_DAYS', ['-1', '1.5', 'x']],
+    'WF_TEARDOWN_DUTY_HOURS not a whole number from 0': [teardownDutyHours, 'WF_TEARDOWN_DUTY_HOURS', ['-1', '1.5', 'x']],
+    'WF_DUTY_LATE_MINUTES not a whole number from 0': [dutyLateMinutes, 'WF_DUTY_LATE_MINUTES', ['-1', '1.5', 'x']],
     'WF_METRICS_MINUTE_DAYS below 2 or not a whole number': [metricsMinuteDays, 'WF_METRICS_MINUTE_DAYS', ['1', 'x', '-3', '0', '2.5']],
     'WF_METRICS_HOUR_DAYS not a whole number from 1': [metricsHourDays, 'WF_METRICS_HOUR_DAYS', ['abc', '0', '-1']],
     'WF_MEMORY_LIMIT not a quantity the runtime reads — a spaced unit, a lower-case one, an exponent, thousandths, a fraction, zero': [
@@ -233,6 +237,16 @@ describe('each WF_ variable reads its default unset, empty or blank, and the val
         teardownFailedDays({ WF_TEARDOWN_FAILED_DAYS: '0' }),
       ],
       [3, 0, 7, 0],
+    ],
+    [
+      "a worktree waits 24 hours for a program's duty and one is late after 60 minutes when unset, and the numbers a value names",
+      () => [
+        teardownDutyHours({}),
+        teardownDutyHours({ WF_TEARDOWN_DUTY_HOURS: '2' }),
+        dutyLateMinutes({}),
+        dutyLateMinutes({ WF_DUTY_LATE_MINUTES: '0' }),
+      ],
+      [24, 2, 60, 0],
     ],
     [
       'the series keep 30 days of minutes when unset, and the days a value names',

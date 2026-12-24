@@ -210,6 +210,7 @@ export const runOf = (step: StepView) => ({
   onDisk: { worktrees: true, files: true },
   setup: [],
   teardown: null,
+  owes: [],
   after: [],
   waiting: null,
   context: [],

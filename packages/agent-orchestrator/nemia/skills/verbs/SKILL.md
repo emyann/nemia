@@ -404,7 +404,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                nemia cancel <runId>, and start again.
                                each tool's words: tools.md#route
                                on the port: route
-  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
+  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
                                write a condition a check of the step waits on (condition: <name> in its checks:): True lets
                                the step go on, False refuses it as a failed check is (it counts against retries:, then waits
                                on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -421,6 +421,10 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
                                says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
                                writes it, at the gate or once the step is approved; a wait is met by the work it names.
+                               nemia condition <runId> <name>, with no step: answer a duty a program of the factory holds in the
+                               run's setup or teardown. True says it is done, and typed by a person skips it; False says it failed
+                               and Unknown that it is under way, and it is owed still. Only the program that declares it now or a
+                               person writes it, once it was asked; --try is the asking it speaks of, else the one it is on.
                                each tool's words: tools.md#condition
                                on the port: condition
   nemia refresh <runId> [<step>] [--base [--message <text>] [--off]]

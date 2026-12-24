@@ -13,6 +13,7 @@ import { StepName, WorkflowDir, WorkflowName } from '../folder/folder.model.ts';
 import { TRY_CAUSES, upgradeTries } from '../retry/index.ts';
 import { HarnessSettings } from '../harness-settings/harness-settings.model.ts';
 import { REVISION_KINDS } from '../revisions/revisions.ts';
+import { RunDuty } from '../duty/duty.model.ts';
 
 /** What a stored record is read through before `Run` reads it, as the store does: a try's former `then` read as its `cause`. */
 export { upgradeTries };
@@ -313,7 +314,7 @@ const Pause = Schema.Struct({
  * and the digest of the steps it froze at start (`stepsFiles`); the counters the tick keeps for the metrics
  * (`gatesTimed`, `deniedCounted`, `settlesCounted`, `runTimed`, `slotHeldAt`); the revisions it is behind (`pinned`, read loosely, the
  * revisions' own); and what `runRecord` composes on read and the store's write drops (`approvals`, `acceptances`, `pruned`, `hold`,
- * `pause`, and a person's `labels` and `saidBefore`), whose shapes a run written back is held to.
+ * `pause`, a person's `labels` and `saidBefore`, and `duties`), whose shapes a run written back is held to.
  */
 const runFields = {
   id: RunId.OnRead,
@@ -536,6 +537,12 @@ const runFields = {
    * with the run. Absent on a run nobody said anything to before a step ran.
    */
   saidBefore: Schema.optional(Schema.Record(Schema.String, Schema.Array(SaidBefore))),
+  /**
+   * The duties the programs of its factory hold of the run, frozen from their declarations at its start, each with where it stands now.
+   * Composed onto every read from rows of `run_duties` (`runs/duties.store.ts`), never written into the record. Absent on a run whose
+   * factory's programs declared none.
+   */
+  duties: Schema.optional(Schema.Array(RunDuty)),
   /**
    * When the cap on runs in flight (`WF_MAX_RUNS`) first held this run, with nothing of it filed: written once, by the pass that held it.
    * What says the time before its first filing was a wait for a run slot (`timeline`). Absent on a run the cap never held.

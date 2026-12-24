@@ -14,6 +14,7 @@ import type {
   TeardownStanding,
   TeardownWork,
 } from '../../contracts/run-teardown.contract.ts';
+import { dutiesIn, dutyServed, type DutyTold, type RunDuty } from '../duty/index.ts';
 import type { PruneFacts } from '../forget/prune/prune.ts';
 import type { EndedRow, TeardownFound } from '../runs/index.ts';
 import { retryDelay } from '../workqueue/workqueue.ts';
@@ -32,14 +33,16 @@ export const teardownDueAt: TeardownDueAt = (facts) => {
  * @param f What was read of the run, its row and what it holds on disk.
  */
 export const teardownStanding: TeardownStanding = (f) => {
-  if (!f.stands) return { state: 'done', reason: null };
+  if (!f.stands && f.duties === 'none') return { state: 'done', reason: null };
   if (f.held) return { state: 'kept', reason: 'Held' };
   if (f.keeps) return { state: 'kept', reason: 'KeepWorktrees' };
   if (!f.due) return { state: 'waiting', reason: 'NotDue' };
   if (!f.settled) return { state: 'waiting', reason: 'NotSettled' };
+  if (!f.stands) return { state: 'owed', reason: 'DutyOwed' };
   if (f.locked) return { state: 'kept', reason: 'Locked' };
   if (f.inUse) return { state: 'kept', reason: 'InUse' };
   if (f.work !== 'saved') return { state: 'kept', reason: f.work === 'unread' ? 'Unread' : 'Unsaved' };
+  if (f.duties === 'holding') return { state: 'owed', reason: 'DutyAsked' };
   return { state: 'owed', reason: f.failed ? 'RemoveFailed' : null };
 };
 
@@ -60,8 +63,11 @@ export const teardownDuty: TeardownDuty = (facts) => {
  */
 export const teardownLook: TeardownLook = (facts) => {
   if (facts.state === 'done') return null;
-  if (facts.state === 'owed') return facts.now + facts.retryMs;
   const backstop = facts.now + facts.againMs;
+  if (facts.state === 'owed') {
+    if (facts.dutyAt === null) return facts.now + facts.retryMs;
+    return facts.dutyAt > facts.now && facts.dutyAt < backstop ? facts.dutyAt : backstop;
+  }
   return facts.state === 'waiting' && facts.dueAt > facts.now && facts.dueAt < backstop ? facts.dueAt : backstop;
 };
 
@@ -134,6 +140,14 @@ export const waitingWords = (id: string, ending: TeardownEnding, dueAt: number) 
   `${ENDED_WORDS[ending]}: its worktree is removed after ${minuteOf(dueAt)}, and nemia prune ${id}${ending === 'cancelled' ? '' : ' --unmerged'} removes it now`;
 
 /**
+ * What a person reads of a run with nothing on disk that waits out its delay before its programs' duties are asked. Pure.
+ * @param ending How it ended.
+ * @param dueAt When it is due, in milliseconds since the epoch.
+ */
+export const dutiesWaitWords = (ending: TeardownEnding, dueAt: number) =>
+  `${ENDED_WORDS[ending]}: its programs are asked for its teardown after ${minuteOf(dueAt)}`;
+
+/**
  * What a person reads of a run a hold keeps, and how to let it go. Pure.
  * @param id The run's id.
  */
@@ -169,11 +183,21 @@ export const foundAt = (before: TeardownFound | null, now: number, found: Omit<T
 };
 
 /**
- * A run's teardown as it is served, off its row alone: null while the run has not ended, and waiting where no sweep has looked at it yet. A
- * run that makes no worktree has the phase with no duty in it. Pure.
- * @param run Whether the run has ended, whether it makes worktrees, and what the last look found of it.
+ * A run's teardown as it is served, off its rows alone: null while the run has not ended, and waiting where no sweep has looked at it yet.
+ * Its duties are Nemia's own, for a run that makes worktrees, and then those its factory's programs hold. The worktree is gone once a
+ * program's duty is all that is left. Pure.
+ * @param run Whether the run has ended, whether it makes worktrees, what the last look found of it, and its duties.
+ * @param told What the programs' duties are told against.
  */
-export const teardownOf = (run: { readonly ended: boolean; readonly cuts: boolean; readonly found: TeardownFound | null }) => {
+export const teardownOf = (
+  run: {
+    readonly ended: boolean;
+    readonly cuts: boolean;
+    readonly found: TeardownFound | null;
+    readonly duties?: readonly RunDuty[] | undefined;
+  },
+  told: DutyTold,
+) => {
   if (!run.ended) return null;
   const { state, reason, at, message } = run.found ?? {
     state: 'waiting' as const,
@@ -182,13 +206,14 @@ export const teardownOf = (run: { readonly ended: boolean; readonly cuts: boolea
     message: 'it has just ended, and the daemon has not looked at it yet',
   };
   const failed = reason === 'RemoveFailed';
-  const duties = !run.cuts
+  const own = !run.cuts
     ? []
     : Object.entries(DUTIES).map(([name, duty]) => ({
         name,
         ...duty,
-        ...teardownDuty({ teardown: state, done: state === 'done', failed }),
+        ...teardownDuty({ teardown: state, done: state === 'done' || reason === 'DutyOwed', failed }),
         message: failed ? message : null,
       }));
+  const duties = [...own, ...dutiesIn(run, 'teardown').map((duty) => dutyServed(duty, told))];
   return { state, reason, at, message, duties } satisfies RunTeardown;
 };

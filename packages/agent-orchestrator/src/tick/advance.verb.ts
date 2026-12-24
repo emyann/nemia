@@ -28,6 +28,7 @@ import { handOffDue } from '../workspace/workspace.ts';
 import { filesDue } from '../artifacts/artifacts.ts';
 import { inParts } from '../brief/index.ts';
 import { assess, setupSteps, type Assessment } from './assess.ts';
+import { dutyLateMs } from '../duty/duty.verb.ts';
 import { setupWake } from '../setup/index.ts';
 import { setUp } from '../setup/setup.verb.ts';
 import type { FeedWords } from '../feed/index.ts';
@@ -265,7 +266,7 @@ export const advancePass = Effect.fn('advancePass')(
       acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
       tipped,
       openWait: [...asking.values()].some((gate) => gate.waits > 0),
-      setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis),
+      setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis, yield* dutyLateMs),
     });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),

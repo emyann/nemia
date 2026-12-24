@@ -1,7 +1,8 @@
 /**
  * The `WF_` environment the package reads: where the store lives (`WF_ROOT`), the daemon's two ceilings (`WF_MAX_CONCURRENT`,
  * `WF_MAX_RUNS`), whether a pass judges its runs at rest in full (`WF_VERIFY_REST`), whether a finished run keeps its worktrees
- * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`), how long the
+ * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`), how long that
+ * worktree waits for a program's duty and after how long a duty is late (`WF_TEARDOWN_DUTY_HOURS`, `WF_DUTY_LATE_MINUTES`), how long the
  * series are kept (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each session runs under by default and the
  * slice its scope is made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the machine by default and the floor the
  * daemon keeps (`WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`), and whether the daemon of an archive install checks for a newer release
@@ -78,21 +79,33 @@ const SUCCEEDED_DAYS = 3;
 /** Days a run that failed or was cancelled keeps its worktree when `WF_TEARDOWN_FAILED_DAYS` is unset, empty or blank. */
 const FAILED_DAYS = 7;
 
-/** A whole number of days from 0, up to five digits, or blank, spaces around it allowed. */
-const DAYS = /^\s*\d{0,5}\s*$/;
+/** Hours an ended run's worktree waits for a program's duty when `WF_TEARDOWN_DUTY_HOURS` is unset, empty or blank. */
+const DUTY_HOURS = 24;
 
-/** A number of days read from the variable `name`, `days` when it is unset, empty or blank. */
-const daysOf = (name: string, days: number) =>
-  Config.schema(Schema.String.check(Schema.isPattern(DAYS)), name).pipe(
-    Config.map((value) => (value.trim() ? Number(value.trim()) : days)),
-    Config.withDefault(days),
+/** Minutes after its asking a program's duty is late when `WF_DUTY_LATE_MINUTES` is unset, empty or blank. */
+const LATE_MINUTES = 60;
+
+/** A whole number from 0, up to five digits, or blank, spaces around it allowed. */
+const WHOLE = /^\s*\d{0,5}\s*$/;
+
+/** A whole number read from the variable `name`, `unset` when it is unset, empty or blank. */
+const wholeNumberOf = (name: string, unset: number) =>
+  Config.schema(Schema.String.check(Schema.isPattern(WHOLE)), name).pipe(
+    Config.map((value) => (value.trim() ? Number(value.trim()) : unset)),
+    Config.withDefault(unset),
   );
 
 /** `WF_TEARDOWN_SUCCEEDED_DAYS`: days from 0 a run that succeeded and is not merged keeps its worktree after its last activity. */
-const teardownSucceeded = daysOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
+const teardownSucceeded = wholeNumberOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
 
 /** `WF_TEARDOWN_FAILED_DAYS`: days from 0 a run that failed or was cancelled keeps its worktree after its last activity. */
-const teardownFailed = daysOf('WF_TEARDOWN_FAILED_DAYS', FAILED_DAYS);
+const teardownFailed = wholeNumberOf('WF_TEARDOWN_FAILED_DAYS', FAILED_DAYS);
+
+/** `WF_TEARDOWN_DUTY_HOURS`: hours from 0 an ended run's worktree waits for a program's duty once it is asked. */
+const teardownDuty = wholeNumberOf('WF_TEARDOWN_DUTY_HOURS', DUTY_HOURS);
+
+/** `WF_DUTY_LATE_MINUTES`: minutes from 0 after its asking a program's duty that is not done is late. */
+const dutyLate = wholeNumberOf('WF_DUTY_LATE_MINUTES', LATE_MINUTES);
 
 /** Days of minute lines kept when `WF_METRICS_MINUTE_DAYS` is unset or empty. */
 const MINUTE_DAYS = 30;
@@ -258,6 +271,34 @@ export const teardownFailedDays = (env: Env) =>
     env,
     (value) =>
       `WF_TEARDOWN_FAILED_DAYS=${value} is not a count of days. It is how many days a run that failed or was cancelled keeps its worktree after its last activity, a whole number from 0: WF_TEARDOWN_FAILED_DAYS=7 — or unset, for ${FAILED_DAYS}.`,
+  );
+
+/**
+ * `WF_TEARDOWN_DUTY_HOURS`, how many hours an ended run's worktree waits for a duty a program was asked, before it goes without it: a
+ * whole number from 0, or 24 when unset, empty or blank.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const teardownDutyHours = (env: Env) =>
+  read(
+    teardownDuty,
+    'WF_TEARDOWN_DUTY_HOURS',
+    env,
+    (value) =>
+      `WF_TEARDOWN_DUTY_HOURS=${value} is not a count of hours. It is how many hours an ended run's worktree waits for a duty a program was asked, a whole number from 0: WF_TEARDOWN_DUTY_HOURS=24 — or unset, for ${DUTY_HOURS}.`,
+  );
+
+/**
+ * `WF_DUTY_LATE_MINUTES`, how many minutes after it was asked a program's duty that is not done is late, and says so on its run: a whole
+ * number from 0, or 60 when unset, empty or blank.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const dutyLateMinutes = (env: Env) =>
+  read(
+    dutyLate,
+    'WF_DUTY_LATE_MINUTES',
+    env,
+    (value) =>
+      `WF_DUTY_LATE_MINUTES=${value} is not a count of minutes. It is how many minutes after a program was asked for a duty the run says it is late, a whole number from 0: WF_DUTY_LATE_MINUTES=60 — or unset, for ${LATE_MINUTES}.`,
   );
 
 /**
@@ -531,6 +572,8 @@ export type Settings = {
   readonly keepWorktrees: boolean;
   readonly teardownSucceededDays: number;
   readonly teardownFailedDays: number;
+  readonly teardownDutyHours: number;
+  readonly dutyLateMinutes: number;
   readonly metricsMinuteDays: number;
   readonly metricsHourDays: number | undefined;
   readonly memoryLimit: string | undefined;
@@ -574,6 +617,12 @@ export const settingsOf = (env: Env) =>
     },
     get teardownFailedDays() {
       return teardownFailedDays(env);
+    },
+    get teardownDutyHours() {
+      return teardownDutyHours(env);
+    },
+    get dutyLateMinutes() {
+      return dutyLateMinutes(env);
     },
     get metricsMinuteDays() {
       return metricsMinuteDays(env);

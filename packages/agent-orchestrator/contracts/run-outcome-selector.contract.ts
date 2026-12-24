@@ -8,13 +8,14 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { RunOutcome } from 'objects';
+import type { RunOwesSelector } from './run-owes-selector.contract.ts';
 import type { RunStateSelector } from './run-state-selector.contract.ts';
 
 /** What a selector on the outcome asks: the finished runs that ended `outcome` (`equal`), or every run but those (`!equal`). */
 export type RunOutcomeSelector = { readonly outcome: RunOutcome; readonly equal: boolean };
 
-/** A selector of the runs' list: on the run's state, or on a finished run's outcome. `run-list.ts` re-exports both. */
-export type RunSelector = RunStateSelector | RunOutcomeSelector;
+/** A selector of the runs' list: on the run's state, on a finished run's outcome, or on what a run owes. `run-list.ts` re-exports it. */
+export type RunSelector = RunStateSelector | RunOutcomeSelector | RunOwesSelector;
 
 /** The field the outcome is selected by. */
 const FIELD = 'status.outcome';

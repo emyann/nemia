@@ -63,6 +63,7 @@ import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
+import { DUTIES_OF, dutiesFrom, dutiesMadeIn } from './duties.store.ts';
 import { runListsOf } from './run-lists.store.ts';
 import { RUNS, runPagesOf } from './run-pages.store.ts';
 import { pointing } from '../frozen/index.ts';
@@ -269,19 +270,20 @@ type RunRead = {
   readonly unassigned: string | null;
   readonly released: string | null;
   readonly labels: string | null;
+  readonly duties: string | null;
 };
 
 /** The columns a read of runs selects. */
-const RUN_COLUMNS = 'name, stamp_revision, doc, cancelled, pruned, hold, unheld, assignee, unassigned, released, labels';
+const RUN_COLUMNS = `name, stamp_revision, doc, cancelled, pruned, hold, unheld, assignee, unassigned, released, labels, ${DUTIES_OF}`;
 
 /** A run's markers as its row holds them, with the words said to its steps. */
 const marksOfRow = (row: RunRead, said: readonly string[]) => {
-  const marks: { -readonly [K in Exclude<keyof RunMarksOf, 'said'>]?: string } = {};
+  const marks: { -readonly [K in Exclude<keyof RunMarksOf, 'said' | 'duties'>]?: string } = {};
   for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'assignee', 'unassigned', 'released', 'labels'] as const) {
     const text = row[key];
     if (text !== null) marks[key] = text;
   }
-  return { ...marks, said } satisfies RunMarksOf;
+  return { ...marks, said, duties: dutiesFrom(row.duties) } satisfies RunMarksOf;
 };
 
 /** The marks a run is composed with. */
@@ -478,9 +480,9 @@ function runReads(home: string, held: Held) {
 }
 
 /**
- * A new run's row and its card's claim written in one transaction, each taken already said as its refusal: a card's claim that a run
- * holds refuses (`cardStartedTwice`), and one a card node released is taken over (`claimOnStart`); a node that started a run already
- * refuses another (`childStartedTwice`), the claim it holds a row of `run_children`.
+ * A new run's row, the duties it froze and its card's claim written in one transaction, each taken already said as its refusal: a card's
+ * claim that a run holds refuses (`cardStartedTwice`), and one a card node released is taken over (`claimOnStart`); a node that started a
+ * run already refuses another (`childStartedTwice`), the claim it holds a row of `run_children`.
  */
 function createdRun(open: Opened) {
   const method: Shape['runs']['create'] = (run) =>
@@ -507,6 +509,7 @@ function createdRun(open: Opened) {
             }
             const made = pointing({ doc: recordValue(run) }, run);
             yield* runPut(tx, run.id, 'record', { ...runRowColumns(run, made.doc) }, made.points);
+            yield* dutiesMadeIn(tx, run.id, run.duties ?? []);
             if (card !== undefined) yield* claimPut(tx, card, { run: run.id, released: false }, there !== undefined);
             if (place !== undefined) {
               yield* tx.rows.run('INSERT INTO run_children (parent, node, part, child) VALUES (?, ?, ?, ?)', [
@@ -783,7 +786,7 @@ function askMethods(open: Opened, held: Held) {
  * @param held The keyspace a read reads, or undefined where there is none.
  */
 export function runRecords(home: string, open: Opened, held: Held) {
-  const { holds, released, assignees, said, labels, refresh, forgetting, ...markers } = markerMethods(home, open, held);
+  const { holds, released, assignees, said, labels, refresh, forgetting, duties, ...markers } = markerMethods(home, open, held);
   return {
     runs: { ...runReads(home, held), ...runWrites(home, open, held), ...markers },
     asks: askMethods(open, held),
@@ -794,6 +797,7 @@ export function runRecords(home: string, open: Opened, held: Held) {
     labels,
     refresh,
     forgetting,
+    duties,
   } satisfies Shape;
 }
 

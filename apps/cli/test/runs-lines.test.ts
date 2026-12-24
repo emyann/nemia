@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Refused } from '../src/refused.ts';
-import { cancelLines, conditionLines, holdLines, refreshLines, routeLines, waitLines } from '../src/commands/runs/act.ts';
+import { cancelLines, conditionLines, dutyLines, holdLines, refreshLines, routeLines, waitLines } from '../src/commands/runs/act.ts';
 import { approveLines, budgetsOf, changesNamed, retryLines, sayLines } from '../src/commands/runs/answer.ts';
 import { numberedAnswers } from '../src/commands/runs/answers.ts';
 import { nowLines, pauseLines, timeoutLines } from '../src/commands/runs/pause.ts';
@@ -204,6 +204,15 @@ test('nemia condition prints a thing to do with the command that turns it back: 
       /--status (\w+)/,
     )?.[1];
   assert.deepEqual([turns('True'), turns('Unknown')], ['Unknown', 'True']);
+});
+
+test('nemia condition with no step prints where the duty stands and, while it is not done, the command that says it is', () => {
+  const linesOf = (state: 'done' | 'failed') =>
+    dutyLines({ duty: { name: 'preview-gone', phase: 'teardown', try: 2, state, reason: state === 'done' ? null : 'Failed' } }, 'r-1').join(
+      '\n',
+    );
+  assert.ok(linesOf('failed').includes('nemia condition r-1 preview-gone --status True'));
+  assert.ok(!linesOf('done').includes('--status'));
 });
 
 test('nemia approve --off prints the approval taken back, that the step waits at its gate again with the command to approve it, and where it was set aside', () => {

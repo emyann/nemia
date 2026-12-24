@@ -441,6 +441,27 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.deepEqual(readable.refusals, []);
     assert.deepEqual(readable.wiring.triggers?.door?.selector, 'ready');
   });
+  test("a program's duties are wired, and one a setting renders to no condition the program writes is refused by the program's name", () => {
+    const { dir } = exported();
+    const program = {
+      apiVersion: 'nemia.dev/v1alpha1',
+      kind: 'Program',
+      metadata: { name: 'keeper' },
+      spec: { run: 'node keeper.ts', writes: ['ready'], duties: [{ condition: '${{ settings.duty }}', phase: 'setup' }] },
+    };
+    fs.mkdirSync(path.join(dir, 'programs/keeper'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'programs/keeper/program.yaml'), stringify(program));
+    edit(dir, 'nemia.yaml', (spec) => {
+      spec.settings = { ...spec.settings, duty: { type: 'string', default: '' } };
+    });
+    const wired = rendered(dir, ['duty=ready']).out;
+    assert.deepEqual(wired.refusals, []);
+    assert.deepEqual(wired.wiring.programs?.keeper?.duties, [{ condition: 'ready', phase: 'setup', optional: false }]);
+    const refused = rendered(dir).out;
+    assert.equal(refused.refusals.length, 1, refused.refusals.join('\n'));
+    assert.ok(refused.refusals[0].includes('keeper'), refused.refusals[0]);
+    assert.equal(refused.wiring.programs, undefined);
+  });
   test('the values each label key takes, rendered from a parameter into the wiring; a word no label is refused naming it; empty wires none', () => {
     const { dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {

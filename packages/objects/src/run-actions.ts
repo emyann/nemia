@@ -17,7 +17,7 @@ import { ChatSpeaker } from './nemia.ts';
 import { RunDrift } from './run.ts';
 import { Paused } from './server-api.ts';
 import { ConditionReason, StepCondition } from './run-step.ts';
-import { CHECK_UNBLOCKS, RETRY_MODES, SAID_AFTER, WRITTEN_CONDITION_STATUSES } from './words.ts';
+import { CHECK_UNBLOCKS, DUTY_PHASES, DUTY_REASONS, DUTY_STATES, RETRY_MODES, SAID_AFTER, WRITTEN_CONDITION_STATUSES } from './words.ts';
 
 /** Strings, given many times. */
 const Strings = Schema.Array(Schema.String);
@@ -757,6 +757,38 @@ export const RunConditionWritten = Schema.Struct({
   condition: StepCondition,
 }).annotate({ identifier: 'RunConditionWritten' });
 export type RunConditionWritten = typeof RunConditionWritten.Type;
+
+/**
+ * The answer to a duty of a run, from the program that declares it or a person: its status, the asking it speaks of (an answer to any
+ * other is refused, so a late one never answers a duty asked anew) and the writer's words.
+ */
+export const RunDutyWrite = Schema.Struct({
+  status: Schema.Literals(WRITTEN_CONDITION_STATUSES).annotate({
+    description: 'True: it is done, or a person skips it. False: it failed, and is owed still. Unknown: it is under way.',
+  }),
+  try: Schema.Finite.annotate({ description: "The asking the answer speaks of, from 1: the duty's asked.try as the run serves it." }),
+  message: Schema.String.annotate({ description: "The writer's words with the status: what it did, and what to do where it is False." }),
+  reason: Schema.optionalKey(ConditionReason).annotate({
+    description: "A CamelCase code of the writer's own (Creating) beside its message. Left out, it has none.",
+  }),
+}).annotate({ identifier: 'RunDutyWrite' });
+export type RunDutyWrite = typeof RunDutyWrite.Type;
+
+/** What a duty's answer answers: the duty as it stands now. */
+export const RunDutyWritten = Schema.Struct({
+  duty: Schema.Struct({
+    name: Schema.String.annotate({ description: "The duty's name, the condition that answers it." }),
+    phase: Schema.Literals(DUTY_PHASES).annotate({ description: "Whether it is of the run's setup or its teardown." }),
+    try: Schema.Finite.annotate({ description: 'The asking it is on, from 1.' }),
+    state: Schema.Literals(DUTY_STATES).annotate({
+      description: 'Where it stands: pending, still to be done; done; or failed, owed still.',
+    }),
+    reason: Schema.NullOr(Schema.Literals(DUTY_REASONS)).annotate({
+      description: 'Why it is not done: Asked, not answered yet; Failed, answered so; HolderGone, no program declares it. Null once done.',
+    }),
+  }).annotate({ description: 'The duty as the answer leaves it.' }),
+}).annotate({ identifier: 'RunDutyWritten' });
+export type RunDutyWritten = typeof RunDutyWritten.Type;
 
 /** What the engine forgot of a removed run's tasks, and what waits to be forgotten until it settles (`EngineForgetting`). */
 const EngineForgetting = Schema.Struct({

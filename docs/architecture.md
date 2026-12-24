@@ -445,7 +445,8 @@ each step's tries whole and what it was told, which are its sub-resources, each 
 factory, `default` for none; another namespace's is a 404), the route of the run's `record` read's own object (`nemia record` takes its record, its lines and what it concluded as `?include=` parts), and refuses any `?view=` with a 422 naming what to read instead. The runs are a `RunList` at
 `GET /api/runs` and `GET /api/namespaces/<factory>/runs`, paged by `?limit=` and `?continue=` and selected by `?labelSelector=`, for
 a client and for the board: its floor, strips and pickers read the RunList whole, and its frame the RunList asked by state
-(`?fieldSelector=status.state=<state>`, `==` or `!=`), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
+(`?fieldSelector=status.state=<state>`, `==` or `!=`), by a duty it owes (`status.owes=<duty>`, `==` or `!=`, by which a factory's program
+follows the runs that wait on it), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
 which the floor reads the runs nobody decided beside those not finished), which counts them by a query of the `runs` table (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
 newest first by their own `continue` token. **Known limit:** a finished run's status record is rewritten only when something names
 that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
@@ -992,6 +993,10 @@ one:
   the store and the function together, and another refuses a file of `src` besides the store that names those facts.
 - **What a state means elsewhere is a table over the states** — the words said of it, what a pass does under it — typed
   `Record<State, …>`, so a state added with no line fails the typecheck. A reader never re-derives the state from the facts.
+
+A duty a factory's program holds in a run's setup or teardown is written so: `dutyMove` (`src/duty/duty.ts`) is its machine,
+`src/runs/duties.store.ts` its one writer, asked by the pass, by the teardown's sweep and by an answer (`nemia condition <run> <duty>`), and
+its contract, `contracts/run-duty.contract.ts`, names no run, so a step or a session may hold one later by the same machine.
 
 **Where a state is worked out and never written, there is no move to ask for.** A run's status is `assess`'s reading of its steps on
 every pass: nothing writes it, so it has no event and no writer, and the second and third parts above do not apply to it. What applies

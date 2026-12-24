@@ -242,8 +242,25 @@
       "worktrees": true,
       "files": true
     },
-    "setup": [],
+    "setup": [
+      {
+        "name": "database",
+        "holder": "preview",
+        "required": true,
+        "state": "pending",
+        "reason": "Asked",
+        "message": "the program preview was asked for database at 2026-10-14 09:00 UTC",
+        "asked": {
+          "at": "2026-10-14T09:00:00.000Z",
+          "try": 1,
+          "late": false
+        }
+      }
+    ],
     "teardown": null,
+    "owes": [
+      "database"
+    ],
     "holdUntil": [],
     "read": null,
     "waitingOnYou": [],

@@ -1,8 +1,8 @@
 /**
  * The unified diff of a file's text (`patchOf`), as an entry of the audit log keeps it: hunks with three lines of context and no file
- * header, over the upgrade's line diff (`diff2Lines`). Pure.
+ * header, over the line diff (`diff2Lines`). Pure.
  */
-import { diff2Lines, linesOf } from '../factory/upgrade/index.ts';
+import { diff2Lines, linesOf } from '../line-diff/line-diff.ts';
 
 /** How many unchanged lines a hunk shows on each side of a change. */
 const CONTEXT = 3;

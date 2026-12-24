@@ -4,7 +4,8 @@
  * now, and a person answers for it, which is how one is skipped; who else writes one is refused (`dutyWriteRefusal`). A verb: the row is
  * the Run door's, which judges the answer where it writes it and moves the duty by its machine. Refused before anything is written, each
  * refusal naming the fix: a run not there (`NotFound`), a duty the run has not (`Invalid`), a writer who may not (`Forbidden`), a duty
- * nobody asked yet or another asking of it (`Conflict`).
+ * nobody asked yet or another asking of it (`Conflict`), and an answer of the program that holds it with a state it does not declare for
+ * it, or none (`Invalid`, `saidAllowed`, the check a step's condition goes through).
  */
 import { type CauseCode, ConditionReason, WRITTEN_CONDITION_STATUSES } from 'objects';
 import { Effect, Schema } from 'effect';
@@ -16,7 +17,7 @@ import { RunId } from '../record/record.model.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { ConditionCaller } from './condition.verb.ts';
+import { ConditionCaller, programDeclared, saidAllowed } from './condition.verb.ts';
 
 /** What an answer to a duty takes: the run, the duty's name, its status, the asking it answers, the writer's words, and who writes. */
 export const DutyInput = Schema.Struct({
@@ -80,6 +81,12 @@ export const dutyAnswered = Effect.fn('dutyAnswered')(function* (given: DutyInpu
   const duties = kept.map((duty) => heldNow(duty, holders));
   const duty = duties.find((d) => d.name === name);
   const writer = { person: caller.kind === 'user', holds: duty !== undefined && holdsIt(caller, duty, runNamespace(factory)) };
+  if (writer.holds)
+    yield* saidAllowed(
+      { runId, condition: name, line: `nemia condition ${runId} ${name} --status ${status} --try ${tried}` },
+      yield* programDeclared(caller),
+      reason === undefined ? {} : { reason },
+    );
   const { refusal, duties: written } = yield* door.duties.answer(
     id,
     name,

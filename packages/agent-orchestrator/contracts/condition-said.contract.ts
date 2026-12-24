@@ -1,7 +1,8 @@
 /**
  * Whether what a condition's write says of it may be kept (agent-orchestrator, src/condition/condition.ts, `conditionSaidRefusal`): the
  * state it stands in (`reason`), and what it is about (`subject`, and the `link` that opens it). Judged by the condition's verb after
- * `conditionWriteRefusal` found that the caller may write it, and before anything is written.
+ * `conditionWriteRefusal` found that the caller may write it, and before anything is written. A program's answer to a duty it holds
+ * goes through it too (`dutyAnswered`, src/condition/duty.verb.ts), with its state alone: a duty has no subject and no link.
  *
  * A program declares the states it writes for a condition in its own file (`states:` beside `writes:`), and is held to them: a person, a
  * step's session and a program that declares none for the condition are not. The words are the program's: nothing here names one.

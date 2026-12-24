@@ -458,6 +458,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
     fields: {
       run: 'words',
       writes: 'strings',
+      states: { fields: {}, rest: 'strings' },
       duties: { list: { fields: { condition: 'words', phase: 'words', optional: 'boolean' }, required: ['condition', 'phase'] } },
     },
     required: ['run', 'writes'],

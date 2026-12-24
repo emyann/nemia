@@ -183,6 +183,10 @@ export async function route(args: Args) {
   return 0;
 }
 
+/** The state a condition is in and what it is about, each as it follows the status; empty where its writer gave none. */
+const saidOf = ({ reason, subject }: RunConditionWritten['condition']) =>
+  `${reason === null ? '' : ` (${reason})`}${subject === null ? '' : ` ${subject}`}`;
+
 /**
  * What `nemia condition` prints of the condition written.
  * @param runId The run's id.
@@ -197,7 +201,8 @@ export const conditionLines = ({ condition: c }: RunConditionWritten, runId: str
           : `${runId}  ${step} ${c.name}: open, for try ${c.try} — nemia condition ${runId} ${step} ${c.name} --status True says it is done`,
       ]
     : [
-        `${runId}  ${step} ${c.name}: ${c.status ?? 'not written'}${c.reason === null ? '' : ` (${c.reason})`} for try ${c.try}${c.message ? ` — ${c.message}` : ''}`,
+        `${runId}  ${step} ${c.name}: ${c.status ?? 'not written'}${saidOf(c)} for try ${c.try}${c.message ? ` — ${c.message}` : ''}`,
+        ...(c.link === null ? [] : [`   ${c.link}`]),
         `   the next tick ${c.status === 'True' ? `goes on past ${step}'s check` : c.status === 'False' ? `refuses ${step}'s check, as a failed check is` : `leaves ${step} waiting`}`,
       ];
 
@@ -249,12 +254,15 @@ export async function condition(args: Args) {
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
   const unblock = CHECK_UNBLOCKS.find((u) => u === textArg(args, 'unblock'));
+  const [subject, link] = [textArg(args, 'subject'), textArg(args, 'link')];
   const written = await asked('condition', (c) =>
     c.runs.condition({
       params: { namespace, name, step, condition: named },
       payload: {
         ...writtenIn(args),
         try: tried,
+        ...(subject === undefined ? {} : { subject }),
+        ...(link === undefined ? {} : { link }),
         ...(unblock === undefined ? {} : { unblock }),
       },
     }),

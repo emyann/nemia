@@ -4,7 +4,7 @@
  * through it, so a stored name stays readable (decision Q22).
  */
 import { Schema } from 'effect';
-import { DEFAULT_NAMESPACE, ProgramDuty } from 'objects';
+import { ConditionReason, DEFAULT_NAMESPACE, ProgramDuty } from 'objects';
 import { brandedId, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { StepName, WorkflowName } from '../record/record.model.ts';
@@ -125,6 +125,7 @@ export const Factory = Schema.Struct({
       Schema.Struct({
         run: Schema.String,
         writes: Schema.Array(Schema.String),
+        states: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.toType(ConditionReason)))),
         duties: Schema.optionalKey(Schema.Array(ProgramDuty)),
       }),
     ),

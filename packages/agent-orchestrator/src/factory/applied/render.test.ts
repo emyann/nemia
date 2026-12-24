@@ -12,6 +12,7 @@ import { setKey } from '../../../test/step-key.ts';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { plantStepOutput, STEP_OUTPUT_SCHEMA, teamCopy } from '../../../test/team.ts';
+import { readTreeWiring, treeDir, writeTreeWiring } from './applied.store.ts';
 import { checkedTree, packageSkillNames } from '../../template/template.store.ts';
 import { templated } from '../../../test/templated.ts';
 import { loadWorkflows } from '../../workflows/workflows.store.ts';
@@ -461,6 +462,28 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.equal(refused.refusals.length, 1, refused.refusals.join('\n'));
     assert.ok(refused.refusals[0].includes('keeper'), refused.refusals[0]);
     assert.equal(refused.wiring.programs, undefined);
+  });
+  test("a program's states reach the tree's wiring and are read back from it, and one that declares none has no such key", () => {
+    const { dir } = exported();
+    for (const [name, more] of [
+      ['keeper', { states: { ready: ['Queued', 'Ready'] } }],
+      ['plain', {}],
+    ] as const) {
+      fs.mkdirSync(path.join(dir, 'programs', name), { recursive: true });
+      const spec = { run: 'node x.ts', writes: ['ready'], ...more };
+      const document = { apiVersion: 'nemia.dev/v1alpha1', kind: 'Program', metadata: { name }, spec };
+      fs.writeFileSync(path.join(dir, 'programs', name, 'program.yaml'), stringify(document));
+    }
+    const { out } = rendered(dir);
+    assert.deepEqual(out.refusals, []);
+    const root = scratch('wf-states-');
+    fs.mkdirSync(treeDir(root, 'mill'), { recursive: true });
+    writeTreeWiring(root, 'mill', out.wiring);
+    const read = readTreeWiring(root, 'mill');
+    assert.ok('wiring' in read);
+    const { programs } = read.wiring;
+    assert.deepEqual(programs?.keeper?.states, { ready: ['Queued', 'Ready'] });
+    assert.equal('states' in (programs?.plain ?? {}), false);
   });
   test('the values each label key takes, rendered from a parameter into the wiring; a word no label is refused naming it; empty wires none', () => {
     const { dir } = exported();

@@ -15,6 +15,7 @@ import type { SettingsAsRead } from '../harness-settings/harness-settings.ts';
 import type { WorkflowRepo, WorkflowRepoRefusal } from '../../contracts/workflow-repo.contract.ts';
 import type { ScheduleRepoRefusal, ScheduleRepoRefusalOf } from '../../contracts/schedule-repo.contract.ts';
 import type {
+  ConditionReason,
   ConditionStatus,
   DEFAULT_NAMESPACE as OBJECTS_DEFAULT,
   FactoryConditionReason,
@@ -79,9 +80,15 @@ export const DEFAULT_REVISIONS: RevisionsPolicy = 'pinned';
 
 /**
  * A program of a factory's template (`programs/<name>/program.yaml`): the command the daemon keeps running for the factory, and the
- * conditions it writes (`nemia condition`), by name, and the duties it takes in a run's setup or teardown, where it takes any.
+ * conditions it writes (`nemia condition`), by name, the states it gives each, where it declares
+ * them, and the duties it takes in a run's setup or teardown, where it takes any.
  */
-export type Program = { readonly run: string; readonly writes: readonly string[]; readonly duties?: readonly ProgramDuty[] };
+export type Program = {
+  readonly run: string;
+  readonly writes: readonly string[];
+  readonly states?: Readonly<Record<string, readonly ConditionReason[]>>;
+  readonly duties?: readonly ProgramDuty[];
+};
 
 /**
  * A factory as its file says it: its name, the file's minus `.json`, its volumes, the folders and repositories it reaches, each read-only

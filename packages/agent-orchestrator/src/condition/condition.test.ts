@@ -12,12 +12,14 @@ import {
   conditionWaitWords,
   overdueConditions,
   personConditions,
+  LINK_FORM,
   REASON_FORM,
+  SUBJECT_FORM,
   unconditioned,
   withConditions,
   writtenFor,
 } from './condition.ts';
-import { CONDITION_REASON_FORM } from 'objects';
+import { CONDITION_LINK_FORM, CONDITION_REASON_FORM, CONDITION_SUBJECT_FORM } from 'objects';
 import type { ConditionWritten, Run } from '../record/record.ts';
 
 const written = (over: Partial<ConditionWritten> = {}) =>
@@ -48,12 +50,12 @@ describe('the file a condition is kept in', () => {
   });
 });
 
-describe('the reason of a condition', () => {
+describe('the reason, the subject and the link of a condition', () => {
   const read = (over: Record<string, unknown>) => {
     const files: Record<string, unknown> = { [conditionAsk('merge', 1, 'ci')]: { ...written(), ...over } };
     return personConditions(Object.keys(files), (name) => ({ read: files[name] }));
   };
-  test('is read where it has the form, and a condition with any other is read without one', () => {
+  test('a reason is read where it has the form, and a condition with any other is read without one', () => {
     assert.equal(read({ reason: 'Queued' })[0]?.reason, 'Queued');
     for (const bad of ['queued', 'Queued!', 3, '']) {
       const [got] = read({ reason: bad });
@@ -62,9 +64,29 @@ describe('the reason of a condition', () => {
     }
     assert.equal('reason' in (read({})[0] ?? {}), false);
   });
-  test('is held by a form equal to the one objects serves', () => {
-    assert.equal(REASON_FORM.source, CONDITION_REASON_FORM.source);
-    assert.equal(REASON_FORM.flags, CONDITION_REASON_FORM.flags);
+  test('a subject and a link are read back, and a condition whose own is off its form is read without it', () => {
+    const [got] = read({ subject: '#12', link: 'https://example.com/12' });
+    assert.deepEqual([got?.subject, got?.link], ['#12', 'https://example.com/12']);
+    for (const bad of [
+      { subject: 'two\nlines' },
+      { subject: ' #12' },
+      { subject: 'x'.repeat(65) },
+      { subject: '' },
+      { link: 'javascript:alert(1)' },
+      { link: 'https://a b' },
+    ]) {
+      const [one] = read(bad);
+      assert.ok(one !== undefined);
+      assert.deepEqual(['subject' in one, 'link' in one], [false, false], JSON.stringify(bad));
+    }
+  });
+  test('each is held by a form equal to the one objects serves', () => {
+    for (const [here, served] of [
+      [REASON_FORM, CONDITION_REASON_FORM],
+      [SUBJECT_FORM, CONDITION_SUBJECT_FORM],
+      [LINK_FORM, CONDITION_LINK_FORM],
+    ])
+      assert.deepEqual([here?.source, here?.flags], [served?.source, served?.flags]);
   });
 });
 

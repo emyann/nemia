@@ -1,0 +1,166 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { Body } from '@/components/ui/ds';
+import { factoryNamesQuery } from '@/lib/api/factories';
+import { BEHIND, filed, MOVES, PLANNED_MOVES, STUCK, upgradeHandler } from '../../../.storybook/fixtures/applied';
+import { addPlan } from '../../../.storybook/fixtures/catalogs';
+import { seeded } from '../../../.storybook/fixtures/proposals';
+import { phone } from '../../../.storybook/phone';
+import { atRest } from '../../../.storybook/play';
+import { CatalogAddSheet } from './CatalogAddSheet';
+
+/** What adding the workflow asks, before any move. */
+const WRITER = { name: 'workflow/writer@nemia-packages' };
+
+/** The plan of the add with the factory's other add-ons moved. */
+const PLAN = addPlan({ addOns: [{ ...WRITER, to: '1.0.0' }, ...PLANNED_MOVES] });
+
+/**
+ * The sheet that adds a catalog's item where the factory's other add-ons must move too: the dry run is refused until they are asked. The
+ * add-ons to move and the plan each rise in once; under reduced motion each is drawn at once.
+ */
+const meta: Meta<typeof CatalogAddSheet> = {
+  title: 'Pages/CatalogAddMoves',
+  tags: ['network', 'overlay'],
+  component: CatalogAddSheet,
+  parameters: { layout: 'fullscreen', msw: { handlers: [upgradeHandler(PLAN, undefined, BEHIND)] } },
+  args: { shape: 'packages', catalog: 'nemia-packages', item: { kind: 'workflow', name: 'writer' }, onClose: fn() },
+  beforeEach: () => {
+    filed.body = null;
+    filed.previewed = null;
+  },
+  render: (args) => (
+    <div className="min-h-svh p-6">
+      <Body size="medium" component="p">
+        The catalog's page, behind the sheet.
+      </Body>
+      <CatalogAddSheet {...args} />
+    </div>
+  ),
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={seeded([[factoryNamesQuery.queryKey, ['forge', 'mill']]])}>
+        <Story />
+      </QueryClientProvider>
+    ),
+  ],
+};
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** Picks the factory `name` in the sheet `open`. */
+const pick = async (open: HTMLElement, name: string) => {
+  await userEvent.click(within(open).getByRole('button', { name: /Factory/ }));
+  await userEvent.click(await within(document.body).findByRole('option', { name }));
+};
+
+/** The open sheet, once forge is picked and what is marked `mark` is drawn. */
+const picked = async (mark: string) => {
+  const open = await within(document.body).findByRole('dialog', { name: 'Add writer' });
+  await pick(open, 'forge');
+  await waitFor(() => expect(open.querySelector(`[${mark}]`)).not.toBeNull());
+  return open;
+};
+
+/** The open sheet, once the add is previewed with the add-ons to move. */
+const withThem = async () => {
+  const open = await picked('data-upgrade-moves-press');
+  await userEvent.click(within(open).getByRole('button', { name: 'Preview with them' }));
+  await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
+  await waitFor(() => expect(open.querySelector('[data-upgrade-moves]')).toBeNull());
+  return open;
+};
+
+/** Nothing of the sheet runs past the window. */
+const fits = async () => {
+  const open = await within(document.body).findByRole('dialog', { name: 'Add writer' });
+  await expect(open.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+  await expect(open.scrollWidth).toBeLessThanOrEqual(open.clientWidth);
+};
+
+/** The factory's other add-ons must move too: each with its versions, and the one press that previews the add with them. */
+export const NeedsAddOns: Story = {
+  play: async () => {
+    const open = await picked('data-upgrade-moves-press');
+    const moves = [...open.querySelectorAll('[data-upgrade-move]')].map((li) => li.textContent);
+    await expect(moves).toEqual(['night-shift 1.0.0 → 2.2.0', 'weigh-twice 2.0.0 → 2.2.0']);
+    await expect(open.querySelector('[data-refused]')).toBeNull();
+    await expect(open.querySelector('[data-upgrade-press]')).toBeNull();
+    atRest();
+  },
+};
+
+/** The same, as a phone's window shows it. */
+export const NeedsAddOnsNarrow: Story = {
+  ...NeedsAddOns,
+  beforeEach: phone,
+  play: async (context) => {
+    await NeedsAddOns.play?.(context);
+    await fits();
+  },
+};
+
+/** Previewed with them: the plan names the add and each move, and takes the focus. */
+export const WithAddOns: Story = {
+  play: async () => {
+    const open = await withThem();
+    await expect(filed.previewed).toEqual({ addOns: [WRITER, ...MOVES.map((one) => one.given)] });
+    const lines = [...open.querySelectorAll('[data-add-section="brings"] li')].map((li) => li.textContent);
+    await expect(lines.slice(0, 3)).toEqual([`Attach ${WRITER.name}`, 'Move night-shift 1.0.0 → 2.2.0', 'Move weigh-twice 2.0.0 → 2.2.0']);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-upgrade-plan'));
+    atRest();
+  },
+};
+
+/** The same, as a phone's window shows it. */
+export const WithAddOnsNarrow: Story = {
+  ...WithAddOns,
+  beforeEach: phone,
+  play: async (context) => {
+    await WithAddOns.play?.(context);
+    await fits();
+  },
+};
+
+/** Renamed after, the add still moves them, and Add files exactly what was previewed, under the plan's digest. */
+export const FiledWithAddOns: Story = {
+  play: async () => {
+    const open = await withThem();
+    const name = within(open).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'weekly');
+    await userEvent.tab();
+    const ask = { addOns: [WRITER, ...MOVES.map((one) => one.given)], renames: [{ block: WRITER.name, name: 'weekly' }] };
+    await waitFor(() => expect(filed.previewed).toEqual(ask));
+    await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
+    await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
+    await waitFor(() => expect(filed.body).toEqual({ ...ask, plan: 'sha256-fixture' }));
+    await waitFor(() => expect(open.querySelector('[data-adding]')).not.toBeNull());
+    atRest();
+  },
+};
+
+/** Another factory picked after: its own add-ons are asked about again, and none is moved unasked. */
+export const OtherFactory: Story = {
+  play: async () => {
+    const open = await withThem();
+    await pick(open, 'mill');
+    await waitFor(() => expect(open.querySelector('[data-upgrade-moves-press]')).not.toBeNull());
+    await expect(filed.previewed).toEqual({ addOns: [WRITER] });
+    await waitFor(() => expect(open.querySelector('[data-upgrade-plan]')).toBeNull());
+    atRest();
+  },
+};
+
+/** A refusal no move settles: the api's words, and no press offers to move anything. */
+export const AddOnStuck: Story = {
+  parameters: { msw: { handlers: [upgradeHandler(PLAN, undefined, STUCK)] } },
+  play: async () => {
+    const open = await picked('data-refused');
+    await expect(open.querySelector('[data-refused]')).toHaveTextContent('night-shift');
+    await expect(open.querySelector('[data-upgrade-moves-press]')).toBeNull();
+    atRest();
+  },
+};

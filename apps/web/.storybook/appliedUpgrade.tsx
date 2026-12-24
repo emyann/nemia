@@ -43,7 +43,7 @@ export const sections = (root: HTMLElement) =>
  * @param width The column's width in pixels.
  * @param plan What the dry run answers.
  * @param refusal The api's words refusing the filing; none files it.
- * @param dry What refuses a dry run that names no add-on; none for nothing.
+ * @param dry What refuses a dry run that does not ask its add-ons moved; none for nothing.
  */
 export const newer = (width: number, plan: ReturnType<typeof upgradePlan>, refusal?: string, dry?: DryRefusal) => ({
   tags: ['network'],

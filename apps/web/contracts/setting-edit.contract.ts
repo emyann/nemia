@@ -29,6 +29,8 @@ export type SettingStanding = 'done' | 'write' | 'changed';
 const current = (read: SettingHeld) => (read.held !== null ? read.held : read.fallback);
 
 const settingDraftSpec = spec<(read: SettingHeld, draft: EditedValue | null) => SettingAsk>({
+  /** A draft is never NaN, which equals nothing, itself included, so no ask keeps the laws at it: the number field gives null for it. */
+  requires: ({ input: [, draft] }) => typeof draft !== 'number' || !Number.isNaN(draft),
   ensures: {
     sameAsksNothing: {
       description: 'A draft asks nothing exactly when it is the value in use',

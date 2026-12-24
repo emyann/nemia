@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import type { PageWay } from '@/lib/motion';
 import { CutFrame } from './CutFrame';
 import { Moving, MovingGroup, PageFade } from './Moving';
@@ -107,6 +107,86 @@ export const Rows: StoryObj<{ count: number }> = {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-moving]').length).toBe(2));
     await userEvent.click(canvas.getByRole('button', { name: 'Add one' }));
     await waitFor(() => expect(standing(canvasElement)).toBe(3));
+    atRest();
+  },
+};
+
+/** Rows of the kit's table: one removed fades in place and is gone, the table closing at once; one added fades in. */
+export const TableRows: StoryObj<{ count: number }> = {
+  args: { count: 3 },
+  render: ({ count }) => {
+    const [shown, setShown] = useState(count);
+    return (
+      <div className="flex flex-col gap-4">
+        <Controls count={shown} onCount={setShown} />
+        <Table aria-label="Rows that come and go" density="dense" data-moving-box>
+          <TableHeader>
+            <Column isRowHeader>Name</Column>
+          </TableHeader>
+          <TableBody>
+            <MovingGroup>
+              {names(shown).map((name) => (
+                <Moving
+                  key={name}
+                  as={Row}
+                  render={(row) => <tr {...(row as JSX.IntrinsicElements['tr'])} />}
+                  moved="row"
+                  folds={false}
+                  id={name}
+                  data-moving
+                >
+                  <Cell>Row {name}</Cell>
+                </Moving>
+              ))}
+            </MovingGroup>
+          </TableBody>
+        </Table>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(standing(canvasElement)).toBe(3);
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove one' }));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-moving]').length).toBe(2));
+    await userEvent.click(canvas.getByRole('button', { name: 'Add one' }));
+    await waitFor(() => expect(standing(canvasElement)).toBe(3));
+    atRest();
+  },
+};
+
+/** Rows of the kit's table in another order, as a sort gives them: each is drawn in its new place at once, and none travels. */
+export const TableOrder: StoryObj<{ count: number }> = {
+  args: { count: 4 },
+  render: ({ count }) => {
+    const [order, setOrder] = useState(names(count));
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex">
+          <Button variant="outlined" size="xsmall" onPress={() => setOrder([...order].reverse())}>
+            Reverse
+          </Button>
+        </div>
+        <Table aria-label="Rows in an order" density="dense">
+          <TableHeader>
+            <Column isRowHeader>Name</Column>
+          </TableHeader>
+          <TableBody>
+            {order.map((name) => (
+              <Row key={name} id={name} data-ordered={name}>
+                <Cell>Row {name}</Cell>
+              </Row>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const drawn = () => [...canvasElement.querySelectorAll<HTMLElement>('[data-ordered]')].map((row) => row.dataset.ordered);
+    await expect(drawn()).toEqual(['1', '2', '3', '4']);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Reverse' }));
+    await waitFor(() => expect(drawn()).toEqual(['4', '3', '2', '1']));
     atRest();
   },
 };

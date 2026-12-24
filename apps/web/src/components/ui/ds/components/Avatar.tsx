@@ -1,9 +1,68 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useEffect, useState, type ReactNode } from "react";
 
 import { UserIcon } from "../icons";
-import { cn } from "../utils";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
+
+/**
+ * The kit's avatar, as a recipe: its parts (`slots`), and no axis. It is the
+ * one drawn where neither `AvatarRecipeContext` nor `RecipesProvider` gives
+ * one; a project's own is `extendAvatarRecipe`.
+ */
+export const avatarRecipe = tv({
+  slots: {
+    base: "rounded-shape-full bg-primary-container text-on-primary-container relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium select-none",
+    image: "size-full object-cover",
+    fallback: "leading-none uppercase",
+  },
+});
+
+/** The type of an avatar's recipe: the kit's, or a project's extension of it. */
+export type AvatarRecipe = typeof avatarRecipe;
+
+/** What a project adds to an avatar's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type AvatarRecipeExtension = RecipeExtension<
+  "base" | "image" | "fallback",
+  Record<never, never>,
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    avatar: AvatarRecipe;
+  }
+}
+
+/**
+ * A project's avatar: a recipe (the kit's unless another is given) with the
+ * project's classes added to its parts. Given to `RecipesProvider` as
+ * `avatar`, every avatar under it is drawn with it.
+ *
+ *   const avatar = extendAvatarRecipe({
+ *     slots: {
+ *       base: "rounded-shape-small bg-tertiary-container text-on-tertiary-container",
+ *       fallback: "normal-case",
+ *     },
+ *   });
+ *
+ * It has no axis. A class added to a part wins over the kit's of the same
+ * property. The diameter is the prop `size`, which also sets the size of the
+ * initials: neither is the recipe's.
+ */
+export function extendAvatarRecipe(
+  extension: AvatarRecipeExtension,
+  from: AvatarRecipe = avatarRecipe,
+): AvatarRecipe {
+  return extendRecipe("Avatar", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const AvatarRecipeContext = createContext<AvatarRecipe | null>(null);
 
 export type AvatarProps = {
   /** Image URL; the fallback shows while it is missing or fails to load. */
@@ -17,6 +76,8 @@ export type AvatarProps = {
   /** Diameter in px. 40 is the list-item avatar; 24–32 suit inline bylines. */
   size?: number;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: { image?: string; fallback?: string };
 };
 
 /**
@@ -39,6 +100,12 @@ export type AvatarProps = {
  * name, in a list row, a table cell or a byline.
  *
  *   <Avatar fallback="AM" /> <span>Ada Martin</span>
+ *
+ * Its look is a recipe (`avatarRecipe`): a project gives its own classes to a
+ * part with `extendAvatarRecipe` and `RecipesProvider`. Parts, each with its
+ * `data-slot` and its key in `classNames`: `image` (`avatar-image`) and
+ * `fallback` (`avatar-fallback`). The root is `data-slot="avatar"` and takes
+ * `className`.
  */
 export function Avatar({
   src,
@@ -46,10 +113,12 @@ export function Avatar({
   fallback,
   size = 40,
   className,
+  classNames,
 }: AvatarProps) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
 
+  const s = useRecipe("avatar", AvatarRecipeContext, avatarRecipe)();
   const showImage = Boolean(src) && !failed;
   const px = { width: size, height: size };
 
@@ -61,23 +130,25 @@ export function Avatar({
       role={showImage || !alt ? undefined : "img"}
       aria-label={showImage || !alt ? undefined : alt}
       aria-hidden={alt ? undefined : true}
-      className={cn(
-        "rounded-shape-full bg-primary-container text-on-primary-container relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium select-none",
-        className,
-      )}
+      className={s.base({ className })}
       style={{ ...px, fontSize: Math.round(size * 0.4) }}
     >
       {showImage ? (
         <img
+          data-slot="avatar-image"
           src={src ?? undefined}
           alt={alt ?? ""}
           width={size}
           height={size}
-          className="size-full object-cover"
+          className={s.image({ className: classNames?.image })}
           onError={() => setFailed(true)}
         />
       ) : (
-        <span aria-hidden="true" className="leading-none uppercase">
+        <span
+          data-slot="avatar-fallback"
+          aria-hidden="true"
+          className={s.fallback({ className: classNames?.fallback })}
+        >
           {fallback ?? <UserIcon size={Math.round(size * 0.6)} />}
         </span>
       )}

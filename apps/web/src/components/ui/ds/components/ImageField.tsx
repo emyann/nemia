@@ -1,15 +1,22 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { createContext, useId, useState, type ReactNode } from "react";
 import { DropZone, FileTrigger, Label } from "react-aria-components";
 
 import { ImageIcon, UploadIcon, XIcon } from "../icons";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { focusRing, tv } from "../utils";
 import Button from "./Button";
 import type { ImageRenderer } from "./Card";
 import IconButton from "./IconButton";
 
-const styles = tv({
+/**
+ * The kit's image field, as a recipe: the drop zone it is while empty, the
+ * preview it becomes, and the text around them. Its buttons are `Button`'s
+ * and `IconButton`'s recipes. A project's own is `extendImageFieldRecipe`.
+ */
+export const imageFieldRecipe = tv({
   slots: {
     base: "group/if flex flex-col gap-2",
     label:
@@ -17,6 +24,9 @@ const styles = tv({
     dropZone: [
       focusRing(),
       "flex flex-col items-center justify-center gap-3 rounded-shape-medium border-2 border-dashed border-outline-variant bg-surface-container-low p-6 text-center transition-colors motion-reduce:transition-none duration-short-4",
+      // The zone holds an unseen button, for a paste or a drop by the
+      // keyboard: React Aria marks the zone while Tab is on it.
+      "data-focus-visible:outline-solid",
       "data-drop-target:border-primary data-drop-target:bg-primary/8",
       "group-data-invalid/if:border-error",
       "group-data-disabled/if:pointer-events-none group-data-disabled/if:opacity-38",
@@ -46,6 +56,67 @@ const styles = tv({
   defaultVariants: { aspectRatio: "16:9" },
 });
 
+/** The type of an image field recipe: the kit's, or an extension of it. */
+export type ImageFieldRecipe = typeof imageFieldRecipe;
+
+/** The names `aspectRatio` takes: the kit's four. A project that adds one to
+ *  its recipe adds its name here (`extendImageFieldRecipe` shows how). */
+export interface ImageFieldAspectRatios {
+  "16:9": true;
+  "4:3": true;
+  "1:1": true;
+  auto: true;
+}
+
+type ImageFieldAspectRatio = keyof ImageFieldAspectRatios;
+type ImageFieldPart = Exclude<keyof ReturnType<ImageFieldRecipe>, "base">;
+
+/** What a project adds to an image field's recipe, or puts in place of a value
+ *  of it: `RecipeExtension` says what each part does. */
+export type ImageFieldRecipeExtension = RecipeExtension<
+  "base" | ImageFieldPart,
+  { aspectRatio: ImageFieldAspectRatio },
+  Record<never, never>
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    imageField: ImageFieldRecipe;
+  }
+}
+
+/**
+ * A project's image field: a recipe (the kit's unless another is given) with
+ * the project's values added, or put in place of those of the same name. Given
+ * to `RecipesProvider` as `imageField`.
+ *
+ *   const imageField = extendImageFieldRecipe({
+ *     slots: { dropZone: "rounded-none", preview: "rounded-none" },
+ *     variants: {
+ *       aspectRatio: { "3:4": { dropZone: "aspect-[3/4]", preview: "aspect-[3/4]" } },
+ *     },
+ *     defaultVariants: { aspectRatio: "3:4" },
+ *   });
+ *
+ *   declare module "@/components/ui/ds/components/ImageField" {
+ *     interface ImageFieldAspectRatios { "3:4": true }
+ *   }
+ *
+ * A ratio says itself for both parts, or the field changes height when an
+ * image is chosen. What a drag over the zone does is turned off by naming it
+ * (`data-drop-target:bg-surface-container-low`).
+ */
+export function extendImageFieldRecipe(
+  extension: ImageFieldRecipeExtension,
+  from: ImageFieldRecipe = imageFieldRecipe,
+): ImageFieldRecipe {
+  return extendRecipe("ImageField", from, extension);
+}
+
+/** A recipe for the image fields under it alone. It wins over
+    `RecipesProvider`; empty where none is given. */
+export const ImageFieldRecipeContext = createContext<ImageFieldRecipe | null>(null);
+
 const DEFAULT_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 export type ImageFieldProps = {
@@ -65,8 +136,10 @@ export type ImageFieldProps = {
   acceptedFileTypes?: string[];
   /** Largest accepted file, in bytes. */
   maxSize?: number;
-  /** Shape of the drop zone and the preview. */
-  aspectRatio?: "16:9" | "4:3" | "1:1" | "auto";
+  /** Shape of the drop zone and the preview: the kit's four, or one the
+   *  project named in its recipe. Left out, it is the recipe's default:
+   *  `16:9` in the kit's. */
+  aspectRatio?: ImageFieldAspectRatio;
   previewAlt?: string;
   renderImage?: ImageRenderer;
   /** Copy. */
@@ -75,6 +148,8 @@ export type ImageFieldProps = {
   replaceLabel?: string;
   removeLabel?: string;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: Partial<Record<ImageFieldPart, string>>;
   /** Called when a file is rejected (too large or wrong type). */
   onReject?: (reason: "size" | "type", file: File) => void;
 };
@@ -104,6 +179,14 @@ export type ImageFieldProps = {
  * dashed outline and the primary colour while a drag hovers; supporting text
  * and error placement follow the text-field rules (4dp below, error in the
  * error colour with `role="alert"`).
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `label`,
+ * `dropZone` (`drop-zone`), `dropIcon` (`drop-icon`), `dropText`
+ * (`drop-text`), `preview`, `image` (what `renderImage` draws), `remove` (the
+ * button over the preview), `actions`, `fileName` (`file-name`) and
+ * `supporting` (`supporting-text`). The root is `data-slot="image-field"` and
+ * takes `className`. A project gives every image field its look with
+ * `extendImageFieldRecipe`.
  */
 export function ImageField(props: ImageFieldProps) {
   const {
@@ -118,7 +201,7 @@ export function ImageField(props: ImageFieldProps) {
     onChange,
     acceptedFileTypes = DEFAULT_TYPES,
     maxSize,
-    aspectRatio = "16:9",
+    aspectRatio: aspectRatioProp,
     previewAlt = "",
     renderImage = defaultImageRenderer,
     dropText = "Drag an image here, or",
@@ -126,6 +209,7 @@ export function ImageField(props: ImageFieldProps) {
     replaceLabel = "Replace",
     removeLabel = "Remove image",
     className,
+    classNames,
     onReject,
   } = props;
 
@@ -139,7 +223,12 @@ export function ImageField(props: ImageFieldProps) {
 
   const invalid = !!isInvalid || !!rejection;
   const message = rejection ?? (isInvalid ? errorMessage : undefined);
-  const s = styles({ aspectRatio });
+  const recipe = useRecipe("imageField", ImageFieldRecipeContext, imageFieldRecipe);
+  const aspectRatio =
+    aspectRatioProp ??
+    (configOf(recipe).defaultVariants.aspectRatio as ImageFieldAspectRatio);
+  sayUnknownNames("ImageField", recipe, { aspectRatio });
+  const s = recipe({ aspectRatio } as Parameters<ImageFieldRecipe>[0]);
 
   const commit = (next: string | undefined, nextFile: File | undefined) => {
     setUncontrolled(next ?? "");
@@ -196,7 +285,7 @@ export function ImageField(props: ImageFieldProps) {
       className={s.base({ className })}
     >
       {label && (
-        <Label id={labelId} data-slot="label" className={s.label()}>
+        <Label id={labelId} data-slot="label" className={s.label({ className: classNames?.label })}>
           {label}
           {isRequired && (
             <span aria-hidden="true" className="ml-0.5">
@@ -207,12 +296,12 @@ export function ImageField(props: ImageFieldProps) {
       )}
       {value ? (
         <>
-          <div data-slot="preview" className={s.preview()}>
+          <div data-slot="preview" className={s.preview({ className: classNames?.preview })}>
             {renderImage({
               src: value,
               alt: previewAlt,
               fill: true,
-              className: s.image(),
+              className: s.image({ className: classNames?.image }),
             })}
             <IconButton
               variant="tonal"
@@ -224,17 +313,17 @@ export function ImageField(props: ImageFieldProps) {
                 setRejection(undefined);
                 commit(undefined, undefined);
               }}
-              className={s.remove()}
+              className={s.remove({ className: classNames?.remove })}
             />
           </div>
-          <div data-slot="actions" className={s.actions()}>
+          <div data-slot="actions" className={s.actions({ className: classNames?.actions })}>
             {trigger(
               <Button variant="text" icon={UploadIcon} isDisabled={isDisabled}>
                 {replaceLabel}
               </Button>,
             )}
             {file && (
-              <span data-slot="file-name" className={s.fileName()}>
+              <span data-slot="file-name" className={s.fileName({ className: classNames?.fileName })}>
                 {file.name} · {formatBytes(file.size)}
               </span>
             )}
@@ -253,10 +342,14 @@ export function ImageField(props: ImageFieldProps) {
             const item = e.items.find((i) => i.kind === "file");
             if (item?.kind === "file") accept(await item.getFile());
           }}
-          className={s.dropZone()}
+          className={s.dropZone({ className: classNames?.dropZone })}
         >
-          <ImageIcon size={40} className={s.dropIcon()} />
-          <span data-slot="drop-text" className={s.dropText()}>
+          <ImageIcon
+            size={40}
+            data-slot="drop-icon"
+            className={s.dropIcon({ className: classNames?.dropIcon })}
+          />
+          <span data-slot="drop-text" className={s.dropText({ className: classNames?.dropText })}>
             {dropText}
           </span>
           {trigger(
@@ -270,7 +363,7 @@ export function ImageField(props: ImageFieldProps) {
         <div
           id={descriptionId}
           data-slot="supporting-text"
-          className={s.supporting()}
+          className={s.supporting({ className: classNames?.supporting })}
         >
           {message ? (
             <span role="alert">{message}</span>

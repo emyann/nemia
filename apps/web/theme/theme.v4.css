@@ -265,6 +265,7 @@
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.2, 0, 0, 1);
 
   /* =========================================================================
      Tailwind namespaces — every one of them reads a system token above
@@ -476,6 +477,9 @@
   );
   --ease-emphasized-decelerate: var(
     --md-sys-motion-easing-emphasized-decelerate
+  );
+  --ease-expressive-fast-spatial: var(
+    --md-sys-motion-easing-expressive-fast-spatial
   );
 
   /* ---- MD3 motion: named durations ----

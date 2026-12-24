@@ -1,6 +1,9 @@
 export { cn, tv, twMergeConfig, focusRing, type VariantProps } from "./utils";
 export { composeTailwindRenderProps } from "./render-props";
 
+// A project's recipes, given to every component at once
+export { RecipesProvider, type Recipes } from "./recipes-provider";
+
 // Icons (type + the small default set the components use)
 export {
   type IconComponent,
@@ -61,6 +64,8 @@ export {
   default as Chip,
   ChipGroup,
   type ChipGroupProps,
+  ChipSet,
+  type ChipSetProps,
 } from "./components/Chip";
 export {
   default as Card,
@@ -94,6 +99,13 @@ export {
   FileTrigger,
   type FileTriggerProps,
 } from "./components/FileTrigger";
+export {
+  GrowSurface,
+  GrowTrigger,
+  type GrowSurfacePlacement,
+  type GrowSurfaceProps,
+  type GrowTriggerProps,
+} from "./components/GrowSurface";
 export {
   Popover,
   PopoverTrigger,
@@ -246,6 +258,7 @@ export {
 export {
   LoadingIndicator,
   type LoadingIndicatorProps,
+  type LoadingIndicatorShape,
 } from "./components/LoadingIndicator";
 export { Meter, type MeterProps } from "./components/Meter";
 

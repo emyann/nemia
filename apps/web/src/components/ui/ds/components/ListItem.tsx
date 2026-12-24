@@ -1,13 +1,22 @@
-import React from "react";
-import { Body } from "../primitives/Typography";
-import { focusRing, tv, type VariantProps } from "../utils";
+"use client";
 
-const styles = tv({
-  extend: focusRing,
+import { createContext, type ReactNode } from "react";
+
+import { Body } from "../primitives/Typography";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
+
+/**
+ * Material's list item, as a recipe: its parts (`slots`) and what a selected
+ * row is. It is the one drawn where neither `ListItemRecipeContext` nor
+ * `RecipesProvider` gives one; a project's own is `extendListItemRecipe`.
+ */
+export const listItemRecipe = tv({
   slots: {
     // The pointer's hand only inside a `GridListItem`, which is what makes
     // a row pressable: a row in a plain `ul` is read, not pressed.
-    base: "w-full min-h-[56px] py-2 flex items-center relative overflow-hidden transition-colors motion-reduce:transition-none duration-short-4 in-data-[slot=grid-list-item]:cursor-pointer",
+    base: "w-full min-h-[56px] py-2 pl-4 pr-4 flex items-center relative overflow-hidden transition-colors motion-reduce:transition-none duration-short-4 in-data-[slot=grid-list-item]:cursor-pointer",
     stateLayer: [
       "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
       "bg-on-surface opacity-0 group-hover/grid-list-item:state-opacity-hover group-data-focus-visible/grid-list-item:state-opacity-focus group-data-pressed/grid-list-item:state-opacity-pressed group-data-dragging/grid-list-item:state-opacity-dragged",
@@ -20,35 +29,23 @@ const styles = tv({
     leadingElement: "mr-4 flex items-center justify-center shrink-0",
     trailingElement: "ml-4 flex items-center justify-center shrink-0",
   },
+  // In this order, since a later axis wins: a selected row that is disabled
+  // keeps the selected colours.
   variants: {
-    hasLeadingElement: {
-      true: {
-        base: "pl-4",
-      },
-      false: {
-        base: "pl-4",
-      },
-    },
-    hasTrailingElement: {
-      true: {
-        base: "pr-4",
-      },
-      false: {
-        base: "pr-4",
-      },
-    },
     isDisabled: {
       true: {
         base: "text-on-surface/38 in-data-[slot=grid-list-item]:cursor-default",
         headline: "text-on-surface/38",
         supportingText: "text-on-surface-variant/38",
       },
+      false: {},
     },
     // Material's selected list item: the container on secondary-container,
     // and every text and icon on it on on-secondary-container
     // (md.comp.list.list-item.selected.*).
-    isSelected: {
-      true: {
+    selection: {
+      unselected: {},
+      selected: {
         base: "bg-secondary-container text-on-secondary-container",
         headline: "text-on-secondary-container",
         supportingText: "text-on-secondary-container",
@@ -60,20 +57,80 @@ const styles = tv({
       two: { base: "min-h-[72px]" },
     },
   },
-  defaultVariants: {
-    hasLeadingElement: false,
-    hasTrailingElement: false,
-    isDisabled: false,
-    isSelected: false,
-  },
+  defaultVariants: { isDisabled: false, selection: "unselected", lines: "one" },
 });
 
-export type ListItemProps = VariantProps<typeof styles> & {
+/** The type of a list item's recipe: Material's, or a project's extension of it. */
+export type ListItemRecipe = typeof listItemRecipe;
+
+/** What a project adds to a list item's recipe, or puts in place of a value of
+ *  it: `RecipeExtension` says what each part does. */
+export type ListItemRecipeExtension = RecipeExtension<
+  | "base"
+  | "stateLayer"
+  | "content"
+  | "headline"
+  | "supportingText"
+  | "leadingElement"
+  | "trailingElement",
+  { selection: "unselected" | "selected" },
+  { isDisabled?: boolean; lines?: "one" | "two" },
+  // The row says which it is: there is no default to change.
+  Record<never, never>
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    listItem: ListItemRecipe;
+  }
+}
+
+/**
+ * A project's list item: a recipe (Material's unless another is given) with
+ * the project's values added, or put in place of those of the same name. Given
+ * to `RecipesProvider` as `listItem`, every row under it is drawn with it.
+ *
+ *   const listItem = extendListItemRecipe({
+ *     slots: { base: "px-6", stateLayer: "group-hover/grid-list-item:opacity-0" },
+ *     variants: {
+ *       selection: { selected: { base: "bg-tertiary-container", headline: "text-on-tertiary-container" } },
+ *     },
+ *   });
+ *
+ * `selection` is `unselected` or `selected`; a `selected` of the project's
+ * says every part's colour, and one it leaves out is the plain row's. A state's
+ * effect is left out by the class that undoes it on the part `stateLayer`: a
+ * row's states are its `GridListItem`'s, read as `group-hover/grid-list-item:`,
+ * `group-data-focus-visible/grid-list-item:`, `group-data-pressed/grid-list-item:`
+ * and `group-data-dragging/grid-list-item:`. A rule may name `isDisabled` and
+ * `lines` (`one`, or `two` with supporting text).
+ */
+export function extendListItemRecipe(
+  extension: ListItemRecipeExtension,
+  from: ListItemRecipe = listItemRecipe,
+): ListItemRecipe {
+  return extendRecipe("ListItem", from, extension);
+}
+
+/** A recipe for the rows under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const ListItemRecipeContext = createContext<ListItemRecipe | null>(null);
+
+export type ListItemProps = {
   className?: string;
-  headline: React.ReactNode;
-  supportingText?: React.ReactNode;
-  leadingElement?: React.ReactNode;
-  trailingElement?: React.ReactNode;
+  /** Classes for the named parts. */
+  classNames?: {
+    stateLayer?: string;
+    leadingElement?: string;
+    content?: string;
+    headline?: string;
+    supportingText?: string;
+    trailingElement?: string;
+  };
+  headline: ReactNode;
+  supportingText?: ReactNode;
+  leadingElement?: ReactNode;
+  trailingElement?: ReactNode;
   isDisabled?: boolean;
   isSelected?: boolean;
   // Interaction states forwarded from the parent `GridListItem` render props.
@@ -112,11 +169,23 @@ export type ListItemProps = VariantProps<typeof styles> & {
  * `isFocused` are accepted and not read: the state layer follows the
  * `GridListItem` around it.
  *
+ * **Its look is a recipe** (`listItemRecipe`): a project gives its own classes
+ * to a part, or its own `selected`, with `extendListItemRecipe` and
+ * `RecipesProvider`. It is a client part that a server page may draw.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `stateLayer`
+ * (`state-layer`), `leadingElement` (`list-item-leading-element`), `content`
+ * (`list-item-content`), `headline` (`list-item-headline`), `supportingText`
+ * (`list-item-supporting-text`), `trailingElement`
+ * (`list-item-trailing-element`). The root is `data-slot="list-item"` and
+ * takes `className`.
+ *
  * Spec: https://m3.material.io/components/lists/{overview,specs,guidelines,accessibility}
  */
 export default function ListItem(props: ListItemProps) {
   const {
     className,
+    classNames,
     headline,
     supportingText,
     leadingElement,
@@ -125,36 +194,46 @@ export default function ListItem(props: ListItemProps) {
     isSelected,
   } = props;
 
-  const lines = supportingText ? "two" : "one";
-  const baseStyles = styles().base({
-    className,
-    hasLeadingElement: !!leadingElement,
-    hasTrailingElement: !!trailingElement,
+  const recipe = useRecipe("listItem", ListItemRecipeContext, listItemRecipe);
+  const s = recipe({
     isDisabled,
-    isSelected,
-    lines,
+    selection: isSelected ? "selected" : "unselected",
+    lines: supportingText ? "two" : "one",
   });
 
   return (
-    <div data-slot="list-item" className={baseStyles}>
-      <div data-slot="state-layer" className={styles().stateLayer()} />
+    <div data-slot="list-item" className={s.base({ className })}>
+      <div
+        data-slot="state-layer"
+        className={s.stateLayer({ className: classNames?.stateLayer })}
+      />
       <div className="relative flex w-full items-center">
         {leadingElement && (
-          <div className={styles().leadingElement()}>{leadingElement}</div>
+          <div
+            data-slot="list-item-leading-element"
+            className={s.leadingElement({ className: classNames?.leadingElement })}
+          >
+            {leadingElement}
+          </div>
         )}
-        <div className={styles().content()}>
+        <div
+          data-slot="list-item-content"
+          className={s.content({ className: classNames?.content })}
+        >
           {/* Material's list item label text is body-large (16/24), in
               on-surface: md.comp.list.list-item.label-text. */}
           <Body
             size="large"
-            className={styles({ isDisabled, isSelected }).headline()}
+            data-slot="list-item-headline"
+            className={s.headline({ className: classNames?.headline })}
             component="div"
           >
             {headline}
           </Body>
           {supportingText && (
             <Body
-              className={styles({ isDisabled, isSelected }).supportingText()}
+              data-slot="list-item-supporting-text"
+              className={s.supportingText({ className: classNames?.supportingText })}
               component="div"
             >
               {supportingText}
@@ -162,7 +241,12 @@ export default function ListItem(props: ListItemProps) {
           )}
         </div>
         {trailingElement && (
-          <div className={styles().trailingElement()}>{trailingElement}</div>
+          <div
+            data-slot="list-item-trailing-element"
+            className={s.trailingElement({ className: classNames?.trailingElement })}
+          >
+            {trailingElement}
+          </div>
         )}
       </div>
     </div>

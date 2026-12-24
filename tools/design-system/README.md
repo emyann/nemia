@@ -62,8 +62,8 @@ a story's fate (`storyFate`), a drawn cell's fault (`cellFault`), the caps passe
 ### The board on React 18
 
 The board runs React 19 and the artifact React 18, so the script carries a seam (`src/bundle/page.ts`): `useEffectEvent`, `use` of a
-context, and a ref handed to a function component as a prop, which React 18 drops. A card has no network: a read is noted and never
-answered, an event source never opens, and React Flow's question to the system for its scheme is answered from the root's theme.
+context, a context drawn as its own provider, which React 18 takes for its consumer, and a ref handed to a function component as a
+prop, which React 18 drops. A card has no network: a read is noted and never answered, an event source never opens, and React Flow's question to the system for its scheme is answered from the root's theme.
 `NemiaRoot` is the stories' own stage, `apps/web/.storybook/stage.tsx`, the very one Storybook draws them on.
 
 ## What a story declares
@@ -113,8 +113,10 @@ The kit's stories come from its tag `v<version>`; a release with no tag fails th
 (`src/kit/kit-map.json`) is this repository's: `PICK` (the stories each card shows, else a file's first six — a story that needs its
 play function, or opens over a scrim and dims its card's other cells, is not picked), `JOINED` (a story file that draws another
 component's card), `SKIPPED` (a file that is no card: `ButtonShape` draws with Button's recipe, which the kit's door does not export, so
-`window.Nemia` lacks it), `GUIDES` and `TYPE` (each card's guideline), `ROOM` (the least height of a card whose story opens a
-modal) and `SCREEN` (the height of a story that fills the window). A pick the release renamed fails the build, naming the file. A
+`window.Nemia` lacks it, and `FieldRecipe` draws a made-up project's fields; every `<Name>Identity` file draws another project's look
+too, and is left out by its name with no entry), `PAST_DOOR` (a name a card's story takes from a file of the kit
+its door does not export, which the bundle exports too), `GUIDES` and `TYPE` (each card's guideline), `ROOM` (the least height of a
+card whose story opens a modal) and `SCREEN` (the height of a story that fills the window). A pick the release renamed fails the build, naming the file. A
 phone field a release draws on another country needs its flag in `FLAGS`, or its card draws the globe.
 
 ## What it does not show

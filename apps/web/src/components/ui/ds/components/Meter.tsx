@@ -1,16 +1,23 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import {
   Label,
   Meter as AriaMeter,
   type MeterProps as AriaMeterProps,
 } from "react-aria-components";
 
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
 import { tv } from "../utils";
 
-const styles = tv({
+/**
+ * The kit's meter, as a recipe: its parts (`slots`) and the values of `color`.
+ * It is the one drawn where neither `MeterRecipeContext` nor `RecipesProvider`
+ * gives one; a project's own is `extendMeterRecipe`.
+ */
+export const meterRecipe = tv({
   slots: {
     base: "flex w-full flex-col gap-2",
     header: "flex items-baseline justify-between gap-2",
@@ -35,6 +42,76 @@ const styles = tv({
   defaultVariants: { color: "primary" },
 });
 
+/** The type of a meter's recipe: the kit's, or a project's extension of it. */
+export type MeterRecipe = typeof meterRecipe;
+
+/** The names `color` takes: the kit's four. A project that adds one to its
+ *  recipe adds its name here (`extendMeterRecipe` shows how). */
+export interface MeterColors {
+  primary: true;
+  secondary: true;
+  tertiary: true;
+  error: true;
+}
+
+type MeterColor = keyof MeterColors;
+type MeterPart =
+  | "header"
+  | "label"
+  | "value"
+  | "track"
+  | "activeIndicator"
+  | "remainingTrack"
+  | "stopIndicator";
+
+/** What a project adds to a meter's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type MeterRecipeExtension = RecipeExtension<
+  "base" | MeterPart,
+  { color: MeterColor },
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    meter: MeterRecipe;
+  }
+}
+
+/**
+ * A project's meter: a recipe (the kit's unless another is given) with the
+ * project's values added, or put in place of those of the same name. Given to
+ * `RecipesProvider` as `meter`, every meter under it is drawn with it.
+ *
+ *   const meter = extendMeterRecipe({
+ *     slots: { track: "rounded-none", activeIndicator: "rounded-none" },
+ *     variants: {
+ *       color: { quota: { activeIndicator: "bg-inverse-surface", stopIndicator: "bg-inverse-surface" } },
+ *     },
+ *     defaultVariants: { color: "quota" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/Meter" {
+ *     interface MeterColors { quota: true }
+ *   }
+ *
+ * A colour says both the active indicator and the stop indicator: one it
+ * leaves out is not painted. The track's colour is the part
+ * `remainingTrack`'s, and the thickness is the prop `thickness`.
+ */
+export function extendMeterRecipe(
+  extension: MeterRecipeExtension,
+  from: MeterRecipe = meterRecipe,
+): MeterRecipe {
+  return extendRecipe("Meter", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const MeterRecipeContext = createContext<MeterRecipe | null>(null);
+
 /** MD3 baseline: 4dp thickness (`md.comp.progress-indicator.linear.active-indicator.thickness`). */
 const THICKNESS = 4;
 /** MD3: a 4dp stop indicator at every thickness (`…linear.stop-indicator.size`, `…linear.thick.stop-indicator.size`). */
@@ -48,12 +125,15 @@ export type MeterProps = Omit<AriaMeterProps, "children"> & {
   label?: ReactNode;
   /** Show the formatted value (or `valueLabel`) beside the label. */
   showValue?: boolean;
-  /** The colour role of the active and stop indicators; default `primary`.
-      The track stays `secondary-container`. */
-  color?: "primary" | "secondary" | "tertiary" | "error";
+  /** The colour role of the active and stop indicators, or a name the project
+      gave its recipe. Left out, it is the recipe's default: `primary` in the
+      kit's. The track stays `secondary-container`. */
+  color?: MeterColor;
   /** Track and active-indicator thickness in px; default 4. */
   thickness?: number;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: Partial<Record<MeterPart, string>>;
 };
 
 /**
@@ -123,16 +203,29 @@ export type MeterProps = Omit<AriaMeterProps, "children"> & {
  * the value to `minValue`…`maxValue`, so a quantity over the range reads and
  * draws as the maximum; say that it is over in the label or in `valueLabel`.
  * In forced-colours mode the bar is drawn in system colours.
+ *
+ * Its look is a recipe (`meterRecipe`): a project adds a colour of its own, or
+ * changes the default, with `extendMeterRecipe` and `RecipesProvider`. Parts,
+ * each with its `data-slot` and its key in `classNames`: `header`
+ * (`meter-header`), `label` (`meter-label`), `value` (`meter-value`), `track`
+ * (`meter-track`), `activeIndicator` (`meter-active-indicator`),
+ * `remainingTrack` (`meter-remaining-track`) and `stopIndicator`
+ * (`meter-stop-indicator`). The root is `data-slot="meter"` with `data-color`,
+ * and takes `className`.
  */
 export function Meter({
   label,
   showValue = false,
-  color = "primary",
+  color: colorProp,
   thickness = THICKNESS,
   className,
+  classNames,
   ...props
 }: MeterProps) {
-  const s = styles({ color });
+  const recipe = useRecipe("meter", MeterRecipeContext, meterRecipe);
+  sayUnknownNames("Meter", recipe, { color: colorProp });
+  const color = colorProp ?? (configOf(recipe).defaultVariants.color as MeterColor);
+  const s = recipe({ color } as Parameters<MeterRecipe>[0]);
   const stop = Math.min(STOP, thickness);
 
   return (
@@ -145,19 +238,35 @@ export function Meter({
       {({ percentage, valueText }) => (
         <>
           {(label || showValue) && (
-            <div className={s.header()}>
-              {label ? <Label className={s.label()}>{label}</Label> : <span />}
-              {showValue && <span className={s.value()}>{valueText}</span>}
+            <div data-slot="meter-header" className={s.header({ className: classNames?.header })}>
+              {label ? (
+                <Label
+                  data-slot="meter-label"
+                  className={s.label({ className: classNames?.label })}
+                >
+                  {label}
+                </Label>
+              ) : (
+                <span />
+              )}
+              {showValue && (
+                <span
+                  data-slot="meter-value"
+                  className={s.value({ className: classNames?.value })}
+                >
+                  {valueText}
+                </span>
+              )}
             </div>
           )}
           <div
             data-slot="meter-track"
-            className={s.track()}
+            className={s.track({ className: classNames?.track })}
             style={{ height: thickness }}
           >
             <div
               data-slot="meter-active-indicator"
-              className={s.activeIndicator()}
+              className={s.activeIndicator({ className: classNames?.activeIndicator })}
               // A non-zero value is at least a dot, one thickness wide.
               style={{
                 inlineSize: `${percentage}%`,
@@ -166,7 +275,7 @@ export function Meter({
             />
             <div
               data-slot="meter-remaining-track"
-              className={s.remainingTrack()}
+              className={s.remainingTrack({ className: classNames?.remainingTrack })}
               // The gap only exists once there is an active indicator to be
               // separated from; at 0 % the track runs edge to edge.
               style={{
@@ -179,7 +288,7 @@ export function Meter({
             />
             <div
               data-slot="meter-stop-indicator"
-              className={s.stopIndicator()}
+              className={s.stopIndicator({ className: classNames?.stopIndicator })}
               // 4dp, centred in the track's rounded end: 0dp from the end at
               // 4dp thick, 2dp at 8dp, as Material's thick bar gives it.
               style={{

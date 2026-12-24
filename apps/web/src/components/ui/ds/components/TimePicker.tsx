@@ -2,6 +2,7 @@
 
 import { DateFormatter, Time } from "@internationalized/date";
 import {
+  createContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -24,13 +25,14 @@ import {
 } from "react-aria-components";
 
 import { KeyboardIcon, ScheduleIcon } from "../icons";
-import { cn, focusRing, tv } from "../utils";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { focusRing, tv } from "../utils";
 import { Button } from "./Button";
-import { fieldStyles, type FieldVariantProps } from "./field-styles";
+import { type FieldClassNames, type FieldLook, useFieldStyles } from "./field-recipe";
 import IconButton from "./IconButton";
 import Modal from "./Modal";
-import { pickerDialogStyles } from "./picker-dialog-styles";
-
+import { usePickerDialogRecipe } from "./picker-dialog-recipe";
 
 export type TimePickerLabels = {
   selectTime: string;
@@ -64,7 +66,7 @@ const defaultLabels: TimePickerLabels = {
   dialMinute: (minute) => `Minute ${minute} of 60`,
 };
 
-export type TimePickerProps = Pick<FieldVariantProps, "variant"> & {
+export type TimePickerProps = FieldLook & {
   /** The trigger field's label. */
   label?: string;
   supportingText?: ReactNode;
@@ -76,16 +78,34 @@ export type TimePickerProps = Pick<FieldVariantProps, "variant"> & {
   /** 12 or 24 hours. Default: the locale's. */
   hourCycle?: 12 | 24;
   defaultMode?: "dial" | "input";
-  orientation?: "vertical" | "horizontal";
+  /** `vertical` stacks the dial under the selectors, `horizontal` sets it
+   *  beside them. Left out, it is the recipe's default: `vertical` in
+   *  Material's. */
+  orientation?: Orientation;
   isOpen?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   isDisabled?: boolean;
   labels?: Partial<TimePickerLabels>;
   className?: string;
+  /** Classes for the field's named parts. The dial and the dialog are reached
+   *  by their recipes. */
+  classNames?: Omit<
+    FieldClassNames,
+    "leadingIcon" | "affix" | "prefix" | "suffix" | "supportingText" | "counter"
+  >;
 };
 
-const styles = tv({
+type Orientation = "vertical" | "horizontal";
+
+/**
+ * What a time picker draws in its dialog, as a recipe: the hour, minute and
+ * period selectors, the dial, and the two boxes a time is typed in. The field
+ * that opens it is `fieldRecipe` (`./field-styles.ts`) and the dialog
+ * `pickerDialogRecipe` (`./picker-dialog-styles.ts`). A project's own is
+ * `extendTimePickerRecipe`.
+ */
+export const timePickerRecipe = tv({
   slots: {
     selectors: "flex items-center",
     selector: [
@@ -97,7 +117,7 @@ const styles = tv({
     separator:
       "flex w-6 justify-center text-display-large font-display-large text-on-surface",
     stateLayer: [
-      "pointer-events-none absolute inset-0 bg-current opacity-0 transition-opacity motion-reduce:transition-none",
+      "pointer-events-none absolute inset-0 rounded-[inherit] [corner-shape:inherit] bg-current opacity-0 transition-opacity motion-reduce:transition-none",
       "group-data-hovered/tps:state-opacity-hover group-data-focus-visible/tps:state-opacity-focus group-data-pressed/tps:state-opacity-pressed",
     ],
     period:
@@ -129,17 +149,96 @@ const styles = tv({
     ],
     /** The digits' cell, as wide as the widest pair the font draws. */
     digits: "relative grid justify-items-center *:col-start-1 *:row-start-1",
+    /** The pairs that size the cell, unseen: in the face of the digits. */
+    digitSizer: "invisible",
     inputLabel:
       "pt-1.5 text-body-small font-body-small text-on-surface-variant",
   },
   variants: {
     orientation: {
-      vertical: { period: "ml-3 h-20 min-w-13 flex-col" },
-      horizontal: { period: "mt-3 h-9.5 min-w-54" },
+      vertical: {
+        period: "ml-3 h-20 min-w-13 flex-col",
+        periodItem: "border-t border-outline first:border-t-0",
+      },
+      horizontal: {
+        period: "mt-3 h-9.5 min-w-54",
+        periodItem: "border-l border-outline first:border-l-0",
+      },
     },
-    wide: { true: { selector: "min-w-28.5" } },
+    /** The dial, or the boxes a time is typed in, 72dp high. */
+    mode: {
+      dial: {},
+      input: {
+        period: "h-18",
+        separator: "h-18 items-center",
+        digits: "justify-items-stretch",
+        digitSizer: "px-2 text-display-medium font-display-medium tabular-nums",
+      },
+    },
+    /** A 24-hour vertical dial's wider selectors. */
+    wide: { true: { selector: "min-w-28.5" }, false: {} },
   },
+  compoundVariants: [
+    // Typed, the period is stacked whatever the dial's orientation.
+    {
+      orientation: "horizontal",
+      mode: "input",
+      class: { periodItem: "border-l-0 border-t first:border-t-0" },
+    },
+  ],
+  defaultVariants: { orientation: "vertical", mode: "dial", wide: false },
 });
+
+/** The type of a time picker recipe: Material's, or an extension of it. */
+export type TimePickerRecipe = typeof timePickerRecipe;
+
+type TimePickerStyles = ReturnType<TimePickerRecipe>;
+
+/** What a project adds to the time picker's own parts: classes on a part
+ *  (`slots`), rules for one mode or orientation, and the orientation a picker
+ *  takes where it names none. */
+export type TimePickerRecipeExtension = RecipeExtension<
+  keyof TimePickerStyles,
+  { orientation: Orientation },
+  { mode?: "dial" | "input"; wide?: boolean }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    /** A time picker's selectors and dial. Its box is `field`'s, and its
+        dialog `pickerDialog`'s. */
+    timePicker: TimePickerRecipe;
+  }
+}
+
+/**
+ * A project's time picker: a recipe (Material's unless another is given) with
+ * the project's classes after the kit's. Given to `RecipesProvider` as
+ * `timePicker`, beside `field` (the box) and `pickerDialog` (the dialog).
+ *
+ *   const timePicker = extendTimePickerRecipe({
+ *     slots: {
+ *       selector: "rounded-none data-selected:bg-tertiary-container data-selected:text-on-tertiary-container",
+ *       period: "rounded-none",
+ *       handle: "bg-tertiary", track: "bg-tertiary", center: "bg-tertiary",
+ *       number: "data-selected:text-on-tertiary",
+ *     },
+ *   });
+ *
+ * The dial is a circle whatever its corners are: its numbers stand on one. A
+ * face or a side padding given to `inputBox` is given to `digitSizer` too,
+ * which keeps the box as wide as any pair of digits.
+ */
+export function extendTimePickerRecipe(
+  extension: TimePickerRecipeExtension,
+  from: TimePickerRecipe = timePickerRecipe,
+): TimePickerRecipe {
+  return extendRecipe("TimePicker", from, extension);
+}
+
+/** A recipe for the time pickers under it alone. It wins over
+    `RecipesProvider`; empty where none is given. */
+export const TimePickerRecipeContext = createContext<TimePickerRecipe | null>(null);
 
 type Mode = "dial" | "input";
 type Part = "hour" | "minute";
@@ -190,6 +289,18 @@ type Part = "hour" | "minute";
  * picker"; the input's fields are named "Hour" and "Minute". Strings are
  * `labels`, English by default.
  *
+ * A project's look, in three recipes given to `RecipesProvider`: the box, as
+ * every field's, is `field` (`extendFieldRecipe`, `./field-recipe.ts`), the
+ * selectors and the dial `timePicker` (`extendTimePickerRecipe`) and the
+ * dialog `pickerDialog` (`extendPickerDialogRecipe`).
+ *
+ * Parts of the field, each with its `data-slot` and its key in `classNames`:
+ * `container` (`time-picker-trigger`), `input` (`time-picker-value`),
+ * `label`, `trailingIcon` (`trailing-icon`, the clock), `stateLayer` (`state-layer`),
+ * `indicator` (`active-indicator`) and `supporting` (`supporting-text`). The
+ * root is `data-slot="time-picker"` with `data-variant` and `data-shape`, and
+ * `data-open` while the dialog is open, and takes `className`.
+ *
  * Deviations, by name:
  * - **The dial is built on React Aria Components and pointer events**, not
  *   on the `react-aria` hooks (`useMove`, `usePress`, `useFocusRing`): the
@@ -213,14 +324,16 @@ export function TimePicker(props: TimePickerProps) {
     placeholderValue,
     hourCycle: hourCycleProp,
     defaultMode = "dial",
-    orientation = "vertical",
+    orientation,
     isOpen,
     defaultOpen,
     onOpenChange,
     isDisabled,
     labels: labelsProp,
-    variant = "outlined",
+    variant,
+    shape,
     className,
+    classNames,
   } = props;
   const labels = { ...defaultLabels, ...labelsProp };
   const { locale } = useLocale();
@@ -241,7 +354,11 @@ export function TimePicker(props: TimePickerProps) {
     setOpen(false);
   };
 
-  const s = fieldStyles({ variant, kind: "trigger" });
+  const s = useFieldStyles(
+    "timePicker",
+    { variant, shape, kind: "trigger", hasTrailingIcon: true },
+    classNames,
+  );
   const labelId = useId();
   const valueId = useId();
   const shown = current ? formatTime(locale, current, hourCycle) : "";
@@ -249,7 +366,7 @@ export function TimePicker(props: TimePickerProps) {
   return (
     <div
       data-slot="time-picker"
-      data-variant={variant}
+      {...s.dataProps}
       data-open={open || undefined}
       data-disabled={isDisabled || undefined}
       className={s.base({ class: className })}
@@ -262,7 +379,7 @@ export function TimePicker(props: TimePickerProps) {
           aria-labelledby={`${labelId} ${valueId}`}
           className={s.container()}
         >
-          <span id={valueId} className={s.input()}>
+          <span id={valueId} data-slot="time-picker-value" className={s.input()}>
             {shown}
           </span>
           {label && (
@@ -270,7 +387,7 @@ export function TimePicker(props: TimePickerProps) {
               {label}
             </span>
           )}
-          <ScheduleIcon size={24} className={s.trailingIcon()} />
+          <ScheduleIcon size={24} data-slot="trailing-icon" className={s.trailingIcon()} />
           <span data-slot="state-layer" className={s.stateLayer()} />
           <span data-slot="active-indicator" className={s.indicator()} />
         </AriaButton>
@@ -299,7 +416,7 @@ function TimeDialog({
   initial,
   hourCycle,
   defaultMode,
-  orientation,
+  orientation: orientationProp,
   labels,
   onCancel,
   onConfirm,
@@ -307,7 +424,7 @@ function TimeDialog({
   initial: Time;
   hourCycle: 12 | 24;
   defaultMode: Mode;
-  orientation: "vertical" | "horizontal";
+  orientation?: Orientation;
   labels: TimePickerLabels;
   onCancel: () => void;
   onConfirm: (time: Time) => void;
@@ -318,8 +435,16 @@ function TimeDialog({
   const [mode, setMode] = useState<Mode>(defaultMode);
   const [part, setPart] = useState<Part>("hour");
   const dialRef = useRef<HTMLDivElement>(null);
-  const p = pickerDialogStyles({ kind: "time" });
-  const t = styles({ orientation, wide: hourCycle === 24 && orientation === "vertical" });
+  const p = usePickerDialogRecipe()({ kind: "time" });
+  const recipe = useRecipe("timePicker", TimePickerRecipeContext, timePickerRecipe);
+  const orientation =
+    orientationProp ?? (configOf(recipe).defaultVariants.orientation as Orientation);
+  sayUnknownNames("TimePicker", recipe, { orientation });
+  const t = recipe({
+    orientation,
+    mode,
+    wide: hourCycle === 24 && orientation === "vertical",
+  });
   const horizontal = orientation === "horizontal" && mode === "dial";
   const time = mode === "input" ? typed : draft;
 
@@ -349,12 +474,8 @@ function TimeDialog({
 
   const period = hourCycle === 12 && (
     <PeriodSelector
-      className={t.period({
-        class: mode === "input" ? "h-18" : undefined,
-      })}
-      itemClassName={t.periodItem({
-        class: orientation === "vertical" || mode === "input" ? "border-t border-outline first:border-t-0" : "border-l border-outline first:border-l-0",
-      })}
+      className={t.period()}
+      itemClassName={t.periodItem()}
       stateLayerClassName={t.stateLayer()}
       orientation={horizontal ? "horizontal" : "vertical"}
       value={(time ?? draft).hour >= 12 ? "pm" : "am"}
@@ -374,8 +495,8 @@ function TimeDialog({
       aria-label={mode === "dial" ? labels.selectTime : labels.enterTime}
       className={p.container()}
     >
-      <div className={p.header()}>
-        <span className={p.supporting()}>
+      <div data-slot="time-picker-header" className={p.header()}>
+        <span data-slot="time-picker-supporting" className={p.supporting()}>
           {mode === "dial" ? labels.selectTime : labels.enterTime}
         </span>
       </div>
@@ -386,7 +507,7 @@ function TimeDialog({
           }
         >
           <div className={horizontal ? "flex flex-col" : "flex items-center"}>
-            <div className={t.selectors()}>
+            <div data-slot="time-picker-selectors" className={t.selectors()}>
               <ToggleButton
                 data-slot="time-picker-hour"
                 aria-label={`${labels.hour} ${pad(displayHour(draft.hour, hourCycle))}`}
@@ -394,15 +515,19 @@ function TimeDialog({
                 onChange={() => setPart("hour")}
                 className={t.selector()}
               >
-                <span className={t.stateLayer()} />
-                <span className={t.digits()}>
-                  <DigitSizers />
+                <span data-slot="state-layer" className={t.stateLayer()} />
+                <span data-slot="time-picker-digits-box" className={t.digits()}>
+                  <DigitSizers className={t.digitSizer()} />
                   <span data-slot="time-picker-digits">
                     {pad(displayHour(draft.hour, hourCycle))}
                   </span>
                 </span>
               </ToggleButton>
-              <span aria-hidden="true" className={t.separator()}>
+              <span
+                data-slot="time-picker-separator"
+                aria-hidden="true"
+                className={t.separator()}
+              >
                 :
               </span>
               <ToggleButton
@@ -412,9 +537,9 @@ function TimeDialog({
                 onChange={() => setPart("minute")}
                 className={t.selector()}
               >
-                <span className={t.stateLayer()} />
-                <span className={t.digits()}>
-                  <DigitSizers />
+                <span data-slot="state-layer" className={t.stateLayer()} />
+                <span data-slot="time-picker-digits-box" className={t.digits()}>
+                  <DigitSizers className={t.digitSizer()} />
                   <span data-slot="time-picker-digits">{pad(draft.minute)}</span>
                 </span>
               </ToggleButton>
@@ -448,18 +573,27 @@ function TimeDialog({
               {(segment) =>
                 segment.type === "hour" || segment.type === "minute" ? (
                   <span className="flex flex-col">
-                    <span className={t.digits({ class: "justify-items-stretch" })}>
-                      <DigitSizers className="px-2 text-display-medium font-display-medium tabular-nums" />
-                      <DateSegment segment={segment} className={t.inputBox()} />
+                    <span data-slot="time-picker-digits-box" className={t.digits()}>
+                      <DigitSizers className={t.digitSizer()} />
+                      <DateSegment
+                        data-slot="time-picker-input-box"
+                        segment={segment}
+                        className={t.inputBox()}
+                      />
                     </span>
-                    <span aria-hidden="true" className={t.inputLabel()}>
+                    <span
+                      data-slot="time-picker-input-label"
+                      aria-hidden="true"
+                      className={t.inputLabel()}
+                    >
                       {segment.type === "hour" ? labels.hour : labels.minute}
                     </span>
                   </span>
                 ) : segment.type === "literal" && segment.text.includes(":") ? (
                   <DateSegment
+                    data-slot="time-picker-separator"
                     segment={segment}
-                    className={t.separator({ class: "h-18 items-center" })}
+                    className={t.separator()}
                   />
                 ) : (
                   // The period is the radio group's; the rest is spacing.
@@ -471,7 +605,7 @@ function TimeDialog({
           {period}
         </div>
       )}
-      <div className={p.actions()}>
+      <div data-slot="time-picker-actions" className={p.actions()}>
         <IconButton
           variant="standard"
           icon={mode === "dial" ? KeyboardIcon : ScheduleIcon}
@@ -522,8 +656,13 @@ function PeriodSelector({
       className={className}
     >
       {(["am", "pm"] as const).map((id) => (
-        <Radio key={id} value={id} className={itemClassName}>
-          <span className={stateLayerClassName} />
+        <Radio
+          key={id}
+          data-slot="time-picker-period-item"
+          value={id}
+          className={itemClassName}
+        >
+          <span data-slot="state-layer" className={stateLayerClassName} />
           <span className="relative">{id === "am" ? labels.am : labels.pm}</span>
         </Radio>
       ))}
@@ -534,9 +673,9 @@ function PeriodSelector({
 /** Ten invisible pairs, "00" to "99", in the cell of the digits they
     size: the cell is as wide as the widest pair, so a box holds any value
     whole under any face and keeps its width as the value changes. */
-function DigitSizers({ className }: { className?: string }) {
+function DigitSizers({ className }: { className: string }) {
   return Array.from({ length: 10 }, (_, d) => (
-    <span key={d} aria-hidden="true" className={cn("invisible", className)}>
+    <span key={d} data-slot="time-picker-digit-sizer" aria-hidden="true" className={className}>
       {`${d}${d}`}
     </span>
   ));
@@ -566,7 +705,7 @@ function ClockDial({
   time: Time;
   hourCycle: 12 | 24;
   labels: TimePickerLabels;
-  styles: ReturnType<typeof styles>;
+  styles: TimePickerStyles;
   onHour: (hour: number) => void;
   onMinute: (minute: number) => void;
   onHourDone: (focus: boolean) => void;
@@ -654,15 +793,20 @@ function ClockDial({
         dragging.current = false;
       }}
     >
-      <span className={t.center()} />
+      <span data-slot="time-picker-center" className={t.center()} />
       <span
+        data-slot="time-picker-track"
         className={t.track()}
         style={{
           width: handleRadius,
           transform: `rotate(${angle - 90}deg)`,
         }}
       />
-      <span className={t.handle()} style={handle} />
+      <span
+        data-slot="time-picker-handle"
+        className={t.handle()}
+        style={handle}
+      />
       {marks.map((mark) => (
         <ToggleButton
           key={`${part}-${mark.value}`}

@@ -1,18 +1,28 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { createContext, useId, type ReactNode } from "react";
 import {
   Dialog as AriaDialog,
   Modal as AriaModal,
   ModalOverlay,
 } from "react-aria-components";
-import { cn, tv, type VariantProps } from "../utils";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
 import { XIcon } from "../icons";
 import { MorphLayer, morphOrSlide, scrimMotion } from "../motion";
 import IconButton from "./IconButton";
 import { Body, Title } from "../primitives/Typography";
 
-const styles = tv({
+/**
+ * Material's side sheet, as a recipe: its parts (`slots`), and no axis. It is the
+ * one drawn where neither `SideSheetRecipeContext` nor `RecipesProvider` gives
+ * one; a project's own is `extendSideSheetRecipe`.
+ *
+ * Where the sheet stands (`variant`, `align`, `isOpen`) is not its look: only a
+ * rule names it.
+ */
+export const sideSheetRecipe = tv({
   slots: {
     // An outlined field's label is cut into its outline with the colour of
     // what is behind it: here, the sheet's.
@@ -20,6 +30,13 @@ const styles = tv({
     header: "p-4 flex items-center justify-between",
     content: "grow overflow-y-auto p-4",
     footer: "p-4 border-t border-outline-variant",
+    // The modal sheet's two: what darkens the page, and the box that moves.
+    scrim: ["bg-scrim/50 fixed inset-0 z-50 backdrop-blur-sm", scrimMotion],
+    panel: "fixed top-0 h-full w-fit",
+    // The standard sheet's: a grid whose one column opens and closes, so the
+    // layout around it reflows and nothing is measured in JS.
+    track:
+      "duration-medium-2 ease-emphasized grid transition-[grid-template-columns] motion-reduce:transition-none",
   },
   variants: {
     variant: {
@@ -43,31 +60,91 @@ const styles = tv({
       left: {},
       right: {},
     },
+    isOpen: {
+      true: { track: "grid-cols-[1fr]" },
+      false: { track: "grid-cols-[0fr]" },
+    },
   },
   compoundVariants: [
     {
       variant: "modal",
       align: "left",
-      class: { base: "rounded-r-shape-large" },
+      class: { base: "rounded-r-shape-large", panel: [morphOrSlide.left, "left-0"] },
     },
     {
       variant: "modal",
       align: "right",
-      class: { base: "rounded-l-shape-large" },
+      class: { base: "rounded-l-shape-large", panel: [morphOrSlide.right, "right-0"] },
     },
   ],
   defaultVariants: {
     variant: "standard",
     align: "right",
+    isOpen: true,
   },
 });
 
-export type SideSheetProps = VariantProps<typeof styles> & {
+/** The type of a side sheet's recipe: the kit's, or a project's extension of it. */
+export type SideSheetRecipe = typeof sideSheetRecipe;
+
+type SideSheetPart = "header" | "content" | "footer" | "scrim" | "panel" | "track";
+
+/** What a project adds to a side sheet's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type SideSheetRecipeExtension = RecipeExtension<
+  "base" | SideSheetPart,
+  Record<never, never>,
+  { variant?: "standard" | "modal"; align?: "left" | "right"; isOpen?: boolean }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    sideSheet: SideSheetRecipe;
+  }
+}
+
+/**
+ * A project's side sheet: a recipe (Material's unless another is given) with
+ * the project's classes added to its parts. Given to `RecipesProvider` as
+ * `sideSheet`, every side sheet under it is drawn with it.
+ *
+ *   const sideSheet = extendSideSheetRecipe({
+ *     slots: { base: "bg-surface", footer: "border-t-2 border-primary" },
+ *     compoundVariants: [
+ *       { variant: "standard", class: { base: "rounded-none" } },
+ *       { variant: "modal", class: { base: "rounded-none" } },
+ *     ],
+ *   });
+ *
+ * It has no axis. The corners and the width are each `variant`'s, so a project
+ * changes them by a rule, which comes after Material's and wins. A rule may
+ * name `variant` (`standard`, `modal`), `align` (`left`, `right`) and `isOpen`.
+ * A base of another colour sets `--md3-field-notch` to it too, which is what an
+ * outlined field's label is cut out with. `scrim` and `panel` are the modal
+ * sheet's, `track` the standard one's, and their motion is the kit's.
+ */
+export function extendSideSheetRecipe(
+  extension: SideSheetRecipeExtension,
+  from: SideSheetRecipe = sideSheetRecipe,
+): SideSheetRecipe {
+  return extendRecipe("SideSheet", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const SideSheetRecipeContext = createContext<SideSheetRecipe | null>(null);
+
+export type SideSheetProps = {
+  /** `standard` (default) sits inline in the layout; `modal` floats over a
+      scrim and holds focus until dismissed. */
+  variant?: "standard" | "modal";
   children: ReactNode;
   title?: ReactNode;
   onClose?: () => void;
   footer?: ReactNode;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: Partial<Record<SideSheetPart, string>>;
   isOpen: boolean;
   align?: "left" | "right";
   /**
@@ -102,6 +179,14 @@ export type SideSheetProps = VariantProps<typeof styles> & {
  * panel the keyboard never reaches (#157). The standard form is inline
  * content, not an overlay, so it stays a plain element.
  *
+ * Its look is a recipe (`sideSheetRecipe`): a project gives its own classes to a
+ * part with `extendSideSheetRecipe` and `RecipesProvider`. Parts, each with its
+ * `data-slot` and its key in `classNames`: `header` (`side-sheet-header`),
+ * `content` (`side-sheet-content`) and `footer` (`side-sheet-footer`); of a
+ * modal sheet, `scrim` (`side-sheet-overlay`) and `panel` (`side-sheet-panel`)
+ * too; of a standard one, `track` (`side-sheet-track`). The root is
+ * `data-slot="side-sheet"` and takes `className`.
+ *
  * Spec: https://m3.material.io/components/side-sheets/{overview,specs,guidelines,accessibility}
  */
 export default function SideSheet(props: SideSheetProps) {
@@ -111,14 +196,16 @@ export default function SideSheet(props: SideSheetProps) {
     onClose,
     footer,
     isOpen,
-    variant,
+    variant = "standard",
     className,
+    classNames,
     modalProps,
     align = "right",
     "aria-label": ariaLabel,
   } = props;
 
-  const s = styles({ variant, align });
+  const recipe = useRecipe("sideSheet", SideSheetRecipeContext, sideSheetRecipe);
+  const s = recipe({ variant, align, isOpen });
   // Names the modal sheet's dialog. `useId` rather than a slug of the title so
   // two sheets on one page cannot collide.
   const titleId = useId();
@@ -133,7 +220,10 @@ export default function SideSheet(props: SideSheetProps) {
   const body = (
     <>
       {title && (
-        <div className={s.header()}>
+        <div
+          data-slot="side-sheet-header"
+          className={s.header({ className: classNames?.header })}
+        >
           {typeof title === "string" ? (
             <Title id={titleId} component="h2">
               {title}
@@ -154,10 +244,21 @@ export default function SideSheet(props: SideSheetProps) {
           />
         </div>
       )}
-      <Body className={s.content()} component="div">
+      <Body
+        data-slot="side-sheet-content"
+        className={s.content({ className: classNames?.content })}
+        component="div"
+      >
         {children}
       </Body>
-      {footer && <div className={s.footer()}>{footer}</div>}
+      {footer && (
+        <div
+          data-slot="side-sheet-footer"
+          className={s.footer({ className: classNames?.footer })}
+        >
+          {footer}
+        </div>
+      )}
     </>
   );
 
@@ -170,17 +271,11 @@ export default function SideSheet(props: SideSheetProps) {
         onOpenChange={(open) => {
           if (!open) onClose?.();
         }}
-        className={cn(
-          "bg-scrim/50 fixed inset-0 z-50 backdrop-blur-sm",
-          scrimMotion,
-        )}
+        className={s.scrim({ className: classNames?.scrim })}
       >
         <AriaModal
-          className={cn(
-            morphOrSlide[align],
-            "fixed top-0 h-full w-fit",
-            align === "left" ? "left-0" : "right-0",
-          )}
+          data-slot="side-sheet-panel"
+          className={s.panel({ className: classNames?.panel })}
         >
           {({ isEntering, isExiting }) => (
             <>
@@ -204,14 +299,10 @@ export default function SideSheet(props: SideSheetProps) {
     );
   }
 
-  // Standard (inline) sheet: animate the track width with a grid transition so
-  // the surrounding layout reflows smoothly and nothing is measured in JS.
   return (
     <div
-      className={cn(
-        "duration-medium-2 ease-emphasized grid transition-[grid-template-columns] motion-reduce:transition-none",
-        isOpen ? "grid-cols-[1fr]" : "grid-cols-[0fr]",
-      )}
+      data-slot="side-sheet-track"
+      className={s.track({ className: classNames?.track })}
       aria-hidden={!isOpen}
       // The collapsed track is still in the DOM (that is what animates), so
       // `aria-hidden` alone would leave its buttons and links reachable by Tab

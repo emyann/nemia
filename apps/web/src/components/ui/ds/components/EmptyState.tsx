@@ -1,49 +1,49 @@
 import React from "react";
-import { tv, type VariantProps } from "../utils";
-import { Body, Headline } from "../primitives/Typography";
 
-const emptyState = tv({
-  slots: {
-    base: "m-auto p-8 bg-surface-container-highest border border-outline rounded-shape-medium flex flex-col items-center w-full max-w-lg",
-    content: "flex flex-col items-center text-center",
-    mediaContainer: "mb-8 flex items-center justify-center",
-    textContainer: "mb-8",
-    title: "mb-4",
-    description: "mb-6 text-on-surface-variant",
-    media: "text-primary",
-    // The two actions sit 8dp apart, and stack where they do not fit.
-    actionsContainer: "w-full flex flex-wrap justify-center gap-2",
-  },
-  variants: {
-    size: {
-      sm: {
-        base: "p-6",
-        media: "size-16",
-        mediaContainer: "mb-6",
-        textContainer: "mb-6",
-      },
-      md: { media: "size-32" },
-      lg: {
-        base: "p-10",
-        media: "size-48",
-        mediaContainer: "mb-10",
-        textContainer: "mb-10",
-      },
-    },
-  },
-  defaultVariants: {
-    size: "md",
-  },
-});
+import { EmptyStateView } from "./EmptyStateView";
 
-interface EmptyStateProps extends VariantProps<typeof emptyState> {
+// The recipe is the client part's; a project imports it from here.
+export {
+  type EmptyStateRecipe,
+  EmptyStateRecipeContext,
+  type EmptyStateRecipeExtension,
+  emptyStateRecipe,
+  extendEmptyStateRecipe,
+} from "./EmptyStateView";
+
+/**
+ * The names `size` takes: the kit's three. A project that adds one to its
+ * recipe adds its name here (`extendEmptyStateRecipe` shows how).
+ */
+export interface EmptyStateSizes {
+  sm: true;
+  md: true;
+  lg: true;
+}
+
+export type EmptyStateProps = {
   title: string;
   description?: string;
+  /** Any SVG component: it is given a `className` that makes it fill the box
+   *  the size draws. */
   media?: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   action?: React.ReactNode;
   secondaryAction?: React.ReactNode;
+  /** `sm`, `md`, `lg`, or one the project named in its recipe. Left out, it is
+   *  the recipe's default: `md` in the kit's. */
+  size?: keyof EmptyStateSizes;
   className?: string;
-}
+  /** Classes for the named parts. */
+  classNames?: {
+    content?: string;
+    mediaContainer?: string;
+    media?: string;
+    textContainer?: string;
+    title?: string;
+    description?: string;
+    actionsContainer?: string;
+  };
+};
 
 /**
  * What a list, a table or a page shows when it has nothing to show: optional
@@ -59,56 +59,24 @@ interface EmptyStateProps extends VariantProps<typeof emptyState> {
  * it bare inside a card or a table, pass
  * `className="border-0 bg-transparent"`.
  *
+ * **Its look is a recipe** (`emptyStateRecipe`): a project adds a size, or
+ * changes the default, with `extendEmptyStateRecipe` and `RecipesProvider`. It
+ * is drawn by a client part (`EmptyStateView.tsx`); this file is server-safe,
+ * so a server page may pass an icon component as `media`.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `content`
+ * (`empty-state-content`), `mediaContainer` (`empty-state-media-container`),
+ * `media` (`empty-state-media`), `textContainer`
+ * (`empty-state-text-container`), `title` (`empty-state-title`),
+ * `description` (`empty-state-description`), `actionsContainer`
+ * (`empty-state-actions-container`). The root is `data-slot="empty-state"`
+ * with `data-size`, and takes `className`.
+ *
  * Material 3 does not describe this component. The title and the description
  * take MD3's type scale; the box takes a card's corner
  * (https://m3.material.io/components/cards/specs: the medium shape); the
  * actions are whatever the caller passes.
  */
-export default function EmptyState(props: EmptyStateProps) {
-  const {
-    title,
-    description,
-    media: Media,
-    action,
-    secondaryAction,
-    size,
-    className,
-  } = props;
-
-  const {
-    base,
-    content,
-    mediaContainer,
-    textContainer,
-    title: titleClass,
-    description: descriptionClass,
-    actionsContainer,
-    media: mediaClass,
-  } = emptyState({ size });
-
-  return (
-    <div data-slot="empty-state" className={base({ className })}>
-      <div className={content()}>
-        {Media && (
-          <div className={mediaContainer()}>
-            <Media className={mediaClass()} />
-          </div>
-        )}
-        <div className={textContainer()}>
-          <Headline size="medium" className={titleClass()}>
-            {title}
-          </Headline>
-          {description && (
-            <Body className={descriptionClass()}>{description}</Body>
-          )}
-        </div>
-      </div>
-      {(action || secondaryAction) && (
-        <div className={actionsContainer()}>
-          {action}
-          {secondaryAction}
-        </div>
-      )}
-    </div>
-  );
+export default function EmptyState({ media: Media, ...props }: EmptyStateProps) {
+  return <EmptyStateView {...props} media={Media && <Media className="size-full" />} />;
 }

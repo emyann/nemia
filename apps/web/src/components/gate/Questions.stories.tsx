@@ -58,7 +58,7 @@ function Answered({ questions, draft }: { questions: readonly Frozen<Question>[]
 
 /**
  * A series of questions from an agent, one part, a story a state: each question a section, each option a tile, the recommendation
- * tagged, one answer apart from several, and the two ways out the board supplies on every question.
+ * marked, one answer apart from several, and the two ways out the board supplies on every question.
  */
 const meta: Meta<Series> = {
   title: 'Run/QuestionSeries',
@@ -97,7 +97,7 @@ export const NothingChosen: Story = {
   },
 };
 
-/** The recommended answers chosen: the tagged tiles outlined and tinted, the question with none left as it was. */
+/** The recommended answers chosen: their tiles framed, the question with none left as it was. */
 export const RecommendedChosen: Story = {
   args: {
     draft: chosenDraft(chosenDraft(chosenDraft({}, CUT, 'Shape first', true), WHERE, 'retry', true), WHERE, 'gate', true),
@@ -117,7 +117,7 @@ export const WordsBesideAChoice: Story = {
   args: { draft: wordsDraft(chosenDraft({}, WHEN, 'Now', true), WHEN, 'Before Friday, please.') },
 };
 
-/** Read-only, under a step's output: the same sections and tiles, the recommendation tagged, no control and no way out. */
+/** Read-only, under a step's output: the same sections and tiles, the recommendation marked, no control and no way out. */
 export const ReadOnly: Story = {
   args: { readOnly: true },
   play: async ({ canvasElement }) => {
@@ -137,7 +137,7 @@ const Plain = ({ questions, width }: { questions: readonly Frozen<Question>[]; w
   );
 };
 
-/** In a gate: no box, the tiles side by side where they fit, and the two ways out quiet under them. */
+/** In a gate: no box, the tiles stacked under their letters, and the two ways out small under them. */
 export const InAGate: StoryObj<typeof Plain> = {
   args: { questions: [CUT, WHERE], width: 680 },
   render: (args) => <Plain {...args} />,
@@ -149,5 +149,5 @@ export const InAGate: StoryObj<typeof Plain> = {
   },
 };
 
-/** The same in a 360 px column: the tiles stack. */
+/** The same in a 360 px column. */
 export const InAGateNarrow: StoryObj<typeof Plain> = { ...InAGate, args: { questions: [CUT, WHERE], width: 360 } };

@@ -249,6 +249,14 @@ follows the spec.
   like every action but the one filled.
 - **IconButton, selected standard:** `--md-comp-icon-button-standard-selected-icon-color`
   is `on-surface`, where Material has `primary`.
+- **The connected button group** (`ChoiceGroup`) hugs its words, where Material
+  has it "span the width of the page or surface it's placed on": three short
+  words stretched over a page read as a bar of buttons, not as one choice.
+  It wraps where its place runs out, where Material keeps one line: at 360
+  pixels a sort of five words has nowhere else to go. Its corners are square,
+  and the chosen one alone changes shape, by a cut, where Material rounds the
+  group's ends and the chosen one whole
+  (m3.material.io/components/button-groups/guidelines, read 2026-12-24).
 - **What the board adds beside the kit,** none of it Material's: the four
   meanings, the cut corner, the sticker, the grain, the scan lines, the
   scroll bar, the navigation's glyphs, the factory mark and the at-work sign.
@@ -335,7 +343,9 @@ There is one button pair, and no third style.
 Everything a person selects or sets is ink, never yellow and never violet:
 
 - **Selection** is a neutral fill (`secondary-container`) under plain ink:
-  a selected tab, a chosen tile, a picked filter.
+  a selected tab, a picked filter chip. A choice of one among a few is said
+  louder (*Choices*): a chosen tile is the Raised rung in an ink border, and
+  a chosen choice of a group is the ink turned over.
 - **State** is ink: a switch that is on, a ticked box, a chosen radio, a
   slider's track, an icon a person can press.
 - **Focus** is the kit's ring: 3 pixels of `secondary`, which is ink here,
@@ -504,7 +514,8 @@ Three jobs, three faces, and a fourth for a label's numerals.
   set small and dim is why the board was hard to read.
 - **JetBrains Mono for what is typed or copied** (`mono`): an identifier,
   a command, a path, a log. It has a medium weight and tells `&&` from
-  `66`, which the face before it did not.
+  `66`, which the face before it did not. It also writes a tile's index and
+  its `recommended` (*Choices*).
 
 The board sets the fourth beside the kit: a printed label's numerals in
 Archivo at its widest and heavy (width 125, weight 800), black ink on the
@@ -610,11 +621,56 @@ right corner, on a button, a frame and a tag alike:
 - what is stuck on, a tag, has a cut corner; a sticker that carries a
   number is rounded, and only a sticker is;
 - what is set or typed into (a field, a switch, a box, a tab, an outlined
-  button) is square.
+  button) is square, but for the one chosen among a few, which is cut
+  (*Choices*).
 
 A view of square controls alone reads as a form, not as Nemia: the cut on
 its one action and on its frames is what carries the look once colour is
 spent sparingly.
+
+## Choices
+
+A choice of one among a few takes one of two parts, by what it does.
+
+- **A quick choice among peers** (a filter, a view, a sort, a range) is a
+  connected group, `ChoiceGroup`. The chosen one is filled with ink, its
+  words in `background`, with a check before its word, or in its icon's place,
+  and a 10 pixel cut on its top right corner. The others lie flat on
+  `surface-container-highest`, 2 pixels apart. The group hugs its words
+  everywhere, and wraps.
+- **A choice with consequences** (trust, a source, a mode, a gate's question)
+  is tiles, `RadioTileGroup`, or `CheckTileGroup` where it takes several.
+  Each has its name and one line that says what it means, true to what the
+  code does; a name that says it all has no line.
+
+**When neither fits.** More than five peers take a menu, or chips where
+several may be picked. A step's tries stay a group at any count, since a try
+is a number. A list of things to pick from, each with its own line, stays
+tiles, stacked, at any length.
+
+**The tile's look.** The chosen tile alone is framed, so a page of twenty
+tiles shows one frame a question. It is said by ink and by shape, never by
+yellow, which stays the page's one action:
+
+- its ground is the Raised rung and its border is ink;
+- its top right corner takes a 12 pixel cut, and each other corner a small
+  tick, 3 pixels outside the tile. While the focus ring is drawn, the ticks
+  give way to it;
+- an ink rail, 4 pixels, runs down its left edge while the tiles are stacked.
+  Side by side there is none.
+
+Every tile opens with a small mono index: a number for a setting, which a
+screen reader does not say, and for a question's option the letter it is
+answered by, on the board and at the terminal, which it does. It is outlined,
+and turned over to ink once chosen; where several may be chosen a check takes
+its place. The pick of whoever asks wears `recommended`, mono and quiet, after
+its name. A question's two ways out are no answers it offers, so they are two
+small radios under its tiles, with no letter.
+
+**Side by side or stacked.** All the tiles of a choice stand in one row, or
+all in one column. They go side by side once each has about 14rem of its own
+place: 28rem for two, 42 for three, 56 for four. Five or more are stacked, and
+so are a question's options.
 
 ## Glyphs and marks
 
@@ -685,6 +741,7 @@ press: a step that newly waits on the person, and a count that changed.
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
 | A press | dips to 97 % while it is held | 100 | standard |
 | A count changes | the old figure rolls out, the new one in | 160 | standard decelerate |
+| A choice is made | the chosen one's cut opens from its corner as its ground turns over; on a tile the ticks step out and the rail is drawn down; the one left goes back | 200 | standard |
 | A step newly waits on you | its yellow edge is drawn down, and one ring leaves its words | 240 and 320 | standard decelerate |
 
 Times are milliseconds. The press's yellow shows only where the press was the

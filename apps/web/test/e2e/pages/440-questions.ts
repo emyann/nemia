@@ -201,6 +201,10 @@ export default {
         2,
         'a check tile for each answer to one that takes several',
       );
+      await expectVisible(
+        form.getByRole('radio', { name: new RegExp(`^b ${cut.options[1].label}`) }),
+        'its second option named by b, the letter an answer at the terminal takes',
+      );
       await expectCount(form.locator('[data-way]'), 4, 'Something else and None of these on each question');
       await expectCount(form.locator('[data-own]'), 0, 'no box for words until the person asks for one');
       await expectCount(chosen(form), 0, 'nothing is chosen until the person chooses');

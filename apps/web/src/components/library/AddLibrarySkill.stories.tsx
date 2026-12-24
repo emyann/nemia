@@ -211,7 +211,7 @@ export const AlreadyHeld: Story = {
 /** Opens the catalogs and picks the one named. */
 const pickCatalog = async (canvasElement: HTMLElement, name: string) => {
   const page = within(canvasElement);
-  await userEvent.click(page.getByRole('radio', { name: 'Catalog' }));
+  await userEvent.click(page.getByRole('radio', { name: /^Catalog/ }));
   await userEvent.click(page.getByRole('button', { name: /Catalog/ }));
   await userEvent.click(await within(document.body).findByRole('option', { name }));
 };
@@ -257,7 +257,7 @@ export const CatalogNothing: Story = {
 export const NoCatalogs: Story = {
   args: { catalogs: [] },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('radio', { name: 'Catalog' }));
+    await userEvent.click(within(canvasElement).getByRole('radio', { name: /^Catalog/ }));
     await expect(within(canvasElement).getByRole('link', { name: 'Catalogs' })).toHaveAttribute('href', '/catalogs');
   },
 };

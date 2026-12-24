@@ -6,8 +6,9 @@
  * runs on while the host refreshes its MCP server's token, against a stub provider that takes each refresh token once, reads the new one,
  * asks the provider nothing and reaches no other token. A session whose task names one of two servers a person signed in to by the browser
  * reads that one's token, and neither Claude Code's credentials file nor the other's. A read-only mount that is not there is left out; one
- * the session could make, and a writable one, refuse the start, and the path the wall could not find is on the attempt. Skipped, with the
- * probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ * the session could make, and a writable one, refuse the start of a session and of a command alike, and the attempt names the path. A
+ * harness that ends before its session starts leaves its last words on the attempt. Skipped, with the probe's words, where
+ * the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -27,6 +28,7 @@ import { heldToken, holdToken, tokenFileOf, tokensGiven } from '../src/harness/m
 import type { RemoteMcpServer, SpawnRequest } from '../src/harness/seam.ts';
 import { pathWithWall } from 'test-kit/unwalled';
 import { Effect } from 'effect';
+import { commandHarness } from '../src/harness/command/command.ts';
 import { CODEX_START } from '../src/harness/codex/stream.ts';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 import { Engine } from '../src/service/engine.ts';
@@ -209,13 +211,19 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
   });
 });
 
-/** A session of the engine over a store of the home, walled, with `mounts`, run to its end: how it settled and why it never started. */
-const settled = async (t: TestContext, mounts: { path: string; readOnly: boolean }[]) => {
+/** What a task of the engine settled as, over a store of the home, walled, with `mounts` and the harness `on` names. */
+const settled = async (
+  t: TestContext,
+  mounts: { path: string; readOnly: boolean }[],
+  on: 'sh' | 'command' = 'sh',
+  script = printed(threadStarted(THREAD)),
+) => {
   const dirs = planted(t);
-  const spec = sh(printed(threadStarted(THREAD)), CODEX_START, { can: ['readOnlyMount', 'writableMount'] });
-  const engine = builtEngine(Engine.layer({ root: dirs.root, harnesses: { sh: spec } }));
+  const spec = sh(script, CODEX_START, { can: ['readOnlyMount', 'writableMount'] });
+  const engine = builtEngine(Engine.layer({ root: dirs.root, harnesses: { sh: spec, command: commandHarness } }));
   const given = mounts.map((m) => ({ ...m, path: path.resolve(dirs.work, m.path), backendOnly: true as const }));
-  const id = await Effect.runPromise(engine.file({ brief: 'x', cwd: dirs.work, harness: 'sh', config: { mounts: given } }));
+  const config = { mounts: given, ...(on === 'command' ? { command: ['true'] } : {}) };
+  const id = await Effect.runPromise(engine.file({ brief: 'x', cwd: dirs.work, harness: on, config }));
   const state = async () => (await Effect.runPromise(engine.view(id))).state;
   await until(
     t,
@@ -223,38 +231,37 @@ const settled = async (t: TestContext, mounts: { path: string; readOnly: boolean
       await Effect.runPromise(engine.tick());
       return (await state()).settled !== null;
     },
-    'the walled session settled',
+    'the walled task settled',
     { everyMs: 100 },
   );
   const { settled: outcome, attempts } = await state();
-  return { outcome, error: attempts.at(-1)?.error, at: given.map((m) => m.path) };
+  const last = attempts.at(-1);
+  return { outcome, reason: last?.reason, error: last?.error, at: given.map((m) => m.path) };
 };
 
 describe.skipIf(cannot !== undefined && !process.env.CI)('a mount that is not there', () => {
-  test('read-only, outside what the session writes: left out, and the session starts', WAITED, async (t) => {
-    const { outcome, error } = await settled(t, [{ path: '../next', readOnly: true }]);
-    assert.equal(outcome, 'succeeded', error);
+  for (const on of ['sh', 'command'] as const) {
+    test(`${on}: read-only, outside what the session writes: left out, and it starts`, WAITED, async (t) => {
+      const { outcome, error } = await settled(t, [{ path: '../next', readOnly: true }], on);
+      assert.equal(outcome, 'succeeded', error);
+    });
+    for (const [name, mount] of [
+      ['writable, whose writes would be lost', { path: '../gone', readOnly: false }],
+      ['read-only inside the folder the session writes, which it could make', { path: 'kept', readOnly: true }],
+    ] as const)
+      test.skipIf(process.platform !== 'linux')(`${on}: REFUSED: ${name}, and the attempt names the path`, WAITED, async (t) => {
+        const { outcome, reason, error, at } = await settled(t, [mount], on);
+        assert.deepEqual([outcome, reason], ['failed', 'unstartable']);
+        assert.ok(error?.includes(at[0] ?? ''), error);
+      });
+  }
+});
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('a harness that ends before its session starts, behind the wall', () => {
+  test('its last words are the error of its attempt', WAITED, async (t) => {
+    const { outcome, reason, error } = await settled(t, [], 'sh', "echo 'no login here' >&2; exit 1");
+    assert.deepEqual([outcome, reason, error], ['failed', 'harness', 'no login here']);
   });
-
-  test.skipIf(process.platform !== 'linux')(
-    'REFUSED: writable, whose writes would be lost, and the attempt says the path the wall could not find',
-    WAITED,
-    async (t) => {
-      const { outcome, error, at } = await settled(t, [{ path: '../gone', readOnly: false }]);
-      assert.equal(outcome, 'failed');
-      assert.ok(error?.includes(at[0] ?? ''), error);
-    },
-  );
-
-  test.skipIf(process.platform !== 'linux')(
-    'REFUSED: read-only inside the folder the session writes, which it could make, never left writable',
-    WAITED,
-    async (t) => {
-      const { outcome, error, at } = await settled(t, [{ path: 'kept', readOnly: true }]);
-      assert.equal(outcome, 'failed');
-      assert.ok(error?.includes(at[0] ?? ''), error);
-    },
-  );
 });
 
 /** A token endpoint that takes each refresh token once, as a provider that rotates them does, writing down those it was shown. */

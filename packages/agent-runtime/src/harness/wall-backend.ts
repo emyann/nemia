@@ -324,13 +324,25 @@ const filesOf = (files: readonly WrapFile[] = []) => ({
 
 /**
  * The mounts a wall is asked to give: each of `mounts` but a read-only one that is not there, which has nothing to read and which
- * bubblewrap refuses to bind. Two that are not there are kept, and bubblewrap then refuses the start, naming the path: a writable one,
- * whose writes would land in the wall's empty home and be lost, and a read-only one inside a folder the session writes (`writes` or a
- * writable mount), which the session could otherwise make.
+ * bubblewrap refuses to bind. Two that are not there are kept: a writable one, and a read-only one inside a folder the session writes
+ * (`writes` or a writable mount), which the session could otherwise make. Seatbelt names a path that is not there; on Linux the start is
+ * refused for it (`missingOf`).
  */
 const mountsThere = (mounts: readonly WallMount[], writes: readonly string[]) => {
   const written = [...writes, ...mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))];
   return mounts.filter((m) => !m.readOnly || exists(m.path) || written.some((w) => holds(w, m.path)));
+};
+
+/**
+ * Why bubblewrap could not give one of `mounts`, the kept ones, naming the first that is not there; undefined where it can give each, and
+ * on macOS. Said before the start, so it is the attempt's own refusal for every harness: a command's stderr, where bubblewrap would say
+ * it, reads as the command's.
+ */
+const missingOf = (mounts: readonly WallMount[]) => {
+  const missing = process.platform === 'darwin' ? undefined : mounts.find((m) => !exists(m.path));
+  if (missing === undefined) return undefined;
+  const why = missing.readOnly ? 'the session could make it, in a folder it writes' : 'what the session writes there would be lost';
+  return `The wall cannot give \`${missing.path}\`: it is not there, and ${why}. Make the folder, or take it off what the task is given, and try again.`;
 };
 
 /** A path in the profile's quotes. */
@@ -406,8 +418,8 @@ export const seatbeltProfileOf = (
 /**
  * The wall backend: the host's scope and memory words (`hostBackend`), and every other word but `networkNone` held by the system. A
  * request is placed with a `wrap` that puts the harness's command behind the wall, or refused with words naming the folder it was
- * handed and the denied folder that folder holds (fail closed). It declares the pid namespace it gives: `own` on Linux and WSL2,
- * `shared` on macOS.
+ * handed and the denied folder that folder holds (fail closed), or a mount that is not there and cannot be left
+ * out (`missingOf`). It declares the pid namespace it gives: `own` on Linux and WSL2, `shared` on macOS.
  * @param at Where the scope is made, the runtime's store and the engine's `wall.reads` and `wall.denied`.
  */
 export const wallBackend = (at: WallAt) => {
@@ -457,6 +469,8 @@ export const wallBackend = (at: WallAt) => {
         (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly })),
         [cwd, ...machine.writes],
       );
+      const missing = missingOf(mounts);
+      if (missing !== undefined) return { refused: missing };
       const given = { cwd, mounts, writes: machine.writes, reads: machine.reads, denied };
       const first = wallOf(given);
       if (first.kind === 'refused') {

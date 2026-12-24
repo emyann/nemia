@@ -111,7 +111,8 @@ cannot be written the spawn is refused, naming the folder. On macOS the sign-ins
 
 - **A mount that is not there.** A read-only one is left out: there is nothing to read, and bubblewrap refuses to bind it. Two still
   refuse the start on Linux: a writable one, whose writes would land in the wall's empty home and be lost, and a read-only one inside a
-  folder the session writes, which it could otherwise make. The wall's words (`bwrap: Can't find source path …`) are the attempt's `error`.
+  folder the session writes, which it could otherwise make. `place` refuses them before anything starts, so a session and a command alike
+  end `unstartable`, the attempt's `error` naming the path.
 
 The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
 git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, and a check's reach by its

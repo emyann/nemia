@@ -5,6 +5,7 @@
 import { Effect } from 'effect';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { asked, EngineService, type TaskView } from '../runtime-client.ts';
+import { blockedWord } from '../views/views-words.ts';
 import { triesSince } from './rows.store.ts';
 
 /** How many tasks are read at a time, the newest first: on a store at work, the first few answer. */
@@ -27,7 +28,7 @@ export const sessionRanSince = Effect.fn('sessionRanSince')(function* (harness: 
       (a) =>
         a.spawnedAt !== null &&
         a.reason !== 'unstartable' &&
-        (Date.parse(a.spawnedAt) > from || (a.endedAt === null ? phase !== 'needs-human' : Date.parse(a.endedAt) > from + overMs)),
+        (Date.parse(a.spawnedAt) > from || (a.endedAt === null ? !blockedWord(phase) : Date.parse(a.endedAt) > from + overMs)),
     );
   const tasks = yield* triesSince(since);
   const e = yield* EngineService;

@@ -2,7 +2,7 @@
  * How an event about one attempt is written into that attempt's fold (`foldInto`), for `fold` in `domain.ts`: pure, as the fold
  * is. Its end is `domain.ts`'s own (`endAttempt`).
  */
-import type { Attempt, Event } from './domain.ts';
+import type { Attempt, Denial, Event } from './domain.ts';
 import { holdInto } from './deadline.ts';
 
 /** An `image` entry `e` written into its attempt's fold `a`: each of the code, the harness's version and the mode it names, the latest. */
@@ -11,6 +11,15 @@ function imageInto(a: Attempt, e: Extract<Event, { kind: 'image' }>) {
   if (e.harnessVersion !== undefined) a.harnessVersion = e.harnessVersion;
   if (e.ranIn !== undefined) a.ranIn = e.ranIn;
 }
+
+/** The refused call a `denied` entry `e` names, with what the entry says of it. */
+const denialIn = ({ tool, what, command, unchecked }: Extract<Event, { kind: 'denied' }>) =>
+  ({
+    tool,
+    ...(what === undefined ? {} : { what }),
+    ...(command === undefined ? {} : { command }),
+    ...(unchecked === undefined ? {} : { unchecked }),
+  }) satisfies Denial;
 
 /**
  * An event about one attempt, `e`, written into that attempt's fold `a`: every one but its end (`endAttempt`, `domain.ts`).
@@ -37,10 +46,7 @@ export function foldInto(
       a.usage = e.usage;
       return;
     case 'denied':
-      a.denials = [
-        ...(a.denials ?? []),
-        { tool: e.tool, ...(e.what === undefined ? {} : { what: e.what }), ...(e.command === undefined ? {} : { command: e.command }) },
-      ];
+      a.denials = [...(a.denials ?? []), denialIn(e)];
       return;
     case 'image':
       imageInto(a, e);

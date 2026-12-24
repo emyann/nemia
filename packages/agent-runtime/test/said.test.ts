@@ -15,10 +15,10 @@ import path from 'node:path';
 import { detachedOps, type HarnessOutput, type HarnessSpec } from '../src/harness/detached/detached.ts';
 import { claudeResultOutput, claudeStreamKept, claudeStreamOutput, READ_INPUT_KEYS, STREAM_KINDS } from '../src/harness/detached/output.ts';
 import { printedKindOf } from '../src/harness/claude/stream.ts';
-import { SAID_DIGEST, SAID_EXTENDED, SAID_VERSION } from '../src/harness/detached/said.ts';
+import { keepSaid, keptSaid, SAID_DIGEST, SAID_EXTENDED, SAID_VERSION } from '../src/harness/detached/said.ts';
 import { codexOutput } from '../src/harness/codex/stream.ts';
 import { ioCounts } from '../src/core/engine/tally.ts';
-import { CONVERSATION_STREAM, FILES_STREAM, MODEL, READER_STREAMS, resultLine, stream } from './reader-streams.ts';
+import { CONVERSATION_STREAM, FILES_STREAM, MODEL, READER_STREAMS, resultLine, stream, UNCHECKED_STREAM } from './reader-streams.ts';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 
@@ -306,6 +306,13 @@ describe('claudeStreamKept and the shipped readers over the corpus: what they re
       { denials: [{ tool: 'Bash' }], skills: [], ranOn: MODEL, ranIn: 'default' },
       'the keep keeps what the `init` line says to a reader, so the model the session really started on and its mode survive it',
     );
+  });
+  test('why a refusal was not judged survives the cut of the capture, and the kept reading beside it', () => {
+    const { denials } = claudeStreamOutput(claudeStreamKept(UNCHECKED_STREAM));
+    assert.equal(denials?.[0]?.unchecked, 'NoVerdict');
+    const file = path.join(scratch('ae-said-'), 'run.said');
+    keepSaid(file, { size: 1, mtimeMs: 1 }, { denials: denials ?? [] });
+    assert.deepEqual(keptSaid(file, { size: 1, mtimeMs: 1 })?.denials, denials);
   });
   test('a kept capture holds nothing of the conversation no reader reads; a capture that does is named', () => {
     assert.deepEqual(conversationIn(claudeStreamKept(CONVERSATION_STREAM)), []);

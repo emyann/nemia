@@ -5,6 +5,7 @@
 export { denialText, fold, idleOf, lifecycleOf, nameFor, nameParts } from './domain.ts';
 export { verbMove } from './verbs.ts';
 export type { Attempt, Bridge, Denial, EndReason, Event, Input, Parked, Said, Sighting, SpentSoFar, State, Usage } from './domain.ts';
+export type { UncheckedReason } from '../../contracts/unchecked.contract.ts';
 export type { AskOption, AskQuestion, PermissionFacts, SessionAsk, SessionAskKind } from './domain.ts';
 export { SESSION_STATES, TASK_PHASES, atWorkState, formerStateOf, isLive, isSessionState, waitsOnPerson } from './session.ts';
 export type { Outcome, SessionState, TaskPhase } from './session.ts';

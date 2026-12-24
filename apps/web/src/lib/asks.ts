@@ -168,7 +168,8 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  *              and where a check did not pass, the check run again; first, when it did not finish
  *   denied     its harness denied its try a call, and it says `denials: fail`: another session, a new one first, as the CLI's `decide`
  *              offers it — the run's `allowedTools:` is frozen, so a try is denied the same call again. `calls` is the line naming them
- *              (`StepNeeds.denied`)
+ *              (`StepNeeds.denied`), and `judged` whether any of them was judged: a call nobody judged needs no allow, and a new try may
+ *              pass
  *   raise      a try of it, or its loop's round, has to carry a raise of its cap (`StepRaise`): over its budget, ended at it, or a check
  *              that did not finish past it. With its try — the CLI's `retry --budget`, a continue or a new session, and for a step that
  *              signed off blocked the answer to its `needs` beside it (`--message`), or its check again, which needs no raise — or with
@@ -194,7 +195,7 @@ export type Offer =
       unfinished: boolean;
       failed: FailedCheck | null;
     }
-  | { step: string; case: 'denied'; kind: 'retry'; calls: string | null }
+  | { step: string; case: 'denied'; kind: 'retry'; calls: string | null; judged: boolean }
   | ({
       step: string;
       case: 'raise';
@@ -262,6 +263,9 @@ const askedFacts = (run: Offerable, step: string, state: StepState) => ({
   waits: waitsOnPerson(state, false),
 });
 
+/** What the harness refused a denied step's try, as its offer says it: the line naming the calls, and whether any was judged. */
+const refusedOf = ({ denied }: Pick<StepView, 'denied'>) => ({ calls: denied?.words ?? null, judged: Boolean(denied?.calls.length) });
+
 /**
  * The offers of a run's page, in the run's order: one per step waiting on you that a try or an approval can answer, and one per session
  * the harness blocked. A session the harness blocked is not waiting on you in the package's words — it asked nothing — and is offered
@@ -306,7 +310,7 @@ export function offersOf(run: Offerable) {
     }
     if (answers === 'retry')
       return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null }];
-    if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null }];
+    if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', ...refusedOf(step) }];
     if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];
   }) satisfies Offer[];

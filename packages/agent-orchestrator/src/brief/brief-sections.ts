@@ -5,6 +5,7 @@
  */
 import { proposedBudgets } from '../budget/budget.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../step/step.ts';
+import type { RefusedCalls } from '../keys/index.ts';
 import {
   andList,
   dataBlock,
@@ -160,8 +161,8 @@ export type RetryBriefing = {
   lacks?: readonly string[];
   /** What the run refused of the last try's closeout (`closeoutRefusals`), when that is why it is tried again. */
   refused?: readonly string[];
-  /** What the last try's sessions were denied, in the runtime's words (`deniedOf`), when that is why it is tried again: `denied`. */
-  denied?: readonly string[];
+  /** What the last try's sessions were refused, in the runtime's words (`deniedOf`), when that is why it is tried again: `denied`. */
+  refusedCalls?: RefusedCalls;
   /** What the person who asked for this try said with it (`nemia retry --message`), as they wrote it. */
   message?: string;
   /** The cap the person who asked for this try raised the step's budget to (`nemia retry --budget`). */
@@ -276,7 +277,27 @@ const WHY_ENDED: Readonly<Record<StepStatus, string>> = {
  * what its envelope was refused (`refusedSaid`), where that is why it reads `unsigned`, else the sentence of how its last try ended
  * (`WHY_ENDED`).
  */
-const whyEnded = (r: RetryBriefing) => (stepMeaningOf(r.status).closeoutRefused ? notAccepted(r) : undefined) ?? WHY_ENDED[r.status];
+const whyEnded = (r: RetryBriefing) =>
+  (stepMeaningOf(r.status).closeoutRefused ? notAccepted(r) : undefined) ??
+  (stepMeaningOf(r.status).deniedACall && r.refusedCalls && !r.refusedCalls.denied.length ? WHY_UNCHECKED : WHY_ENDED[r.status]);
+
+/** Why a step is tried again whose last try was refused only calls nobody judged: unlike a judged one, each may pass this time. */
+const WHY_UNCHECKED =
+  'The last try signed off, and its harness had refused it a call on the way with nobody judging it, its safety check giving no verdict: this step declares `denials: fail`, so nothing that waits on it started and its check did not run.';
+
+/** What a try is told of the calls the last one was refused with nobody judging them. */
+const UNCHECKED_AGAIN = 'No safety check judged these, so the same call may pass this time: make it again where the work needs it.';
+
+/** `## What your session was denied`: the judged calls, then those nobody judged, each as data; nothing where neither is. */
+const deniedSection = ({ denied, unchecked }: RefusedCalls) =>
+  denied.length || unchecked.length
+    ? [
+        '',
+        headingOf('What your session was denied'),
+        ...(denied.length ? ['', ...fenced(denied.join('\n'), 'text')] : []),
+        ...(unchecked.length ? ['', UNCHECKED_AGAIN, '', ...fenced(unchecked.map((u) => u.call).join('\n'), 'text')] : []),
+      ]
+    : [];
 
 /**
  * What a try after a check that did not pass is told of the way to have it run again, where what failed is not the work's: signing off
@@ -333,10 +354,7 @@ export function retrySection(step: StepSpec, r: RetryBriefing, inFolder = false,
   const answer = r.message !== undefined ? ['', headingOf('Your answer'), '', ...fenced(r.message, 'text')] : [];
   const told = r.resumed ? saidSection(r.said) : [];
   const said = whyEnded(r);
-  const denied =
-    stepMeaningOf(r.status).deniedACall && r.denied?.length
-      ? ['', headingOf('What your session was denied'), '', ...fenced(r.denied.join('\n'), 'text')]
-      : [];
+  const denied = stepMeaningOf(r.status).deniedACall && r.refusedCalls ? deniedSection(r.refusedCalls) : [];
   return [
     '',
     headingOf('Try <n>', r.try),

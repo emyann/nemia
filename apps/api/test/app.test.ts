@@ -3022,6 +3022,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
           denials: [
             { tool: 'Skill', what: 'look' },
             { tool: 'Edit', what: '/tmp/a\nb' },
+            { tool: 'Bash', what: 'make', unchecked: 'NoVerdict' },
           ],
         },
         { kind: 'settled', at, outcome: 'succeeded' },
@@ -3033,15 +3034,16 @@ describe("where a run's time and tokens went, on its list line and its page, and
         steps: { implement: { taskId: 't-denied', branch: 'wf/r-denied/implement' }, review: { taskId: 't-clean' } },
       });
       const denied = {
-        words: 'denied: Skill(look), Bash(pytest), Edit(/tmp/a b)',
+        words: 'denied: Skill(look), Bash(pytest), Edit(/tmp/a b) · not checked: Bash(make)',
         calls: ['Skill(look)', 'Bash(pytest)', 'Edit(/tmp/a\nb)'],
+        unchecked: [{ call: 'Bash(make)', reason: 'NoVerdict' }],
       };
 
       const [implement, review] = (await listed('r-denied')).steps;
       assert.deepEqual(
         implement.denied,
         denied,
-        'two attempts denied look and pytest, then look again and a path with a newline in it: each call once',
+        'two attempts denied look and pytest, then look again and a path with a newline in it: each call once, and the one nobody judged apart',
       );
       assert.equal(implement.message, 'unverified · done', 'and the word the chip reads as it was');
       assert.equal(implement.note, null, 'nor in the note: the board says it once, from its own field');

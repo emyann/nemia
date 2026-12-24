@@ -9,6 +9,7 @@ import type { Monotonic } from './clock.ts';
 import type { FormerReason } from './event-schema.ts';
 import type { Outcome, SessionState } from './session.ts';
 import type { Refusal } from './lifecycle.ts';
+import type { UncheckedReason } from '../../contracts/unchecked.contract.ts';
 
 /**
  * What a task's own cgroup said of its memory, for one run under a memory limit (`resources.limits.memory`): the limit in bytes, its
@@ -241,9 +242,11 @@ export type Bridge = { url: string } | { url: null; why: string };
  * One tool call a harness denied: the tool, and what it was asked for — a command's first word, a skill's name, a
  * file's path — when the harness said. Printed `Tool(what)`, as a permission rule is written. A Bash call also carries `command`,
  * its text with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters
- * (`deniedCommandOf`).
+ * (`deniedCommandOf`). `unchecked` is why nobody judged the call, on one the harness refused without its safety check; absent on a call a
+ * rule, a mode or the check refused, on a record written before it was kept, and on one seen while the session works, whose live line does
+ * not say. `denialText` never says it: the engine matches what it has journalled by that text.
  */
-export type Denial = { tool: string; what?: string; command?: string };
+export type Denial = { tool: string; what?: string; command?: string; unchecked?: UncheckedReason };
 
 /**
  * What a session at work has spent so far, as its harness said it while it ran: `usd`, the attempt's own dollars, `capUsd`, the cap

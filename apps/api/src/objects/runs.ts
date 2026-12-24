@@ -155,7 +155,10 @@ const page = (namespace: string | undefined, query: ListQuery) =>
     return { ...listed, items } satisfies RunList;
   });
 
-/** The run `name`, judged into its object, where it is in `namespace` (none for every namespace): `NotFound`, else, or `Unjudged`. */
+/**
+ * The run `name`, judged into its object, where it is in `namespace` (none for every namespace): `NotFound`, else, or `Unjudged`. One
+ * removed as it was read, whose steps or tasks went before it was judged, is `NotFound` too.
+ */
 const one = (name: string, namespace?: string) =>
   Effect.gen(function* () {
     const object = yield* answered(async (s) => {
@@ -163,7 +166,7 @@ const one = (name: string, namespace?: string) =>
       if (!run) return null;
       if (namespace !== undefined) await Effect.runPromise(runIn(run, namespace));
       const object = await s.inRequest(informed(s, runObject(run, s)));
-      if ('unjudged' in object) return object;
+      if ('unjudged' in object) return (await findRun(s.home, name)) ? object : null;
       const live = await s.inRequest(runInUse(object));
       const row = await s.inRequest(runRowOf(run.id, Date.now()));
       return row === undefined

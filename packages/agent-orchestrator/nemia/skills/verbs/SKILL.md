@@ -186,7 +186,9 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                endpoint, what it was aimed at, how it was answered and its take-back
                                where one exists. --user keeps one user's writes, --since 12h (s, m,
                                h or d) or --since-time <ISO time> keeps the writes after a time.
-                               Reads are not recorded, and nor are the writes of nemia --local
+                               Reads are not recorded, and nor are the writes of nemia --local.
+                               A factory's files changed outside Nemia are listed too, with what
+                               changed; --user leaves them out, since nothing says who made them
                                each tool's words: tools.md#audit
                                on the port: audit
   nemia pairings ls

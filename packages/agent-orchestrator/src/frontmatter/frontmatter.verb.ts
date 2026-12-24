@@ -14,6 +14,7 @@
  */
 import { READS_DISK } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
+import { factoriesAt, nemiaWrites } from '../audit/ledger.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
@@ -221,8 +222,14 @@ export const FRONTMATTER_REWRITE: Command<Rewritten> = {
   port: READS_DISK,
   only: { side: 'cli', why: 'it rewrites files on the machine nemia runs on, folders a person names among them' },
   handler: (args) =>
-    Effect.flatMap(StoreRoot, (home) =>
-      tried(() => rewriteFolders(foldersOf(args, home), args.check === true)).pipe(Effect.flatMap(ended)),
-    ),
+    Effect.gen(function* () {
+      const home = yield* StoreRoot;
+      const folders = yield* tried(() => foldersOf(args, home));
+      const check = args.check === true;
+      const factories = check ? [] : factoriesAt(home, folders);
+      const rewrite = tried(() => rewriteFolders(folders, check));
+      const found = yield* factories.reduce((act, factory) => nemiaWrites(home, factory, act), rewrite);
+      return yield* ended(found);
+    }),
   print: (found) => rewrittenLines(found),
 };

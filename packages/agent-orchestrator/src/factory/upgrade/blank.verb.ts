@@ -5,6 +5,7 @@
  */
 import { Clock, Effect } from 'effect';
 import { StoreRoot } from '../../config/root.store.ts';
+import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { leftoverRefusal } from '../../adopt/index.ts';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
@@ -169,9 +170,13 @@ export const firstAddOnsTaken = Effect.fn('firstAddOnsTaken')(function* (asked: 
 }) {
   const home = yield* StoreRoot;
   const { render, tree, next } = asked;
-  yield* tried(() => {
-    stageFolder(appliedDir(home, next.name), render.entries, true);
-    stageFolder(treeDir(home, next.name), tree, false);
-  });
+  yield* nemiaWrites(
+    home,
+    next.name,
+    tried(() => {
+      stageFolder(appliedDir(home, next.name), render.entries, true);
+      stageFolder(treeDir(home, next.name), tree, false);
+    }),
+  );
   return yield* (yield* FactoryDoor).factories.rewrite(next);
 });

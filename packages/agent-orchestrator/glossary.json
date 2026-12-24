@@ -1211,8 +1211,12 @@
     },
     {
       "term": "Audit door",
-      "meaning": "the one writer of the record of writes, the rows of the `audit_events` table of the store's audit database: one entry for each request the api took that wrote, kept 30 days and swept by the tick, read by who made it and since when (`AuditDoor`, `packages/agent-orchestrator/src/audit/audit.store.ts`).",
+      "meaning": "the one writer of the record of writes, the rows of the `audit_events` table of the store's audit database: one entry for each request the api took that wrote, and one for each definition edited outside Nemia (the Factory ledger), kept 30 days and swept by the tick, read by who made it and since when (`AuditDoor`, `packages/agent-orchestrator/src/audit/audit.store.ts`).",
       "type": "AuditDoor"
+    },
+    {
+      "term": "Factory ledger",
+      "meaning": "what each file of a factory's definitions held when Nemia last wrote them or last looked, kept in the store's audit database: a write of Nemia's runs in `nemiaWrites`, which takes the files as it leaves them, and a look that finds a difference with no write open records it as an outside edit (`nemiaWrites`, `packages/agent-orchestrator/src/audit/ledger.store.ts`)."
     },
     {
       "term": "Token subject",

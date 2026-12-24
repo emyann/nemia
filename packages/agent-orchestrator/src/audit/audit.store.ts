@@ -1,27 +1,29 @@
 /**
  * The Audit door: the one way a program records and reads the writes the api took. One entry for each request that wrote
- * (`AuditEventRecord`), a row of the `audit_events` table (its day, when it arrived, its id and its user as columns, the entry itself as
- * its `doc`), inserted once and never changed, and its old days deleted by the tick (`auditSwept`, `audit.verb.ts`). Its rows are plain: no
- * revision, no change log, and so no `tableWrite` (`src/keyspace/tables.store.ts`), which would add a row to the log of `db/audit.db` for
- * every request, a file nothing compacts and nothing watches. An Effect service, `AuditDoor`, its default
- * rooted (`rootedDoor`); a test gives it `auditDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. No record
- * predates the door, so there is nothing to import. The programs over it are `audit.verb.ts`'s.
+ * (`AuditEventRecord`), and one for each edit of a factory's files made outside Nemia (`ledger.store.ts`, which inserts it by
+ * `entryInserted` with the ledger it is read from), a row of the `audit_events` table (its day, when it arrived, its id and its user as
+ * columns, the entry itself as its `doc`), inserted once and never changed, and its old days deleted by the tick (`auditSwept`,
+ * `audit.verb.ts`). Its rows are plain: no revision, no change log, and so no `tableWrite` (`src/keyspace/tables.store.ts`), which would
+ * add a row to the log of `db/audit.db` for every request, a file nothing compacts and nothing watches. An Effect service, `AuditDoor`, its
+ * default rooted (`rootedDoor`); a test gives it `auditDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. No
+ * record predates the door, so there is nothing to import. The programs over it are `audit.verb.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Result, Schema } from 'effect';
+import { auditAt, isOutsideEdit } from 'objects';
 import { rootedDoor } from '../door/door.store.ts';
-import { keyspaceAt, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
-import { AuditEventSchema, type AuditEventRecord } from './audit.model.ts';
+import { AuditEntrySchema, type AuditEntryRecord } from './audit.model.ts';
 
 /** The Audit door's shape. */
 export type AuditDoorShape = { readonly events: AuditEvents };
 
 /** The door's one group: the entries recorded. */
 type AuditEvents = {
-  readonly record: (event: AuditEventRecord) => Effect.Effect<void, Refusal>;
-  readonly since: (day: string | null, user: string | null) => Effect.Effect<readonly AuditEventRecord[], Refusal>;
+  readonly record: (entry: AuditEntryRecord) => Effect.Effect<void, Refusal>;
+  readonly since: (day: string | null, user: string | null) => Effect.Effect<readonly AuditEntryRecord[], Refusal>;
   readonly removeDaysBefore: (day: string) => Effect.Effect<number, Refusal>;
 };
 
@@ -30,11 +32,26 @@ type AuditEvents = {
  * on every write, and kept in the store's own file each would move the revision every object is served at.
  * @param home The store's root folder.
  */
-const auditFile = (home: string) => path.join(home, 'db', 'audit.db');
+export const auditFile = (home: string) => path.join(home, 'db', 'audit.db');
+
+/**
+ * An entry inserted once in the transaction `tx`, dated when its request arrived or its edit was noticed; an edit made outside is no
+ * user's.
+ * @param tx The transaction the row is inserted in.
+ * @param entry The entry.
+ */
+export const entryInserted = (tx: Pick<KeyTxn, 'rows'>, entry: AuditEntryRecord) =>
+  tx.rows.run('INSERT OR IGNORE INTO audit_events (day, received_at, audit_id, username, doc) VALUES (?, ?, ?, ?, ?)', [
+    auditAt(entry).slice(0, 10),
+    auditAt(entry),
+    entry.auditID,
+    isOutsideEdit(entry) ? '' : entry.user.username,
+    JSON.stringify(entry),
+  ]);
 
 /** The entry a text holds, or null where it does not read as one. */
 const readAs = (text: string) => {
-  const read = Schema.decodeUnknownResult(AuditEventSchema)(text);
+  const read = Schema.decodeUnknownResult(AuditEntrySchema)(text);
   return Result.isSuccess(read) ? read.success : null;
 };
 
@@ -45,20 +62,10 @@ const readAs = (text: string) => {
  */
 export function auditRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal> = open) {
   const events = {
-    record: (event) =>
+    record: (entry) =>
       Effect.gen(function* () {
         const keyspace = yield* open;
-        yield* keyspace
-          .within((tx) =>
-            tx.rows.run('INSERT OR IGNORE INTO audit_events (day, received_at, audit_id, username, doc) VALUES (?, ?, ?, ?, ?)', [
-              event.requestReceivedTimestamp.slice(0, 10),
-              event.requestReceivedTimestamp,
-              event.auditID,
-              event.user.username,
-              JSON.stringify(event),
-            ]),
-          )
-          .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
+        yield* keyspace.within((tx) => entryInserted(tx, entry)).pipe(Effect.catchTag('KeyRefused', () => Effect.void));
       }),
     since: (day, user) =>
       Effect.gen(function* () {

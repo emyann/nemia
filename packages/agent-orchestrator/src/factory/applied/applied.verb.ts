@@ -24,6 +24,7 @@ import { startingHolds } from '../../template/index.ts';
 import { startingOf } from '../../template/starting.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
+import { nemiaWrites } from '../../audit/ledger.store.ts';
 import type {
   Factory,
   FactoryAddOn,
@@ -548,7 +549,7 @@ function upgradeRead(
  * where no one wrote it since it was read, then the base for the render, then the status. A pass that stops between them composes the
  * same tree on the next.
  */
-function upgradePass(
+const upgradePass = Effect.fn('upgradePass')(function* (
   home: string,
   factory: Factory & { template: FactoryTemplate },
   now: RenderedAt,
@@ -592,7 +593,12 @@ function upgradePass(
     };
     return stamped(status, last, at, factory);
   }
-  if (!swapTree(home, name, composed.entries, digestOf(ours))) return last;
+  const swapped = yield* nemiaWrites(
+    home,
+    name,
+    Effect.sync(() => swapTree(home, name, composed.entries, digestOf(ours))),
+  );
+  if (!swapped) return last;
   replaceSource(home, name, now.source);
   replaceBase(home, name, now.entries);
   const status: Status = {
@@ -603,7 +609,7 @@ function upgradePass(
     conditions: upgraded(factory, now.version),
   };
   return stamped(status, last, at, factory);
-}
+});
 
 /**
  * What the merged tree `merged` breaks that the tree `ours` now does not, a line each: a workflow that does not load, and a file that
@@ -705,7 +711,7 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   const recorded = yield* recordedOf(factory, now, last);
   const phases = yield* phasesNamed(factory.name, readResolutions(home, factory.name)?.proposals ?? {});
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-  const settled = reconciledWith(home, factory, now, named, at, recorded, phases, last);
+  const settled = yield* reconciledWith(home, factory, now, named, at, recorded, phases, last);
   const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, accessIn(factory.tree));
   const status = access === undefined ? settled : withAccess(settled, access, last, at);
   if (status !== last) yield* door.status.write(name, status);
@@ -806,7 +812,7 @@ const namedBase = (
  * `factory` brought to its template as rendered now (`now`), or as the condition that says why it is not, `named` the name of the
  * template its file names where it was read (`reconcileFactory`). The status names the template the base holds (`baseTemplateOf`).
  */
-function reconciledWith(
+const reconciledWith = Effect.fn('reconciledWith')(function* (
   home: string,
   factory: Factory & { template: FactoryTemplate },
   now: RenderedAt | Condition,
@@ -818,12 +824,17 @@ function reconciledWith(
 ) {
   if (!('type' in now)) stageFolder(appliedDir(home, factory.name), now.entries, true);
   const base = entriesIn(appliedDir(home, factory.name));
-  if (base.length && !fs.existsSync(treeDir(home, factory.name))) stageFolder(treeDir(home, factory.name), base, false);
+  if (base.length && !fs.existsSync(treeDir(home, factory.name)))
+    yield* nemiaWrites(
+      home,
+      factory.name,
+      Effect.sync(() => stageFolder(treeDir(home, factory.name), base, false)),
+    );
   const digest = base.length ? digestOf(base) : null;
   if (!('type' in now) && base.length && upgradeDue(factory, now, templateDigestOf(base), last, recorded))
-    return upgradePass(home, factory, now, base, last as Status & { version: string }, at, phases);
+    return yield* upgradePass(home, factory, now, base, last as Status & { version: string }, at, phases);
   return observed(home, factory, now, base, digest, last, named, at);
-}
+});
 
 /**
  * The status of a pass that merges nothing, written where it changed: the version and the template its base holds, its digest, its

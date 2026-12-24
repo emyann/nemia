@@ -117,6 +117,11 @@ Every write the api takes is recorded: who made it, what it was aimed at, the wo
 what happened, link to what was written and, under *To undo, run*, offer the take-back command to copy. Only the owner reads it, entries are kept 30 days, reads and
 previews (`--dry-run`) are not recorded, and a write made with `--local` never reaches the api, so it is not there.
 
+A file of a factory changed outside Nemia (in an editor, by a script, over ssh) is in the same list, as *The workflow build was changed outside Nemia*: the
+factory, the workflow, agent or skill, each file with its diff, and when it was noticed, about ten seconds after the last save, or when the daemon starts if it was stopped. The edit takes effect as it always did.
+Nemia cannot know who made it, so the entry names nobody and `--user` leaves it out. It covers what a factory's definitions are read from in its own folder: everything under `factories/<name>/tree/`, and
+its `RULES.md` and `NEMIA.md`. Your library and the repositories a factory works on are not watched. The diff is kept 30 days with its entry, so a secret typed into a definition is there too.
+
 ## Reading what an agent handed on
 
 A step's closeout is read with `nemia step <run> <step>`: the daemon keeps its tasks as rows of the store's database

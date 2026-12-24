@@ -66,8 +66,14 @@ const itemName = (item: unknown) => {
   return typeof name === 'string' ? name : undefined;
 };
 
-/** `value` as the text its diff reads: a string as it is, anything else as indented JSON. */
-const textOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value, null, 2));
+/** `value` with its keys in order where it is a record, for `JSON.stringify` to write: the order they were written in says nothing. */
+const keysInOrder = (_key: string, value: unknown) => {
+  const record = recordOf(value);
+  return record === undefined ? value : Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)));
+};
+
+/** `value` as the text its diff reads: a string as it is, anything else as indented JSON, each record's keys in order. */
+const textOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value, keysInOrder, 2));
 
 /**
  * Each field of `value` under `words` into `into`, by `key`, which tells two paths apart; a list whose every item is named, by its items'

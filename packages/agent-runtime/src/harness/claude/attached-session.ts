@@ -21,7 +21,7 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
-import { claudeFolderPrepared, claudeOwn } from './folder.ts';
+import { claudeFolderPrepared, claudeOwn, claudeReads } from './folder.ts';
 import { claudeTranscriptCarried } from './transcript.ts';
 import { alive } from '../../process/alive.ts';
 import {
@@ -711,7 +711,7 @@ const spawnerOf =
  * @param r The spawn asked for.
  */
 const placedOn = (backend: Backend, r: SpawnRequest) => {
-  const placed = backend.place(r, claudeOwn(r.config));
+  const placed = backend.place(r, claudeOwn(r.config), claudeReads(r));
   if (placed !== undefined && 'refused' in placed) throw new Refusal(placed.refused);
   return { scope: placed !== undefined && placed.argv.length > 0 ? placed : undefined, wrap: placed?.wrap };
 };

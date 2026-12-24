@@ -157,7 +157,7 @@ export default {
       await bar.getByRole('link', { name: 'Open', exact: true }).click();
       await expectIn(page, `/workflows/factory/${good.name}/${SHADOW.step}`, "the bar's Open lands on the step's page in the factory");
       await expectVisible(page.locator('article h1', { hasText: SHADOW.step }), "and the tree's step is drawn");
-      await expectVisible(page.locator('[data-from="repo"]', { hasText: "the factory's" }), "said to be the factory's too");
+      await expectVisible(page.locator('[data-from="factory"]', { hasText: "the factory's" }), "said to be the factory's too");
       await expectCount(page.locator('article').getByText('this repository'), 0, "and nothing on it says this repository's");
       await shoot('step');
       await goto(page, `/workflows/repo/${good.name}?factory=${TREED}`);

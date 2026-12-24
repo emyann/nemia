@@ -245,3 +245,13 @@ test("a Factory's settings merge name by name: one named is one line out and one
   assert.deepEqual(fields({ memory: null }), [['factory mill · settings · memory', { added: 0, removed: 1 }]]);
   assert.deepEqual(fields({ budget: 5 }), []);
 });
+
+test("an object's keys in another order are no change, and one of its values changed is that line alone", () => {
+  const was = { needs: [{ name: 'gh', fixes: [{ message: 'install it', command: 'get gh' }] }] };
+  assert.deepEqual(
+    fieldChanges('Workflow', 'w', was, { needs: [{ name: 'gh', fixes: [{ command: 'get gh', message: 'install it' }] }] }),
+    [],
+  );
+  const now = { needs: [{ name: 'gh', fixes: [{ command: 'get gh', message: 'install gh' }] }] };
+  assert.deepEqual(objectLines('Workflow', 'w', 'update', was, now), { added: 1, removed: 1 });
+});

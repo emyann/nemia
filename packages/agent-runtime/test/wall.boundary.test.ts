@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { scratch } from 'test-kit/scratch';
-import { claudeOwn } from '../src/harness/claude/folder.ts';
+import { claudeOwn, claudeReads } from '../src/harness/claude/folder.ts';
 import { claudeSynced, withClaudeHanded } from '../src/harness/claude/handed.ts';
 import { mcpKeyOf } from '../src/harness/claude/store.ts';
 import { handedFileOf } from '../src/harness/mcp-handed.ts';
@@ -132,6 +132,41 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.notEqual(walled(given, `echo x > ${named}`).status, 0);
     assert.equal(fs.readFileSync(kept, 'utf8'), 'mine');
     assert.notEqual(walled(dirs, `cat ${named}`).status, 0, 'unmounted, the home keeps it');
+  });
+
+  test.skipIf(!fs.existsSync('/etc/resolv.conf'))('it reads the file that names its name servers, wherever the machine keeps it', (t) => {
+    const read = walled(planted(t), 'cat /etc/resolv.conf');
+    assert.equal(read.status, 0, read.said);
+    assert.equal(read.out, fs.readFileSync('/etc/resolv.conf', 'utf8'));
+  });
+
+  test('it reads a file and a folder of the home its harness was told to read, and writes neither', (t) => {
+    const dirs = planted(t);
+    const agent = inHome(t, '.ae-wall-agent-');
+    const [prompt, plugin] = [path.join(agent, 'prompt.md'), path.join(agent, 'plugin')];
+    fs.mkdirSync(plugin);
+    fs.writeFileSync(prompt, 'be brief');
+    fs.writeFileSync(path.join(plugin, 'skill.md'), ' and kind');
+    fs.writeFileSync(path.join(agent, 'other'), 'secret');
+    const request = {
+      name: 'wall',
+      brief: '',
+      cwd: dirs.work,
+      config: { claude: { appendSystemPromptFile: prompt, pluginDir: [plugin] } },
+    };
+    const placed = wallBackend({ root: dirs.root }).place(request, [], claudeReads(request));
+    assert.ok(placed !== undefined && 'wrap' in placed && placed.wrap !== undefined);
+    const { wrap } = placed;
+    const ran = (script: string) => {
+      const wrapped = wrap({ cmd: 'sh', args: ['-c', script] });
+      return spawnSync(wrapped.cmd, wrapped.args, { cwd: dirs.work, encoding: 'utf8' });
+    };
+    const read = ran(`cat ${prompt} ${plugin}/skill.md`);
+    assert.equal(read.status, 0, read.stderr);
+    assert.equal(read.stdout, 'be brief and kind');
+    assert.notEqual(ran(`echo x > ${prompt}`).status, 0);
+    assert.notEqual(ran(`echo x > ${plugin}/new.md`).status, 0);
+    assert.notEqual(ran(`cat ${agent}/other`).status, 0, 'the folder around them is still kept from it');
   });
 
   test.skipIf(process.platform !== 'linux')('it can neither list nor signal a process outside its wall', (t) => {

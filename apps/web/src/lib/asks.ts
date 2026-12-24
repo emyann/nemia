@@ -10,7 +10,8 @@ import type { Question, StepCloseout } from './api/tries.ts';
 import type { RunView } from './api/judged.ts';
 import type { RunToDecide } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView';
-import { STEP_FACTS, stepState } from './status.ts';
+import type { AskTaken } from '../../contracts/ask-taken.contract.ts';
+import { STEP_FACTS, stepState, waitsOnPerson, type StepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
 import type { StepStatusWord } from 'objects';
 import { failedCheckOf, failedInputOf, type FailedCheck } from './failedCheck.ts';
@@ -238,8 +239,28 @@ export const modeAt = (offer: RowAnswer) => {
 export const checkNamed = (offer: RowAnswer, rechecking: boolean) =>
   rechecking && offer.case === 'try-again' && offer.failed?.move === 'person' ? { check: offer.failed.check } : {};
 
+/**
+ * Whether a step may be offered an answer: one the api names as waiting on a person, and, on a torn-down run that kept its files, whose
+ * steps the api names none of, one whose own state waits on a person. Proved by `contracts/ask-taken.contract.ts`.
+ * @param facts Whether the run was called off, is held, was torn down and lost its files, whether the api names the step, and whether the
+ * step's state waits.
+ * @public tsverify proves it through this export.
+ */
+export const askTaken: AskTaken = (facts) => {
+  if (facts.calledOff || facts.held || (facts.tornDown && facts.filesGone)) return false;
+  return facts.named || (facts.tornDown && facts.waits);
+};
+
 /** A run that can be offered anything: called off or held by a person, it is offered nothing. */
-type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'steps'> & { holding?: RunDetail['holding'] };
+type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'pruned' | 'steps'> & { holding?: RunDetail['holding'] };
+
+/** What `askTaken` reads of the step `step` of `run`, standing in `state`, besides the call-off and the hold. */
+const askedFacts = (run: Offerable, step: string, state: StepState) => ({
+  tornDown: run.pruned !== null,
+  filesGone: run.pruned !== null && run.pruned.artifacts !== null,
+  named: run.waitingOnYou.includes(step),
+  waits: waitsOnPerson(state, false),
+});
 
 /**
  * The offers of a run's page, in the run's order: one per step waiting on you that a try or an approval can answer, and one per session
@@ -252,15 +273,18 @@ type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'steps'> & { h
  * session of its own. None where the package takes none: the target of a loop held on its budget goes again with its looping step's round,
  * whose row that is. None for a step whose next try a person already asked for: that is a note (`askedOf`). Nothing on a run called off,
  * and nothing on a run a person holds (the CLI's `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer
- * would be a button that fails. A run without `holding` is taken for one nobody holds.
- * @param run The run's detail: its steps, the steps waiting on you, when it was called off and who holds it.
+ * would be a button that fails. A run without `holding` is taken for one nobody holds. A torn-down run that kept its files is offered what
+ * each step's own state waits for (`askTaken`), since the api names no step of it as waiting: a new try cuts its worktree again.
+ * @param run The run's detail: its steps, the steps waiting on you, when it was called off, whether it was torn down and who holds it.
  */
 export function offersOf(run: Offerable) {
-  if (run.cancelledAt !== null || run.holding != null) return [] satisfies Offer[];
+  const calledOff = run.cancelledAt !== null;
+  const held = run.holding != null;
   return run.steps.flatMap<Offer>((step) => {
     if (step.asked) return [];
-    if (atHarness(step)) return [{ step: step.name, case: 'continue', kind: 'retry' }];
-    if (!run.waitingOnYou.includes(step.name)) return [];
+    if (atHarness(step)) return calledOff || held ? [] : [{ step: step.name, case: 'continue', kind: 'retry' }];
+    const state = stepState(step, false, false);
+    if (!askTaken({ calledOff, held, ...askedFacts(run, step.name, state) })) return [];
     const unfinished = step.check?.verdict?.result === 'unfinished';
     if (step.raise) {
       const questions = askedIn(step.closeout);
@@ -268,7 +292,7 @@ export function offersOf(run: Offerable) {
         { step: step.name, case: 'raise', kind: 'retry', message: step.message, needs: step.needs, unfinished, questions, ...step.raise },
       ];
     }
-    const answers = STEP_FACTS[stepState(step, false, false)].answers;
+    const answers = STEP_FACTS[state].answers;
     if (answers === 'answer') {
       return [{ step: step.name, case: 'answer', kind: 'retry', needs: step.needs, questions: askedIn(step.closeout) }];
     }

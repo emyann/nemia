@@ -162,11 +162,23 @@ const unhomed = (root: string) =>
 
 /** What each session of `filed` may write. The list: a new row is a new way out of a session's own files, and says why it is none. */
 const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
-  const clone = {
-    path: path.join(at.repo, '.git'),
-    why: 'every worktree of the clone shares it, and the host runs git in it',
-    owed: 'part git',
-  };
+  const shared = path.join(at.repo, '.git');
+  const cloneFor = (step: string) =>
+    [
+      {
+        path: shared,
+        why: 'every worktree of the clone shares it: what git obeys in it is read-only, and the host runs no hook and refuses a commondir',
+        owed: "card: A session moves only its own run's branches",
+      },
+      {
+        path: path.join(shared, 'objects'),
+        why: 'its commits are written there; named alone, it cannot be moved from around objects/info',
+      },
+      {
+        path: path.join(shared, 'worktrees', path.basename(at.workspaceOf(step))),
+        why: "its own worktree's index and HEAD; what says where the repository is, is read-only in it",
+      },
+    ] satisfies Row[];
   const harnessOf = (name: string) => path.join(at.root, 'factories', 'team', 'harness', name);
   return {
     'a step on Claude Code in a frozen home': {
@@ -175,7 +187,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: at.workspaceOf('homed'), why: "the step's worktree, cut for its run" },
         { path: path.join(at.artifacts, 'homed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.homed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
-        clone,
+        ...cloneFor('homed'),
         { path: harnessOf('claude'), why: "every session of the factory's shares its settings and transcripts", owed: 'part harness' },
         ...onMac(at.tmp),
       ],
@@ -186,7 +198,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: at.workspaceOf('placed'), why: "the step's worktree, cut for it alone" },
         { path: path.join(at.artifacts, 'placed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.placed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
-        clone,
+        ...cloneFor('placed'),
         { path: at.codexHome, why: 'every session on Codex shares its settings and sign-in', owed: 'part harness' },
         ...onMac(at.tmp),
       ],

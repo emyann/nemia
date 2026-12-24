@@ -7,7 +7,7 @@
  * reset: one with commits of its own, a merge in progress, changes not committed or no branch is left as it is, and said, with what to
  * do. Refuses a `repo` that is no directory, or no git repository.
  */
-import { failedWords, git, gitSays, isDirectory, printed, refused, type Reply } from '../git.ts';
+import { ENTERS_NONE, failedWords, git, gitSays, isDirectory, printed, refused, type Reply } from '../git.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
 /** Git asks no one at a terminal for a credential: one the machine does not hold fails the fetch at once. */
@@ -47,7 +47,7 @@ function* heldBack(repo: string, branch: string, upstream: string, own: number) 
     return `and holds ${own} commit(s) of its own, so it is not fast-forwarded: push them, or move them to a branch of their own and put ${branch} back on ${upstream}`;
   if ((yield* gitSays(repo, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])) !== undefined)
     return `with a merge in progress, so it is left as it is: commit the merge or abort it (git -C ${repo} merge --abort)`;
-  if (yield* git(repo, ['status', '--porcelain', '--untracked-files=no']))
+  if (yield* git(repo, ['status', '--porcelain', '--untracked-files=no', ENTERS_NONE]))
     return `with changes not committed, so it is left as it is: commit or stash them there, then ${branch} follows before the next step`;
   return undefined;
 }

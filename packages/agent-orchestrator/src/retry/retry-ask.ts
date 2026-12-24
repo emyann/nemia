@@ -354,8 +354,8 @@ export const turnsOf = (record: StepRecord | undefined) =>
 export const spentAsks = (run: Run, asks: readonly RetryAsk[]) => asks.filter((a) => a.try <= tryOf(run, a.step));
 
 /**
- * Why the run continues a step to sign off, in words: a file its closeout named that the run does not have, a wait it asks that is refused,
- * or `ended`, its session over without its closeout.
+ * Why the run continues a step to sign off, in words: a file its closeout named that the run does not have, a wait it asks or a card it
+ * lists that is refused, or `ended`, its session over without its closeout.
  * @param record The step's record.
  * @param ended What is said where the closeout was not given.
  */
@@ -363,7 +363,7 @@ export const signoffWhy = (record: StepRecord | undefined, ended: string) =>
   lackedOf(record).length
     ? 'its closeout named a file the run does not have'
     : refusedAsksOf(record).length
-      ? 'its closeout asks a wait the run refuses'
+      ? 'its closeout asks a wait, or lists a card, the run refuses'
       : ended;
 
 /**

@@ -127,7 +127,7 @@ function Holder({ name, programs }: { name: string; programs: readonly Program[]
   );
 }
 
-/** One row: its name and its word, its program, its Skip, and the api's sentence under them where the row says one. */
+/** One row: its name and its word, its program, its Skip, and under them what the row says of why, where it says something. */
 function Row({ run, row, programs, ...told }: { run: RunDetail; row: OwesRow; programs: readonly Program[] | undefined } & Skipping) {
   return (
     <div className="flex flex-col items-start gap-2 py-1.5 @xl/page:flex-row @xl/page:flex-wrap @xl/page:items-center @xl/page:gap-x-3">

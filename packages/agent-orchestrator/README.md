@@ -153,7 +153,10 @@ denial the runtime journalled, `reason: "ToolDenied"`, `source: "runtime"`, `typ
 `call` as a permission rule names it (`Bash(git push)`) and the `try` it belongs to, from 1, as fields a
 selector matches — `denied: Bash(git push)  · try 2` on a screen. It waits on nobody, holds no place in the
 fold, and is written once however many passes read it: what says it has been written already is the feed's
-own lines with that step and that try, counted, so a restarted daemon writes it neither again nor never.
+own lines with that step and that try, counted, so a restarted daemon writes it neither again nor never. A call the harness refused
+without judging it (its safety check gave no answer) is a line of its own words, `not checked: Bash(make)`, `reason: "ToolUnchecked"`:
+no rule would have let it through, so what proposes a grant selects `ToolDenied` alone. Claude Code says so only as the turn ends, so a
+call written `denied` while its session worked gains that line then, and its first line no longer counts among the try's judged ones.
 
 **A step's closeout is logged once, as JSON**, the same way: the first pass that reads a try's closeout writes a one-shot line,
 `reason: "ClosedOut"`, `closed out  · try 2`, and the daemon's log record of that line carries the closeout itself as its message
@@ -276,7 +279,8 @@ wf stats --json                            # what GET /api/stats answers
 - **`--view` answers one view** (`headline`, `factories` (every factory against the window before, and the machine), or a tab of the Stats page: `overview`, `steps`, `agents`, `skills`, `checks`) as JSON, each against the same number of days before its range and with no tallies; `all`, the default, is the whole read, and the only one with tallies, `--by` and `--line`. The overview also carries its Insights, worked out by four fixed rules (an agent refused more calls a try, runs taking longer, a step's checks failing, one call refused often) over the range and the window before; their bars are `INSIGHT_BARS` in `src/stats/insights.ts`, and the decision is proved by `contracts/stats-insight.contract.ts`.
 - **A refused call counts where each ended attempt's record says them**: every call each ended attempt of a try's
   own session was denied, one per call, where the runtime wrote `denials` on the end (`[]` for none denied); one end
-  without it leaves the try unmeasured (`deniedCallsOf`). `denied` is their mean per measured try (`0.5/try`); a step's row sums them,
+  without it leaves the try unmeasured (`deniedCallsOf`). A call nobody judged is no denial and is not counted (`deniedApart`,
+  `src/keys/denied-apart.ts`), though it breaks a skill's rule as any refused call does. `denied` is their mean per measured try (`0.5/try`); a step's row sums them,
   says how many of its tries were measured where not all (`3 (2 of 4)`), and names each call with its
   count. A try on codex or on a remote agent, whose harness cannot say, and a recheck's try, which
   ran no session, are not measured, so a day of only those reads `—`. Nor is an end from before 2026-09-30 that said no skills:
@@ -534,7 +538,8 @@ the peak of each try beside its request and limit (`tryPeakOf`); a peak is kept 
 sets no request from it. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
 variable to unset (`limitRefusal`). A session or a check the kernel killed a process of at its limit says so in its step's note — on the
 feed, `nemia get runs` and the run page — with the limit, the peak, and the knob to raise: the step's `memory:` where it names one, else
-`WF_MEMORY_LIMIT` (`outOfMemoryWords`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
+`WF_MEMORY_LIMIT` (`outOfMemoryWords`). One whose start was refused, as the wall refuses a folder that is not there, says why
+there too, each named check by its name, and so does a session whose harness ended before it began (`startErrorOf`). The runtime's record tells that kill apart from the machine's: `oomKills` counts the processes
 any OOM killer ended in the cgroup, `oom` the times its own limit was reached. A kill with no `oom` is the machine's: the whole machine
 ran out of memory, under the task's own limit. Its note says so, with the peak and the limit, and names fewer sessions at once
 (`WF_MAX_CONCURRENT`) or the machine's memory, never a limit knob, since a higher limit squeezes the machine further. A check the
@@ -1148,7 +1153,9 @@ runtime keeps a command's first word), and a denied write, by any file-editing t
 every file write against `Edit` rules alone. A path in the step's own directory is offered from it, `Edit(notes.md)`, since
 the next run's step works in a worktree named by its own id; any other absolute path is written `//path`, with this run's id
 as `*`. A call the step's own `disallowedTools:` may have denied is offered no rule, since a deny beats every allow: the offer names
-the deny rule instead. There is no verb that widens `allowedTools:` on a live run.
+the deny rule instead. A call nobody judged (`not checked: …`) is offered no rule either: none decided it, and a new try may pass; it
+stops a step that says `denials: fail` all the same, which went without the call. There is no verb that widens `allowedTools:` on a
+live run.
 
 Refused at load: any word but `fail`, and the key on `codex`, which records no denials (its fence is the sandbox): there the line
 would never stop anything.
@@ -1844,7 +1851,8 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   command node reads its first parent's files (`WF_PARENT_ARTIFACTS`) too. The network is open, and the rest of the home is out of reach: a
   tool's cache or folder that is not on `PATH` is given to steps and checks alike as a volume of the factory. A place that does not answer
   leaves the check unfiled, and the next pass asks again. A folder that holds the home or the store is refused, never given behind a weaker
-  wall. **A factory's programs, a need's fix and a server's upgrade run on the host**, outside the wall: the engine's `program` and
+  wall. A read-only folder that is not there, such as the artifacts folder of a step that ran no session, is left out, and the session or
+  the check starts. **A factory's programs, a need's fix and a server's upgrade run on the host**, outside the wall: the engine's `program` and
   `machine` harnesses are `privileged` (`HARNESSES`, `src/runtime-client.ts`), and no step, agent or workflow can name either. So a
   sign-in a program uses, such as the one that lands a run, stays with the program and is mounted into no session and no check.
 - **A run's steps are kept once, by digest**: the parsed steps (each with its agent's text) are one file, `steps.json`, in the frozen
@@ -2397,14 +2405,19 @@ each item is `{ kind, action, name, resourceVersion, body, labels, files }` (`CH
 acts on (`Card`, the one kind so far) and `action` one of `create`, `patch` or `delete`, and sign-off refuses an item whose action cannot be
 carried out, naming the field. `files` names files the run's own card carries, as `nemia get cards` lists them: a card filed carries each under its
 name by the same File id, no bytes copied, and a `patch` naming one replaces the card's files with them (an empty `files` keeps the card's
-own). A name the run's card does not carry, or any name in a run started from no card, writes `refused` naming the file and the card.
-`create` files each card under `<run>-<node>-<name>` with the item's labels and the run as its `from:`, so a name already
+own). Sign-off also refuses, back in the step's own session, what the store says of an item (`cardsRefused`, `src/card-node/listed-cards.store.ts`): a
+label value the run's factory does not take, judged of a `patch` by the labels it changes, as `nemia label` judges them, and a file name the
+run's card does not carry, or any name in a run started from no card. It names the field, the card and what to give instead.
+`create` files each card under `<run>-<node>-<name>` (past the 252 characters a card's name may be, `CARD_NAME_MOST`, its start and a digest of
+the whole: `filedNameOf`) with the item's labels and the run as its `from:`, so a name already
 there reads as filed and a retry files nothing twice; it goes by name alone, two cards may share a title. `patch` writes the whole body (null keeps
 the card's own) and the label edits through `replaceCard`, as `nemia apply` writes a card; `delete` removes the card. A `patch` or `delete`
 names the `resourceVersion` the step read. What is done to each card is one pure decision, `cardActOf` (`contracts/card-act.contract.ts`): a card
 that is gone, started, written since the step read it or the run's own is skipped, never failed, and a patch that already reads so is left. The
-node's `sent` is `{ cards: [{ card, act }], at }`, written once every card is done, with one line a card in the pass's notes; a card the door
-refuses (a label value its factory does not take) writes `refused` and is tried again on each pass. A delete does not compare the revision at the
+node's `sent` is `{ cards: [{ card, act, message }], at }`, written once every card is done, with one line a card in the pass's notes. A card
+refused for what its item says when the node comes to it (the factory stopped taking a label value after the sign-off, the run's card lost a
+file) is recorded `refused` with why in its `message`, the other cards are carried out and the run goes on to its end: a signed list never
+changes, so a person files or edits that card by hand. A card the store failed on writes the node's `refused` and is tried again on each pass. A delete does not compare the revision at the
 door, so a write landing between the read and the removal within one pass is lost.
 
 **A step says what it asks around its gate** as a field declared `"x-shape": "asks"` (`ASKS_SCHEMA`, `src/step-asks/step-asks.ts`), a list of
@@ -2651,7 +2664,10 @@ spec:
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
   runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes and the factory's generation, so a daemon that files a program another way stops each task filed the old way and files it again in one beat, and a beat after it, or a daemon restarted, files nothing twice. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
-  `contracts/programs-due.contract.ts`), so a factory taken away stops its programs.
+  `contracts/programs-due.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
+  the same id (a downgrade and the upgrade back, a factory removed and restored) is filed again, its stopped task forgotten first, with what
+  that task printed; one the runtime settled with no stop asked (its spawn refused) stays `Down` until its declaration changes, and a
+  daemon restarted does not bring it back.
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
   `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
@@ -3998,10 +4014,15 @@ reverts what a step writes there, and the brief, `wf start` and `nemia get facto
 
 A factory's harness settings ride beside them too: settings of a harness every session of its runs' steps on it is given, on top of
 the repository's own (`nemia edit factories/<factory>.<key> <json>`, kept as `harnessSettings` in the factory's own file,
-never in a template, and kept by adopt and upgrade). A factory sets `claude.attribution`, `claude.includeGitInstructions` and
-`claude.language` alone (`SETTABLE`, `src/harness-settings/harness-settings.ts`): each changes what a session writes or
-says and none what it may reach or run, and every other key is refused at the Factory door, at `wf start` and at each filing
-(`harnessSettingsRefusal`, `filedSettings`), since a list of what is allowed makes each new Claude Code setting a decision. A run
+never in a template, and kept by adopt and upgrade). A factory sets `claude.attribution`, `claude.includeGitInstructions`,
+`claude.language` and `claude.autoMode` alone (`SETTABLE`, `src/harness-settings/harness-settings.ts`): the first three change what a
+session writes or says, the last what auto mode's safety check reads as routine, and every other key is refused at the Factory door, at
+`wf start` and at each filing (`harnessSettingsRefusal`, `filedSettings`), since a list of what is allowed makes each new Claude Code
+setting a decision. `autoMode` takes `allow` and `environment` alone, each a list of lines in prose; `$defaults` is put first in a list
+that leaves it out, so Claude Code's own rules are kept (`autoModeLines`, proved by `contracts/auto-mode-lines.contract.ts`). It is the
+factory's because Claude Code reads `autoMode` from no project's settings file, where a repository could allow itself; and a deny rule
+is applied before the check, so no line lifts one. A step whose own settings are no JSON object is refused as it is filed where its
+factory sets any, never given less in silence. A run
 copies them at start onto its record as `harnessSettings`, and `filedConfig` lays each Claude Code step's own rendered settings over
 them in `config.claude.settings`, which the runtime hands the Agent SDK as `Options.settings`: the factory names them, the runtime
 carries them, as a Pod gives a container its configuration.
@@ -4136,8 +4157,11 @@ workflows, rules, instruction and settings — change through a Proposal (its st
 approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/`): the very objects apply takes, each at the
 `resourceVersion` it was read at, never what is the person's (volumes, harness settings, cost lines, revisions, template). A Factory's
 `settings` are named one by one: each named is set, `null` takes its value off, each left out is kept. They are judged as proposed and
-again as applied (`settingsAsked`, `src/propose/settings.verb.ts`): a setting nothing declares, a value of another type and one that stops
-a workflow from loading are refused, and the steps, agents, programs and hires are filled with the old settings and the new to say what
+again as applied (`settingsJudged`, `src/factory/settings/judged.verb.ts`), by the declaration of the template or, for a name it has none of, of a
+workflow the factory offers (`declarationsOf`): a setting nothing declares, a value of another type and one that stops
+a workflow from loading are refused, but a held setting nothing declares can be taken off. A write of the whole factory (`PUT
+/api/factories/<name>`) judges by the same function each setting it adds, changes or leaves out, and none it leaves as it is. For a
+proposal, the steps, agents, programs and hires are filled with the old settings and the new to say what
 the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
 approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
@@ -4680,7 +4704,8 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   for each denial of each attempt that ended, a call denied twice being two, whatever the attempt's turn signed and whatever came of its
   try, as `nemia stats` counts them. It is a root of its own trace, at the moment its attempt ended, and carries `run`, `task` (the
   session's task in the runtime), `tool`, `call` (the call as a permission rule names it, `Skill(look)`: a command's own words leave for
-  the collector with it) and the step's `factory`, `workflow`, `step` and `agent`. What is counted is marked on the run record
+  the collector with it), `unchecked` (why nobody judged the call, or `none`) and the step's `factory`, `workflow`, `step` and `agent`.
+  What is counted is marked on the run record
   (`deniedCounted`, each session's attempts from the first), by the pass that counts, before the span is made: a daemon restarted
   counts none twice, one that dies between the two loses that pass's, and a run started before the mark existed counts none.
 - **A finished run's timeline is spans, `run.timeline`, and no metric** (`TIMELINE_SPAN`, `timelineFacts` in `src/meter/step.ts`): one
@@ -5019,7 +5044,7 @@ has is refused, not handed off.
 with its size — before it removes anything, so a pass that reads the run mid-prune files nothing into a
 worktree about to go. The mark is a person's fact beside the record, composed on read as a cancellation is.
 `wf get runs` prints `(pruned)` beside the run, `wf decide` says when and what it kept, and the board's run page
-has a `pruned` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
+has a `torn down` row. The run waits on nobody, and the tick files nothing for it, whatever ask is written by hand. `wf retry` (with or
 without `--round`), `wf approve`, `--accept` and a merge are still offered and taken: the ask is written and the mark taken back in one transaction
 (`broughtBack`, `src/setup/brought-back.store.ts`), so an ask that is not written leaves the run pruned, and the next pass makes the worktree
 again. An ask made while the removal still runs is
@@ -5109,7 +5134,7 @@ later adds none to it, and who holds each is read off the factory as it is now, 
   done, False failed, Unknown still at work. Only the program that declares the duty now writes it, or a person, which is how one is skipped. It
   is for one asking (`--try`): an answer to an asking before is refused. It is no activity of the run, so it never restarts the teardown's delay.
 - **Late.** A duty not done `WF_DUTY_LATE_MINUTES` (60) after it was asked says on the run which program holds it, whether that program runs, and
-  the command that skips it. A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
+  the command that skips it, and still why it failed where its last answer was False (`asked.message`). A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
 - **No program holds it** (`HolderGone`): a setup goes on without it; a teardown duty keeps no worktree, and stays owed until a person skips it or
   a program that declares it again answers it. A factory whose file does not read changes nothing: the duty holds as it did.
 - **A run that goes on again is asked again.** A retry before the teardown is due finds everything as it was. Once a teardown duty was asked, a
@@ -5260,6 +5285,7 @@ holding a concurrency slot forever.
 | `src/harness/harness.ts` | the harnesses — pure: `HARNESSES`, `DEFAULT_HARNESS`, and a step on a remote agent, how it is named (`remoteNameOf`) and the keys it may not set (`REMOTE_REFUSED_KEYS`) |
 | `src/keys/keys.ts` | a step's keys read one each — pure: a value as written, the value the step carries, or the refusal that names the fix (`wordOf`, `contextOf`, `budgetOf`, `gateOf`, `slotOf`, `outputOf`), and skills or a system prompt a step's sessions cannot reach (`composedRefusal`) |
 | `src/keys/tools.ts` | a step's tool rules — pure: its `tools` (`toolsOf`), its allow and deny rules, a write named as anything but `Edit` refused (`rulesOf`), and the rule offered for a call a fenced step was denied (`allowRuleOf`, `disallowedBy`) |
+| `src/keys/denied-apart.ts` | a session's refused calls split once, for every reader: the judged ones, and those nobody judged, each with why (`deniedApart`, `refusedCallsOf`) — pure |
 | `src/former/former.ts` | a key under the name it had before — pure: `FORMER_KEYS`, and an agent's own `FORMER_OWN_KEYS` with its words (`harnessPromptNamed`), read in a file (`readKeys`) and on a frozen record (`asNamed`), written back in the form the file has (`formerKeyWritten`), and the fence a step asks for under either key (`modeOf`) |
 | `src/frontmatter/frontmatter.ts`, `frontmatter.verb.ts` | a frontmatter block as YAML 1.2 — pure: the one reader of every step, agent, skill and card (`readFrontmatter`, `frontmatterOrNull`), the former line form refused at its line, the YAML to write named (`inFormerForm`), a list key's value as its one string (`flatValue`), the one writer (`renderFrontmatter`), a key set or taken out (`withKey`), a former file rewritten (`rewriteFormer`); and `nemia frontmatter rewrite` (`FRONTMATTER_REWRITE`) |
 | `src/workflow/step-file.ts` | one step file — pure: read into a `Workflow` through each key's reader, an unknown key refused (`parseWorkflow`), and written back, the parser run backwards (`renderStep`) |
@@ -5319,6 +5345,7 @@ holding a concurrency slot forever.
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |
+| `src/feed/denied-once.ts` | a refused call as the feed's one-shot — pure: `ToolDenied` or `ToolUnchecked` (`denialOnce`), the key every one-shot is counted under (`onceKey`), and the `ToolDenied` lines a call later found unjudged gives back (`takenBack`) |
 | `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the teardown sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |

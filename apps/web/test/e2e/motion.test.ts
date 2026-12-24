@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
 import { scratch } from 'test-kit/scratch';
 import { WAITED } from '../waits.ts';
-import { boxOf, caught, same } from './caught.ts';
+import { boxOf, caught, COMES_MS, met, same, watched } from './caught.ts';
+import { atRest } from './checks.ts';
 import { builtIds, openStory, serveBuilt, storybookFor } from './stories/built.ts';
 
 let browser: Browser;
@@ -513,31 +514,36 @@ test(
   },
 );
 
-/** How much of its press's yellow the panel shows at each of `times` of its growth, in milliseconds, once it is caught growing. */
+/**
+ * Has the page watch for the panel growing, before the press, and answer how much of its press's yellow it shows at each of `times` of
+ * its growth, in milliseconds.
+ */
 const yellowAt = (page: Page, times: readonly number[]) =>
-  page.evaluate(
-    (times) =>
-      new Promise<{ colour: string; shown: number[] }>((done) => {
-        const look = () => {
-          const layer = document.querySelector('[data-morph] > [data-slot="morph-layer"]');
-          const fade = layer
-            ?.getAnimations({ subtree: true })
-            .find(
-              (one) =>
-                (one.effect as KeyframeEffect).pseudoElement === '::before' && (one as CSSTransition).transitionProperty === 'opacity',
-            );
-          if (!layer || !fade) return requestAnimationFrame(look);
-          fade.pause();
-          const shown = times.map((time) => {
-            fade.currentTime = time;
-            return Number(getComputedStyle(layer, '::before').opacity);
-          });
-          fade.play();
-          return done({ colour: getComputedStyle(layer, '::before').backgroundColor, shown });
-        };
-        look();
-      }),
-    times,
+  watched(
+    page,
+    "the panel's yellow fades as it grows",
+    '[data-morph] > [data-slot="morph-layer"]',
+    page.evaluateHandle((times) => {
+      const seen: { colour: string; shown: number[] }[] = [];
+      const look = () => {
+        const layer = document.querySelector('[data-morph] > [data-slot="morph-layer"]');
+        const fade = layer
+          ?.getAnimations({ subtree: true })
+          .find(
+            (one) => (one.effect as KeyframeEffect).pseudoElement === '::before' && (one as CSSTransition).transitionProperty === 'opacity',
+          );
+        if (!layer || !fade) return requestAnimationFrame(look);
+        fade.pause();
+        const shown = times.map((time) => {
+          fade.currentTime = time;
+          return Number(getComputedStyle(layer, '::before').opacity);
+        });
+        fade.play();
+        return seen.push({ colour: getComputedStyle(layer, '::before').backgroundColor, shown });
+      };
+      look();
+      return seen;
+    }, times),
   );
 
 /** The panel of what a press opens: the gate's modal, or a modal side sheet. */
@@ -559,17 +565,17 @@ test(
       const page = await openStory(browser, served.at, 'dark', id);
       try {
         const from = await boxOf(page, press);
-        const yellow = yours ? yellowAt(page, [0, 40, 75]) : null;
+        const yellow = yours ? await yellowAt(page, [0, 40, 75]) : null;
         const grown = await caught(page, press, PANEL);
         assert.ok(grown && grown.ms === 300, `${id} grows in 300 ms: ${grown?.ms}`);
         assert.ok(same(grown.from, from), `${id} starts on its press: ${JSON.stringify([grown.from, from])}`);
         if (yellow) {
-          const { colour, shown } = await yellow;
+          const { colour, shown } = await yellow();
           const ground = await page.locator(`${press} [data-cut-shape]`).evaluate((shape) => getComputedStyle(shape).backgroundColor);
           assert.equal(colour, ground, `${id} starts in its press's yellow`);
           assert.ok(shown[0] === 1 && shown[1] < 1 && shown[2] === 0, `and it is gone by 75 ms: ${shown}`);
         }
-        await page.waitForFunction((panel) => document.querySelector(panel)?.getAnimations({ subtree: true }).length === 0, PANEL);
+        await atRest(page.locator(PANEL), `${id} has grown`, COMES_MS);
         const back = await caught(page, () => page.keyboard.press('Escape'), PANEL);
         assert.ok(
           back && back.ms === 200 && same(back.to, from),
@@ -611,7 +617,7 @@ test('REFUSED: a card becomes the head of the run it started, once, and of no ot
         .locator('[data-page-fade]')
         .evaluate((element) => [getComputedStyle(element).opacity, element.getAnimations().length]);
       assert.deepEqual(around, ['1', 0], 'the page around it is whole and does not move');
-      await page.waitForFunction(() => document.querySelector('[data-travelled]')?.getAnimations({ subtree: true }).length === 0);
+      await atRest(page.locator('[data-travelled]'), 'the head has travelled', COMES_MS);
       assert.ok(same(move.to, await boxOf(page, '[data-travelled]')), 'and it ends in its own place');
     } finally {
       await page.context().close();
@@ -623,38 +629,41 @@ test('REFUSED: a card becomes the head of the run it started, once, and of no ot
 const GROWN = '[data-slot="grow-surface-surface"]';
 
 /**
- * Has the page hold the next growth or fold of the surface at its first frame and answer it: how long it takes, and the surface's box,
- * ground and cut at its two ends; none where it is drawn at once.
+ * Has the page watch for the next growth or fold of the surface, `move`, before the press, hold it at its first frame
+ * and answer it: how long it takes, and the surface's box, ground and cut at its two ends; none where it is drawn at once.
  */
-const growth = (page: Page) =>
-  page.evaluate(
-    (part) =>
-      new Promise<{ ms: number; ends: { box: DOMRect; ground: string; cut: string; shape: string }[] } | null>((done) => {
-        const was = document.querySelector(part) !== null;
-        const look = () => {
-          const surface = document.querySelector(part);
-          const moves = surface?.getAnimations() ?? [];
-          if (was !== (surface !== null) && moves.length === 0) return done(null);
-          if (!surface || moves.length === 0) return requestAnimationFrame(look);
-          const ms = Math.max(...moves.map((one) => Number(one.effect?.getComputedTiming().endTime)));
-          const ends = [0, ms - 0.001].map((time) => {
-            for (const one of moves) {
-              one.pause();
-              one.currentTime = time;
-            }
-            const { backgroundColor, borderTopRightRadius } = getComputedStyle(surface);
-            const shape = getComputedStyle(surface).getPropertyValue('corner-top-right-shape');
-            return { box: surface.getBoundingClientRect().toJSON(), ground: backgroundColor, cut: borderTopRightRadius, shape };
-          });
-          for (const one of moves) {
-            one.currentTime = 0;
-            one.play();
-          }
-          return done({ ms, ends });
-        };
-        look();
-      }),
+const growth = (page: Page, move: string) =>
+  watched(
+    page,
+    move,
     GROWN,
+    page.evaluateHandle((part) => {
+      const seen: ({ ms: number; ends: { box: DOMRect; ground: string; cut: string; shape: string }[] } | null)[] = [];
+      const was = document.querySelector(part) !== null;
+      const look = () => {
+        const surface = document.querySelector(part);
+        const moves = surface?.getAnimations() ?? [];
+        if (was !== (surface !== null) && moves.length === 0) return seen.push(null);
+        if (!surface || moves.length === 0) return requestAnimationFrame(look);
+        const ms = Math.max(...moves.map((one) => Number(one.effect?.getComputedTiming().endTime)));
+        const ends = [0, ms - 0.001].map((time) => {
+          for (const one of moves) {
+            one.pause();
+            one.currentTime = time;
+          }
+          const { backgroundColor, borderTopRightRadius } = getComputedStyle(surface);
+          const shape = getComputedStyle(surface).getPropertyValue('corner-top-right-shape');
+          return { box: surface.getBoundingClientRect().toJSON(), ground: backgroundColor, cut: borderTopRightRadius, shape };
+        });
+        for (const one of moves) {
+          one.currentTime = 0;
+          one.play();
+        }
+        return seen.push({ ms, ends });
+      };
+      look();
+      return seen;
+    }, GROWN),
   );
 
 test(
@@ -666,20 +675,20 @@ test(
       const page = await openStory(browser, served.at, 'dark', id, { still });
       try {
         await page.keyboard.press('Escape');
-        await page.locator(GROWN).waitFor({ state: 'detached' });
+        await met(page, 'what the story grew has folded', GROWN, (timeout) => page.locator(GROWN).waitFor({ state: 'detached', timeout }));
         const fab = page.getByRole('button', { name: 'Add a catalog' });
         const [from, yellow] = [
           await boxOf(page, '[data-variant="fab"]'),
           await fab.evaluate((it) => getComputedStyle(it).backgroundColor),
         ];
-        const grows = growth(page);
-        await fab.click();
-        const grown = await grows;
-        await page.waitForFunction((part) => document.querySelector(part)?.getAnimations().length === 0, GROWN);
+        const grows = await growth(page, 'the FAB grows once it is pressed');
+        await fab.click({ timeout: COMES_MS });
+        const grown = await grows();
+        await atRest(page.locator(GROWN), 'the plate has grown', COMES_MS);
         const plate = await boxOf(page, GROWN);
-        const folds = growth(page);
+        const folds = await growth(page, 'the plate folds on Escape');
         await page.keyboard.press('Escape');
-        const folded = await folds;
+        const folded = await folds();
         if (still) {
           assert.deepEqual([grown, folded], [null, null], 'nothing moves for a person who asked for that');
           continue;
@@ -726,23 +735,29 @@ test(
         try {
           assert.deepEqual(await named(page, 'body'), [], 'what waited at the first read does not move');
           const rings = await page.locator('[data-wait-ring]').count();
-          const came = page.evaluate(
-            ([still, rings]) =>
-              new Promise<void>((done) => {
+          const came = await watched(
+            page,
+            `${id} draws what newly waits`,
+            still ? '[data-wait-ring]' : '[data-arrives]',
+            page.evaluateHandle(
+              ([still, rings]) => {
+                const seen: true[] = [];
                 const look = () => {
                   const there = still
                     ? document.querySelectorAll('[data-wait-ring]').length > Number(rings)
                     : document.querySelector('[data-arrives]');
                   if (!there) return requestAnimationFrame(look);
                   for (const one of document.getAnimations()) if (one instanceof CSSAnimation) one.pause();
-                  return done();
+                  return seen.push(true);
                 };
                 look();
-              }),
-            [still, rings] as const,
+                return seen;
+              },
+              [still, rings] as const,
+            ),
           );
           await page.getByRole('button', { name: press }).click();
-          await came;
+          await came();
           assert.deepEqual(
             await named(page, still ? 'body' : '[data-arrives]'),
             still ? [] : [edge, 'wait-ring 320 1'],
@@ -750,7 +765,9 @@ test(
           );
           assert.deepEqual(await named(page, '[data-wait-edge]:not([data-arrives])'), [], 'and no other row moves');
           await page.evaluate(() => document.getAnimations().forEach((one) => one.finish()));
-          await page.locator('[data-arrives]').waitFor({ state: 'detached' });
+          await met(page, `${id} has arrived`, '[data-arrives]', (timeout) =>
+            page.locator('[data-arrives]').waitFor({ state: 'detached', timeout }),
+          );
           await page.evaluate(() =>
             document.querySelectorAll('[data-wait-ring]').forEach((ring) => ring.replaceWith(ring.cloneNode(true))),
           );
@@ -775,7 +792,7 @@ test(
         await button.hover();
         await page.mouse.down();
         await page.locator('[data-approve][data-pressed]').waitFor();
-        await page.waitForFunction(() => document.querySelector('[data-approve]')?.getAnimations({ subtree: true }).length === 0);
+        await atRest(page.locator('[data-approve]'), 'the button has dipped', COMES_MS);
         const shape = await boxOf(page, '[data-approve] [data-cut-shape]');
         assert.ok(Math.abs(shape.width / rest.width - (still ? 1 : 0.97)) < 0.002, `the shape is drawn at ${shape.width / rest.width}`);
         assert.ok(same(await boxOf(page, '[data-approve]'), rest), 'what takes the press keeps its box');
@@ -923,5 +940,67 @@ test('a choice made opens its cut in 200 ms, its ground turning over; under redu
       assert.ok(times.length > 0 && times.every((time) => time === 200), `${id} moves in 200 ms: ${times}`);
     });
     await opened(id, true, async (page) => assert.deepEqual(await moved(page), [], `${id} is drawn at once`));
+  }
+});
+
+/** The moves a switch started since `listened`, kept on it: what moved, for how long and by which curve. */
+type Turning = HTMLElement & { ran?: { what: string; time: string; curve: string }[] };
+
+/**
+ * Presses the switch named `name` with the mouse and answers what that moved, once every move it started has ended: the time and the
+ * curve of each transition of a cut, how many of the ticks', how many in all, and the plate's cut at rest, by the shape its line is
+ * clipped to.
+ */
+async function turned(page: Page, name: string) {
+  const held = page.locator('[data-slot="switch"]', { hasText: name });
+  const was = await held.evaluate((element: Turning) => {
+    const listening = element.ran !== undefined;
+    element.ran = [];
+    if (listening) return element.hasAttribute('data-selected');
+    element.addEventListener('transitionrun', ({ target, pseudoElement, propertyName }) => {
+      const style = getComputedStyle(target as Element, pseudoElement);
+      const at = style.transitionProperty.split(', ').indexOf(propertyName);
+      const curve = style.transitionTimingFunction.split(/, (?![^(]*\))/)[at] ?? '';
+      if (!propertyName.startsWith('--'))
+        element.ran?.push({ what: propertyName, time: style.transitionDuration.split(', ')[at] ?? '', curve });
+    });
+    return element.hasAttribute('data-selected');
+  });
+  await held.click();
+  await page.locator(`[data-slot="switch"]${was ? ':not([data-selected])' : '[data-selected]'}`, { hasText: name }).waitFor();
+  return held.evaluate(async (element: Turning) => {
+    await Promise.allSettled(element.getAnimations({ subtree: true }).map((one) => one.finished));
+    await new Promise(requestAnimationFrame);
+    const ran = element.ran ?? [];
+    const plate = element.dataset.labelPosition === 'start' ? element.querySelector('[data-slot="switch-track"]')! : element;
+    return {
+      cuts: ran.filter(({ what }) => what === 'clip-path').map(({ time, curve }) => `${time} ${curve}`),
+      ticks: ran.filter(({ what }) => what === 'scale').length,
+      moved: ran.map(({ what }) => what),
+      shape: getComputedStyle(plate, '::before').clipPath,
+    };
+  });
+}
+
+test("a switch's cut opens once a press and closes once, in 300 ms; under reduced motion it is drawn at once", WAITED, async () => {
+  const curve = '0.3s cubic-bezier(0.34, 1.45, 0.5, 1)';
+  for (const [name, layers, cut] of [
+    ['Skills', 2, 10],
+    ['Allow bare', 1, 9],
+  ] as const) {
+    const open = (shape: string) => shape.includes(`100% ${cut}px`);
+    await opened('look-pendingswitch--turns', false, async (page) => {
+      const on = await turned(page, name);
+      assert.deepEqual([on.cuts, on.ticks], [Array(layers).fill(curve), 1], `${name}: each layer of the plate opens once, its ticks too`);
+      assert.ok(open(on.shape), `${name}, on, is cut: ${on.shape}`);
+      const off = await turned(page, name);
+      assert.deepEqual([off.cuts, off.ticks], [Array(layers).fill(curve), 1], `${name}: and closes once`);
+      assert.ok(!open(off.shape), `${name}, off, is square: ${off.shape}`);
+    });
+    await opened('look-pendingswitch--turns', true, async (page) => {
+      const on = await turned(page, name);
+      assert.deepEqual(on.moved, [], `${name}: nothing moves`);
+      assert.ok(open(on.shape), `${name} is cut at once: ${on.shape}`);
+    });
   }
 });

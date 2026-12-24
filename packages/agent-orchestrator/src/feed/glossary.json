@@ -193,6 +193,16 @@
       "type": "Reason"
     },
     {
+      "term": "Tool denied",
+      "meaning": "a Warning line about a step, `ToolDenied`: one for each call its session was refused by a rule or by a judgement, its word `denied: <call>`. What proposes a grant selects it.",
+      "type": "Reason"
+    },
+    {
+      "term": "Tool unchecked",
+      "meaning": "a Warning line about a step, `ToolUnchecked`: one for each call the harness refused without judging it, its word `not checked: <call>`. No rule would have let it through, so nothing offers one.",
+      "type": "Reason"
+    },
+    {
       "term": "Run's line",
       "meaning": "a line of one run, or of one of its steps, naming each by id.",
       "type": "RunLine"

@@ -14,7 +14,7 @@ import { approvalsOf } from '../wait-point/wait-point.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { feedPhase, feedWords, LINE_WORDS, type FeedCloseout, type FeedDenial, type Once } from './index.ts';
 import { closeoutOf, closeoutTold, saidCount, waitingOf } from '../views/views.verb.ts';
-import { engineWord, killedMemoryOf, parkedOf } from '../views/views-words.ts';
+import { engineWord, killedMemoryOf, parkedOf, startErrorOf } from '../views/views-words.ts';
 import { denialText, type TaskView } from '../runtime-client.ts';
 import { taskTryOf, turnTryOf, type Run } from '../record/record.ts';
 import { holdsOf, type ParentRun, type Wait } from '../wait/wait.ts';
@@ -66,6 +66,7 @@ export function wordFeed(
       waitingOf: waitingOf(views),
       parkedOf: (taskId) => parkedOf(views.get(taskId)),
       memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
+      startErrorOf: (taskId) => startErrorOf(views.get(taskId)),
       holds: holdsOf(run, admission.parent),
       asking: admission.asking,
       waitShownOf,
@@ -184,8 +185,8 @@ function faultsOf(run: Run, r: RunRead) {
 
 /**
  * Every call the sessions of `run`'s steps have been denied, as the pass read their views: the step, the try its task was filed for
- * (`taskTryOf`, from 1) and the call in the runtime's words (`denialText`), in the order the runtime journalled them — each attempt of
- * the step's task in order, ended or not, and each denial of it.
+ * (`taskTryOf`, from 1), the call in the runtime's words (`denialText`) and why nobody judged it, in the order the runtime journalled
+ * them — each attempt of the step's task in order, ended or not, and each denial of it.
  *
  * It is the whole of what the step's task was denied, not what is new: the feed's own lines say which have been written already
  * (`denialLines`), so the pass carries nothing between passes and a restarted daemon writes a denial neither again nor never. An earlier
@@ -198,7 +199,13 @@ function denialsOf(run: Run, r: RunRead) {
     const view = r.views.get(run.steps[step.name]?.taskId ?? '');
     const tried = taskTryOf(run, step.name);
     for (const attempt of view?.state.attempts ?? [])
-      for (const denial of attempt.denials ?? []) out.push({ step: step.name, try: tried, call: denialText(denial) });
+      for (const denial of attempt.denials ?? [])
+        out.push({
+          step: step.name,
+          try: tried,
+          call: denialText(denial),
+          ...(denial.unchecked === undefined ? {} : { unchecked: denial.unchecked }),
+        });
   }
   return out;
 }

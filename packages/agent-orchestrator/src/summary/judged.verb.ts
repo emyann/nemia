@@ -32,6 +32,7 @@ import { asksOfAPerson, RUN_PHASE_IN_PLAY } from '../phase/phase.ts';
 import { waitingSinceOf } from '../timeline/index.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import type { StepSpec } from '../step/step.ts';
+import type { RefusedCalls } from '../keys/index.ts';
 import type { ProgramStanding } from '../program/program.ts';
 import type { CheckVerdict } from '../check/index.ts';
 import {
@@ -183,8 +184,9 @@ export type RunHolding = {
  * `approve` is what `nemia get runs` asks of you for a step waiting at its gate, on a run nobody called off and with no send-back asked
  * for: `approve plan` (`onYouWords`). Null for any other step — one not gated, not signed off yet, approved, or sent back.
  *
- * `denied` is what the harness denied the step's current try, off the engine's record of each ended attempt (`deniedOf`, the same views):
- * `calls`, each as a permission rule names it (`Skill(look)`, `Bash(pytest)`), once each in the order first denied, and `words`, the line
+ * `denied` is what the harness refused the step's current try, off the engine's record of each ended attempt (`deniedOf`, the same views):
+ * `calls`, the judged ones, each as a permission rule names it (`Skill(look)`, `Bash(pytest)`), once each in the order first denied,
+ * `unchecked`, those nobody judged, each with why, and `words`, the line
  * `nemia get runs` and `nemia decide` say (`deniedWords`: five named, the rest counted). Beside the status, never in it: the status is the
  * sentence a person reads, and its codes (`StepCodes`) what a screen compares. Null for a step denied nothing — and for one whose harness
  * cannot say.
@@ -200,7 +202,7 @@ export type StepNeeds = {
   needs: string | null;
   waitingFor: { words: string; advice: string } | null;
   approve: string | null;
-  denied: { words: string; calls: string[] } | null;
+  denied: { words: string; calls: string[]; unchecked: RefusedCalls['unchecked'] } | null;
   sessionUnread: string | null;
   queuedFor: { task: QueuedTask; wait: QueuedFor } | null;
 };
@@ -696,6 +698,9 @@ const sessionOf = (taskId: string | null | undefined, view: ReturnType<Views['ge
   return taskId && attempt !== undefined ? nameFor(taskId, attempt) : null;
 };
 
+/** The `denied` of a step's needs: the reading's `words`, and the calls `refused` it, the judged apart from the others. */
+const deniedNeeds = (words: string, { denied, unchecked }: RefusedCalls) => ({ words, calls: [...denied], unchecked });
+
 /**
  * What a person has to know to act on a step (`StepNeeds`), off the views the request already read, with no observation of its own: its
  * current try's closeout, the engine's word for its task, and what the run established of it (`judge`) — for a step at its gate that waits
@@ -726,7 +731,7 @@ export function needsOf(run: Run, name: string, views: Views, judged: Pick<Judge
         }
       : null,
     approve: atGate ? (onYouWords({ steps: [{ name, reason }], waitingOnYou: [name] })[0] ?? null) : null,
-    denied: denied && view && taskId ? { words: denied, calls: deniedOf(views)(taskId) } : null,
+    denied: denied && view && taskId ? deniedNeeds(denied, deniedOf(views)(taskId)) : null,
     sessionUnread: unreadOf(view),
     queuedFor: queuedOf(run, name, views),
   };

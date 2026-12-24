@@ -12,7 +12,7 @@ const MADE = 'second-factory';
 /** The factory whose create the person leaves before the api answers it, taken back too. */
 const LEFT = 'left-factory';
 
-/** The parameters the page changes, as Create sends them: in the order sdlc declares them, not the one they were filled in. */
+/** The settings the page changes, as Create sends them: in the order sdlc declares them, not the one they were filled in. */
 const SETS = ['requiredLabels=area work', 'areas=api, web'];
 
 /** A template no factory can be made from: Nemia has none of the name. */
@@ -59,7 +59,7 @@ function sentAs(body: unknown, wanted: object) {
 
 /**
  * The form left while its create is out, held here until the person is on Home: the factory is made by the real api, from sdlc with no
- * parameter sent, since none was changed, and the person stays where they went.
+ * setting sent, since none was changed, and the person stays where they went.
  */
 async function leavesBeforeMade(page: Page) {
   let release = () => {};
@@ -107,9 +107,9 @@ async function picksAfterUnknown(page: Page) {
   if (await create.isDisabled()) throw new Refused('Create is offered once a template is picked — it waits');
 }
 
-/** Two folded parameters filled, the last declared first: what Create then sends is `SETS`. */
-async function setsParameters(page: Page) {
-  await formOf(page).getByRole('button', { name: 'More parameters' }).click();
+/** Two folded settings filled, the last declared first: what Create then sends is `SETS`. */
+async function setsSettings(page: Page) {
+  await formOf(page).getByRole('button', { name: 'More settings' }).click();
   await formOf(page).getByRole('textbox', { name: 'areas' }).fill('api, web');
   await formOf(page).getByRole('textbox', { name: 'requiredLabels' }).fill('area work');
 }
@@ -168,7 +168,7 @@ async function opensFromTheDrawer(page: Page) {
 export default {
   /**
    * A factory created in a store that already holds some: from sdlc's page in the Library, whose link opens the form on sdlc, left
-   * once while its create is out, then from an address naming no template, one picked and its parameters set, to the new factory, filed by
+   * once while its create is out, then from an address naming no template, one picked and its settings set, to the new factory, filed by
    * the real api; then the sidebar's + on a phone. Both factories and their folders are taken back.
    */
   name: 'new-factory',
@@ -178,7 +178,7 @@ export default {
       await opensOnTheTemplate(page);
       await leavesBeforeMade(page);
       await picksAfterUnknown(page);
-      await setsParameters(page);
+      await setsSettings(page);
       await makesASecond(page);
       await opensFromTheDrawer(page);
     } finally {

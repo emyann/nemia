@@ -37,7 +37,8 @@ import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf, accessTogether, widenedLines } from './access.ts';
 import type { AccessPair } from './settings-access.ts';
-import { settingsAsked, type SettingsSent } from './settings.verb.ts';
+import type { SettingsSent } from '../factory/settings/judged.verb.ts';
+import { settingsAsked } from './settings.verb.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
@@ -253,9 +254,7 @@ const proposalNameOf = (proposer: string) => {
  */
 const settingsAccess = (place: ProposalPlace, factory: string, object: ProposedObject) => {
   const asked = object.kind === 'Factory' ? recordOf(object.spec)?.settings : undefined;
-  return asked === undefined
-    ? Effect.succeed<readonly AccessPair[]>([])
-    : Effect.map(settingsAsked(place.home, factory, asked as SettingsSent), (judged) => judged.access);
+  return asked === undefined ? Effect.succeed<readonly AccessPair[]>([]) : settingsAsked(place.home, factory, asked as SettingsSent);
 };
 
 /**

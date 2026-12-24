@@ -1,6 +1,6 @@
 /**
  * A template rendered into a factory's tree: the tests' team exported, rendered back, and loaded by today's reader as the team itself
- * loads, its hires filling the steps; a parameter given where a document names it; and what today's folder has no line for refused by
+ * loads, its hires filling the steps; a setting given where a document names it; and what today's folder has no line for refused by
  * name.
  */
 import { describe, test } from 'vitest';
@@ -37,7 +37,7 @@ function exported() {
 /** The template `dir` rendered with `sets`, written into a new tree. */
 function rendered(dir: string, sets: string[] = []) {
   const read = openTemplate(dir);
-  const out = renderFactory(read, resolveSettings(declaredSettings(read.folder, read.text), sets).settings, ['stats-review']);
+  const out = renderFactory(read, resolveSettings(declaredSettings(read.folder, read.text), sets, {}).settings, ['stats-review']);
   const tree = scratch('wf-render-tree-');
   for (const file of out.files) {
     fs.mkdirSync(path.dirname(path.join(tree, file.path)), { recursive: true });
@@ -427,7 +427,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     });
     assert.match(renderFactory(openTemplate(dir), {}, []).refusals.join('\n'), /^RULES\.md opens with a frontmatter block/);
   });
-  test('REFUSED by name: a trigger whose selector a parameter renders unreadable, the parameter named; a readable one is wired', () => {
+  test('REFUSED by name: a trigger whose selector a setting renders unreadable, the setting named; a readable one is wired', () => {
     const { dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {
       spec.settings = { ...spec.settings, doorLabel: { type: 'string', default: '' } };
@@ -485,7 +485,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.deepEqual(programs?.keeper?.states, { ready: ['Queued', 'Ready'] });
     assert.equal('states' in (programs?.plain ?? {}), false);
   });
-  test('the values each label key takes, rendered from a parameter into the wiring; a word no label is refused naming it; empty wires none', () => {
+  test('the values each label key takes, rendered from a setting into the wiring; a word no label is refused naming it; empty wires none', () => {
     const { dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {
       spec.settings = { ...spec.settings, v: { type: 'string', default: '' } };
@@ -505,7 +505,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.deepEqual(none.refusals, []);
     assert.equal('labelValues' in none.wiring, false);
   });
-  test('the label keys every card carries, rendered from a parameter into the wiring; a key no label takes is refused naming it; empty wires none', () => {
+  test('the label keys every card carries, rendered from a setting into the wiring; a key no label takes is refused naming it; empty wires none', () => {
     const { dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {
       spec.settings = { ...spec.settings, v: { type: 'string', default: '' } };
@@ -520,7 +520,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.equal(refused.wiring.requiredLabels, undefined);
     assert.equal('requiredLabels' in rendered(dir, ['v=']).out.wiring, false);
   });
-  test("the radius's globs, rendered from parameters into the wiring and the factory's file, and the first workflow passed through", () => {
+  test("the radius's globs, rendered from settings into the wiring and the factory's file, and the first workflow passed through", () => {
     const { dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {
       spec.settings = { ...spec.settings, g: { type: 'string', default: '' } };

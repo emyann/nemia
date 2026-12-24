@@ -8,8 +8,8 @@ import { WriteRefusal } from '@/lib/api/read';
 import { refusalPlaceOf, templateChoiceOf, type RefusalPlace, type TemplateChoice } from '@/lib/factoryForm';
 import type { FactoryMade } from '@/lib/factoryStep';
 import { offeredTemplates } from '@/lib/packages';
-import { parameterReadsOf, setsOf, startWordOf } from '@/lib/templateParameters';
-import { TemplateParameters } from './TemplateParameters';
+import { settingReadsOf, setsOf, startWordOf } from '@/lib/templateSettings';
+import { TemplateSettings } from './TemplateSettings';
 
 /** The value of the tile that makes an empty factory: a word no template can be named. */
 const NONE = '/none';
@@ -71,7 +71,7 @@ function Refused({ place, words }: { place: Exclude<RefusalPlace, 'name'>; words
 }
 
 /**
- * What the form holds and does: the name and the template chosen, its parameters' values, the create that is out or refused, and where
+ * What the form holds and does: the name and the template chosen, its settings' values, the create that is out or refused, and where
  * the refusal is said. The choice is read again from `templates` each time (`templateChoiceOf`), and an edit of what caused a refusal
  * takes it away.
  */
@@ -88,7 +88,7 @@ function useFactoryForm(
   const offered = offeredTemplates(templates);
   const choice = templateChoiceOf({ asked, picked, readable: offered.filter(readable).map((t) => t.metadata.name) });
   const chosen = choice.kind === 'template' ? offered.find((t) => t.metadata.name === choice.name && readable(t)) : undefined;
-  const reads = parameterReadsOf(chosen?.spec.parameters ?? {});
+  const reads = settingReadsOf(chosen?.spec.settings ?? {});
   const kept = given.template === chosen?.metadata.name ? given.values : {};
   const values = Object.fromEntries(reads.map((read) => [read.name, kept[read.name] ?? startWordOf(read)]));
   const create = useMutation({
@@ -124,8 +124,8 @@ function useFactoryForm(
     },
     reads,
     values,
-    onValue: (parameter: string, value: string) => {
-      setGiven({ template: chosen?.metadata.name ?? '', values: { ...values, [parameter]: value } });
+    onValue: (setting: string, value: string) => {
+      setGiven({ template: chosen?.metadata.name ?? '', values: { ...values, [setting]: value } });
       edited('template');
     },
     refused,
@@ -144,7 +144,7 @@ function useFactoryForm(
 
 /**
  * The template the factory is made from: a tile for each offered, one Nemia cannot read disabled with its problems, and No template last;
- * under them what the chosen one gives and its parameters, then its refusal.
+ * under them what the chosen one gives and its settings, then its refusal.
  */
 function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
   const { chosen, refused } = form;
@@ -171,7 +171,7 @@ function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
       {chosen !== undefined && (
         <>
           <Gives template={chosen} />
-          <TemplateParameters
+          <TemplateSettings
             key={chosen.metadata.name}
             template={chosen}
             reads={form.reads}
@@ -188,8 +188,8 @@ function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
 
 /**
  * The one form that creates a factory, of the New factory page and of the welcome's factory step: a name, the template it is made from
- * or none, and that template's parameters, those it asks open and the rest folded. It starts on the template the address asks, or the
- * first one offered. A parameter left at its default is not sent, and another template picked starts its fields again. A refusal is said
+ * or none, and that template's settings, those it asks open and the rest folded. It starts on the template the address asks, or the
+ * first one offered. A setting left at its default is not sent, and another template picked starts its fields again. A refusal is said
  * in the api's words beside what caused it (`refusalPlaceOf`): under the name, which takes the focus, under the template, or beside
  * Create; it goes once what caused it is edited. Once the api answered, the factories are read again and `onMade` is told the factory's
  * name and how it was made, unless the person has left the form by then: they stay where they went.

@@ -227,13 +227,9 @@ follows the spec.
   `primary`. What is drawn on that ink takes `surface`, the ground the ink
   is read on, so each pair is the text's own turned over. Selection and
   state are ink, so `primary` keeps one meaning: your move.
-- **Switch, selected:** `--md-comp-switch-selected-track-color` and
-  `--md-comp-switch-selected-icon-color` are `on-surface`, where Material has
-  `primary` and the kit `on-primary-container`;
-  `--md-comp-switch-selected-handle-color` is `surface`, where Material has
-  `on-primary`; `--md-comp-switch-selected-hover-handle-color` is
-  `surface-container-highest`, one tonal step off the resting handle, where
-  Material has `primary-container`.
+- **Switch:** a plate that says On or Off in a cell (*The switch*), where
+  Material has a pill and a round handle that slides. It is drawn by a recipe,
+  so it reads none of Material's switch tokens.
 - **Checkbox, selected:** `--md-comp-checkbox-selected-container-color` is
   `on-surface`, where Material has `primary`;
   `--md-comp-checkbox-selected-icon-color` is `surface`, where Material has
@@ -298,7 +294,7 @@ a box in a box in a box; what would be a third box is a rule or a gap.
 | Frame | `surface-container-low` | a cut frame: a card, a framed table, a pane |
 | Inset | `surface-container` | a group inside a frame |
 | Raised | `surface-container-high` | what floats over the page: a menu, a popover, a sheet, a hovered row |
-| Control | `surface-container-highest` | the resting fill of a control: a quiet button, a field, a chip, a tag, a switch that is off |
+| Control | `surface-container-highest` | the resting fill of a control: a quiet button, a field, a chip, a tag |
 
 `surface`, `surface-dim`, `surface-bright` and `surface-variant` are the
 kit's: the board's own parts write none of them.
@@ -355,7 +351,8 @@ Everything a person selects or sets is ink, never yellow and never violet:
   slider's track, an icon a person can press.
 - **Focus** is the kit's ring: 3 pixels of `secondary`, which is ink here,
   2 pixels off the control, drawn at once with no transition, the same on
-  every control. The look's own parts draw the same ring in the same ink.
+  every control but the switch, where it stands 6 off to clear the ticks. The
+  look's own parts draw the same ring in the same ink.
 - **A row that is pressed answers the pointer.** A table's row, a list's
   item and a tab that lead somewhere take the state layer under the
   pointer, as the kit's interactive row does; a row that leads nowhere
@@ -369,7 +366,7 @@ a view: one filled button, and nothing else.
 
 The theme says this whole. `primary` is the yellow, so the kit's filled
 button is right as it comes. `secondary` and `tertiary` are ink, so the
-kit's selected and tonal parts are neutral as they come. The kit's switch,
+kit's selected and tonal parts are neutral as they come. The kit's
 checkbox, radio, slider, primary tab, text button and selected standard
 icon button take ink through the component tokens the reference block
 writes (see *Where we differ from Material*), so yellow is drawn on no kit
@@ -626,8 +623,8 @@ right corner, on a button, a frame and a tag alike:
 - what is stuck on, a tag, has a cut corner; a sticker that carries a
   number is rounded, and only a sticker is;
 - what is set or typed into (a field, a switch, a box, a tab, an outlined
-  button) is square, but for the one chosen among a few, which is cut
-  (*Choices*).
+  button) is square, but for the one chosen among a few and a switch that is
+  on, which are cut (*Choices*, *The switch*).
 
 Two cuts are drawn as a bevelled corner (`corner-shape`), not as a clip: the
 FAB's, 16 pixels, and the plate's it grows into, 12. The kit grows a surface
@@ -683,6 +680,29 @@ small radios under its tiles, with no letter.
 all in one column. They go side by side once each has about 14rem of its own
 place: 28rem for two, 42 for three, 56 for four. Five or more are stacked, and
 so are a question's options.
+
+## The switch
+
+A switch is a plate that says On or Off, in the mono face, in a cell of its
+own. The part is the kit's `Switch`, or `PendingSwitch` where its change may
+still be out; the look is one recipe (`look/switch.recipe.ts`).
+
+- **The label inside,** for a short name, alone or beside others: a plate 36
+  pixels tall, the cell at its left, then the label on one line. It is pressed
+  48 pixels high.
+- **The label outside,** for a settings row with a line that explains it: the
+  words at the left, the cell alone at the right, 52 by 34. The whole row is
+  pressed.
+
+Off, it is square in an `outline-variant` hairline. On, the cell is turned
+over to ink with its word in `background`, the line is ink, the top right
+corner is cut and each other corner takes a small tick, 4 pixels outside,
+which the focus ring clears. It is ink and never yellow: a switch is a state,
+not a move that waits.
+
+The word is drawn and never read out: a screen reader hears the switch's name
+and its own state. At 11 pixels it is under the 13 px floor of *Sizes*, as a
+factory mark's letters are: the cut, the ticks and the ink say the same.
 
 ## Glyphs and marks
 
@@ -779,9 +799,9 @@ press: a step that newly waits on the person, and a count that changed.
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
 | A level of a tree opens or closes | its rows come or fade, and the rows below travel | 300, and 200 to fade | emphasized decelerate |
-| A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | standard |
+| A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | a small bounce |
 | A press | dips to 97 % while it is held | 100 | standard |
-| A switch is turned | its handle slides across | 350 | standard |
+| A switch is turned | its cut opens and its ticks step out as its colours turn over; turned off, they go back | 300, and 150 for the colours | a small bounce |
 | The drawer is swiped away | follows the finger, then goes the rest of the way | 200 at most | emphasized accelerate |
 | A snackbar or a badge goes | fades | 200 | the kit's |
 | A count changes | the old figure rolls out, the new one in | 160 | standard decelerate |
@@ -797,7 +817,8 @@ of the Stats pages. The frame: the sidebar, the head and the machine bar,
 though a count they hold may roll. A whole new page of results (a pager, a sort
 or a filter): the rows of a table or a grid list never travel. What a page
 shows as it is first read. Nothing loops,
-bounces, overshoots, tilts, drifts behind the page or follows the scroll.
+tilts, drifts behind the page or follows the scroll. A small bounce is a
+matter of judgement, by Material 3's motion guidance.
 
 **How much.** One press moves its cause and its result, two things at most,
 besides a gap that closes. No move runs past 350 ms, its delay included.
@@ -814,8 +835,9 @@ with a motion of its own.
 
 **Where it is written.** In the look and the kit, never in a page: a page names
 the part. Motion, the library, is reached through the look's `Moving` and by
-the kit itself. The kit's curve for its small parts, which bounces, is written
-flat below, and its rows are held still by a recipe that `MotionRoot` gives.
+the kit itself. The kit's curve for its small parts, which bounces, is the
+kit's own, and no other curve of the theme passes its end. The kit's rows are
+held still by a recipe that `MotionRoot` gives.
 The rest is CSS or the browser's own `element.animate`. The board's own times
 are `--look-*`, in `look/moving.css`; the others are Material's.
 
@@ -943,7 +965,7 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9);
   --md3-duration-short-1: 50ms;
   --md3-duration-short-2: 100ms;
   --md3-duration-short-3: 150ms;
@@ -956,10 +978,6 @@ measured against its far end, the speck at its strongest 2%.
   --md3-duration-long-2: 500ms;
   --md3-duration-long-3: 550ms;
   --md3-duration-long-4: 600ms;
-  --md-comp-switch-selected-track-color: var(--md-sys-color-on-surface);
-  --md-comp-switch-selected-handle-color: var(--md-sys-color-surface);
-  --md-comp-switch-selected-hover-handle-color: var(--md-sys-color-surface-container-highest);
-  --md-comp-switch-selected-icon-color: var(--md-sys-color-on-surface);
   --md-comp-checkbox-selected-container-color: var(--md-sys-color-on-surface);
   --md-comp-checkbox-selected-icon-color: var(--md-sys-color-surface);
   --md-comp-radio-button-selected-icon-color: var(--md-sys-color-on-surface);

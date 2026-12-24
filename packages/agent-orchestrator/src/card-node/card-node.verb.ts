@@ -2,9 +2,10 @@
  * A card node's pass (`cardNode`): one with no `forEach:` sends the run's own card back to the inbox (`sendBack`); any other applies the
  * changes a step signed off with (`actOnList`), each by its own `action` as `cardActOf` decides: `create` files a card, `patch` writes
  * one, `delete` removes one, and a card it must leave is skipped with a line, never failed. An item the person declined at the gate
- * before the node (`answersFor`, `changesChosen`) is acted on not at all and recorded `declined`; a definition item (`Proposal`) is
- * carried out by `proposalAct`, its yes the proposal's approval, and recorded in `sent.proposals`. Its record keeps `sent` once, naming
- * what was done to each card, and the pass says one line for each.
+ * before the node (`answersFor`, `changesChosen`) is acted on not at all and recorded `declined`; one refused for what it says (a label
+ * value the factory stopped taking since the sign-off) is recorded `refused` with why, and the rest is carried out; a definition item
+ * (`Proposal`) is carried out by `proposalAct`, its yes the proposal's approval, and recorded in `sent.proposals`. Its record keeps
+ * `sent` once, naming what was done to each card, and the pass says one line for each.
  */
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE, type CardAct, type CardWrite, type ChangeAction, type ProposalAct } from 'objects';
@@ -14,18 +15,29 @@ import type { Run, StepRecord } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import type { CardDoorShape } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { cardText, fromLine, parseInboxCard, sendBackStep, type InboxCard } from '../inbox/index.ts';
 import { cardFilesJudged } from '../inbox/inbox.store.ts';
 import { withKey } from '../frontmatter/frontmatter.ts';
 import { filesKept, replaceCard } from '../card-write/card-write.verb.ts';
-import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { cardActOf } from './index.ts';
 import type { ChangeChoice } from '../../contracts/change-choice.contract.ts';
 import { changesChosen, changesOf, type ChangeEntry, type ChangeItem } from '../changes/index.ts';
+import { filedNameOf } from '../filed-name/filed-name.ts';
 import { answersFor, approverOf } from '../gate-changes/gate-changes.ts';
+import {
+  cardInNamespace,
+  cardNameOf,
+  filesNamed,
+  labelsTaken,
+  ownCardOf,
+  parsed,
+  relabelled,
+  type CardFiles,
+  type OwnCard,
+} from './listed-cards.store.ts';
 import { itemWidens, proposalAct, type ProposalDone } from './proposal-act.verb.ts';
 
 /** What a card of a list stands as now (`standing`). */
@@ -34,23 +46,11 @@ type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: strin
 /** A card's name as the Card door takes it. */
 type CardNameOf = ReturnType<typeof CardName.read>;
 
-/** The files a card carries, each its name in the card and the File it names. */
-type CardFiles = NonNullable<InboxCard['files']>;
-
-/** The run's own card as the pass read it, its name and the files it carries: undefined for a run started from no card. */
-type OwnCard = { card: string; files: CardFiles } | undefined;
-
 /** What a card node's pass reads of the run: the run, the notes the pass leaves, and the closeouts its list is read from. */
 export type CardPass = {
   run: Run;
   notes: string[];
   reads: { signedOff: (step: string) => Closeout | undefined; steps: readonly StepSpec[] };
-};
-
-/** `labels` after the edits of `edits`, each taken with overwrite since the workflow's author wrote it; checked at load. */
-const relabelled = (labels: Labels, edits: readonly string[]) => {
-  const parsed = parseLabelEdits(edits);
-  return inheritedLabels({ parents: [], card: labels, edits: 'edits' in parsed ? parsed.edits : [] }).labels;
 };
 
 /**
@@ -108,23 +108,8 @@ const sendBack = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape, 
   return true;
 });
 
-/** The card name read as one, or undefined for a name no card has. */
-const cardNameOf = (name: string) => {
-  try {
-    return CardName.read(name);
-  } catch {
-    return undefined;
-  }
-};
-
-/** The text of the card `name` read as a card, or undefined where the text does not read. */
-const parsed = (name: string, text: string) => {
-  try {
-    return parseInboxCard(`${name}.md`, text);
-  } catch {
-    return undefined;
-  }
-};
+/** What the pass did with one card of the list: the card, the act, and why where it was refused. */
+type CardDone = { card: string; act: CardAct; message?: string };
 
 /** What the pass says of a definition item, by its act. */
 const PROPOSAL_SAID: Record<ProposalAct, string> = {
@@ -137,7 +122,7 @@ const PROPOSAL_SAID: Record<ProposalAct, string> = {
 };
 
 /** The line the pass says of one card: what was done to it, or why it was left. */
-const lineOf = (node: StepSpec, card: string, act: CardAct) => {
+const lineOf = (node: StepSpec, { card, act, message = '' }: CardDone) => {
   const said: Record<CardAct, string> = {
     create: `filed the card ${card}`,
     patch: `wrote the card ${card}`,
@@ -149,6 +134,7 @@ const lineOf = (node: StepSpec, card: string, act: CardAct) => {
     started: `left the card ${card}: a run has started it`,
     written: `left the card ${card}: it was written since the step read it`,
     declined: `left the card ${card}: you declined it at the gate`,
+    refused: `left the card ${card}, for you to file or edit by hand: ${message}`,
   };
   return `${node.name}: ${said[act]}.`;
 };
@@ -214,43 +200,17 @@ const readsAsPatched = (card: InboxCard, item: ChangeItem, files: CardFiles | un
   return sameLabels && sameBody && filesRead;
 };
 
-/**
- * The files an item names, each read on the run's own card by its name there, or why one cannot be: a name the run's card does not
- * carry, or any name in a run started from no card. A card of a list carries a File by reference, never another copy of its bytes.
- * @param item The item of the list.
- * @param own The run's own card, undefined for a run started from no card.
- */
-const filesNamed = (item: ChangeItem, own: OwnCard) => {
-  const files: { name: string; file: string }[] = [];
-  for (const name of item.files) {
-    if (own === undefined)
-      return `its \`files\` names \`${name}\`, and this run was started from no card: a card of the list carries only files of the run's card, so this one carries none; give the file to its card by hand (nemia inbox attach <card> <path>)`;
-    const held = own.files.find((f) => f.name === name);
-    if (held === undefined)
-      return `its \`files\` names \`${name}\`, which the run's card ${own.card} does not carry: a card of the list carries only the files of the run's card, as nemia get cards/${own.card} lists them; give it to the card by hand (nemia inbox attach <card> <path>)`;
-    files.push({ name: held.name, file: held.file });
-  }
-  return files satisfies CardFiles;
-};
-
-/** The run's own card as it stands, read once on a pass whose list names a file: its files none where the card is gone or does not read. */
-const ownCardOf = Effect.fnUntraced(function* (door: CardDoorShape, run: Run) {
-  const name = run.from?.inbox;
-  if (name === undefined) return undefined;
-  const card$ = cardNameOf(name);
-  const text = card$ === undefined ? null : yield* Effect.orElseSucceed(door.cards.read(card$), () => null);
-  const card = text === null ? undefined : parsed(name, text);
-  const own: OwnCard = { card: name, files: card?.files ?? [] };
-  return own;
-});
-
 /** The pass carried out `act` on a card, or left it for it: the card's act. */
 const said = (act: CardAct) => ({ act });
 
-/** The pass is refused at a card the door will not take: the node reads `refused` with this, and is tried again. */
-const stopped = (node: StepSpec, name: string, what: string, why: string) => ({
-  refused: `${node.name}: the card ${name} could not be ${what} — ${why}`,
-});
+/**
+ * What a card the door did not take comes to. Refused for what the item says (`Invalid`), it would be on every pass, since a signed list
+ * never changes: the card's act is `refused`, with why. Any other failure is the store's: the node reads `refused` and is tried again.
+ */
+const notTaken = (node: StepSpec, name: string, what: string, failure: Refusal) =>
+  failure instanceof Invalid
+    ? { act: 'refused' as const, message: failure.message }
+    : { refused: `${node.name}: the card ${name} could not be ${what} — ${failure.message}` };
 
 /** File the card `name` of an item of a `create` node: a name taken by a pass that died, or a race, reads as filed. */
 const fileOne = Effect.fnUntraced(function* (
@@ -263,11 +223,14 @@ const fileOne = Effect.fnUntraced(function* (
   named: CardFiles,
 ) {
   const namespace = run.factory ?? DEFAULT_NAMESPACE;
-  const judged = named.length
-    ? yield* Effect.result(Effect.flatMap(filesKept(namespace, named), (kept) => cardFilesJudged(name, kept, [], false)))
-    : undefined;
-  if (judged?._tag === 'Failure') return stopped(node, name, 'filed', judged.failure.message);
-  const files = judged?._tag === 'Success' ? judged.success : [];
+  const judged = yield* Effect.result(
+    Effect.gen(function* () {
+      yield* labelsTaken(run, item, {}, 'Nothing was filed.');
+      return named.length ? yield* cardFilesJudged(name, yield* filesKept(namespace, named), [], false) : [];
+    }),
+  );
+  if (judged._tag === 'Failure') return notTaken(node, name, 'filed', judged.failure);
+  const files = judged.success;
   const text = cardText(
     {
       name,
@@ -281,7 +244,7 @@ const fileOne = Effect.fnUntraced(function* (
   if (filed._tag === 'Success') return said('create');
   return filed.failure instanceof AlreadyExists || filed.failure instanceof Conflict
     ? said('filed')
-    : stopped(node, name, 'filed', filed.failure.message);
+    : notTaken(node, name, 'filed', filed.failure);
 });
 
 /** Write the card `card` as the item of a `patch` node says, at the version the step read, as `nemia apply` writes a card. */
@@ -291,19 +254,15 @@ const writeOne = Effect.fnUntraced(function* (run: Run, node: StepSpec, item: Ch
   );
   if (written._tag === 'Success') return said('patch');
   if (written.failure instanceof Conflict) return said('written');
-  return written.failure instanceof NotFound ? said('gone') : stopped(node, card.name, 'written', written.failure.message);
+  return written.failure instanceof NotFound ? said('gone') : notTaken(node, card.name, 'written', written.failure);
 });
 
 /** Remove the card `name` for a `delete` node: a card gone since the pass read it reads as gone. */
 const removeOne = Effect.fnUntraced(function* (door: CardDoorShape, node: StepSpec, name: string, card$: CardNameOf) {
   const dropped = yield* Effect.result(door.cards.drop(card$));
-  if (dropped._tag === 'Failure') return stopped(node, name, 'removed', dropped.failure.message);
+  if (dropped._tag === 'Failure') return notTaken(node, name, 'removed', dropped.failure);
   return said(dropped.success ? 'delete' : 'gone');
 });
-
-/** The card as it stands, where it is a card of the run's own namespace (its factory): the only cards a list may patch or remove. */
-const cardInNamespace = (at$: { card: InboxCard | undefined } | undefined, namespace: string) =>
-  at$?.card !== undefined && (at$.card.factory ?? DEFAULT_NAMESPACE) === namespace ? at$.card : undefined;
 
 /** What `cardActOf` is asked of one card: the node's verb, how the card stands now and what the item says. */
 const askOf = (
@@ -325,7 +284,7 @@ const askOf = (
 /**
  * What a card node does to one card of its list: decide (`cardActOf`) from the card as it stands now and carry the act out through the
  * Card door, where a race (a name taken, a card written since, a card gone) turns the act into the skip it is. A card to file or write
- * whose item names a file the run's own card does not carry (`filesNamed`) is refused, as a card the door will not take is.
+ * whose item names a file the run's own card does not carry (`filesNamed`) is recorded `refused`, as one the door refuses is.
  */
 const actOne = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, node: StepSpec, item: ChangeItem, name: string, own: OwnCard) {
   const at$ = yield* standing(door, run, name);
@@ -335,7 +294,7 @@ const actOne = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, node:
   if (at$ === undefined) return said(act);
   if (act === 'delete') return yield* removeOne(door, node, name, at$.card$);
   const writes = act === 'create' || (act === 'patch' && card !== undefined);
-  if (writes && typeof named === 'string') return stopped(node, name, act === 'create' ? 'filed' : 'written', named);
+  if (writes && typeof named === 'string') return { act: 'refused' as const, message: `${named}.` };
   const files = typeof named === 'string' ? [] : named;
   if (act === 'create') return yield* fileOne(door, run, node, item, name, at$.card$, files);
   if (act === 'patch' && card !== undefined) return yield* writeOne(run, node, item, card, files);
@@ -358,7 +317,10 @@ const chosenOf = Effect.fnUntraced(function* (
   );
 });
 
-/** Carries out each item of the list as its choice says, in the list's order: what was done, or the first refusal. */
+/**
+ * Carries out each item of the list as its choice says, in the list's order: what was done, and why each card the store failed on is to be
+ * tried again (`failed`), which stops none after it.
+ */
 const actOnItems = Effect.fnUntraced(function* (
   f: CardPass,
   door: CardDoorShape,
@@ -368,30 +330,32 @@ const actOnItems = Effect.fnUntraced(function* (
   own: OwnCard | undefined,
 ) {
   const { run } = f;
-  const done: { card: string; act: CardAct }[] = [];
+  const done: CardDone[] = [];
+  const failed: string[] = [];
   const proposals: ProposalDone[] = [];
   for (const { item, choice } of chosen) {
     if (item.kind === 'Proposal') {
       proposals.push(yield* proposalAct(run, f.reads.steps, node, producer, item, choice, approverOf(run, node.name, f.reads.steps)));
       continue;
     }
-    const name = item.action === 'create' ? `${run.id}-${node.name}-${item.name}` : item.name;
+    const name = item.action === 'create' ? filedNameOf(run.id, node.name, item.name) : item.name;
     if (choice === 'decline') {
       done.push({ card: name, act: 'declined' });
       continue;
     }
     const acted = yield* actOne(door, run, node, item, name, own);
-    if ('refused' in acted) return { refused: acted.refused };
-    done.push({ card: name, act: acted.act });
+    if ('refused' in acted) failed.push(acted.refused);
+    else done.push({ card: name, ...acted });
   }
-  return { done, proposals };
+  return { done, proposals, failed };
 });
 
 /**
  * Act on each card of a `forEach:` card node's list, in the list's order, and write `sent` once every card is done. A list that is not
- * there or does not read, and a card the door refuses (a label it will not take, a body that does not read), are written as `refused` and
- * tried again on each pass; a card filed, written or removed stays so, and reads as done on the next pass (`cardActOf`), so a pass that
- * died half way files, writes and removes nothing twice.
+ * there or does not read, and a card the store failed on, are written as `refused` and tried again on each pass, the other cards carried
+ * out all the same; a card refused for what its item says (a label value the factory does not take) is recorded so in `sent`, and the run
+ * goes on. A card filed, written or removed stays so, and reads as done on the next pass (`cardActOf`), so a pass that died half way
+ * files, writes and removes nothing twice.
  */
 const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape, node: StepSpec, at: StepRecord) {
   const { run } = f;
@@ -420,9 +384,9 @@ const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape,
     items.map((item, at) => ({ item, choice: chosen[at] ?? 'unanswered' })),
     own,
   );
-  if (acted.refused !== undefined) return refuse(acted.refused);
-  const { done, proposals } = acted;
-  for (const d of done) f.notes.push(lineOf(node, d.card, d.act));
+  const { done, proposals, failed } = acted;
+  if (failed.length) return refuse(failed.join('; '));
+  for (const d of done) f.notes.push(lineOf(node, d));
   for (const p of proposals)
     f.notes.push(`${node.name}: ${p.item}: ${PROPOSAL_SAID[p.act]}${p.message === undefined ? '' : ` — ${p.message}`}.`);
   run.steps[node.name] = { ...at, sent: { cards: done, ...(proposals.length ? { proposals } : {}), at: now } };

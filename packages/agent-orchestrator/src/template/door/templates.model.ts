@@ -5,7 +5,7 @@
  * before the check still reads.
  */
 import { Schema } from 'effect';
-import { TEMPLATE_PARAMETER_TYPES } from 'objects';
+import { SETTING_TYPES } from 'objects';
 import { brandedId, type Id } from '../../model/brand.model.ts';
 import type { ErModel } from '../../model/er.model.ts';
 import { WorkflowName } from '../../record/record.model.ts';
@@ -20,9 +20,9 @@ export type TemplateSource = Id<'TemplateSource'>;
 /** A template's name, its folder's: a plain string, which no relation names. */
 const TemplateName = Schema.String.check(Schema.makeFilter((name: string) => templateNameRefusal(name) ?? true));
 
-/** A parameter a template declares in its manifest (`Parameter`, `layout.ts`). */
-const Parameter = Schema.Struct({
-  type: Schema.Literals(TEMPLATE_PARAMETER_TYPES),
+/** A setting a template declares in its manifest (`TemplateSetting`, `layout.ts`). */
+const Setting = Schema.Struct({
+  type: Schema.Literals(SETTING_TYPES),
   description: Schema.String,
   default: Schema.optional(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
   whenOrigin: Schema.optional(Schema.String),
@@ -32,14 +32,14 @@ const Parameter = Schema.Struct({
 
 /**
  * A factory template as its manifest declares it (`nemia.yaml`, `FactorySpec`): read from its source, named by its folder, at a
- * version, with the parameters a factory gives it, the agents it hires into its workflows' steps, and the workflows it holds; and the
+ * version, with the settings a factory gives it, the agents it hires into its workflows' steps, and the workflows it holds; and the
  * digest of its content (`contentDigest`), none where a path is longer than an archive holds.
  */
 const Template = Schema.Struct({
   source: TemplateSource.OnRead,
   name: TemplateName,
   version: Schema.String,
-  parameters: Schema.Record(Schema.String, Parameter),
+  settings: Schema.Record(Schema.String, Setting),
   hires: Schema.Record(Schema.String, AgentName.OnRead),
   workflows: Schema.Array(WorkflowName.OnRead),
   digest: Schema.optional(Schema.String),

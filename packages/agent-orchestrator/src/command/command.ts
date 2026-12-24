@@ -319,3 +319,9 @@ export function commandBreaks(
   breaks.push(...toolBreaks([...table, ...linked]));
   return breaks;
 }
+
+/**
+ * An argument of a printed command line, quoted for a shell where it holds anything but plain characters.
+ * @param arg The argument as it is, unquoted.
+ */
+export const shellArg = (arg: string) => (/^[\w./:=@+-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`);

@@ -33,13 +33,18 @@ const drawn = (workflow: WorkflowListing, width: number) =>
 const edges = (root: HTMLElement, cell: string) =>
   new Set([...root.querySelectorAll(cell)].map((one) => Math.round(one.getBoundingClientRect().left)));
 
-/** Build, wide: a line a step, each tagged from its own keys, its agent with model and effort, its budget, the columns in line. */
+/**
+ * Build, wide: a line a step, each tagged from its own keys and the routes that lead to it, its agent with model and effort, its budget,
+ * the columns in line.
+ */
 export const Wide: Story = {
   render: () => drawn(BUILD, 1100),
   play: async ({ canvasElement }) => {
     const table = within(canvasElement);
     await expect(table.getByText('waits for your approval')).toBeVisible();
     await expect(table.getByText('routes: spec · cut')).toBeVisible();
+    await expect(table.getByText('only on spec')).toBeVisible();
+    await expect(table.getByText('only on cut')).toBeVisible();
     await expect(table.getByText('back to implement, up to 5 rounds')).toBeVisible();
     await expect(table.getByText('waits on ci · turn')).toBeVisible();
     await expect(table.getByText('once for each item of next.parts')).toBeVisible();
@@ -53,6 +58,8 @@ export const Wide: Story = {
 export const Narrow: Story = {
   render: () => drawn(BUILD, 360),
   play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('only on spec')).toBeVisible();
+    await expect(within(canvasElement).getByText('only on cut')).toBeVisible();
     await expect(edges(canvasElement, '[data-step-cell]').size, 'steps line up').toBe(1);
     await expect(edges(canvasElement, '[data-line]').size, 'each row has one line, drawn only where it has something').toBe(1);
     await expect(canvasElement.querySelectorAll('[data-line]').length, 'only the steps that have an agent or a budget draw one').toBe(4);
@@ -71,6 +78,7 @@ export const NightlyWide: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByText('—').length).toBeGreaterThan(0);
     await expect(canvasElement.querySelector('[data-workflow-aside]')?.textContent).toContain('Europe/Paris');
+    await expect(canvasElement.querySelector('[data-workflow-aside] [data-glyph="schedule"]')).not.toBeNull();
   },
 };
 

@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { Grant } from '../../contracts/wall.contract.ts';
+import type { Grant, WallMount } from '../../contracts/wall.contract.ts';
 import { elapsedMs, type Instant } from '../core/clock.ts';
 import { instantNow } from '../core/engine/now.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
@@ -50,7 +50,7 @@ export type WallFound = {
 /** The system's folders a Linux session reads: its programs, libraries, configuration and the resolver's own folder. */
 const LINUX_READS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/etc', '/opt', '/nix', '/snap', '/sys', '/run/systemd/resolve'];
 
-/** One thing to do so the machine can wall: what it does, and the command to type. */
+/** One thing to do so the machine can wall: what it does, and the command to type, whose lines are typed whole where it has several. */
 export type WallFix = { readonly message: string; readonly command: string };
 
 /**
@@ -68,14 +68,35 @@ const INSTALL: readonly WallFix[] = [
   { message: 'install bubblewrap on Arch', command: 'sudo pacman -S bubblewrap' },
 ];
 
-/** The commands that lift Ubuntu 23.10+'s AppArmor restriction on unprivileged user namespaces, which bubblewrap needs. */
+/**
+ * AppArmor's profile that lets bubblewrap make user namespaces, written and loaded by one command. The heredoc goes to `sudo tee`, since a
+ * redirect would be opened by the person's own shell, and its last line stands alone, with nothing after it.
+ */
+const BWRAP_PROFILE = `sudo tee /etc/apparmor.d/bwrap <<'EOF' && sudo apparmor_parser -r /etc/apparmor.d/bwrap
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF`;
+
+/**
+ * The commands that let bubblewrap make a user namespace under Ubuntu 23.10+'s AppArmor restriction, the narrow one first: a profile for
+ * bubblewrap alone, then the switch that lifts the restriction for every program.
+ */
 const APPARMOR: readonly WallFix[] = [
   {
-    message: "lift AppArmor's restriction on user namespaces, which bubblewrap needs (Ubuntu 23.10 and later)",
+    message: 'let bubblewrap alone make user namespaces, by an AppArmor profile (Ubuntu 23.10 and later)',
+    command: BWRAP_PROFILE,
+  },
+  {
+    message: 'let every program of this machine make them instead, not bubblewrap alone, until it restarts',
     command: 'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0',
   },
   {
-    message: 'keep it lifted across restarts',
+    message: 'keep that for every program across restarts',
     command: 'echo kernel.apparmor_restrict_unprivileged_userns=0 | sudo tee /etc/sysctl.d/60-userns.conf',
   },
 ];
@@ -86,8 +107,9 @@ const BWRAP_PROBE = ['--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '-
 /** The command a person runs to see why bubblewrap does not answer. */
 const BY_HAND: WallFix = { message: 'run bubblewrap by hand and read what it says', command: `bwrap ${BWRAP_PROBE.join(' ')}` };
 
-/** Each fix as a sentence: what it does, and its command. */
-const fixWords = (fixes: readonly WallFix[]) => fixes.map((f) => `To ${f.message}: \`${f.command}\`.`).join(' ');
+/** Each fix as a sentence: what it does, and its command, which stands on lines of its own where it has several. */
+const fixWords = (fixes: readonly WallFix[]) =>
+  fixes.map((f) => (f.command.includes('\n') ? `To ${f.message}:\n${f.command}\n` : `To ${f.message}: \`${f.command}\`.`)).join(' ');
 
 /** Why bubblewrap makes no wall here, and what mends it. */
 const bwrapMissing = (program: Exclude<WallFound['program'], 'missing' | 'silent'>, apparmor: string | undefined) => {
@@ -229,12 +251,14 @@ export const wallNow = Effect.promise(machine.now);
 /** What a start is refused with before the machine's wall was read once. */
 export const UNREAD = 'Whether this machine can wall its sessions is not read yet: start the session again.';
 
-/** The path `p` as the disk has it, or `p` where it does not exist. */
+/** The path `p` as the disk has it; for one that does not exist, its name in its folder as the disk has that. */
 const realOf = (p: string) => {
-  try {
-    return fs.realpathSync(p);
-  } catch {
-    return p;
+  for (let at = p; ; at = path.dirname(at)) {
+    try {
+      return path.join(fs.realpathSync(at), path.relative(at, p));
+    } catch {
+      if (path.dirname(at) === at) return p;
+    }
   }
 };
 
@@ -320,6 +344,29 @@ const filesOf = (files: readonly WrapFile[] = []) => ({
   reads: files.flatMap((f) => (f.write === true ? [] : [f.path])).filter(exists),
 });
 
+/**
+ * The mounts a wall is asked to give: each of `mounts` but a read-only one that is not there, which has nothing to read and which
+ * bubblewrap refuses to bind. Two that are not there are kept: a writable one, and a read-only one inside a folder the session writes
+ * (`writes` or a writable mount), which the session could otherwise make. Seatbelt names a path that is not there; on Linux the start is
+ * refused for it (`missingOf`).
+ */
+const mountsThere = (mounts: readonly WallMount[], writes: readonly string[]) => {
+  const written = [...writes, ...mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))];
+  return mounts.filter((m) => !m.readOnly || exists(m.path) || written.some((w) => holds(w, m.path)));
+};
+
+/**
+ * Why bubblewrap could not give one of `mounts`, the kept ones, naming the first that is not there; undefined where it can give each, and
+ * on macOS. Said before the start, so it is the attempt's own refusal for every harness: a command's stderr, where bubblewrap would say
+ * it, reads as the command's.
+ */
+const missingOf = (mounts: readonly WallMount[]) => {
+  const missing = process.platform === 'darwin' ? undefined : mounts.find((m) => !exists(m.path));
+  if (missing === undefined) return undefined;
+  const why = missing.readOnly ? 'the session could make it, in a folder it writes' : 'what the session writes there would be lost';
+  return `The wall cannot give \`${missing.path}\`: it is not there, and ${why}. Make the folder, or take it off what the task is given, and try again.`;
+};
+
 /** A path in the profile's quotes. */
 const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
@@ -393,8 +440,8 @@ export const seatbeltProfileOf = (
 /**
  * The wall backend: the host's scope and memory words (`hostBackend`), and every other word but `networkNone` held by the system. A
  * request is placed with a `wrap` that puts the harness's command behind the wall, or refused with words naming the folder it was
- * handed and the denied folder that folder holds (fail closed). It declares the pid namespace it gives: `own` on Linux and WSL2,
- * `shared` on macOS.
+ * handed and the denied folder that folder holds (fail closed), or a mount that is not there and cannot be left
+ * out (`missingOf`). It declares the pid namespace it gives: `own` on Linux and WSL2, `shared` on macOS.
  * @param at Where the scope is made, the runtime's store and the engine's `wall.reads` and `wall.denied`.
  */
 export const wallBackend = (at: WallAt) => {
@@ -439,8 +486,13 @@ export const wallBackend = (at: WallAt) => {
       if (scoped !== undefined && 'refused' in scoped) return scoped;
       const denied = deniedNow();
       const cwd = realOf(r.cwd);
-      const mounts = (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly }));
       const machine = machineOf(r, own, reads, at);
+      const mounts = mountsThere(
+        (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly })),
+        [cwd, ...machine.writes],
+      );
+      const missing = missingOf(mounts);
+      if (missing !== undefined) return { refused: missing };
       const given = { cwd, mounts, writes: machine.writes, reads: machine.reads, denied };
       const first = wallOf(given);
       if (first.kind === 'refused') {

@@ -83,9 +83,12 @@ function written(r: Ran) {
   return r.written[0];
 }
 
+/** The status and the state of the one write of a pass. */
+const stateOf = (r: Ran) => [written(r).status, written(r).reason];
+
 /** What a refusal must have left: `turn` False, nothing pushed, no merge call, and the run's worktree on the reviewed tip, clean. */
 function untouched(w: World, r: Ran) {
-  assert.equal(written(r).status, 'False');
+  assert.deepEqual(stateOf(r), ['False', 'RefreshRefused']);
   assert.equal(written(r).unblock, 'person', 'the land step is a wait node: no try of it mends a refresh');
   assert.match(written(r).message, /nemia retry r-1 land --recheck/);
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
@@ -101,7 +104,7 @@ test('a conflict only in a derived file is refreshed and pushed: the base merged
   const r = turn(w, given(commands(w).cut));
   const head = tipIn(w.bare, RESULT);
   assert.ok(head && head !== w.runs[RUN].tip, 'the branch is pushed');
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.ok(written(r).message.includes(head.slice(0, 12)), 'the turn names the head pushed');
   assert.deepEqual(parents(w.repo, head), [w.runs[RUN].tip, w.moved], 'a merge of the base into the reviewed tip');
   assert.equal(gitIn(w.repo, 'show', `${head}:${DERIVED}`), 'cut\n', "the derived file is the command's");
@@ -113,7 +116,7 @@ test('a conflict only in a derived file is refreshed and pushed: the base merged
 test('with no worktree holding the branch, the refresh takes a scratch one and removes it after', () => {
   const w = world('derived');
   const r = turn(w, given(commands(w).cut), true);
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [w.runs[RUN].tip, w.moved]);
   assert.equal(gitIn(w.repo, 'worktree', 'list', '--porcelain').match(/^worktree /gm)?.length, 1, 'the scratch worktree is gone');
 });
@@ -121,7 +124,7 @@ test('with no worktree holding the branch, the refresh takes a scratch one and r
 test('a branch that holds the base is not refreshed: the command is not run, and the turn is given', () => {
   const w = world('held');
   const r = turn(w, given(commands(w).cut));
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Slot']);
   assert.ok(!fs.existsSync(w.marker), 'the command is not run');
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip);
 });
@@ -129,7 +132,7 @@ test('a branch that holds the base is not refreshed: the command is not run, and
 test('a clean merge the command changes nothing of is pushed: CI judges the tree that lands', () => {
   const w = world('clean');
   const r = turn(w, given(commands(w).nothing));
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.ok(fs.existsSync(w.marker), 'the command ran');
   const head = tipIn(w.bare, RESULT);
   assert.deepEqual(parents(w.repo, head!), [w.runs[RUN].tip, w.moved], 'a merge of the base into the reviewed tip');
@@ -154,7 +157,7 @@ test('the push of a refresh runs no hook of the worktree, which a session may ha
   fs.mkdirSync(hooks);
   fs.writeFileSync(path.join(hooks, 'pre-push'), `#!/bin/sh\ntouch '${ran}'\nexit 1\n`, { mode: 0o755 });
   gitIn(w.repo, 'config', 'core.hooksPath', hooks);
-  assert.equal(written(turn(w, given(commands(w).cut))).status, 'True');
+  assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed']);
   assert.notEqual(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'the branch is pushed');
   assert.ok(!fs.existsSync(ran), 'the hook did not run');
 });
@@ -162,7 +165,7 @@ test('the push of a refresh runs no hook of the worktree, which a session may ha
 test("the factory's install runs on the merged tree before the refresh, which reads what it installed", () => {
   const w = world('derived');
   const r = turn(w, given(commands(w).needs, installs(w).deps));
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.ok(fs.existsSync(installed(w)) && fs.existsSync(w.marker), 'the install and the refresh both ran');
   const head = tipIn(w.bare, RESULT);
   assert.deepEqual(parents(w.repo, head!), [w.runs[RUN].tip, w.moved], 'a merge of the base into the reviewed tip');
@@ -172,7 +175,7 @@ test("the factory's install runs on the merged tree before the refresh, which re
 test('with no worktree holding the branch, the install runs in the scratch one, removed after', () => {
   const w = world('derived');
   const r = turn(w, given(commands(w).needs, installs(w).deps), true);
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [w.runs[RUN].tip, w.moved]);
   assert.equal(gitIn(w.repo, 'worktree', 'list', '--porcelain').match(/^worktree /gm)?.length, 1, 'the scratch worktree is gone');
 });
@@ -180,7 +183,7 @@ test('with no worktree holding the branch, the install runs in the scratch one, 
 test('a branch that holds the base runs no install, and the turn is given', () => {
   const w = world('held');
   const r = turn(w, given(commands(w).cut, installs(w).deps));
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Slot']);
   assert.ok(!fs.existsSync(installed(w)), 'the install is not run');
 });
 
@@ -199,7 +202,7 @@ test('REFUSED: a run worktree with uncommitted changes, before anything is merge
   const w = world('derived');
   fs.writeFileSync(path.join(w.runs[RUN].run, 'a.ts'), 'export const a = 9;\n');
   const r = turn(w, given(commands(w).cut));
-  assert.equal(written(r).status, 'False');
+  assert.deepEqual(stateOf(r), ['False', 'RefreshRefused']);
   assert.equal(written(r).unblock, 'person', 'a person puts their change aside');
   assert.ok(written(r).message.includes(w.runs[RUN].run), `the worktree is named:\n${written(r).message}`);
   assert.ok(!fs.existsSync(w.marker), 'the command is not run');
@@ -215,14 +218,14 @@ test('REFUSED: a merge left unfinished in the run worktree: turn False, for a pe
   const w = world('clean');
   gitIn(w.runs[RUN].run, 'merge', '-q', '--no-ff', '--no-commit', 'main');
   const r = turn(w, given(commands(w).cut));
-  assert.deepEqual([written(r).status, written(r).unblock], ['False', 'person']);
+  assert.deepEqual([...stateOf(r), written(r).unblock], ['False', 'RefreshRefused', 'person']);
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
 });
 
 test('a factory that names no refresh still has the base merged in and pushed at its turn, with no command run', () => {
   const w = world('clean');
   const r = turn(w, given(''));
-  assert.equal(written(r).status, 'True');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.ok(!fs.existsSync(w.marker));
   assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [w.runs[RUN].tip, w.moved]);
 });
@@ -247,6 +250,6 @@ test("a merge the verb refuses to ask is a person's: False, with the verb's word
   const w = world('other');
   const r = turn(w, { ...given(commands(w).cut), refused: 'it merges cleanly' });
   const said = written(r);
-  assert.deepEqual([said.status, said.unblock], ['False', 'person']);
+  assert.deepEqual([said.status, said.reason, said.unblock], ['False', 'RefreshRefused', 'person']);
   assert.ok(said.message.includes('it merges cleanly') && said.message.includes('nemia retry r-1 land --recheck'), said.message);
 });

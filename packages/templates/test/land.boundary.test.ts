@@ -9,13 +9,16 @@
  * on them: two runs landed one at a time, a head that lacks the base brought up and pushed at its turn, a base that moves after it
  * brought up again by `landed`, which waits for ci on the pushed head and lands it, a red ci refused, a pull request merged by hand read
  * as landed, a restart that lands nothing twice, a merge GitHub declines, the merge's message, a landing with no remote, one a stopped
- * program left staged, and a condition written by hand. The refresh the program makes before it gives a turn is
+ * program left staged, and a condition written by hand; and the state each write gives, with what it is about (`--reason`, `--subject`,
+ * `--link`). The refresh the program makes before it gives a turn is
  * `refresh.boundary.test.ts`'s.
  *
  * Its subject is a spawned script, git and `gh`: a boundary file.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { gitIn } from './origin.ts';
 import { scratch } from 'test-kit/scratch';
 import { BASE_RULE, DERIVED, type World, asked, commit, listed, pass, parents, resultOf, served, stands, world } from './land.ts';
@@ -45,12 +48,24 @@ function mergedBy(w: World, id: string) {
   return gitIn(w.repo, 'rev-parse', 'HEAD').trim();
 }
 
+/** A condition a pass wrote. */
+type Written = ReturnType<typeof pass>['written'][number];
+
 /** The one write of a pass, which every case here reads. */
 function only(r: ReturnType<typeof pass>) {
   assert.equal(r.code, 0, r.err);
   assert.equal(r.written.length, 1, JSON.stringify(r.written));
   return r.written[0];
 }
+
+/** The pull request every fixture serves for `r-1`, as a write's subject and link name it. */
+const PULL = ['#7', 'https://github.com/o/r/pull/7'];
+
+/** What a write is: its condition, its status and its state. */
+const stateOf = (it: Written) => [it.name, it.status, it.reason];
+
+/** What a write is about: its subject and its link. */
+const aboutOf = (it: Written) => [it.subject, it.link];
 
 /** The conditions of a land step served True for its try: `turn` and `ci`, the two before `landed`. */
 const TURNED = { turn: { status: 'True' as const, message: 'the landing’s turn' }, ci: { status: 'True' as const, message: 'passed' } };
@@ -68,10 +83,10 @@ test('two runs are landed one at a time: the older takes the turn, the other wai
   const one = pass([run(w, 'r-1', '00'), run(w, 'r-2', '05')], pulls(first, tipOf(w, 'r-2')), REFRESH);
   assert.equal(one.code, 0, one.err);
   assert.deepEqual(
-    one.written.map((it) => [it.run, it.name, it.status]),
+    one.written.map((it) => [it.run, it.name, it.status, it.reason]),
     [
-      ['r-1', 'turn', 'True'],
-      ['r-2', 'turn', 'Unknown'],
+      ['r-1', 'turn', 'True', 'Refreshed'],
+      ['r-2', 'turn', 'Unknown', 'Behind'],
     ],
   );
   assert.ok(one.written[1].message.includes('r-1'), `r-2 says whom it waits behind:\n${one.written[1].message}`);
@@ -83,10 +98,10 @@ test('two runs are landed one at a time: the older takes the turn, the other wai
   const waiting = { turn: { status: 'Unknown' as const, message: one.written[1].message } };
   const two = pass([run(w, 'r-1', '00', TURNED), run(w, 'r-2', '05', waiting)], pulls(refreshed, tipOf(w, 'r-2')), REFRESH);
   assert.deepEqual(
-    two.written.map((it) => [it.run, it.name, it.status]),
+    two.written.map((it) => [it.run, it.name, it.status, it.reason]),
     [
-      ['r-1', 'landed', 'True'],
-      ['r-2', 'turn', 'True'],
+      ['r-1', 'landed', 'True', 'Merged'],
+      ['r-2', 'turn', 'True', 'Refreshed'],
     ],
     two.err,
   );
@@ -112,10 +127,10 @@ test('with landingParallel, runs that change no derived path take no slot and ar
   const one = pass([run(w, 'r-1', '00'), run(w, 'r-2', '05')], rules, { parallel: true });
   assert.equal(one.code, 0, one.err);
   assert.deepEqual(
-    one.written.map((it) => [it.run, it.name, it.status]),
+    one.written.map((it) => [it.run, it.name, it.status, it.reason]),
     [
-      ['r-1', 'turn', 'True'],
-      ['r-2', 'turn', 'True'],
+      ['r-1', 'turn', 'True', 'Parallel'],
+      ['r-2', 'turn', 'True', 'Parallel'],
     ],
   );
   assert.ok(
@@ -128,10 +143,10 @@ test('with landingParallel, runs that change no derived path take no slot and ar
   const turned = { ...TURNED, turn: parallel };
   const two = pass([run(w, 'r-1', '00', turned), run(w, 'r-2', '05', turned)], rules, { parallel: true });
   assert.deepEqual(
-    two.written.map((it) => [it.run, it.name, it.status]),
+    two.written.map((it) => [it.run, it.name, it.status, it.reason]),
     [
-      ['r-1', 'landed', 'True'],
-      ['r-2', 'landed', 'True'],
+      ['r-1', 'landed', 'True', 'Merged'],
+      ['r-2', 'landed', 'True', 'Merged'],
     ],
     two.err,
   );
@@ -161,10 +176,10 @@ test('with landingParallel, a run that changes a derived path still takes the on
   const one = pass([run(w, 'r-1', '00'), run(w, 'r-2', '05')], rules, { ...STEADY, parallel: true });
   assert.equal(one.code, 0, one.err);
   assert.deepEqual(
-    one.written.map((it) => [it.run, it.name, it.status]),
+    one.written.map((it) => [it.run, it.name, it.status, it.reason]),
     [
-      ['r-1', 'turn', 'True'],
-      ['r-2', 'turn', 'Unknown'],
+      ['r-1', 'turn', 'True', 'Refreshed'],
+      ['r-2', 'turn', 'Unknown', 'Behind'],
     ],
   );
   assert.notEqual(tipOf(w, 'r-1'), w.runs['r-1'].tip, 'r-1 is brought up to the base at its turn');
@@ -175,7 +190,7 @@ test('a head that lacks a base moved outside the derived paths is brought up and
   const tip = w.runs['r-1'].tip;
   const rules = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
   const turned = only(pass([run(w, 'r-1', '00')], rules(tip), STEADY));
-  assert.deepEqual([turned.name, turned.status], ['turn', 'True']);
+  assert.deepEqual(stateOf(turned), ['turn', 'True', 'Refreshed']);
   const pushed = gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim();
   assert.notEqual(pushed, tip, 'the merge is pushed though the refresh derived nothing new');
   assert.ok(turned.message.includes(pushed.slice(0, 12)), turned.message);
@@ -184,7 +199,7 @@ test('a head that lacks a base moved outside the derived paths is brought up and
 
   const r = pass([run(w, 'r-1', '00', TURNED)], rules(pushed), STEADY);
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status], ['landed', 'True'], landed.message);
+  assert.deepEqual(stateOf(landed), ['landed', 'True', 'Merged'], landed.message);
   const merges = asked(r.calls, 'pr', 'merge');
   assert.equal(merges.length, 1);
   assert.equal(merges[0].argv[5], pushed, 'merged at the head ci judged, which holds the base');
@@ -197,14 +212,14 @@ test('a base that moves after the turn is merged into the head by landed, which 
   const w = world('clean');
   const tip = w.runs['r-1'].tip;
   const rules = (head: string, views = VIEWS) => [BASE_RULE, ...views, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
-  assert.equal(only(pass([run(w, 'r-1', '00')], rules(tip), STEADY)).status, 'True');
+  assert.deepEqual(stateOf(only(pass([run(w, 'r-1', '00')], rules(tip), STEADY))), ['turn', 'True', 'Refreshed']);
   const judged = gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim();
   const moved = commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'a landing that moves the base');
   gitIn(w.repo, 'push', '-q', 'origin', 'main');
 
   const brought = pass([run(w, 'r-1', '00', TURNED)], rules(judged), STEADY);
   const waits = only(brought);
-  assert.deepEqual([waits.name, waits.status], ['landed', 'Unknown'], waits.message);
+  assert.deepEqual(stateOf(waits), ['landed', 'Unknown', 'Refreshed'], waits.message);
   const pushed = gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim();
   assert.deepEqual(parents(w.repo, pushed), [judged, moved], 'the moved base is merged into the head ci judged, and pushed');
   assert.ok(waits.message.includes(pushed.slice(0, 12)), waits.message);
@@ -212,20 +227,24 @@ test('a base that moves after the turn is merged into the head by landed, which 
 
   const waited = { ...TURNED, landed: { status: 'Unknown' as const, message: waits.message } };
   const behind = pass([run(w, 'r-1', '00', waited)], rules(judged), STEADY);
-  assert.equal(only(behind).status, 'Unknown', 'GitHub still showing the head before the push is waited on, not refused');
+  assert.deepEqual(
+    stateOf(only(behind)),
+    ['landed', 'Unknown', 'AwaitingPush'],
+    'GitHub still showing the head before the push is waited on, not refused',
+  );
   const absent = pass([run(w, 'r-1', '00', waited)], rules(pushed, viewsWith([])), STEADY);
-  assert.equal(only(absent).status, 'Unknown', 'a head no ci is reported at yet is waited on');
+  assert.deepEqual(stateOf(only(absent)), ['landed', 'Unknown', 'AwaitingCi'], 'a head no ci is reported at yet is waited on');
   const running = viewsWith([{ name: 'ci', status: 'IN_PROGRESS' }]);
-  assert.equal(
-    only(pass([run(w, 'r-1', '00', waited)], rules(pushed, running), STEADY)).status,
-    'Unknown',
+  assert.deepEqual(
+    stateOf(only(pass([run(w, 'r-1', '00', waited)], rules(pushed, running), STEADY))),
+    ['landed', 'Unknown', 'AwaitingCi'],
     'a ci still running is waited on',
   );
   for (const r of [behind, absent]) assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 
   const green = pass([run(w, 'r-1', '00', waited)], rules(pushed), STEADY);
   const landed = only(green);
-  assert.deepEqual([landed.name, landed.status], ['landed', 'True'], landed.message);
+  assert.deepEqual(stateOf(landed), ['landed', 'True', 'Merged'], landed.message);
   const merges = asked(green.calls, 'pr', 'merge');
   assert.equal(merges.length, 1);
   assert.equal(merges[0].argv[5], pushed, 'merged at the head the landing pushed, which ci judged');
@@ -237,7 +256,8 @@ test('a red ci at a head that holds the base writes landed Unknown, CiRed, for c
   const red = viewsWith([{ name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }]);
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...red, { when: 'pr list', out: JSON.stringify([listed('r-1', tip)]) }]);
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status, landed.reason], ['landed', 'Unknown', 'CiRed']);
+  assert.deepEqual(stateOf(landed), ['landed', 'Unknown', 'CiRed']);
+  assert.deepEqual(aboutOf(landed), PULL);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), tip, 'nothing is pushed');
 });
@@ -248,7 +268,7 @@ test('REFUSED: a ci only cancelled at the head writes False for a recheck, and n
   const cancelled = viewsWith([{ name: 'ci', status: 'COMPLETED', conclusion: 'CANCELLED' }]);
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...cancelled, { when: 'pr list', out: JSON.stringify([listed('r-1', tip)]) }]);
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status, landed.unblock], ['landed', 'False', 'recheck']);
+  assert.deepEqual([...stateOf(landed), landed.unblock], ['landed', 'False', 'CiCancelled', 'recheck']);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
 });
 
@@ -258,7 +278,7 @@ test('a run whose pull request a person merged by hand reads as landed, and noth
   const merged = listed('r-1', w.runs['r-1'].tip, 'UNKNOWN', { state: 'MERGED', mergeCommit: { oid } });
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([merged]) }]);
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status], ['landed', 'True']);
+  assert.deepEqual(stateOf(landed), ['landed', 'True', 'Merged']);
   assert.ok(landed.message.includes(oid.slice(0, 12)), `it names the merge commit:\n${landed.message}`);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 });
@@ -270,10 +290,10 @@ test('a restart lands nothing twice: the pull request the first pass merged read
   const merged = listed('r-1', w.runs['r-1'].tip, 'UNKNOWN', { state: 'MERGED', mergeCommit: { oid } });
   const rules = [BASE_RULE, ...VIEWS, { when: 'pr list', outs: [JSON.stringify([open]), JSON.stringify([merged])] }];
   const first = pass([run(w, 'r-1', '00', TURNED)], rules);
-  assert.deepEqual(only(first).status, 'True');
+  assert.deepEqual(stateOf(only(first)), ['landed', 'True', 'Merged']);
   assert.equal(asked(first.calls, 'pr', 'merge').length, 1);
   const again = pass([run(w, 'r-1', '00', TURNED)], rules, {}, first.gh);
-  assert.deepEqual(only(again).status, 'True', 'the restart reads it as landed');
+  assert.deepEqual(stateOf(only(again)), ['landed', 'True', 'Merged'], 'the restart reads it as landed');
   assert.equal(asked(again.calls, 'pr', 'merge').length, 1, 'one merge across both passes');
 
   const decided = pass([run(w, 'r-1', '00', { ...TURNED, landed: { status: 'True', message: 'by hand' } })], rules);
@@ -290,7 +310,8 @@ test('a merge GitHub declines writes False, naming the pull request and the retr
   ];
   const r = pass([run(w, 'r-1', '00', TURNED)], rules);
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status, landed.unblock], ['landed', 'False', 'person']);
+  assert.deepEqual([...stateOf(landed), landed.unblock], ['landed', 'False', 'MergeDeclined', 'person']);
+  assert.deepEqual(aboutOf(landed), PULL);
   assert.ok(landed.message.includes('#7') && landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
   assert.ok(landed.message.includes('prohibits the merge'), 'GitHub’s own words are said');
 });
@@ -299,16 +320,16 @@ test("the merge's message is the pull request's title and description, read as G
   const w = world('held');
   const rules = [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', w.runs['r-1'].tip)]) }];
   const r = pass([run(w, 'r-1', '00', TURNED)], rules);
-  assert.equal(only(r).status, 'True');
+  assert.deepEqual(stateOf(only(r)), ['landed', 'True', 'Merged']);
   const [merge] = asked(r.calls, 'pr', 'merge');
   assert.deepEqual(merge.argv.slice(6), ['--subject', TITLE.title, '--body', TITLE.body]);
 });
 
-test('a pull request that is not the run’s own, or leaves a result branch out, is refused with False and merged by no one', () => {
+test('a pull request that is a draft is refused with False and merged by no one', () => {
   const w = world('held');
   const draft = listed('r-1', w.runs['r-1'].tip, 'MERGEABLE', { isDraft: true });
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([draft]) }]);
-  assert.deepEqual([only(r).status, only(r).unblock], ['False', 'person']);
+  assert.deepEqual([...stateOf(only(r)), only(r).unblock], ['landed', 'False', 'NotOwn', 'person']);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 });
 
@@ -321,25 +342,24 @@ test('a commit made after the pull request’s last push is pushed at the turn, 
 
   const first = pass([run(w, 'r-1', '00')], rules(old));
   const pushedNow = only(first);
-  assert.deepEqual([pushedNow.name, pushedNow.status], ['turn', 'Unknown'], pushedNow.message);
-  assert.equal(pushedNow.reason, 'AwaitingPush');
+  assert.deepEqual(stateOf(pushedNow), ['turn', 'Unknown', 'AwaitingPush'], pushedNow.message);
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'the tip is pushed, never forced');
   assert.equal(asked(first.calls, 'pr', 'merge').length, 0);
 
   const waiting = { turn: { status: 'Unknown' as const, message: pushedNow.message, reason: 'AwaitingPush' } };
   const second = pass([run(w, 'r-1', '00', waiting)], rules(old));
   assert.deepEqual(
-    [only(second).name, only(second).status],
-    ['turn', 'Unknown'],
+    stateOf(only(second)),
+    ['turn', 'Unknown', 'AwaitingPush'],
     'GitHub still showing the old head is waited on, not refused',
   );
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'nothing is pushed again');
 
   const third = only(pass([run(w, 'r-1', '00', waiting)], rules(approved)));
-  assert.deepEqual([third.name, third.status], ['turn', 'True'], third.message);
+  assert.deepEqual(stateOf(third), ['turn', 'True', 'Slot'], third.message);
 
   const last = pass([run(w, 'r-1', '00', TURNED)], rules(approved));
-  assert.deepEqual([only(last).name, only(last).status], ['landed', 'True'], last.err);
+  assert.deepEqual(stateOf(only(last)), ['landed', 'True', 'Merged'], last.err);
   const merges = asked(last.calls, 'pr', 'merge');
   assert.equal(merges.length, 1);
   assert.equal(merges[0].argv[5], approved, 'merged at the head ci was read at');
@@ -416,7 +436,8 @@ test('a branch origin already holds at the head GitHub shows is not pushed again
   const w = world('held');
   const tipNow = w.runs['r-1'].tip;
   const r = pass([run(w, 'r-1', '00')], [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', tipNow)]) }]);
-  assert.deepEqual([only(r).name, only(r).status], ['turn', 'True']);
+  assert.deepEqual(stateOf(only(r)), ['turn', 'True', 'Slot']);
+  assert.deepEqual(aboutOf(only(r)), PULL);
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), tipNow);
 });
 
@@ -425,18 +446,41 @@ test('with no remote, the result is merged in the checkout once the local check 
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status], ['landed', 'True']);
+  assert.deepEqual(stateOf(landed), ['landed', 'True', 'Merged']);
   const head = gitIn(w.repo, 'rev-parse', 'main').trim();
   assert.notEqual(head, before);
   assert.deepEqual(parents(w.repo, head), [before, w.runs['r-1'].tip], 'a merge commit of the base and the result');
   assert.equal(gitIn(w.repo, 'log', '-1', '--format=%s', head).trim(), 'Add the thing', 'the subject is the brief’s first line');
   assert.equal(gitIn(w.repo, 'log', '-1', '--format=%b', head).trim(), '- work of r-1', 'the body is the result’s commit subjects');
   assert.ok(landed.message.includes(head.slice(0, 12)));
+  assert.deepEqual(aboutOf(landed), [head.slice(0, 12), null], 'it is about the merge commit, which has no address');
   assert.equal(r.calls.length, 0, 'no gh');
   assert.deepEqual(stands(w.repo), { branch: 'main', head, clean: true, merging: false });
   const again = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
-  assert.equal(only(again).status, 'True', 'a second pass reads it as landed, and merges nothing');
+  assert.deepEqual(stateOf(only(again)), ['landed', 'True', 'Merged'], 'a second pass reads it as landed, and merges nothing');
   assert.equal(gitIn(w.repo, 'rev-parse', 'main').trim(), head);
+  commit(w.repo, { 'c.ts': 'export const c = 3;\n' }, 'another landing');
+  const later = only(pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' }));
+  assert.deepEqual(aboutOf(later), [head.slice(0, 12), null], 'the commit that brought the run in, not the tip of the base');
+});
+
+test('with no remote, a result the base was fast-forwarded to is landed about no commit, whatever merge lands on top of it', () => {
+  const w = world('held');
+  const again = () => only(pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' }));
+  gitIn(w.repo, 'merge', '-q', '--ff-only', w.runs['r-1'].tip);
+  const landed = again();
+  assert.deepEqual(
+    [stateOf(landed), aboutOf(landed)],
+    [
+      ['landed', 'True', 'Merged'],
+      [null, null],
+    ],
+  );
+  gitIn(w.repo, 'switch', '-q', '-c', 'other', w.base);
+  commit(w.repo, { 'o.txt': 'o\n' }, 'other work');
+  gitIn(w.repo, 'switch', '-q', 'main');
+  gitIn(w.repo, 'merge', '-q', '--no-ff', '-m', 'Merge other work', 'other');
+  assert.deepEqual(aboutOf(again()), [null, null], 'a later merge onto the result did not bring it in');
 });
 
 test('with no remote, a local check that fails writes False, takes the merge back and leaves the base where it was', () => {
@@ -444,7 +488,7 @@ test('with no remote, a local check that fails writes False, takes the merge bac
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'echo broke the build >&2; exit 1' });
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status, landed.unblock], ['landed', 'False', 'person']);
+  assert.deepEqual([...stateOf(landed), landed.unblock], ['landed', 'False', 'Failed', 'person']);
   assert.ok(landed.message.includes('broke the build') && landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });
@@ -470,7 +514,7 @@ test('with no remote, a run sent back twice already is refused its third conflic
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true', merges: 2 });
   const landed = only(r);
-  assert.deepEqual([landed.status, landed.unblock], ['False', 'person']);
+  assert.deepEqual([landed.status, landed.reason, landed.unblock], ['False', 'Conflicting', 'person']);
   assert.ok(landed.message.includes('other.txt') && landed.message.includes('nemia refresh r-1 --base'), landed.message);
   assert.deepEqual(
     r.asked.map((a) => a[0]),
@@ -489,7 +533,25 @@ test('with no remote, a merge a stopped program left staged is taken back, writt
   assert.deepEqual(one.written, [], one.err);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false }, 'taken back, never committed unjudged');
   const two = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
-  assert.equal(only(two).status, 'True');
+  assert.deepEqual(stateOf(only(two)), ['landed', 'True', 'Merged']);
+});
+
+test('with no remote, a merge git does not start and a commit it refuses are each False for a person, the base left as it was', () => {
+  const refused = (w: World) => {
+    const before = gitIn(w.repo, 'rev-parse', 'main').trim();
+    const landed = only(pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' }));
+    assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
+    return [...stateOf(landed), landed.unblock];
+  };
+  const held = world('held');
+  fs.writeFileSync(path.join(held.repo, 'r-1.ts'), 'a file of the person’s, tracked by nobody\n');
+  assert.deepEqual(refused(held), ['landed', 'False', 'Unstarted', 'person']);
+
+  const hooked = world('held');
+  const hooks = path.join(hooked.repo, '.git', 'hooks');
+  fs.mkdirSync(hooks, { recursive: true });
+  fs.writeFileSync(path.join(hooks, 'prepare-commit-msg'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.deepEqual(refused(hooked), ['landed', 'False', 'Uncommitted', 'person']);
 });
 
 test('with no remote, a checkout that is a person’s is waited on and left as it is: another merge in progress, or another branch', () => {
@@ -500,12 +562,12 @@ test('with no remote, a checkout that is a person’s is waited on and left as i
   gitIn(w.repo, 'merge', '-q', '--no-ff', '--no-commit', 'other');
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
   const waiting = only(r);
-  assert.equal(waiting.status, 'Unknown');
+  assert.deepEqual(stateOf(waiting), ['landed', 'Unknown', 'Busy']);
   assert.equal(stands(w.repo).merging, true, "the person's merge is left as it is");
   gitIn(w.repo, 'merge', '--abort');
   gitIn(w.repo, 'switch', '-q', 'other');
   const moved = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
-  assert.equal(only(moved).status, 'Unknown');
+  assert.deepEqual(stateOf(only(moved)), ['landed', 'Unknown', 'Busy']);
   assert.equal(stands(w.repo).branch, 'other');
 });
 
@@ -535,6 +597,7 @@ test('a conflict outside the derived paths at the turn is sent back to the imple
   const r = pass([run(w, 'r-1', '00')], rules, REFRESH);
   const turn = only(r);
   assert.deepEqual([turn.name, turn.status, turn.reason, turn.unblock], ['turn', 'Unknown', 'SentBack', null]);
+  assert.deepEqual(aboutOf(turn), PULL);
   assert.ok(turn.message.includes('other.txt'), turn.message);
   assert.deepEqual(r.asked.at(-1), ['refresh', 'r-1', '--base']);
   assert.equal(tipOf(w, 'r-1'), w.runs['r-1'].tip, 'nothing is pushed');
@@ -591,8 +654,68 @@ test('a landed served Unknown, sent back, holds no slot', () => {
   const sent = { ...TURNED, landed: { status: 'Unknown' as const, reason: 'SentBack', message: 'sent back' } };
   const r = pass([run(w, 'r-1', '00', sent), run(w, 'r-2', '05')], rules, REFRESH);
   assert.deepEqual(
-    r.written.map((it) => [it.run, it.name, it.status]),
-    [['r-2', 'turn', 'True']],
+    r.written.map((it) => [it.run, it.name, it.status, it.reason]),
+    [['r-2', 'turn', 'True', 'Slot']],
     r.err,
   );
+});
+
+test('a pull request that is not one open merge to come is written with a state of its own at both conditions, about it where there is one', () => {
+  const w = world('held');
+  const tip = w.runs['r-1'].tip;
+  const merged = (mergeCommit: { oid: string } | null) => listed('r-1', tip, 'UNKNOWN', { state: 'MERGED', mergeCommit });
+  const rows = [
+    { pulls: [], turn: ['Unknown', 'NoPullRequest'], landed: ['False', 'NoPullRequest'], about: [null, null] },
+    {
+      pulls: [listed('r-1', tip), listed('r-1', tip, 'MERGEABLE', { number: 8 })],
+      turn: ['False', 'SeveralPullRequests'],
+      landed: ['False', 'SeveralPullRequests'],
+      about: [null, null],
+    },
+    { pulls: [merged({ oid: tip })], turn: ['False', 'Squashed'], landed: ['False', 'Squashed'], about: PULL },
+    { pulls: [merged(null)], turn: ['False', 'Missing'], landed: ['False', 'Missing'], about: PULL },
+  ];
+  for (const { pulls, turn, landed, about } of rows) {
+    const rules = [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify(pulls) }];
+    const first = only(pass([run(w, 'r-1', '00')], rules));
+    assert.deepEqual([stateOf(first), aboutOf(first)], [['turn', ...turn], about], first.message);
+    const second = only(pass([run(w, 'r-1', '00', TURNED)], rules));
+    assert.deepEqual([stateOf(second), aboutOf(second)], [['landed', ...landed], about], second.message);
+  }
+});
+
+test('a mergeable GitHub has not computed is waited on, and a result branch the head leaves out is refused', () => {
+  const w = world('held');
+  const tip = w.runs['r-1'].tip;
+  const unknown = [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', tip, 'UNKNOWN')]) }];
+  assert.deepEqual(stateOf(only(pass([run(w, 'r-1', '00', TURNED)], unknown))), ['landed', 'Unknown', 'AwaitingMergeable']);
+
+  gitIn(w.repo, 'switch', '-q', '-c', 'wf/r-1/other', w.base);
+  commit(w.repo, { 'part.ts': 'export const part = 1;\n' }, 'a part the head lacks');
+  gitIn(w.repo, 'switch', '-q', 'main');
+  const r = pass([run(w, 'r-1', '00', TURNED)], openRules(w, 'r-1'));
+  assert.deepEqual([...stateOf(only(r)), only(r).unblock], ['landed', 'False', 'LeftOut', 'person']);
+  assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
+});
+
+test('a push of the turn that origin rejects is False for a person, and origin holds what it held', () => {
+  const w = world('held');
+  const { old, rules } = AHEAD(w);
+  fs.mkdirSync(path.join(w.bare, 'hooks'), { recursive: true });
+  fs.writeFileSync(path.join(w.bare, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const turn = only(pass([run(w, 'r-1', '00')], rules(old)));
+  assert.deepEqual([...stateOf(turn), turn.unblock], ['turn', 'False', 'PushRejected', 'person'], turn.message);
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), old);
+});
+
+test('a condition served with the same words but no subject is written once more with it, and then left as it is', () => {
+  const w = world('held');
+  const views = viewsWith([{ name: 'ci', status: 'IN_PROGRESS' }]);
+  const rules = [BASE_RULE, ...views, { when: 'pr list', out: JSON.stringify([listed('r-1', tipOf(w, 'r-1'))]) }];
+  const waits = only(pass([run(w, 'r-1', '00', TURNED)], rules));
+  const bare = { status: 'Unknown' as const, message: waits.message, reason: waits.reason ?? '' };
+  const again = only(pass([run(w, 'r-1', '00', { ...TURNED, landed: bare })], rules));
+  assert.deepEqual([stateOf(again), aboutOf(again)], [['landed', 'Unknown', 'AwaitingCi'], PULL]);
+  const whole = { ...bare, subject: PULL[0], link: PULL[1] };
+  assert.deepEqual(pass([run(w, 'r-1', '00', { ...TURNED, landed: whole })], rules).written, []);
 });

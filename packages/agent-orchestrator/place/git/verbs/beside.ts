@@ -13,7 +13,6 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { GitFolder } from '../../../contracts/git-access.contract.ts';
 import { gitAccess, NAMED } from '../access.ts';
 import { git, gitSays, isDirectory, refused } from '../git.ts';
 import type { PlaceAnswers, PlaceRequests } from '../../../src/place/place.ts';
@@ -53,7 +52,7 @@ function madeIn(shared: string, own: string) {
 }
 
 /** The folder `dir`, git's shared one or a worktree's own as `folder` says, to write, and what is there of its entries named one by one. */
-const foldersOf = (folder: GitFolder, dir: string) => [
+const foldersOf = (folder: (typeof NAMED)[number]['folder'], dir: string) => [
   { path: dir, access: 'write' } satisfies Beside,
   ...NAMED.filter((entry) => entry.folder === folder)
     .map((entry) => ({ path: path.join(dir, entry.name), access: gitAccess(entry) }) satisfies Beside)

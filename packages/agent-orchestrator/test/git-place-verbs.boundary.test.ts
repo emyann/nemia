@@ -304,9 +304,10 @@ test("what the person's environment configures git with is kept beside what the 
   const { program, started } = plant();
   fs.copyFileSync(program, path.join(dir, '.git', 'hooks', 'pre-commit'));
   fs.writeFileSync(path.join(dir, 'f'), 'mine\n');
-  const pairs = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.commentChar', GIT_CONFIG_VALUE_0: 'nonsense' };
+  const signs = { GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'true' };
+  const pairs = { GIT_CONFIG_COUNT: '2', ...signs, GIT_CONFIG_KEY_1: 'gpg.program', GIT_CONFIG_VALUE_1: 'false' };
   const place = gitPlace({ env: { ...ENV, ...pairs } });
-  assert.ok(refusalOf(place.askNow('handoff', { workspace: dir, step: 'build', why: '' })).includes('commentchar'));
+  assert.ok(refusalOf(place.askNow('handoff', { workspace: dir, step: 'build', why: '' })).includes('failed to sign'));
   assert.equal(started(), false);
 });
 

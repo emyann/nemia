@@ -511,7 +511,7 @@ test('REFUSED: a waiting card whose figure reads the sum of the run’s waits on
   assert.equal(waitedBreaks(card.replace(/presentWait\([^)]*\)/, 'null')).length, 1);
 });
 
-/** An import from the kit that names its segmented button or a cell of it, or any import of that part's own file, its default among them. */
+/** An import of the kit that names its segmented button or a cell of it, or any import of that part's own file, default or not. */
 const SEGMENTED =
   /import\s*\{[^}]*\bSegment(?:edButton)?\b[^}]*\}\s*from\s*['"]@\/components\/ui\/ds|['"][^'"]*\/ds\/components\/SegmentedButton(?:\.tsx)?['"]/;
 

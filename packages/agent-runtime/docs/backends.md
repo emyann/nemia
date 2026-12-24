@@ -105,7 +105,8 @@ cannot be written the spawn is refused, naming the folder. On macOS the sign-ins
   (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
 - **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install
-  bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, `sudo sysctl -w
+  bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, first a profile
+  for bwrap alone (`/etc/apparmor.d/bwrap`), then, for every program of the machine, `sudo sysctl -w
   kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. socat is not asked for: it only
   bridges a filtering proxy, and this wall filters nothing.
 

@@ -46,6 +46,8 @@ const opened = async ({ canvasElement, userEvent }: Parameters<NonNullable<Story
     'Trigger',
     'Schedule',
   ]);
+  await expect(legend.querySelector('[data-legend-row="Trigger"] [data-glyph="trigger"]'), "the graph's own bolt").not.toBeNull();
+  await expect(legend.querySelector('[data-legend-row="Schedule"] [data-glyph="schedule"]'), "the graph's own clock").not.toBeNull();
   const lefts = new Set(rows.map((row) => Math.round(row.getBoundingClientRect().left)));
   if (columns === 'one') await expect(lefts.size, "one column at a phone's width").toBe(1);
   else await expect(lefts.size, 'rows in columns on a wide page').toBeGreaterThan(1);

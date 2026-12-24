@@ -645,6 +645,8 @@ test("a daemon child's lines are read: it completed only where it exited 0 havin
     timedOut: false,
   });
   assert.equal(refused.ended, 'crashed');
+  assert.equal(refused.failed, 'EACCES', 'what stopped the child is kept');
+  assert.equal(crashed.failed, null, 'a child that died with no word says none');
   assert.deepEqual(
     refused.refusals.map((r) => r.what),
     ['/x'],
@@ -1202,7 +1204,7 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
   assert.equal(ran.status, 0, ran.stderr);
   const written = JSON.parse(fs.readFileSync(json, 'utf8')) as WarmMeasure;
   const d = written.daemon;
-  assert.equal(d?.ended, 'answered');
+  assert.equal(d?.ended, 'answered', ran.stderr);
   assert.ok((d?.idle?.perSecond.length ?? 0) >= 5);
   assert.ok(Number.isFinite(d?.idle?.cpuShare));
   assert.equal(d?.probes?.queuedToStarted.count, 2);

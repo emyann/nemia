@@ -123,6 +123,8 @@ export type DaemonReport = {
   ended: 'answered' | 'crashed' | 'timedOut';
   completed: boolean;
   exit: { code: number | null; signal: string | null };
+  /** What the child said stopped it, by its `failed` line; null where it wrote none. */
+  failed: string | null;
   heapLimitMb: number | null;
   firstAnswerMs: number | null;
   startReads: Totals | null;
@@ -264,6 +266,7 @@ export function daemonReportOf(lines: readonly DaemonLine[], exit: DaemonExit) {
     ended,
     completed: ended === 'answered',
     exit: { code: exit.code, signal: exit.signal },
+    failed: of(lines, 'failed')[0]?.message ?? null,
     ...startOf(lines),
     peak: peakOf(samples),
     resident: { rssMb: spreadOfSamples(samples, (s) => s.rssMb), heapMb: spreadOfSamples(samples, (s) => s.heapMb) },

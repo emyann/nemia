@@ -1,25 +1,25 @@
 /**
- * What the welcome's template form reads of a template's parameters and sends (`src/lib/templateParameters.ts`): each parameter as
- * the form reads it (`parameterReadsOf`), the value a field starts at (`startWordOf`), and the words of an apply (`setsOf`), in the
+ * What the welcome's template form reads of a template's settings and sends (`src/lib/templateSettings.ts`): each setting as
+ * the form reads it (`settingReadsOf`), the value a field starts at (`startWordOf`), and the words of an apply (`setsOf`), in the
  * order the template declares them, each the one `setWordOf` gives its field. Where each is drawn and what one field sends are proved
- * by `contracts/template-parameters.contract.ts`, never tested here.
+ * by `contracts/template-settings.contract.ts`, never tested here.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { TemplateParameter } from 'objects';
-import { parameterReadsOf, setsOf, setWordOf, startWordOf } from '../src/lib/templateParameters.ts';
+import type { TemplateSetting } from 'objects';
+import { settingReadsOf, setsOf, setWordOf, startWordOf } from '../src/lib/templateSettings.ts';
 
-/** A template's parameters: one a volume sets, one it asks, a string and a switch with defaults, and a number with none. */
-const PARAMETERS: Record<string, TemplateParameter> = {
+/** A template's settings: one a volume sets, one it asks, a string and a switch with defaults, and a number with none. */
+const SETTINGS: Record<string, TemplateSetting> = {
   github: { type: 'boolean', description: 'On GitHub.', default: false, whenOrigin: 'github.com' },
   label: { type: 'string', description: 'The label.', default: '', ask: true },
   check: { type: 'string', description: 'The check.', default: 'ci' },
   waits: { type: 'boolean', description: 'Waits.', default: true },
   budget: { type: 'number', description: 'Dollars.' },
 };
-const READS = parameterReadsOf(PARAMETERS);
+const READS = settingReadsOf(SETTINGS);
 
-test('each parameter is read in the order the template declares it: asked, set by a volume, its default as a field writes it', () => {
+test('each setting is read in the order the template declares it: asked, set by a volume, its default as a field writes it', () => {
   assert.deepEqual(READS, [
     { name: 'github', type: 'boolean', ask: false, follows: true, defaultWord: 'false' },
     { name: 'label', type: 'string', ask: true, follows: false, defaultWord: '' },
@@ -39,7 +39,7 @@ test('a form left at its start sends no word', () => {
   assert.equal(setsOf(READS, Object.fromEntries(READS.map((read) => [read.name, startWordOf(read)]))).length, 0);
 });
 
-test("the words sent are setWordOf's for each declared field, in the template's order, and a key no parameter declares sends none", () => {
+test("the words sent are setWordOf's for each declared field, in the template's order, and a key no setting declares sends none", () => {
   const given: Record<string, string> = { budget: '5', waits: 'false', label: 'route', github: 'true', nowhere: 'x' };
   assert.deepEqual(setsOf(READS, given), ['label=route', 'waits=false', 'budget=5']);
   assert.deepEqual(

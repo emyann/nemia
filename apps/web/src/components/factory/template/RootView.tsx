@@ -63,8 +63,8 @@ function Applying({ template: t }: { template: NonNullable<Factory['template']> 
 
 /**
  * What the factory's upgrade says: the change being applied, the upgrade waiting on the person, else the version Nemia has built in
- * beside the one applied, with the line that previews it. A template from a folder has no newest release to compare, and says nothing
- * of one.
+ * beside the one applied, with the line that previews it. Where only its add-ons have other versions, the preview is of the version it
+ * wants. A template from a folder has no newest release to compare, and says nothing of one.
  */
 function UpgradeState({ factory, template }: { factory: Factory; template: Template | undefined }) {
   const { data: builtin } = useQuery(templatesQuery);
@@ -77,6 +77,15 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
         Upgrading {factory.upgrade.from} → {factory.upgrade.to}: {factory.upgrade.conflicts.length}{' '}
         {factory.upgrade.conflicts.length === 1 ? 'conflict' : 'conflicts'}.
       </Body>
+    );
+  if (t.conditions.some((one) => one.type === 'Applied' && one.reason === 'AddOnDrift'))
+    return (
+      <div className="flex flex-col gap-2" data-upgrade="add-ons">
+        <Title size="small" component="h3">
+          New add-on versions
+        </Title>
+        <UpgradePreview factory={factory.name} ask={{ to: t.version }} />
+      </div>
     );
   const name = t.source.replace(/^builtin:/, '');
   const now = builtin?.find((s) => s.metadata.name === name);
@@ -208,7 +217,7 @@ export function RootView({ applied, factory, refused }: { applied: Applied | nul
       {refused !== null && <ReadTrouble what="the template" error={refused} />}
       {template !== undefined && (
         <>
-          <Counts template={template} settings={Object.keys(template.spec.parameters).length} />
+          <Counts template={template} settings={Object.keys(template.spec.settings).length} />
           <YoursSection factory={factory} template={template} />
         </>
       )}

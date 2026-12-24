@@ -229,6 +229,17 @@ test('`nemia doctor` as text: each area, each piece, and the command of each fix
   assert.doesNotMatch(said.out, /nemia doctor fix tool-sign-in/, 'a typed fix is never started from here');
 });
 
+test('a typed fix of several lines keeps each from the margin, with nothing after its last', () => {
+  const command = "tee profile <<'EOF'\nallow\nEOF";
+  const fixes = [{ message: 'write the profile', command, startable: false }];
+  const wall = { name: 'wall', area: 'service', state: 'missing', message: 'no wall', fixes, cost: 'run' } as const;
+  assert.ok(
+    doctorLines({ ready: false, ran: true, pieces: [wall] })
+      .join('\n')
+      .includes(`\n${command}\n`),
+  );
+});
+
 test('`nemia doctor fix <need>` posts the need alone where nothing else is typed', async () => {
   const from = started.length;
   const said = await nemia(['doctor', 'fix', 'claude'], aLaptop('nemia-fix-need-', server, GOOD));

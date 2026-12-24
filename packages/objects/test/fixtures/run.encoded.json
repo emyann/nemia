@@ -180,7 +180,18 @@
         "needs": null,
         "waitingFor": null,
         "approve": null,
-        "denied": null,
+        "denied": {
+          "words": "denied: Bash(git push) · not checked: Bash(make)",
+          "calls": [
+            "Bash(git push)"
+          ],
+          "unchecked": [
+            {
+              "call": "Bash(make)",
+              "reason": "NoVerdict"
+            }
+          ]
+        },
         "sessionUnread": null,
         "queuedFor": null,
         "lastLine": null,

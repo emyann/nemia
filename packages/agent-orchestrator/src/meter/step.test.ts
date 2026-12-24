@@ -30,6 +30,7 @@ import {
   settlesDue,
   stepAttributes,
   type FactReads,
+  type DeniedCall,
   type DeniedFact,
   type FactView,
   type StepFact,
@@ -219,11 +220,7 @@ const ANSWERED_VIEWS = new Map<string, FactView>([
 ]);
 
 /** An attempt that began at `hm` of `DAY`, was denied `denials`, and ended a minute later as `ended`, or runs still with none. */
-const deniedAttempt = (
-  hm: string,
-  denials: Array<{ tool: string; what?: string }>,
-  ended: 'succeeded' | 'failed' | 'stopped' | null = 'succeeded',
-) => ({
+const deniedAttempt = (hm: string, denials: DeniedCall[], ended: 'succeeded' | 'failed' | 'stopped' | null = 'succeeded') => ({
   startedAt: `${DAY}T${hm}:00.000Z`,
   spawnedAt: `${DAY}T${hm}:00.000Z`,
   endedAt: ended === null ? null : `${DAY}T${hm}:59.000Z`,
@@ -240,7 +237,10 @@ const turns = (...attempts: ReturnType<typeof deniedAttempt>[]) =>
 const BASH = { tool: 'Bash', what: 'git push' };
 const DENIED_RUN = { ...RUN, deniedCounted: [] } as Run;
 const DENIED_VIEWS = new Map([
-  ['r-1-work-try2', turns(deniedAttempt('10:00', [{ tool: 'Glob' }], 'failed'), deniedAttempt('10:10', [BASH, BASH]))],
+  [
+    'r-1-work-try2',
+    turns(deniedAttempt('10:00', [{ tool: 'Glob' }], 'failed'), deniedAttempt('10:10', [BASH, { ...BASH, unchecked: 'NoVerdict' }])),
+  ],
   ['r-1-work-try2-check', turns(deniedAttempt('10:20', [{ tool: 'Read' }]))],
 ]);
 const callOf = (d: { tool: string; what?: string }) => (d.what ? `${d.tool}(${d.what})` : d.tool);
@@ -858,6 +858,7 @@ describe('`recordStepMetrics`: each fact into its series by the five attributes,
       task: 'r-1-work-try2',
       tool: 'Bash',
       call: 'Bash(git push)',
+      unchecked: 'NoVerdict',
       factory: 'nemia',
       workflow: 'build',
       step: 'work',
@@ -882,6 +883,7 @@ describe('`recordStepMetrics`: each fact into its series by the five attributes,
       task: 'r-1-work',
       tool: 'Glob',
       call: 'Glob',
+      unchecked: 'none',
       at: '2026-10-06T10:00:59.000Z',
       attempt: 1,
     };

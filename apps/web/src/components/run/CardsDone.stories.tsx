@@ -49,3 +49,25 @@ export const Wide: StoryObj<typeof CardsDone> = {
     await expect(canvasElement.textContent).toContain('skipped: edited since the step read it');
   },
 };
+
+/** A card its factory did not take, beside one filed: counted apart, in a narrow column (360 px), with why on hover. */
+export const Refused: StoryObj<typeof CardsDone> = {
+  args: {
+    cards: [
+      { card: 'cache-the-views', act: 'create' },
+      { card: 'index-the-runs', act: 'refused', message: 'work=chore: the factory takes work=feature|fix.' },
+    ],
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 360 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement, canvas }) => {
+    await expect(canvasElement.textContent).toContain('1 changed, 1 refused');
+    await expect(canvas.getByTitle(/work=chore/)).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};

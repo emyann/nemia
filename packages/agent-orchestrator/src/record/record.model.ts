@@ -124,7 +124,9 @@ export const Step = Schema.Struct({
       Schema.Struct({ runs: Schema.Array(Schema.Struct({ part: Schema.String, run: Schema.String, at: Schema.String })) }),
       Schema.Struct({ card: Schema.String, at: Schema.String }),
       Schema.Struct({
-        cards: Schema.Array(Schema.Struct({ card: Schema.String, act: Schema.Literals(CARD_ACTS) })),
+        cards: Schema.Array(
+          Schema.Struct({ card: Schema.String, act: Schema.Literals(CARD_ACTS), message: Schema.optional(Schema.String) }),
+        ),
         proposals: Schema.optional(
           Schema.Array(
             Schema.Struct({

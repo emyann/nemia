@@ -15,6 +15,7 @@
 import { Result, Schema, SchemaIssue } from 'effect';
 import { quote } from './quote.ts';
 import { refusedIn, type RefusedPlace } from './refused.ts';
+import type { UncheckedReason } from '../../contracts/unchecked.contract.ts';
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 
@@ -203,6 +204,22 @@ export const FORMER_REASONS = ['unsigned'] as const;
 /** A reason an older runtime gave an end, kept on the end it reads as (`FORMER_REASONS`). */
 export type FormerReason = (typeof FORMER_REASONS)[number];
 
+/** Why nobody judged a refused call, each word of `UncheckedReason`: a word its contract gains and this list lacks fails the typecheck. */
+export const UNCHECKED_REASONS = Object.keys({
+  NoCheckInSession: true,
+  NoVerdict: true,
+  NobodyToAsk: true,
+  Unknown: true,
+} satisfies Record<UncheckedReason, true>) as UncheckedReason[];
+
+/** The fields of a refused call (`Denial`, `state.ts`), as a journal, an end and a kept output hold them. */
+export const DenialFields = {
+  tool: Schema.String,
+  what: Schema.optionalKey(Schema.String),
+  command: Schema.optionalKey(Schema.String),
+  unchecked: Schema.optionalKey(Schema.Literals(UNCHECKED_REASONS)),
+};
+
 /**
  * An end as any runtime wrote one: `budget` is the reason an older runtime's journal gives a session its harness ended at a
  * spend cap, read as `harness` with `limit: 'budget'`, `done` the word an older runtime recorded an end the harness
@@ -234,13 +251,7 @@ const Ended = event('ended', {
   exitCode: Schema.optionalKey(Schema.Finite),
   terminationMessage: Schema.optionalKey(Schema.String),
   memory: Schema.optionalKey(MemoryUseSchema),
-  denials: Schema.optionalKey(
-    Schema.mutable(
-      Schema.Array(
-        Schema.Struct({ tool: Schema.String, what: Schema.optionalKey(Schema.String), command: Schema.optionalKey(Schema.String) }),
-      ),
-    ),
-  ),
+  denials: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.Struct(DenialFields)))),
   skills: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
   files: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
   ranOn: Schema.optionalKey(Schema.String),
@@ -281,9 +292,7 @@ export const StoredEventSchema = Schema.Union([
   event('counted', { attempt: Schema.Finite, usage: UsageSchema }),
   event('denied', {
     attempt: Schema.Finite,
-    tool: Schema.String,
-    what: Schema.optionalKey(Schema.String),
-    command: Schema.optionalKey(Schema.String),
+    ...DenialFields,
   }),
   event('image', {
     attempt: Schema.Finite,

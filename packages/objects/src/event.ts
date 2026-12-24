@@ -15,8 +15,8 @@
  * - Its `metadata.name` and its `resourceVersion` are the cursor of its line's row of the feed, opaque, the id the feed's stream sends it
  *   under: the feed only grows, so a name stays its line's.
  * - The fields the feed qualifies a reason with stay beside it: `waits`, `on` (what a `Waiting` line waits on), `via` (where an
- *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` line the `call` denied and the step's `try`; and on an `Ungranted`
- *   line the `request`: the call no role granted.
+ *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` or a `ToolUnchecked` line the `call` refused and the step's `try`;
+ *   and on an `Ungranted` line the `request`: the call no role granted.
  *
  * Plain Schemas of JSON, as every object of this package is.
  */
@@ -86,8 +86,12 @@ export const Event = Schema.Struct({
       description: "Where an AwaitingAnswer line's answer is asked: session or closeout. Absent on any other line.",
     }),
   ),
-  call: Schema.optionalKey(Schema.String.annotate({ description: 'The call denied, on a ToolDenied line; absent on any other.' })),
-  try: Schema.optionalKey(describedNumber("The step's try the call was denied in, on a ToolDenied line; absent on any other.")),
+  call: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The call refused, on a ToolDenied or a ToolUnchecked line; absent on any other.' }),
+  ),
+  try: Schema.optionalKey(
+    describedNumber("The step's try the call was refused in, on a ToolDenied or a ToolUnchecked line; absent on any other."),
+  ),
   actor: Schema.optionalKey(Actor),
   request: Schema.optionalKey(EventRequest),
 });

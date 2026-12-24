@@ -19,5 +19,12 @@ test('a card node says what it did to its cards, not filed for each', () => {
     ]),
     'filed 2 cards, left 1',
   );
+  assert.equal(
+    cardsWords([
+      { card: 'a', act: 'create' },
+      { card: 'b', act: 'refused', message: 'work=chore: the factory takes work=fix' },
+    ]),
+    'filed 1 card, refused 1',
+  );
   assert.equal(cardsWords([]), 'no card');
 });

@@ -271,11 +271,19 @@ type Leaf =
   | 'any'
   | 'not-yet';
 
-/** A document's shape: a leaf, a list of one shape, or named fields, some required, and the shape of any other key (`rest`). */
+/**
+ * A document's shape: a leaf, a list of one shape, or named fields, some required, the shape of any other key (`rest`), and each key
+ * that was renamed, by its former name (`renamed`), whose refusal names the key to write.
+ */
 type Shape =
   | Leaf
   | { readonly list: Shape }
-  | { readonly fields: Readonly<Record<string, Shape>>; readonly required?: readonly string[]; readonly rest?: Shape };
+  | {
+      readonly fields: Readonly<Record<string, Shape>>;
+      readonly required?: readonly string[];
+      readonly rest?: Shape;
+      readonly renamed?: Readonly<Record<string, string>>;
+    };
 
 /** The fence keys of every harness, the package's one list of them (`harness/harness.ts`), read by the template's shape. */
 export { HARNESS_FENCE_KEYS } from '../harness/harness.ts';
@@ -400,6 +408,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       imports: { list: 'not-yet' },
     },
     required: ['version', 'hires'],
+    renamed: { parameters: 'settings' },
   },
   AddOn: {
     fields: {
@@ -549,7 +558,11 @@ function fieldsRefusals(file: string, shape: Extract<Shape, { fields: unknown }>
   const each = Object.entries(value).flatMap(([key, held]) => {
     const inner = shape.fields[key] ?? shape.rest;
     if (inner !== undefined) return shapeRefusals(file, inner, held, [...at, key]);
-    const message = `${spelled([...at, key])} is no key of ${spelled(at)}, which holds ${known.join(', ')}: rename it, or remove it.`;
+    const now = Object.hasOwn(shape.renamed ?? {}, key) ? shape.renamed?.[key] : undefined;
+    const message =
+      now === undefined
+        ? `${spelled([...at, key])} is no key of ${spelled(at)}, which holds ${known.join(', ')}: rename it, or remove it.`
+        : `${spelled([...at, key])} is the former name of ${spelled([...at, now])}: write ${now}: in its place.`;
     return [{ file, at: [...at, key], message }];
   });
   return [...missing, ...each];

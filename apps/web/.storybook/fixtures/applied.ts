@@ -5,7 +5,7 @@
  * the keys the tab reads; the story's query client holds each under its query's key (`appliedSeeded`).
  */
 import { http, HttpResponse } from 'msw';
-import type { AgentList, FactoryUpgradePlan, FactoryUpgraded, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
+import type { AddOnToMove, AgentList, FactoryUpgradePlan, FactoryUpgraded, FactoryUpgradeWrite, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
 import type { Factory } from '../../src/lib/api/factories';
 import { ReadRefusal } from '../../src/lib/api/read';
 import {
@@ -35,7 +35,7 @@ export const MILL: Template = {
   spec: {
     version: '2.0.0',
     description: 'A small mill: orders are cast, packed and sent, and the floor is swept.',
-    parameters: {
+    settings: {
       heat: { type: 'number', description: 'How hot the furnace runs, in hundreds of degrees.', default: 3, group: 'Mill floor' },
       shift: { type: 'string', description: 'Which shift the floor works.', default: 'day', group: 'Mill floor' },
       courier: { type: 'string', description: 'How the orders leave the mill.', default: 'van', group: 'Dispatch' },
@@ -58,12 +58,12 @@ export const MILL: Template = {
   },
 };
 
-/** A template whose parameters name no group: its settings read as a flat list. */
+/** A template whose settings name no group: they read as a flat list. */
 export const FLAT: Template = {
   ...MILL,
   spec: {
     ...MILL.spec,
-    parameters: Object.fromEntries(Object.entries(MILL.spec.parameters).map(([k, p]) => [k, { type: p.type, description: p.description, default: p.default }])),
+    settings: Object.fromEntries(Object.entries(MILL.spec.settings).map(([k, p]) => [k, { type: p.type, description: p.description, default: p.default }])),
   },
 };
 
@@ -237,18 +237,29 @@ export const upgradePlan = (over: Partial<FactoryUpgradePlan> = {}) => ({
   ...over,
 }) satisfies FactoryUpgradePlan;
 
-/** The body a story's filing of the upgrade was sent with, as the handler of `upgradeHandler` last read it. */
-export const filed: { body: unknown } = { body: null };
+/** The bodies a story's upgrade was last sent with, as the handler of `upgradeHandler` read them: the filing's, and the dry run's. */
+export const filed: { body: unknown; previewed: unknown } = { body: null, previewed: null };
+
+/** A dry run refused: the api's words, and the add-ons it says must move, none where no move settles it. */
+export type DryRefusal = { message: string; addOns?: readonly AddOnToMove[] };
 
 /**
  * The api's upgrade endpoint for a story: the plan under `?dryRun=All`, the filing otherwise, whose body it keeps in `filed`.
  * @param plan What the dry run answers.
  * @param refusal The api's words refusing the filing; none files it.
+ * @param dry What refuses a dry run that names no add-on; none answers the plan to every one.
  */
-export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string) =>
+export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string, dry?: DryRefusal) =>
   http.post('/api/factories/:name/upgrade', async ({ request }) => {
-    if (new URL(request.url).searchParams.get('dryRun') === 'All') return HttpResponse.json(plan);
-    filed.body = await request.json();
+    const body = (await request.json()) as FactoryUpgradeWrite;
+    if (new URL(request.url).searchParams.get('dryRun') === 'All') {
+      filed.previewed = body;
+      if (dry === undefined || body.addOns !== undefined) return HttpResponse.json(plan);
+      const { message, addOns } = dry;
+      const details = { kind: 'Factory', name: plan.name, ...(addOns === undefined ? {} : { addOns }) };
+      return HttpResponse.json({ kind: 'Status', status: 'Failure', reason: 'Invalid', message, code: 422, details }, { status: 422 });
+    }
+    filed.body = body;
     if (refusal !== undefined) return HttpResponse.json({ kind: 'Status', status: 'Failure', message: refusal, code: 409 }, { status: 409 });
     const done: FactoryUpgraded = {
       name: plan.name,
@@ -259,3 +270,27 @@ export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string) =>
     };
     return HttpResponse.json(done);
   });
+
+/** The add-ons `mill` must also move, one by its name and one by its place. */
+export const MOVES = [
+  { name: 'night-shift', from: '1.0.0', to: '2.2.0', given: { name: 'night-shift' } },
+  { name: 'weigh-twice', from: '2.0.0', to: '2.2.0', given: { path: '/srv/add-ons/weigh-twice' } },
+];
+
+/** The refusal of an upgrade of `mill` whose add-ons only have to move. */
+export const BEHIND = { message: 'mill needs these add-ons moved too: night-shift 1.0.0 → 2.2.0, weigh-twice 2.0.0 → 2.2.0.', addOns: MOVES };
+
+/** The plan of the same upgrade, asked with them. */
+export const MOVED = upgradePlan({ addOns: MOVES.map(({ name, from, to }) => ({ name, from, to })) });
+
+
+/** The refusal of an upgrade of `mill` with an add-on no move settles. */
+export const STUCK = {
+  message:
+    "nemia factory upgrade --dry-run: mill's add-ons do not go with mill 2.1.0:\nThe add-on night-shift 1.0.0 cannot be read at /srv/add-ons/night-shift: put it back there, or go without it with --detach night-shift.\nNothing was written.",
+};
+
+
+/** What the `Applied` condition of `mill` says where only its add-ons have other versions. */
+export const DRIFT =
+  "mill's add-ons have other versions: night-shift 1.0.0 → 2.2.0. Its runs go on as they are. Preview the upgrade in the factory's settings, or with nemia factory upgrade mill --add-on night-shift --dry-run.";

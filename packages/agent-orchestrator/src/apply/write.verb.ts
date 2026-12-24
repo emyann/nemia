@@ -45,7 +45,8 @@ import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import { fillsOf } from '../factory/factory.ts';
 import { verbOf } from '../propose/propose.verb.ts';
-import { settingsAsked, type SettingsSent } from '../propose/settings.verb.ts';
+import { settingsJudged, type SettingsSent } from '../factory/settings/judged.verb.ts';
+import { proposedAt } from '../propose/settings.verb.ts';
 
 /** An Agent's spec as the Agent door's draft. */
 const agentDraftOf = (name: string, spec: AgentSpec) => ({
@@ -282,14 +283,15 @@ const accessWritten = (factory: string, object: ProposedObject) =>
 
 /**
  * The Factory's attached workflows, rules, instruction and settings, each the proposal names, written through the Factory door. The
- * settings are judged first (`settingsAsked`), so ones the factory no longer takes leave the rest unwritten, and are written name by name
+ * settings are judged first (`settingsJudged`), so ones the factory no longer takes leave the rest unwritten, and are written name by name
  * over the record as it then stands.
  */
 const factoryWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
     const spec = object.spec as { workflows?: readonly string[]; rules?: string; instruction?: string; settings?: SettingsSent };
     const door = yield* FactoryDoor;
-    if (spec.settings !== undefined) yield* settingsAsked(place.home, factory, spec.settings);
+    if (spec.settings !== undefined)
+      yield* settingsJudged(place.home, yield* filedFactory(factory, 'upgrade'), spec.settings, proposedAt(factory));
     if (spec.workflows !== undefined) {
       const was = (yield* filedFactory(factory, 'attach')).workflows;
       for (const workflow of spec.workflows.filter((w) => !was.includes(w))) yield* wire(factory, { verb: 'attach', workflow });

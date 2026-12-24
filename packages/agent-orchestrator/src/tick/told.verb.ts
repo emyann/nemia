@@ -46,6 +46,7 @@ import { RunId } from '../record/record.model.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { splitFrontmatter, type StepSpec } from '../step/step.ts';
+import { refusedCallsOf } from '../keys/index.ts';
 import { realRepoOf } from '../workspace/worktree.store.ts';
 import { agentFilesAt, renderedIn } from '../agents/agents.store.ts';
 import { placesOf } from '../folder/lookup.store.ts';
@@ -547,7 +548,7 @@ export const tryTold = (
   ...(t.refusal ? { refusal: t.refusal } : {}),
   ...(t.refusals ? { refusals: t.refusals } : {}),
   ...(stepMeaningOf(t.status).deniedACall
-    ? { denied: (record.taskId === null ? undefined : f.reads.spendOf(record.taskId))?.denied ?? [] }
+    ? { refusedCalls: refusedCallsOf(record.taskId === null ? undefined : f.reads.spendOf(record.taskId)) }
     : {}),
   ...(stepMeaningOf(t.status).closeoutRefused ? lacksTold(home, f.run, r.step, record) : {}),
   ...(stepMeaningOf(t.status).closeoutRefused

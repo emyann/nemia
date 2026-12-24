@@ -1,10 +1,10 @@
 /**
  * The board's motion rule (`DESIGN.md`, *Motion*) as far as the source text says it. The look's times in Motion's units (`MOTION`,
  * `src/lib/motion.ts`) are a copy of `look/moving.css`'s and the theme's, and one that drifts is refused; the theme's duration scale runs
- * from short to long, and no curve of it bounces. Over every file of `src` outside the kit, a move longer than 350 ms with its delay, and
- * anything that repeats, is refused, written in a stylesheet, in a class or in script (`element.animate`, Motion's `transition`), but the
- * signs of work under way `REPEATS` names, each with why; one that no longer matches its file is refused too. And no row
- * of the kit is given to `Moving` as it is, since both would animate it.
+ * from short to long, and one curve of it bounces, the kit's for its small parts. Over every file of `src` outside the kit, a move
+ * longer than 350 ms with its delay, and anything that repeats, is refused, written in a stylesheet, in a class or in script
+ * (`element.animate`, Motion's `transition`), but the signs of work under way `REPEATS` names, each with why; one that no longer
+ * matches its file is refused too. And no row of the kit is given to `Moving` as it is, since both would animate it.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -214,15 +214,16 @@ describe("the look's motion tokens", () => {
   });
 });
 
-describe('no curve of the theme bounces', () => {
-  test("REFUSED: the kit's own curve for its small parts", () => {
-    const css = ':root { --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9); }';
-    assert.deepEqual(overshoots(css), ['expressive-fast-spatial']);
+describe('one curve of the theme bounces', () => {
+  test('REFUSED: a curve that goes past its end, or back before its start', () => {
+    const css = (curve: string) => `:root { --md-sys-motion-easing-standard: cubic-bezier(${curve}); }`;
+    assert.deepEqual(overshoots(css('0.34, 1.45, 0.5, 1')), ['standard']);
+    assert.deepEqual(overshoots(css('0.3, -0.2, 0.5, 1')), ['standard']);
+    assert.deepEqual(overshoots(css('0.2, 0, 0, 1')), []);
   });
 
-  test('each easing of the theme stays between its start and its end', () => {
-    assert.ok(declared(THEME, '--md-sys-motion-easing-expressive-fast-spatial'), 'the theme declares the curve the kit may bounce on');
-    assert.deepEqual(overshoots(THEME), []);
+  test("it is the kit's for its small parts, and no other", () => {
+    assert.deepEqual(overshoots(THEME), ['expressive-fast-spatial']);
   });
 });
 

@@ -55,6 +55,9 @@
  * is unread, never read as having no id. A stream that ends with no start event keeps no id and no refusal: its harness never started a
  * session.
  *
+ * A harness that fails before it prints its start event, or that could not be spawned, never started a session: the last line it wrote on
+ * stderr (the wall's words where the wall refused it), or the spawn's error, goes on the run file as `startError`, beside the exit code.
+ *
  * The harness's environment is the worker's, with the plan's `env` over it. Its stdout and stderr both go to the log, in the order
  * they arrive; with `streams`, each also goes whole to a file of its own, the one place a reader finds one apart from the other.
  *
@@ -90,6 +93,7 @@
  */
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
+import { quote } from '../src/core/quote.ts';
 import { WORKER_BEAT_MS, WORKER_STOP_GRACE_MS } from '../src/harness/detached/worker-bounds.ts';
 import { terminationMessageAt } from '../src/harness/detached/termination-message.ts';
 import { cgroupMemoryOf, cgroupNow, memoryKept, type CgroupMemory } from '../src/harness/cgroup.ts';
@@ -203,6 +207,7 @@ let status = {
   beat: monoNow(),
   nativeId: undefined as string | undefined,
   startRefused: undefined as { line: number; field: string; found: string } | undefined,
+  startError: undefined as string | undefined,
   exitCode: undefined as number | undefined,
   terminationMessage: undefined as string | undefined,
   memory: undefined as CgroupMemory | undefined,
@@ -452,6 +457,21 @@ stderr.on('data', toLog);
 stdout.on('data', keep(whole?.stdout));
 stderr.on('data', keep(whole?.stderr));
 
+/** How much of the end of the harness's stderr is kept in memory, in bytes, for the line `startErrorNow` takes from it. */
+const SAID_LAST_BYTES = 4_096;
+/** The most characters of a start's error a run file keeps: a path and the words around it. */
+const START_ERROR_CHARS = 600;
+let saidLast = Buffer.alloc(0);
+stderr.on('data', (chunk: Buffer) => {
+  if (start && status.nativeId === undefined) saidLast = Buffer.concat([saidLast, chunk]).subarray(-SAID_LAST_BYTES);
+});
+/** Why a harness that says when it starts never did: the last line it wrote on stderr; undefined once it started, or where it said none. */
+const startErrorNow = () => {
+  if (!start || status.nativeId !== undefined || status.startRefused !== undefined) return undefined;
+  const line = saidLast.toString('utf8').trim().split('\n').at(-1)?.trim();
+  return line ? quote(line, START_ERROR_CHARS) : undefined;
+};
+
 /**
  * What this worker's cgroup says of its memory now, for a plan under a limit, the last read kept where this one finds nothing, and the
  * most it was read to hold in use the largest of the reads (`memoryKept`).
@@ -543,6 +563,7 @@ child.on('exit', (code) => {
         state: stopped ? 'stopped' : code === 0 ? 'done' : 'failed',
         exitCode: stopped ? -1 : (code ?? -1),
         terminationMessage: said,
+        startError: stopped || code === 0 ? undefined : startErrorNow(),
         ...memoryNow(),
       });
       void tell().then(() => setTimeout(() => void leave(0), 50));
@@ -553,7 +574,7 @@ child.on('exit', (code) => {
 child.on('error', (e) => {
   clearInterval(beat);
   clearInterval(inbox);
-  write({ state: 'failed', exitCode: -1 });
+  write({ state: 'failed', exitCode: -1, startError: quote(e.message, START_ERROR_CHARS) });
   log.write(`\n[worker] spawn failed: ${String(e)}\n`);
   endFiles(() => {});
   void tell().then(() => setTimeout(() => process.exit(1), 50));

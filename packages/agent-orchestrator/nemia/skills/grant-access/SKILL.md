@@ -24,11 +24,18 @@ A file written before may still have the lists at the top level; they read the s
 so a grant always goes on the agent. A denial is either the fence doing
 its work, or a grant the agent lacks to do its job.
 
+A call can also be refused with nobody having judged it: the harness's safety check gave no answer. Its line says
+`not checked: <call>`, and no rule would have let it through. While a session works the harness cannot tell the two apart, so such a call
+may be written `denied:` first.
+
 ## Read it
 
-1. `nemia record <run>` and `nemia logs <run> <step>`: what the step was asked to do, and what it was doing when it was denied.
-2. Read the agent's definition in the factory's folder (`nemia get factories`, then its file): its fence as written, and its job.
-3. Decide which it is:
+1. `nemia get runs <run> -o yaml`, once the try has ended: the step's `denied`, under `status.steps`, lists the denied calls under `calls`, and those
+   nobody judged under `unchecked`, each with its reason. A call under `unchecked` alone gets no grant: say to the person that the
+   safety check did not answer, that no rule would change it, and that a new try may pass. While the try still runs, wait for its end.
+2. `nemia record <run>` and `nemia logs <run> <step>`: what the step was asked to do, and what it was doing when it was denied.
+3. Read the agent's definition in the factory's folder (`nemia get factories`, then its file): its fence as written, and its job.
+4. Decide which it is:
    - **Kept on purpose**: a push, a merge, a delete, a kill by name, a write outside its job. The deny is right; the step should have
      taken another way, or asked.
    - **A grant it lacks**: a call its job needs — a check it is told to run, a read of a folder it is told to read — that its fence

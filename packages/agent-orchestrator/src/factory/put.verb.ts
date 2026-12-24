@@ -16,6 +16,8 @@ import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts'
 import { costLineRefusal } from './cost-line/cost-line.ts';
 import { factoryObject } from './object/factory.verb.ts';
 import { factoryApplyRefusal } from './apply/factory-apply.ts';
+import { settingAsked, type SettingsHeld } from '../setting/setting.ts';
+import { settingsJudged, type SettingsSent } from './settings/judged.verb.ts';
 
 /** What a factory's write takes: the factory, its spec as it is to be, and the `resourceVersion` it was read at. */
 export const FactoryPutInput = Schema.Struct({
@@ -91,11 +93,32 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
     return next;
   });
 
+/** What writing `written` over the settings `held` asks: each setting it adds, changes or leaves out (`settingAsked`). */
+const settingsChanged = (held: SettingsHeld, written: SettingsHeld) => {
+  const own = (settings: SettingsHeld, key: string) => (Object.hasOwn(settings, key) ? settings[key] : undefined);
+  const names = new Set([...Object.keys(held), ...Object.keys(written)]);
+  return Object.fromEntries(
+    [...names].flatMap((key) => {
+      const asked = settingAsked(own(held, key), own(written, key));
+      return asked.kind === 'asked' ? [[key, asked.value] as const] : [];
+    }),
+  ) satisfies SettingsSent;
+};
+
+/** The settings `next` changes of those `held`, judged over the factory wired as `next` is; nothing is judged where it changes none. */
+const changesJudged = (home: string, held: SettingsHeld, next: Factory) => {
+  const asked = settingsChanged(held, next.settings ?? {});
+  if (Object.keys(asked).length === 0) return Effect.void;
+  return settingsJudged(home, { ...next, settings: held }, asked, { kind: 'Factory', name: next.name, path: 'spec.settings' });
+};
+
 /**
  * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
- * revisions policy, cost lines, label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
- * at. Refused before anything is written: `NotFound` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
- * hires, volumes or template, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
+ * revisions policy, cost lines, label values, radius, first workflow and settings, in one write of its record, at the `resourceVersion`
+ * it was read at. The settings it adds, changes or leaves out are judged as a proposal's are (`settingsJudged`), over the factory wired as
+ * it will be; one it leaves as it is never is. Refused before anything is written: `NotFound` for a name no factory has
+ * (`factoryApplyRefusal`), `Invalid` for a change of its hires, volumes or template, or a part the wiring or the settings refuse,
+ * `Conflict` for a record that moved since it was read.
  */
 export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
   input: FactoryPutInput,
@@ -142,6 +165,7 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
         ...(spec.firstWorkflow === undefined ? {} : { firstWorkflow: spec.firstWorkflow }),
         ...(spec.settings === undefined || Object.keys(spec.settings).length === 0 ? {} : { settings: spec.settings }),
       };
+      yield* changesJudged(home, was.settings ?? {}, next);
       const file = yield* door.factories.rewrite(next);
       return { file, was: was.revisions ?? null };
     }),

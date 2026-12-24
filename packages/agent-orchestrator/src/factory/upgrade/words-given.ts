@@ -2,7 +2,7 @@
  * The words of an upgrade's `args`, read as the verb takes them: a flag's text, the words of one that takes many, the add-ons and blocks
  * attached, the renames, the `--set` words, and the words its line says again.
  */
-import type { Args } from '../../command/command.ts';
+import { shellArg, type Args } from '../../command/command.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 
@@ -62,3 +62,22 @@ export const askedWords = (args: Args, source: string) => [
   ...wordsGiven(args, 'decline').flatMap((name) => ['--decline', name]),
   ...setsGiven(args).flatMap((set) => ['--set', set]),
 ];
+
+/**
+ * The one line that previews an upgrade: the factory, the version where one is named, the words asked, and each add-on to move besides.
+ * @param factory The factory's name.
+ * @param asked The version, left out where none is named, the words the upgrade is asked with (`askedWords`), and the add-ons to move.
+ */
+export const previewWords = (
+  factory: string,
+  asked: { to: string | undefined; words: readonly string[]; moves: readonly { readonly source: string }[] },
+) =>
+  `nemia factory upgrade ${[
+    factory,
+    ...(asked.to === undefined ? [] : ['--to', asked.to]),
+    ...asked.words,
+    ...asked.moves.flatMap((one) => ['--add-on', one.source]),
+    '--dry-run',
+  ]
+    .map(shellArg)
+    .join(' ')}`;

@@ -12,7 +12,7 @@ import { informerMemo } from '../rest/informer.verb.ts';
 import { runsSummarized } from '../summary/summary.verb.ts';
 import { runInFactory, kindOf } from '../run-state/run-state.ts';
 import { DRY_RUN_ALL, FACTORY_ADOPT_WORDS, type CauseCode } from 'objects';
-import type { Args } from '../command/command.ts';
+import { shellArg, type Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { FactoryDoor, filedFactory, refuseName } from '../factory/door/factories.store.ts';
@@ -20,11 +20,12 @@ import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { renderedAt } from '../factory/applied/applied.verb.ts';
+import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import { adopted, adoptPlan, adoptRefusal, templatedAdoptRefusal, type AdoptPlan } from './adopt.ts';
 import type { AdoptRefusal } from '../../contracts/adopt.contract.ts';
-import { adoptionAt, planDigest, shellArg, stageAdoption } from './adopt.store.ts';
+import { adoptionAt, planDigest, stageAdoption } from './adopt.store.ts';
 
 /** The cause each kind of `adoptRefusal`'s answer is refused as: what the takeover would strand is told from what it would leave behind. */
 const ADOPT_CAUSES = {
@@ -94,7 +95,7 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
     );
   const source = sourceGiven(given);
   const sets = manyOf(args, 'sets');
-  const render = yield* renderedAt({ source }, sets);
+  const render = yield* renderedAt({ source }, { sets, offered: builtinSettings() });
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({

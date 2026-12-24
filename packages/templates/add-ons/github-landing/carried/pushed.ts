@@ -6,7 +6,10 @@
  *
  * - **Pushed**: the workspace's `HEAD`, to the step's own branch `wf/<run>/<leaf>` and no other, never the remote's default branch, never
  *   forced, no git hook run (`pushTo`, `exec.ts`). A ref the remote rejects is the session's to answer, by a merge.
- * - **Opened or updated**: over REST (`repos/{owner}/{repo}/pulls`), never `gh pr edit`, whose query asks for the project cards GitHub
+ * - **Opened or updated**: opened by `gh pr create` with its labels, since a check its opening starts may read them. GitHub's own create
+ *   takes none, over REST or GraphQL, so `gh` gives them in the request right after, within the one command, and GitHub sends `labeled`
+ *   after `opened`: a check started by the first can still read none, and its run on the second is the one that counts (`latest`,
+ *   `ci-log.ts`). Updated over REST (`repos/{owner}/{repo}/pulls`), never `gh pr edit`, whose query asks for the project cards GitHub
  *   refuses since it deprecated Projects (classic). One is opened only where none is open, never a draft; the open one is written to only
  *   where its title, its description or its labels are not what they should be.
  * - **Labelled**: by the factory's rules (`--labels`), apart by whitespace, each `<key>=<value>:<label>`, which gives `<label>` to a run
@@ -17,8 +20,8 @@
  *
  * `False` for a person: `gh` missing or signed out, no `origin`, a rule that is malformed, gives a label the repository lacks, or none that
  * matches the run, a draft, another base, or several open pull requests. `False` for a retry: a workspace off the step's branch, a
- * closeout with no title or description, a rejected push, or a pull request GitHub refuses as told (HTTP 422). A failure that says nothing
- * of the work is `Unknown` with its words, and read again at the next full pass. Nothing is carried between passes.
+ * closeout with no title or description, a rejected push, or a pull request GitHub refuses as told (`TOLD_REFUSED`). A failure that says
+ * nothing of the work is `Unknown` with its words, and read again at the next full pass. Nothing is carried between passes.
  *
  * Each is written with where it stands, a state of `states.ts`: `Pushed`; `Pushing`, a push that failed and is made again; `Waiting`,
  * for GitHub to list, take or show the pull request; `Unread`, a read that failed; `Refused`, for a retry; `Blocked`, for a person.
@@ -317,10 +320,19 @@ function pushing(j: Judged, w: World) {
   return moved(w, { push: 'failed' }, { waiting: `${said} failed, and is made again: ${ran.err}` });
 }
 
-/** `w` once GitHub failed the write `what`: refused where it says what the closeout gives is not one it takes (422), else a failure. */
+/** How `gh` says GitHub does not take what a write gives: REST's 422, or GraphQL's error on the create itself. */
+const TOLD_REFUSED = /HTTP 422|^pull request create failed: GraphQL: .*\(createPullRequest\)/m;
+
+/** What GitHub answers a create the same way and is not of what it gives: a right the sign-in lacks, a throttle, a fault of its own. */
+const NOT_OF_THE_TOLD = /not accessible|permission|too quickly|something went wrong/i;
+
+/**
+ * `w` once GitHub failed the write `what`: refused where it says what the closeout gives is not one it takes, else a failure.
+ * One that exists already is a failure: the next read finds it.
+ */
 function unwritten(w: World, what: string, ran: Ran) {
   const said = `${what} failed: ${ran.err}`;
-  if (!/HTTP 422/.test(ran.err) || /already exists/i.test(ran.err + ran.out))
+  if (!TOLD_REFUSED.test(ran.err) || NOT_OF_THE_TOLD.test(ran.err) || /already exists/i.test(ran.err + ran.out))
     return moved(w, { asked: 'failed' }, { waiting: `${said}. It is asked again` });
   return moved(
     w,
@@ -335,16 +347,19 @@ function unwritten(w: World, what: string, ran: Ran) {
 const written = (j: Judged, method: string, path: string, fields: readonly (readonly [string, string])[]) =>
   run('gh', ['api', '-X', method, `repos/{owner}/{repo}/${path}`, ...fields.flatMap(([name, value]) => ['-f', `${name}=${value}`])], j.cwd);
 
-/** The pull request opened as told, then read again. One GitHub does not list yet is waited for, never opened a second time. */
+/** `label` as one value of `gh`'s `--label`, which reads a line of CSV. */
+const labelValue = (label: string) => (/[",]/.test(label) ? `"${label.replaceAll('"', '""')}"` : label);
+
+/**
+ * The pull request opened as told and labelled as planned, in one command, then read again: labels `gh` gave are not asked twice. One
+ * GitHub does not list yet is waited for, never opened a second time; one opened whose labels failed is labelled by the next pass.
+ */
 function opening(j: Judged, w: World) {
-  const ran = written(j, 'POST', 'pulls', [
-    ['title', w.told.title],
-    ['body', w.told.description],
-    ['head', j.branch],
-    ['base', w.onto],
-  ]);
+  const labels = [...w.plan.want].flatMap((label) => ['--label', labelValue(label)]);
+  const told = ['--title', w.told.title, '--body', w.told.description];
+  const ran = run('gh', ['pr', 'create', '--head', j.branch, '--base', w.onto, ...told, ...labels], j.cwd);
   if (ran.status !== 0) return unwritten(w, 'opening the pull request', ran);
-  const now = reread(j, w);
+  const now = reread(j, w, true);
   return now.read.opened === 'none'
     ? moved(now, { asked: 'failed' }, { waiting: `the pull request of \`${j.branch}\` is opened, and GitHub does not list it yet` })
     : now;

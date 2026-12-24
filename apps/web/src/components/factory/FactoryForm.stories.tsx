@@ -21,7 +21,7 @@ import { FactoryForm } from './FactoryForm';
 /** What a story of the form draws: the templates offered, the one the address asks, its width, and what is told of a factory made. */
 type Args = { templates: readonly Template[]; asked?: string; width: number; onMade: (name: string, how: FactoryMade) => void };
 
-/** A second template that asks one parameter of its own, the first one sdlc's too. */
+/** A second template that asks one setting of its own, the first one sdlc's too. */
 const MILL: Template = {
   ...SDLC,
   metadata: { ...SDLC.metadata, name: 'mill' },
@@ -29,7 +29,7 @@ const MILL: Template = {
     ...SDLC.spec,
     version: '2.0.0',
     description: 'Grinds a backlog into small changes.',
-    parameters: { frontDoorLabel: { type: 'string', description: 'The label key that sends a card in.', default: 'mill', ask: true } },
+    settings: { frontDoorLabel: { type: 'string', description: 'The label key that sends a card in.', default: 'mill', ask: true } },
   },
   status: { ...SDLC.status, workflows: ['grind'], agents: ['miller'] },
 };
@@ -77,7 +77,7 @@ const sendIt = async (canvas: HTMLElement, user: User) => {
   await user.type(nameIn(canvas), 'my-app{Enter}');
 };
 
-/** At rest: sdlc chosen and what it gives, the parameter it asks open, the rest folded, and Create waiting on a name. */
+/** At rest: sdlc chosen and what it gives, the setting it asks open, the rest folded, and Create waiting on a name. */
 export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);
@@ -85,7 +85,7 @@ export const Empty: Story = {
     await expect(form.getByText(SDLC.status.workflows.join(', '))).toBeVisible();
     await expect(form.getByText(SDLC.status.agents.join(', '))).toBeVisible();
     await expect(form.getByRole('textbox', { name: 'frontDoorLabel' })).toHaveValue('');
-    await expect(form.getByRole('button', { name: 'More parameters' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(form.getByRole('button', { name: 'More settings' })).toHaveAttribute('aria-expanded', 'false');
     await expect(createIn(canvasElement)).toBeDisabled();
   },
 };
@@ -95,7 +95,7 @@ export const NoTemplate: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     await userEvent.click(canvasElement.querySelector('[data-template-none]')!);
     await expect(canvasElement.querySelector('[data-template-gives]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-template-params]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-template-settings]')).toBeNull();
     await sendIt(canvasElement, userEvent);
     await waitFor(() => expect(args.onMade).toHaveBeenCalledWith('my-app', 'scratch'), { timeout: 5000 });
     await expect(sent).toEqual([{ route: 'POST /api/factories', body: { name: 'my-app' } }]);
@@ -176,7 +176,7 @@ export const NameTaken: Story = {
   },
 };
 
-/** The template's setting refused: said under the template and its parameters; the name is not marked. */
+/** The template's setting refused: said under the template and its settings; the name is not marked. */
 export const TemplateRefused: Story = {
   parameters: { msw: templateRefused },
   play: async ({ canvasElement, userEvent }) => {

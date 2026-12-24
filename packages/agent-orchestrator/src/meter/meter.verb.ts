@@ -232,10 +232,10 @@ const nanos = (at: string) => BigInt(Date.parse(at)) * 1_000_000n;
 export const DENIED_SPAN = 'step.denied';
 
 /**
- * The keys a denied call's span carries beside its step's four labels: its run, its session's task, the tool denied and the call as a
- * permission rule names it, none of which a metric is kept by.
+ * The keys a denied call's span carries beside its step's four labels: its run, its session's task, the tool denied, the call as a
+ * permission rule names it, and why nobody judged it (`none` for a call judged), none of which a metric is kept by.
  */
-export const DENIED_SPAN_KEYS = ['run', 'task', 'tool', 'call'] as const satisfies ReadonlyArray<keyof DeniedFact>;
+export const DENIED_SPAN_KEYS = ['run', 'task', 'tool', 'call', 'unchecked'] as const satisfies ReadonlyArray<keyof DeniedFact>;
 
 /**
  * A span named `name` from `from` to `to`, a root of its own trace, carrying `own` and then `attributes`, refused if one of those is not a
@@ -280,7 +280,8 @@ const recordWait = (fact: WaitFact) =>
 
 /**
  * One denied call into a span of its own (`DENIED_SPAN`), a root of its own trace, at the moment its attempt ended, carrying its run, its
- * task, its tool and its call (`DENIED_SPAN_KEYS`) beside its step's labels; into no metric, which could carry none of the four.
+ * task, its tool, its call and whether it was judged (`DENIED_SPAN_KEYS`) beside its step's labels; into no metric, which could carry
+ * none of the four.
  */
 const recordDenied = (fact: DeniedFact) =>
   rootSpan(DENIED_SPAN, fact.at, fact.at, Object.fromEntries(DENIED_SPAN_KEYS.map((key) => [key, fact[key]])), fact.attributes);

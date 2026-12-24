@@ -7,6 +7,7 @@
  */
 import { checkedWord, checksPhase, type Verdict } from '../check/index.ts';
 import { DEFAULT_ROUNDS, hasChecks, JUDGE_ROUTE, LOOP_REPLIES, type StepSpec } from '../step/step.ts';
+import type { RefusedCalls } from '../keys/index.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { isJudge } from '../route/index.ts';
 import { budgetWord, dollars } from '../money/money.ts';
@@ -379,7 +380,7 @@ const sessionStanding: OwnStatus = (step, run, phaseOf, closeoutOf, askedCloseou
   if (phase !== 'succeeded') return 'running';
   if (!said && (asked || step.output)) return 'unsigned';
   if (said && unaccepted(step, run, steps, said)) return 'unsigned';
-  if (step.denials === 'fail' && spendOf(st.taskId)?.denied?.length) return 'denied';
+  if (step.denials === 'fail' && wasRefusedACall(spendOf(st.taskId))) return 'denied';
   return judgedStatus(step, run, st, said, phaseOf, closeoutOf);
 };
 
@@ -465,8 +466,8 @@ const rechecked = (st: StepRecord) => {
 /**
  * Whether a closeout a step gave is one the run does not accept, which reads `unsigned`: short of a field the step owes (`owedFields`), a
  * looping step's with no yes or no for `again`, one that named a file the run did not have when it signed off, as the tick read it
- * (`lackedOf`), one that asks a wait the store refuses (`refusedAsksOf`), or one the run refuses (`closeoutRefusals`: a `needs` on a
- * `done` v1 closeout, a question field that does not read).
+ * (`lackedOf`), one that asks a wait or lists a card the store refuses (`refusedAsksOf`), or one the run refuses (`closeoutRefusals`: a
+ * `needs` on a `done` v1 closeout, a question field that does not read).
  */
 const unaccepted = (step: StepSpec, run: Run, steps: readonly StepSpec[], said: Closeout) =>
   declaredOutput(step, said, owedFields(step, run, steps, said)).missing.length > 0 ||
@@ -488,11 +489,15 @@ export type Spend = { usd: number; measured: number; unmeasured: number; live?: 
 
 /**
  * What one task's sessions cost (`Spend`), whether its harness ended its last attempt at its budget — the runtime's `limit: 'budget'` — and
- * what its sessions were denied, in the runtime's words (`deniedOf` in views.verb.ts, which `spendReader` fills it from: this file reads no
- * runtime). Not money, and here all the same: every reader of a step's standing is handed a `SpendOf` already, and a reader handed a
- * parameter of its own could leave it out and read no denial. Absent where nobody read them, as `taskSpend` alone leaves it.
+ * what its sessions were refused, in the runtime's words, the judged calls apart from the others (`deniedOf` in views.verb.ts, which
+ * `spendReader` fills it from: this file reads no runtime). Not money, and here all the same: every reader of a step's standing is handed
+ * a `SpendOf` already, and a reader handed a parameter of its own could leave it out and read no denial. Absent where nobody read them,
+ * as `taskSpend` alone leaves it.
  */
-export type TaskSpend = Spend & { budgetEnded: boolean; denied?: readonly string[] };
+export type TaskSpend = Spend & { budgetEnded: boolean } & Partial<RefusedCalls>;
+
+/** Whether a task's sessions were refused a call, judged or not: the step went without it either way. */
+const wasRefusedACall = (spent: TaskSpend | undefined) => Boolean(spent?.denied?.length || spent?.unchecked?.length);
 
 /** What a task's sessions cost, off the engine's view of it (`taskSpend`); undefined for a task nobody read. */
 export type SpendOf = (taskId: string) => TaskSpend | undefined;

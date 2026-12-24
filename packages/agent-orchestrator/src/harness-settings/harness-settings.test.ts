@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { Schema } from 'effect';
 import { filedSettings, harnessSettingsRefusal } from './harness-settings.ts';
 import { HarnessSettings } from './harness-settings.model.ts';
+import { WorkflowError } from '../step/step.ts';
 
 describe('a factory sets the allowed Claude Code settings alone, each of its type', () => {
   const rows: { name: string; settings: unknown; refused: string | false }[] = [
@@ -28,6 +29,18 @@ describe('a factory sets the allowed Claude Code settings alone, each of its typ
     { name: 'no session URL', settings: { claude: { attribution: { sessionUrl: false } } }, refused: false },
     { name: 'a language', settings: { claude: { language: 'french' } }, refused: false },
     { name: 'no git instructions', settings: { claude: { includeGitInstructions: false } }, refused: false },
+    { name: 'auto mode that is no object', settings: { claude: { autoMode: 'Tests are routine' } }, refused: 'autoMode' },
+    { name: 'auto mode that says nothing', settings: { claude: { autoMode: {} } }, refused: 'allow' },
+    { name: 'auto mode’s soft blocks', settings: { claude: { autoMode: { soft_deny: ['x'] } } }, refused: 'soft_deny' },
+    { name: 'auto mode’s hard blocks', settings: { claude: { autoMode: { allow: ['x'], hard_deny: ['x'] } } }, refused: 'hard_deny' },
+    { name: 'which commands it judges', settings: { claude: { autoMode: { classifyAllShell: false } } }, refused: 'classifyAllShell' },
+    { name: 'a list that is one line', settings: { claude: { autoMode: { allow: 'Tests are routine' } } }, refused: 'allow' },
+    { name: 'an empty list', settings: { claude: { autoMode: { allow: [] } } }, refused: 'allow' },
+    { name: 'an empty line', settings: { claude: { autoMode: { environment: ['A sandbox', ' '] } } }, refused: 'environment' },
+    { name: 'the harness’s own rules alone', settings: { claude: { autoMode: { allow: ['$defaults'] } } }, refused: 'allow' },
+    { name: 'what is routine', settings: { claude: { autoMode: { allow: ['Tests are routine'] } } }, refused: false },
+    { name: 'its environment', settings: { claude: { autoMode: { environment: ['$defaults', 'A sandbox'] } } }, refused: false },
+    { name: 'both', settings: { claude: { autoMode: { allow: ['Tests are routine'], environment: ['A sandbox'] } } }, refused: false },
     { name: 'none', settings: undefined, refused: false },
   ];
   for (const row of rows)
@@ -50,6 +63,22 @@ describe('a Claude Code step is filed the allowed settings, its own laid over th
   test('none frozen leaves the step’s as they were', () => {
     assert.equal(filedSettings(undefined, undefined), undefined);
     assert.equal(filedSettings(undefined, '{"a":1}'), '{"a":1}');
+  });
+  test('auto mode’s lines beside an agent’s output style, the harness’s own rules kept in each list', () =>
+    assert.deepEqual(
+      JSON.parse(
+        filedSettings({ autoMode: { allow: ['Tests are routine'], environment: ['A', '$defaults'] } }, '{"outputStyle":"p:s"}') ?? '',
+      ),
+      { autoMode: { allow: ['$defaults', 'Tests are routine'], environment: ['A', '$defaults'] }, outputStyle: 'p:s' },
+    ));
+  test('REFUSED: the step’s own settings are a file’s path, under which the factory’s would be lost', () => {
+    for (const own of ['/a/settings.json', '[]', '"x"'])
+      assert.throws(
+        () => filedSettings(off, own),
+        (e) => e instanceof WorkflowError && e.causes[0].field === 'settings',
+        own,
+      );
+    assert.equal(filedSettings(undefined, '/a/settings.json'), '/a/settings.json', 'handed on as it is where the factory sets none');
   });
   test('a hand-edited record’s widening key is never filed', () =>
     assert.deepEqual(JSON.parse(filedSettings({ ...off, permissions: { allow: ['Bash(*)'] } }, undefined) ?? ''), off));

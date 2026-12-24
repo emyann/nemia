@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { Clock, Zap } from 'lucide-react';
 import { AgentLink, RouteLink } from '../agent/AgentParts';
-import { MarkOutline, TextLink } from '@/components/look';
+import { Glyph, MarkOutline, TextLink } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
 import { budgetWord } from '@/lib/money';
+import { routesTo } from '@/lib/routing';
 import { stepTags } from '@/lib/stepTags';
 import type { StepTag } from '../../../contracts/step-tags.contract';
 import type { Start } from '@/lib/triggers';
@@ -29,13 +29,14 @@ const routeWordsOf = (line: string | null | undefined) => {
 };
 
 /**
- * A tag said as the step's file says it: that it waits for your approval, the routes a condition answers, the
- * step it goes back to and its rounds, what it waits on, and the list it runs once for each item of.
+ * A tag said as the workflow's files say it: that it waits for your approval, the routes a condition answers, the routes it runs only on,
+ * the step it goes back to and its rounds, what it waits on, and the list it runs once for each item of.
  * @param tag One tag of `stepTags`.
  */
 const tagWords = (tag: StepTag) => {
   if (tag.kind === 'gate') return 'waits for your approval';
   if (tag.kind === 'routes') return `routes: ${tag.routes.join(' · ')}`;
+  if (tag.kind === 'only') return `only on ${tag.routes.join(' · ')}`;
   if (tag.kind === 'loop') return tag.rounds === null ? `back to ${tag.to}` : `back to ${tag.to}, up to ${tag.rounds} rounds`;
   if (tag.kind === 'waits') return `waits on ${tag.on.join(' · ')}`;
   return `once for each item of ${tag.of}`;
@@ -155,6 +156,7 @@ function StepRow({
   const tags = stepTags({
     gate: step.spec.gate ?? null,
     routes: routeWordsOf(step.spec.routes),
+    onlyOn: routesTo(workflow.graph, step.name),
     loop: step.spec.loop ?? null,
     rounds: step.spec.rounds ?? null,
     waitsFor: step.spec.waitsFor ?? null,
@@ -194,9 +196,9 @@ function StepRow({
 
 /**
  * A workflow's steps, a line each in the order a run runs them, in columns that line up down the table: the step (its outline as the
- * graph draws it, its name linked to its page in `place`, its kind, and one line of tags worded from its keys), its agent with its model
- * and effort, and its budget. Below the page's room for columns, each row stacks: the step and its tags, then one line of what it has of
- * agent, model, effort and budget.
+ * graph draws it, its name linked to its page in `place`, its kind, and one line of tags worded from its keys and the routes that lead
+ * to it), its agent with its model and effort, and its budget. Below the page's room for columns, each row
+ * stacks: the step and its tags, then one line of what it has of agent, model, effort and budget.
  */
 export function WorkflowSteps({ workflow, place = {} }: { workflow: WorkflowListing; place?: PagePlace }) {
   const kinds = new Map(workflow.graph.nodes.map((node) => [node.name, node]));
@@ -290,7 +292,7 @@ export function WorkflowAside({
           <Part title="Trigger">
             {triggers.map((one) => (
               <p key={one.words} className="flex items-center gap-1.5">
-                <Zap size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
+                <Glyph name="trigger" size={14} className="text-on-surface-variant" />
                 <span className="min-w-0 break-words">{one.words}</span>
               </p>
             ))}
@@ -300,7 +302,7 @@ export function WorkflowAside({
           <Part title="Schedule">
             {schedules.map((one) => (
               <p key={one.words} className="flex items-center gap-1.5">
-                <Clock size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
+                <Glyph name="schedule" size={14} className="text-on-surface-variant" />
                 <span className="min-w-0 break-words">{one.words}</span>
               </p>
             ))}

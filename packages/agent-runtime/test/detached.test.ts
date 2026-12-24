@@ -80,6 +80,7 @@ import {
   stream,
   MODE_STREAM,
   SETTLED_STREAM,
+  UNCHECKED_STREAM,
   VERSIONED_STREAM,
 } from './reader-streams.ts';
 import { IMAGE } from '../src/harness/image.ts';
@@ -2387,6 +2388,25 @@ describe("claudeStreamOutput: what claude -p's stream says as it happens — its
       { denials: [], skills: [], ranOn: MODEL, ranIn: 'default' },
       'a stream that denied nothing says so: `[]`',
     );
+  });
+  test('a refusal its result says no check judged carries why, one a rule refused no such key, and a result with no id its own word', () => {
+    const apart = [{ tool: 'Bash', what: 'make', command: 'make test', unchecked: 'NoVerdict' }, { tool: 'WebFetch' }];
+    assert.deepEqual(claudeStreamOutput(UNCHECKED_STREAM).denials, apart);
+    const result = UNCHECKED_STREAM.split('\n').at(-1) ?? '';
+    assert.deepEqual(claudeResultOutput(result).denials, apart, 'the result read alone says the same');
+    const unnamed = resultLine({
+      permission_denials: [{ tool_name: 'Glob', auto_mode_unchecked: 'nobody_to_ask' }, { tool_name: 'Glob' }],
+    });
+    assert.deepEqual(claudeStreamOutput(unnamed).denials, [{ tool: 'Glob', unchecked: 'NobodyToAsk' }, { tool: 'Glob' }]);
+  });
+  test('over several results the last that names a call says whether it was judged, and one that does not name it changes nothing', () => {
+    const judged = resultLine({
+      permission_denials: [{ tool_name: 'Bash', tool_use_id: 'toolu_u1', tool_input: { command: 'make test' } }],
+    });
+    const [bash] = claudeStreamOutput([UNCHECKED_STREAM, judged].join('\n')).denials ?? [];
+    assert.deepEqual(bash, { tool: 'Bash', what: 'make', command: 'make test' });
+    const [still] = claudeStreamOutput([UNCHECKED_STREAM, resultLine({})].join('\n')).denials ?? [];
+    assert.equal(still?.unchecked, 'NoVerdict');
   });
   test("claude -p's stream says each skill its session loaded, once per call, by its name without the plugin's, beside what it was denied", () => {
     const read = claudeStreamOutput(SKILLS_STREAM);

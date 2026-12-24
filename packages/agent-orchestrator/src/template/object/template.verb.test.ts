@@ -120,7 +120,7 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.equal(typeof mill.status.digest, 'string');
     assert.match(mill.metadata.resourceVersion, /^\d+$/);
     assert.notEqual(mill.metadata.resourceVersion, mill.status.digest, 'a revision, never the content digest');
-    assert.deepEqual(mill.spec.parameters, {});
+    assert.deepEqual(mill.spec.settings, {});
     assert.equal(mill.spec.hires['dev/review'], 'reviewer');
   });
   test('a page of one, and a selector that is not one refused Invalid', () => {
@@ -137,21 +137,21 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.equal(mill.kind, 'Template');
     const torn = Schema.decodeUnknownSync(Template)(run(templateObject('torn'), folder));
     assert.ok(torn.status.problems && torn.status.problems.length > 0);
-    assert.deepEqual(torn.spec, { parameters: {}, hires: {} });
+    assert.deepEqual(torn.spec, { settings: {}, hires: {} });
     const asks = Schema.decodeUnknownSync(Template)(run(templateObject('asks'), folder));
-    assert.deepEqual(Object.keys(asks.spec.parameters), ['budget', 'label', 'pace']);
-    assert.equal(asks.spec.parameters.label?.ask, true, 'a setting the template asks is served with ask');
-    assert.equal(Object.hasOwn(asks.spec.parameters.budget ?? {}, 'ask'), false);
+    assert.deepEqual(Object.keys(asks.spec.settings), ['budget', 'label', 'pace']);
+    assert.equal(asks.spec.settings.label?.ask, true, 'a setting the template asks is served with ask');
+    assert.equal(Object.hasOwn(asks.spec.settings.budget ?? {}, 'ask'), false);
   });
   test('a setting is served with the group its declaration names, and with none where it names none', () => {
     const asks = Schema.decodeUnknownSync(Template)(run(templateObject('asks'), folder));
-    assert.deepEqual(Object.keys(asks.spec.parameters), ['budget', 'label', 'pace']);
-    assert.equal(asks.spec.parameters.label?.group, 'Routing', "a manifest setting's group is served");
-    assert.equal(asks.spec.parameters.pace?.group, 'Pace', "a workflow page's setting's group is served, after the manifest's");
-    assert.equal(Object.hasOwn(asks.spec.parameters.budget ?? {}, 'group'), false);
+    assert.deepEqual(Object.keys(asks.spec.settings), ['budget', 'label', 'pace']);
+    assert.equal(asks.spec.settings.label?.group, 'Routing', "a manifest setting's group is served");
+    assert.equal(asks.spec.settings.pace?.group, 'Pace', "a workflow page's setting's group is served, after the manifest's");
+    assert.equal(Object.hasOwn(asks.spec.settings.budget ?? {}, 'group'), false);
     const mill = Schema.decodeUnknownSync(Template)(run(templateObject('mill'), folder));
     assert.equal(
-      Object.values(mill.spec.parameters).some((parameter) => Object.hasOwn(parameter, 'group')),
+      Object.values(mill.spec.settings).some((setting) => Object.hasOwn(setting, 'group')),
       false,
       'a template that names no group serves none',
     );

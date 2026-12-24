@@ -89,7 +89,7 @@ holds what every change needs.
 - Green is the floor, not the bar: a change that makes the suite pass by weakening a test is a finding to report, not a fix.
 - Turbo sees the docs only through `guards#test`'s inputs, though tests elsewhere read them too: `ci` runs them all, on clean runners
   with no cache of this machine's, on the commit the round's check pushed; outside a run, type `npx turbo run test --force --continue` after touching one. The tests that read files of every package —
-  `tools/guards`' `claude-md-cites.test.ts` over every `CLAUDE.md`, `test-rules.test.ts` over every test file, `test-kit.test.ts` over
+  `tools/guards`' `claude-md-cites.test.ts` over every `CLAUDE.md`, `test-rules.test.ts` over every test file and test helper, `test-kit.test.ts` over
   every workspace's tests and `comments.test.ts` over every source — are re-run the same way after a test, a doc or a name moves
   anywhere. So is `agent-orchestrator`'s `words.test.ts`, which reads every source and test file of every package for harness words,
   team names and paths into the team's workflows: due after a source or test file is added or renamed in any package, it is

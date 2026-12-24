@@ -1100,7 +1100,7 @@ test("a closeout's picture is a thumbnail captioned by its name, which names its
   assert.match(renderToStaticMarkup(createElement(Artifacts, { artifacts: [] })), />none named</);
 });
 
-test("a closeout's file `wf prune --artifacts` removed is its path and when it went, in the form the run's pruned row gives that moment — no link, no image, and not a bare path that reads as never made", () => {
+test("a closeout's file `wf prune --artifacts` removed is its path and when it went, in the form the run's torn down row gives that moment — no link, no image, and not a bare path that reads as never made", () => {
   const at = '2026-09-28T09:00:00.000Z';
   const said = `its files were removed at ${at} (wf prune --artifacts)`;
   const html = renderToStaticMarkup(

@@ -37,7 +37,7 @@ on — the workflows it offers and the agents it hires into their steps:
                  --no-trust files the factory and trusts nothing. A trust that could not be given never
                  refuses the add: the line says why, and what repairs it.
   nemia factory add --template files a factory made from a template that passes its check (nemia template lint), its
-                 parameters given with --set, typed as nemia.yaml declares them, a default filling one not
+                 settings given with --set, typed as nemia.yaml declares them, a default filling one not
                  given. Its record names the template; the daemon renders the template into
                  factories/<name>/applied/, read-only, and seeds factories/<name>/tree/ from it once — the
                  workflows, agents, skills, wiring (factory.json) and NEMIA.md the factory runs from, yours to
@@ -48,7 +48,7 @@ on — the workflows it offers and the agents it hires into their steps:
   nemia factory adopt takes a factory you made by hand over by a template, in place (nemia factory adopt --help). On
                  such a factory, nemia factory adopt --dry-run previews the takeover and prints the digest --plan takes.
   nemia factory upgrade --dry-run previews an upgrade of a templated factory to --to: the template, at its place or at --template,
-                 rendered at that version with the factory's parameters and merged three ways — the base, your
+                 rendered at that version with the factory's settings and merged three ways — the base, your
                  tree, the render — each file whole first, factory.json by key, a step's frontmatter by key and
                  its body by line; what merges cleanly, and each conflict with its sides. It writes nothing.
   nemia factory upgrade writes --to, and --template and --set where given, into the factory's file, and nothing else:

@@ -20,7 +20,7 @@ export function CardsDone({ cards, proposals = [] }: { cards: Sent['cards']; pro
             component="li"
             size="small"
             className="flex min-w-0 flex-wrap gap-x-2 font-mono"
-            title={`${c.card}: ${CARD_ACT_WORDS[c.act].words}`}
+            title={`${c.card}: ${CARD_ACT_WORDS[c.act].words}${c.message === undefined ? '' : ` — ${c.message}`}`}
           >
             <span className="min-w-0 truncate">{c.card}</span>
             <span className="text-on-surface-variant">{CARD_ACT_WORDS[c.act].words}</span>

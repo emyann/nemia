@@ -385,10 +385,23 @@ export type ChangeKind = (typeof CHANGE_KINDS)[number];
 /**
  * What a card node did to one card of its list, as its record says it: it filed the card (`create`), edited it (`patch`) or removed it
  * (`delete`), or left it and why: `filed` (a card stands already at the name a create gives), `patched` (it already reads so), `gone` (no
- * such card), `own` (the run's own card, which a list never changes), `started` (a run holds it) or `written` (written since the
- * step read it) or `declined` (the person said no to it at the gate before the node).
+ * such card), `own` (the run's own card, which a list never changes), `started` (a run holds it), `written` (written since the
+ * step read it), `declined` (the person said no to it at the gate before the node) or `refused`
+ * (what the item says is not taken, as a label value the card's factory does not take, so a person files or edits it).
  */
-export const CARD_ACTS = ['create', 'patch', 'delete', 'filed', 'patched', 'gone', 'own', 'started', 'written', 'declined'] as const;
+export const CARD_ACTS = [
+  'create',
+  'patch',
+  'delete',
+  'filed',
+  'patched',
+  'gone',
+  'own',
+  'started',
+  'written',
+  'declined',
+  'refused',
+] as const;
 
 /**
  * What a card node did to one definition item (a `Proposal`) of its list, as its record says it: the proposal it filed and the person's
@@ -450,6 +463,7 @@ export const FACTORY_CONDITION_REASONS = [
   'NoUpgrade',
   'TemplateInvalid',
   'VersionDrift',
+  'AddOnDrift',
   'Rendered',
   'ParamsChanged',
   'ContentChanged',
@@ -828,6 +842,17 @@ export const GATE_BUDGETS_FROM = ['proposed', 'approved'] as const;
 export type GateBudgetsFrom = (typeof GATE_BUDGETS_FROM)[number];
 
 /**
+ * Why nobody judged a call a harness refused: its safety check does not run for the session (`NoCheckInSession`), gave no verdict on the
+ * call, as in an outage (`NoVerdict`), the call needed a person in the check's place and none could be asked (`NobodyToAsk`), or a word
+ * of the harness this version does not know (`Unknown`). The runtime's own words (`UncheckedReason`, `agent-runtime`), which this
+ * package never imports, so the orchestrator holds the two sets equal.
+ */
+export const UNCHECKED_REASONS = ['NoCheckInSession', 'NoVerdict', 'NobodyToAsk', 'Unknown'] as const;
+
+/** One of `UNCHECKED_REASONS`. */
+export type UncheckedReason = (typeof UNCHECKED_REASONS)[number];
+
+/**
  * The reasons an Event is served under: the feed's codes, in its table's order (`REASONS`, agent-orchestrator's `src/feed/reason.ts`),
  * `Unknown` among them, the word a line whose reason this `nemia` does not know is served as.
  */
@@ -856,6 +881,7 @@ export const EVENT_REASONS = [
   'Unsigned',
   'UnreadableCloseout',
   'ToolDenied',
+  'ToolUnchecked',
   'Approved',
   'CancelAsked',
   'HoldPut',
@@ -918,16 +944,13 @@ export const EVENT_WAITS = ['person'] as const;
 /** One of `EVENT_WAITS`. */
 export type EventWaits = (typeof EVENT_WAITS)[number];
 
-/** The type of a value a template's parameter takes when the template is applied. */
-export const TEMPLATE_PARAMETER_TYPES = ['string', 'number', 'boolean'] as const;
-
 /** Who declares a field of a step's merged output: its agent, or the step itself. */
 export const OUTPUT_DECLARERS = ['agent', 'step'] as const;
 
 /** One of `OUTPUT_DECLARERS`. */
 export type OutputDeclarerBy = (typeof OUTPUT_DECLARERS)[number];
 
-/** The types a workflow's page gives a setting it declares. */
+/** The types a setting may be declared with, by a workflow's page or a template's manifest. */
 export const SETTING_TYPES = ['string', 'number', 'boolean'] as const;
 
 /** One of `SETTING_TYPES`. */
@@ -944,9 +967,6 @@ export const FACTORY_INCLUDES = ['settings'] as const;
 
 /** One of `SETTING_READERS`. */
 export type SettingReaderKind = (typeof SETTING_READERS)[number];
-
-/** One of `TEMPLATE_PARAMETER_TYPES`. */
-export type TemplateParameterType = (typeof TEMPLATE_PARAMETER_TYPES)[number];
 
 /**
  * What a watch of a list says, in Kubernetes' words: an object it holds that the watcher was not sent (`ADDED`), one sent that changed
@@ -1184,6 +1204,7 @@ export const CAUSE_CODES = [
   'NoUser',
   'PersonOnly',
   'LinkLeaves',
+  'AddOnMoved',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

@@ -101,8 +101,15 @@ function wrote(r: ReturnType<typeof pass>) {
   };
 }
 
-/** The calls of `gh` that write to GitHub: any with a method given. */
-const writes = (calls: readonly Called[]) => calls.filter((call) => call.argv.includes('-X')).map((call) => call.argv.slice(1));
+/** The calls of `gh` that write to GitHub: the opening of a pull request, and any with a method given. */
+const writes = (calls: readonly Called[]) =>
+  calls.filter(({ argv }) => argv.includes('-X') || argv[1] === 'create').map((call) => call.argv.slice(1));
+
+/** The opening of the pull request as `TOLD`, labelled `labels`, as `writes` gives it. */
+const opened = (...labels: string[]) =>
+  ['create', '--head', BRANCH, '--base', 'main', '--title', TOLD.title, '--body', TOLD.description].concat(
+    labels.flatMap((label) => ['--label', label]),
+  );
 
 /** A file written and committed in `repo`: the commit. */
 function commit(repo: string, name: string) {
@@ -113,26 +120,11 @@ function commit(repo: string, name: string) {
 }
 
 describe('the round’s commit is pushed, and its one pull request opened or brought up to date from the closeout', () => {
-  test('first push: the branch at HEAD, one pull request opened as told, labelled by the run’s label, True with its address', () => {
+  test('first push: the branch at HEAD, one pull request opened as told with the run’s label, no write after it, True with its address', () => {
     const { repo, head, bare } = pushable();
     const r = passed(repo, github('[]', right(head, { labels: [] })));
     assert.equal(tip(bare, BRANCH), head);
-    assert.deepEqual(writes(r.calls), [
-      [
-        '-X',
-        'POST',
-        'repos/{owner}/{repo}/pulls',
-        '-f',
-        `title=${TOLD.title}`,
-        '-f',
-        `body=${TOLD.description}`,
-        '-f',
-        `head=${BRANCH}`,
-        '-f',
-        'base=main',
-      ],
-      ['-X', 'POST', 'repos/{owner}/{repo}/issues/7/labels', '-f', 'labels[]=fix'],
-    ]);
+    assert.deepEqual(writes(r.calls), [opened('fix')]);
     const { status, unblock, message, reason, about } = wrote(r);
     assert.deepEqual([status, unblock, reason, about], ['True', null, 'Pushed', ['#7', ADDRESS]]);
     assert.ok(message.includes(ADDRESS) && message.includes(head.slice(0, 12)), message);
@@ -142,7 +134,7 @@ describe('the round’s commit is pushed, and its one pull request opened or bro
     const { repo, head } = pushable();
     const told = { title: TOLD.title, description: 'A long line of it. '.repeat(200).trim() };
     const r = passed(repo, github('[]', right(head)), { told });
-    assert.ok(writes(r.calls)[0]?.includes(`body=${told.description}`));
+    assert.ok(writes(r.calls)[0]?.includes(told.description));
     assert.deepEqual(r.asked, [['step', 'r-1', 'implement', '--try', '1', '--fields', 'title,description', '--json']]);
     assert.equal(wrote(r).status, 'True');
   });
@@ -189,14 +181,47 @@ describe('a restart, or a world that moves late, opens no second pull request', 
 
   test('GitHub saying one exists already, or not listing the one just opened, is Unknown, and asked once', () => {
     const exists: Rule = {
-      when: '-X POST repos/{owner}/{repo}/pulls',
+      when: 'pr create',
       status: 1,
-      out: JSON.stringify({ message: 'Validation Failed', errors: [{ message: `A pull request already exists for o:${BRANCH}.` }] }),
-      err: 'gh: Validation Failed (HTTP 422)',
+      err: `a pull request for branch "${BRANCH}" into branch "main" already exists:\n${ADDRESS}`,
     };
     for (const rules of [[exists, ...github('[]')], github('[]')]) {
       const r = passed(pushable().repo, rules);
       assert.deepEqual([wrote(r).status, wrote(r).reason, wrote(r).about, writes(r.calls).length], ['Unknown', 'Waiting', [null, null], 1]);
+    }
+  });
+
+  test('one opened whose label GitHub then failed is Unknown, and the next pass labels it and opens none', () => {
+    const { repo, head } = pushable();
+    const unlabelled = right(head, { labels: [] });
+    const cut: Rule = {
+      when: 'pr create',
+      status: 1,
+      out: ADDRESS,
+      err: 'pull request update failed: HTTP 502 (https://api.github.com/graphql)',
+    };
+    const first = passed(repo, [cut, ...github('[]', unlabelled)]);
+    assert.deepEqual([wrote(first).status, wrote(first).reason, writes(first.calls)], ['Unknown', 'Waiting', [opened('fix')]]);
+    const next = passed(repo, github(unlabelled), { run: { message: wrote(first).message } });
+    assert.deepEqual(writes(next.calls), [['-X', 'POST', 'repos/{owner}/{repo}/issues/7/labels', '-f', 'labels[]=fix']]);
+    assert.equal(wrote(next).status, 'True');
+  });
+
+  test('a label with a comma in its name is given to gh as one label', () => {
+    const { repo, head } = pushable();
+    const named: Rule = { when: 'repos/{owner}/{repo}/labels', out: 'fix,small' };
+    const r = passed(repo, [named, ...github('[]', right(head))], { labels: 'work=fix:fix,small' });
+    assert.deepEqual(writes(r.calls), [opened('"fix,small"')]);
+  });
+
+  test('a create GitHub fails for no fault of what it gives is Unknown, and spends no try', () => {
+    for (const said of [
+      'Resource not accessible by personal access token (createPullRequest)',
+      'was submitted too quickly (createPullRequest)',
+    ]) {
+      const failed: Rule = { when: 'pr create', status: 1, err: `pull request create failed: GraphQL: ${said}` };
+      const { status, unblock, reason } = wrote(passed(pushable().repo, [failed, ...github('[]')]));
+      assert.deepEqual([status, unblock, reason], ['Unknown', null, 'Waiting'], said);
     }
   });
 
@@ -244,10 +269,9 @@ describe('REFUSED for a retry: what the step’s session answers', () => {
 
   test('a pull request GitHub refuses as told, with GitHub’s own words', () => {
     const refusal: Rule = {
-      when: '-X POST repos/{owner}/{repo}/pulls',
+      when: 'pr create',
       status: 1,
-      out: JSON.stringify({ message: 'Validation Failed', errors: [{ message: 'title is too long' }] }),
-      err: 'gh: Validation Failed (HTTP 422)',
+      err: 'pull request create failed: GraphQL: title is too long (createPullRequest)',
     };
     const { status, unblock, message, reason } = wrote(passed(pushable().repo, [refusal, ...github('[]')]));
     assert.deepEqual([status, unblock, reason], ['False', 'retry', 'Refused']);

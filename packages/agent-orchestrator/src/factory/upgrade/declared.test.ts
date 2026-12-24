@@ -12,6 +12,7 @@ import { scratch } from 'test-kit/scratch';
 import { describe, test, vi } from 'vitest';
 import { readFactoryAt } from '../../../testing.ts';
 import { testPlace } from '../../../place/memory/index.ts';
+import type { StatusDetails } from 'objects';
 import { refusedAbout } from '../../../test/assessed.ts';
 import { factoryTyped } from '../../../test/factory-typed.ts';
 import { eachTest } from '../../../test/placed.ts';
@@ -299,7 +300,11 @@ describe('REFUSED: an add-on the declaration picks that does not assemble, namin
     await filed('clash', '--add-on', 'rival');
     await reconciled(readFactoryAt(ROOT, 'clash') as never);
     millAfter(dir, REMOTE_PICKS);
-    await assert.rejects(upgrade('clash', '--to', '1.0.0', '--dry-run'), refusedAbout('Invalid', { kind: 'Factory', name: 'clash' }));
+    await assert.rejects(upgrade('clash', '--to', '1.0.0', '--dry-run'), (err: { _tag?: string; details?: StatusDetails }) => {
+      const causes = err.details?.causes?.map(({ reason, field }) => [reason, field]);
+      assert.deepEqual([err._tag, causes], ['Invalid', [['FieldValueInvalid', 'addOns[rival]']]]);
+      return true;
+    });
     const plan = (await upgrade('clash', '--to', '1.0.0', '--detach', 'proof', '--dry-run')) as Plan;
     assert.equal(plan.addOns, undefined, 'the fix the refusal names goes without the add-on the declaration picks');
     assert.deepEqual(

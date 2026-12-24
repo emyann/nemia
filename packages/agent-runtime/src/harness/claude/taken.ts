@@ -18,6 +18,7 @@ import { ownOpened } from '../../core/own-bytes.ts';
 import { RunnerError } from '../error.ts';
 import { removeWhole } from '../forget.ts';
 import type { SpawnRequest } from '../seam.ts';
+import type { RecordFolders } from '../transcript.ts';
 import { claudeFolderPrepared } from './folder.ts';
 import { claudeOwnTranscript, claudeTranscriptCarried, claudeTranscriptFile, isFolder } from './transcript.ts';
 import { claudeConfigFile, claudeTrustGiven } from './trust.ts';
@@ -181,14 +182,12 @@ export type LeftRecord = {
  * @param id The id the session is known by, absent where it never named one.
  * @param resumeFrom The conversation the host had it resume.
  */
-export const leftRecordOf = (
-  { sessionFolder, harnessFolder }: { readonly sessionFolder?: string | undefined; readonly harnessFolder?: string | undefined },
-  id: string | undefined,
-  resumeFrom: unknown,
-) =>
-  sessionFolder === undefined || harnessFolder === undefined
+export const leftRecordOf = (folders: RecordFolders, id: string | undefined, resumeFrom: unknown) => {
+  const { sessionFolder, harnessFolder } = folders;
+  return sessionFolder === undefined || harnessFolder === undefined
     ? undefined
     : ({ sessionFolder, harnessFolder, id, resumed: id !== undefined && resumeFrom === id } satisfies LeftRecord);
+};
 
 /**
  * The conversation of a session that has ended taken back into the host's folder, by `recordTaken`, and the session's folder removed; kept
@@ -197,13 +196,14 @@ export const leftRecordOf = (
  * @param left What the session left.
  * @param copyAlone Whether the session's folder stays, for a session nobody has seen the last process of yet.
  */
-export const recordsTaken = ({ sessionFolder, harnessFolder, id, resumed }: LeftRecord, copyAlone = false) => {
+export const recordsTaken = (left: LeftRecord, copyAlone = false) => {
+  const { sessionFolder, harnessFolder, id, resumed } = left;
   if (![path.dirname(sessionFolder), sessionFolder].every(isFolder)) return undefined;
-  const left = id === undefined ? undefined : claudeOwnTranscript(sessionFolder, id);
-  const kept = id === undefined || left === undefined ? undefined : claudeTranscriptFile(id, { harnessFolder });
-  const done = left === undefined ? undefined : recordTaken(comparedWith(kept, left), resumed);
-  if (left !== undefined && done === 'take')
-    conversationCopied(left, kept?.startsWith(harnessFolder + path.sep) ? kept : under(harnessFolder, left));
+  const found = id === undefined ? undefined : claudeOwnTranscript(sessionFolder, id);
+  const kept = id === undefined || found === undefined ? undefined : claudeTranscriptFile(id, { harnessFolder });
+  const done = found === undefined ? undefined : recordTaken(comparedWith(kept, found), resumed);
+  if (found !== undefined && done === 'take')
+    conversationCopied(found, kept?.startsWith(harnessFolder + path.sep) ? kept : under(harnessFolder, found));
   if (done !== 'leave' && !copyAlone) removeWhole(sessionFolder);
   return done;
 };

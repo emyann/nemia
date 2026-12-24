@@ -190,7 +190,9 @@ const opened = (home: string, factory: string, id: string) =>
     if (cutOff) yield* cutOffSaid(factory);
   });
 
-/** The write `id` of `factory` closed: what the files now hold is taken, unless another write is still open, which takes it as it closes. */
+/**
+ * The write `id` of `factory` closed: what the files now hold is taken, unless another write is still open, which takes it as it closes.
+ */
 const closed = (home: string, factory: string, id: string) =>
   Effect.gen(function* () {
     const keyspace = yield* ledgerAt(home);
@@ -276,7 +278,7 @@ export const factoryLooked = (home: string, factory: string, asked: { readonly s
     const keyspace = yield* ledgerAt(home);
     if (asked.was !== undefined && asked.was === printOf(definitionStats(home, factory).files)) {
       const open = yield* keyspace.rows.all('SELECT id FROM factory_ledger_writes WHERE factory = ?', [factory]);
-      if (open.length === 0) return { recorded: 0, print: asked.was as string | undefined };
+      if (open.length === 0) return { recorded: 0, print: asked.was };
     }
     const now = yield* Clock.currentTimeMillis;
     const looked = yield* keyspace.within((tx) => lookedIn(tx, home, factory, { by: 'sweep', now, stillAsked: asked.stillAsked }));

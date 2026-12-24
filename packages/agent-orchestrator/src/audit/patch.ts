@@ -16,18 +16,19 @@ const DIFF_MOST = 200;
 /** A line of a diff: its mark (kept, removed, added) and its text, its newline with it. */
 type Row = { readonly mark: ' ' | '-' | '+'; readonly text: string };
 
+/** `lines`, each marked `mark`. */
+const marked = (mark: Row['mark'], lines: readonly string[]) => lines.map((text) => ({ mark, text }) satisfies Row);
+
 /** Every line of both sides, in order, each marked. */
 const rowsOf = (was: readonly string[], now: readonly string[]) =>
   diff2Lines(was, now).flatMap((part) =>
-    'clean' in part
-      ? part.clean.map((text): Row => ({ mark: ' ', text }))
-      : [
-          ...part.conflict.ours.map((text): Row => ({ mark: '-', text })),
-          ...part.conflict.theirs.map((text): Row => ({ mark: '+', text })),
-        ],
+    'clean' in part ? marked(' ', part.clean) : [...marked('-', part.conflict.ours), ...marked('+', part.conflict.theirs)],
   );
 
-/** The stretches of `rows` a hunk shows, each from its first row to the one past its last: every change and its context, joined where they touch. */
+/**
+ * The stretches of `rows` a hunk shows, each from its first row to the one past its last: every change and its context, joined where they
+ * touch.
+ */
 const stretches = (rows: readonly Row[]) => {
   const out: { from: number; to: number }[] = [];
   for (const [at, row] of rows.entries()) {

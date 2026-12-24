@@ -1,7 +1,8 @@
 /**
  * The record of writes: `nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]` (`audit.list`), the writes
  * the api recorded, newest first, a line each — when, who, the endpoint, what it was aimed at, how it was answered, its take-back and the
- * words given with it — and among them the files of a factory changed outside Nemia, which name nobody; the pages followed until `--limit` lines (50 where none is asked). The api takes it from the owner's token alone.
+ * words given with it — and among them the files of a factory changed outside Nemia, which name nobody; the pages followed until `--limit`
+ * lines (50 where none is asked). The api takes it from the owner's token alone.
  */
 import {
   actorWords,

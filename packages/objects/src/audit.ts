@@ -147,7 +147,10 @@ export class AuditGroup extends HttpApiGroup.make('audit').add(
         Schema.String.annotate({ description: 'The token the page before answered, to read the page after it; absent, the first page.' }),
       ),
       user: Schema.optionalKey(
-        Schema.String.annotate({ description: "Keeps one user's writes, by the username, and leaves out the edits made outside Nemia, which name nobody; absent, every entry." }),
+        Schema.String.annotate({
+          description:
+            "Keeps one user's writes, by the username, and leaves out the edits made outside Nemia, which name nobody; absent, every entry.",
+        }),
       ),
       since: Schema.optionalKey(
         Schema.String.annotate({ description: 'Keeps the entries dated at or after this ISO 8601 time; absent, every entry kept.' }),

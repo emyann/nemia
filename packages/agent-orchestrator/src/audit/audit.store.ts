@@ -1,12 +1,12 @@
 /**
  * The Audit door: the one way a program records and reads the writes the api took. One entry for each request that wrote
  * (`AuditEventRecord`), and one for each edit of a factory's files made outside Nemia (`ledger.store.ts`, which inserts it by
- * `entryInserted` with the ledger it is read from), a row of the `audit_events` table (its day, when it arrived, its id and its user as columns, the entry itself as
- * its `doc`), inserted once and never changed, and its old days deleted by the tick (`auditSwept`, `audit.verb.ts`). Its rows are plain: no
- * revision, no change log, and so no `tableWrite` (`src/keyspace/tables.store.ts`), which would add a row to the log of `db/audit.db` for
- * every request, a file nothing compacts and nothing watches. An Effect service, `AuditDoor`, its default
- * rooted (`rootedDoor`); a test gives it `auditDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. No record
- * predates the door, so there is nothing to import. The programs over it are `audit.verb.ts`'s.
+ * `entryInserted` with the ledger it is read from), a row of the `audit_events` table (its day, when it arrived, its id and its user as
+ * columns, the entry itself as its `doc`), inserted once and never changed, and its old days deleted by the tick (`auditSwept`,
+ * `audit.verb.ts`). Its rows are plain: no revision, no change log, and so no `tableWrite` (`src/keyspace/tables.store.ts`), which would
+ * add a row to the log of `db/audit.db` for every request, a file nothing compacts and nothing watches. An Effect service, `AuditDoor`, its
+ * default rooted (`rootedDoor`); a test gives it `auditDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. No
+ * record predates the door, so there is nothing to import. The programs over it are `audit.verb.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';

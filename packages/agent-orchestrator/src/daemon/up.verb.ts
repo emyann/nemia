@@ -418,10 +418,10 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * and hands each pass the latest read, whose moves the pass writes to the feed: `not ready` while a piece a run waits on is
  * missing, `ready` once none is. On another it reads the definitions' files again every `DEFINITIONS_EVERY` for the index
  * (`definitionSweep`), looks at the factories' files for edits made outside Nemia (`outsideEditSweep`), and compacts the keyspace
- * every `KEYSPACE_COMPACT_EVERY` (`compaction`), keeping at least the last 5 minutes of revisions a watch can start from. All of it with its event loop watched (`eventLoopWatched`): the loop's delay
- * recorded into a histogram exported with the rest (`EVENT_LOOP_DELAY`), and a stall of a second or more logged once, naming the
- * span that was running as the loop came back; and its memory recorded every 10 s (`memoryWatched`), its V8 heap and its resident
- * size, exported beside it (`MEMORY`).
+ * every `KEYSPACE_COMPACT_EVERY` (`compaction`), keeping at least the last 5 minutes of revisions a watch can start from. All of it with
+ * its event loop watched (`eventLoopWatched`): the loop's delay recorded into a histogram exported with the rest (`EVENT_LOOP_DELAY`), and
+ * a stall of a second or more logged once, naming the span that was running as the loop came back; and its memory recorded every 10 s
+ * (`memoryWatched`), its V8 heap and its resident size, exported beside it (`MEMORY`).
  * @param e The engine every pass runs on, whose sessions the daemon holds.
  * @param options Its interval, its repository, its kind and the rest of what it runs with (`UpOptions`).
  */

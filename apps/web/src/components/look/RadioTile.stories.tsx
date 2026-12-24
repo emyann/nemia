@@ -85,7 +85,7 @@ export const Focused: Story = {
 };
 
 /** Where each has about 14rem, all side by side, as tall as the tallest, no rail; each tick stands outside the tile, cut by nothing. */
-export const SideBySide: StoryObj<typeof Setting> = {
+export const InARow: StoryObj<typeof Setting> = {
   args: { width: 796 },
   render: (args) => <Setting {...args} />,
   play: async ({ canvas, canvasElement }) => {
@@ -109,7 +109,7 @@ export const SideBySide: StoryObj<typeof Setting> = {
 
 /** The same with less room: all stacked, never two and one, the chosen one with its rail. */
 export const TooNarrowForARow: StoryObj<typeof Setting> = {
-  ...SideBySide,
+  ...InARow,
   args: { width: 476 },
   play: async ({ canvas }) => {
     const tiles = canvas.getAllByRole('radio').map(tileOf);

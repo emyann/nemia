@@ -33,12 +33,12 @@ type Story = StoryObj<typeof meta>;
 /** Waits until the decision is read: it holds no files, so Changed goes. */
 const decided = (canvasElement: HTMLElement) => waitFor(() => expect(canvasElement.querySelector('[data-at-rest="changed"]')).toBeNull());
 
-/** A merged build: what it made, and each capped step's spend against its cap on a rule. */
+/** A merged build: what it made, and each capped step's spend against its cap on a bar. */
 export const MadeAndSpent: Story = {
   args: { run: MERGED, width: 360 },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-at-rest="made"]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-at-rest="spent"] [data-rule-bar]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-at-rest="spent"] [data-limit-bar]')).not.toBeNull();
     await decided(canvasElement);
   },
 };

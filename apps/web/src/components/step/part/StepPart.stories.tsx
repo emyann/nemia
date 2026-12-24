@@ -148,7 +148,6 @@ export const WaitingToStart: StoryObj<{ run: RunDetail }> = {
  * view's one filled action, which the gate's own stories draw whole.
  */
 export const WaitsOnYou: StoryObj = {
-  parameters: { a11y: { test: 'todo' } },
   render: () => <Sizes run={RUNS.waitsOnYou} whole={false} />,
   play: async ({ canvasElement }) => void (await cardAtM(canvasElement, 'gate', 'yours')),
 };

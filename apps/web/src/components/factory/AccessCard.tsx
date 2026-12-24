@@ -9,12 +9,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import { Refusal } from '@/components/gate/Ask';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutPress, PendingLine, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
-import { Body, Button, Card, CardContent, IconButton, ModalDialog, Tag, Title } from '@/components/ui/ds';
+import { CutFrame, CutPress, PendingLine, RadioTile, RadioTileGroup, RankTag, Reading, ReadingLines, TextLink } from '@/components/look';
+import { Body, Button, Card, CardContent, IconButton, ModalDialog, Title } from '@/components/ui/ds';
 import { setAccess, type Factory } from '@/lib/api/factories';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery } from '@/lib/api/roles';
 import { CUT_MODAL } from '@/lib/classes';
+import { rankOn } from '@/lib/rank';
 import { heldBindingOf, heldRoleOf } from '@/lib/roles';
+import { ACCESS_WORDS } from '@/lib/words';
 import { UngrantedCalls } from '../role/UngrantedCalls';
 
 /** The calls the switch would refuse, with the offers to add a rule for each, read against the roles and bindings of the factory. */
@@ -131,7 +133,7 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
       <CardContent
         headline={
           <Title size="medium" component="h2">
-            Access <Tag variant="tonal">{factory.access === 'refuse' ? 'Enforce' : 'Watch'}</Tag>
+            Access <RankTag {...rankOn('access', factory.access)}>{ACCESS_WORDS[factory.access]}</RankTag>
           </Title>
         }
         supportingText="When no role allows a call:"
@@ -150,8 +152,20 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
           } else if (mode === 'record' && factory.access !== 'record') switched.mutate('record');
         }}
       >
-        <RadioTile value="record" title="Watch" description="Allowed and noted." pending={asked === 'record'} />
-        <RadioTile value="refuse" title="Enforce" description="Blocked and noted." pending={asked === 'refuse'} />
+        <RadioTile
+          value="record"
+          rank={rankOn('access', 'record')}
+          title={ACCESS_WORDS.record}
+          description="Allowed and noted."
+          pending={asked === 'record'}
+        />
+        <RadioTile
+          value="refuse"
+          rank={rankOn('access', 'refuse')}
+          title={ACCESS_WORDS.refuse}
+          description="Blocked and noted."
+          pending={asked === 'refuse'}
+        />
       </RadioTileGroup>
       {!asking && switched.isError && <Refusal error={switched.error} not="Not switched" />}
       <Body component="p" size="medium" className="flex flex-wrap gap-x-4">

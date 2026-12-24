@@ -42,6 +42,27 @@ const rungOfSpec = spec<(level: number, of: RungScale) => Rung>({
 /** `rungOf`'s type, which src/lib/rank.ts takes. */
 export type RungOf = Implementation<typeof rungOfSpec>;
 
+const highestOfSpec = spec<(scale: readonly ScaleWord[], from: number) => number>({
+  requires: ({ input: [scale, from] }) => aRank(from) && scale.every((one) => aRank(one.rank)),
+  ensures: {
+    noneHigher: {
+      description: 'No word of the scale ranks above the highest rank',
+      condition: ({ input: [scale], output }) => scale.every((one) => one.rank <= output),
+    },
+    oneOfThem: {
+      description: 'The highest rank is a word\'s own, or the one it was counted from',
+      condition: ({ input: [scale, from], output }) => output === from || scale.some((one) => one.rank === output),
+    },
+    notUnderTheStart: {
+      description: 'The highest rank is never below the one it was counted from',
+      condition: ({ input: [, from], output }) => output >= from,
+    },
+  },
+});
+
+/** `highestOf`'s type, which src/lib/rank.ts takes: `levelOf` counts its scale's length with it. */
+export type HighestOf = Implementation<typeof highestOfSpec>;
+
 const levelOfSpec = spec<(scale: readonly ScaleWord[], word: string) => Level | null>({
   requires: ({ input: [scale] }) =>
     scale.every((one) => aRank(one.rank)) && scale.every((one, i) => scale.every((other, j) => i === j || one.word !== other.word)),

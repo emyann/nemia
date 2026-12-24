@@ -102,7 +102,7 @@ export function ConcludedPreview({ run }: { run: string }) {
           What <span className="font-mono">{run}</span> hands
         </span>
         {concluded.data && !concluded.data.succeeded && (
-          <Tag variant="outlined" data-not-succeeded className="border-dashed">
+          <Tag variant="outlined" data-not-succeeded className="border-dotted">
             not succeeded, not judged
           </Tag>
         )}

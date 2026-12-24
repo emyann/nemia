@@ -2,7 +2,7 @@ import { CircleCheck, CircleDashed, CircleX, type LucideIcon } from 'lucide-reac
 import type { HarnessCheck, HarnessCheckState, ReadinessPiece } from 'objects';
 import { CutPress, Pending, PendingButton } from '@/components/look';
 import { cn } from '@/components/ui/ds/utils';
-import { container, dashed, ringed } from '@/lib/meaning';
+import { container, dotted, ringed } from '@/lib/meaning';
 import { dollars } from '@/lib/money';
 import { PieceFixes, type Starts } from './ReadinessList';
 
@@ -10,7 +10,7 @@ import { PieceFixes, type Starts } from './ReadinessList';
 const MARK: Record<HarnessCheckState, { word: string; icon: LucideIcon; className: string }> = {
   passed: { word: 'Passed', icon: CircleCheck, className: container.sage },
   failed: { word: 'Failed', icon: CircleX, className: ringed.yours },
-  running: { word: 'Running', icon: CircleDashed, className: dashed.grey },
+  running: { word: 'Running', icon: CircleDashed, className: dotted.grey },
   unrun: { word: 'Not run', icon: CircleDashed, className: container.grey },
 };
 

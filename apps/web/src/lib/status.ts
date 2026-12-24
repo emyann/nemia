@@ -27,7 +27,7 @@ export interface StepCodes {
   readonly queuedFor?: RunStepStatus['queuedFor'];
 }
 import type { Stands } from '../../contracts/run-result.contract.ts';
-import { container, dashed, filled, hairline, meaningOf, paint, ringed, type Hue } from './meaning.ts';
+import { container, dotted, filled, hairline, meaningOf, paint, ringed, type Hue } from './meaning.ts';
 
 export type StepState =
   | 'working'
@@ -242,7 +242,7 @@ export const satisfiesAfter = (state: StepState) => state === 'verified' || stat
 /** How a state is drawn: the hue that says its meaning, the form the hue takes, and what marks it beside its colour. */
 export interface Drawn {
   readonly hue: Hue;
-  readonly form: 'filled' | 'container' | 'ringed' | 'dashed' | 'hairline';
+  readonly form: 'filled' | 'container' | 'ringed' | 'dotted' | 'hairline';
   readonly mark?: string;
 }
 
@@ -253,8 +253,8 @@ const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
  * (`waitsAtGate`), the only filled accent; `yours` for a session asking, and ringed for work to try again, not a question (`unsigned`,
  * `denied`, `failed-check`). `alive` for a session at work. `failure` for a failure that no person's word mends and nothing else. The
  * rest is at rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip`
- * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and one the engine does not know, grey
- * dashed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
+ * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and, dotted, one the engine does not know, grey
+ * ringed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
  * the store's pause parked between two calls, and for a session or a check queued for room on the machine (`queued`). Both say
  * `queued` but are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step to
  * come, a hairline; a `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
@@ -280,13 +280,13 @@ export const stateDrawn: Record<StepState, Drawn> = {
   queued: { hue: 'grey', form: 'ringed' },
   held: { hue: 'grey', form: 'filled' },
   cancelled: { hue: 'grey', form: 'container', mark: 'line-through' },
-  skipped: { hue: 'grey', form: 'dashed', mark: 'italic' },
+  skipped: { hue: 'grey', form: 'ringed', mark: 'italic' },
   sent: { hue: 'sage', form: 'filled' },
-  unreadable: { hue: 'failure', form: 'dashed' },
-  unknown: { hue: 'grey', form: 'dashed' },
+  unreadable: { hue: 'failure', form: 'dotted' },
+  unknown: { hue: 'grey', form: 'dotted' },
 };
 
-const FORMS = { filled, container, ringed, dashed } as const;
+const FORMS = { filled, container, ringed, dotted } as const;
 
 /** The classes of one drawing: its form in its hue, then its mark. */
 export const classOf = ({ hue, form, mark }: Drawn) => [form === 'hairline' ? hairline : FORMS[form][hue], mark].filter(Boolean).join(' ');

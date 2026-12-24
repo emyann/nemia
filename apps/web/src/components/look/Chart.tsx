@@ -220,7 +220,8 @@ const TRACK = 'relative h-1.5 w-full min-w-0 bg-surface-container-high';
 
 /**
  * A figure against its axis on a 6 px track: its fill in ink to `value`, a reach in the quiet ink at 45% on to `reach` (a peak, say),
- * and a tick across the track at `tick` (what was asked, or the window before). Every part stands at a share of the track.
+ * and a tick across the track at `tick` (the window before, say). Every part stands at a share of the track. For the Stats pages'
+ * figures on an axis: an amount against its limit is `LimitBar`'s, whose track goes on past the limit.
  */
 export function RuleBar({ value, axis, tick, reach }: { value: number; axis: number; tick?: number; reach?: number }) {
   return (

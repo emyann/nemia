@@ -207,9 +207,9 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
     assert.deepEqual(card.facts, [
       { key: 'Harness', value: 'a2a:remote' },
       { key: 'Model', value: 'opus' },
-      { key: 'Effort', value: 'medium' },
+      { key: 'Effort', value: 'medium', on: { scale: 'effort', harness: 'a2a:remote', model: 'opus' } },
       { key: 'Context', value: '400k tokens' },
-      { key: 'Permission', value: 'auto' },
+      { key: 'Permission', value: 'auto', on: { scale: 'fence', harness: 'a2a:remote', model: 'opus' } },
     ]);
   });
   test('the Model fact says the model the session ran on, with the one it was asked for beside it where they differ', () => {

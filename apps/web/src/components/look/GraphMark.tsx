@@ -40,7 +40,7 @@ const NAME_INK: Partial<Record<StepMark, string>> = {
   alive: 'text-alive',
   yours: 'text-yours',
   failure: 'text-failure',
-  off: 'text-outline',
+  off: 'text-on-surface-variant',
   rest: 'text-on-surface-variant',
 };
 

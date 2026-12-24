@@ -3,7 +3,7 @@ import { expect } from 'storybook/test';
 import { OutcomeTag } from './OutcomeTag';
 import { ON_CARD } from './stories.fixture';
 
-/** A proposal's phase as a cut tag: applied in sage with ✓, declined a dashed outline with ✕, failed in the failure hue with !. */
+/** A proposal's phase as a cut tag: applied in sage with ✓, declined a hairline with ✕, failed in the failure hue with !. */
 const meta: Meta<typeof OutcomeTag> = {
   title: 'Look/OutcomeTag',
   component: OutcomeTag,
@@ -30,15 +30,13 @@ export const Applied: Story = {
   },
 };
 
-/** Declined: no ground, an outline of dashes along the whole cut, drawn outside the clip, with ✕. */
+/** Declined: no ground, a hairline along the whole cut, with ✕: no dash, which is a rank's lowest rung. */
 export const Declined: Story = {
   args: { phase: 'declined' },
   play: async ({ canvasElement }) => {
     const tag = read(canvasElement, 'declined');
     await expect(tag.textContent).toBe('✕declined');
-    const edge = canvasElement.querySelector('[data-cut-edge="dashed"]');
-    await expect(edge).not.toBeNull();
-    await expect(edge!.closest('[data-cut-shape]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-cut-edge]')).toHaveAttribute('data-cut-edge', '');
   },
 };
 

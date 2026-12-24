@@ -98,7 +98,7 @@ export function ProposalFilters({
                           size="small"
                           component="span"
                           data-filter-count
-                          className={cn('font-mono', one.count === 0 ? 'text-outline' : 'text-on-surface-variant')}
+                          className="font-mono text-on-surface-variant"
                         >
                           {one.count}
                         </Body>

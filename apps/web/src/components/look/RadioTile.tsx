@@ -17,7 +17,7 @@ import { useRef, type ComponentProps } from 'react';
 import { Radio } from 'react-aria-components';
 import { RadioGroup } from '@/components/ui/ds';
 import { useWaitSaid, WORKING } from './pressOut';
-import { TILE, TileFace, Tiles, type TileLayout, type TileWords } from './StillTile';
+import { TILE, TileFace, Tiles, type TileLayout, type TileRank, type TileWords } from './StillTile';
 
 type RadioTileGroupProps = Omit<ComponentProps<typeof RadioGroup>, 'isReadOnly'> & {
   /** Whether a choice is still out: the group keeps its look and the focus, and takes no other. */
@@ -46,17 +46,19 @@ type RadioTileProps = Omit<ComponentProps<typeof Radio>, 'children' | 'className
   TileWords & {
     /** Whether this tile is the choice still out, drawn with the look's wait after its title. */
     pending?: boolean;
+    /** Its place among choices that are ranked (`rankOn`): three levels lead with pips, two with nothing, and its edge is as firm as its rank. */
+    rank?: TileRank;
   };
 
 /**
  * One tile of the group, the whole of it pressed: its `title`, its `description`, and before them its number in the group or, for a
- * question's option, the `letter` it is answered by. The asker's pick is `recommended`.
+ * question's option, the `letter` it is answered by, or where the choices are ranked its `rank`. The asker's pick is `recommended`.
  */
-export function RadioTile({ title, description, letter, recommended, pending, ...props }: RadioTileProps) {
+export function RadioTile({ title, description, letter, recommended, pending, rank, ...props }: RadioTileProps) {
   return (
     <Radio {...props} className={TILE}>
       {({ isSelected, isDisabled }) => (
-        <TileFace {...{ title, description, letter, recommended, pending }} chosen={isSelected} disabled={isDisabled} />
+        <TileFace {...{ title, description, letter, recommended, pending, rank }} chosen={isSelected} disabled={isDisabled} />
       )}
     </Radio>
   );

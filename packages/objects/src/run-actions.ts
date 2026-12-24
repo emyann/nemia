@@ -17,7 +17,18 @@ import { ChatSpeaker } from './nemia.ts';
 import { RunDrift } from './run.ts';
 import { Paused } from './server-api.ts';
 import { ConditionReason, StepCondition } from './run-step.ts';
-import { CHECK_UNBLOCKS, DUTY_PHASES, DUTY_REASONS, DUTY_STATES, RETRY_MODES, SAID_AFTER, WRITTEN_CONDITION_STATUSES } from './words.ts';
+import {
+  CHECK_UNBLOCKS,
+  DUTY_PHASES,
+  DUTY_REASONS,
+  DUTY_STATES,
+  EXEC_ENDS,
+  EXEC_STREAM_EVENTS,
+  EXEC_STREAMS,
+  RETRY_MODES,
+  SAID_AFTER,
+  WRITTEN_CONDITION_STATUSES,
+} from './words.ts';
 
 /** Strings, given many times. */
 const Strings = Schema.Array(Schema.String);
@@ -948,3 +959,42 @@ export const RunPruned = Schema.Struct({
   bytes: Schema.optionalKey(Schema.Finite.annotate({ description: 'The bytes a prune would free, of a preview.' })),
 }).annotate({ identifier: 'RunPruned' });
 export type RunPruned = typeof RunPruned.Type;
+
+/** A command asked in a run's folder: its shell line, the folder it runs in and how long it may. */
+export const RunExec = Schema.Struct({
+  command: notBlank('The shell line to run, given to sh -c.'),
+  workdir: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The folder it runs in, absolute: the repository's checkout, one of the run's own worktrees, or a worktree of its repository cut elsewhere. The run's first workspace where not given.",
+    }),
+  ),
+  timeoutSeconds: Schema.optionalKey(
+    describedNumber('How long it may run, in whole seconds from 1, before it is ended. The bound of a check where not given.'),
+  ),
+}).annotate({ identifier: 'RunExec' });
+export type RunExec = typeof RunExec.Type;
+
+/** A piece of what a command printed. */
+export const ExecOutput = Schema.Struct({
+  stream: Schema.Literals(EXEC_STREAMS).annotate({ description: 'Which of its streams it printed it on.' }),
+  text: Schema.String.annotate({ description: 'What it printed; empty where the event only says the command is still at work.' }),
+}).annotate({ identifier: 'ExecOutput' });
+export type ExecOutput = typeof ExecOutput.Type;
+
+/** How a command ended. */
+export const ExecEnded = Schema.Struct({
+  reason: Schema.Literals(EXEC_ENDS).annotate({
+    description:
+      'How it ended: Exited, with the code beside it; DeadlineExceeded, past its time; Stopped, by a person or by its caller going; Killed, by a signal; Lost by the runtime; or NotStarted. Only Exited says anything of the work.',
+  }),
+  exitCode: Schema.NullOr(Schema.Finite).annotate({ description: 'The code it exited with; null unless it Exited.' }),
+}).annotate({ identifier: 'ExecEnded' });
+export type ExecEnded = typeof ExecEnded.Type;
+
+/** One event of a command's stream: what it printed as it comes, then its end, after which the stream is over. */
+export const ExecStreamEvent = Schema.Struct({
+  event: Schema.Literals(EXEC_STREAM_EVENTS).annotate({ description: 'What the event is: a piece of output, or the end of the command.' }),
+  data: Schema.String.annotate({ description: 'An ExecOutput as JSON, or, at the end, the ExecEnded as JSON.' }),
+}).annotate({ identifier: 'ExecStreamEvent' });
+export type ExecStreamEvent = typeof ExecStreamEvent.Type;

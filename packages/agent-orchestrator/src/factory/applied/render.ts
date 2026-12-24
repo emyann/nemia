@@ -16,10 +16,9 @@ import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory.ts';
 import { FACTORY_RULES_FILE, factoryRulesRefusal } from '../rules/rules.ts';
 import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../../step/step.ts';
-import { isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
+import { dutiesOf, dutiesRefused, isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
 import { expressionsIn, settingsWritten, type SettingsDeclared } from '../../setting/setting.ts';
 import { substitute, type Settings } from './settings.ts';
-import { dutiesOf, dutiesRefused } from '../../template/duties.ts';
 import type { ProgramDuty } from 'objects';
 
 /** What a template's own files are filled with: the settings its manifest declares, and the values of every setting. */

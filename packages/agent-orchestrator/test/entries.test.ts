@@ -1146,6 +1146,8 @@ const PINNED: Record<string, string[]> = {
     'factoryText',
     'fireAgentAt',
     'hireAgentAt',
+    'RunId',
+    'plantDuties',
     'plantFactory',
     'plantKey',
     'compactedAt',

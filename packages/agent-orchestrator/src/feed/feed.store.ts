@@ -30,6 +30,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
+import { StoredActor } from '../caller/stored-actor.model.ts';
 import { brokenBy, doorOf, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import {
   DAEMON_STARTED,
@@ -213,6 +214,20 @@ export const FeedLineSchema = Schema.Union([
 /** Whether a value read off the feed is one of its lines; a key the line does not name is kept, as a newer `nemia` may write one. */
 const isFeedLine = Schema.is(FeedLineSchema);
 
+/** The actor a line names, read as `StoredActor` reads it; none for a value that is no actor. */
+const actorRead = Schema.decodeUnknownOption(StoredActor);
+
+/**
+ * A line with who acted read as every record's actor is (`StoredActor`: the person of before users is the user `owner`), and left out
+ * where it is no actor; a line that names none is answered as it is.
+ * @param line The line, as the JSON of its row held it.
+ */
+const actorAsRead = (line: Readonly<Record<string, unknown>>) => {
+  if (line.actor === undefined) return line;
+  const { actor, ...said } = line;
+  return { ...said, ...Option.match(actorRead(actor), { onNone: () => ({}), onSome: (read) => ({ actor: read }) }) };
+};
+
 /**
  * A line of the feed as it was written, upgraded to a v1 signal (`lineAsRead`) — or nothing for text that is no line.
  *
@@ -226,8 +241,9 @@ const isFeedLine = Schema.is(FeedLineSchema);
 export function parseLine(text: string) {
   if (!text) return [];
   const line = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
-  return isFeedLine(line) ? [lineAsRead(line)] : [];
+  return isFeedLine(line) ? [lineAsRead(actorAsRead(line))] : [];
 }
+
 /** A row of `feed` as a read selects it. */
 type FeedRow = { readonly id: number; readonly line: string };
 

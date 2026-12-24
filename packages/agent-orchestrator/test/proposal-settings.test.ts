@@ -163,7 +163,8 @@ describe('the memory a step asks for, a setting: proposed, approved, read by the
     const { settings: _was, generation: _from, ...rest } = record;
     const { settings: _is, generation: _to, ...now } = JSON.parse(factoryText(ROOT, 'memory') ?? '{}');
     assert.deepEqual(now, rest);
-    assert.deepEqual((after.before?.[0]?.spec as { settings?: unknown }).settings, { memory: '1Gi' }, 'what an undo puts back');
+    const before = after.before?.[0]?.spec as { settings?: unknown } | undefined;
+    assert.deepEqual(before?.settings, { memory: '1Gi' }, 'what an undo puts back');
     await pass('memory');
     assert.deepEqual(treeOf('memory'), tree);
     assert.ok(tree['workflows/dev/implement.md']?.includes('${{ settings.memory }}'));

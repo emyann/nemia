@@ -185,7 +185,7 @@ describe('an upgrade to a version while the add-ons have other versions than the
     const tree = inTree('behind', STEP);
     const [drift] = (await pass('behind')).conditions;
     assert.equal(drift?.reason, 'VersionDrift');
-    assert.doesNotMatch(drift?.message ?? '', /settings/, 'the board previews no upgrade of a template that is a folder');
+    assert.doesNotMatch(drift?.message ?? '', /settings/);
     assert.equal(inTree('behind', STEP), tree);
     const err = await refusalOf('upgrade', 'behind', '--to', '0.2.0', '--dry-run');
     const at = (name: string, dir: string) => ({ name, from: '1.0.0', to: '1.1.0', given: { path: dir } });

@@ -12,6 +12,13 @@ import type { AttemptReason } from '../timeline/index.ts';
 const inside = (folder: string, p: string) => p.startsWith(folder + '/');
 
 /**
+ * Whether two folders share a tree: one is the other, or lies inside it, so that what writes one may write the other. Pure.
+ * @param a A folder, by its real path.
+ * @param b The other, by its real path.
+ */
+export const sameTree = (a: string, b: string) => a === b || inside(a, b) || inside(b, a);
+
+/**
  * Whether a folder is one of the run's: in its repository, and in no other run's worktree. Pure.
  * @param at The folder, the repository it is in as the run's place answers it, and where the store keeps the worktrees.
  */

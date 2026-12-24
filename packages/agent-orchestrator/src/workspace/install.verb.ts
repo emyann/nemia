@@ -26,6 +26,7 @@ import type { Provisioned } from './workspace.ts';
 import {
   checkoutDue,
   clearDeps,
+  keptNotes,
   provisionDeps,
   provisionedNotes,
   worktreeDue,
@@ -185,6 +186,18 @@ const installStep = Effect.fnUntraced(function* (f: Installing, name: string, fo
   return { came: 'failed', because, ms, error: yield* saidOf(f.e, at.id) } satisfies Installed;
 });
 
+/** What came of the checkout, from the end its install came to. */
+const keptOf = (step: Exclude<Installed, { readonly came: 'waiting' }>) => {
+  if (step.came === 'none') return { kept: 'untouched' } satisfies CheckoutKept as CheckoutKept;
+  const { because } = step;
+  return step.came === 'installed' ? { kept: 'installed' as const, because } : { kept: 'failed' as const, because, error: step.error };
+};
+
+/** What came of the checkout's install said in the pass's notes, where no tree it is told with is ready on this pass. */
+const checkoutTold = (f: Installing, repo: string, name: string, kept: CheckoutKept) => {
+  f.notes.push(...keptNotes(repo, kept).map((note) => `${name}: ${note}`));
+};
+
 /**
  * The checkout of a clone Nemia keeps, brought to its lockfile before a worktree is hardlinked from it: what came of it, or undefined while
  * an install of it is at work, this run's or another's. A person's checkout is never written.
@@ -204,11 +217,7 @@ const checkoutKept = Effect.fnUntraced(function* (f: Installing, run: Repository
   const due = at.task === 'none' ? checkoutDue(f.home, run.repo) : ({ due: false } as const);
   const wanted = due.due ? { because: due.because, args: INSTALL_ARGS, cache: cloneCache(f.home, folderHash(run.repo)) } : null;
   const step = yield* installStep(f, name, run.repo, at, wanted);
-  if (step.came === 'waiting') return undefined;
-  if (step.came === 'none') return untouched;
-  return (
-    step.came === 'installed' ? { kept: 'installed', because: step.because } : { kept: 'failed', because: step.because, error: step.error }
-  ) satisfies CheckoutKept;
+  return step.came === 'waiting' ? undefined : keptOf(step);
 });
 
 /** What was done to a worktree's tree, from why it was due. */
@@ -233,7 +242,10 @@ const treeRead = Effect.fnUntraced(function* (f: Installing, run: RepositoryRun,
   if (filed) return filed;
   const due = worktreeDue(home, run.id, run.repo, worktree, ask === 'absent');
   if (due === undefined && ask !== 'cut') {
-    if (run.installs?.[run.repo]?.told === false) yield* installStep(f, name, run.repo, yield* standingOf(f, run.repo), null);
+    if (run.installs?.[run.repo]?.told === false) {
+      const step = yield* installStep(f, name, run.repo, yield* standingOf(f, run.repo), null);
+      if (step.came !== 'waiting') checkoutTold(f, run.repo, name, keptOf(step));
+    }
     return { state: 'ready' } satisfies Tree;
   }
   const kept = yield* checkoutKept(f, run, name);
@@ -257,6 +269,7 @@ const treeRead = Effect.fnUntraced(function* (f: Installing, run: RepositoryRun,
   const got = provisionDeps(run.repo, worktree);
   if (got.tree === 'due') {
     const wanted = { because: due?.because ?? got.because, args: CI_ARGS, cache: runCache(home, run.id) };
+    checkoutTold(f, run.repo, name, kept);
     yield* installStep(f, name, worktree, yield* standingOf(f, worktree), wanted);
     return WAITING;
   }

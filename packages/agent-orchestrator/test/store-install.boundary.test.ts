@@ -238,11 +238,12 @@ const waitsForInstall = (id: string) => Object.values(runRecord(ROOT, id).instal
 
 /**
  * The run's passes until none waits for an install, and the last one's answer: at most one for the checkout, one for the worktree and the
- * one that files. A pass that waits files nothing.
+ * one that files. A pass that waits files nothing; what every pass noted is added to `notes`.
  */
-const pastInstalls = async (e: import('agent-runtime').EngineShape, id: string) => {
+const pastInstalls = async (e: import('agent-runtime').EngineShape, id: string, notes: string[] = []) => {
   for (let waits = 0; ; waits += 1) {
     const pass = await runWith(e, advanceRun(runRecord(ROOT, id)));
+    notes.push(...pass.notes);
     if (!waitsForInstall(id)) return pass;
     assert.deepEqual([pass.filed, pass.checked, pass.tried], [[], [], []], 'nothing is filed while its install is at work');
     assert.ok(waits < 2, `still waiting for an install: ${String(pass.notes)}`);
@@ -614,6 +615,19 @@ test("a clone whose install fails gives its step failed with npm's words and tel
 
   await pastInstalls(e, (await isolated(clone)).id);
   assert.equal(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 2, 'read again at the next cut, and tried again');
+});
+
+test('a clone whose install fails is said so where the worktree then needs an install of its own', async (t) => {
+  const clone = aClone();
+  const { e } = board();
+  await pastInstalls(e, (await isolated(clone)).id);
+  lockfileGains(clone, 'y');
+  failingNpm(t);
+  const notes: string[] = [];
+  await pastInstalls(e, (await isolated(clone)).id, notes);
+  const told = notes.filter((n) => n.startsWith(`implement: node_modules: ${clone} not installed`));
+  assert.equal(told.length, 1, `said once: ${notes.join('; ')}`);
+  assert.ok(told[0].includes('npm error boom'), told[0]);
 });
 
 test("a person's checkout nobody installed is left as it is: no install, and its worktree has no node_modules", async (t) => {

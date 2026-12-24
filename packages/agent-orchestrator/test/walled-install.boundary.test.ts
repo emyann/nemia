@@ -79,14 +79,20 @@ const PERSON = { kind: 'user', name: 'owner' } as const;
 /** A program of the run's own factory, as its token says it. */
 const PROGRAM = { kind: 'agent', agent: 'lander', holds: 'program', factory: 'default', run: null, step: null } as const;
 
-/** `command` asked by `caller` in the worktree of the run, followed to its end while the engine ticks. */
-const asked = async (t: TestContext, at: ReturnType<typeof standing>, command: string, caller: ExecInput['caller'] = PERSON) => {
+/** `command` asked by `caller` in the worktree of the run, or in `workdir`, followed to its end while the engine ticks. */
+const asked = async (
+  t: TestContext,
+  at: ReturnType<typeof standing>,
+  command: string,
+  caller: ExecInput['caller'] = PERSON,
+  workdir = at.workspace,
+) => {
   plantRun(at.root, at.run.id, JSON.stringify(at.run));
   let done = false;
   const following = at
     .over(
       at.e,
-      Effect.flatMap(execIn({ runId: 'r-1', command, workdir: at.workspace, caller }, 50), (followed) => Stream.runCollect(followed)),
+      Effect.flatMap(execIn({ runId: 'r-1', command, workdir, caller }, 50), (followed) => Stream.runCollect(followed)),
     )
     .finally(() => (done = true));
   const [followed] = await Promise.all([
@@ -146,6 +152,19 @@ describe.skipIf(!walls && !process.env.CI)("a branch's own code behind the wall"
     assert.deepEqual([said, end], ['went-on\n', { reason: 'Exited', exitCode: 0 }]);
     assert.deepEqual(escaped(at.root), []);
   });
+
+  test(
+    "REFUSED: a local check asked in the repository's checkout writes the store and the home, and only what it wrote there stays",
+    WAITED,
+    async (t) => {
+      const at = standing(t);
+      fs.writeFileSync(path.join(at.repo, 'check.sh'), `${escaping(at.root)}\necho checked > checked.txt\n`);
+      const { said, end } = await asked(t, at, 'sh check.sh', PROGRAM, at.repo);
+      assert.deepEqual([said, end], ['went-on\n', { reason: 'Exited', exitCode: 0 }]);
+      assert.equal(fs.readFileSync(path.join(at.repo, 'checked.txt'), 'utf8'), 'checked\n');
+      assert.deepEqual(escaped(at.root), []);
+    },
+  );
 
   test('a line that writes its worktree and one that refuses end as they exit, each stream told', WAITED, async (t) => {
     const at = standing(t);

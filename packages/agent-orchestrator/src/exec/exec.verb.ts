@@ -29,7 +29,7 @@ import { stopAsked } from '../tick/held.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import { isInstallTask } from '../workspace/index.ts';
 import { cacheEnv } from '../workspace/install.verb.ts';
-import { execEnd, execReaches, execRefusal, execTaskId, isExecTask } from './exec.ts';
+import { execEnd, execReaches, execRefusal, execTaskId, isExecTask, sameTree } from './exec.ts';
 
 /** What a command takes: the run, its line, the folder it runs in and how long it may, and who asks. */
 export const ExecInput = Schema.Struct({
@@ -99,7 +99,7 @@ const refusalOf = (refused: ExecRefusal, run: Run, dir: string) => {
   if (refused === 'Busy')
     return new Conflict({
       details: { ...at, causes: [{ reason: 'Busy' }] },
-      message: `A command asked before is still at work in ${dir}: ask again once it has ended.`,
+      message: `A command asked before, or an install, is still at work in ${dir}, a folder of it or one that holds it: ask again once it has ended.`,
     });
   return new Conflict({
     details: { ...at, causes: [{ reason: 'Paused' }] },
@@ -128,7 +128,7 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run) {
     asker: caller.kind === 'user' ? 'person' : caller.holds === 'program' ? 'program' : 'other',
     ownFactory: caller.kind === 'agent' && caller.factory === runNamespace(run.factory),
     reached: yield* reaches(home, run, dir),
-    busy: views.some((v) => (isExecTask(v.id) || isInstallTask(v.id)) && !v.state.settled && resolved(v.state.cwd ?? '') === dir),
+    busy: views.some((v) => (isExecTask(v.id) || isInstallTask(v.id)) && !v.state.settled && sameTree(resolved(v.state.cwd ?? ''), dir)),
     paused: pauseStands(home),
   });
   if (refused !== null) return yield* Effect.fail(refusalOf(refused, run, dir));

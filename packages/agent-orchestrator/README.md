@@ -1640,7 +1640,9 @@ filed, it fills in the rest:
   home. The pass that files it goes on: what waits on the folder is left out, the run's page says the packages
   are being installed and names `ae logs <task>`, and a later pass reads the end, tells it once and files the
   step (`installMove`, proved by `contracts/install-move.contract.ts`). `Run.installs` holds the last one of
-  each folder. It is ended after ten minutes, stopped by a cancel, and forgotten with the run, its cache too.
+  each folder. It is ended after ten minutes, stopped by a cancel, and forgotten with the run. The run's cache
+  goes with its worktrees when they are torn down or pruned, or with their `node_modules` once it has rested an
+  hour. A clone's stays, as the clone does: one a clone, reached by that clone's installs alone.
 - **Kept to its lockfile, at each filing.** A step merges its base, and a merge in between can move
   the branch's `package-lock.json` past the tree the cut gave the worktree: a check run then judges the
   old install, not the work. So before the run files a step that inherits a worktree, a try, a round or

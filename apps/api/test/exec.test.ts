@@ -104,6 +104,9 @@ describe('a line asked in a run', () => {
     const second = await asked(PERSON);
     assert.equal(second.status, 409);
     assert.equal(causeOf(await second.json())?.reason, 'Busy');
+    fs.mkdirSync(path.join(REPO, 'packages'), { recursive: true });
+    const under = await asked(PERSON, { workdir: path.join(REPO, 'packages') });
+    assert.deepEqual([under.status, causeOf(await under.json())?.reason], [409, 'Busy'], 'nor in a folder of it, which is the same tree');
 
     standIn().settle(first.spec.id, 'failed', { exitCode: 3, printed: { stderr: 'no good' } });
     const said = await res.text();

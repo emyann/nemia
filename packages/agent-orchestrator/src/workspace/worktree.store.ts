@@ -135,7 +135,7 @@ export function checkoutDue(home: string, repo: string) {
  * @param repo The repository's checkout folder, said in the note.
  * @param kept What came of the checkout's install.
  */
-function keptNotes(repo: string, kept: CheckoutKept) {
+export function keptNotes(repo: string, kept: CheckoutKept) {
   const why = (because: string) =>
     because === 'node_modules' ? 'it had no node_modules' : `its package-lock.json asks for ${because}, which its node_modules lacks`;
   if (kept.kept === 'installed') return [`node_modules: ${repo} installed with npm install --no-save — ${why(kept.because)}`];

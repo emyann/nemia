@@ -145,16 +145,20 @@ export const OldQuota: Story = {
   },
 };
 
-/** The same at 360 with a sign-in's two windows: both figures and the word `old` are read whole, the age cut, whole in the line's name. */
+/** The same at 360 with a sign-in's two windows: both figures and the word `old` are read whole; the age gives way, whole in the name. */
 export const OldQuotaTwoWindowsNarrow: Story = {
   args: { quota: { ...oldQuota(), windows: TWO_WINDOWS }, width: 360 },
   play: async ({ canvasElement }) => {
     const old = canvasElement.querySelector('[data-quota-old]')!;
+    const text = [...old.childNodes].find((node) => node.textContent?.includes('old'))!;
     const word = document.createRange();
-    const text = [...old.childNodes].find((node) => node.textContent?.startsWith('old'))!;
-    word.setStart(text, 0);
-    word.setEnd(text, 'old'.length);
-    await expect(word.getBoundingClientRect().right).toBeLessThan(old.getBoundingClientRect().right - 8);
+    word.setStart(text, text.textContent!.indexOf('old'));
+    word.setEnd(text, text.textContent!.indexOf('old') + 'old'.length);
+    const read = word.getBoundingClientRect();
+    const box = old.getBoundingClientRect();
+    await expect(read.right).toBeLessThanOrEqual(box.right);
+    await expect(read.bottom).toBeLessThanOrEqual(box.bottom + 1);
+    await expect(box.right).toBeLessThanOrEqual(old.closest('[data-gauges-button]')!.getBoundingClientRect().right);
     await expect(within(canvasElement).getByRole('button', { name: /, quota 5-hour 38% · week 86%, old 10h 22m$/ })).toBeVisible();
   },
 };
@@ -168,6 +172,7 @@ export const OldQuotaNarrow: Story = {
     const words = document.createRange();
     words.selectNodeContents(old);
     await expect(words.getBoundingClientRect().width).toBeLessThanOrEqual(old.getBoundingClientRect().width);
+    await expect(words.getBoundingClientRect().bottom).toBeLessThanOrEqual(old.getBoundingClientRect().bottom + 1);
     const line = canvasElement.querySelector('[data-gauges-button]')!.getBoundingClientRect();
     await expect(old.getBoundingClientRect().right).toBeLessThanOrEqual(line.right);
   },

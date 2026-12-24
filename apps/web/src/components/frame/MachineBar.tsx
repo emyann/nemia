@@ -104,8 +104,8 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
             {short.text}
           </span>
           {short.old && (
-            <span data-quota-old className={cn('min-w-0 truncate', yields)}>
-              · {short.old}
+            <span data-quota-old className={cn('h-lh min-w-min overflow-hidden', yields)}>
+              ·&nbsp;{short.old}
             </span>
           )}
           {version.data && (

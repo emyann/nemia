@@ -10,9 +10,6 @@ import { triesSince } from './rows.store.ts';
 /** How many tasks are read at a time, the newest first: on a store at work, the first few answer. */
 const READ_AT_ONCE = 20;
 
-/** The phases of a session that waits on a person, and so spends nothing while it does. */
-const WAITS: ReadonlyArray<TaskView['phase']> = ['needs-human', 'input-required'];
-
 /**
  * Whether a session on `harness` ran since `since`, whenever its step was filed: one started after it, or one begun before it that is still
  * at work or ended more than `overMs` after it. One that ended sooner is no sign of more use, since the session that gave a reading ends
@@ -30,7 +27,7 @@ export const sessionRanSince = Effect.fn('sessionRanSince')(function* (harness: 
       (a) =>
         a.spawnedAt !== null &&
         a.reason !== 'unstartable' &&
-        (Date.parse(a.spawnedAt) > from || (a.endedAt === null ? !WAITS.includes(phase) : Date.parse(a.endedAt) > from + overMs)),
+        (Date.parse(a.spawnedAt) > from || (a.endedAt === null ? phase !== 'needs-human' : Date.parse(a.endedAt) > from + overMs)),
     );
   const tasks = yield* triesSince(since);
   const e = yield* EngineService;

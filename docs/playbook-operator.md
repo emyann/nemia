@@ -441,6 +441,10 @@ The daemon removes an ended run's worktree by itself: at once when merged, after
 nobody merged it, after `WF_TEARDOWN_FAILED_DAYS` (7) when it failed or was cancelled. Set either in the daemon's environment, a whole
 number of days, 0 for at once. `status.teardown` of `nemia get run <run> -o json` says where one stands and what to do.
 
+Where a program of the factory holds a duty in the teardown, the worktree waits for it `WF_TEARDOWN_DUTY_HOURS` (24) at most, then goes, and
+the run still shows the duty as owed. A duty of a setup or a teardown not done after `WF_DUTY_LATE_MINUTES` (60) says so on the run, with the
+program and whether it runs. To go on without it, skip it: `nemia condition <run> <duty> --status True`.
+
 `nemia doctor` says how many worktrees are kept because their work is unsaved, and their disk. For each, commit what is worth keeping on the
 run's branch in its worktree, or drop it there (`git -C <worktree> status` shows it): the daemon looks again within 10 minutes.
 

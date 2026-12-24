@@ -8,7 +8,7 @@
  * A verb of the feed, called by the tick's pass (`advance.verb.ts`): the pass gathers, this words, and `emitFeed` writes. It reads
  * what the pass already read — the engine's views, the run's record, the person's answers — and asks the runtime nothing of its own.
  */
-import { conditionWaitWords } from '../condition/awaited.ts';
+import { waitShownOf } from 'objects';
 import { listing } from '../list/list.ts';
 import { approvalsOf } from '../wait-point/wait-point.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
@@ -68,7 +68,7 @@ export function wordFeed(
       memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
       holds: holdsOf(run, admission.parent),
       asking: admission.asking,
-      waitWordsOf: conditionWaitWords,
+      waitShownOf,
       now,
     }),
     run,

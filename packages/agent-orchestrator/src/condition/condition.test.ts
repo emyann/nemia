@@ -6,11 +6,11 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { conditionWaitWords } from './awaited.ts';
 import {
   conditionAsk,
   conditionDueAt,
   byHandOffers,
+  conditionWaitWords,
   overdueConditions,
   personConditions,
   LINK_FORM,
@@ -20,7 +20,7 @@ import {
   withConditions,
   writtenFor,
 } from './condition.ts';
-import { CONDITION_LINK_FORM, CONDITION_REASON_FORM, CONDITION_SUBJECT_FORM, ConditionReason } from 'objects';
+import { CONDITION_LINK_FORM, CONDITION_REASON_FORM, CONDITION_SUBJECT_FORM, ConditionReason, waitShownOf } from 'objects';
 import type { ConditionWritten, Run } from '../record/record.ts';
 
 const written = (over: Partial<ConditionWritten> = {}) =>
@@ -105,7 +105,7 @@ describe('a run with its conditions', () => {
 
 describe('conditionWaitWords', () => {
   const said = (over: Partial<ConditionWritten>, offers: Parameters<typeof conditionWaitWords>[3] = {}, names = ['ci']) =>
-    conditionWaitWords(withConditions(run(0), [written({ status: 'Unknown', ...over })]), 'merge', names, offers) ?? '';
+    conditionWaitWords(withConditions(run(0), [written({ status: 'Unknown', ...over })]), 'merge', names, offers, waitShownOf) ?? '';
 
   test('says the state, the subject and the first sentence of the message, and no command', () => {
     const words = said({ reason: ConditionReason.make('Running'), subject: '#12', message: 'The tests run. Two are left.' });
@@ -119,8 +119,8 @@ describe('conditionWaitWords', () => {
   });
 
   test('says a condition nothing was written for is not written, and nothing at all once each is decided', () => {
-    assert.match(conditionWaitWords(run(0), 'merge', ['ci'], {}) ?? '', /ci, not written/);
-    assert.equal(conditionWaitWords(withConditions(run(0), [written()]), 'merge', ['ci'], {}), undefined);
+    assert.match(conditionWaitWords(run(0), 'merge', ['ci'], {}, waitShownOf) ?? '', /ci, not written/);
+    assert.equal(conditionWaitWords(withConditions(run(0), [written()]), 'merge', ['ci'], {}, waitShownOf), undefined);
   });
 
   test('says one of several: the one offered to be written by hand', () => {
@@ -128,7 +128,7 @@ describe('conditionWaitWords', () => {
     const offers = byHandOffers({ ...two, id: 'run-1' }, 'merge', ['ci', 'turn'], {
       writerOf: (name) => ({ program: name, phase: name === 'turn' ? 'Down' : 'Running' }),
     });
-    const words = conditionWaitWords(two, 'merge', ['ci', 'turn'], offers) ?? '';
+    const words = conditionWaitWords(two, 'merge', ['ci', 'turn'], offers, waitShownOf) ?? '';
     assert.match(words, /turn.*second/);
     assert.doesNotMatch(words, /\bci\b/);
   });

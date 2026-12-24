@@ -10,8 +10,14 @@ import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
 import { SETUP_WAIT } from '../setup/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
-import type { conditionWaitWords } from '../condition/awaited.ts';
-import { byHandOffers, overdueConditions, standingOfCondition, writtenFor } from '../condition/condition.ts';
+import {
+  byHandOffers,
+  conditionWaitWords,
+  type WaitShownOf,
+  overdueConditions,
+  standingOfCondition,
+  writtenFor,
+} from '../condition/condition.ts';
 import type { RunDuty } from '../duty/index.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
@@ -218,10 +224,10 @@ export interface ListingInput {
    */
   readonly writerOf?: ((condition: string) => ConditionWriter) | undefined;
   /**
-   * The sentence of a step that waits on conditions (`conditionWaitWords`), given by the caller: it reads a value of `objects`, which
-   * this file, loaded by the package's pure entries, may not. Left out, no row says what its check waits on (`awaited`).
+   * Which of a step's waits is the one said (`waitShownOf` of `objects`), given by the caller: this file, loaded by the package's pure
+   * entries, reads no value of `objects`. Left out, no row says what its check waits on (`awaited`).
    */
-  readonly waitWordsOf?: typeof conditionWaitWords | undefined;
+  readonly waitShownOf?: WaitShownOf | undefined;
   /**
    * What a program's duty of the run's setup says now (`dutyWords`): once it is late, whether the program runs and the command that skips
    * it. Left out, a step that waits for one says no more than what was asked and answered.
@@ -379,12 +385,12 @@ const conditionRefused = (run: Run, s: Listing['steps'][number], names: readonly
 
 /**
  * Each step with what a `checking` row waits on, beside its note and never in it (`awaited`): for a step whose check waits on a condition
- * that is not decided, the wait in one sentence (`waitWordsOf`), and the offers to write its conditions by hand (`byHandOffers`,
+ * that is not decided, the wait in one sentence (`conditionWaitWords`), and the offers to write its conditions by hand (`byHandOffers`,
  * off `writerOf` and `now`). A condition Unknown past the patience
  * (`overdueConditions`, with `now`) makes the row `awaiting condition`, a wait on a person; one written False for
  * this try makes it failed at once (`conditionRefused`).
  */
-const conditionNoted = ({ steps, read, writerOf, waitWordsOf, now }: ListingInput, listed: Listing) => ({
+const conditionNoted = ({ steps, read, writerOf, waitShownOf, now }: ListingInput, listed: Listing) => ({
   ...listed,
   steps: listed.steps.map((s) => {
     const spec = steps.find((one) => one.name === s.name);
@@ -393,7 +399,7 @@ const conditionNoted = ({ steps, read, writerOf, waitWordsOf, now }: ListingInpu
     const refused = conditionRefused(read.run, s, names);
     if (refused) return refused;
     const byHand = byHandOffers(read.run, s.name, names, { writerOf, now });
-    const words = waitWordsOf?.(read.run, s.name, names, byHand);
+    const words = waitShownOf && conditionWaitWords(read.run, s.name, names, byHand, waitShownOf);
     const overdue = now !== undefined && overdueConditions(read.run, s.name, names, now).length > 0;
     const { reason: _reason, phase: _phase, on: _on, via: _via, ...rest } = s;
     const row = overdue ? { ...rest, message: 'awaiting condition', ...coded({ reason: 'AwaitingCondition' }) } : s;

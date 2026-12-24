@@ -6,3 +6,6 @@ metadata:
 spec:
   run: node "$WF_CARRIED_FILES/land.ts" --github true --check "${{ settings.ciCheck }}" --refresh "${{ settings.landingRefresh }}" --derives "${{ settings.landingDerives }}" --install "${{ settings.landingInstall }}" --local-check '${{ settings.localCheck }}' --parallel ${{ settings.landingParallel }}
   writes: [turn, landed]
+  states:
+    turn: [Merged, Slot, Parallel, Refreshed, Behind, AwaitingPush, NoPullRequest, NotOwn, SeveralPullRequests, Missing, Squashed, RefreshRefused, PushRejected, SentBack]
+    landed: [Merged, Queued, Testing, Merging, Unmergeable, AwaitingPush, AwaitingCi, AwaitingMergeable, Refreshed, CiRed, SentBack, NoPullRequest, NotOwn, SeveralPullRequests, Missing, Squashed, LeftOut, Ejected, QueueMergeMethod, Conflicting, CiCancelled, RefreshRefused, EnqueueDeclined, MergeDeclined]

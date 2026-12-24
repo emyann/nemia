@@ -145,6 +145,7 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^carried\/refresh\.ts$/, () => 'export function refresh'],
   [/^carried\/landing\.ts$/, () => 'export function standing'],
   [/^carried\/land-write\.ts$/, () => 'export const turnWrite'],
+  [/^carried\/land-states\.ts$/, () => 'export const LAND_STATES'],
   [/^carried\/follow\.ts$/, () => 'export async function followRuns'],
   [/^carried\/pace\.ts$/, () => 'export const nextPass'],
   [/^carried\/send-back\.ts$/, () => 'export function sentBack'],

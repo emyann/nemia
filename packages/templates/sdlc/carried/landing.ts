@@ -1,6 +1,7 @@
 /**
  * The reads of a landing on GitHub and in git, which `land.ts`, sdlc's landing program, imports: where this run's pull requests stand
- * (`standing`), the result branches here (`tips`), what a pull request's head leaves out (`leftOut`), whether the pull request is the
+ * (`standing`), the result branches here (`tips`), what a pull request's head leaves out (`leftOut`), the merge that brought the result
+ * into the base (`mergeOf`), whether the pull request is the
  * run's own (`ownWhy`) or a push GitHub has yet to show (`pushedPast`), and how its CI context reads at its head (`ciAt`). A library with
  * no command of its own: it merges nothing and writes nothing, and a read that fails refuses (`Refusal`), which the program says on
  * stderr before its pass goes on. It imports `ci-log.ts`, beside it, for how a check of a commit reads and `exec.ts` for how a command is
@@ -76,6 +77,21 @@ export function leftOut(named: readonly Branch[], head: string) {
         .map((line) => line.slice(2, 14)),
     }))
     .filter((it) => it.commits.length > 0);
+}
+
+/**
+ * The latest merge commit on the first-parent line of `onto` that merged a tip of `named` into it, whatever landed after it; undefined
+ * where none did, as where the base was fast-forwarded to the result or its commits were picked by hand.
+ * @param named The run's result branches, each with its tip.
+ * @param onto The base branch here.
+ */
+export function mergeOf(named: readonly Branch[], onto: string) {
+  const tipsNamed = named.map((it) => it.tip);
+  const merges = git(`the merges of \`${onto}\``, 'log', '--first-parent', '--merges', '--format=%H %P', onto, '--not', ...tipsNamed);
+  return merges
+    .split('\n')
+    .map((line) => line.split(' '))
+    .find(([, , ...brought]) => brought.some((parent) => tipsNamed.includes(parent)))?.[0];
 }
 
 /** `left`, each branch with its commits, said in a sentence. */

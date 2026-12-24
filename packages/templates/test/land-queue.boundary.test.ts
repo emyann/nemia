@@ -66,6 +66,11 @@ test('two runs on a queued base are given the turn together, queued with no push
   ]);
   assert.deepEqual(enqueues(queued.calls), [w.runs['r-1'].tip, w.runs['r-2'].tip], 'each queued at its own head');
   for (const it of queued.written) assert.ok(it.message.includes('position 1'), `the first write says the place: ${it.message}`);
+  assert.deepEqual(
+    queued.written.map((it) => [it.subject, it.link]),
+    [7, 8].map((n) => [`#${n}`, 'https://github.com/o/r/pull/7']),
+    'each is about its own pull request',
+  );
   assert.equal(asked(queued.calls, 'pr', 'merge').length, 0, 'the program merges nothing past the queue');
   for (const id of ['r-1', 'r-2']) assert.equal(tip(w.bare, resultOf(id)), w.runs[id].tip, `${id} is not pushed: no serial ci run`);
 
@@ -91,6 +96,15 @@ test('a queued run waits with its place, and an entry GitHub removed is False wi
   const placed = pass([run(w, 'r-1', '00', waiting)], [...base, queueRead(7, { entry: { position: 2, state: 'AWAITING_CHECKS' } })]);
   assert.deepEqual(summary(placed), [['r-1', 'landed', 'Unknown', 'Testing']], placed.err);
   assert.ok(placed.written[0].message.includes('position 2'), placed.written[0].message);
+
+  for (const [state, reason] of [
+    ['MERGEABLE', 'Merging'],
+    ['LOCKED', 'Merging'],
+    ['UNMERGEABLE', 'Unmergeable'],
+  ]) {
+    const at = pass([run(w, 'r-1', '00', waiting)], [...base, queueRead(7, { entry: { position: 1, state } })]);
+    assert.deepEqual(summary(at), [['r-1', 'landed', 'Unknown', reason]], at.err);
+  }
 
   const why = 'The merge group failed required status checks';
   const removed = [...base, queueRead(7, { removed: why })];
@@ -138,6 +152,14 @@ test('a red ci on a queued base writes landed Unknown, CiRed, and queues nothing
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, red, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7), enqueued(7)]);
   assert.deepEqual(summary(r), [['r-1', 'landed', 'Unknown', 'CiRed']], r.err);
   assert.equal(enqueues(r.calls).length, 0);
+});
+
+test('an enqueue GitHub declines is False for a person', () => {
+  const w = world('clean');
+  const declined = { when: 'pull=PR_7', status: 1, err: 'the pull request is locked' };
+  const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, GREEN, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7), declined]);
+  assert.deepEqual(summary(r), [['r-1', 'landed', 'False', 'EnqueueDeclined']], r.err);
+  assert.equal(r.written[0].unblock, 'person');
 });
 
 test('a queue that squashes is refused with its setting named, and nothing is queued', () => {

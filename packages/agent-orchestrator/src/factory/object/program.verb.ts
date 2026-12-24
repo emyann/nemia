@@ -13,7 +13,7 @@ import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { objectsListed, type ObjectQuery } from '../../object/listed.verb.ts';
 import { valueVersion } from '../../digest/digest.ts';
 import { declaredPrograms, filedIdOf, heldOfView } from '../../program/program.verb.ts';
-import { programStatus } from '../../program/program.ts';
+import { programSpecOf, programStatus } from '../../program/program.ts';
 import { factoryFiled } from './factory.verb.ts';
 
 /** The programs of the factory `namespace` as objects, each read against the engine; none where the factory declares none. */
@@ -25,7 +25,7 @@ const programsNow = Effect.fn('programsNow')(function* (e: Engine, home: string,
   for (const d of declaredPrograms([listing], home)) {
     const id = idOf(d);
     const status = programStatus(heldOfView(yield* asked('view', e.view(id))), id);
-    const spec = { run: d.program.run, writes: [...d.program.writes] };
+    const spec = programSpecOf(d.program);
     objects.push({
       apiVersion: API_VERSION,
       kind: 'Program',

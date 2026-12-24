@@ -2,6 +2,7 @@
  * What should happen to a run now (`assess`), decided from the engine's view of each task and nothing else: what the tick files, and
  * whether the run is finished and what stopped it (`stoppedOnWord`). Pure; the tick acts on it, and the verbs and the screens ask it.
  */
+import type { RunDuty } from '../duty/index.ts';
 import { heldBySetup } from '../setup/index.ts';
 import { retriesDue, type CheckKillOf, type Retry, type RetryAsk, type TipOf } from '../retry/index.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
@@ -78,11 +79,11 @@ export type Assessment = {
    */
   waitingOnPause?: { steps: string[]; checks: string[] };
   /**
-   * What the run's setup keeps from being filed, though it is due: each step whose worktree could not be made, with why (`heldBySetup`). It
-   * stays among what is due, so the pass makes the next attempt when it comes; the run is `running`, and asks nobody. Absent where none
-   * is.
+   * What the run's setup keeps from being filed, though it is due: each step whose worktree could not be made, or that waits for a duty a
+   * program was asked for (`duty`), with why (`heldBySetup`). It stays among what is due, so the pass makes the next attempt when it
+   * comes; the run is `running`, and asks nobody. Absent where none is.
    */
-  waitingOnSetup?: { step: string; message: string }[];
+  waitingOnSetup?: { step: string; message: string; duty?: RunDuty }[];
   /**
    * Where each step stands on this pass, before any try, round or routing moves it (`standing`): its word, and its own work's under it.
    * What the listing words each row from, and `decision` reads, so neither stands a step again.
@@ -249,8 +250,8 @@ export const setupSteps = (a: Pick<Assessment, 'ready' | 'check' | 'retry' | 'ro
 /** The assessment with what of it the run's setup holds named (`waitingOnSetup`): the same, where nothing is held. Pure. */
 function underSetup(run: Run, a: Assessment) {
   const waitingOnSetup = setupSteps(a).flatMap((step) => {
-    const message = heldBySetup(run, step);
-    return message === undefined ? [] : [{ step, message }];
+    const held = heldBySetup(run, step);
+    return held === undefined ? [] : [{ step, ...held }];
   });
   return waitingOnSetup.length ? { ...a, waitingOnSetup } : a;
 }

@@ -57,7 +57,17 @@ export {
   RunStarted,
   RunStartedFacts,
 } from './run-actions.ts';
-export { RunAssign, RunAssigned, RunConditionWrite, RunConditionWritten, RunHeld, RunHold, RunReleased } from './run-actions.ts';
+export {
+  RunAssign,
+  RunAssigned,
+  RunConditionWrite,
+  RunConditionWritten,
+  RunDutyWrite,
+  RunDutyWritten,
+  RunHeld,
+  RunHold,
+  RunReleased,
+} from './run-actions.ts';
 export { Concluded, RECORD_PARTS, RunLines, RunRecord, RunRecordRead, StepCommands, WorkflowPageAddress } from './run-reads.ts';
 export {
   LifecycleEdge,

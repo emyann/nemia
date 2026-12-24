@@ -2624,7 +2624,12 @@ metadata:
   name: ci-writer
 spec:
   run: node "$WF_CARRIED_FILES/ci-writer.ts"
-  writes: [ci-green]
+  writes: [ci-green, preview-ready, preview-gone]
+  duties:
+    - condition: preview-ready
+      phase: setup
+    - condition: preview-gone
+      phase: teardown
 ```
 
 - **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the `program` harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, so a program never waits behind another or takes a slot a fix or script condition waits for; its memory is still counted), long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY`, `NEMIA_SERVER` (the url of the api ticking the store, off the lease, where one does: the controller starts after the api's url is on it, and a daemon with no api files programs without it) and its own session
@@ -2640,6 +2645,11 @@ spec:
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
   condition says in its note which program writes it and where that task stands (`writerOfIn`, `conditionWaitWords`), and that no
   program does where none does; the daemon's log says a settled task too.
+- **A program may take a duty in a run's setup or teardown**, declared in `duties:`: the condition that answers it, one of its `writes:`, which
+  is the duty's name; its `phase:`, `setup` or `teardown`; and, for a setup alone, `optional: true`, which holds nothing. One condition answers
+  one duty of a factory, and no duty is named `worktree` or `dependencies`, Nemia's own. A duty that says otherwise is refused as the factory is
+  written: by `programRefusals` over the template with its add-ons (`dutiesRefused`, `src/template/duties.ts`), and by the render for a name a
+  setting writes. *A program's duty*, below, says how one is asked and answered.
 
 ### A template's access: `roles/`, `rolebindings/` and `clusterrolebindings/`
 
@@ -5001,7 +5011,8 @@ first time — is marked with the later time, and every worktree either prune re
 What must be ready before a run's steps are filed is a list of **duties**, worked out from the record and the disk on each pass and each
 read, and served as the run's `status.setup`. Each has a name, a holder, whether the run needs it (`required`), a state (`pending`,
 `done`, `failed`), a reason and a message. A run that works in worktrees has two: `worktree`, required, and `dependencies`, which is not:
-a failed install shows there and is tried again, and the step starts and is told to install. A run in a folder has none.
+a failed install shows there and is tried again, and the step starts and is told to install. A run in a folder has neither. The setup duties the
+factory's programs hold come after them, in the same shape, for a run in a folder too (*A program's duty*, below).
 
 - **A failed duty the run needs holds the steps that need it.** The run stays `running`, the step reads `waiting on setup: <why>` (reason
   `Waiting`, `on` setup), and a pass tries again after 5 s, then longer each time up to 5 minutes, and files the step once it is done. A run
@@ -5010,7 +5021,7 @@ a failed install shows there and is tried again, and the step starts and is told
   its folder: after a prune, once a person asks, and after a folder removed by hand. It holds what is committed on the branch, and not what
   git ignores.
 - **With the branch gone too**, the duty is `failed` with `SourceGone` and says how to go on: put the branch back, or start a new run.
-- **Nothing of it is a state written down.** Only a duty's last failure is recorded (`Run.setup`), by the pass, so a daemon restarted in the
+- **Nothing of Nemia's own duties is a state written down.** Only a duty's last failure is recorded (`Run.setup`), by the pass, so a daemon restarted in the
   middle finishes the setup on its next pass (`src/setup/setup.ts`, proved by `contracts/run-setup.contract.ts`).
 
 ## A run's teardown
@@ -5031,19 +5042,21 @@ Both settings are whole numbers of days from 0, read when the daemon starts. The
 end, a retry, an approval, a condition. What a prune or the teardown writes is none. A run tried again starts its delay anew at its next end.
 
 - **Where it stands is served beside the result**, which never changes: `status.teardown`, null while the run has not ended, else a state, a
-  reason, since when, a message that says what to do, and its duties in the shape a setup's have. The one duty is `worktree`, held by Nemia; a
-  run in a folder has none.
+  reason, since when, a message that says what to do, and its duties in the shape a setup's have: `worktree`, held by Nemia, which a run in a
+  folder has not, and each teardown duty a program of the factory holds.
 
   | State | Reason | Why |
   | --- | --- | --- |
   | `waiting` | `NotDue` | its delay runs: the message says until when |
   | `waiting` | `NotSettled` | something of it is still to settle, or no sweep has looked yet |
   | `kept` | `Held` | cancelled while held: lift the hold |
-  | `kept` | `KeepWorktrees` | `WF_KEEP_WORKTREES=1` keeps every worktree of the server |
+  | `kept` | `KeepWorktrees` | `WF_KEEP_WORKTREES=1` keeps every worktree of the server, and a run with none left goes on to its duties |
   | `kept` | `Locked` | `git worktree lock` keeps it |
   | `kept` | `InUse` | a process works in it, named |
   | `kept` | `Unread` | the place did not answer, or its status did not read |
   | `kept` | `Unsaved` | it holds changes no commit has, or a commit on no branch |
+  | `owed` | `DutyAsked` | its work is saved and its delay past: it waits for a duty a program was asked for, 24 hours at most |
+  | `owed` | `DutyOwed` | nothing of it is left on the disk, and a program's duty is still not done |
   | `owed` | `RemoveFailed` | git would not remove it: tried again after 30 seconds, then longer each time up to 10 minutes |
   | `done` | | nothing of it is left on the disk |
 
@@ -5060,6 +5073,47 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
   `<id>  not torn down: …` once while the words stand, and says `<id>  torn down: removed 1 worktree, 13.2 MB; …` of one that went.
 
 The rule is `src/teardown/teardown.ts`, proved by `contracts/run-teardown.contract.ts`.
+
+## A program's duty
+
+A run freezes the duties its factory's programs declare when it starts, each a row of `run_duties` (`src/runs/duties.store.ts`). A program added
+later adds none to it, and who holds each is read off the factory as it is now, by the duty's name: a program renamed keeps its duties.
+
+- **Setup.** They are asked before anything of the run is filed, its worktree included. While a required one is not done the run files nothing,
+  takes no place among the runs in flight, and its steps read `waiting on setup: <why>`. An optional one is asked, shown, and holds nothing.
+- **Teardown.** They are asked once the run is due and its work is known to be saved, once for that end of the run. The worktree goes when each is
+  done, or `WF_TEARDOWN_DUTY_HOURS` (24) after it was asked, or at once where no program holds it any more. Whatever is not done by then stays
+  owed (`DutyOwed`), and is still the program's to answer. A duty answered False changes nothing of the run's result.
+- **The answer is a condition written on the run**, `nemia condition <run> <duty> --status True`, with no step (`src/condition/duty.verb.ts`): True is
+  done, False failed, Unknown still at work. Only the program that declares the duty now writes it, or a person, which is how one is skipped. It
+  is for one asking (`--try`): an answer to an asking before is refused. It is no activity of the run, so it never restarts the teardown's delay.
+- **Late.** A duty not done `WF_DUTY_LATE_MINUTES` (60) after it was asked says on the run which program holds it, whether that program runs, and
+  the command that skips it. A setup's is late no more once the run ends. The daemon warns of a teardown's once while the words stand.
+- **No program holds it** (`HolderGone`): a setup goes on without it; a teardown duty keeps no worktree, and stays owed until a person skips it or
+  a program that declares it again answers it. A factory whose file does not read changes nothing: the duty holds as it did.
+- **A run that goes on again is asked again.** A retry before the teardown is due finds everything as it was. Once a teardown duty was asked, a
+  retry reopens the run's duties: its setup is asked before anything is filed, and its teardown at its next end. A
+  run whose worktrees were taken back is asked its setup again too, before they are made.
+- **A program finds what it owes by a field selector**, `status.owes=<duty>`, on the runs list and its watch: the runs whose duty was asked and is
+  not done. A setup duty of a run that ended is owed no more.
+
+Both settings are whole numbers from 0, read when the daemon starts. A duty's moves are `dutyMove` (`src/duty/duty.ts`), which the Run door asks
+before each write; what holds, what is late and who may answer are beside it, proved by `contracts/run-duty.contract.ts`:
+
+<!-- diagram:duty:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/duty/duty.ts').then((m) => console.log(m.dutyDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> idle
+  idle --> asked: its phase asks it
+  asked --> done: answered True
+  asked --> failed: answered False
+  asked --> idle: what it was asked of goes on again
+  failed --> done: answered True
+  failed --> asked: answered Unknown
+  failed --> idle: what it was asked of goes on again
+  done --> idle: what it was asked of goes on again
+```
+<!-- diagram:duty:end -->
 
 ## Choosing the model per step
 
@@ -5232,6 +5286,7 @@ holding a concurrency slot forever.
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |
 | `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`) |
 | `src/setup/setup.ts` | a run's setup — pure: its duties and where each stands (`setupOf`, `dutyStanding`), whether they hold the run (`setupHolds`), what a pass does about a missing workspace (`workspaceMove`), and the last failure and when to try again; `setup.verb.ts` beside it makes what is missing (`setUp`), and `brought-back.store.ts` takes a pruned mark back (`broughtBack`) |
+| `src/duty/duty.ts` | a duty of a run — pure: its moves (`dutyMove`) and their diagram, how it is served (`dutyStands`), what holds (`dutyHolds`), what is late (`dutyLate`) and who may answer (`dutyWriteRefusal`); `duties.ts` beside it is a run's list of them: who holds each, what waits, and what a person reads (`dutyWords`) |
 | `src/teardown/teardown.ts` | a run's teardown — pure: when it is due (`teardownDueAt`), where it stands (`teardownStanding`, `teardownDuty`), when the sweep looks again (`teardownLook`), what a person reads of each reason, and the teardown as served (`teardownOf`); `teardown.verb.ts` beside it is the sweep (`teardownOnce`, `teardown`) |
 | `src/cap/cap.ts` | which queued tasks a pass lets start, the only ceiling on sessions since the runtime retired its own — pure: the pool each harness counts against (`POOLS`, `poolOf`), what holds a slot (`holdsSlot`), each task's momentum off the run records (`momentumOf`), and the tasks to admit under the ceiling, per pool, in order (`toAdmit`); **`runAdmitted`**, whether the cap on runs in flight leaves a run a slot, and which runs it holds (`heldRuns`), one run's step in a repository's own checkout at a time (`heldCheckouts`), and what is still in flight when a run is called off (`inFlight`) |
 | `src/rest/rest.ts` | a finished run a pass may answer from memory — pure: what makes a run at rest (`atRest`), and which runs a task on the runtime's feed names (`evictedBy`) |

@@ -246,9 +246,12 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * `agent-orchestrator/run` is three more for a run's setup, which the listing reads what a step waits on from: `setup/index.ts`,
  * `setup/setup.ts` and `workqueue/workqueue.ts`, whose `retryDelay` spaces its attempts. All pure, and touching no disk.
+ *
+ * It is three more for the duties a factory's programs hold in that setup: `duty/index.ts`, `duty/duty.ts` and `duty/duties.ts`, pure,
+ * importing nothing but types and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 354, effect: 15 },
+  'agent-orchestrator/run': { all: 357, effect: 15 },
   'agent-orchestrator/workflow': { all: 284, effect: 15 },
 };
 

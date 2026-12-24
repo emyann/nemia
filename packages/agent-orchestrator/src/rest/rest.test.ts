@@ -110,7 +110,7 @@ test('a task on the feed takes out the run whose id and a dash begin it — a st
 const listBreaks = (markers: readonly string[]) => {
   const named = [...markers, 'said'].sort();
   const declared = Object.keys(STAMPED_PARTS)
-    .filter((input) => input !== 'record' && input !== 'asks')
+    .filter((input) => !['record', 'asks', 'duties'].includes(input))
     .sort();
   return [
     ...named.filter((s) => !declared.includes(s)).map((s) => `${s} is a marker of a run and is not in RUN_INPUTS: name it there`),

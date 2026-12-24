@@ -13,6 +13,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 15 | `run_facts_recounted` |
 | 16 | `run_teardown` |
 | 17 | `factory_ledgers` |
+| 18 | `run_duties` |
 
 ## access
 
@@ -544,6 +545,31 @@ The runs a run started from a node of its own, one row for each, with the node a
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `run_children_child_index` | `child` | no |  |
+
+## run_duties
+
+The duties each run holds of its factory’s programs, one row for each, with how often and when it was asked and its last answer.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `phase` | TEXT | no |  |  |
+| `required` | INTEGER | no |  |  |
+| `program` | TEXT | no |  |  |
+| `held` | INTEGER | no |  |  |
+| `mark` | TEXT | no |  |  |
+| `tries` | INTEGER | no |  |  |
+| `asked_ms` | INTEGER | yes |  |  |
+| `answer` | TEXT | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_duties_owed_index` | `name`, `run` | no | `mark IN ('asked', 'failed')` |
 
 ## run_facts
 

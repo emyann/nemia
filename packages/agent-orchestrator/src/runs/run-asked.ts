@@ -1,6 +1,7 @@
 /** What the Run door's lists are narrowed by, and a run as they answer it by its columns (`run-pages.store.ts`). Pure. */
 import type { RunOutcome, TeardownReason, TeardownState } from 'objects';
 import type { RunPhase } from '../phase/phase.ts';
+import type { RunDuty } from '../duty/index.ts';
 
 /** What a read of runs is narrowed by, every part given held: each is a filter of the `runs` table. */
 export type RunWhere = {
@@ -65,6 +66,10 @@ export type EndedRow = {
   /** The run's last activity, in epoch milliseconds. */
   readonly activeAt: number;
   readonly found: TeardownFound | null;
+  /** The factory whose programs hold its duties, `default` for a run that names none. */
+  readonly factory: string;
+  /** The duties of its teardown. */
+  readonly duties: readonly RunDuty[];
 };
 
 /** What a look of the teardown sweep writes of a run: what it found, at the stamp it judged, and when it looks again, null for never. */

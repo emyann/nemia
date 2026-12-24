@@ -1,9 +1,9 @@
 /**
- * A run's rows, written and read inside a transaction of the keyspace (`KeyTxn`): the run's row in `runs` and the rows that hang from it —
- * its asks (`run_asks`), the words said before a step was filed (`run_said`), the claims its nodes hold on the runs they started
- * (`run_children`). Every write that names a run puts the run's row in the same transaction (`runPut`), through the shared table write,
- * and what it moves of the row besides its revision is `runWriteMoves`' (`run-status/run-row.ts`). The Run door's layers are built on
- * these.
+ * A run's rows, written and read inside a transaction of the keyspace (`KeyTxn`): the run's row in `runs` and the rows that hang from it
+ * — its asks (`run_asks`), the words said before a step was filed (`run_said`), the duties programs hold of it (`run_duties`), the claims
+ * its nodes hold on the runs they started (`run_children`). Every write that names a run puts the run's row in the same transaction
+ * (`runPut`), through the shared table write, and what it moves of the row besides its revision is `runWriteMoves`'
+ * (`run-status/run-row.ts`). The Run door's layers are built on these.
  */
 import { Clock, Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
@@ -26,6 +26,21 @@ export const runRow = (tx: RowReads, id: string) =>
   Effect.map(
     tx.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', [NAMESPACE, id]),
     (rows) => rows[0],
+  );
+
+/**
+ * Whether the run's row still is at `stamp`, as `tx` reads it.
+ * @param tx The transaction.
+ * @param id The run's id.
+ * @param stamp The stamp it was read at.
+ */
+export const standsAt = (tx: KeyTxn, id: string, stamp: string) =>
+  Effect.map(
+    tx.rows.all<{ readonly n: number }>("SELECT COUNT(*) AS n FROM runs WHERE namespace = '' AND name = ? AND stamp_revision = ?", [
+      id,
+      Number(stamp),
+    ]),
+    ([row]) => (row?.n ?? 0) > 0,
   );
 
 /**
@@ -102,9 +117,9 @@ export const runPutIfThere = (tx: KeyTxn, id: string, part: RunPart, columns: Re
   });
 
 /**
- * The run's row and every row that hangs from it removed, in `tx`: its asks, its words, the claims it holds as a parent and the one its
- * parent holds on it, its labels and the frozen records it names. The rows that hang from an id with no row of its own go too (the asks
- * and words a run left behind); false where there was no row of the run itself.
+ * The run's row and every row that hangs from it removed, in `tx`: its asks, its words, its duties, the claims it holds as a parent and
+ * the one its parent holds on it, its labels and the frozen records it names. The rows that hang from an id with no row of its own go too
+ * (the asks and words a run left behind); false where there was no row of the run itself.
  * @param tx The transaction.
  * @param id The run's id.
  */
@@ -114,6 +129,7 @@ export const runRemoved = (tx: KeyTxn, id: string) =>
     if (there) yield* tx.put('runs', { verb: 'delete', namespace: NAMESPACE, name: id, expected: null, columns: {}, files: [] });
     yield* tx.rows.run('DELETE FROM run_asks WHERE run = ?', [id]);
     yield* tx.rows.run('DELETE FROM run_said WHERE run = ?', [id]);
+    yield* tx.rows.run('DELETE FROM run_duties WHERE run = ?', [id]);
     yield* tx.rows.run('DELETE FROM run_children WHERE parent = ? OR child = ?', [id, id]);
     yield* tx.rows.run("DELETE FROM labels WHERE kind = 'runs' AND namespace = ? AND name = ?", [NAMESPACE, id]);
     yield* tx.rows.run('DELETE FROM run_frozen WHERE run_namespace = ? AND run = ?', [NAMESPACE, id]);

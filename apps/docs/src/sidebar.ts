@@ -32,6 +32,7 @@ export const SIDEBAR = [
     items: [
       { label: 'Use sdlc, the built-in template', link: '/docs/sdlc/' },
       { label: 'Attach an add-on', link: '/docs/attach-an-add-on/' },
+      { label: 'Write a program', link: '/docs/write-a-program/' },
       { label: 'Host Nemia on a server', link: '/docs/self-hosting/' },
       { label: 'Follow the feed from an agent', link: '/docs/channel/' },
     ],

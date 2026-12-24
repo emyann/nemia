@@ -161,11 +161,13 @@ export const RUN_INPUTS = {
   refresh: 'stamp',
   released: 'stamp',
   asks: 'stamp',
+  duties: 'stamp',
   journals: 'feed',
   tips: 'tips',
   onDisk: 'request',
   setup: 'request',
   teardown: 'request',
+  owes: 'request',
   warning: 'request',
   files: 'request',
 } as const satisfies Record<string, Watch>;
@@ -177,8 +179,9 @@ type RunInput = keyof typeof RUN_INPUTS;
 export type InputsWatchedBy<W extends Watch> = { [K in RunInput]: (typeof RUN_INPUTS)[K] extends W ? K : never }[RunInput];
 
 /**
- * The part of a run's row each stamped input is written as: its record, its asks and each marker a person keeps beside it. The store's
- * stamp moves when the write of that part does (`runWriteMoves`), so a marker written or removed moves its run's stamp.
+ * The part of a run's row each stamped input is written as: its record, its asks, its programs' duties and each marker a person keeps
+ * beside it. The store's stamp moves when the write of that part does (`runWriteMoves`), so a marker written or removed moves its run's
+ * stamp.
  */
 export const STAMPED_PARTS: Readonly<Record<InputsWatchedBy<'stamp'>, RunPart>> = {
   record: 'record',
@@ -193,4 +196,5 @@ export const STAMPED_PARTS: Readonly<Record<InputsWatchedBy<'stamp'>, RunPart>> 
   refresh: 'refresh',
   released: 'released',
   asks: 'ask',
+  duties: 'duty',
 };

@@ -1,0 +1,198 @@
+---
+title: Write a program
+description: Declare a long-lived program in a template or an add-on, write the conditions steps wait on, and take a duty in a run's setup or teardown.
+---
+
+A program is a command Nemia keeps running for a factory. It watches something outside Nemia, such as a build server or a set of
+preview databases, and tells the factory's runs what it found. Nemia starts it, starts it again when it ends, and stops it with the
+factory.
+
+A program does its telling by writing conditions. A step can wait for one, and a run can wait for one before it starts or before it gives
+back its worktree. That second kind is a duty.
+
+## Declare it
+
+A program is a file of a [template or an add-on](/docs/packages/), `programs/<name>/program.yaml`:
+
+```yaml
+apiVersion: nemia.dev/v1alpha1
+kind: Program
+metadata:
+  name: preview
+  description: Makes a database for each run, and drops it after.
+spec:
+  run: node "$WF_CARRIED_FILES/preview.ts"
+  writes: [database-ready, database-gone]
+  duties:
+    - condition: database-ready
+      phase: setup
+    - condition: database-gone
+      phase: teardown
+```
+
+- `run` is the command. Put its script in the template's carried folder.
+- `writes` lists every condition the program may write.
+- `duties` lists the ones a run waits for. Leave it out if the program only writes conditions for steps.
+
+Each duty has:
+
+| Field       | What it says                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| `condition` | the condition that answers the duty, one of the program's `writes`. It is also the duty's name.  |
+| `phase`     | `setup`, before the run's first step, or `teardown`, when the ended run gives back its worktree. |
+| `optional`  | `true` for a setup duty the run doesn't wait for. A teardown duty can't be optional.             |
+
+`nemia template lint` checks the file. A duty is refused there, and again when the factory is made or upgraded, if its condition is not in
+`writes`, if another duty of the factory has the same condition, or if it is named `worktree` or `dependencies`, which are Nemia's own.
+
+A run keeps the duties its factory had when it started. Add a duty, and only the runs started after it have it.
+
+## Find the runs that wait for you
+
+Ask for the runs that owe a duty, by its name:
+
+```bash
+nemia get runs -n "$WF_FACTORY" --field-selector status.owes=database-ready -o json
+```
+
+A run is in this list from the moment the duty is asked until it is done. Nemia sets `WF_FACTORY` for the program, and signs it in.
+
+To hear of a run at once, open the same list as a watch, with the address in `NEMIA_SERVER` and the token in `WF_SESSION_TOKEN`:
+
+```
+GET /api/namespaces/<factory>/runs?watch=true&fieldSelector=status.owes%3Ddatabase-ready
+```
+
+Treat an event as a reason to read the list again, and read it every minute or so as well. A program that restarts then misses nothing.
+
+## Answer
+
+Write the condition on the run, with no step:
+
+```bash
+nemia condition <run> database-ready --status True --message "ready at db-42"
+```
+
+| Status    | What it means                                                                        |
+| --------- | ------------------------------------------------------------------------------------ |
+| `True`    | The duty is done. The run goes on by itself.                                         |
+| `False`   | It failed. The run shows your message and keeps waiting. Write `True` once it works. |
+| `Unknown` | Still at work. Use it to say how far you are.                                        |
+
+A small program that does both duties:
+
+```ts
+import { execFileSync } from 'node:child_process';
+import { setTimeout as wait } from 'node:timers/promises';
+import { dropDatabase, makeDatabase } from './databases.ts';
+
+const nemia = (...args: string[]) => execFileSync('nemia', args, { encoding: 'utf8' });
+
+const owing = (duty: string): { run: string; asking: number }[] =>
+  JSON.parse(
+    nemia('get', 'runs', '-n', process.env.WF_FACTORY ?? 'default', '--field-selector', `status.owes=${duty}`, '-o', 'json'),
+  ).items.map(({ metadata, status }) => ({
+    run: metadata.name,
+    asking: [...status.setup, ...(status.teardown?.duties ?? [])].find(({ name }) => name === duty).asked.try,
+  }));
+
+const answer = async (duty: string, work: (run: string) => Promise<void>) => {
+  for (const { run, asking } of owing(duty)) {
+    const said = await work(run).then(
+      () => ['--status', 'True'],
+      (err) => ['--status', 'False', '--message', String(err)],
+    );
+    try {
+      nemia('condition', run, duty, '--try', String(asking), ...said);
+    } catch (err) {
+      console.error(`${duty} of ${run} was not answered: ${err}`);
+    }
+  }
+};
+
+for (;;) {
+  await answer('database-ready', makeDatabase);
+  await answer('database-gone', dropDatabase);
+  await wait(10_000);
+}
+```
+
+Pass the number of the asking you worked for with `--try`. If someone retries the run while you work, the duty is asked again later and your
+answer is refused. Skip it, and read the list again: the run is there once more when it needs you.
+
+Make the work safe to do twice. A program can stop after the work and before the answer, and a failed duty stays in the list, so it is tried
+again.
+
+## When a duty is asked
+
+**Setup.** Nemia asks when the run is ready to file its first step, before it makes the run's worktree. The run says which program it waits for.
+
+**Teardown.** Nemia asks once the ended run is due to give back its worktree and all its work is saved, days later for some runs. The worktree
+is still there while you work. If someone retries the run before that, nothing was asked and nothing changed.
+
+A run that is retried after its teardown was asked is set up again: both duties are asked again. Each asking has a number, and an answer to an
+earlier one is refused. `nemia condition` answers the current one unless you pass `--try`, so a program always passes it.
+
+A failed teardown duty never changes the run's result.
+
+## When it is late
+
+- After **1 hour**, the run says the duty is late, whether the program is running, and the command to skip it. Set `WF_DUTY_LATE_MINUTES` on
+  the server to change this.
+- After **24 hours**, the worktree goes without waiting for a teardown duty. The run still shows the duty as owed, and you can still answer
+  it. Set `WF_TEARDOWN_DUTY_HOURS` to change this.
+- A setup duty has no limit: the run waits until it is done or skipped.
+
+To skip a duty, a person writes its condition:
+
+```bash
+nemia condition <run> database-ready --status True
+```
+
+## Rename or remove a program
+
+A duty belongs to its condition, not to the program's name. Rename the program and it still answers the runs that wait.
+
+If no program declares the condition any more, a waiting setup goes on without it. A teardown no longer keeps the worktree, but the run shows
+the duty as owed until a person skips it or a program declares it again.
+
+## Give it access
+
+A factory in [`refuse` mode](/docs/proposals/) refuses a call no role allows, so ship a role with your program and bind it.
+
+The role, in the file role.yaml of a folder of its own under roles:
+
+```yaml
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: condition-writer
+  description: Read the runs and write their conditions.
+spec:
+  rules:
+    - resources: [runs]
+      resourceNames: []
+      verbs: [get, list, watch]
+    - resources: [runs/conditions]
+      resourceNames: []
+      verbs: [update]
+```
+
+And the binding, in the file rolebinding.yaml of a folder of its own under rolebindings:
+
+```yaml
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: preview
+  description: The preview program writes conditions.
+spec:
+  roleRef:
+    kind: Role
+    name: condition-writer
+  subjects:
+    - kind: Program
+      name: preview
+```
+
+A role lets the program call. Nemia still takes a duty's answer only from the program that declares it, or from a person.

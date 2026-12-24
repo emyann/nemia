@@ -10,8 +10,8 @@
  * - `open` is set again by every write that moves the stamp, so a run the run controller closed comes back by any write that names it,
  *   from any process; the controller closes it only while the stamp is the one it read (`runs.close(id, stamp)`).
  * - `active_ms` is when the run was last active, what its teardown's delay is counted from (`run-teardown.contract.ts`): it moves with
- *   what the run does or a person asks of it, and never with what tears it down (`pruned`, `teardown`), what is observed of it (`status`)
- *   or how it is filed (`labels`), or a run would never come due.
+ *   what the run does or a person asks of it, and never with what tears it down (`pruned`, `teardown`), a duty asked or answered (`duty`),
+ *   what is observed of it (`status`) or how it is filed (`labels`), or a run would never come due.
  *
  * What the teardown sweep found of the run (`teardown`) is an observation too: it moves no stamp and opens nothing.
  */
@@ -25,14 +25,15 @@ const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'refresh', 'released'] 
 
 /**
  * The part of a run one write changes: its record, one of its asks, a word said before a step was filed, the claim a node holds on a run it
- * started (`child`), one of its markers, the observed status the run controller writes (`status`), or what the
- * teardown sweep found of it (`teardown`).
+ * started (`child`), a duty a program holds in it, asked, answered or reopened (`duty`), one of its markers, the observed status the run
+ * controller writes (`status`), or what the teardown sweep found of it (`teardown`).
  */
 export type RunPart =
   | 'record'
   | 'ask'
   | 'said'
   | 'child'
+  | 'duty'
   | 'status'
   | 'teardown'
   | (typeof PERSON_MARKS)[number]
@@ -44,8 +45,8 @@ export type RunWriteMovesOf = { readonly stamp: boolean; readonly opens: boolean
 /** Whether `part` is what the daemon observed of the run: its status, or where its teardown stands. */
 const isObserved = (part: RunPart) => part === 'status' || part === 'teardown';
 
-/** Whether `part` says nothing the run did or was asked: what was observed of it, its worktrees removed, or its labels. */
-const isNoActivity = (part: RunPart) => isObserved(part) || part === 'pruned' || part === 'labels';
+/** Whether `part` says nothing the run did or was asked: what was observed of it, its worktrees gone, a program's duty, or its labels. */
+const isNoActivity = (part: RunPart) => isObserved(part) || part === 'pruned' || part === 'duty' || part === 'labels';
 
 const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
   ensures: {
@@ -56,7 +57,7 @@ const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
     },
     everyInputMovesTheStamp: {
       description:
-        "Every write of an input a pass reads of the run — its record, an ask, a word said, a child's claim, any marker — moves its stamp",
+        "Every write of an input a pass reads of the run — its record, an ask, a word said, a child's claim, a duty, any marker — moves its stamp",
       condition: ({ input: [part], output }) => isObserved(part) || output.stamp,
     },
     opensExactlyWithTheStamp: {
@@ -65,7 +66,7 @@ const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
     },
     tearingDownIsNoActivity: {
       description:
-        "A run's last activity moves with every write but what tears it down, what is observed of it and its labels, so its delay runs out",
+        "A run's last activity moves with every write but what tears it down, a duty's, what is observed of it and its labels, so its delay runs out",
       condition: ({ input: [part], output }) => output.activity === !isNoActivity(part),
     },
   },

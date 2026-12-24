@@ -1269,7 +1269,7 @@
     },
     {
       "term": "Duty",
-      "meaning": "one thing a run's setup makes ready or its teardown gives back: its name, who holds it, whether the run needs it (`required`), a state, a reason and a message. One the setup needs and that fails keeps the steps that need it from being filed. Proved by `packages/agent-orchestrator/contracts/run-setup.contract.ts`.",
+      "meaning": "one thing a run's setup makes ready or its teardown gives back: its name, who holds it, whether the run needs it (`required`), a state, a reason and a message. Nemia holds its own; a program of the factory holds those its `duties:` declare, frozen on the run at its start: asked by the run, answered by a condition written on it, late once it waited an hour, and owed while it was asked and is not done. One the setup needs and that is not done keeps what needs it from being filed. Proved by `packages/agent-orchestrator/contracts/run-setup.contract.ts` and `packages/agent-orchestrator/contracts/run-duty.contract.ts`.",
       "type": "DutyName"
     },
     {

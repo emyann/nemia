@@ -23,6 +23,11 @@ test('a machine that cannot wall: why, the commands that mend it, and the one th
   assert.ok(text({ ...MISSING, fixes: [] }).includes(MISSING.message), 'with no command to type, what is wrong');
 });
 
+test('a command of several lines keeps each from the margin, with nothing after its last', () => {
+  const command = "tee profile <<'EOF'\nallow\nEOF";
+  assert.ok(`${text({ ...MISSING, fixes: [{ message: 'write the profile', command }] })}\n`.includes(`\n${command}\n`));
+});
+
 test('allowed: who, since when and why, and the command that takes it back, never the one that allows it', () => {
   const said = text({ ...MISSING, bare: ANN });
   for (const word of [ANN.at, ANN.by, ANN.why, 'nemia bare off']) assert.ok(said.includes(word), word);

@@ -49,6 +49,7 @@ import { addOnMoves, sameAccepts, type AddOnMove } from '../applied/packages.ts'
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
+import { offeredSettings } from '../settings/declared.verb.ts';
 import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
 import {
   phasesNamed,
@@ -217,8 +218,8 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
 
 /**
  * The template `at` rendered with `factory`'s settings: as its file holds them where `sets` is not given, as the controller
- * renders it; else those the template declares overlaid by `sets`, the others dropped (`overlaid`). Refused where it is at another
- * version than `to`, or does not render.
+ * renders it; else those the template or a workflow the factory offers declares (`offeredSettings`) overlaid by `sets`, the others
+ * dropped (`overlaid`). Refused where it is at another version than `to`, or does not render.
  */
 const renderTo = Effect.fn('renderTo')(function* (
   verb: string,
@@ -230,8 +231,9 @@ const renderTo = Effect.fn('renderTo')(function* (
   addOns: readonly FactoryAddOn[],
 ) {
   const params = factory.settings ?? {};
+  const offered = yield* offeredSettings(factory, yield* StoreRoot);
   const read = yield* renderedOrNot(
-    sets === undefined ? renderedAt(at, setsOf(params), undefined, addOns) : renderedAt(at, sets, params, addOns),
+    renderedAt(at, sets === undefined ? { sets: setsOf(params), addOns, offered } : { sets, held: params, addOns, offered }),
   );
   return yield* judgedTo(verb, factory, at, to, notDone, read);
 });
@@ -353,11 +355,11 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
  * from no template (`Invalid`) and one not rendered (`Conflict`); a `--to` that is no `x.y.z` (`Invalid`); a `--template` naming no
  * builtin template (`NotFound`, `templatePlace`); a template at another version
  * than `--to` (`Conflict`, naming `--template`); a template that does not render with the factory's settings overlaid by each
- * `--set` (`Invalid`, a `--set` of a key it declares none of among them); a `--template` while the status names a version but not yet
- * the template the base holds, no upgrade waiting (`Conflict`, naming `nemia up`, whose next pass names it); the version its base holds
- * asked again, the same content or another (`Conflict`); and a downgrade without `--downgrade` where `downgrades` (`Conflict`). A switch
- * onto a template of another name is judged by no version: its numbers are another template's. Where no status names the version its
- * base holds, any `--to` is taken: the controller checks it against the base.
+ * `--set` (`Invalid`, a `--set` of a key neither it nor a workflow the factory offers declares among them); a `--template` while the
+ * status names a version but not yet the template the base holds, no upgrade waiting (`Conflict`, naming `nemia up`, whose next pass
+ * names it); the version its base holds asked again, the same content or another (`Conflict`); and a downgrade without `--downgrade`
+ * where `downgrades` (`Conflict`). A switch onto a template of another name is judged by no version: its numbers are another template's.
+ * Where no status names the version its base holds, any `--to` is taken: the controller checks it against the base.
  */
 const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: string, notDone: string, downgrades = true) {
   const home = yield* StoreRoot;
@@ -445,7 +447,9 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
 const unnamedBase = Effect.fn('unnamedBase')(function* (verb: string, factory: Templated, given: string, notDone: string) {
   const { source } = factory.template;
   const params = factory.settings ?? {};
-  const own = yield* renderedOrNot(renderedAt(factory.template, setsOf(params)));
+  const own = yield* renderedOrNot(
+    renderedAt(factory.template, { sets: setsOf(params), offered: yield* offeredSettings(factory, yield* StoreRoot) }),
+  );
   const why = `${factory.name}'s status does not name the template its base was rendered from yet, so whether ${given} is another template, to merge with no common base, cannot be told`;
   if ('problems' in own && own.name === undefined && nameOfSource(source) === undefined)
     return new Conflict({
@@ -865,7 +869,9 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
         details: { kind: 'Factory', name: factory.name },
       }),
     );
-  const read = yield* renderedOrNot(renderedAt(factory.template, setsOf(factory.settings ?? {}), undefined, factory.template.addOns));
+  const offered = yield* offeredSettings(factory, home);
+  const sets = setsOf(factory.settings ?? {});
+  const read = yield* renderedOrNot(renderedAt(factory.template, { sets, addOns: factory.template.addOns, offered }));
   const ahead = read.version !== undefined && read.version !== to ? read.version : undefined;
   const sameTemplate = read.name === undefined || status?.template === undefined || mergeBaseOf(status.template, read.name) === 'common';
   if (ahead !== undefined && to === from && sameTemplate)

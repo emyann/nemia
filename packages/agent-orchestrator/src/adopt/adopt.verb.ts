@@ -20,6 +20,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { renderedAt } from '../factory/applied/applied.verb.ts';
+import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import { adopted, adoptPlan, adoptRefusal, templatedAdoptRefusal, type AdoptPlan } from './adopt.ts';
@@ -94,7 +95,7 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
     );
   const source = sourceGiven(given);
   const sets = manyOf(args, 'sets');
-  const render = yield* renderedAt({ source }, sets);
+  const render = yield* renderedAt({ source }, { sets, offered: builtinSettings() });
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({

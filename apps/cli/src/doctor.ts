@@ -182,11 +182,16 @@ const fixCommand = (p: ReadinessPiece, fix: ReadinessFix) =>
     ...(fix.index === undefined || fix.index === 0 ? [] : [`--index ${fix.index}`]),
   ].join(' ');
 
-/** A fix's line: the command that starts it here where it is startable, else the command the person types, never started from here. */
+/**
+ * A fix's line: the command that starts it here where it is startable, else the command the person types, never started from here; one of
+ * several lines stands from the margin, so it pastes as it is.
+ */
 const fixLine = (p: ReadinessPiece, fix: ReadinessFix) =>
   fix.startable && fix.kind !== 'typed'
     ? `           ${fix.kind === 'removes' ? 'remove' : 'start'}: ${fixCommand(p, fix)}   (${fix.message}: the server runs \`${fix.command}\`)`
-    : `           fix: ${fix.command}   (${fix.message})`;
+    : fix.command.includes('\n')
+      ? `           fix: ${fix.message}:\n${fix.command}`
+      : `           fix: ${fix.command}   (${fix.message})`;
 
 /** How each state of a harness's check is marked: a tick, a cross, or a dot while it runs or was never run. */
 const CHECK_MARKS: Readonly<Record<HarnessCheck['state'], string>> = { passed: '✓', failed: '✗', running: '·', unrun: '·' };

@@ -11,7 +11,7 @@ const allowedWords = ({ at, by, why }: NonNullable<Wall['bare']>) => `${by} allo
 
 /**
  * What `nemia bare` prints of the api's answer: how the machine stands and what follows for its sessions, then why it cannot wall and each
- * command that mends it.
+ * command that mends it, one of several lines from the margin, so it pastes as it is.
  */
 export const bareLines = ({ state, message, fixes, bare }: Wall) => {
   if (state === 'walls')
@@ -26,7 +26,7 @@ export const bareLines = ({ state, message, fixes, bare }: Wall) => {
       ? 'no session starts: this machine cannot wall one, and nobody allowed them to run with no wall'
       : `sessions run with no wall: ${allowedWords(bare)}; nemia bare off takes it back`,
     `   ${message}`,
-    ...fixes.map((f) => `   ${f.message}: ${f.command}`),
+    ...fixes.map((f) => (f.command.includes('\n') ? `   ${f.message}:\n${f.command}` : `   ${f.message}: ${f.command}`)),
     ...(bare === null ? ['   or let every session of this store run with no wall: nemia bare allow'] : []),
   ];
 };

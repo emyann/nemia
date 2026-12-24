@@ -66,10 +66,11 @@ for (const scheme of ['light', 'dark'] as const)
 
 /** Each pair a part draws: the ink, and the ground it is drawn on, both as component tokens or roles. */
 const PART_PAIRS = [
-  ['--md-comp-switch-selected-handle-color', '--md-comp-switch-selected-track-color'],
-  ['--md-comp-switch-selected-hover-handle-color', '--md-comp-switch-selected-track-color'],
-  ['--md-comp-switch-selected-icon-color', '--md-comp-switch-selected-handle-color'],
-  ['--md-comp-switch-selected-icon-color', '--md-comp-switch-selected-hover-handle-color'],
+  ['background', 'on-surface'],
+  ['on-surface-variant', 'surface-container-low'],
+  ['on-surface-variant', 'surface-container-highest'],
+  ['on-surface-variant', 'outline-variant'],
+  ['on-surface', 'outline-variant'],
   ['--md-comp-checkbox-selected-icon-color', '--md-comp-checkbox-selected-container-color'],
   ['--md-comp-slider-active-stop-indicator-container-color', '--md-comp-slider-active-track-color'],
   ['--md-comp-radio-button-selected-icon-color', 'surface-container-low'],

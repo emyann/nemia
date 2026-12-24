@@ -1,7 +1,7 @@
 /**
  * What a factory declares as settings (`declarationsOf`), the folders of the workflows it offers (`offeredDirs`) and the settings those
  * declare beside its template's own (`offeredSettings`): what a render of its template takes besides the template's settings
- * (`renderedAt`), what a proposal's change of a setting is judged by (`settingsAsked`) and what the read of a factory's settings lists
+ * (`renderedAt`), what a change of a setting is judged by (`settingsJudged`) and what the read of a factory's settings lists
  * (`factorySettings`), said once. Writes nothing.
  */
 import fs from 'node:fs';

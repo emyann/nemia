@@ -4146,9 +4146,11 @@ workflows, rules, instruction and settings — change through a Proposal (its st
 approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/`): the very objects apply takes, each at the
 `resourceVersion` it was read at, never what is the person's (volumes, harness settings, cost lines, revisions, template). A Factory's
 `settings` are named one by one: each named is set, `null` takes its value off, each left out is kept. They are judged as proposed and
-again as applied (`settingsAsked`, `src/propose/settings.verb.ts`), by the declaration of the template or, for a name it has none of, of a
+again as applied (`settingsJudged`, `src/factory/settings/judged.verb.ts`), by the declaration of the template or, for a name it has none of, of a
 workflow the factory offers (`declarationsOf`): a setting nothing declares, a value of another type and one that stops
-a workflow from loading are refused, and the steps, agents, programs and hires are filled with the old settings and the new to say what
+a workflow from loading are refused, but a held setting nothing declares can be taken off. A write of the whole factory (`PUT
+/api/factories/<name>`) judges by the same function each setting it adds, changes or leaves out, and none it leaves as it is. For a
+proposal, the steps, agents, programs and hires are filled with the old settings and the new to say what
 the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
 approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds

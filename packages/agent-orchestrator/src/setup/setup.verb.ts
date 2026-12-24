@@ -1,8 +1,9 @@
 /**
  * What the pass does for a run's setup (`setup.ts`): it makes each worktree a filing needs and is missing, before it files (`setUp`), cuts
- * a ready step's (`cutFor`) and brings a worktree's dependencies to its lockfile (`depsBefore`), writing each failure on the run and
- * taking it off on a success. Level-triggered: each works from the record and the disk alone, so a pass that died half way leaves the next
- * one to finish. A verb: it asks the run's place, and writes the run handed to it, which the pass writes down.
+ * a ready step's (`cutFor`) and has a worktree's dependencies brought to its lockfile (`treeFor`), leaving out of the pass what waits for
+ * an install at work, writing each failure on the run and taking it off on a success. Level-triggered: each works from the record and the
+ * disk alone, so a pass that died half way leaves the next one to finish. A verb: it asks the run's place, and writes the run handed to
+ * it, which the pass writes down.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,36 +16,24 @@ import { dutyHoldersAt } from '../program/program.verb.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { Retry } from '../retry/index.ts';
-import type { Refusal } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { isRemoteHarness } from '../harness/harness.ts';
 import { isScript } from '../script/script.store.ts';
-import type { StepSpec } from '../step/step.ts';
+import { stepChecks, type StepSpec } from '../step/step.ts';
 import type { Round } from '../status/status.ts';
 import { stepNamed, type RunRead } from '../tick/told.verb.ts';
 import { isWaitNode } from '../wait-node/index.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import { ranShape, workspacePlan, type Provisioned } from '../workspace/workspace.ts';
-import {
-  cutNotes,
-  keepWorktreeInstalled,
-  reinstalledNotes,
-  workspaceAgain,
-  workspaceFor,
-  type Reinstalled,
-  type Uncut,
-} from '../workspace/worktree.store.ts';
+import { installAtWork, treeFor, type Installing, type TreeAsk } from '../workspace/install.verb.ts';
+import { cutNotes, workspaceAgain, workspaceAt, workspaceFor, type Uncut } from '../workspace/worktree.store.ts';
 import { heldBySetup, nextAttempt, setupDone, setupFailed, workspaceMove } from './setup.ts';
 
 /** What of the pass's filing the setup reads and writes. */
-type Setting = {
-  readonly run: Run;
+type Setting = Installing & {
   readonly reads: RunRead;
-  /** The store's root. */
-  readonly home: string;
-  /** The pass's notes, which the setup adds to. */
-  readonly notes: string[];
-  /** Whether the pass may still file work of the run, read afresh. */
-  readonly mayFile: Effect.Effect<boolean, Refusal>;
+  /** Whether a task held open waits for a word, so a try may answer it in the session that signed. */
+  readonly closer: { readonly awaitsWord: (taskId: string) => boolean };
 };
 
 /** What a pass is due to file: the tries, the rounds, the steps whose checks are due, and the ready steps. */
@@ -80,25 +69,29 @@ const failedFor = Effect.fnUntraced(function* (run: Run, step: string, made: Unc
 });
 
 /**
- * A run's worktree brought to its lockfile before a step files a try, a round or a check in it (`keepWorktreeInstalled`), within the pass's
- * `act`, its notes the step's and its failure the run's: what it did, or undefined where nothing was due — and for a run that cuts no
- * worktree.
- * @param f The pass's filing.
- * @param name The step.
- * @param workspace The worktree it works in.
- * @param absentOnly Whether only a worktree with no dependencies at all is given some.
+ * The worktree `workspace` brought to its lockfile for what step `name` is about to file in it (`treeFor`), its failure written on the
+ * run: whether it may be filed on this pass, false while an install is at work there.
  */
-export const depsBefore = Effect.fnUntraced(function* (f: Setting, name: string, workspace: string, absentOnly = false) {
-  const { run } = f;
-  if (!isRepositoryRun(run) || !run.isolate) return undefined;
-  const again: Reinstalled | undefined = yield* withinEffect(
-    'act',
-    Effect.promise(() => keepWorktreeInstalled(f.home, run.id, run.repo, workspace, absentOnly)),
-  );
-  if (again) f.notes.push(...reinstalledNotes(run.repo, again).map((note) => `${name}: ${note}`));
-  yield* depsRecorded(run, name, workspace, again?.deps);
-  return again;
+const treeReady = Effect.fnUntraced(function* (f: Setting, name: string, workspace: string, ask: TreeAsk) {
+  const tree = yield* treeFor(f, name, workspace, ask);
+  if (tree.state === 'waiting') return false;
+  if (isRepositoryRun(f.run) && f.run.isolate) yield* depsRecorded(f.run, name, workspace, tree.again?.deps);
+  return true;
 });
+
+/**
+ * What this pass's setup did to the dependencies of `workspace` before anything was filed in it, for a session's brief and a check's
+ * first line: undefined where nothing was due.
+ * @param f The pass's filing.
+ * @param workspace The worktree.
+ */
+export const depsGiven = (f: Pick<Setting, 'trees'>, workspace: string) => {
+  const tree = f.trees.get(workspace)?.tree;
+  return tree?.state === 'ready' ? tree.again?.deps : undefined;
+};
+
+/** Whether the setup of this pass left something out of it to wait for an install. */
+export const installsAwaited = (f: Pick<Setting, 'trees'>) => [...f.trees.values()].some(({ tree }) => tree.state === 'waiting');
 
 /** Whether a ready step runs in its first parent's workspace, with no session of its own: a script or a command. */
 const inParents = (step: StepSpec) => isScript(step) || isCommandNode(step);
@@ -131,7 +124,6 @@ const remade = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, name
     `${name}: ${workspace} made again from its branch, without the files git ignores`,
     ...made.notes.map((n) => `${name}: ${n}`),
   );
-  if (inParents(stepNamed(f, name))) yield* depsBefore(f, name, workspace);
   return true;
 });
 
@@ -164,6 +156,27 @@ const heldByDuties = Effect.fnUntraced(function* (f: Setting, now: number) {
   return dutiesHolding(dutiesIn(run, 'setup'), now, null).length > 0;
 });
 
+/**
+ * Why the tree of `name`'s worktree is asked for on this pass, or undefined where nothing it files there runs on this machine's tree: a
+ * check's command and a try or a round of a session here need one brought to its lockfile; a session held open that is answered, and a
+ * command, keep the tree they find, and need one only where there is none. A ready session's is asked as its workspace is cut (`cutFor`).
+ */
+const treeAsked = (f: Setting, name: string, due: Filed) => {
+  const step = stepNamed(f, name);
+  if (isWaitNode(step)) return undefined;
+  const tried = due.tries.find((r) => r.step === name && !r.stopFirst);
+  const checked = due.checks.includes(name) || tried?.mode === 'recheck';
+  if (checked && stepChecks(step).some((check) => check.condition === undefined)) return 'filing' satisfies TreeAsk;
+  if (inParents(step)) return 'absent' satisfies TreeAsk;
+  if (isRemoteHarness(step.harness) || checked) return undefined;
+  const taskId = f.run.steps[name]?.taskId;
+  if (tried)
+    return tried.by === 'ask' && tried.mode === 'continue' && taskId && f.closer.awaitsWord(taskId)
+      ? ('absent' satisfies TreeAsk)
+      : ('filing' satisfies TreeAsk);
+  return due.rounds.some((r) => r.target === name) ? ('filing' satisfies TreeAsk) : undefined;
+};
+
 /** Whether `due` holds anything the setup comes before: a try that only stops what came before it needs none. */
 const filesAnything = (due: Filed) =>
   due.tries.some((r) => !r.stopFirst) || due.rounds.length > 0 || due.checks.length > 0 || due.ready.length > 0;
@@ -171,7 +184,8 @@ const filesAnything = (due: Filed) =>
 /**
  * The setup of a pass, before it files: the duties its programs hold asked, and nothing filed while one the run needs is not done
  * (`heldByDuties`); then each worktree a filing due needs and is not on disk made again from its branch, at its path
- * (`workspaceMove`), and what of the filing is ready to go, a step whose worktree failed left out until its next attempt. A ready step's
+ * (`workspaceMove`), its dependencies brought to its lockfile, and what of the filing is ready to go: a step whose worktree failed is left
+ * out until its next attempt, and one whose worktree an install is at work in until that ends. A ready step's
  * new worktree is cut as it is filed (`cutFor`). A run that cuts no worktree, and one whose worktrees all stand, files as it was due.
  * @param f The pass's filing, whose run is written.
  * @param due What the pass is due to file.
@@ -187,7 +201,9 @@ export const setUp = Effect.fn('setUp')(function* (f: Setting, due: Filed) {
   const filed = new Set([...tried, ...due.rounds.map((r) => r.target), ...due.checks]);
   for (const name of new Set([...filed, ...due.ready])) {
     const named = filed.has(name) ? run.steps[name]?.workspace : readyIn(f, stepNamed(f, name));
-    if (!(yield* readyOn(f, run, name, named, now))) held.add(name);
+    const ask = treeAsked(f, name, due);
+    const stands = yield* readyOn(f, run, name, named, now);
+    if (!stands || (named !== undefined && ask !== undefined && !(yield* treeReady(f, name, named, ask)))) held.add(name);
   }
   if (!held.size) return due;
   return {
@@ -200,13 +216,16 @@ export const setUp = Effect.fn('setUp')(function* (f: Setting, due: Filed) {
 
 /**
  * The workspace cut for a ready step (`workspaceFor`), and what it needs besides itself (`besideHeard`): undefined, and noted, where the
- * place gave either no answer, or where a duty the run needs failed. What came of the worktree and of its dependencies is written on the
+ * place gave either no answer, where a duty the run needs failed, or while an install of its dependencies is at work, when the place is
+ * asked for nothing. What came of the worktree and of its dependencies is written on the
  * run.
  * @param home The store's root.
  * @param f The pass's filing, whose run is written.
  * @param step The ready step.
  */
 export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, step: StepSpec) {
+  const at = workspaceAt(home, f.run, f.reads.steps, step);
+  if (at !== undefined && (yield* installAtWork(f, at))) return undefined;
   const made = yield* withinEffect('act', workspaceFor(home, f.run, f.reads.steps, step, yield* PlaceService));
   f.notes.push(...cutNotes(step.name, made));
   if (!('cut' in made)) {
@@ -214,8 +233,13 @@ export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, ste
     return undefined;
   }
   setupDone(f.run, 'worktree', step.name, made.cut.workspace);
-  yield* depsRecorded(f.run, step.name, made.cut.workspace, made.cut.deps);
+  const { workspace } = made.cut;
+  const inherited = Object.values(f.run.steps).some((record) => record.workspace === workspace);
+  const tree = yield* treeFor(f, step.name, workspace, inherited ? 'filing' : 'cut');
+  if (tree.state === 'waiting') return undefined;
+  const deps = tree.again?.deps ?? tree.deps;
+  if (isRepositoryRun(f.run) && f.run.isolate) yield* depsRecorded(f.run, step.name, workspace, deps);
   if (heldBySetup(f.run, step.name) !== undefined) return undefined;
   const beside = yield* besideHeard(f, step, made.cut.workspace);
-  return beside && { place: made.cut, beside };
+  return beside && { place: { ...made.cut, ...(deps ? { deps } : {}) }, beside };
 });

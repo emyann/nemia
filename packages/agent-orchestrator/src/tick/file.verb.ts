@@ -55,7 +55,8 @@ import { artifactsDir, inputsDir } from '../record/record.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
 import type { Cut } from '../workspace/worktree.store.ts';
-import { cutFor, depsBefore } from '../setup/setup.verb.ts';
+import { cutFor, depsGiven } from '../setup/setup.verb.ts';
+import type { Trees } from '../workspace/install.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { checksHandedRead, refusalWholeRead, reportedEngine, saidIn, sessionIn } from '../views/views.verb.ts';
@@ -139,6 +140,8 @@ export type Filing = {
   /** Whether it may carry out the changes an approval accepted: as `mayFile`, but past the hold that approval put. */
   maySend: Effect.Effect<boolean, Refusal>;
   notes: string[];
+  /** What the pass's setup read of the worktrees it files in, each once. */
+  trees: Trees;
   heads?: Heads;
   /** The store's root, as the pass was given it (`StoreRoot`): where a filing reads the run's factory's MCP server record. */
   home: string;
@@ -336,8 +339,8 @@ const checkRefusalsHanded = Effect.fnUntraced(function* (f: Filing, files: strin
 /**
  * Send a try to the engine, told what its place says to it (`PlaceTold`): filed as a task of its own, or given as the answer to the
  * task held open (`answers`). Answers with the engine's refusal of the answer, or undefined. A try filed as a task of its own on a local
- * harness is filed on a tree brought to its lockfile (`depsBefore`), and told where that failed; a held session keeps the tree it has, and
- * finds one again where a sweep cleared it while the run rested.
+ * harness is filed on the tree the setup brought to its lockfile (`depsGiven`), and told where that failed; a held session keeps the tree
+ * it has, and finds one again where a sweep cleared it while the run rested.
  */
 const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec, taskId: string, answers: boolean, landing: PlacedStep) {
   const home = yield* StoreRoot;
@@ -354,7 +357,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const checked = remote ? [] : yield* checksHandedRead(run, reads.steps, step).pipe(over(asRead(f)));
   const status = triedFrom(step, run, reads.phaseOf, reads.signedOff, reads.asked, reads.steps, reads.spendOf);
   const told = { ...(yield* toldOf(run, step)), ...landing };
-  const deps = remote ? undefined : (yield* depsBefore(f, r.step, record.workspace ?? run.workspace, answers))?.deps;
+  const deps = remote ? undefined : depsGiven(f, record.workspace ?? run.workspace);
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
   const composed = remote
     ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status), undefined, reads.answers)
@@ -521,7 +524,7 @@ const fileRound = Effect.fnUntraced(function* (f: Filing, r: Round, looped: stri
       contract: landing.contract,
       targets: landing.targets,
       costs: yield* costsFor(f, target, Boolean(record.taskId && sessionIn(f.reads.views, record.taskId))),
-      deps: isRemoteHarness(target.harness) ? undefined : (yield* depsBefore(f, r.target, record.workspace ?? run.workspace))?.deps,
+      deps: isRemoteHarness(target.harness) ? undefined : depsGiven(f, record.workspace ?? run.workspace),
     };
     yield* inboxViewed(home, run, target);
     const token = yield* stepToken(run, target, taskId, tryOf(run, r.target) + 1);
@@ -621,9 +624,8 @@ export const fileChecks = Effect.fn('fileChecks')(function* (f: Filing, names: r
 
 /**
  * File a step's check where the engine does not hold it, on the `check` harness, with the command the run froze and a deadline,
- * and put it on the record: the step's worktree is brought to its lockfile first (`depsBefore`), and where that install failed the check
- * runs no command and ends
- * with no verdict (`checkArgv`'s `unprovisioned`).
+ * and put it on the record: the setup brought the step's worktree to its lockfile first (`depsGiven`), and where that install failed
+ * the check runs no command and ends with no verdict (`checkArgv`'s `unprovisioned`).
  * Answers whether it filed a check or changed the step's record: false where every check due waits on a condition not written yet and the
  * record names its tasks already, and where the place did not say what the workspace needs besides itself: no check is then filed or put
  * on the record, since a step's one check on it is never filed again, and the next pass asks again. A check filed is noted to the pass's
@@ -717,7 +719,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
   fs.mkdirSync(path.dirname(checkCloseout(home, taskId)), { recursive: true });
   const files = artifactsDir(home, run, name);
   fs.mkdirSync(files, { recursive: true });
-  const firstThing = yield* checkFirst(f, name, workspace);
+  const firstThing = checkFirst(f, name, workspace);
   const closeout = f.reads.signedOff(name);
   const env = {
     ...checkEnvOf(run, step, {
@@ -789,14 +791,14 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
 });
 
 /**
- * What a check's script runs before its command, said in the pass's notes: the step's worktree is brought to its lockfile (`depsBefore`),
- * and where that failed the check runs no command (`unprovisioned`).
+ * What a check's script runs before its command, said in the pass's notes: the setup brought the step's worktree to its lockfile
+ * (`depsGiven`), and where that failed the check runs no command (`unprovisioned`).
  */
-const checkFirst = Effect.fnUntraced(function* (f: Filing, name: string, workspace: string) {
-  if ((yield* depsBefore(f, name, workspace))?.deps.tree !== 'failed') return undefined;
+const checkFirst = (f: Filing, name: string, workspace: string) => {
+  if (depsGiven(f, workspace)?.tree !== 'failed') return undefined;
   f.notes.push(`${name}: its worktree's node_modules could not be installed: its check runs no command, and ends with no verdict`);
   return 'unprovisioned' as const;
-});
+};
 
 /**
  * Lay the record of each ready wait node, until the pass may file no more: no task is filed, its checks are laid (`waitRecord`) and the

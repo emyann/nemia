@@ -25,7 +25,7 @@ export type ExecFolder = {
 };
 
 /** Whether `p` lies inside the folder `folder`. */
-const inside = (folder: string, p: string) => p.startsWith(`${folder}/`);
+const inside = (folder: string, p: string) => p.startsWith(folder + '/');
 
 const execReachesSpec = spec<(at: ExecFolder) => boolean>({
   requires: ({ input: [at] }) => inside(at.worktrees, at.own) && at.repo !== at.worktrees && !inside(at.worktrees, at.repo),

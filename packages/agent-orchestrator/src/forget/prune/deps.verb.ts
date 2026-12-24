@@ -4,7 +4,7 @@
  * install made in them, once it has rested an hour at one stamp (`depsIdle`, one sweep `clearIdleDeps`). It stays apart from the teardown,
  * whose loop runs it (`src/teardown/teardown.verb.ts`): it reaches runs that have not ended, at a gate or a question, and takes no
  * worktree. The checkout stays whole, and so does all a person reads to decide the run; the next filing in a worktree installs its
- * dependencies again (`keepWorktreeInstalled`), from the checkout's hardlinks or from npm's cache. A verb: it reads the runs a pass
+ * dependencies again (`treeFor`), from the checkout's hardlinks or by an npm install. A verb: it reads the runs a pass
  * answered, the store's worktrees and this user's processes on every sweep; the clocks it keeps (`DepsMemory`) are lost at a restart,
  * which only delays a clear.
  */
@@ -18,6 +18,8 @@ import { isRepositoryRun } from '../../record/record.ts';
 import { RunId } from '../../record/record.model.ts';
 import { processesNow } from '../../runtime-client.ts';
 import { clearDeps, depsFolders, emptyClearing } from '../../workspace/worktree.store.ts';
+import { installsWaited } from '../../workspace/install.ts';
+import { runCache } from '../../record/places.store.ts';
 import { freedBytes } from './freed.store.ts';
 import type { DepsSeen } from '../../../contracts/deps-idle.contract.ts';
 import { depsClearedLine, depsIdle, LEFT_MARKS, runOfEnvironment, worksIn, type Answered } from './prune.ts';
@@ -89,7 +91,7 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
   const opened = new Set(outside.length > 0 ? yield* door.opened() : []);
   const answered = installedIn.map(({ answer, installed }) => ({
     id: answer.run.id,
-    atRest: answer.feed.atRest === true || finished.has(answer.run.id),
+    atRest: (answer.feed.atRest === true || finished.has(answer.run.id)) && installsWaited(answer.run).length === 0,
     installed,
   }));
   const resting: { id: string; atRest: boolean; installed: string[] }[] = [];
@@ -111,7 +113,8 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
  *   pass out of rest; a row opens again when a try writes it;
  * - each is asked `depsIdle`, with the stamp it has now (`runs.stamps()`) and the clock kept of it, and the clock it answers is kept;
  * - of those due, a run with a process of its own, or one working in any of its worktrees, keeps its dependencies this sweep;
- * - up to `DEPS_A_SWEEP` of the rest have each `node_modules` cleared (`clearDeps`), said once (`depsClearedLine`).
+ * - up to `DEPS_A_SWEEP` of the rest have each `node_modules` cleared (`clearDeps`), and the run's cache of what its installs fetched, said
+ *   once (`depsClearedLine`). A run that waits on an install is not at rest.
  *
  * Level-triggered: a run moved has a new stamp and a new clock; one cleared holds none and is no candidate.
  * @param answers What the working set holds of each run.
@@ -160,9 +163,11 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: read
   for (const { id, installed } of free.slice(0, DEPS_A_SWEEP)) {
     const outcome = yield* Effect.gen(function* () {
       const modules = installed.flatMap((worktree) => depsFolders(worktree));
-      const bytes = (yield* freedBytes(modules)).reduce((sum, n) => sum + n, 0);
+      const cache = runCache(home, id);
+      const bytes = (yield* freedBytes([...modules, cache])).reduce((sum, n) => sum + n, 0);
       if ((yield* door.stamp(RunId.read(id))) !== stamps.get(id) || holds(id)) return { moved: true as const, bytes: 0 };
       yield* Effect.tryPromise(() => Promise.all(installed.map((worktree) => clearDeps(home, worktree))));
+      yield* Effect.tryPromise(() => fs.promises.rm(cache, { recursive: true, force: true }));
       return { moved: false as const, bytes };
     }).pipe(Effect.result);
     if (outcome._tag === 'Success' && outcome.success.moved) continue;

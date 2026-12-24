@@ -4,7 +4,8 @@
  * The plan is pure and tested as data. `provisionDeps` is tested the way the run calls it, at shipped
  * defaults, over a real git repository and its worktree, with a main `node_modules` written by hand the
  * way npm leaves one — workspace links, a third-party package, a scope, `.bin`, npm's own dot files — so
- * nothing here asks a registry. Each test is a refusal: it fails against a worktree whose `node_modules`
+ * nothing here asks a registry, and an install that is due is said, never run: the pass files it
+ * (`install.verb.ts`, held by `test/setup.test.ts`). Each test is a refusal: it fails against a worktree whose `node_modules`
  * is one link to main's whole tree.
  *
  * Nothing here files a run, and nothing here touches the operator's store: what it writes is under its
@@ -21,15 +22,15 @@ import { composeBrief } from '../brief/index.ts';
 import type { StepSpec } from '../step/step.ts';
 import { scratch } from 'test-kit/scratch';
 import { importsIn } from 'test-kit/imports';
-import { provisionDeps } from '../runner.ts';
 import {
+  checkoutDue,
   checkoutParts,
   clearDeps,
   emptyClearing,
-  keepCheckoutInstalled,
-  keepWorktreeInstalled,
   lockfileParts,
-  reinstalledNotes,
+  provisionDeps,
+  provisionedNotes,
+  worktreeDue,
   worktreeParts,
 } from './worktree.store.ts';
 
@@ -353,7 +354,7 @@ function snapshot(dir: string) {
 
 test("a workspace package resolves to the worktree's own copy: what the worktree's app imports is the branch's packages/x", async () => {
   const { main, wt } = aCheckout();
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'hardlinked', made: 10 });
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'hardlinked', made: 10 });
 
   assert.deepEqual(required(path.join(wt, 'apps/app'), 'x'), {
     real: fs.realpathSync(path.join(wt, 'packages/x/index.js')),
@@ -366,7 +367,7 @@ test("a workspace package resolves to the worktree's own copy: what the worktree
 
 test("a third-party package is main's files, hardlinked into a directory of the worktree's: one inode, never copied, and its path the worktree's", async () => {
   const { main, wt } = aCheckout();
-  await provisionDeps(main, wt);
+  provisionDeps(main, wt);
   const theirs = path.join(main, 'node_modules/third/index.js');
   const ours = path.join(wt, 'node_modules/third/index.js');
   assert.equal(fs.statSync(ours).ino, fs.statSync(theirs).ino);
@@ -377,7 +378,7 @@ test("a third-party package is main's files, hardlinked into a directory of the 
 
 test('every path under a provisioned node_modules is inside the worktree: a fenced step reading it never leaves its working directory', async () => {
   const { wt, main } = aCheckout();
-  await provisionDeps(main, wt);
+  provisionDeps(main, wt);
   const real = fs.realpathSync(wt) + path.sep;
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const walk = (p: string): string[] => {
@@ -392,7 +393,7 @@ test('every path under a provisioned node_modules is inside the worktree: a fenc
 
 test("a bin of a workspace package runs the worktree's file; a third-party bin runs main's, hardlinked in the worktree", async () => {
   const { main, wt } = aCheckout();
-  await provisionDeps(main, wt);
+  provisionDeps(main, wt);
   const bins = path.join(wt, 'node_modules/.bin');
   assert.ok(!fs.lstatSync(bins).isSymbolicLink(), ".bin is the worktree's own directory");
   assert.equal(execFileSync(path.join(bins, 'xbin'), { encoding: 'utf8' }).trim(), 'branch-x');
@@ -401,7 +402,7 @@ test("a bin of a workspace package runs the worktree's file; a third-party bin r
   assert.equal(fs.realpathSync(path.join(bins, 'third')), fs.realpathSync(path.join(wt, 'node_modules/third/cli.js')));
 });
 
-test("a lockfile that differs from main's provisions a tree of its own with npm ci — once — and none of main's is in it", async () => {
+test("a lockfile that differs from main's is due an install of its own, with none of main's made in it, and a tree npm installed is left alone", async () => {
   const { main, wt } = aCheckout();
   write(path.join(wt, 'packages/y/package.json'), JSON.stringify({ name: 'y', version: '1.0.0' }));
   write(path.join(wt, 'packages/y/index.js'), "module.exports = 'branch-y';\n");
@@ -413,23 +414,18 @@ test("a lockfile that differs from main's provisions a tree of its own with npm 
   );
   const mains = snapshot(path.join(main, 'node_modules'));
 
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'own', installed: true });
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'due', because: 'node_modules/y' });
   const nm = path.join(wt, 'node_modules');
-  assert.ok(fs.existsSync(path.join(nm, '.package-lock.json')), 'npm installed it');
-  assert.equal(required(wt, 'y').value, 'branch-y', 'the package only the branch has resolves');
-  assert.equal(required(path.join(wt, 'apps/app'), 'x').value, 'branch-x');
-  assert.ok(!fs.existsSync(path.join(nm, 'third')), 'nothing the lockfile does not name');
-  for (const name of fs.readdirSync(nm)) {
-    assert.ok(fs.realpathSync(path.join(nm, name)).startsWith(fs.realpathSync(wt) + path.sep), `${name} lies in the worktree`);
-  }
+  assert.ok(!fs.existsSync(nm), "nothing is made of main's, and npm is not run");
 
+  write(path.join(nm, '.package-lock.json'), '{}\n');
   const once = snapshot(nm);
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'own', installed: false }, 'a second call runs nothing');
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'own', installed: false }, 'a tree npm installed is not due another');
   assert.deepEqual(snapshot(nm), once, 'and changes nothing');
   assert.deepEqual(snapshot(path.join(main, 'node_modules')), mains, "main's tree was not written");
 });
 
-test("a lockfile main has not installed yet provisions a tree of its own, though it is main's lockfile byte for byte", async () => {
+test("a lockfile main has not installed yet is due an install of its own, though it is main's lockfile byte for byte", async () => {
   const { main, wt } = aCheckout();
   for (const root of [main, wt]) {
     write(path.join(root, 'packages/y/package.json'), JSON.stringify({ name: 'y', version: '1.0.0' }));
@@ -447,19 +443,18 @@ test("a lockfile main has not installed yet provisions a tree of its own, though
     "though npm's record of main's tree says it has: --package-lock-only rewrote it, which is why the run reads the disk",
   );
 
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'own', installed: true });
-  assert.equal(required(path.join(wt, 'apps/app'), 'y').value, 'y', 'the package the lockfile names is there');
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'due', because: 'node_modules/y' });
 });
 
 test('a second provisioning is a no-op, and replaces nothing a step installed over a link', async () => {
   const { main, wt } = aCheckout();
-  await provisionDeps(main, wt);
+  provisionDeps(main, wt);
   const nm = path.join(wt, 'node_modules');
   fs.rmSync(path.join(nm, 'third'), { recursive: true });
   write(path.join(nm, 'third/index.js'), "module.exports = 'installed-here';\n");
   const once = snapshot(nm);
 
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'hardlinked', made: 0 });
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'hardlinked', made: 0 });
   assert.deepEqual(snapshot(nm), once, "main's other files are not added to the package the step installed");
   assert.equal(
     required(wt, 'third').value,
@@ -470,7 +465,7 @@ test('a second provisioning is a no-op, and replaces nothing a step installed ov
 
 test('a package a pass died making is made again, whole, and not taken for a package meanwhile', async () => {
   const { main, wt } = aCheckout();
-  await provisionDeps(main, wt);
+  provisionDeps(main, wt);
   const nm = path.join(wt, 'node_modules');
   fs.rmSync(path.join(nm, 'third'), { recursive: true });
   write(path.join(nm, '.wf-making-third/index.js'), 'half\n');
@@ -480,7 +475,7 @@ test('a package a pass died making is made again, whole, and not taken for a pac
     'what is half made is not found as the package',
   );
 
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'hardlinked', made: 1 });
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'hardlinked', made: 1 });
   assert.deepEqual(fs.readdirSync(path.join(nm, 'third')).sort(), ['cli.js', 'index.js']);
   assert.equal(required(wt, 'third').value, 'main-third');
   assert.ok(!fs.existsSync(path.join(nm, '.wf-making-third')), 'and nothing is left of the half');
@@ -488,7 +483,7 @@ test('a package a pass died making is made again, whole, and not taken for a pac
 
 test("a file main replaces after the cut — as npm install does, by rename — leaves the worktree's copy as it was", async () => {
   const { main, wt } = aCheckout();
-  await provisionDeps(main, wt);
+  provisionDeps(main, wt);
   const theirs = path.join(main, 'node_modules/third/index.js');
   fs.writeFileSync(`${theirs}.new`, "module.exports = 'main-third-2';\n");
   fs.renameSync(`${theirs}.new`, theirs);
@@ -502,7 +497,7 @@ test('a link inside a package is copied as written and never followed: one out o
   write(path.join(outside, 'secret.txt'), 'not a dependency\n');
   link(outside, path.join(main, 'node_modules/third/out'));
   link('.', path.join(main, 'node_modules/third/loop'));
-  assert.equal((await provisionDeps(main, wt)).tree, 'hardlinked');
+  assert.equal(provisionDeps(main, wt).tree, 'hardlinked');
   const third = path.join(wt, 'node_modules/third');
   assert.ok(fs.lstatSync(path.join(third, 'out')).isSymbolicLink());
   assert.equal(fs.readlinkSync(path.join(third, 'out')), outside);
@@ -517,7 +512,7 @@ test("where a hardlink cannot be made — another filesystem — main's packages
   const { main, wt } = aCheckout();
   // oxlint-disable-next-line landmines-testing/no-test-doubles -- EXDEV, which one scratch disk cannot give
   const linking = vi.spyOn(fs, 'linkSync').mockImplementation(exdev);
-  const got = await provisionDeps(main, wt);
+  const got = provisionDeps(main, wt);
   assert.equal(got.tree, 'linked');
   assert.ok(got.tree === 'linked' && (got.why ?? '').startsWith('EXDEV: cross-device link not permitted'), JSON.stringify(got));
   assert.equal(got.tree === 'linked' && got.made, 10, 'every entry is still made');
@@ -530,11 +525,7 @@ test("where a hardlink cannot be made — another filesystem — main's packages
     [],
     'nothing half made is left',
   );
-  assert.deepEqual(
-    await provisionDeps(main, wt),
-    { tree: 'linked', made: 0, why: 'an earlier pass linked them' },
-    'a second call still says so',
-  );
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'linked', made: 0, why: 'an earlier pass linked them' }, 'a second call still says so');
   linking.mockRestore();
 
   const other = aCheckout();
@@ -542,7 +533,7 @@ test("where a hardlink cannot be made — another filesystem — main's packages
   vi.spyOn(fs, 'linkSync').mockImplementation(() => {
     throw Object.assign(new Error('EACCES: permission denied, link'), { code: 'EACCES', syscall: 'link' });
   });
-  const failed = await provisionDeps(other.main, other.wt);
+  const failed = provisionDeps(other.main, other.wt);
   assert.equal(failed.tree, 'failed', 'a refusal that is not about where the store is is not taken for one');
   assert.ok(!fs.lstatSync(path.join(other.wt, 'node_modules/third'), { throwIfNoEntry: false }), 'and nothing is linked for it');
 });
@@ -550,7 +541,7 @@ test("where a hardlink cannot be made — another filesystem — main's packages
 test("nothing in main's node_modules is written — by provisioning, or by a tool writing the worktree's bins, scopes and caches after", async () => {
   const { main, wt } = aCheckout();
   const before = snapshot(path.join(main, 'node_modules'));
-  await provisionDeps(main, wt);
+  provisionDeps(main, wt);
   const nm = path.join(wt, 'node_modules');
   write(path.join(nm, '.bin/new'), 'a bin a step installed\n');
   write(path.join(nm, '@fx/new/index.js'), 'a scoped package a step installed\n');
@@ -559,17 +550,14 @@ test("nothing in main's node_modules is written — by provisioning, or by a too
   assert.deepEqual(snapshot(path.join(main, 'node_modules')), before);
 });
 
-test('an npm ci that fails is reported, not hidden, and tried again on the next call; old shapes and empty mains are left alone', async () => {
+test('a lockfile that does not read is due an install, whose npm says why; old shapes and empty mains are left alone', async () => {
   const { main, wt } = aCheckout();
   write(path.join(wt, 'package-lock.json'), '{ not a lockfile');
-  const failed = await provisionDeps(main, wt);
-  assert.equal(failed.tree, 'failed');
-  assert.ok(failed.tree === 'failed' && failed.error.length > 0, 'with what npm said');
-  assert.equal((await provisionDeps(main, wt)).tree, 'failed', 'it is not mistaken for a tree npm finished');
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'due', because: 'package-lock.json' });
 
   const old = aCheckout();
   fs.symlinkSync(path.join(old.main, 'node_modules'), path.join(old.wt, 'node_modules'));
-  assert.deepEqual(await provisionDeps(old.main, old.wt), { tree: 'shared' });
+  assert.deepEqual(provisionDeps(old.main, old.wt), { tree: 'shared' });
   assert.equal(
     fs.readlinkSync(path.join(old.wt, 'node_modules')),
     path.join(old.main, 'node_modules'),
@@ -578,7 +566,7 @@ test('an npm ci that fails is reported, not hidden, and tried again on the next 
 
   const bare = aCheckout();
   fs.rmSync(path.join(bare.main, 'node_modules'), { recursive: true });
-  assert.deepEqual(await provisionDeps(bare.main, bare.wt), { tree: 'absent' });
+  assert.deepEqual(provisionDeps(bare.main, bare.wt), { tree: 'absent' });
   assert.ok(!fs.existsSync(path.join(bare.wt, 'node_modules')));
 });
 
@@ -665,7 +653,7 @@ function aNestedCheckout(version: string | null) {
 test("a package nested in a workspace's node_modules at the version main has is hardlinked into the worktree's own, never installed", async () => {
   const { main, wt } = aNestedCheckout('1.0.0');
   const mains = snapshot(path.join(main, 'apps/app/node_modules'));
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'hardlinked', made: 12 });
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'hardlinked', made: 12 });
 
   const ours = path.join(wt, 'apps/app/node_modules');
   assert.deepEqual(required(path.join(wt, 'apps/app'), 'nested'), {
@@ -678,7 +666,7 @@ test("a package nested in a workspace's node_modules at the version main has is 
   );
   assert.ok(fs.lstatSync(ours).isDirectory(), "the app's node_modules is the worktree's own directory, not a link to main's");
   assert.ok(!fs.existsSync(path.join(ours, '.vite')), "vite's cache is the tree's own, and left out");
-  assert.deepEqual(await provisionDeps(main, wt), { tree: 'hardlinked', made: 0 }, 'a second call adds nothing');
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'hardlinked', made: 0 }, 'a second call adds nothing');
   write(path.join(ours, '.vite/cache'), "the branch's build\n");
   assert.deepEqual(snapshot(path.join(main, 'apps/app/node_modules')), mains, "main's nested tree was not written");
 });
@@ -686,7 +674,7 @@ test("a package nested in a workspace's node_modules at the version main has is 
 test('a package nested in a workspace parts when main has another version of it, or none', async () => {
   for (const version of ['2.0.0', null]) {
     const { main, wt } = aNestedCheckout(version);
-    assert.equal(lockfileParts(main, wt), 'apps/app/node_modules/nested', `main has ${version ?? 'none'}: provisionDeps runs npm ci`);
+    assert.equal(lockfileParts(main, wt), 'apps/app/node_modules/nested', `main has ${version ?? 'none'}: an install is due`);
   }
 });
 
@@ -695,12 +683,12 @@ test('a workspace folder of the worktree that leads outside it, or whose node_mo
   const linkedApp = aNestedCheckout('1.0.0');
   fs.rmSync(path.join(linkedApp.wt, 'apps/app'), { recursive: true });
   link(outside, path.join(linkedApp.wt, 'apps/app'));
-  assert.deepEqual(await provisionDeps(linkedApp.main, linkedApp.wt), { tree: 'hardlinked', made: 10 });
+  assert.deepEqual(provisionDeps(linkedApp.main, linkedApp.wt), { tree: 'hardlinked', made: 10 });
   assert.deepEqual(fs.readdirSync(outside), [], 'the branch made apps/app a link: nothing is made where it leads');
 
   const linkedModules = aNestedCheckout('1.0.0');
   link(outside, path.join(linkedModules.wt, 'apps/app/node_modules'));
-  assert.deepEqual(await provisionDeps(linkedModules.main, linkedModules.wt), { tree: 'hardlinked', made: 10 });
+  assert.deepEqual(provisionDeps(linkedModules.main, linkedModules.wt), { tree: 'hardlinked', made: 10 });
   assert.deepEqual(fs.readdirSync(outside), [], "nor where the app's node_modules leads");
 });
 
@@ -715,20 +703,16 @@ function anUninstalled(at: string) {
   return repo;
 }
 
-test("a clone the store keeps is installed when it has no node_modules, and left alone once it does; a person's checkout is never installed", async () => {
+test("a clone the store keeps is due an install while it has no node_modules, and none once it does; a person's checkout never is", async () => {
   const clone = anUninstalled(path.join(ROOT, 'clones', 'localhost', 'o'));
-  const lock = fs.readFileSync(path.join(clone, 'package-lock.json'), 'utf8');
-  assert.deepEqual(await keepCheckoutInstalled(ROOT, clone), { kept: 'installed', because: 'node_modules' });
-  assert.equal(fs.realpathSync(path.join(clone, 'node_modules/x')), fs.realpathSync(path.join(clone, 'packages/x')));
-  assert.equal(fs.readFileSync(path.join(clone, 'package-lock.json'), 'utf8'), lock, 'npm wrote no lockfile: --no-save');
-
-  const once = snapshot(path.join(clone, 'node_modules'));
-  assert.deepEqual(await keepCheckoutInstalled(ROOT, clone), { kept: 'untouched' }, 'a current tree is left as it is');
-  assert.deepEqual(snapshot(path.join(clone, 'node_modules')), once);
+  assert.deepEqual(checkoutDue(ROOT, clone), { due: true, because: 'node_modules' });
+  fs.mkdirSync(path.join(clone, 'node_modules'));
+  assert.deepEqual(checkoutDue(ROOT, clone), { due: true, because: 'node_modules/x' }, 'a tree its lockfile parts from');
+  fs.symlinkSync('../packages/x', path.join(clone, 'node_modules/x'));
+  assert.deepEqual(checkoutDue(ROOT, clone), { due: false });
 
   const persons = anUninstalled(path.join(ROOT, 'persons'));
-  assert.deepEqual(await keepCheckoutInstalled(ROOT, persons), { kept: 'untouched' });
-  assert.ok(!fs.existsSync(path.join(persons, 'node_modules')), "a person's checkout is theirs to install");
+  assert.deepEqual(checkoutDue(ROOT, persons), { due: false });
 });
 
 /**
@@ -742,7 +726,7 @@ async function aRunWorktree() {
   const wt = path.join(home, 'worktrees', run, 'run');
   fs.mkdirSync(path.dirname(wt), { recursive: true });
   execFileSync('git', ['worktree', 'add', '-q', '-b', `run-${path.basename(home)}`, wt, 'HEAD'], { cwd: main, stdio: 'ignore' });
-  assert.equal((await provisionDeps(main, wt)).tree, 'hardlinked');
+  assert.equal(provisionDeps(main, wt).tree, 'hardlinked');
   return { home, run, main, wt } satisfies { home: string; run: string; main: string; wt: string };
 }
 
@@ -769,7 +753,7 @@ test("a worktree's own tree read against its lockfile: current as cut, as npm in
   vi.spyOn(fs, 'linkSync').mockImplementation(() => {
     throw Object.assign(new Error('EXDEV: cross-device link not permitted'), { code: 'EXDEV', syscall: 'link' });
   });
-  assert.equal((await provisionDeps(linked.main, linked.wt)).tree, 'linked');
+  assert.equal(provisionDeps(linked.main, linked.wt).tree, 'linked');
   assert.equal(worktreeParts(linked.wt), null, "a tree of main's packages linked is judged by what the links give");
   assert.equal(worktreeParts(path.join(ROOT, 'nowhere')), null, 'no tree, no parting');
 });
@@ -786,23 +770,20 @@ test("a run's worktree parts at a package path that climbs out of it, not read i
   assert.equal(worktreeParts(run.wt), key, 'a path that climbs out of the worktree is not the sibling: it parts');
 });
 
-test("a run's worktree whose lockfile moved is cleared and provisioned again before a filing — the checkout untouched — and then left alone", async () => {
+test("a run's worktree whose lockfile moved is due its tree again before a filing, and clearing it leaves the checkout untouched", async () => {
   const { home, run, main, wt } = await aRunWorktree();
   const third = path.join(main, 'node_modules/third/index.js');
   const links = fs.statSync(third).nlink;
   const mains = snapshot(path.join(main, 'node_modules'));
-  assert.equal(await keepWorktreeInstalled(home, run, main, wt), undefined, 'a current tree is left as it is');
+  assert.equal(worktreeDue(home, run, main, wt), undefined, 'a current tree is left as it is');
 
   lockfileGainsY(wt);
-  const again = await keepWorktreeInstalled(home, run, main, wt);
-  assert.equal(again?.act, 'reprovision');
-  assert.equal(again?.because, 'node_modules/y');
-  assert.deepEqual(again?.deps, { tree: 'own', installed: true }, "main has not installed y: the worktree's tree is npm's own");
-  assert.equal(required(wt, 'y').value, 'branch-y', 'the package the moved lockfile names resolves');
+  assert.deepEqual(worktreeDue(home, run, main, wt), { act: 'reprovision', because: 'node_modules/y' });
+  await clearDeps(home, wt);
+  assert.deepEqual(provisionDeps(main, wt), { tree: 'due', because: 'node_modules/y' }, 'main has not installed y');
   assert.deepEqual(snapshot(path.join(main, 'node_modules')), mains, "main's tree was not written");
   assert.equal(fs.readFileSync(third, 'utf8'), "module.exports = 'main-third';\n");
   assert.equal(fs.statSync(third).nlink, links - 1, "the worktree's hardlink was unlinked, never written through");
-  assert.equal(await keepWorktreeInstalled(home, run, main, wt), undefined, 'and then it is current');
 });
 
 test("a worktree's node_modules is cleared by a rename out of it, the checkout's hardlinked file keeps its content, and the next filing provisions it again", async () => {
@@ -810,7 +791,7 @@ test("a worktree's node_modules is cleared by a rename out of it, the checkout's
   const third = path.join(main, 'node_modules/third/index.js');
   const links = fs.statSync(third).nlink;
   assert.ok(fs.existsSync(path.join(wt, 'node_modules')));
-  assert.equal(await keepWorktreeInstalled(home, run, main, wt, true), undefined, 'a tree a held session has is left as it is');
+  assert.equal(worktreeDue(home, run, main, wt, true), undefined, 'a tree a held session has is left as it is');
   assert.equal(await clearDeps(home, wt), 1);
   assert.equal(fs.existsSync(path.join(wt, 'node_modules')), false, 'no node_modules is left in the worktree');
   assert.equal(fs.readFileSync(third, 'utf8'), "module.exports = 'main-third';\n");
@@ -821,39 +802,37 @@ test("a worktree's node_modules is cleared by a rename out of it, the checkout's
   await emptyClearing(home);
   assert.deepEqual(fs.readdirSync(path.join(home, 'worktrees', '.clearing')), [], 'a removal cut short is finished');
 
-  const again = await keepWorktreeInstalled(home, run, main, wt, true);
-  assert.equal(again?.act, 'provision', 'a session held open that is answered finds its dependencies again');
-  assert.equal(typeof again?.ms, 'number');
-  assert.ok(fs.existsSync(path.join(wt, 'node_modules/third/index.js')), 'the package is there again');
+  const again = worktreeDue(home, run, main, wt, true);
+  assert.deepEqual(
+    again,
+    { act: 'provision', because: 'node_modules' },
+    'a session held open that is answered finds its dependencies again',
+  );
+  const deps = provisionDeps(main, wt);
+  assert.ok(deps.tree === 'hardlinked' && fs.existsSync(path.join(wt, 'node_modules/third/index.js')), 'the package is there again');
   assert.ok(
-    again && reinstalledNotes(main, again).some((note) => note.includes('provisioned in') && /\d s/.test(note)),
+    provisionedNotes(main, { again: { act: 'provision', because: 'node_modules', kept: { kept: 'untouched' }, deps, ms: 1200 } }).some(
+      (note) => note.includes('provisioned in') && /\d s/.test(note),
+    ),
     'the log says the time',
   );
 });
 
-test("a tree that is not a run's worktree, is one link, or is none is never cleared; one with none is provisioned; a failed install is said and tried again", async () => {
+test("a tree that is not a run's worktree, is one link, or is none is never due anything; one with none is", async () => {
   const { home, run, main, wt } = await aRunWorktree();
   write(path.join(main, 'packages/y/package.json'), JSON.stringify({ name: 'y', version: '1.0.0' }));
   npmLockfile(main);
   const mains = snapshot(path.join(main, 'node_modules'));
-  assert.equal(await keepWorktreeInstalled(home, run, main, main), undefined, "the repository's checkout is never written");
-  assert.equal(await keepWorktreeInstalled(home, 'another-run', main, wt), undefined, "nor another run's worktree");
+  assert.equal(worktreeDue(home, run, main, main), undefined, "the repository's checkout is never written");
+  assert.equal(worktreeDue(home, 'another-run', main, wt), undefined, "nor another run's worktree");
   assert.deepEqual(snapshot(path.join(main, 'node_modules')), mains);
 
   fs.rmSync(path.join(wt, 'node_modules'), { recursive: true });
   fs.symlinkSync(path.join(main, 'node_modules'), path.join(wt, 'node_modules'));
   lockfileGainsY(wt);
-  assert.equal(await keepWorktreeInstalled(home, run, main, wt), undefined, 'a node_modules that is one link is left as it is');
+  assert.equal(worktreeDue(home, run, main, wt), undefined, 'a node_modules that is one link is left as it is');
   assert.equal(fs.readlinkSync(path.join(wt, 'node_modules')), path.join(main, 'node_modules'));
 
   fs.unlinkSync(path.join(wt, 'node_modules'));
-  const provisioned = await keepWorktreeInstalled(home, run, main, wt);
-  assert.deepEqual([provisioned?.act, provisioned?.because], ['provision', 'node_modules']);
-  assert.equal(required(wt, 'y').value, 'branch-y');
-
-  write(path.join(wt, 'package-lock.json'), '{ not a lockfile');
-  const failed = await keepWorktreeInstalled(home, run, main, wt);
-  assert.deepEqual([failed?.act, failed?.deps.tree], ['reprovision', 'failed']);
-  assert.ok(failed?.deps.tree === 'failed' && failed.deps.error.length > 0, 'with what npm said');
-  assert.equal((await keepWorktreeInstalled(home, run, main, wt))?.deps.tree, 'failed', 'never mistaken for a finished tree');
+  assert.deepEqual(worktreeDue(home, run, main, wt), { act: 'provision', because: 'node_modules' });
 });

@@ -71,7 +71,8 @@ type Asked = {
  * The takeover `args` ask, as `verb` reads it, refused in order before anything is written: the name (`refuseName`, the default
  * factory a `Conflict`); no `--template` (`Invalid`); the factory (`NotFound`, naming those there are); one made from a template already
  * (`Conflict`, naming the upgrade); a name no builtin template has (`NotFound`, `templatePlace`); and a template that does not render
- * with the `--set` words given (`Invalid`, every problem). A bare `--template` word is a builtin name, anything else a path
+ * with the `--set` words given over the settings the factory holds (`Invalid`, every problem), those that neither the template nor a
+ * workflow the factory will offer declares dropped (`overlaid`). A bare `--template` word is a builtin name, anything else a path
  * (`sourceGiven`).
  */
 const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: string, notDone: string) {
@@ -95,7 +96,7 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
     );
   const source = sourceGiven(given);
   const sets = manyOf(args, 'sets');
-  const render = yield* renderedAt({ source }, { sets, offered: builtinSettings() });
+  const render = yield* renderedAt({ source }, { sets, held: factory.settings ?? {}, offered: builtinSettings() });
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({
@@ -127,7 +128,7 @@ const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
     verify: false,
   });
   const open = summaries.filter((r) => runInFactory(factory.name)(r) && kindOf(r) !== 'finished').map((r) => r.id);
-  const plan = adoptPlan(factory, read.adoption, open, read.rules);
+  const plan = adoptPlan(factory, read.adoption, open, read.rules, render.dropped);
   return { kind: 'adopt', plan, digest, line: adoptLine(factory.name, source, sets, digest) } satisfies AdoptPreview;
 });
 

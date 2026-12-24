@@ -134,7 +134,10 @@ const adoptRefusalSpec = spec<(factory: Factory, adoption: Adoption) => AdoptRef
 });
 export type AdoptRefusal = Implementation<typeof adoptRefusalSpec>;
 
-/** The settings a takeover renders with, each a name to its value: the factory's own overlaid by the takeover's `--set` words, resolved. */
+/**
+ * The settings a takeover renders with, each a name to its value: the factory's own that the template or a workflow it will offer declares,
+ * overlaid by the takeover's `--set` words, resolved.
+ */
 export type AdoptedSettings = Readonly<Record<string, string | number | boolean>>;
 
 const adoptedSpec = spec<(factory: Factory, wiring: Wiring, template: FactoryTemplate, tree: string, settings: AdoptedSettings) => Factory>(

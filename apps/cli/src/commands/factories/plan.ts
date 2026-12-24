@@ -218,17 +218,18 @@ const runsLine = ({ ids, policy }: FactoryAdoptPlan['plan']['runs']) =>
     : 'runs waiting or in flight: none';
 
 /**
- * What `nemia factory adopt --dry-run` prints of a hand-made factory's takeover: what stays, what the template rewires, the rules no
- * longer read and
+ * What `nemia factory adopt --dry-run` prints of a hand-made factory's takeover: what stays, the settings dropped, what the template
+ * rewires, the rules no longer read and
  * the line that writes them into the tree, the runs waiting or in flight, what it would strand, and the line to type, which carries the
  * plan's digest. Nothing is written.
  */
 export function adoptLines({ plan, digest, line }: FactoryAdoptPlan) {
-  const { factory, kept, workflows, hires, revisions, rules, stranded } = plan;
+  const { factory, kept, workflows, hires, revisions, rules, stranded, dropped } = plan;
   const blocked = stranded.cards.length > 0 || stranded.schedules.length > 0;
   return [
     `${factory}: taken over by the template, in place — nothing is written until nemia factory adopt`,
     `stays: its name, its schedules (${listed(kept.schedules)}), ${kept.instruction ? 'its instruction' : 'no instruction'}, its volumes, the repositories it works on among them (${listed(kept.volumes)}), its harness settings (${listed(kept.settings)}), its cards, its runs and its stats`,
+    ...(dropped.length ? [`settings dropped: ${dropped.join(', ')}`] : []),
     `workflows: + ${listed(workflows.added)}; - ${listed(workflows.dropped)}; kept ${listed(workflows.kept)}`,
     hires.length ? 'hires:' : 'hires: unchanged',
     ...hires.map(hireLine),

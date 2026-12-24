@@ -113,6 +113,8 @@ export const InAFactory: Story = {
     const page = within(canvasElement);
     await page.findByRole('region', { name: 'Workflow quick' });
     await expect(canvasElement.querySelectorAll('[data-card-start]').length, 'one trigger and one schedule').toBe(2);
+    await expect(canvasElement.querySelector('[data-card-start="cards"] [data-glyph="trigger"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-card-start="time"] [data-glyph="schedule"]')).not.toBeNull();
     await expect(page.getByRole('region', { name: 'Workflow quick' }).querySelector('[data-card-start="cards"]')?.textContent).toContain(
       'sdlc/stage=sprint',
     );

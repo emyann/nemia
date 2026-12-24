@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Clock, Info, Repeat, Zap } from 'lucide-react';
+import { Info, Repeat } from 'lucide-react';
 import { Body, IconButton, Popover, PopoverTrigger } from '@/components/ui/ds';
+import { Glyph } from './Glyph';
 import { MarkOutline } from './GraphMark';
 
 /** One row of the legend: the mark as the graph draws it, its name, and one plain line saying what it is. */
@@ -32,7 +33,7 @@ const ROWS: readonly Row[] = [
     says: 'Starts it when a card has the labels it selects.',
     mark: (
       <span className={GLYPH}>
-        <Zap size={18} strokeWidth={1.6} aria-hidden="true" />
+        <Glyph name="trigger" size={18} />
       </span>
     ),
   },
@@ -41,7 +42,7 @@ const ROWS: readonly Row[] = [
     says: 'Starts it at set times.',
     mark: (
       <span className={GLYPH}>
-        <Clock size={18} strokeWidth={1.6} aria-hidden="true" />
+        <Glyph name="schedule" size={18} />
       </span>
     ),
   },

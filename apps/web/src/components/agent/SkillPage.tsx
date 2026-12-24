@@ -300,9 +300,7 @@ function Preload({
     <fieldset data-preload className="space-y-2 border border-outline-variant px-3 py-3">
       <legend className="px-1 text-label-medium text-on-surface-variant uppercase">Loading</legend>
       <PendingSwitch pending={asked !== null} isSelected={asked ?? skill.preload} onChange={onSwitch} isDisabled={!mine || changed || held}>
-        <span>
-          Load every turn <code className="font-mono text-body-small text-on-surface-variant">(preload: true)</code>
-        </span>
+        Load every turn
       </PendingSwitch>
       {skill.cost && (
         <>

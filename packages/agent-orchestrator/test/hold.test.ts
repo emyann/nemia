@@ -59,6 +59,7 @@ import {
 } from '../src/runner.ts';
 import { howOf } from '../src/summary/how.verb.ts';
 import { runsSummarized } from '../src/summary/summary.verb.ts';
+import { kindOf } from '../src/run-state/run-state.ts';
 import { EngineService as RunsEngine } from '../src/runtime-client.ts';
 import { Effect as RunsEffect } from 'effect';
 import { passStanding } from '../src/standing/standing.verb.ts';
@@ -607,6 +608,20 @@ const CUT = {
   recommended: 'two cards',
   multiple: false,
 };
+
+test('a run held until another, its step at a gate, is listed in flight while the hold stands, and waits on you again once it is lifted', async () => {
+  const b = stage.board();
+  const repo = aRepo();
+  const target = await aRunning(b, repo);
+  const run = await atItsGate(b, repo, 'waits at its gate');
+  const summary = async () => (await stage.runWith(b.e, RUNS.handler({}))).find((r) => r.id === run.id)!;
+  assert.equal(kindOf(await summary()), 'waiting');
+  await holdTyped(run.id, '--until', target.id);
+  await tick(b, run.id);
+  assert.equal(kindOf(await summary()), 'inFlight');
+  await holdTyped(run.id, '--off');
+  assert.equal(kindOf(await summary()), 'waiting');
+});
 
 describe('a run held until a person lifts it: no run named, nothing asked nor filed while it stands, a restart keeps it, and only --off puts its questions back', () => {
   let b!: Board;

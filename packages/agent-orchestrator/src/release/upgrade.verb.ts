@@ -11,7 +11,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Cause, Effect, Schema } from 'effect';
-import { Readiness, readinessSaid, runsWait, type ReadinessPiece } from 'objects';
+import { READINESS_COSTS, readinessSaid, type ReadinessArea } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
@@ -257,10 +257,28 @@ const installedNemia = (root: string, archive: boolean) =>
 /** How long the installed release's readiness read may take: the daemon it asks has just been restarted onto it. */
 const READINESS_READ_MS = 60_000;
 
+/**
+ * What an upgrade reads of a piece of the new release's readiness (`ReadinessPiece`), and no other field. The release that wrote it is
+ * newer than this code, so each closed word is read as a string, one added since being no reason to refuse the read.
+ */
+const NewerPiece = Schema.Struct({
+  name: Schema.String,
+  area: Schema.String,
+  state: Schema.String,
+  message: Schema.String,
+  fixes: Schema.Array(Schema.Struct({ message: Schema.String, command: Schema.String })),
+  factory: Schema.optionalKey(Schema.String),
+  workflow: Schema.optionalKey(Schema.String),
+  cost: Schema.optionalKey(Schema.String),
+});
+
+/** The new release's readiness (`Readiness`), as an upgrade reads it. */
+const NewerReadiness = Schema.Struct({ pieces: Schema.Array(NewerPiece), ran: Schema.optionalKey(Schema.Boolean) });
+
 /** The readiness read `nemia doctor --json` printed, or why there is none. */
 function readinessOfJson(out: string) {
   try {
-    return Schema.decodeUnknownSync(Schema.fromJsonString(Readiness))(out);
+    return Schema.decodeUnknownSync(Schema.fromJsonString(NewerReadiness))(out);
   } catch (err) {
     return err instanceof Error ? err.message : String(err);
   }
@@ -270,13 +288,15 @@ function readinessOfJson(out: string) {
  * The installed release's own readiness read, run once the daemon was restarted onto it: `releases/current`'s `nemia doctor --json` on the
  * store at `root`, under the context `local` whatever context the person uses (`NEMIA_CONTEXT`), so it asks this machine's daemon, and the
  * pieces it reads are the new release's — this process's code is the older one's and cannot know them. Where a run waits on a missing
- * piece (`runsWait`), one line saying the store is not ready (`readinessSaid`), then each missing piece a run waits on with the fixes that
+ * piece, one line saying the store is not ready (`readinessSaid`), then each missing piece a run waits on with the fixes that
  * put it there, and nothing of them where none is. The client's own pieces (area `client`: the server reached, the token taken, `nemia` on
  * PATH) hold no run of the store's and are never among them: one of them missing that a run waits on means the server's read did not reach
  * this command, which says so, with the piece's fix. Else, read off the same answer, each piece of the machine and of its service
  * (`CHEAP_AREAS`) missing that no run waits on, with its fixes — memory that admits one session at a time keeps the server slow while
  * every run moves — or, where none of those is missing, one line saying so. A read that does not answer is one line naming the command
- * to type. Never a refusal, and nothing is rolled back: the upgrade itself succeeded, and the lines say what to do next.
+ * to type. A word this code does not know refuses nothing: a cost is read as `run`, as one left out is, but on the client's own pieces,
+ * and a state is not `missing`. Never a refusal, and nothing is rolled back: the upgrade itself succeeded, and the lines say what to do
+ * next.
  */
 function readinessAfter(tag: string, root: string, archive: boolean, env: NodeJS.ProcessEnv) {
   const ran = spawnSync(installedNemia(root, archive), ['doctor', '--json'], {
@@ -288,15 +308,20 @@ function readinessAfter(tag: string, root: string, archive: boolean, env: NodeJS
   const read = ran.error === undefined ? readinessOfJson(ran.stdout) : ran.error.message;
   if (typeof read === 'string')
     return [`what ${tag} needs before a run could not be read (nemia doctor --json: ${read}): read it with nemia doctor`];
-  const held = (p: ReadinessPiece) => p.state === 'missing' && (p.cost ?? 'run') === 'run';
-  const unreached = read.pieces.find((p) => p.area === 'client' && held(p));
+  const missing = read.pieces.filter((p) => p.state === 'missing');
+  const unreached = missing.find((p) => p.area === 'client' && (p.cost ?? 'run') === 'run');
   if (unreached !== undefined)
     return [
       `what ${tag} needs before a run could not be read: ${unreached.message}${unreached.fixes[0] ? ` (${unreached.fixes[0].command})` : ''}, then read it with nemia doctor`,
     ];
-  const server = { ...read, pieces: read.pieces.filter((p) => p.area !== 'client') };
-  const waited = runsWait(server) ? server.pieces.filter(held) : [];
-  const cheap = server.pieces.filter((p) => CHEAP_AREAS.includes(p.area) && p.state === 'missing');
+  const server = {
+    ...read,
+    pieces: missing
+      .filter((p) => p.area !== 'client')
+      .map((p) => ({ ...p, state: 'missing' as const, cost: READINESS_COSTS.find((cost) => cost === p.cost) ?? 'run' })),
+  };
+  const waited = server.pieces.filter((p) => p.cost === 'run');
+  const cheap = server.pieces.filter((p) => CHEAP_AREAS.some((area) => area === p.area));
   const advised = cheap.filter((p) => !waited.includes(p));
   return [
     ...(waited.length === 0
@@ -317,10 +342,10 @@ function readinessAfter(tag: string, root: string, archive: boolean, env: NodeJS
  * The areas of the doctor whose missing pieces an upgrade says though no run waits on them: the machine and the service, cheap to read
  * and read off what the daemon runs under, which a release that reads it otherwise (memory admitted by a session's ask) can leave short.
  */
-const CHEAP_AREAS: readonly ReadinessPiece['area'][] = ['machine', 'service'];
+const CHEAP_AREAS: readonly ReadinessArea[] = ['machine', 'service'];
 
 /** A missing piece as the upgrade says it: its name, where it is, what is missing, then each fix with its command. */
-const pieceLines = (p: ReadinessPiece) => [
+const pieceLines = (p: typeof NewerPiece.Type) => [
   `  ✗ ${p.name}${p.factory === undefined ? '' : ` (${[p.factory, p.workflow].filter((w) => w !== undefined).join('/')})`}: ${p.message}`,
   ...p.fixes.map((f) => `      ${f.command}  — ${f.message}`),
 ];

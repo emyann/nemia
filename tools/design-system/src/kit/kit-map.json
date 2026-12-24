@@ -31,8 +31,12 @@
   },
   "SKIPPED": [
     "ButtonShape",
+    "FieldRecipe",
     "Form"
   ],
+  "PAST_DOOR": {
+    "loadingIndicatorRecipe": "components/LoadingIndicator"
+  },
   "PICK": {
     "Button": [
       "Filled",
@@ -90,6 +94,9 @@
       "Card",
       "OnAFilledCard",
       "SameHeightAsTheText"
+    ],
+    "GrowSurface": [
+      "OutlinedButtonToConfirmation"
     ],
     "Popover": [
       "Filters",
@@ -412,6 +419,11 @@
       "A surface that opens beside the control that asked for it, holding a few controls or a short list; `PopoverTrigger` puts the control and the popover side by side.",
       "Use it for filters, a short list of notifications or a small form that belongs to one control. Material 3 does not describe it; use a `Dialog` where the page must wait.",
       "A pressable kit component and the `Popover` inside a `PopoverTrigger`. It opens on press, Enter or Space, and gives the focus back on close."
+    ],
+    "GrowSurface": [
+      "A surface a button or a floating action button grows into where it stands; `GrowTrigger` puts the two together.",
+      "Use it for a form of one or two fields, or a short confirmation, while the page behind stays readable. Use a `Dialog` where the page must wait. One is open at a time.",
+      "A `Button` and the `GrowSurface` inside a `GrowTrigger`: a `title`, a `placement`, a width as a class, and a button with `slot=\"close\"` to fold it back."
     ],
     "Tree": [
       "A hierarchy a person opens level by level: folders and files, sections and pages, categories.",

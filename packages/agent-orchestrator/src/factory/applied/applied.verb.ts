@@ -67,6 +67,7 @@ import {
 } from './applied.store.ts';
 import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { overlaid, renderFactory, resolveSettings, type Settings } from './index.ts';
+import type { SettingsDeclared } from '../../setting/setting.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
 import {
@@ -102,8 +103,9 @@ import { filedByAPerson } from '../upgrade/filer.verb.ts';
 /**
  * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
  * settings it rendered with, the files of a tree, each with its bytes, the template's own files as the door read them (`source`, each at
- * `<name>/<path>`), the settings held that it declares none of, dropped (none where nothing was held), the agent its wiring hires into
- * each `<workflow>/<step>`, and the closeout fields its version says it removes (`spec.upgrade.removedOutputs`).
+ * `<name>/<path>`), the settings held that it declares none of, dropped (none where nothing was held), every setting it and its add-ons
+ * declare (`declared`), the agent its wiring hires into each `<workflow>/<step>`, and the closeout fields its version says it removes
+ * (`spec.upgrade.removedOutputs`).
  */
 export type RenderedAt = {
   name: string;
@@ -113,6 +115,7 @@ export type RenderedAt = {
   entries: Entry[];
   source: Entry[];
   dropped: readonly string[];
+  declared: SettingsDeclared;
   hires: Readonly<Record<string, string>>;
   removedOutputs: readonly string[];
 };
@@ -211,7 +214,7 @@ function renderOpened(read: OpenTemplate, digest: string, given: readonly string
   }));
   const { hires } = rendered.wiring;
   const removedOutputs = spec.upgrade?.removedOutputs ?? [];
-  return { name: read.name, version: spec.version, digest, params, entries, source, dropped, hires, removedOutputs } satisfies
+  return { name: read.name, version: spec.version, digest, params, entries, source, dropped, declared, hires, removedOutputs } satisfies
     | RenderedAt
     | Unrendered as RenderedAt | Unrendered;
 }
@@ -514,7 +517,7 @@ const upgradeDue = (
   digest !== templateDigestOf(now.entries) &&
   (last.version !== factory.template.version ||
     mergeBaseOf(last.template, now.name) === 'none' ||
-    sameVersionChange({ base: digest, recorded, wanted: templateDigestOf(now.entries) }) === 'params');
+    sameVersionChange({ base: digest, recorded, wanted: templateDigestOf(now.entries), moved: false }) === 'params');
 
 /**
  * The upgrade of `factory` from the version its base `base` holds (`last`) to the render `now`, as a pass reads it, writing nothing: the

@@ -3,7 +3,7 @@
  * widens; else an allow lost, a deny gained or a mode that reaches less narrows. Rules are compared as written. Pure.
  */
 import { fenceReach } from 'agent-runtime/vocabulary';
-import type { Access, AccessChangeOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
+import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
 
@@ -27,6 +27,15 @@ export const accessChange: AccessChangeOf = (before, after) => {
 };
 
 /**
+ * What several changes made together do to access: they widen where one widens, else narrow where one narrows, else leave it the same.
+ * @param changes What each change does by itself (`accessChange`).
+ */
+export const accessTogether: AccessTogetherOf = (changes) => {
+  if (changes.includes('widens')) return 'widens';
+  return changes.includes('narrows') ? 'narrows' : 'same';
+};
+
+/**
  * One line for each way going from `before` to `after` widens access: each allow gained, each deny lost, and a mode that reaches
  * further; none for an object removed (`after` null).
  * @param before The object's access before the change.
@@ -43,16 +52,22 @@ export const widenedBy: WidenedByOf = (before, after) => {
 
 /**
  * The lines of `widenedBy` as a person reads them: a lost deny, which `accessOf` wrote as `<step>: deny <rule>` or `deny <rule>`, said as
- * `<step>: no longer denies <rule>`; each allow as it was written. Not part of the contract, which counts the lines and says nothing of
- * their words.
+ * `<step>: no longer denies <rule>`; a command that changed, which `settingsPairs` wrote whole to compare it, by whose it is and which,
+ * its text left to the diff; a role's file the same; each allow as it was written. Not part of the contract, which counts the lines and
+ * says nothing of their words.
  * @param before The object's access before the change.
  * @param after The object's access after the change; null where it is no longer there.
  */
 export const widenedLines = (before: Access, after: Access | null) =>
-  widenedBy(before, after).map((line) => line.replace(/^((?:[^:]*: )?)deny /, '$1no longer denies '));
+  widenedBy(before, after).map((line) =>
+    line
+      .replace(/^((?:[^:]*: )?)deny /, '$1no longer denies ')
+      .replace(/^([^:]*: )command (\S+) [\s\S]*$/, '$1its $2 command changes')
+      .replace(/^(role file [^:]*): [\s\S]*$/, '$1 changes'),
+  );
 
 /** An object's access where it is not there: nothing let through, nothing refused, the lowest mode. */
-const NO_ACCESS: Access = { allows: [], denies: [], mode: 0 };
+export const NO_ACCESS: Access = { allows: [], denies: [], mode: 0 };
 
 /**
  * How far each permission mode reaches, as the runtime ranks the default harness's modes (`fenceReach`), one above it so that a mode
@@ -104,8 +119,12 @@ function rulesIn(value: unknown) {
 const recordOf = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
-/** What one set of keys lets through and refuses, each rule led by `at`: its tools, allows, servers, sandbox and agent; its denials. */
-const keysAccess = (keys: Readonly<Record<string, unknown>>, at: string) => ({
+/**
+ * What one set of keys lets through and refuses: its tools, allows, servers, sandbox and agent; its denials; its mode.
+ * @param keys The keys of a step or an agent, as its frontmatter reads.
+ * @param at What each rule is led by: the step or the agent it is of, or nothing.
+ */
+export const keysAccess = (keys: Readonly<Record<string, unknown>>, at: string) => ({
   allows: [
     ...rulesIn(keys[ALLOWS]).map((r) => `${at}allow ${r}`),
     ...rulesIn(keys.tools).map((r) => `${at}tool ${r}`),

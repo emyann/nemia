@@ -173,6 +173,7 @@ for (const from of [path.join(SDLC, 'carried'), path.join(ADD_ONS, 'github-landi
 const GITHUB_LANDING_SETTINGS = [
   'ciCheck',
   'roundCheck',
+  'roundCheckMemoryRequest',
   'landingWaitsOnCi',
   'landingRefresh',
   'landingDerives',

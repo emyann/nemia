@@ -46,6 +46,8 @@ export type TeardownFound = {
   /** Since when it stands so. */
   readonly at: string;
   readonly message: string | null;
+  /** When it is due, an ISO 8601 time, while its delay runs. */
+  readonly dueAt?: string;
   /** How many removals failed in a row, while the last one stands. */
   readonly failures?: number;
   /** The bytes its worktrees took when they were found to hold unsaved work. */

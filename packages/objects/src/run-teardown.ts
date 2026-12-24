@@ -43,6 +43,10 @@ export const RunTeardown = Schema.Struct({
   at: Schema.NullOr(Schema.String).annotate({
     description: 'Since when it stands so, an ISO 8601 time; null until the daemon has looked at the ended run.',
   }),
+  dueAt: Schema.NullOr(Schema.String).annotate({
+    description:
+      'When the run is due to give back what it holds, an ISO 8601 time, while its delay runs (NotDue); null otherwise, and until the daemon has looked at the ended run.',
+  }),
   message: Schema.NullOr(Schema.String).annotate({
     description: 'What a person reads of it, and what to do; null where there is nothing to say.',
   }),

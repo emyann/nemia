@@ -105,12 +105,15 @@ const dutyNext = (row: EndedRow, { now, mostMs, telling }: Sweep, reason: Teardo
   return dutyAt(row.duties, now, reason === 'DutyAsked' ? [lateMs, mostMs] : [lateMs]) ?? now;
 };
 
-/** What is written of `row`: what the look found, and when the sweep looks again. */
+/** What is written of `row`: what the look found, with when it is due while its delay runs, and when the sweep looks again. */
 const wroteOf = (row: EndedRow, sweep: Sweep, dueAt: number, found: Omit<TeardownFound, 'at'>) =>
   ({
     id: row.id,
     stamp: row.stamp,
-    found: foundAt(row.found, sweep.now, found),
+    found: foundAt(row.found, sweep.now, {
+      ...found,
+      ...(found.reason === 'NotDue' ? { dueAt: new Date(dueAt).toISOString() } : {}),
+    }),
     again: teardownLook({
       state: found.state,
       dueAt,

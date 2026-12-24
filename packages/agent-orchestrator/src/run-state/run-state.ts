@@ -31,14 +31,14 @@ export type Listed = {
 /**
  * The kind of a listed run, asked in this order so each run has one: `waiting`, it waits on a person (`waitsOnYou`), though something
  * of it may still move; else `inFlight`, something of it moves, it asks something someone has in hand (`asksOfAPerson`, with an
- * assignee), or it is running and waits on nobody; else `finished`.
+ * assignee), a person's hold stands on it and nobody called it off, whatever its status says, or it is running and waits on nobody; else
+ * `finished`.
  * @param run The listed run.
  */
 export const kindOf: KindOf = (run) => {
   if (waitsOnYou(run)) return 'waiting';
-  if (run.moving || asksOfAPerson(run) || (run.status === 'running' && !run.waiting?.waitingOnYou && !run.holding?.waitingOnYou))
-    return 'inFlight';
-  return 'finished';
+  if (run.moving || asksOfAPerson(run) || (run.holding !== null && !run.cancelledAt)) return 'inFlight';
+  return run.status === 'running' && !run.waiting?.waitingOnYou && !run.holding?.waitingOnYou ? 'inFlight' : 'finished';
 };
 
 /**

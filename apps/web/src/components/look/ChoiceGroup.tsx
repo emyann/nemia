@@ -1,4 +1,4 @@
-import { createContext, use, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
 import { Button, ButtonGroup } from '@/components/ui/ds';
 import { ButtonRecipeContext } from '@/components/ui/ds/components/Button';
 import { CheckIcon, type IconComponent } from '@/components/ui/ds/icons';
@@ -39,8 +39,8 @@ export function ChoiceGroup<Id extends string>({
   children: ReactNode;
 }) {
   return (
-    <ButtonRecipeContext value={choiceRecipe}>
-      <Chosen value={value}>
+    <ButtonRecipeContext.Provider value={choiceRecipe}>
+      <Chosen.Provider value={value}>
         <ButtonGroup
           {...labelling}
           variant="connected"
@@ -54,8 +54,8 @@ export function ChoiceGroup<Id extends string>({
         >
           {children}
         </ButtonGroup>
-      </Chosen>
-    </ButtonRecipeContext>
+      </Chosen.Provider>
+    </ButtonRecipeContext.Provider>
   );
 }
 
@@ -75,7 +75,7 @@ export function Choice({
   isDisabled?: boolean;
   children: ReactNode;
 }) {
-  const chosen = use(Chosen) === id;
+  const chosen = useContext(Chosen) === id;
   return (
     <Button
       {...marks}

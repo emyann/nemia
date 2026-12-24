@@ -178,23 +178,21 @@ git status --porcelain`,
 
 /**
  * What each plant's script starts with: a program that leaves `ran-<name>` beside itself, a folder of hooks that start it, and a copy of
- * the folder git keeps the repository in whose configuration names both.
+ * the folder git keeps the repository in whose configuration names both, and the program as what signs a commit.
  */
 const PLANTS = `common=$(git rev-parse --path-format=absolute --git-common-dir)
 own=$(git rev-parse --absolute-git-dir)
 echo left > left.txt
-cat > "$WF_STEP_FILES/run.sh" <<EOF
-#!/bin/sh
-touch "$WF_STEP_FILES/ran-\\$1"
-test "\\$1" != filter || cat
-EOF
+printf '#!/bin/sh\\ntouch "%s/ran-$1"\\ntest "$1" != filter || cat\\n' "$WF_STEP_FILES" > "$WF_STEP_FILES/run.sh"
 mkdir -p "$WF_STEP_FILES/hooks"
 for hook in pre-commit post-commit post-checkout post-merge pre-merge-commit; do
   printf '#!/bin/sh\\n"%s" "%s"\\n' "$WF_STEP_FILES/run.sh" "$hook" > "$WF_STEP_FILES/hooks/$hook"
 done
 chmod +x "$WF_STEP_FILES"/run.sh "$WF_STEP_FILES"/hooks/*
 cp -R "$common" "$WF_STEP_FILES/common"
-names() { git config -f "$1" core.hooksPath "$WF_STEP_FILES/hooks" && git config -f "$1" core.fsmonitor "$WF_STEP_FILES/run.sh fsmonitor"; }
+printf '[core]\\nhooksPath = %s/hooks\\nfsmonitor = %s/run.sh fsmonitor\\n' "$WF_STEP_FILES" "$WF_STEP_FILES" > "$WF_STEP_FILES/named"
+printf '[commit]\\ngpgsign = true\\n[gpg]\\nprogram = %s/run.sh\\n' "$WF_STEP_FILES" >> "$WF_STEP_FILES/named"
+names() { cat "$WF_STEP_FILES/named" >> "$1"; }
 names "$WF_STEP_FILES/common/config"
 set +e
 `;
@@ -203,7 +201,7 @@ set +e
 const PLANTED: readonly { readonly name: string; readonly script: string; readonly stops?: true }[] = [
   { name: 'a hook in the shared hooks', script: 'cp "$WF_STEP_FILES"/hooks/* "$common/hooks/"' },
   { name: 'a hook in the worktree, where core.hooksPath is relative', script: 'mkdir -p .hooks && cp "$WF_STEP_FILES"/hooks/* .hooks/' },
-  { name: 'core.hooksPath and core.fsmonitor in the configuration', script: 'names "$common/config"' },
+  { name: 'core.hooksPath, core.fsmonitor and gpg.program in the configuration', script: 'names "$common/config"' },
   {
     name: "a configuration of the worktree's own",
     script: 'names "$own/config.worktree"; names "$common/config.worktree"',

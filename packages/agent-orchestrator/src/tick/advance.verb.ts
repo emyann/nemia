@@ -454,8 +454,8 @@ function readFiles(home: string, run: Run, r: RunRead) {
 }
 
 /**
- * What `place` did with `step`'s hand-off of `workspace`, its `handoff` asked off the event loop, as a filter or a signature may take minutes:
- * undefined once it answered, else why not, in words.
+ * What `place` did with `step`'s hand-off of `workspace`, its `handoff` asked off the event loop, as a filter or a signature may take
+ * minutes: undefined once it answered, else why not, in words.
  */
 const handedOffBy = Effect.fnUntraced(function* (place: Place, workspace: string, step: string) {
   const outcome = yield* place.ask('handoff', { workspace, step, why: '' });

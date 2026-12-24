@@ -3,7 +3,7 @@
  * what the rail says, each over a row as the light answer gives it.
  */
 import { describe, test } from 'vitest';
-import { RUN_OUTCOMES } from 'objects';
+import { isConditionReason, RUN_OUTCOMES } from 'objects';
 import assert from 'node:assert/strict';
 import type { RunView } from '../src/lib/api/judged.ts';
 import type { StepState } from '../src/lib/status.ts';
@@ -31,6 +31,14 @@ import { givenAgent, summary, type Word } from './run.fixture.ts';
 /** A command, as the api's advice can carry one: no sentence repeats it. */
 const COMMAND = 'nemia approve r-1 land --message "go" && git merge wf/r-1/land';
 
+/** The state a condition's writer gives, and the offer to write it by hand. */
+const CODE = (() => {
+  const code = 'Running';
+  if (!isConditionReason(code)) throw new Error('the fixture names a code objects refuses');
+  return code;
+})();
+const BY_HAND = { reason: 'Overdue', program: 'test-watch', message: 'read the program', command: COMMAND } as const;
+
 const DONE = [
   ['design', 'verified ✓'],
   ['implement', 'verified ✓'],
@@ -55,6 +63,42 @@ const waiting = {
   waitingOnYou: true,
 };
 
+/** `row` with its step `name` waiting on the condition `tests`, written Unknown with a state, past its hour where `overdue`. */
+const awaiting = (row: RunView, name: string, overdue = false) =>
+  ({
+    ...row,
+    steps: row.steps.map((one) => {
+      if (one.name !== name) return one;
+      const condition = {
+        name: 'tests',
+        try: 1,
+        status: 'Unknown',
+        message: 'build 142 is still at work. It began at noon.',
+        writtenAt: null,
+        lastTransitionTime: null,
+        reason: CODE,
+        subject: 'build 142',
+        link: 'https://builds.example.com/142',
+        unblock: null,
+        ...(overdue && { byHand: BY_HAND }),
+      } as const;
+      const check = {
+        name: 'tests',
+        command: 'condition: tests',
+        started: null,
+        ended: null,
+        taskId: null,
+        verdict: null,
+        unblock: null,
+        oomKilled: null,
+        refused: null,
+        condition,
+      };
+      const codes = overdue ? ({ phase: 'waiting', reason: 'AwaitingCondition' } as const) : {};
+      return { ...one, ...codes, checks: [check], check, now: 'waits on tests (Running, build 142): build 142 is still at work.' };
+    }),
+  }) satisfies RunView;
+
 /** One row of the light answer per kind of wait, the sentence it says, and the words of its card's button. */
 const ROWS: Record<WaitKind, { row: RunView; says: string; opens: string }> = {
   approve: { row: landing('awaiting approval'), says: 'Three steps are done. Land waits for your approval.', opens: 'Read the land' },
@@ -75,6 +119,11 @@ const ROWS: Record<WaitKind, { row: RunView; says: string; opens: string }> = {
   budget: {
     row: landing('over budget $4.25 of $3'),
     says: 'Land is past its budget.',
+    opens: 'Open the run',
+  },
+  condition: {
+    row: awaiting(landing('checking'), 'land', true),
+    says: 'Land has waited over an hour on a condition.',
     opens: 'Open the run',
   },
   hold: {
@@ -362,12 +411,12 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
   });
   test('what a run in flight does now: the step it is on, its tone, and no duration at all', () => {
     const working = summary([...DONE.slice(0, 1), ['implement', 'running (working)'], ['review', 'waiting'], ['land', 'waiting']]);
-    assert.deepEqual(nowOf(working), { step: 'implement', tone: 'alive', budget: null, words: [], cause: null });
+    assert.deepEqual(nowOf(working), { step: 'implement', tone: 'alive', budget: null, words: [], wait: null, cause: null });
     const checking = summary([...DONE.slice(0, 1), ['implement', 'checking']]);
     assert.deepEqual(nowOf(checking)?.words, [PERSON.checking.rail]);
     assert.equal(nowOf(checking)?.tone, 'alive');
     const queued = summary([['design', 'waiting']]);
-    assert.deepEqual(nowOf(queued), { step: 'design', tone: 'waits', budget: null, words: [], cause: null });
+    assert.deepEqual(nowOf(queued), { step: 'design', tone: 'waits', budget: null, words: [], wait: null, cause: null });
     const paused = summary([...DONE.slice(0, 1), ['implement', 'waiting on the pause']]);
     assert.deepEqual(nowOf(paused)?.words, [PAUSED.rail], 'a check the pause holds says so, as its chip does');
     assert.equal(nowOf(paused)?.tone, 'rest');
@@ -415,8 +464,16 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     const memory = { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 248 * 2 ** 20, keptBytes: 2 * 2 ** 30 } as const;
     const queued = { ...checking, steps: checking.steps.map((s) => ({ ...s, queuedFor: { task: 'check', wait: memory } as const })) };
     assert.deepEqual(nowOf(checking)?.words, [PERSON.checking.rail], 'a check at work says checking');
-    const about = { ...checking, steps: checking.steps.map((s) => ({ ...s, now: 'the build runs at 0a1b2c.' })) };
-    assert.deepEqual(nowOf(about)?.words, ['the build runs at 0a1b2c.'], 'a check waiting on a condition says what its writer says');
+    const about = nowOf(awaiting(checking, 'implement'));
+    assert.deepEqual(about?.words, [], 'a check waiting on a condition says no sentence');
+    assert.equal(about?.wait?.line.tag, CODE, 'its line does, with the state its writer gave');
+    assert.equal(about?.wait?.byHand, null);
+    const overdue = nowOf(ROWS.condition.row);
+    assert.deepEqual([overdue?.words, overdue?.wait?.byHand], [[], BY_HAND], 'past its hour the line carries the command');
+    assert.equal(waitOf(ROWS.condition.row)?.kind, 'condition');
+    const again = summary([['implement', 'running (working)']]);
+    const sentBack = { ...again, steps: again.steps.map((s) => ({ ...s, now: 'sent back: the build failed.' })) };
+    assert.deepEqual(nowOf(sentBack)?.words, ['sent back: the build failed.'], 'work sent back says what for');
     assert.deepEqual(nowOf(queued)?.words, [PERSON.queued.rail, 'for memory: its check needs 4Gi, 248Mi free, 2Gi kept']);
     assert.equal(nowOf(queued)?.tone, 'rest', 'a check waiting for room is at rest, never alive');
     const hold = { at: '2026-11-01T00:00:00.000Z', word: '', advice: '', waitingOnYou: false };

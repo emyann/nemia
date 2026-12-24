@@ -408,10 +408,31 @@ test("a wait node hands each condition's served reason and message to its head, 
     checks,
     check: checks[0] ?? null,
   });
-  assert.deepEqual(stepPartOf(detail({ holding: null, steps: [wait] }), 'land', NOW).head.waits, [
-    { name: 'turn', word: 'unknown', reason: 'Queued', message: 'position 3 of 5' },
-    { name: 'ci', word: 'pending', reason: null, message: null },
-  ]);
+  const { waits } = stepPartOf(detail({ holding: null, steps: [wait] }), 'land', NOW).head;
+  assert.ok(waits !== 'none');
+  assert.deepEqual(
+    waits.map(({ line }) => [line.name, line.tag, line.message]),
+    [
+      ['turn', 'Queued', 'position 3 of 5'],
+      ['ci', 'Pending', null],
+    ],
+  );
+});
+
+test('a step with a session gives its head the one condition its checks wait on now, and none while it works', () => {
+  const checks = [
+    conditionOf('pushed', { status: 'True', reason: null, message: null }),
+    conditionOf('tests', { status: 'Unknown', reason: 'Running', message: 'the tests run' }),
+  ];
+  const headOn = (word: 'checking' | 'running (working)') =>
+    stepPartOf(detail({ holding: null, steps: [step({ ...coded(word), checks, check: checks[1] })] }), step().name, NOW).head;
+  const { waits } = headOn('checking');
+  assert.ok(waits !== 'none');
+  assert.deepEqual(
+    waits.map(({ line }) => line.name),
+    ['tests'],
+  );
+  assert.equal(headOn('running (working)').waits, 'none');
 });
 
 test('a step the run says alone is drawn from its current try: its place words need no tries read, and a packet from a giver not read carries no counts', () => {

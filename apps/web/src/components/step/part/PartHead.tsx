@@ -7,10 +7,9 @@ import { ChevronRight, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { Avatar, Body, Label, Meter, Tag, Title } from '@/components/ui/ds';
 import { ink } from '@/lib/meaning';
 import type { CardNote, CardSpend, CardTime, PartHead as Head, PartSize } from '@/lib/stepPart';
-import { reasonWords } from '@/lib/waitLine';
+import type { Awaited } from '@/lib/waitLine';
 import { cn } from '@/lib/utils';
-import type { WaitLine } from '../../../../contracts/wait-line.contract.ts';
-import { CutTag, MeaningTag, Reading, ReadingLines, TextLink } from '../../look';
+import { ConditionLine, CutTag, MeaningTag, Reading, ReadingLines, TextLink } from '../../look';
 
 /** The ink of the time box's figure, by its kind's meaning. */
 const TIME_INK: Record<CardTime['ink'], string> = {
@@ -49,73 +48,29 @@ export function StateTag({ head }: { head: Head }) {
   );
 }
 
-/**
- * What a wait node waits on, in place of an agent: `waits on` and each condition in order, with its state's word once the step is filed
- * and, in parentheses and muted, the writer's reason code in words where it gave one.
- * @param props.waits The conditions, as the head reads them.
- */
-export function WaitsOn({ waits }: { waits: readonly WaitLine[] }) {
+/** The conditions the step waits on, a line each. */
+function Waits({ waits }: { waits: readonly Awaited[] }) {
   return (
-    <Body size="medium" component="span" data-step-waits className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-      <span className="text-on-surface-variant">waits on</span>
-      {waits.map((wait, i) => (
-        <span
-          key={wait.name}
-          data-waits-on={wait.name}
-          data-condition-word={wait.word ?? undefined}
-          data-condition-reason={wait.reason ?? undefined}
-          className="break-words"
-        >
-          <span className="font-mono font-medium">{wait.name}</span>
-          {wait.word && <span className="text-on-surface-variant"> {wait.word}</span>}
-          {wait.reason && <span className="text-on-surface-variant">{` (${reasonWords(wait.reason)})`}</span>}
-          {i < waits.length - 1 && (
-            <span aria-hidden="true" className="text-on-surface-variant">
-              {' '}
-              ·
-            </span>
-          )}
-        </span>
+    <div data-step-waits className="flex min-w-0 flex-col gap-2.5">
+      {waits.map((wait) => (
+        <ConditionLine key={wait.line.name} line={wait.line} byHand={wait.byHand} />
       ))}
-    </Body>
-  );
-}
-
-/**
- * The whole message of each condition that has one, under what the wait node waits on: its name and its words, wrapping, never cut.
- * @param props.waits The conditions, as the head reads them.
- */
-function WaitMessages({ waits }: { waits: readonly WaitLine[] }) {
-  const said = waits.filter((wait) => wait.message !== null);
-  if (said.length === 0) return null;
-  return (
-    <dl data-step-wait-messages className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
-      {said.map((wait) => (
-        <div key={wait.name} className="contents">
-          <Body component="dt" size="small" className="font-mono font-medium">
-            {wait.name}
-          </Body>
-          <Body size="small" component="dd" data-condition-message={wait.name} className="m-0 break-words [overflow-wrap:anywhere]">
-            {wait.message}
-          </Body>
-        </div>
-      ))}
-    </dl>
+    </div>
   );
 }
 
 /**
  * The agent's avatar, name and role, and the step's word as a cut tag; `no agent`, with no avatar, where the step names none; and for a
- * wait node, which has no agent, the conditions it waits on.
+ * wait node, which has no agent, that it waits on what the lines under it name.
  */
 function Who({ head }: { head: Head }) {
   const who = head.who === 'none' ? null : head.who;
-  if (head.waits !== 'none')
+  if (head.isWait)
     return (
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <WaitsOn waits={head.waits} />
-        </div>
+        <Body size="medium" component="span" colorRole="on-surface-variant" className="min-w-0 flex-1">
+          waits on
+        </Body>
         <StateTag head={head} />
       </div>
     );
@@ -280,7 +235,7 @@ export function PartHead({ head, size, action: asked }: { head: Head; size: Part
       className="flex flex-col gap-3.5 text-on-surface"
     >
       <Who head={head} />
-      {head.waits !== 'none' && <WaitMessages waits={head.waits} />}
+      {head.waits !== 'none' && <Waits waits={head.waits} />}
       <Name head={head} />
       {head.time !== 'none' && <Time time={head.time} />}
       {head.facts === 'none' ? (

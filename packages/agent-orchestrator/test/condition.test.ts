@@ -73,7 +73,9 @@ async function signedOff(within?: { factory: string; repo: string }) {
   const e = engineOf(b.layer);
   const repo = within?.repo ?? fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stand().world.repository(repo, { 'a.ts': 'export const a = 1;\n' });
-  const run = await runPlaced(startRun({ brief: 'wait on ci', repo, workflowDir: folder(), ...(within ? { factory: within.factory } : {}) }));
+  const run = await runPlaced(
+    startRun({ brief: 'wait on ci', repo, workflowDir: folder(), ...(within ? { factory: within.factory } : {}) }),
+  );
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).filed, ['implement']);
   const work = runRecord(ROOT, run.id).steps.implement.workspace!;
   fs.appendFileSync(path.join(work, 'a.ts'), 'export const b = 2;\n');
@@ -418,7 +420,8 @@ test('the command that writes a condition by hand is served on it alone, and onl
   await runWith(w.e, tickRun());
   const line = readFeed(ROOT, 0)
     .lines.filter(isRunLine)
-    .findLast((l) => l.run === w.id && l.step === 'implement' && l.reason === 'Checking');
+    .filter((l) => l.run === w.id && l.step === 'implement' && l.reason === 'Checking')
+    .at(-1);
   assert.match(line?.note ?? '', /ci-green.*queued/, 'the feed says the wait');
   for (const said of [step?.note, step?.now, line?.note]) assert.doesNotMatch(said ?? '', /nemia condition|watcher/);
   assert.doesNotMatch(step?.note ?? '', /ci-green/, 'the note leaves the wait to now');

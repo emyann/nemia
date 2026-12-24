@@ -1,22 +1,82 @@
 /**
- * One wait condition's line (`waitLineOf`, proved by apps/web/contracts/wait-line.contract.ts) and a reason code made readable.
+ * One wait condition's line (`waitLineOf`, proved by apps/web/contracts/wait-line.contract.ts), the sentence it shows on demand, the
+ * conditions of a step that waits, and a reason code made readable.
  */
-import type { WaitLineOf } from '../../contracts/wait-line.contract.ts';
+import { type ConditionByHand, waitShownOf } from 'objects';
+import type { WaitLine, WaitLineOf } from '../../contracts/wait-line.contract.ts';
+import type { RunView } from './api/judged.ts';
+
+/** The tone of each written status: the wait goes on, it is met, it is refused. */
+const TONES = { True: 'good', False: 'bad', Unknown: 'atWork' } as const;
 
 /**
- * A condition's line: its name, its word, and the writer's reason code and whole message where it wrote them.
- * @param name The condition's name, as the wait node's `waitsFor:` names it.
+ * A condition's line: its name, its tag and the tag's tone, what it is about and the writer's whole message.
+ * @param name The condition's name, as the check or the wait node names it.
  * @param condition The served condition read for the try, or null where the step is not filed yet.
  */
 export const waitLineOf: WaitLineOf = (name, condition) => {
-  if (condition === null) return { name, word: null, reason: null, message: null };
-  if (condition.status === null) return { name, word: 'pending', reason: null, message: null };
+  const nothing = { name, coded: false, subject: null, link: null, message: null };
+  if (condition === null) return { ...nothing, tag: null, tone: null };
+  if (condition.status === null) return { ...nothing, tag: 'Pending', tone: 'unwritten' };
   return {
     name,
-    word: condition.status === 'True' ? 'passed' : condition.status === 'False' ? 'failed' : 'unknown',
-    reason: condition.reason,
+    tag: condition.reason ?? condition.status,
+    tone: TONES[condition.status],
+    coded: condition.reason !== null,
+    subject: condition.subject,
+    link: condition.link,
     message: condition.message === null || condition.message.length === 0 ? null : condition.message,
   };
+};
+
+/**
+ * A condition's message as its line opens it: without the address at its end where that is the condition's own link, which the line draws
+ * already. Any other text is left as it was written.
+ * @param message The writer's whole message.
+ * @param link The condition's link, or null where it has none.
+ */
+export function unlinked(message: string, link: string | null) {
+  const said = message.trimEnd();
+  if (link === null || !said.endsWith(link)) return message;
+  const before = said.slice(0, said.length - link.length);
+  if (!/(^|\s)$/.test(before)) return message;
+  return before.replace(/:?\s+$/, '');
+}
+
+/** A condition as its line is drawn: the line, and the command that writes it by hand where that is offered. */
+export type Awaited = { readonly line: WaitLine; readonly byHand: ConditionByHand | null };
+
+/** What is read of a step to say the conditions it waits on: its reason and its checks. */
+type Awaiting = Pick<RunView['steps'][number], 'reason'> & Partial<Pick<RunView['steps'][number], 'check' | 'checks'>>;
+
+/** The conditions the checks of `step` wait on, in their order. */
+const conditionsOf = ({ check, checks }: Omit<Awaiting, 'reason'>) =>
+  (checks ?? (check ? [check] : [])).flatMap(({ condition }) => (condition === undefined ? [] : [condition]));
+
+/**
+ * The conditions `names` of a wait node, each as its line is drawn; one the step does not serve yet has no state.
+ * @param names The conditions, in the node's order.
+ * @param step The step as its own answer serves it, or undefined while it is not read.
+ */
+export const awaitedOf = (names: readonly string[], step: Omit<Awaiting, 'reason'> | undefined) => {
+  const served = step ? conditionsOf(step) : [];
+  return names.map((name) => {
+    const condition = served.find((one) => one.name === name) ?? null;
+    return { line: waitLineOf(name, condition), byHand: condition?.byHand ?? null } satisfies Awaited;
+  });
+};
+
+/**
+ * The one condition said of a step whose checks wait on some (`waitShownOf`), as its line is drawn: null for a step at anything else, and
+ * where every condition is decided.
+ * @param step The step: its reason and its checks.
+ */
+export const awaitedNow = (step: Awaiting) => {
+  if (step.reason !== 'Checking' && step.reason !== 'AwaitingCondition') return null;
+  const conditions = conditionsOf(step);
+  const at = waitShownOf(conditions.map(({ status, byHand }) => ({ status, byHand: byHand !== undefined })));
+  const shown = at === null ? undefined : conditions[at];
+  return shown === undefined ? null : ({ line: waitLineOf(shown.name, shown), byHand: shown.byHand ?? null } satisfies Awaited);
 };
 
 /**

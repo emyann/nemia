@@ -150,8 +150,8 @@ const asksWords = ({ asks }: RunStepStatus) => (asks ? `asks ${asks} question${a
 const awaitedWords = ({ reason, now }: RunStepStatus) => (reason === 'Checking' || reason === 'AwaitingCondition' ? now : undefined);
 
 /**
- * Each step in its word, its cost, its branch and its note — its own, the condition it waits on, the questions it asks, what it runs on and what it was denied — as
- * `nemia get runs` printed a line per step.
+ * Each step in its word, its cost, its branch and its note — its own, the condition it waits on, the questions it asks, what it runs on and
+ * what it was denied — as `nemia get runs` printed a line per step.
  */
 const stepsCell = ({ status }: Run) =>
   status.steps

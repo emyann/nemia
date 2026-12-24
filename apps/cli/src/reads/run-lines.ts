@@ -2,8 +2,8 @@
  * The lines `nemia get runs <run>` prints of one run, off the `Run` the api answers (`GET /api/runs/:name`), in the words its status
  * already carries: its head line — its name, its brief's first line, whether it was called off, what it cost and the labels asked — then
  * a step a line, its word, its cost, its branch and its note, with the command that writes a condition it waits on where that is offered
- * and its sign-off line under it where its current try has one, and under them what it asks of a person: what to decide, the steps that wait on you, a run waited on that never succeeds, a hold and what lifts
- * it, and where its work ended up. Pure.
+ * and its sign-off line under it where its current try has one, and under them what it asks of a person: what to decide, the steps that
+ * wait on you, a run waited on that never succeeds, a hold and what lifts it, and where its work ended up. Pure.
  */
 import { byHandWords, headline, type Run, type RunStepStatus, type TableAsked, waitingBesides } from 'objects';
 
@@ -45,7 +45,10 @@ const byHandLines = (step: RunStepStatus) =>
     condition?.byHand === undefined ? [] : [`by hand, ${byHandWords(condition.byHand)}: ${condition.byHand.command}`],
   );
 
-/** A step's note: its own, the condition it waits on, how many questions its closeout asks, what it runs on and what its try was denied; none where it has none. */
+/**
+ * A step's note: its own, the condition it waits on, how many questions its closeout asks, what it runs on and what its try was denied;
+ * none where it has none.
+ */
 const noteOf = (step: RunStepStatus) =>
   [
     step.note,

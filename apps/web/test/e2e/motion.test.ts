@@ -253,6 +253,23 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
+test("a condition's line unfolds its message from its chevron's press, and at once under reduced motion", WAITED, async () => {
+  const open = (page: Page) => pressed(page, '[data-waits-on] button', '[data-condition-message]', '[data-waits-on]', 40);
+  await opened('look-conditionline--every-state', false, async (page) => {
+    const boxes = (await open(page)).map((frame) => frame.box);
+    const [first, last] = [boxes[0], boxes.at(-1)!];
+    assert.ok(last > first, 'the message is open by the last frame');
+    assert.ok(
+      boxes.some((box) => box > first && box < last),
+      `the line grows by degrees: ${boxes}`,
+    );
+  });
+  await opened('look-conditionline--every-state', true, async (page) => {
+    const boxes = (await open(page)).map((frame) => frame.box);
+    assert.ok(new Set(boxes).size <= 2, `open at once: ${boxes}`);
+  });
+});
+
 test("the wall's row folds what a press on its switch brings and takes; under reduced motion each is at once", WAITED, async () => {
   const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="ask"]', '[data-wall]', count);
   const takenBack = (page: Page) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="allowed"]', '[data-wall]', 40);

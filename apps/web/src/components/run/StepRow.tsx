@@ -1,7 +1,8 @@
 /**
  * One step on the run's page, a row: its mark and name (and its try where it was tried again), its agent, a plain fact read from the
  * run alone (`factOf`: what it sent, the route it took, the conditions it met, the thing it made, else its state), its spend only past
- * about 70% of its cap (`spendShown`), and when it ended. Pressing it shows the step in the frame's bar, which reads it. It lays out by
+ * about 70% of its cap (`spendShown`), and when it ended; under them, outside the press, the condition it waits on (`ConditionLine`).
+ * Pressing it shows the step in the frame's bar, which reads it. It lays out by
  * the room of the page: below `@3xl/page` its fact and its end take a second line.
  */
 import type { AgentListing } from '@/lib/api/agents';
@@ -13,8 +14,9 @@ import { cardsWords } from '@/lib/cardWords';
 import { headOf } from '@/lib/stepPart';
 import { useBar } from '@/lib/useBar';
 import { useNow } from '@/lib/useNow';
+import { awaitedNow } from '@/lib/waitLine';
 import { Body, Pressable } from '@/components/ui/ds';
-import { CutFrame, MarkOutline } from '../look';
+import { ConditionLine, CutFrame, MarkOutline } from '../look';
 
 /** What a step sent, in words. */
 const sentWords = (sent: NonNullable<StepView['sent']>) => {
@@ -62,6 +64,7 @@ export function StepRow({
   const fact = factOf(node);
   const said = factWords(fact, node, own, head.word);
   const showSpend = spendNeeded(own);
+  const awaited = awaitedNow(own);
   const ended = own.attempts.latest?.endedAt ?? null;
   return (
     <CutFrame hue={head.hue} size={12} className="w-full scroll-mt-4">
@@ -101,6 +104,11 @@ export function StepRow({
             </Body>
           )}
         </Pressable>
+        {awaited && (
+          <div data-step-row-wait className="px-3 pb-3">
+            <ConditionLine line={awaited.line} byHand={awaited.byHand} />
+          </div>
+        )}
       </article>
     </CutFrame>
   );

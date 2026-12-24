@@ -37,7 +37,8 @@ const waitShownSpec = spec<(waits: readonly WaitStands[]) => number | null>({
     theFirstOfItsRank: {
       description: 'Of the waits as pressing as the one shown, it is the first in the order of the step',
       condition: ({ input: [waits], output }) =>
-        output === null || waits.every((w, i) => i !== output || waits.every((other, j) => j >= i || !open(other) || rank(other) > rank(w))),
+        output === null ||
+        waits.every((w, i) => i !== output || waits.every((other, j) => j >= i || !open(other) || rank(other) > rank(w))),
     },
   },
 });

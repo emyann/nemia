@@ -55,8 +55,7 @@ const waitLineOfSpec = spec<(name: string, condition: ConditionRead | null) => W
     },
     pendingWhileNothingIsWritten: {
       description: 'A filed condition nothing was written for is tagged Pending, in the tone of what is not written',
-      condition: ({ input: [, c], output }) =>
-        c === null || c.status !== null || (output.tag === 'Pending' && output.tone === 'unwritten'),
+      condition: ({ input: [, c], output }) => c === null || c.status !== null || (output.tag === 'Pending' && output.tone === 'unwritten'),
     },
     saysNothingMoreWhileUnwritten: {
       description: 'While nothing is written the line has no code, no subject, no link and no message',
@@ -79,8 +78,7 @@ const waitLineOfSpec = spec<(name: string, condition: ConditionRead | null) => W
     },
     whatItIsAboutIsTheWriters: {
       description: 'The subject and the link of a written condition are its own, each as the store carries it',
-      condition: ({ input: [, c], output }) =>
-        c === null || c.status === null || (output.subject === c.subject && output.link === c.link),
+      condition: ({ input: [, c], output }) => c === null || c.status === null || (output.subject === c.subject && output.link === c.link),
     },
     messageExactlyWhenTheWriterSaidOne: {
       description: 'A message is held exactly when something was written and its writer said words with it',

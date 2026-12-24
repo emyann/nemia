@@ -3,7 +3,7 @@
  */
 import type { StepCloseout, StepTry } from '../../src/lib/api/tries';
 import type { RunDetail, StepView } from '../../src/lib/runView';
-import { isConditionReason } from 'objects';
+import { type ConditionByHand, isConditionReason } from 'objects';
 import { FLAG_PNG } from './flag';
 
 /** The instant the stories read the run at. */
@@ -295,7 +295,13 @@ export const toldInLayers = (step: StepView) => ({
 export const WAITS = ['turn', 'ci', 'merged', 'base-ci'] as const;
 
 /** What a condition's writer said with it: its reason code and its message. */
-type ConditionSaid = { reason: string | null; message: string };
+export type ConditionSaid = {
+  reason: string | null;
+  message: string | null;
+  subject?: string;
+  link?: string;
+  byHand?: ConditionByHand;
+};
 
 /** The reason a condition is served with: objects' own code form, the fixture failing where it is not one. */
 const reasonOf = (said: ConditionSaid | undefined) => {
@@ -305,7 +311,7 @@ const reasonOf = (said: ConditionSaid | undefined) => {
 };
 
 /** A condition check of a wait node as the api serves it, written `status` for try 1, or not written yet where null. */
-const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | null, said?: ConditionSaid) => ({
+export const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | null, said?: ConditionSaid) => ({
   name,
   command: `condition: ${name}`,
   started: null,
@@ -319,13 +325,14 @@ const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | nul
     name,
     try: 1,
     status,
-    message: status === null ? null : (said?.message ?? `${name} written ${status}`),
+    message: status === null ? null : said ? said.message : `${name} written ${status}`,
     writtenAt: status === null ? null : NOW.toISOString(),
     lastTransitionTime: status === null ? null : NOW.toISOString(),
     reason: status === null ? null : reasonOf(said),
-    subject: null,
-    link: null,
+    subject: said?.subject ?? null,
+    link: said?.link ?? null,
     unblock: null,
+    ...(said?.byHand && { byHand: said.byHand }),
   },
 });
 

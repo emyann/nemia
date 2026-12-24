@@ -520,6 +520,13 @@ time; `nemia audit` and the board's Audit log read it. Each entry carries the co
 (`writeTakeBack`); no new take-back is built for it. Of a request's body it keeps only the words given with the write (`words`), for the endpoints
 `apps/api/src/audit` names.
 
+**An edit made outside Nemia** is in the same list, as an entry of its own shape (`OutsideEdit`) that names nobody. It is told from Nemia's own write by the factory ledger
+(`packages/agent-orchestrator/src/audit/ledger.store.ts`), kept beside the entries in `db/audit.db`: what each file a factory's definitions are read from in its own folder held (its `tree/`, `RULES.md` and
+`NEMIA.md`) when Nemia last wrote them or last looked. Every write Nemia makes to those files runs in `nemiaWrites`, which opens a write in the ledger before it and takes the files as they stand after; the daemon looks every five
+seconds (`outsideEditSweep`), and a difference with no write open, still for ten seconds, is recorded and taken (`ledgerTurn`, proved by `packages/agent-orchestrator/contracts/outside-edit.contract.ts`). A look
+reads the ledger and the files as they stand, so an edit made while the daemon was stopped is found when it starts. A file the daemon cannot read is logged, and the ledger keeps what it holds of it until it can. Nothing is refused or undone. **A new writer of a factory's files runs in `nemiaWrites`**, or its write
+is reported as made outside, and is a row of the table in `packages/agent-orchestrator/test/definition-writers.test.ts`.
+
 ## The controllers
 
 A **controller** is a control loop in Kubernetes' sense: it owns a kind the api serves, reads its objects as declared, acts until the world matches, and writes the object's status (or the record that status is read from). Each lives in `packages/agent-orchestrator/src/controller/<kind>.verb.ts`, holding the loop and its pace alone; its pass stays in its kind's folder. `up` (`src/daemon/up.verb.ts`) starts them, and `test/boundary.test.ts` holds the folder (every file a verb, and `up` alone imports one).

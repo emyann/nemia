@@ -1584,10 +1584,12 @@ Calls `GET /api/selfsubjectreview`.
     endpoint, what it was aimed at, how it was answered and its take-back
     where one exists. --user keeps one user's writes, --since 12h (s, m,
     h or d) or --since-time <ISO time> keeps the writes after a time.
-    Reads are not recorded, and nor are the writes of nemia --local
+    Reads are not recorded, and nor are the writes of nemia --local.
+    A factory's files changed outside Nemia are listed too, with what
+    changed; --user leaves them out, since nothing says who made them
 ```
 
-Lists the writes the api recorded, newest first, a page at a time, by who made them and since when. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.
+Lists the writes the api recorded and the changes of a factory's files made outside Nemia, newest first, a page at a time, by who made them and since when; a read that names a user leaves out the changes made outside. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.
 
 Calls `GET /api/auditevents`.
 
@@ -1595,8 +1597,8 @@ Its arguments:
 
 - limit (--limit at a shell): The most entries a page holds, a whole number from 1.
 - continue: The token the page before answered, to read the page after it; absent, the first page.
-- user (--user at a shell): Keeps one user's writes, by the username; absent, every caller's.
-- since (--since, --since-time at a shell): Keeps the writes made at or after this ISO 8601 time; absent, every write kept.
+- user (--user at a shell): Keeps one user's writes, by the username, and leaves out the edits made outside Nemia, which name nobody; absent, every entry.
+- since (--since, --since-time at a shell): Keeps the entries dated at or after this ISO 8601 time; absent, every entry kept.
 
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 

@@ -10,7 +10,7 @@
  * `kine`, `kine_pointers` and `kind_moves`, refusing a file whose `kine` still holds a record a release before this one would have moved.
  * `0015_run_facts_recounted` has each run that succeeded but whose `run_facts` row says it never finished counted again: the release
  * before read a wait node, which files no task, as never done. `0016_run_teardown` puts what a run's teardown is judged by on its row, and
- * `0017_run_duties` adds the table of the duties runs hold of their factory's programs.
+ * `0018_run_duties` adds the table of the duties runs hold of their factory's programs.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -616,6 +616,24 @@ const runTeardown = Effect.gen(function* () {
 });
 
 /**
+ * The factory ledger (`src/audit/ledger.store.ts`): the factories it holds, what each of their definition files held when Nemia last
+ * wrote or looked at them, and the writes Nemia has open on them. Used in `db/audit.db` alone.
+ */
+const factoryLedgers = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE factory_ledgers (factory TEXT NOT NULL PRIMARY KEY)`;
+  yield* sql`CREATE TABLE factory_ledger_files
+(
+	factory TEXT NOT NULL,
+	path TEXT NOT NULL,
+	digest TEXT NOT NULL,
+	text TEXT,
+	PRIMARY KEY (factory, path)
+)`;
+  yield* sql`CREATE TABLE factory_ledger_writes (id TEXT NOT NULL PRIMARY KEY, factory TEXT NOT NULL, opened_at INTEGER NOT NULL)`;
+});
+
+/**
  * The duties each run holds of its factory's programs, one row for each: what it froze at its start, who holds it, where it is, how often
  * and when it was asked, and the last answer as JSON. A run of before holds none.
  */
@@ -644,7 +662,8 @@ export const KEYSPACE_MIGRATIONS = {
   '0014_kine_dropped': kineDropped,
   '0015_run_facts_recounted': runFactsRecounted,
   '0016_run_teardown': runTeardown,
-  '0017_run_duties': runDuties,
+  '0017_factory_ledgers': factoryLedgers,
+  '0018_run_duties': runDuties,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

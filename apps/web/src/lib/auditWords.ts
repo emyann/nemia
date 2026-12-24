@@ -1,9 +1,10 @@
 /**
  * A recorded write in the words a person reads (`auditSaid`): what was done (`approved`), what it was done to (`design in <run>`) and the
  * mark that shows it, for every endpoint that writes (`DEEDS`, held to `objects`' table by `test/audit-words.test.ts`); a write that did
- * not go through is said as tried. Beside it, who made it (`auditBy`) and the days a list of writes falls on (`auditDays`). Pure.
+ * not go through is said as tried. Beside it, who made it (`auditBy`), an edit made outside Nemia, which names nobody (`outsideSaid`), and
+ * the days a list of entries falls on (`auditDays`). Pure.
  */
-import type { AuditEvent } from 'objects';
+import { auditAt, type AuditEntry, type AuditEvent, type OutsideEdit } from 'objects';
 import { dayKey } from './runWords.ts';
 
 /** What was done, as it is said once done; the key is how it is said of a write that did not go through. */
@@ -296,15 +297,33 @@ export function auditBy(event: AuditEvent) {
   return { who: actor.agent ?? 'An agent', through: actor.run === undefined ? null : `from ${actor.run}` };
 }
 
+/** What each kind of definition is called before its name. */
+const DEFINITIONS: Readonly<Record<string, string>> = { agents: 'The agent', skills: 'The skill', workflows: 'The workflow' };
+
 /**
- * The writes by the day they were made, in the order they came, for a list that heads each day.
- * @param events The recorded writes, newest first.
+ * An edit made outside Nemia in a sentence's parts: the kind of definition it changed, its name, what happened to it, and the factory it
+ * is in where it is not the factory itself. Who made it is known to nobody, so nothing says it.
+ * @param edit The recorded edit.
+ */
+export function outsideSaid(edit: OutsideEdit) {
+  const { resource, name, namespace } = edit.objectRef;
+  return {
+    what: DEFINITIONS[resource] ?? 'The factory',
+    name: name ?? '',
+    done: 'was changed outside Nemia',
+    factory: namespace ?? null,
+  };
+}
+
+/**
+ * The entries by the day they were made or noticed, in the order they came, for a list that heads each day.
+ * @param events The recorded entries, newest first.
  * @param timeZone The IANA time zone a day is told in, or undefined for the person's own.
  */
-export function auditDays(events: readonly AuditEvent[], timeZone?: string) {
-  const days = new Map<string, AuditEvent[]>();
+export function auditDays(events: readonly AuditEntry[], timeZone?: string) {
+  const days = new Map<string, AuditEntry[]>();
   for (const event of events) {
-    const day = dayKey(new Date(event.requestReceivedTimestamp), timeZone);
+    const day = dayKey(new Date(auditAt(event)), timeZone);
     days.set(day, [...(days.get(day) ?? []), event]);
   }
   return [...days].map(([day, made]) => ({ day, events: made }));

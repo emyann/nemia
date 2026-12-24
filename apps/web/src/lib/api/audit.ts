@@ -1,12 +1,12 @@
 /**
  * The record of writes (`GET /api/auditevents`, the package's `audit`), read through the objects' client as `objects` says it
- * (`AuditEventList`): a page at a time, newest first, by who made the writes and since when.
+ * (`AuditEventList`): a page at a time, newest first, by who made the writes and since when, the edits made outside Nemia among them.
  */
 import { infiniteQueryOptions, keepPreviousData } from '@tanstack/react-query';
 import { AuditEventList } from 'objects';
 import { call, read } from './objects.ts';
 
-export type { AuditEvent } from 'objects';
+export type { AuditEntry, AuditEvent, OutsideEdit } from 'objects';
 
 /** How far back the page looks: each choice, its words and its length in milliseconds. */
 export const AUDIT_WINDOWS = [

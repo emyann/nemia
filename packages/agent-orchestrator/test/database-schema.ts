@@ -58,7 +58,12 @@ export const TABLE_ABOUT: Record<string, string> = {
   frozen: 'What runs froze, kept once under the digest of its content, which each run that names it points to.',
   servers: 'The MCP servers of each factory, one row for each factory.',
   changes: 'A log of every write to the store, one row each, which clients that follow changes read.',
-  audit_events: 'The writes the api took, one row for each, by the day it took them and who made them, kept 30 days.',
+  audit_events:
+    'The writes the api took and the edits of factories’ files made outside Nemia, one row for each, by day and by who made a write, kept 30 days.',
+  factory_ledgers: 'The factories whose definition files are watched for edits made outside Nemia, one row for each.',
+  factory_ledger_files:
+    'What each definition file of a factory held when Nemia last wrote or looked at it, one row for each file: its digest and, for text, its content.',
+  factory_ledger_writes: 'The writes Nemia has open on factories’ files, one row for each, removed as the write ends.',
   card_files: 'The files each inbox card carries, one row for each file of each card.',
   card_tries: 'The tick’s last try to start each inbox card, one row for each card it tried.',
   cards: 'The inbox cards, one row for each, with when it was filed and its document.',

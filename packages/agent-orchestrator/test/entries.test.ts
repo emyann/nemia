@@ -77,6 +77,7 @@ const PINNED: Record<string, string[]> = {
     'userTable',
     'auditRead',
     'auditRecorded',
+    'outsideEditsNoticed',
     'clusterRoleBindingGet',
     'clusterRoleBindingPut',
     'clusterRoleBindingRemove',

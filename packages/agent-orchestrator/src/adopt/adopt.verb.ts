@@ -17,6 +17,7 @@ import type { Served } from '../command/entry.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { FactoryDoor, filedFactory, refuseName } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { nemiaWrites } from '../audit/ledger.store.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { renderedAt } from '../factory/applied/applied.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
@@ -168,7 +169,11 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
         message: `${verb}: ${refused.message} ${notDone}`,
       }),
     );
-  yield* tried(() => stageAdoption(home, factory.name, render.entries));
+  yield* nemiaWrites(
+    home,
+    factory.name,
+    tried(() => stageAdoption(home, factory.name, render.entries)),
+  );
   const template: FactoryTemplate = { source, version: render.version };
   const tree = treeDir(home, factory.name);
   const file = yield* (yield* FactoryDoor).factories.rewrite(adopted(factory, read.adoption.wiring, template, tree, render.params));

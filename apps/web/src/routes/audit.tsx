@@ -10,7 +10,9 @@ import { AUDIT_WINDOWS, auditQuery, type AuditWindow } from '@/lib/api/audit';
 import { readShown } from '@/lib/readShown';
 import { useSettled } from '@/lib/useSettled';
 
-/** Settings' Audit log, at /audit: every write the api took, newest first, by who made it and since when. */
+/**
+ * Settings' Audit log, at /audit: every write the api took and every edit made outside Nemia, newest first, by who made it and since when.
+ */
 export const Route = createFileRoute('/audit')({
   staticData: { frame: 'wide' },
   component: AuditPage,
@@ -18,9 +20,9 @@ export const Route = createFileRoute('/audit')({
 
 /**
  * The writes the api recorded (`GET /api/auditevents`): a timeline that says who did what, the words they gave with it, whether it was
- * refused and how to undo it, with a Who filter, read once the person stops typing, and a window back from now;
- * the writes of the filter before stay, marked, while the next are read. A caller that is not the owner is refused the record (403),
- * said as the board says a refusal.
+ * refused and how to undo it, and which files of a factory were changed outside Nemia, by nobody it can name; with a Who filter, read once
+ * the person stops typing, and a window back from now; the writes of the filter before stay, marked, while the next are read. A caller that
+ * is not the owner is refused the record (403), said as the board says a refusal.
  */
 function AuditPage() {
   const [user, setUser] = useState('');
@@ -30,7 +32,7 @@ function AuditPage() {
   return (
     <article data-audit-page={read.isError ? 'refused' : read.data ? 'loaded' : 'reading'} className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Title size="large" component="h1" title="Writes only, newest first, kept 30 days.">
+        <Title size="large" component="h1" title="Writes, and edits made outside Nemia. Kept 30 days.">
           Audit log
         </Title>
       </header>

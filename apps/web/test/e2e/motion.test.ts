@@ -270,6 +270,82 @@ test("a condition's line unfolds its message from its chevron's press, and at on
   });
 });
 
+/** How often each table is opened: a row drawn as two Motion elements loses its fade in about one press of seven, never in
+ *  each, so `test/motion.test.ts` refuses that row in the source. */
+const OPENED = 6;
+
+test(
+  "REFUSED: a table's row that leaves goes without its fade, on the Inbox's list too; under reduced motion it is gone at once",
+  WAITED,
+  async () => {
+    for (const [id, press, watch, count] of [
+      ['look-moving--table-rows', 'Remove one', '[data-moving]', 3],
+      ['store-inboxcard--list', '[data-lose-card]', 'tr[data-card]', 4],
+    ] as const) {
+      for (let time = 0; time < OPENED; time += 1)
+        await opened(id, false, async (page) => {
+          for (let held = count; held > 1; held -= 1) {
+            const left = await pressed(page, press, watch, 'table', 30);
+            const fading = left.filter((frame) => frame.leaving === 1);
+            const shown = fading.map((frame) => frame.opacity.at(-1) ?? 1);
+            assert.ok(
+              fading.every((frame) => frame.count === held) && shown.some((opacity) => opacity < 1 && opacity > 0),
+              `${id}: the row that leaves fades, or is drawn by a second Motion element (give the kit's Row a plain tr by render): ${shown}`,
+            );
+            assert.ok(
+              fading.every((frame) => frame.opacity.slice(0, -1).every((opacity) => opacity === 1)),
+              `${id}: and it alone does`,
+            );
+            assert.deepEqual([left.at(-1)?.count, left.at(-1)?.leaving], [held - 1, 0], `${id}: it is gone by the last frame`);
+          }
+        });
+      await opened(id, true, async (page) => {
+        const left = await pressed(page, press, watch, 'table', 20);
+        assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === count - 1, `${id}: gone at once`);
+      });
+    }
+  },
+);
+
+/**
+ * How each row `watch` names is moved from its place, in each of the `count` frames painted after the button called `press` is pressed:
+ * read after the paint, since the kit's rows are put at their old place and let go within one frame, before it is painted.
+ */
+const painted = (page: Page, press: string, watch: string, count: number) =>
+  page.evaluate(
+    async ({ press, watch, count }) => {
+      const button = [...document.querySelectorAll('button')].find((one) => one.textContent === press);
+      if (!button) throw new Error(`no button called ${press}`);
+      const frames: string[][] = [];
+      const { port1, port2 } = new MessageChannel();
+      button.click();
+      await new Promise<void>((done) => {
+        port1.onmessage = () => {
+          frames.push([...document.querySelectorAll(watch)].map((one) => getComputedStyle(one).transform));
+          if (frames.length < count) requestAnimationFrame(() => port2.postMessage(null));
+          else done();
+        };
+        requestAnimationFrame(() => port2.postMessage(null));
+      });
+      port1.close();
+      return frames;
+    },
+    { press, watch, count },
+  );
+
+test("REFUSED: a table's rows travel to another order", WAITED, async () => {
+  await opened('look-moving--table-order', false, async (page) => {
+    await page.waitForLoadState('networkidle');
+    for (const _ of ['once', 'and back']) {
+      const frames = await painted(page, 'Reverse', '[data-ordered]', 30);
+      assert.ok(
+        frames.every((rows) => rows.length === 4 && rows.every((at) => at === 'none')),
+        `each row stands in its place: ${frames.map((rows) => rows.join(' '))}`,
+      );
+    }
+  });
+});
+
 test(
   'a duty a person skips fades and folds, and the rows below close the gap; under reduced motion it is gone at once',
   WAITED,

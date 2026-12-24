@@ -1,7 +1,9 @@
 "use client";
 
-import { forwardRef, useContext } from "react";
-import { pressArea, pressMotion } from "../motion";
+import { createContext, forwardRef } from "react";
+import { bounceMotion, pressArea, pressMotion, useLeaving } from "../motion";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { focusRing, tv } from "../utils";
 import type React from "react";
 import {
@@ -14,53 +16,93 @@ import {
   type ToggleButtonProps,
   composeRenderProps,
 } from "react-aria-components";
-import StateLayer, { type StateLayerColor } from "../primitives/StateLayer";
 import { type IconComponent } from "../icons";
-import {
-  ButtonGroupContext,
-  type ButtonSize,
-  connectedItemStyles,
-  standardPressedIconButtonStyles,
-} from "./ButtonGroup";
-import { Badge, badgeAccessibleText, type BadgeValue } from "./Badge";
+import { type ButtonSize, useButtonGroup } from "./ButtonGroup";
+import { Badge, badgeAccessibleText, type BadgeValue, hasBadge } from "./Badge";
 
-const styles = tv({
+/**
+ * Material's icon button, as a recipe: its parts (`slots`), and on each axis
+ * (`variant`, `size`, `shape`) the values Material names. It is the one drawn
+ * where neither `IconButtonRecipeContext` nor `RecipesProvider` gives one; a
+ * project's own is `extendIconButtonRecipe`.
+ */
+export const iconButtonRecipe = tv({
   slots: {
     base: [
       focusRing(),
-      "relative inline-flex shrink-0 items-center justify-center rounded-shape-full transition-all motion-reduce:transition-none duration-short-4 ease-standard p-0",
+      // The root does not clip, so that the target of the two smaller sizes
+      // may reach beyond it: the state layer takes the rounding itself.
+      "group/icon-button relative inline-flex shrink-0 items-center justify-center p-0",
+      bounceMotion,
+    ],
+    // Tinted by each value with the content colour it is drawn under: a
+    // primary-coloured layer over a `bg-primary` button would be invisible.
+    stateLayer: [
+      // `corner-shape` is not inherited as a radius is: the layer takes it too.
+      "absolute inset-0 rounded-[inherit] [corner-shape:inherit] transition-opacity motion-reduce:transition-none pointer-events-none",
+      "opacity-0 group-hover/icon-button:state-opacity-hover group-data-focus-visible/icon-button:state-opacity-focus group-data-pressed/icon-button:state-opacity-pressed",
     ],
     // Positioned, so a badge is anchored on the icon's corner.
     icon: "relative inline-flex",
   },
   variants: {
+    // The default button of each style, whole. What a toggle and `container`
+    // make of it are the rules below.
     variant: {
-      standard: {},
-      filled: {},
-      tonal: {},
+      standard: {
+        base: "bg-transparent",
+        icon: "text-on-surface-variant",
+        stateLayer: "bg-on-surface-variant",
+      },
+      filled: {
+        base: "bg-primary",
+        icon: "text-on-primary",
+        stateLayer: "bg-on-primary",
+      },
+      tonal: {
+        base: "bg-secondary-container",
+        icon: "text-on-secondary-container",
+        stateLayer: "bg-on-secondary-container",
+      },
       outlined: {
         base: "bg-transparent border [--press-outline:1px] border-outline-variant",
         icon: "text-on-surface-variant",
+        stateLayer: "bg-on-surface-variant",
       },
     },
     // Width and height as a pair, never `size-*`: a caller's `h-8 w-8` then
-    // wins through the merge. `xsmall` and `small` draw less than Material's
-    // 48dp target, so a centred, invisible `::before` answers for them: 48
-    // by 48, or the button's own box where a connected group stretches it.
+    // wins through the merge.
     size: {
-      xsmall: {
-        base: "w-8 h-8 before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']",
-      },
-      small: {
-        base: "w-10 h-10 before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']",
-      },
+      xsmall: { base: "w-8 h-8" },
+      small: { base: "w-10 h-10" },
       medium: { base: "w-14 h-14" },
       large: { base: "w-24 h-24" },
       xlarge: { base: "w-34 h-34" },
     },
-    isContained: {
-      false: {},
-      true: {},
+    // The corners, by name, whole: at rest, pressed and selected, from the
+    // size's corner measures (the rules below). `none` is a
+    // button whose corners are its connected group's.
+    shape: {
+      round:
+        "rounded-(--button-corner-full) data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-square)",
+      none: {},
+    },
+    // What a press does to the whole button. `dip` is the kit's 97 %
+    // (`DESIGN.md`, "Motion"); `none` leaves it still, as a button of a
+    // standard group is, which widens instead. The dip comes with the growth
+    // of the `::before` that keeps the press under the pointer (`motion.ts`,
+    // `pressArea`): a dip at another depth writes its own.
+    press: {
+      dip: `${pressMotion.dip} ${pressArea.target}`,
+      none: {},
+    },
+    // The prop `isContained`: `own` where it is left out (the variant's own
+    // look), `drawn` where it is true, `none` where it is false. Named, since
+    // `tv` does not tell a boolean left out from `false`.
+    container: {
+      own: {},
+      drawn: {},
+      none: {},
     },
     // `none` is the default button; a toggle is `unselected` or `selected`.
     selection: {
@@ -73,118 +115,243 @@ const styles = tv({
       false: {},
     },
   },
+  // In this order, since a later rule wins: a container drawn, a toggle's
+  // colours, a container taken away, disabled.
   compoundVariants: [
+    // What a size gives the pointer, kept apart from its value so that a
+    // project's own width and height do not lose it. `xsmall` and `small`
+    // draw less than Material's 48dp target, so a centred, invisible
+    // `::before` answers for them: 48 by 48, or the button's own box where a
+    // connected group stretches it. The others answer over their own box.
     {
-      isContained: false,
-      variant: "standard",
-      class: { base: "bg-transparent", icon: "text-on-surface-variant" },
+      size: ["xsmall", "small"],
+      class: { base: "before:absolute before:inset-[min(50%-1.5rem,-1*var(--press-outline,0px))] before:content-['']" },
     },
-    {
-      isContained: false,
-      variant: "filled",
-      class: { base: "bg-transparent", icon: "text-primary" },
-    },
-    {
-      isContained: false,
-      variant: "tonal",
-      class: { base: "bg-transparent", icon: "text-secondary" },
-    },
-    {
-      isContained: true,
-      variant: "standard",
-      class: {
-        base: "bg-surface-container-lowest shadow-elevation-1",
-        icon: "text-on-surface",
-      },
-    },
-    {
-      isContained: true,
-      variant: "filled",
-      class: { base: "bg-primary", icon: "text-on-primary" },
-    },
-    {
-      isContained: true,
-      variant: "tonal",
-      class: {
-        base: "bg-secondary-container",
-        icon: "text-on-secondary-container",
-      },
-    },
-    {
-      isContained: true,
-      variant: "outlined",
-      class: { base: "bg-surface", icon: "text-on-surface" },
-    },
+    { size: ["medium", "large", "xlarge"], class: { base: pressArea.box } },
+    // And what it gives a shape: Button's three corner measures. Full stops at
+    // three quarters of the height, so that its bounce is seen (`Button.tsx`).
+    { size: "xsmall", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(6))] [--button-corner-square:var(--md-sys-shape-corner-medium)] [--button-corner-pressed:var(--md-sys-shape-corner-small)]" } },
+    { size: "small", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(7.5))] [--button-corner-square:var(--md-sys-shape-corner-medium)] [--button-corner-pressed:var(--md-sys-shape-corner-small)]" } },
+    { size: "medium", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(10.5))] [--button-corner-square:var(--md-sys-shape-corner-large)] [--button-corner-pressed:var(--md-sys-shape-corner-medium)]" } },
+    { size: "large", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(18))] [--button-corner-square:var(--md-sys-shape-corner-extra-large)] [--button-corner-pressed:var(--md-sys-shape-corner-large)]" } },
+    { size: "xlarge", class: { base: "[--button-corner-full:min(var(--md-sys-shape-corner-full),--spacing(25.5))] [--button-corner-square:var(--md-sys-shape-corner-extra-large)] [--button-corner-pressed:var(--md-sys-shape-corner-large)]" } },
     // The outline's width follows the size.
     { variant: "outlined", size: "large", class: { base: "border-2 [--press-outline:2px]" } },
     { variant: "outlined", size: "xlarge", class: { base: "border-3 [--press-outline:3px]" } },
+    {
+      variant: "standard",
+      container: "drawn",
+      class: {
+        base: "bg-surface-container-lowest shadow-elevation-1",
+        icon: "text-on-surface",
+        stateLayer: "bg-on-surface",
+      },
+    },
+    {
+      variant: "outlined",
+      container: "drawn",
+      class: { base: "bg-surface", icon: "text-on-surface", stateLayer: "bg-on-surface" },
+    },
     // Toggle
     {
-      selection: "unselected",
-      isContained: true,
       variant: "filled",
-      class: { base: "bg-surface-container", icon: "text-on-surface-variant" },
+      selection: "unselected",
+      class: {
+        base: "bg-surface-container",
+        icon: "text-on-surface-variant",
+        stateLayer: "bg-on-surface-variant",
+      },
     },
     {
-      selection: "selected",
-      isContained: true,
       variant: "tonal",
-      class: { base: "bg-secondary", icon: "text-on-secondary" },
+      selection: "selected",
+      class: { base: "bg-secondary", icon: "text-on-secondary", stateLayer: "bg-on-secondary" },
     },
     {
-      selection: "selected",
       variant: "outlined",
+      selection: "selected",
       class: {
         base: "bg-inverse-surface border-transparent",
         icon: "text-inverse-on-surface",
+        stateLayer: "bg-inverse-on-surface",
+      },
+    },
+    // The layer reads the icon's component token
+    // (`md.comp.icon-button.standard.selected.*`) as the icon does: a theme
+    // that points the icon elsewhere moves the layer with it.
+    {
+      variant: "standard",
+      selection: "selected",
+      class: {
+        icon: "text-[color:var(--md-comp-icon-button-standard-selected-icon-color,var(--md-sys-color-primary))]",
+        stateLayer:
+          "bg-[color:var(--md-comp-icon-button-standard-selected-icon-color,var(--md-sys-color-primary))]",
       },
     },
     {
-      selection: "selected",
-      isContained: false,
       variant: "standard",
-      class: { icon: "text-[color:var(--md-comp-icon-button-standard-selected-icon-color,var(--md-sys-color-primary))]" },
-    },
-    {
       selection: "selected",
-      isContained: true,
-      variant: "standard",
+      container: "drawn",
       class: {
         base: "bg-secondary-container",
         icon: "text-on-secondary-container",
+        stateLayer: "bg-on-secondary-container",
       },
+    },
+    {
+      variant: "filled",
+      container: "none",
+      class: { base: "bg-transparent", icon: "text-primary", stateLayer: "bg-primary" },
+    },
+    {
+      variant: "tonal",
+      container: "none",
+      class: { base: "bg-transparent", icon: "text-secondary", stateLayer: "bg-secondary" },
     },
     // Disabled: the icon at 38 %, a drawn container at 10 %
     // (`md.comp.icon-button.disabled.container.opacity`), never the whole
     // button dimmed.
     {
       isDisabled: true,
-      class: { base: "pointer-events-none", icon: "text-on-surface/38" },
+      class: {
+        base: "pointer-events-none bg-on-surface/10 shadow-none",
+        icon: "text-on-surface/38",
+      },
     },
+    { isDisabled: true, variant: ["standard", "outlined"], class: { base: "bg-transparent" } },
+    { isDisabled: true, container: "none", class: { base: "bg-transparent" } },
+    { isDisabled: true, container: "drawn", class: { base: "bg-on-surface/10" } },
     {
       isDisabled: true,
-      isContained: true,
-      class: { base: "bg-on-surface/10 shadow-none" },
-    },
-    {
-      isDisabled: true,
-      selection: "selected",
       variant: "outlined",
+      selection: "selected",
       class: { base: "bg-on-surface/10" },
     },
   ],
   defaultVariants: {
     variant: "filled",
     size: "small",
-    isContained: false,
+    shape: "round",
+    press: "dip",
+    container: "own",
     selection: "none",
     isDisabled: false,
   },
 });
 
-type IconButtonVariant = "standard" | "filled" | "tonal" | "outlined";
+/** The type of an icon button recipe: Material's, or a project's extension of it. */
+export type IconButtonRecipe = typeof iconButtonRecipe;
+
+/**
+ * The names `shape` takes: `round`, Material's default. A project that adds a
+ * shape to its recipe adds its name here (`extendIconButtonRecipe` shows how).
+ */
+export interface IconButtonShapes {
+  round: true;
+}
+
+/** The names `variant` takes: Material's four, open as `IconButtonShapes` is. */
+export interface IconButtonVariants {
+  standard: true;
+  filled: true;
+  tonal: true;
+  outlined: true;
+}
+
+type IconButtonVariant = keyof IconButtonVariants;
+type IconButtonShape = keyof IconButtonShapes;
 type IconButtonSize = ButtonSize;
 type IconButtonSelection = "none" | "unselected" | "selected";
+/** What a press does to the whole button (the recipe's `press` axis). */
+type IconButtonPress = "dip" | "none";
+/** What `isContained` asks (the recipe's `container` axis). */
+type IconButtonContainer = "own" | "drawn" | "none";
+
+/** What a project adds to an icon button's recipe, or puts in place of a value
+ *  of it: `RecipeExtension` says what each part does. */
+export type IconButtonRecipeExtension = RecipeExtension<
+  "base" | "stateLayer" | "icon",
+  {
+    variant: IconButtonVariant;
+    size: IconButtonSize;
+    shape: IconButtonShape | "none";
+    press: IconButtonPress;
+    container: IconButtonContainer;
+  },
+  {
+    selection?: IconButtonSelection | IconButtonSelection[];
+    isDisabled?: boolean;
+  },
+  {
+    variant: IconButtonVariant;
+    size: IconButtonSize;
+    shape: IconButtonShape;
+    press: IconButtonPress;
+    container: IconButtonContainer;
+  }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    iconButton: IconButtonRecipe;
+  }
+}
+
+/**
+ * A project's icon button: a recipe (Material's unless another is given) with
+ * the project's values added, or put in place of those of the same name. Given
+ * to `RecipesProvider` as `iconButton`, with the project's other recipes,
+ * every icon button under it is drawn with it.
+ *
+ *   const iconButton = extendIconButtonRecipe({
+ *     variants: {
+ *       shape: { cut: "rounded-none rounded-tr-[12px] rounded-bl-[12px] [corner-shape:bevel]" },
+ *       variant: {
+ *         quiet: { base: "bg-surface-container-high", icon: "text-on-surface", stateLayer: "bg-on-surface" },
+ *       },
+ *     },
+ *     compoundVariants: [
+ *       {
+ *         variant: "quiet",
+ *         selection: "selected",
+ *         class: { base: "bg-tertiary", icon: "text-on-tertiary", stateLayer: "bg-on-tertiary" },
+ *       },
+ *       { variant: "quiet", container: "none", class: { base: "bg-transparent" } },
+ *     ],
+ *     defaultVariants: { shape: "cut" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/IconButton" {
+ *     interface IconButtonShapes { cut: true }
+ *     interface IconButtonVariants { quiet: true }
+ *   }
+ *
+ * What a value may read is the button's state as React Aria marks it, and the
+ * size's three corner measures, as in `extendButtonRecipe` (`Button.tsx`).
+ *
+ * A variant of the project's, new or in the place of one of Material's, says
+ * itself, with a rule each, what it is where Material's differ:
+ * `selection: "selected"` (without it a toggle's two states look alike),
+ * `container: "none"` and `"drawn"` (without them `isContained` changes
+ * nothing), and `isDisabled: true` where the grey container of a disabled
+ * button is not wanted. Nothing warns of one left out.
+ *
+ * A size of the project's own (`variants.size.small`) keeps the 48dp target
+ * and the size's corner measures, which are rules of the recipe. The icon's size is not the recipe's.
+ */
+export function extendIconButtonRecipe(
+  extension: IconButtonRecipeExtension,
+  from: IconButtonRecipe = iconButtonRecipe,
+): IconButtonRecipe {
+  return extendRecipe("IconButton", from, extension);
+}
+
+/** A recipe for the icon buttons under it alone. It wins over
+    `RecipesProvider`, the usual way, wherever each one sits; empty where none
+    is given. */
+export const IconButtonRecipeContext = createContext<IconButtonRecipe | null>(null);
 
 /** Material's icon size in each container (`md.comp.icon-button.<size>.icon.size`). */
 const iconSizes: Record<IconButtonSize, number> = {
@@ -196,13 +363,20 @@ const iconSizes: Record<IconButtonSize, number> = {
 };
 
 type BaseIconButtonProps = {
-  /** The colour style. Default `filled`, Material's. */
+  /** The colour style: Material's four, or one the project named in its
+   *  recipe. Left out, it is the recipe's default: `filled` in Material's. */
   variant?: IconButtonVariant;
   /**
    * Material's five sizes: 32, 40, 56, 96 and 136 pixels square. Default
    * `small`, Material's, or the size of the group the button is in.
    */
   size?: IconButtonSize;
+  /**
+   * `round`, Material's default, or a shape the project named in its recipe
+   * (`extendIconButtonRecipe`). Left out, it is the recipe's default. A button
+   * of a connected group keeps its group's corners.
+   */
+  shape?: IconButtonShape;
   /**
    * Draws the container. Left out, `filled` and `tonal` draw theirs, as
    * Material's do, and `standard` and `outlined` draw none.
@@ -221,6 +395,7 @@ type BaseIconButtonProps = {
   /** Classes for the named parts. */
   classNames?: {
     icon?: string;
+    stateLayer?: string;
   };
 };
 
@@ -250,7 +425,11 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
 /**
  * MD3 icon button: a default button, a link with `href`, or a toggle with
  * `isToggle`, in Material's four colour styles (`variant`: standard, filled,
- * tonal, outlined) and five sizes (`size`).
+ * tonal, outlined) and five sizes (`size`). Those names and their defaults are
+ * Material's recipe (`iconButtonRecipe`); a project adds its own shapes and
+ * variants, changes a default, and turns the dip off, with
+ * `extendIconButtonRecipe` and `RecipesProvider` (`docs/theming.md`,
+ * "A component's recipe").
  *
  * | `size` | container | icon | outlined outline |
  * | --- | --- | --- | --- |
@@ -277,19 +456,25 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
  * In a `ButtonGroup` it takes the group's size where it sets none, and the
  * group's corners (connected) or pressed width (standard).
  *
+ * Corners, which bounce from one to the next (`DESIGN.md`, "Motion"): full at
+ * rest, 8/8/12/16/16dp pressed, and 12/12/16/28/28dp selected. A `className`
+ * that gives other corners gives the `data-pressed:` and `data-selected:`
+ * ones too.
+ *
  * **Badge.** `badge` draws the kit's `Badge` on the icon's top trailing
  * corner, and its words follow the label in the button's name ("Notifications,
  * 3"; "Notifications, New notification" for `badge` true), as Material's
  * badges page asks. Material suggests the small badge where room is tight, as
- * in an app bar.
+ * in an app bar. A badge that is cleared shrinks and fades away.
  *
  * Parts, each with its `data-slot` and its key in `classNames`: `icon`
- * (`icon-button-icon`). The root is `data-slot="icon-button"` with
- * `data-variant` and `data-size`, and takes `className`.
+ * (`icon-button-icon`), `stateLayer` (`state-layer`). The root is
+ * `data-slot="icon-button"` with `data-variant`, `data-size` and `data-shape`,
+ * and takes `className`.
  *
  * Gaps against Material's pages, by name:
- * - **Square shape**: every button here is round.
- * - **Shape morphs** when pressed and when selected.
+ * - **Square shape**: Material's is not built; every button here is round
+ *   at rest, unless the project's recipe names a shape.
  * - **Narrow and wide widths**: every size is square, Material's default
  *   width.
  * - **Tooltip on hover**: Material's web button shows its label in a tooltip.
@@ -301,7 +486,8 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
  * Not Material's:
  * - **Press**: a pressed button dips to 97 % (`DESIGN.md`, "Motion"), and
  *   stays so while a menu or a popover it opened is open. In a standard
- *   `ButtonGroup` it widens, as Material's does, and does not dip.
+ *   `ButtonGroup` it widens, as Material's does, and does not dip. The dip is
+ *   the recipe's `press` axis (`dip`, the default, or `none`).
  * - **`isContained`**: `isContained={false}` on `filled` or `tonal` draws only
  *   the icon, in `primary` or `secondary`; `isContained` on `standard` draws
  *   a `surface-container-lowest` container at elevation 1, and on `outlined`
@@ -320,24 +506,50 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
 
 IconButton.displayName = "IconButton";
 
-/** The size an icon button draws at, what its group adds, and its dip: a
- *  standard group widens the button that is pressed instead. */
-function useGroupLayout(sizeProp: IconButtonSize | undefined) {
-  const group = useContext(ButtonGroupContext);
-  const size = sizeProp ?? group?.size ?? "small";
-  const groupStyles =
-    group?.variant === "connected"
-      ? connectedItemStyles[size]
-      : group?.variant === "standard"
-        ? standardPressedIconButtonStyles[size]
-        : "";
-  const press =
-    group?.variant === "standard"
-      ? ""
-      : `${pressMotion.all} ${
-          size === "xsmall" || size === "small" ? pressArea.target : pressArea.own
-        }`;
-  return { size, layout: `${groupStyles} ${press}` };
+/** What a recipe is called with, where a name may be a project's own. */
+type Look = Parameters<IconButtonRecipe>[0];
+
+type Styling = Pick<BaseIconButtonProps, "variant" | "size" | "shape" | "isContained">;
+
+/**
+ * How an icon button is drawn: its recipe asked with one look, the same for
+ * the root and for each part, and what its group adds. No axis is defaulted
+ * here: what a button leaves out is the recipe's.
+ */
+function useIconButtonStyles({ variant: variantProp, size: sizeProp, shape, isContained }: Styling) {
+  const recipe = useRecipe("iconButton", IconButtonRecipeContext, iconButtonRecipe);
+  const defaults = configOf(recipe).defaultVariants as {
+    variant: IconButtonVariant;
+    size: IconButtonSize;
+    shape: IconButtonShape;
+  };
+  const group = useButtonGroup();
+  const variant = variantProp ?? defaults.variant;
+  const size = sizeProp ?? group?.size ?? defaults.size;
+  // A connected group gives the corners; a standard one widens the button
+  // that is pressed instead of dipping it.
+  const recipeShape = group?.givesCorners ? "none" : shape;
+  sayUnknownNames("IconButton", recipe, { variant, size, shape: recipeShape });
+  return {
+    size,
+    layout: group?.classes("iconButton", size) ?? "",
+    dataProps: {
+      "data-slot": "icon-button",
+      "data-variant": variant,
+      "data-size": size,
+      "data-shape": shape ?? defaults.shape,
+    },
+    parts: (selection: IconButtonSelection, isDisabled: boolean | undefined) =>
+      recipe({
+        variant,
+        size,
+        shape: recipeShape,
+        press: group?.takesPress ? "none" : undefined,
+        container: isContained === undefined ? undefined : isContained ? "drawn" : "none",
+        selection,
+        isDisabled,
+      } as Look),
+  };
 }
 
 /** The button's name with its badge's words after it. */
@@ -350,56 +562,36 @@ function nameWithBadge(
   return text === undefined ? ariaLabel : `${ariaLabel}, ${text}`;
 }
 
-/** Material's filled and tonal buttons draw their container. */
-function resolveContained(
-  isContained: boolean | undefined,
-  variant: IconButtonVariant,
-) {
-  return isContained ?? (variant === "filled" || variant === "tonal");
-}
-
 type IconButtonContentProps = {
   icon: IconComponent;
   badge?: BadgeValue;
-  variant: IconButtonVariant;
   size: IconButtonSize;
-  isContained: boolean;
-  selection: IconButtonSelection;
-  className?: string;
-} & Partial<IconButtonRenderProps>;
+  parts: ReturnType<IconButtonRecipe>;
+  classNames?: BaseIconButtonProps["classNames"];
+};
 
 function IconButtonContent({
   icon: Icon,
   badge,
-  variant,
   size,
-  isContained,
-  selection,
-  className,
-  isPressed,
-  isHovered,
-  isFocusVisible,
-  isDisabled,
+  parts,
+  classNames,
 }: IconButtonContentProps) {
-  const { icon } = styles({ variant, size, isContained, selection, isDisabled });
+  const { shown, leaving } = useLeaving(hasBadge(badge) ? badge : undefined);
   return (
     <>
-      {/* The root does not clip, so that the target may reach beyond it: the
-          layer takes the rounding itself. */}
-      <StateLayer
-        color={getStateLayerColor(isContained, variant, selection)}
-        isPressed={isPressed}
-        isHovered={isHovered}
-        isFocusVisible={isFocusVisible}
-        className={
-          !isContained && variant === "standard" && selection === "selected"
-            ? `rounded-[inherit] ${SELECTED_STANDARD_LAYER}`
-            : "rounded-[inherit]"
-        }
+      <div
+        data-slot="state-layer"
+        className={parts.stateLayer({ className: classNames?.stateLayer })}
       />
-      <span data-slot="icon-button-icon" className={icon({ className })}>
+      <span
+        data-slot="icon-button-icon"
+        className={parts.icon({ className: classNames?.icon })}
+      >
         <Icon size={iconSizes[size]} />
-        {badge !== undefined ? <Badge value={badge} anchored /> : null}
+        {shown !== undefined ? (
+          <Badge {...leaving} value={shown} anchored />
+        ) : null}
       </span>
     </>
   );
@@ -412,9 +604,10 @@ const StandardIconButton = forwardRef<
   const {
     className,
     classNames,
-    isContained: isContainedProp,
-    variant = "filled",
+    isContained,
+    variant,
     size: sizeProp,
+    shape,
     icon,
     badge,
     badgeLabel,
@@ -426,28 +619,27 @@ const StandardIconButton = forwardRef<
     download,
     ...buttonProps
   } = props;
-  const isContained = resolveContained(isContainedProp, variant);
-  const { size, layout } = useGroupLayout(sizeProp);
+  const { size, layout, dataProps, parts } = useIconButtonStyles({
+    variant,
+    size: sizeProp,
+    shape,
+    isContained,
+  });
   const ariaLabel = nameWithBadge(label, badge, badgeLabel);
 
   const baseStyles = composeRenderProps(
     className,
     (className, { isDisabled }: IconButtonRenderProps) =>
-      styles({ variant, size, isContained, isDisabled }).base({
-        className: [layout, className],
-      }),
+      parts("none", isDisabled).base({ className: [layout, className] }),
   );
 
   const content = (renderProps: IconButtonRenderProps) => (
     <IconButtonContent
-      {...renderProps}
       icon={icon}
       badge={badge}
-      variant={variant}
       size={size}
-      isContained={isContained}
-      selection="none"
-      className={classNames?.icon}
+      parts={parts("none", renderProps.isDisabled)}
+      classNames={classNames}
     />
   );
 
@@ -458,9 +650,7 @@ const StandardIconButton = forwardRef<
       buttonProps;
     return (
       <AriaLink
-        data-slot="icon-button"
-        data-variant={variant}
-        data-size={size}
+        {...dataProps}
         href={href}
         target={target}
         rel={rel}
@@ -482,9 +672,7 @@ const StandardIconButton = forwardRef<
 
   return (
     <AriaButton
-      data-slot="icon-button"
-      data-variant={variant}
-      data-size={size}
+      {...dataProps}
       {...buttonProps}
       className={baseStyles}
       aria-label={ariaLabel}
@@ -500,9 +688,10 @@ StandardIconButton.displayName = "StandardIconButton";
 const ToggleIconButton = forwardRef<HTMLButtonElement, ToggleIconButtonProps>(
   (props, ref) => {
     const {
-      isContained: isContainedProp,
-      variant = "filled",
+      isContained,
+      variant,
       size: sizeProp,
+      shape,
       className,
       classNames,
       icon,
@@ -512,27 +701,25 @@ const ToggleIconButton = forwardRef<HTMLButtonElement, ToggleIconButtonProps>(
       "aria-label": label,
       ...toggleButtonProps
     } = props;
-    const isContained = resolveContained(isContainedProp, variant);
-    const { size, layout } = useGroupLayout(sizeProp);
+    const { size, layout, dataProps, parts } = useIconButtonStyles({
+      variant,
+      size: sizeProp,
+      shape,
+      isContained,
+    });
     const ariaLabel = nameWithBadge(label, badge, badgeLabel);
 
     const baseStyles = composeRenderProps(
       className,
       (className, { isSelected, isDisabled }) =>
-        styles({
-          variant,
-          size,
-          isContained,
-          isDisabled,
-          selection: isSelected ? "selected" : "unselected",
-        }).base({ className: [layout, className] }),
+        parts(isSelected ? "selected" : "unselected", isDisabled).base({
+          className: [layout, className],
+        }),
     );
 
     return (
       <AriaToggleButton
-        data-slot="icon-button"
-        data-variant={variant}
-        data-size={size}
+        {...dataProps}
         {...toggleButtonProps}
         // Only a controlled toggle hands `isSelected` on: `undefined` would
         // be read as uncontrolled anyway, and `false` must not be invented.
@@ -543,14 +730,11 @@ const ToggleIconButton = forwardRef<HTMLButtonElement, ToggleIconButtonProps>(
       >
         {(renderProps) => (
           <IconButtonContent
-            {...renderProps}
             icon={icon}
             badge={badge}
-            variant={variant}
             size={size}
-            isContained={isContained}
-            selection={renderProps.isSelected ? "selected" : "unselected"}
-            className={classNames?.icon}
+            parts={parts(renderProps.isSelected ? "selected" : "unselected", renderProps.isDisabled)}
+            classNames={classNames}
           />
         )}
       </AriaToggleButton>
@@ -559,46 +743,6 @@ const ToggleIconButton = forwardRef<HTMLButtonElement, ToggleIconButtonProps>(
 );
 
 ToggleIconButton.displayName = "ToggleIconButton";
-
-// A selected, uncontained standard button tints its layer with its icon's
-// component token (`md.comp.icon-button.standard.selected.*`), whose default
-// is the `primary` getStateLayerColor gives: a theme that points the icon
-// elsewhere moves the layer with it.
-const SELECTED_STANDARD_LAYER =
-  "bg-[color:var(--md-comp-icon-button-standard-selected-icon-color,var(--md-sys-color-primary))]";
-
-// The layer tints with the content colour of the state it is drawn in: a
-// primary-coloured layer over a `bg-primary` button would be invisible.
-function getStateLayerColor(
-  isContained: boolean,
-  variant: IconButtonVariant,
-  selection: IconButtonSelection,
-): StateLayerColor {
-  const isSelected = selection === "selected";
-  if (variant === "outlined" && isSelected) return "inverse-on-surface";
-  if (isContained) {
-    switch (variant) {
-      case "filled":
-        return selection === "unselected" ? "on-surface-variant" : "on-primary";
-      case "tonal":
-        return isSelected ? "on-secondary" : "on-secondary-container";
-      case "standard":
-        return isSelected ? "on-secondary-container" : "on-surface";
-      default:
-        return "on-surface";
-    }
-  }
-  switch (variant) {
-    case "filled":
-      return "primary";
-    case "tonal":
-      return "secondary";
-    case "standard":
-      return isSelected ? "primary" : "on-surface-variant";
-    default:
-      return "on-surface-variant";
-  }
-}
 
 export default IconButton;
 export { IconButton };

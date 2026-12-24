@@ -1,7 +1,8 @@
 /**
  * The look's motion parts, the one file of the components that imports Motion (`motion/react`; `test/look.test.ts` refuses any other):
  * what moves on the board, by its motion rule (`DESIGN.md`, *Motion*), decided by `motionOf` (`src/lib/motion.ts`). `MotionRoot` loads
- * Motion's features once the first page is drawn, so they are not in Home's first load; `MovingGroup` holds the items of one list and
+ * Motion's features once the first page is drawn, so they are not in Home's first load, and gives the kit the board's recipes, which hold a
+ * table's and a grid list's rows still; `MovingGroup` holds the items of one list and
  * `Moving` is one of them, a card that rises in and closes the gap by its place, or a row that rises in and folds; `useEmptied` says when
  * the list's empty form may be drawn, after the last item has gone; and `PageFade` brings a page's content in when the person moves to
  * another page, rising, or along its tabs the way they went. Whoever asked their system for reduced motion sees none of it: items come
@@ -9,18 +10,31 @@
  */
 import { AnimatePresence, LayoutGroup, LazyMotion, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ComponentPropsWithoutRef, type ComponentType, type ElementType, type ReactNode } from 'react';
+import { RecipesProvider } from '@/components/ui/ds';
+import { extendGridListRecipe } from '@/components/ui/ds/components/GridList';
+import { extendTableRecipe } from '@/components/ui/ds/components/Table';
 import { MOTION, motionOf, type PageWay } from '@/lib/motion';
 import { travelling } from './Travelled';
 
 /** Motion's features, loaded when the root first draws and kept: a dynamic import, so the first chunk does not carry them. */
 const loadFeatures = () => import('@/lib/motionFeatures').then((file) => file.default);
 
+/** What holds a kit's set of rows still: the time its rows would glide for, unset, so the kit draws another order at once. */
+const STILL_ROWS = { slots: { base: 'motion-safe:data-glides:[--glide-time:initial]' } };
+
+/** The board's recipes over the kit's: a table's and a grid list's rows never travel, since a sort is a new page of results. */
+const RECIPES = { table: extendTableRecipe(STILL_ROWS), gridList: extendGridListRecipe(STILL_ROWS) };
+
 /**
- * Motion for everything under it, its `children`: the lean `m` parts draw at once, and their features load after. The board's frame
- * and each story's stage hold one.
+ * Motion for everything under it, its `children`: the lean `m` parts draw at once, and their features load after; and the board's
+ * recipes for the kit's own motion. The board's frame and each story's stage hold one.
  */
 export function MotionRoot({ children }: { children: ReactNode }) {
-  return <LazyMotion features={loadFeatures}>{children}</LazyMotion>;
+  return (
+    <LazyMotion features={loadFeatures}>
+      <RecipesProvider recipes={RECIPES}>{children}</RecipesProvider>
+    </LazyMotion>
+  );
 }
 
 /**

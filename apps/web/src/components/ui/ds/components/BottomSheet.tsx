@@ -1,10 +1,10 @@
 "use client";
 
 import {
+  createContext,
   useId,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -13,13 +13,23 @@ import {
   Modal as AriaModal,
   ModalOverlay,
 } from "react-aria-components";
-import { cn, tv } from "../utils";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
 import { ChevronDownIcon, XIcon } from "../icons";
-import { scrimMotion, slideMotion } from "../motion";
+import { scrimMotion, slideMotion, useSwipe } from "../motion";
 import IconButton from "./IconButton";
 import { Body, Title } from "../primitives/Typography";
 
-const styles = tv({
+/**
+ * Material's bottom sheet, as a recipe: its parts (`slots`), and no axis. It is
+ * the one drawn where neither `BottomSheetRecipeContext` nor `RecipesProvider`
+ * gives one; a project's own is `extendBottomSheetRecipe`.
+ *
+ * Where the sheet stands and how high it is (`variant`, `height`, `hasHandle`,
+ * `isOpen`) is not its look: only a rule names it.
+ */
+export const bottomSheetRecipe = tv({
   slots: {
     // Full window width up to 640dp; above a 640dp window, 56dp side margins.
     base: [
@@ -42,11 +52,14 @@ const styles = tv({
     ],
     header: "flex shrink-0 items-center justify-between gap-2 px-6 pb-2",
     content: "min-h-0 grow overflow-y-auto px-6 pb-6",
+    // The modal sheet's two: what darkens the page, and the box that slides.
+    scrim: ["bg-scrim/50 fixed inset-0 z-50", scrimMotion],
+    panel: ["fixed inset-x-0 bottom-0 flex flex-col", slideMotion.bottom],
   },
   variants: {
     variant: {
       standard: {
-        base: "absolute inset-x-0 bottom-0 z-10 transition-[transform,visibility] duration-medium-2 ease-emphasized motion-reduce:transition-none",
+        base: "absolute inset-x-0 bottom-0 z-10 transition-[translate,visibility] duration-[var(--swipe-ms,var(--md3-duration-medium-2))] ease-[var(--swipe-ease,var(--md-sys-motion-easing-emphasized))] motion-reduce:transition-none",
       },
       modal: {},
     },
@@ -58,6 +71,7 @@ const styles = tv({
       true: {},
       false: { base: "pt-6" },
     },
+    isOpen: { true: {}, false: {} },
   },
   compoundVariants: [
     // A modal sheet opens at most half the screen high, and pulls up to the
@@ -85,21 +99,90 @@ const styles = tv({
       height: "expanded",
       class: { base: "h-[calc(100%-72px)] min-[641px]:h-[calc(100%-56px)]" },
     },
+    // Closed, a standard sheet is still there, below its container.
+    {
+      variant: "standard",
+      isOpen: true,
+      class: { base: "visible [translate:var(--swipe)]" },
+    },
+    {
+      variant: "standard",
+      isOpen: false,
+      class: { base: "invisible translate-y-full" },
+    },
   ],
   defaultVariants: {
     variant: "standard",
     height: "partial",
     hasHandle: true,
+    isOpen: true,
   },
 });
 
 export type BottomSheetHeight = "partial" | "expanded";
 
-/** How far, in px, the handle has to travel before a release counts as a drag
-    to another height rather than a press. */
+/** The type of a bottom sheet's recipe: the kit's, or a project's extension of it. */
+export type BottomSheetRecipe = typeof bottomSheetRecipe;
+
+type BottomSheetPart =
+  | "dragHandle"
+  | "dragHandlePill"
+  | "header"
+  | "content"
+  | "scrim"
+  | "panel";
+
+/** What a project adds to a bottom sheet's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type BottomSheetRecipeExtension = RecipeExtension<
+  "base" | BottomSheetPart,
+  Record<never, never>,
+  {
+    variant?: "standard" | "modal";
+    height?: BottomSheetHeight;
+    hasHandle?: boolean;
+    isOpen?: boolean;
+  }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    bottomSheet: BottomSheetRecipe;
+  }
+}
+
+/**
+ * A project's bottom sheet: a recipe (Material's unless another is given) with
+ * the project's classes added to its parts. Given to `RecipesProvider` as
+ * `bottomSheet`, every bottom sheet under it is drawn with it.
+ *
+ *   const bottomSheet = extendBottomSheetRecipe({
+ *     slots: { base: "rounded-t-none", dragHandlePill: "bg-primary" },
+ *     compoundVariants: [{ variant: "modal", class: { base: "border-t-4 border-primary" } }],
+ *   });
+ *
+ * It has no axis. A rule may name `variant` (`standard`, `modal`), `height`
+ * (`partial`, `expanded`), `hasHandle` and `isOpen`: that is how the modal sheet
+ * alone is restyled. Its rule comes after Material's and wins where both set
+ * the same property, so leave the heights and the place out of it. A base of
+ * another colour sets `--md3-field-notch` to it too, which is what an outlined
+ * field's label is cut out with. `scrim` and `panel`, the box that slides, are
+ * the modal sheet's, and their motion is the kit's.
+ */
+export function extendBottomSheetRecipe(
+  extension: BottomSheetRecipeExtension,
+  from: BottomSheetRecipe = bottomSheetRecipe,
+): BottomSheetRecipe {
+  return extendRecipe("BottomSheet", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const BottomSheetRecipeContext = createContext<BottomSheetRecipe | null>(null);
+
+/** How far, in px, a slow drag of the handle has to travel to move the sheet
+    to another height, or to close it. A flick needs no distance. */
 const DRAG_THRESHOLD = 48;
-/** Movement under this is a press, and leaves the pointer to the button. */
-const DRAG_SLOP = 4;
 
 export type BottomSheetProps = {
   children: ReactNode;
@@ -108,7 +191,7 @@ export type BottomSheetProps = {
   variant?: "standard" | "modal";
   isOpen: boolean;
   /** Called when the sheet asks to close: the scrim, Escape, the close
-      button, a drag below its lowest height, or the handle of a sheet with a
+      button, a swipe below its lowest height, or the handle of a sheet with a
       single height. */
   onClose?: () => void;
   /** A header row above the content. A string also names the modal sheet. */
@@ -119,10 +202,12 @@ export type BottomSheetProps = {
    */
   "aria-label"?: string;
   modalProps?: {
-    /** Whether a press on the scrim closes the sheet. Default true. */
+    /** Whether a press on the scrim, or a swipe down, closes the sheet.
+        Default true. */
     isDismissable?: boolean;
   };
-  /** Show the drag handle. Default true. */
+  /** Show the drag handle. Default true. A swipe starts on the handle: a
+      sheet without one cannot be swiped. */
   showDragHandle?: boolean;
   /** The drag handle's accessible name. Default "Drag handle". */
   dragHandleLabel?: string;
@@ -137,7 +222,7 @@ export type BottomSheetProps = {
   onHeightChange?: (height: BottomSheetHeight) => void;
   className?: string;
   /** Classes for the parts, keyed by slot. */
-  classNames?: { dragHandle?: string; header?: string; content?: string };
+  classNames?: Partial<Record<BottomSheetPart, string>>;
 };
 
 const DEFAULT_HEIGHTS: readonly BottomSheetHeight[] = ["partial", "expanded"];
@@ -153,11 +238,12 @@ const DEFAULT_HEIGHTS: readonly BottomSheetHeight[] = ["partial", "expanded"];
  *    `Dialog`, the three `SideSheet`'s modal form is built from. The dialog is
  *    the sheet: it gives it the `dialog` role and a name (a string `title`, or
  *    `aria-label`), moves focus in on open, contains Tab, closes on Escape and
- *    on a press on the scrim (unless `modalProps.isDismissable` is false), and
- *    returns focus to the trigger. It slides up from the window's bottom edge
- *    with `emphasized-decelerate` over `medium-2` and back down with
- *    `emphasized-accelerate` over `short-4`, whatever opened it; neither moves
- *    under reduced motion. No animation library.
+ *    on a press on the scrim or a swipe down (unless
+ *    `modalProps.isDismissable` is false), and returns focus to the trigger.
+ *    It slides up from the window's bottom edge with `emphasized-decelerate`
+ *    over `medium-2` and back down with `emphasized-accelerate` over
+ *    `short-4`, whatever opened it; neither moves under reduced motion. No
+ *    animation library.
  *
  *   <BottomSheet variant="modal" isOpen={open} onClose={close} title="Share">…</BottomSheet>
  *   <BottomSheet isOpen={playing} aria-label="Now playing">…</BottomSheet>
@@ -182,11 +268,20 @@ const DEFAULT_HEIGHTS: readonly BottomSheetHeight[] = ["partial", "expanded"];
  * height"); `expanded` reaches the top margin, and the content scrolls inside
  * the sheet. Pressing the drag handle, or Space or Enter on it, cycles
  * `heights`, which is the single-pointer alternative to dragging Material
- * requires; with one height it closes the sheet. Dragging the handle moves
- * the sheet with the pointer and settles on the next height up or down once
- * it travelled 48px; dragged below the lowest, the sheet closes. Expanded,
- * a modal sheet shows a close button and a standard one a collapse button,
- * as Material asks of a full-screen sheet.
+ * requires; with one height it closes the sheet. Expanded, a modal sheet shows
+ * a close button and a standard one a collapse button, as Material asks of a
+ * full-screen sheet.
+ *
+ * Swipe. The sheet follows a finger, a pen or a mouse on the drag handle, the
+ * full width of its top 48dp: it slides down at its height, and grows when
+ * pulled up. A flick takes it to the next height that way, over however short
+ * a distance, and a slow drag does from 48px; below the lowest height, it
+ * closes. Let go too early, or cancelled, it returns. It goes on at the
+ * finger's speed, without a bounce, over 200 ms at most to leave and 300 to
+ * settle, and at once under reduced motion (`useSwipe`, `motion.ts`). With
+ * `modalProps.isDismissable` false no swipe closes a modal sheet. A sheet
+ * with `showDragHandle` false cannot be swiped: its content scrolls and its
+ * text is selected, as anywhere.
  *
  * Accessibility: the drag handle is a button named by `dragHandleLabel`
  * ("Drag handle" by default), the sheet's first tab stop. With two heights
@@ -205,13 +300,17 @@ const DEFAULT_HEIGHTS: readonly BottomSheetHeight[] = ["partial", "expanded"];
  * - **The standard sheet is `absolute`** in the caller's container, so a
  *   page lays it out where it belongs; `className="fixed"` pins it to the
  *   window.
- * - **A drag is not tested** by the story tests, which have no captured
- *   pointer; the press and keyboard paths that replace it are.
  *
  * Parts, each reachable through `classNames` and by `data-slot`:
- * `dragHandle` (`bottom-sheet-drag-handle`), `header`
- * (`bottom-sheet-header`) and `content` (`bottom-sheet-content`). The root
- * carries `data-slot="bottom-sheet"`, `data-variant` and `data-height`.
+ * `dragHandle` (`bottom-sheet-drag-handle`), `dragHandlePill`
+ * (`bottom-sheet-drag-handle-pill`), `header` (`bottom-sheet-header`) and
+ * `content` (`bottom-sheet-content`); of a modal sheet, `scrim`
+ * (`bottom-sheet-overlay`) and `panel` (`bottom-sheet-panel`) too. The root
+ * carries `data-slot="bottom-sheet"`, `data-variant` and `data-height`, and
+ * takes `className`.
+ *
+ * Its look is a recipe (`bottomSheetRecipe`): a project gives its own classes to
+ * a part with `extendBottomSheetRecipe` and `RecipesProvider`.
  */
 export default function BottomSheet(props: BottomSheetProps) {
   const {
@@ -257,113 +356,52 @@ export default function BottomSheet(props: BottomSheetProps) {
     else setHeight(heights[(index + 1) % heights.length]!);
   };
 
-  /** A drag that travelled `dy` px: up or down one height, or close. */
-  const settle = (dy: number) => {
-    if (dy <= -DRAG_THRESHOLD && index < heights.length - 1)
-      setHeight(heights[index + 1]!);
-    else if (dy >= DRAG_THRESHOLD && index > 0) setHeight(heights[index - 1]!);
-    else if (dy >= DRAG_THRESHOLD) onClose?.();
-  };
-
+  const isModal = variant === "modal";
+  const canSwipeClosed = !isModal || (modalProps?.isDismissable ?? true);
   const sheetRef = useRef<HTMLElement | null>(null);
-  const drag = useRef<{
-    id: number;
-    startY: number;
-    startHeight: number;
-    moving: boolean;
-    dy: number;
-  } | null>(null);
-  // Set when a drag ends, so the press that the same pointer completes on the
-  // handle does not also cycle the height.
-  const dragged = useRef(false);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const startSwipe = useSwipe({
+    edge: "bottom",
+    panel: isModal ? modalRef : sheetRef,
+    sized: sheetRef,
+    isOpen,
+    distance: () => DRAG_THRESHOLD,
+    onSwipe: (way) => {
+      const next = heights[index + (way === "away" ? -1 : 1)];
+      if (next) setHeight(next);
+      else if (way === "away" && canSwipeClosed) onClose?.();
+    },
+  });
 
-  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !sheetRef.current) return;
-    dragged.current = false;
-    drag.current = {
-      id: e.pointerId,
-      startY: e.clientY,
-      startHeight: sheetRef.current.getBoundingClientRect().height,
-      moving: false,
-      dy: 0,
-    };
-  };
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    const sheet = sheetRef.current;
-    if (d?.id !== e.pointerId || !sheet) return;
-    d.dy = e.clientY - d.startY;
-    if (!d.moving) {
-      if (Math.abs(d.dy) < DRAG_SLOP) return;
-      // Only now take the pointer: a press that never moved stays the
-      // button's, so a tap on the handle still cycles.
-      d.moving = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
-    // The sheet follows the pointer: taller as it rises, lower as it falls.
-    const room =
-      variant === "modal"
-        ? window.innerHeight
-        : (sheet.offsetParent?.getBoundingClientRect().height ??
-          window.innerHeight);
-    const next = Math.min(Math.max(d.startHeight - d.dy, 0), room);
-    sheet.style.maxHeight = "none";
-    sheet.style.height = `${next}px`;
-    sheet.style.transition = "none";
-  };
-  const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    drag.current = null;
-    if (d?.id !== e.pointerId) return;
-    if (sheetRef.current) {
-      sheetRef.current.style.maxHeight = "";
-      sheetRef.current.style.height = "";
-      sheetRef.current.style.transition = "";
-    }
-    if (d.moving) {
-      dragged.current = true;
-      if (e.currentTarget.hasPointerCapture(e.pointerId))
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      if (e.type === "pointerup") settle(d.dy);
-    }
-  };
-
-  const s = styles({ variant, height, hasHandle: showDragHandle });
+  const recipe = useRecipe("bottomSheet", BottomSheetRecipeContext, bottomSheetRecipe);
+  const s = recipe({ variant, height, hasHandle: showDragHandle, isOpen });
   const titleId = useId();
   // The modal stays mounted while it animates out; a caller that drops its
   // content on close leaves a nameless dialog for that long. Name that one
   // generically, as SideSheet does; an open sheet with no name still warns.
   const exitingLabel = !title && !isOpen ? "Bottom sheet" : undefined;
   const expanded = height === "expanded";
-  const showClose = variant === "modal" && expanded;
+  const showClose = isModal && expanded;
   const showCollapse = variant === "standard" && expanded && heights.length > 1;
 
   const body = (
     <>
       {showDragHandle && (
-        <div
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          className="shrink-0"
-        >
+        <div onPointerDownCapture={startSwipe} className="shrink-0">
           <AriaButton
             data-slot="bottom-sheet-drag-handle"
             aria-label={dragHandleLabel}
             // With two heights the handle is what moves between them, and
             // says which one the sheet is at.
             aria-expanded={heights.length > 1 ? expanded : undefined}
-            onPress={(e) => {
-              if (dragged.current && e.pointerType !== "keyboard") {
-                dragged.current = false;
-                return;
-              }
-              cycle();
-            }}
+            onPress={cycle}
             className={s.dragHandle({ className: classNames?.dragHandle })}
           >
-            <span aria-hidden="true" className={s.dragHandlePill()} />
+            <span
+              data-slot="bottom-sheet-drag-handle-pill"
+              aria-hidden="true"
+              className={s.dragHandlePill({ className: classNames?.dragHandlePill })}
+            />
           </AriaButton>
         </div>
       )}
@@ -413,7 +451,7 @@ export default function BottomSheet(props: BottomSheetProps) {
     </>
   );
 
-  if (variant === "modal") {
+  if (isModal) {
     return (
       <ModalOverlay
         data-slot="bottom-sheet-overlay"
@@ -422,16 +460,12 @@ export default function BottomSheet(props: BottomSheetProps) {
         onOpenChange={(open) => {
           if (!open) onClose?.();
         }}
-        className={cn(
-          "bg-scrim/50 fixed inset-0 z-50",
-          scrimMotion,
-        )}
+        className={s.scrim({ className: classNames?.scrim })}
       >
         <AriaModal
-          className={cn(
-            "fixed inset-x-0 bottom-0 flex flex-col",
-            slideMotion.bottom,
-          )}
+          ref={modalRef}
+          data-slot="bottom-sheet-panel"
+          className={s.panel({ className: classNames?.panel })}
         >
           <AriaDialog
             ref={(el) => {
@@ -466,12 +500,7 @@ export default function BottomSheet(props: BottomSheetProps) {
       // alone would leave its controls in the tab order; `inert` takes the
       // subtree out of both.
       inert={!isOpen}
-      className={s.base({
-        className: cn(
-          isOpen ? "visible" : "invisible translate-y-full",
-          className,
-        ),
-      })}
+      className={s.base({ className })}
     >
       {body}
     </div>

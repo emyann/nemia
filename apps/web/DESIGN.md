@@ -663,7 +663,12 @@ press: a step that newly waits on the person, and a count that changed.
 | It goes, and its gap closes | fades, then the others travel | 110, then 180 | standard accelerate, then decelerate |
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
+| A level of a tree opens or closes | its rows come or fade, and the rows below travel | 300, and 200 to fade | emphasized decelerate |
+| A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | standard |
 | A press | dips to 97 % while it is held | 100 | standard |
+| A switch is turned | its handle slides across | 350 | standard |
+| The drawer is swiped away | follows the finger, then goes the rest of the way | 200 at most | emphasized accelerate |
+| A snackbar or a badge goes | fades | 200 | the kit's |
 | A count changes | the old figure rolls out, the new one in | 160 | standard decelerate |
 | A choice is made | the chosen one's cut opens from its corner as its ground turns over; on a tile the ticks step out and the rail is drawn down; the one left goes back | 200 | standard |
 | A step newly waits on you | its yellow edge is drawn down, and one ring leaves its words | 240 and 320 | standard decelerate |
@@ -675,7 +680,8 @@ yellow.
 **What never moves.** A value that ticks: a clock, a cost, tokens. The figures
 of the Stats pages. The frame: the sidebar, the head and the machine bar,
 though a count they hold may roll. A whole new page of results (a pager, a sort
-or a filter), and what a page shows as it is first read. Nothing loops,
+or a filter): the rows of a table or a grid list never travel. What a page
+shows as it is first read. Nothing loops,
 bounces, overshoots, tilts, drifts behind the page or follows the scroll.
 
 **How much.** One press moves its cause and its result, two things at most,
@@ -692,7 +698,9 @@ read again (*Waits*). A new loop is refused (`test/motion.test.ts`). The docs' l
 with a motion of its own.
 
 **Where it is written.** In the look and the kit, never in a page: a page names
-the part. Motion, the library, is reached through the look's `Moving` alone.
+the part. Motion, the library, is reached through the look's `Moving` and by
+the kit itself. The kit's curve for its small parts, which bounces, is written
+flat below, and its rows are held still by a recipe that `MotionRoot` gives.
 The rest is CSS or the browser's own `element.animate`. The board's own times
 are `--look-*`, in `look/moving.css`; the others are Material's.
 
@@ -815,6 +823,7 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-state-pressed-state-layer-opacity: 18%;
   --md-sys-state-dragged-state-layer-opacity: 22%;
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.2, 0, 0, 1);
   --md-comp-switch-selected-track-color: var(--md-sys-color-on-surface);
   --md-comp-switch-selected-handle-color: var(--md-sys-color-surface);
   --md-comp-switch-selected-hover-handle-color: var(--md-sys-color-surface-container-highest);

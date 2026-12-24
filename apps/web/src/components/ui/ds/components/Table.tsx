@@ -28,6 +28,7 @@ import {
 
 import {
   createContext,
+  type JSX,
   type ReactNode,
   type Ref,
   useCallback,
@@ -39,13 +40,25 @@ import {
 
 import { Checkbox } from "./Checkbox";
 import { Tooltip } from "./Tooltip";
+import { GlideRow, GlideRows, glideRows } from "../glide";
 import { ChevronDownIcon } from "../icons";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
-import { cn, focusRing, tv } from "../utils";
+import { focusRing, tv } from "../utils";
 
-const styles = tv({
+/**
+ * The kit's table, as one recipe: the parts of the table, its columns, its rows
+ * and its cells (`slots`), and the values of `density`. It is the one drawn
+ * where neither `TableRecipeContext` nor `RecipesProvider` gives one; a
+ * project's own is `extendTableRecipe`.
+ *
+ * What a cell is (`align`, `truncate`) and whether the last row draws its line
+ * (`showLastRowDivider`) are not its look: only a rule names them.
+ */
+export const tableRecipe = tv({
   slots: {
-    table: "w-full border-collapse overflow-clip text-on-surface",
+    base: ["w-full border-collapse overflow-clip text-on-surface", glideRows],
     header: "",
     column: [
       focusRing(),
@@ -73,10 +86,20 @@ const styles = tv({
     body: "",
     row: [
       focusRing(),
-      "group/row relative h-[52px] border-b border-outline-variant bg-surface text-body-medium font-body-medium transition-colors motion-reduce:transition-none duration-short-4 -outline-offset-2",
+      // Its line is a measure, `--table-line`: the row draws it twice.
+      "group/row relative h-[52px] border-b border-[color:var(--table-line,var(--md-sys-color-outline-variant))] bg-surface text-body-medium font-body-medium transition-colors motion-reduce:transition-none duration-short-4 -outline-offset-2",
       "data-[href]:cursor-pointer data-selected:bg-secondary-container data-selected:text-on-secondary-container",
       "data-[interactive]:hover:bg-on-surface/8 data-[interactive]:data-pressed:bg-on-surface/10 data-[interactive]:data-focus-visible:bg-on-surface/10",
       "data-disabled:text-on-surface/38",
+      // The browser draws a collapsed table's lines on the table, and they
+      // stay behind when a row glides. So a row carries the line above it on
+      // its way, while Motion's `translate` is on it, as a background: a
+      // pseudo-element of a row counts as one more column, and one that
+      // inherits the row's border has every cell's style worked out again at
+      // each frame. At rest it has none, whatever lines a project draws. A row
+      // after one with no line carries none, and `:where` lets a row's own
+      // classes win.
+      "[:where([data-glides]_&[style*=translate]:not(:is(.border-b-0,.border-0,.border-none)+*))]:bg-[linear-gradient(var(--table-line,var(--md-sys-color-outline-variant))_0_0)] [:where([data-glides]_&[style*=translate]:not(:is(.border-b-0,.border-0,.border-none)+*))]:bg-size-[100%_1px] [:where([data-glides]_&[style*=translate]:not(:is(.border-b-0,.border-0,.border-none)+*))]:bg-no-repeat",
     ],
     cell: [focusRing(), "px-4 align-middle -outline-offset-2"],
     cellText: "block truncate",
@@ -84,9 +107,11 @@ const styles = tv({
   },
   variants: {
     align: {
+      // A cell under a column that says none: as its surroundings are.
+      inherit: {},
       start: { column: "text-start", cell: "text-start" },
-      center: { column: "text-center", cell: "text-center" },
-      end: { column: "text-end", cell: "text-end" },
+      center: { column: "text-center", columnContent: "justify-center", cell: "text-center" },
+      end: { column: "text-end", columnContent: "flex-row-reverse", cell: "text-end" },
     },
     density: {
       default: {},
@@ -100,22 +125,130 @@ const styles = tv({
     // A cut cell takes no width of its own: its column's decides.
     truncate: {
       true: { cell: "max-w-0" },
+      false: {},
     },
+  },
+  defaultVariants: {
+    align: "inherit",
+    density: "default",
+    showLastRowDivider: true,
+    truncate: false,
   },
 });
 
-type TableAlign = "start" | "center" | "end";
-type TableDensity = "default" | "dense";
+/** The type of a table's recipe: the kit's, or a project's extension of it. */
+export type TableRecipe = typeof tableRecipe;
 
-/** The table's density, for the rows and the header cells under it. */
-const TableDensityContext = createContext<TableDensity>("default");
+/** The names `density` takes: the kit's two. A project that adds one to its
+ *  recipe adds its name here (`extendTableRecipe` shows how). */
+export interface TableDensities {
+  default: true;
+  dense: true;
+}
+
+type TableAlign = "start" | "center" | "end";
+type TableDensity = keyof TableDensities;
+type ColumnPart = "columnContent" | "columnResizable" | "columnLabel" | "resizer" | "sortIcon";
+type TablePart =
+  | "base"
+  | "header"
+  | "column"
+  | ColumnPart
+  | "body"
+  | "row"
+  | "cell"
+  | "cellText"
+  | "footer";
+
+/** What a project adds to a table's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type TableRecipeExtension = RecipeExtension<
+  "container" | TablePart,
+  { density: TableDensity },
+  { align?: TableAlign; truncate?: boolean; showLastRowDivider?: boolean },
+  { density: TableDensity },
+  // The box a resizable table sits in is around it, and cannot know it.
+  { density: TablePart }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    table: TableRecipe;
+  }
+}
+
+/**
+ * A project's table: a recipe (the kit's unless another is given) with the
+ * project's values added, or put in place of those of the same name. Given to
+ * `RecipesProvider` as `table`, every table under it is drawn with it.
+ *
+ *   const table = extendTableRecipe({
+ *     slots: {
+ *       column: "uppercase",
+ *       row: "[--table-line:var(--md-sys-color-outline)] data-[interactive]:hover:bg-surface",
+ *     },
+ *     variants: { density: { airy: { column: "h-16", row: "h-16", cell: "px-6" } } },
+ *     defaultVariants: { density: "airy" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/Table" {
+ *     interface TableDensities { airy: true }
+ *   }
+ *
+ * A density says the height of a row and of the heading, and may say any part
+ * of the table: one it leaves out is `default`'s. **A row's line is the measure
+ * `--table-line`**, set on the part `row`, so that it keeps its colour while the
+ * row glides to another place. A row answers the pointer in its own background
+ * (`data-[interactive]:hover:`), so a state is left out by the background at
+ * rest under the same variant. A row, a heading and a cell draw their ring
+ * inside, since the table clips.
+ *
+ * A rule may name `align` (`start`, `center`, `end`), `truncate` and
+ * `showLastRowDivider`. How the rows glide is the kit's.
+ */
+export function extendTableRecipe(
+  extension: TableRecipeExtension,
+  from: TableRecipe = tableRecipe,
+): TableRecipe {
+  return extendRecipe("Table", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const TableRecipeContext = createContext<TableRecipe | null>(null);
+
+/** The table's density, for every part under it. Empty outside a table. */
+const TableDensityContext = createContext<TableDensity | undefined>(undefined);
+
+/** The recipe drawn here, and what every part is asked with: `own`, else the
+    density of the table around, else the recipe's default. The table itself
+    (`isRoot`) does not read what is around it: one inside another takes the
+    default. */
+function useTable(own?: TableDensity, isRoot = false) {
+  const recipe = useRecipe("table", TableRecipeContext, tableRecipe);
+  const around = useContext(TableDensityContext);
+  sayUnknownNames("Table", recipe, { density: own });
+  const density =
+    own ??
+    (isRoot ? undefined : around) ??
+    (configOf(recipe).defaultVariants.density as TableDensity);
+  return {
+    density,
+    partsFor: (state: Omit<NonNullable<Parameters<TableRecipe>[0]>, "density"> = {}) =>
+      recipe({ ...state, density } as Parameters<TableRecipe>[0]),
+  };
+}
 
 /** Whether the table's last row draws its line, for the rows under it. */
 const TableLastRowDividerContext = createContext(true);
 
 export type TableProps = Omit<AriaTableProps, "className"> & {
   className?: string;
-  /** `dense` draws 40dp rows under a 44dp header. Default 52dp under 56dp. */
+  /** `dense` draws 40dp rows under a 44dp header, `default` 52dp under 56dp, or
+   *  a name the project gave its recipe. Left out, it is the recipe's default:
+   *  `default` in the kit's. */
   density?: TableDensity;
   /**
    * `false` leaves the table's last row without its line: the footer's when
@@ -180,6 +313,11 @@ export type TableProps = Omit<AriaTableProps, "className"> & {
  * row of the body. The line between the body and a footer stays, since it
  * separates the total from the data, and so does the header's.
  *
+ * **Order.** The rows glide to their new place when the table is sorted: give
+ * each a stable `id`. A row that comes or goes changes the table at once, and
+ * so does a table of more than 50 rows, one in React Aria's `Virtualizer`,
+ * and one given a `render` of its own.
+ *
  * **Cut cells.** `<Cell truncate>` cuts its text to one line. When the text is
  * really cut, the whole of it shows in a rich `Tooltip` while the pointer
  * rests on the cell (300 ms) or the keyboard is on it (arrow keys). It stays
@@ -194,28 +332,49 @@ export type TableProps = Omit<AriaTableProps, "className"> & {
  * for the column that takes what is left). A cell that holds more than text
  * (a value and a control) is the project's composition.
  *
+ * **Its look is a recipe** (`tableRecipe`), one for the table and all it holds: a
+ * project adds a density of its own, gives its classes to a part, or changes the
+ * default, with `extendTableRecipe` and `RecipesProvider`.
+ *
  * Parts, each with its `data-slot` and its key in `classNames`: on `Column`,
- * `columnContent` (`table-column-content`) and `sortIcon`
- * (`table-sort-icon`); on `Cell`, `cellText` (`table-cell-text`, drawn when
+ * `columnContent` (`table-column-content`) and `sortIcon` (`table-sort-icon`),
+ * and in one that is resized `columnResizable` (`table-column-resizable`),
+ * `columnLabel` (`table-column-label`) and `resizer`
+ * (`table-column-resizer`); on `Cell`, `cellText` (`table-cell-text`, drawn when
  * `truncate` is set). The roots are `table` (with `data-density`),
- * `table-header`, `table-column`, `table-body`, `table-row`, `table-cell` and
- * `table-footer`, and each takes `className`.
+ * `table-header`, `table-column`, `table-body`, `table-row`, `table-cell`,
+ * `table-footer` and `table-container`, and each takes `className`; in the
+ * recipe they are `base`, `header`, `column`, `body`, `row`, `cell`, `footer`
+ * and `container`.
  */
 export function Table({
   className,
-  density = "default",
+  density: densityProp,
   showLastRowDivider = true,
   ...props
 }: TableProps) {
-  const s = styles();
+  const { density, partsFor } = useTable(densityProp, true);
+  const { isVirtualized } = useContext(CollectionRendererContext);
   return (
     <TableDensityContext.Provider value={density}>
       <TableLastRowDividerContext.Provider value={showLastRowDivider}>
         <AriaTable
           data-slot="table"
           data-density={density}
+          render={
+            isVirtualized
+              ? undefined
+              : (dom, { state }) => (
+                  <GlideRows
+                    {...(dom as JSX.IntrinsicElements["table"])}
+                    tag="table"
+                    // Not its `getKeys()`, whose order does not follow a sort.
+                    rows={state.collection.rows.map((row) => row.key)}
+                  />
+                )
+          }
           {...props}
-          className={composeTailwindRenderProps(className, s.table())}
+          className={composeTailwindRenderProps(className, partsFor().base())}
         />
       </TableLastRowDividerContext.Provider>
     </TableDensityContext.Provider>
@@ -253,11 +412,12 @@ export function ResizableTableContainer({
   className,
   ...props
 }: ResizableTableContainerProps) {
+  const { partsFor } = useTable();
   return (
     <AriaResizableTableContainer
       data-slot="table-container"
       {...props}
-      className={styles().container({ className })}
+      className={partsFor().container({ className })}
     />
   );
 }
@@ -270,10 +430,7 @@ export type ColumnProps = Omit<AriaColumnProps, "className"> & {
    *  The table then sits in a `ResizableTableContainer`. */
   allowsResizing?: boolean;
   /** Classes for the named parts. */
-  classNames?: {
-    columnContent?: string;
-    sortIcon?: string;
-  };
+  classNames?: Partial<Record<ColumnPart, string>>;
 };
 
 /**
@@ -301,8 +458,8 @@ export function Column({
   children,
   ...props
 }: ColumnProps) {
-  const density = useContext(TableDensityContext);
-  const s = styles({ align: align ?? "start", density });
+  const { partsFor } = useTable();
+  const s = partsFor({ align: align ?? "start" });
   return (
     <AriaColumn
       data-slot="table-column"
@@ -318,16 +475,7 @@ export function Column({
         const content = (
           <span
             data-slot="table-column-content"
-            className={s.columnContent({
-              className: cn(
-                align === "end"
-                  ? "flex-row-reverse"
-                  : align === "center"
-                    ? "justify-center"
-                    : "",
-                classNames?.columnContent,
-              ),
-            })}
+            className={s.columnContent({ className: classNames?.columnContent })}
           >
             <span className="truncate">{children}</span>
             {allowsSorting && (
@@ -343,17 +491,21 @@ export function Column({
         );
         if (!allowsResizing) return content;
         return (
-          <span className={s.columnResizable()}>
+          <span
+            data-slot="table-column-resizable"
+            className={s.columnResizable({ className: classNames?.columnResizable })}
+          >
             <Group
               role="presentation"
               tabIndex={-1}
-              className={s.columnLabel()}
+              data-slot="table-column-label"
+              className={s.columnLabel({ className: classNames?.columnLabel })}
             >
               {content}
             </Group>
             <ColumnResizer
               data-slot="table-column-resizer"
-              className={s.resizer()}
+              className={s.resizer({ className: classNames?.resizer })}
             />
           </span>
         );
@@ -385,8 +537,8 @@ export function TableHeader<T extends object>({
 }: TableHeaderProps<T>) {
   const { selectionBehavior, selectionMode, allowsDragging } =
     useTableOptions();
-  const density = useContext(TableDensityContext);
-  const s = styles({ align: "start", density });
+  const { partsFor } = useTable();
+  const s = partsFor({ align: "start" });
   return (
     <AriaTableHeader
       data-slot="table-header"
@@ -423,12 +575,12 @@ export function TableBody<T extends object>({
   className,
   ...props
 }: TableBodyProps<T>) {
-  const s = styles();
+  const { partsFor } = useTable();
   return (
     <AriaTableBody
       data-slot="table-body"
       {...props}
-      className={composeTailwindRenderProps(className, s.body())}
+      className={composeTailwindRenderProps(className, partsFor().body())}
     />
   );
 }
@@ -456,15 +608,18 @@ export function Row<T extends object>({
   ...props
 }: RowProps<T>) {
   const { selectionBehavior, selectionMode } = useTableOptions();
-  const density = useContext(TableDensityContext);
+  const { partsFor } = useTable();
   const showLastRowDivider = useContext(TableLastRowDividerContext);
-  const s = styles({ density, showLastRowDivider });
+  const s = partsFor({ showLastRowDivider });
   const isInteractive =
     selectionMode !== "none" || props.href !== undefined || !!props.onAction;
   return (
     <AriaRow
       data-slot="table-row"
       data-interactive={isInteractive || undefined}
+      render={(dom) => (
+        <RowElement {...(dom as JSX.IntrinsicElements["tr"])} />
+      )}
       {...props}
       className={composeTailwindRenderProps(className, s.row())}
     >
@@ -475,6 +630,17 @@ export function Row<T extends object>({
       )}
       <Collection items={columns}>{children}</Collection>
     </AriaRow>
+  );
+}
+
+/** The row's element. `Row` itself runs where React Aria builds its
+    collection; this is drawn in the table, and knows what is around it. */
+function RowElement(props: JSX.IntrinsicElements["tr"]) {
+  const { isVirtualized } = useContext(CollectionRendererContext);
+  return isVirtualized ? (
+    <div {...props} />
+  ) : (
+    <GlideRow {...props} tag="tr" />
   );
 }
 
@@ -516,16 +682,21 @@ export function Cell({
   children,
   ...props
 }: CellProps) {
-  const s = styles({ align, truncate });
+  const { partsFor } = useTable();
+  const s = partsFor({ align, truncate });
   return (
     <AriaCell
       data-slot="table-cell"
       {...props}
-      className={composeTailwindRenderProps(className, s.cell())}
+      // The caller's alone: the element adds the part's, once it knows its
+      // column.
+      className={composeTailwindRenderProps(className, "")}
       render={(domProps, { columnIndex }) => (
         <CellElement
           {...(domProps as CellElementProps)}
           columnIndex={columnIndex}
+          align={align}
+          truncate={truncate}
         />
       )}
     >
@@ -548,30 +719,38 @@ export function Cell({
   );
 }
 
-type CellElementProps = React.ComponentPropsWithoutRef<"td"> & {
+type CellElementProps = Omit<React.ComponentPropsWithoutRef<"td">, "align"> & {
   ref?: Ref<HTMLTableCellElement>;
   columnIndex?: number | null;
+  align?: TableAlign;
+  truncate?: boolean;
 };
 
 /**
  * The cell's element. `Cell` itself runs where React Aria builds its
  * collection, and knows no column there; this is drawn in the table, where
- * the column's `align` can be read. The cell's own classes come after it, so
- * an `align` or a `className` said on the cell wins.
+ * the column's `align` can be read. An `align` said on the cell wins over it.
  */
-function CellElement({ columnIndex, className, ...props }: CellElementProps) {
+function CellElement({
+  columnIndex,
+  align,
+  truncate,
+  className,
+  ...props
+}: CellElementProps) {
+  const { partsFor } = useTable();
   const state = useContext(TableStateContext);
   const { isVirtualized } = useContext(CollectionRendererContext);
   const column =
     columnIndex == null ? undefined : state?.collection.columns[columnIndex];
-  const align = (column?.props as { "data-align"?: TableAlign } | undefined)?.[
-    "data-align"
-  ];
+  const columnAlign = (
+    column?.props as { "data-align"?: TableAlign } | undefined
+  )?.["data-align"];
   const Element = (isVirtualized ? "div" : "td") as "td";
   return (
     <Element
       {...props}
-      className={cn(align && styles({ align }).cell(), className)}
+      className={partsFor({ align: align ?? columnAlign, truncate }).cell({ className })}
     />
   );
 }
@@ -706,12 +885,12 @@ export function TableFooter<T extends object>({
   className,
   ...props
 }: TableFooterProps<T>) {
-  const s = styles();
+  const { partsFor } = useTable();
   return (
     <AriaTableFooter
       data-slot="table-footer"
       {...props}
-      className={cn(s.footer(), className)}
+      className={partsFor().footer({ className })}
     />
   );
 }

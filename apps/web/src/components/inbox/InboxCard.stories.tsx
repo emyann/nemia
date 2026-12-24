@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
+import { Button } from '@/components/ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
@@ -34,12 +35,25 @@ const drawn = (entry: InboxEntry, size: CardSize | undefined, width: number | st
   </QueryClientProvider>
 );
 
+/** The list of `entries`, whose last card goes on a press of a button no one sees: the look's browser tests press it. */
+function Losing({ entries }: { entries: readonly InboxEntry[] }) {
+  const [shown, setShown] = useState(entries);
+  return (
+    <>
+      <InboxList entries={shown} />
+      <Button variant="outlined" className="hidden" data-lose-card onPress={() => setShown((before) => before.slice(0, -1))}>
+        Lose one
+      </Button>
+    </>
+  );
+}
+
 /** The cards `entries` as the list, in a page column of its own (`@container/page`) `width` wide, over the same store and page. */
 const listed = (entries: readonly InboxEntry[], width: number) => (
   <QueryClientProvider client={seeded([[factoriesQuery.queryKey, [factoryView(FACTORY)]]])}>
     <Filtering>
       <div className="@container/page" style={{ width }}>
-        <InboxList entries={entries} />
+        <Losing entries={entries} />
       </div>
     </Filtering>
   </QueryClientProvider>

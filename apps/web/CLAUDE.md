@@ -67,6 +67,10 @@ root.
 - The kit's corners (`rounded-shape-*`) follow `DESIGN.md`; the board writes no radius but `rounded-sticker`, `rounded-face` and `rounded-full` on what is round by what it draws, each kept in `test/corners.test.ts`, which refuses any other.
 - Classes merge through `cn` of `src/lib/utils.ts`, built from the kit's `twMergeConfig`.
 - A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`lib/useScrollMark.ts`) writes on what scrolls.
+- The CLI also raises packages the kit already accepts, and writes each with a caret: after an update put back every line of
+  `package.json` the release's notes do not name, and take the lockfile again with `npm install`.
+- `GrowTrigger` and `GrowSurface`, a button or a FAB that grows into a surface where it stands, come from the kit's door; no page uses
+  them yet.
 - The shadcn skill's CLI runs from `apps/web` (where `components.json` is), and `@/` is declared once, in `tsconfig.json`'s `paths`;
   Vite reads it from there (`resolve.tsconfigPaths` in `vite.config.ts`).
 
@@ -686,6 +690,16 @@ e2e page*.
 
 ### Motion
 
+- A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/Moving.tsx`, by the kit's `RecipesProvider`), which
+  the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` holds a table's and a grid list's rows
+  still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
+- The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is flat in `DESIGN.md`'s reference block, and
+  `test/motion.test.ts` refuses any curve of the theme that overshoots.
+- A kit `Row` given to `Moving` takes `render` with a plain `tr` (`InboxRow`): the kit's own row is a Motion element too, and two on one
+  element cut the leaving row's fade short in about one press of seven. `test/motion.test.ts` refuses one without it.
+- The kit's rows are put at their old place and let go within one frame: a test that reads what a person sees reads after the paint
+  (`painted`, `test/e2e/motion.test.ts`), not in `requestAnimationFrame`.
 - Draw with `m` under `LazyMotion` (`MotionRoot`), never `motion.*`: the lean parts are about 5 kB and the features (`domMax`) load after the first page. A part that is not wrapped in `MotionRoot` draws still.
 - Motion takes seconds and numbers, never a CSS variable: `MOTION` copies the look's own times (`--look-go`, `--look-come`) and the theme's `short-4`, and `test/motion.test.ts` refuses a copy that drifts. The same test refuses a duration past 350 ms and any loop it does not name.
 - `reducedMotion="user"` still fades opacity, so it is not the switch: `motionOf` is, and under reduced motion nothing moves, fades included.

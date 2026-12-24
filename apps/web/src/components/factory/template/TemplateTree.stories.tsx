@@ -36,7 +36,10 @@ function Picking({ width }: { width: number }) {
   return column(width, <TemplateTree root={ROOT} selected={selected} onPick={setSelected} />);
 }
 
-/** The tree of what a template brings: each branch with its count, an empty one dimmed; the kit tree's chevron is the only motion. */
+/**
+ * The tree of what a template brings: each branch with its count, an empty one dimmed; as a branch opens its chevron turns and the rows
+ * travel.
+ */
 const meta: Meta<typeof Picking> = {
   title: 'Factory/TemplateTree',
   component: Picking,

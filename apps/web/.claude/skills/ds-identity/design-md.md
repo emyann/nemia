@@ -9,7 +9,7 @@ alias of `components.json` (`src/components/ui/ds` in most projects).
 
 A project keeps one `DESIGN.md` at its root, in
 [Google Labs' format](https://github.com/google-labs-code/design.md)
-(`@google/design.md` 0.4.0, spec `alpha`): YAML front matter for the tokens,
+(`@google/design.md` 0.5.0, spec `alpha`): YAML front matter for the tokens,
 prose for the reasons. It is the only file anyone edits. The generator turns
 it into the theme: both colour schemes, the type scale and the corners from
 the front matter; elevation, motion, state layer opacities and how dark is
@@ -48,6 +48,10 @@ rounded:
   small: 8px
 ---
 ```
+
+The format also takes tokens from fenced `yaml` blocks in the body. The kit's
+generator does not: it reads tokens from the front matter only, so write them
+there.
 
 What the kit reads there, and nothing else:
 
@@ -167,7 +171,7 @@ the kit knows:
 ````
 
 The kit reads the first `css` fence under `## Reference CSS`, and in it the
-first top-level `:root` rule. The names are the theme's own, 27 of them:
+first top-level `:root` rule. The names are the theme's own, 28 of them:
 
 - **`--md-sys-elevation-1`** to **`-5`**: a `box-shadow` value (several
   layers, a ring, `none`): lengths, colours and keywords, with `var()`,
@@ -178,6 +182,9 @@ first top-level `:root` rule. The names are the theme's own, 27 of them:
 - **`--md-sys-motion-easing-{standard,emphasized}`** and their `-accelerate`
   and `-decelerate` forms: one easing function, written out: a keyword
   (`ease-out`, `linear`), `cubic-bezier()`, `steps()` or `linear()`.
+- **`--md-sys-motion-easing-expressive-fast-spatial`**: the same, and the one
+  easing that may pass its end: the bounce of a few small parts. A flat curve
+  here turns it off.
 - **`--md3-duration-{short,medium,long}-{1,2,3,4}`**: milliseconds (`200ms`).
 
 The same rule may point a part at another colour role through one of
@@ -265,7 +272,7 @@ that keys its dark palette on `.dark` (`preset-editorial`) has no dark scheme.
 ## Warnings
 
 Whatever the file leaves out gets Material's baseline (the baseline type scale
-in Roboto, corners 4/8/12/16/28px and a pill, the 27 values above), never what
+in Roboto, corners 4/8/12/16/28px and a pill, the 28 values above), never what
 a previous run left behind. The kit lists a warning, and still writes the
 theme, for:
 
@@ -388,7 +395,7 @@ scheme, and checks the other scheme by eye.
 Written back beside the generated theme, for agents: the project's front
 matter with every role of the written scheme, the whole type scale and the
 corners filled in; its prose verbatim, with the reference block's `:root` rule
-written complete (the dark choice, the 27 values the theme was written with,
+written complete (the dark choice, the 28 values the theme was written with,
 the component tokens the project wrote, then the declarations the kit does
 not read) and added when the project wrote
 none; a table of both schemes that says how dark is switched; and the

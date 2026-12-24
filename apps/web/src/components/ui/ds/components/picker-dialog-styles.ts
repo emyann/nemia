@@ -4,9 +4,16 @@ import { tv, type VariantProps } from "../utils";
  * The MD3 picker dialog — the **style module** the modal date picker, the
  * modal date input, the full-screen date and range pickers and the time
  * picker render their shell from: `DatePicker`, `DateRangePicker` and
- * `TimePicker`. Fork it and every picker's dialog changes together; see the
- * kit's docs, "Retheming — the three layers", for what a style module may do:
+ * `TimePicker`. It is Material's recipe for the key `pickerDialog` of
+ * `RecipesProvider`: a project changes every picker's dialog at once with
+ * `extendPickerDialogRecipe` (`./picker-dialog-recipe.ts`), and edits this
+ * file only for its anatomy; see the kit's docs, "Retheming — the three
+ * layers":
  * https://github.com/french-tech-homies/design-system/blob/main/docs/theming.md
+ *
+ * A part is found by its `data-slot`: `date-picker-` or `time-picker-`, then
+ * the part's name (`date-picker-header`, `time-picker-actions`), and `-dialog`
+ * for the `container`.
  *
  * Spec: https://m3.material.io/components/date-pickers/specs and
  * https://m3.material.io/components/time-pickers/specs (token db 38.2.9):
@@ -26,7 +33,7 @@ import { tv, type VariantProps } from "../utils";
  * - **Actions**: text buttons, right-aligned; the time picker's mode toggle
  *   sits at their left.
  */
-export const pickerDialogStyles = tv({
+export const pickerDialogRecipe = tv({
   slots: {
     container: [
       "relative flex max-h-dvh flex-col overflow-hidden bg-surface-container-high text-on-surface outline-none",
@@ -66,6 +73,10 @@ export const pickerDialogStyles = tv({
         actions: "pt-6",
         modeToggle: "mr-auto -ml-3",
       },
+      /** The docked date picker, a popover: only its actions are drawn here. */
+      docked: {
+        actions: "px-3 pb-3 pt-2",
+      },
     },
     layout: {
       dialog: {},
@@ -81,4 +92,6 @@ export const pickerDialogStyles = tv({
   defaultVariants: { kind: "date", layout: "dialog" },
 });
 
-export type PickerDialogVariantProps = VariantProps<typeof pickerDialogStyles>;
+/** What the recipe takes, for a project that draws a picker of its own from
+    it. The kit's own pickers do not use it. */
+export type PickerDialogVariantProps = VariantProps<typeof pickerDialogRecipe>;

@@ -1,9 +1,18 @@
-import { type ElementType, type HTMLAttributes, type ReactNode } from "react";
+"use client";
 
-import { Headline, Label, Title } from "../primitives/Typography";
-import { tv, type VariantProps } from "../utils";
+import { createContext, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 
-const styles = tv({
+import { Label, Title } from "../primitives/Typography";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
+
+/**
+ * Material's top app bar, as a recipe: its parts (`slots`) and the values of
+ * `variant`. It is the one drawn where neither `TopAppBarRecipeContext` nor
+ * `RecipesProvider` gives one; a project's own is `extendTopAppBarRecipe`.
+ */
+export const topAppBarRecipe = tv({
   slots: {
     // `md.comp.app-bar.*.container.color` = surface, elevation 0, square.
     base: "bg-surface text-on-surface flex w-full flex-col justify-center",
@@ -27,8 +36,14 @@ const styles = tv({
     subtitle: "text-on-surface-variant truncate",
   },
   variants: {
+    // Each type's height, and the type-scale roles of its title and subtitle
+    // (`…title.font`, `…subtitle.font`).
     variant: {
-      small: { base: "h-16" },
+      small: {
+        base: "h-16",
+        title: "text-title-large font-title-large",
+        subtitle: "text-label-medium font-label-medium",
+      },
       // Both sides get the same minimum so a leading icon and a trailing one
       // balance and the title lands in the middle. With an uneven number of
       // actions it is centred in what is left, which is the honest fallback —
@@ -38,49 +53,109 @@ const styles = tv({
         inlineTitle: "px-0 text-center",
         leading: "min-w-12 justify-start",
         actions: "min-w-12 justify-end",
+        title: "text-title-large font-title-large",
+        subtitle: "text-label-medium font-label-medium",
       },
       // `md.comp.app-bar.medium.container.height`
-      medium: { base: "h-28" },
+      medium: {
+        base: "h-28",
+        title: "text-headline-small font-headline-small",
+        subtitle: "text-label-large font-label-large",
+      },
       // `md.comp.app-bar.large.container.height`
-      large: { base: "h-38" },
+      large: {
+        base: "h-38",
+        title: "text-headline-medium font-headline-medium",
+        subtitle: "text-title-medium font-title-medium",
+      },
     },
   },
   defaultVariants: { variant: "small" },
 });
 
-/** Which type-scale role the title takes, per `…title.font`. */
-const TITLE_SIZE = {
-  small: { component: Title, size: "large" },
-  "center-aligned": { component: Title, size: "large" },
-  medium: { component: Headline, size: "small" },
-  large: { component: Headline, size: "medium" },
-} as const;
+/** The type of a top app bar's recipe: Material's, or a project's extension of
+ *  it. */
+export type TopAppBarRecipe = typeof topAppBarRecipe;
 
-/** `…subtitle.font`, which differs per size the way the title does. */
-const SUBTITLE_SIZE = {
-  small: { component: Label, size: "medium" },
-  "center-aligned": { component: Label, size: "medium" },
-  medium: { component: Label, size: "large" },
-  large: { component: Title, size: "medium" },
-} as const;
+type TopAppBarVariant = "small" | "center-aligned" | "medium" | "large";
 
-export type TopAppBarProps = VariantProps<typeof styles> &
-  Omit<HTMLAttributes<HTMLElement>, "title"> & {
-    title: ReactNode;
-    /** A second line under the title, at the spec's per-size type role. */
-    subtitle?: ReactNode;
-    /** The navigation action — a menu or back `IconButton`. */
-    leading?: ReactNode;
-    /** Trailing actions for this screen. Three at most, says the spec. A
-        `Toolbar` here makes them one toolbar. */
-    actions?: ReactNode;
-    /** The search app bar: a `SearchView` or `SearchBar` in the title's
-        place. The title stays, as a visually hidden heading. */
-    search?: ReactNode;
-    /** Heading level for the title. Default 1. */
-    headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
-    className?: string;
-  };
+type TopAppBarPart =
+  | "row"
+  | "leading"
+  | "inlineTitle"
+  | "stackedTitle"
+  | "title"
+  | "subtitle"
+  | "search"
+  | "actions";
+
+/** What a project adds to a top app bar's recipe, or puts in place of a value
+ *  of it: `RecipeExtension` says what each part does. */
+export type TopAppBarRecipeExtension = RecipeExtension<
+  "base" | TopAppBarPart,
+  { variant: TopAppBarVariant },
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    topAppBar: TopAppBarRecipe;
+  }
+}
+
+/**
+ * A project's top app bar: a recipe (Material's unless another is given) with
+ * the project's values put in place of those of the same name. Given to
+ * `RecipesProvider` as `topAppBar`, every bar under it is drawn with it.
+ *
+ *   const topAppBar = extendTopAppBarRecipe({
+ *     slots: { base: "border-b border-outline-variant" },
+ *     variants: {
+ *       variant: {
+ *         small: { base: "h-16", title: "text-title-medium font-title-medium uppercase" },
+ *       },
+ *     },
+ *     defaultVariants: { variant: "center-aligned" },
+ *   });
+ *
+ * `variant` takes no new name: `small` and `center-aligned` draw the title on
+ * the row of the actions, `medium` and `large` on a row of its own. A value
+ * says the bar's height, and the type of the title and the subtitle: one left
+ * out is `title-large`, or `label-medium` for the subtitle. A bar with
+ * `search` is drawn in `small`.
+ */
+export function extendTopAppBarRecipe(
+  extension: TopAppBarRecipeExtension,
+  from: TopAppBarRecipe = topAppBarRecipe,
+): TopAppBarRecipe {
+  return extendRecipe("TopAppBar", from, extension);
+}
+
+/** A recipe for the top app bars under it alone. It wins over
+    `RecipesProvider`, the usual way; empty where none is given. */
+export const TopAppBarRecipeContext = createContext<TopAppBarRecipe | null>(null);
+
+export type TopAppBarProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
+  /** Material's four types. Left out, it is the recipe's default: `small` in
+   *  Material's. */
+  variant?: TopAppBarVariant;
+  title: ReactNode;
+  /** A second line under the title, at the spec's per-size type role. */
+  subtitle?: ReactNode;
+  /** The navigation action — a menu or back `IconButton`. */
+  leading?: ReactNode;
+  /** Trailing actions for this screen. Three at most, says the spec. A
+      `Toolbar` here makes them one toolbar. */
+  actions?: ReactNode;
+  /** The search app bar: a `SearchView` or `SearchBar` in the title's
+      place. The title stays, as a visually hidden heading. */
+  search?: ReactNode;
+  /** Heading level for the title. Default 1. */
+  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
+  className?: string;
+  /** Classes for the named parts. */
+  classNames?: Partial<Record<TopAppBarPart, string>>;
+};
 
 /**
  * The top app bar — a leading navigation action, the screen's title, and the
@@ -124,7 +199,20 @@ export type TopAppBarProps = VariantProps<typeof styles> &
  * the page goes inside a `<section>`, `<main>` or `<article>`, which takes its
  * header out of the banner role; `aria-label` passes through for the rest.
  *
- * Presentational and server-safe: no React Aria, no `"use client"`. The
+ * **Its look is a recipe** (`topAppBarRecipe`): a project puts a variant of its
+ * own in the place of one of Material's, or changes the default, with
+ * `extendTopAppBarRecipe` and `RecipesProvider`. The names of `variant` stay
+ * Material's four, since each decides where the title stands.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `row`
+ * (`top-app-bar-row`), `leading` (`top-app-bar-leading`), `inlineTitle` or
+ * `stackedTitle`, the box around the title on one row or on its own
+ * (`top-app-bar-title`), `title` (`top-app-bar-headline`), `subtitle`
+ * (`top-app-bar-subtitle`), `search` (`top-app-bar-search`), `actions`
+ * (`top-app-bar-actions`). The root is `data-slot="top-app-bar"` with
+ * `data-variant`, and takes `className`.
+ *
+ * It is a client part that a server page may draw. The
  * `leading` and `actions` slots take the interactive parts — pass
  * `IconButton`s, which bring their own client boundary. A screen that wants
  * its actions as Material's toolbar, with the arrow keys between them,
@@ -153,7 +241,7 @@ export type TopAppBarProps = VariantProps<typeof styles> &
  *   so those two are what ship here.
  */
 export function TopAppBar({
-  variant = "small",
+  variant: variantProp,
   title,
   subtitle,
   leading,
@@ -161,33 +249,36 @@ export function TopAppBar({
   search,
   headingLevel = 1,
   className,
+  classNames,
   ...rest
 }: TopAppBarProps) {
+  const recipe = useRecipe("topAppBar", TopAppBarRecipeContext, topAppBarRecipe);
+  sayUnknownNames("TopAppBar", recipe, { variant: variantProp });
+  const variant =
+    variantProp ?? (configOf(recipe).defaultVariants.variant as TopAppBarVariant);
   const hasSearch = search !== undefined && search !== null;
-  const s = styles({ variant: hasSearch ? "small" : variant });
+  const s = recipe({ variant: hasSearch ? "small" : variant });
   const isStacked = !hasSearch && (variant === "medium" || variant === "large");
 
-  const TitleText = TITLE_SIZE[variant].component;
-  const SubtitleText = SUBTITLE_SIZE[variant].component;
   const heading = `h${headingLevel}` as ElementType;
 
   const titleBlock = (
     <>
-      <TitleText
+      <Title
         component={heading as "h1"}
-        size={TITLE_SIZE[variant].size}
-        className={s.title()}
+        data-slot="top-app-bar-headline"
+        className={s.title({ className: classNames?.title })}
       >
         {title}
-      </TitleText>
+      </Title>
       {subtitle ? (
-        <SubtitleText
+        <Label
           component="div"
-          size={SUBTITLE_SIZE[variant].size}
-          className={s.subtitle()}
+          data-slot="top-app-bar-subtitle"
+          className={s.subtitle({ className: classNames?.subtitle })}
         >
           {subtitle}
-        </SubtitleText>
+        </Label>
       ) : null}
     </>
   );
@@ -199,8 +290,11 @@ export function TopAppBar({
       {...rest}
       className={s.base({ className })}
     >
-      <div className={s.row()}>
-        <div data-slot="top-app-bar-leading" className={s.leading()}>
+      <div data-slot="top-app-bar-row" className={s.row({ className: classNames?.row })}>
+        <div
+          data-slot="top-app-bar-leading"
+          className={s.leading({ className: classNames?.leading })}
+        >
           {leading}
         </div>
         {/* On a stacked bar this row holds only the actions; the title moves
@@ -210,23 +304,35 @@ export function TopAppBar({
             <div data-slot="top-app-bar-title" className="sr-only">
               {titleBlock}
             </div>
-            <div data-slot="top-app-bar-search" className={s.search()}>
+            <div
+              data-slot="top-app-bar-search"
+              className={s.search({ className: classNames?.search })}
+            >
               {search}
             </div>
           </>
         ) : isStacked ? (
           <div className="flex-1" />
         ) : (
-          <div data-slot="top-app-bar-title" className={s.inlineTitle()}>
+          <div
+            data-slot="top-app-bar-title"
+            className={s.inlineTitle({ className: classNames?.inlineTitle })}
+          >
             {titleBlock}
           </div>
         )}
-        <div data-slot="top-app-bar-actions" className={s.actions()}>
+        <div
+          data-slot="top-app-bar-actions"
+          className={s.actions({ className: classNames?.actions })}
+        >
           {actions}
         </div>
       </div>
       {isStacked ? (
-        <div data-slot="top-app-bar-title" className={s.stackedTitle()}>
+        <div
+          data-slot="top-app-bar-title"
+          className={s.stackedTitle({ className: classNames?.stackedTitle })}
+        >
           {titleBlock}
         </div>
       ) : null}

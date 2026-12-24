@@ -1,91 +1,172 @@
-import { type HTMLAttributes, type ReactNode } from "react";
+"use client";
+
+import { createContext, type HTMLAttributes, type ReactNode } from "react";
 
 import { Label } from "../primitives/Typography";
-import { tv, type VariantProps } from "../utils";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
 
-const styles = tv({
-  base: "inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-shape-small px-2 align-middle",
+/**
+ * The kit's tag, as a recipe: its parts (`base`, `label`) and the values of
+ * `variant` and `color`. It is the one drawn where neither `TagRecipeContext`
+ * nor `RecipesProvider` gives one; a project's own is `extendTagRecipe`.
+ *
+ * A colour is one entry: it sets measures, and each variant reads its own.
+ */
+export const tagRecipe = tv({
+  slots: {
+    base: "inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-shape-small px-2 align-middle",
+    label: "text-inherit",
+  },
   variants: {
     variant: {
-      tonal: "",
-      filled: "",
-      outlined: "border border-outline-variant text-on-surface-variant",
+      tonal: { base: "bg-[color:var(--tag-tonal)] text-[color:var(--tag-on-tonal)]" },
+      filled: { base: "bg-[color:var(--tag-filled)] text-[color:var(--tag-on-filled)]" },
+      // Drawn alike in each of the kit's colours, which set neither measure.
+      outlined: {
+        base: "border border-[color:var(--tag-outline,var(--md-sys-color-outline-variant))] text-[color:var(--tag-on-outline,var(--md-sys-color-on-surface-variant))]",
+      },
     },
     color: {
-      neutral: "",
-      primary: "",
-      secondary: "",
-      tertiary: "",
-      error: "",
+      neutral: {
+        base: "[--tag-tonal:var(--md-sys-color-surface-container-highest)] [--tag-on-tonal:var(--md-sys-color-on-surface)] [--tag-filled:var(--md-sys-color-inverse-surface)] [--tag-on-filled:var(--md-sys-color-inverse-on-surface)]",
+      },
+      primary: {
+        base: "[--tag-tonal:var(--md-sys-color-primary-container)] [--tag-on-tonal:var(--md-sys-color-on-primary-container)] [--tag-filled:var(--md-sys-color-primary)] [--tag-on-filled:var(--md-sys-color-on-primary)]",
+      },
+      secondary: {
+        base: "[--tag-tonal:var(--md-sys-color-secondary-container)] [--tag-on-tonal:var(--md-sys-color-on-secondary-container)] [--tag-filled:var(--md-sys-color-secondary)] [--tag-on-filled:var(--md-sys-color-on-secondary)]",
+      },
+      tertiary: {
+        base: "[--tag-tonal:var(--md-sys-color-tertiary-container)] [--tag-on-tonal:var(--md-sys-color-on-tertiary-container)] [--tag-filled:var(--md-sys-color-tertiary)] [--tag-on-filled:var(--md-sys-color-on-tertiary)]",
+      },
+      error: {
+        base: "[--tag-tonal:var(--md-sys-color-error-container)] [--tag-on-tonal:var(--md-sys-color-on-error-container)] [--tag-filled:var(--md-sys-color-error)] [--tag-on-filled:var(--md-sys-color-on-error)]",
+      },
     },
   },
-  compoundVariants: [
-    {
-      variant: "tonal",
-      color: "neutral",
-      class: "bg-surface-container-highest text-on-surface",
-    },
-    {
-      variant: "tonal",
-      color: "primary",
-      class: "bg-primary-container text-on-primary-container",
-    },
-    {
-      variant: "tonal",
-      color: "secondary",
-      class: "bg-secondary-container text-on-secondary-container",
-    },
-    {
-      variant: "tonal",
-      color: "tertiary",
-      class: "bg-tertiary-container text-on-tertiary-container",
-    },
-    {
-      variant: "tonal",
-      color: "error",
-      class: "bg-error-container text-on-error-container",
-    },
-    {
-      variant: "filled",
-      color: "neutral",
-      class: "bg-inverse-surface text-inverse-on-surface",
-    },
-    {
-      variant: "filled",
-      color: "primary",
-      class: "bg-primary text-on-primary",
-    },
-    {
-      variant: "filled",
-      color: "secondary",
-      class: "bg-secondary text-on-secondary",
-    },
-    {
-      variant: "filled",
-      color: "tertiary",
-      class: "bg-tertiary text-on-tertiary",
-    },
-    { variant: "filled", color: "error", class: "bg-error text-on-error" },
-  ],
   defaultVariants: { variant: "tonal", color: "secondary" },
 });
 
-export type TagProps = VariantProps<typeof styles> &
-  Omit<HTMLAttributes<HTMLSpanElement>, "color"> & {
-    children: ReactNode;
-    className?: string;
-  };
+/** The type of a tag's recipe: the kit's, or a project's extension of it. */
+export type TagRecipe = typeof tagRecipe;
+
+/** The names `variant` takes: the kit's three. A project that adds one to its
+ *  recipe adds its name here (`extendTagRecipe` shows how). */
+export interface TagVariants {
+  tonal: true;
+  filled: true;
+  outlined: true;
+}
+
+/** The names `color` takes: the kit's five, open as `TagVariants` is. */
+export interface TagColors {
+  neutral: true;
+  primary: true;
+  secondary: true;
+  tertiary: true;
+  error: true;
+}
+
+type TagVariant = keyof TagVariants;
+type TagColor = keyof TagColors;
+
+/** What the recipe is called with, where a name may be a project's own. */
+type Look = Parameters<TagRecipe>[0];
+
+/** What a project adds to a tag's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type TagRecipeExtension = RecipeExtension<
+  "base" | "label",
+  { variant: TagVariant; color: TagColor },
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    tag: TagRecipe;
+  }
+}
+
+/**
+ * A project's tag: a recipe (the kit's unless another is given) with the
+ * project's values added, or put in place of those of the same name. Given to
+ * `RecipesProvider` as `tag`, every tag under it is drawn with it.
+ *
+ *   const tag = extendTagRecipe({
+ *     slots: { base: "rounded-none" },
+ *     variants: {
+ *       color: {
+ *         waiting:
+ *           "[--tag-tonal:#ffe08a] [--tag-on-tonal:#3d2e00] [--tag-filled:#7a5c00] [--tag-on-filled:#ffffff] [--tag-outline:#7a5c00] [--tag-on-outline:#7a5c00]",
+ *       },
+ *     },
+ *     defaultVariants: { variant: "outlined" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/Tag" {
+ *     interface TagColors { waiting: true }
+ *   }
+ *
+ * **A colour is one entry, and works in every variant.** It sets the measures
+ * the variants read: `--tag-tonal` and `--tag-on-tonal`, `--tag-filled` and
+ * `--tag-on-filled`, and `--tag-outline` and `--tag-on-outline`, which may be
+ * left out (the outline is then `outline-variant`, its text
+ * `on-surface-variant`, as in each of the kit's colours). A variant of the
+ * project's reads those it wants, and so draws the kit's colours too. A
+ * value may be a colour, or a variable of the project's theme, which then
+ * changes in dark.
+ */
+export function extendTagRecipe(
+  extension: TagRecipeExtension,
+  from: TagRecipe = tagRecipe,
+): TagRecipe {
+  return extendRecipe("Tag", from, extension);
+}
+
+/** A recipe for the tags under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const TagRecipeContext = createContext<TagRecipe | null>(null);
+
+export type TagProps = Omit<HTMLAttributes<HTMLSpanElement>, "color"> & {
+  /** `tonal`, `filled`, `outlined`, or one the project named in its recipe.
+   *  Left out, it is the recipe's default: `tonal` in the kit's. */
+  variant?: TagVariant;
+  /** `neutral`, `primary`, `secondary`, `tertiary`, `error`, or one the
+   *  project named in its recipe. Left out, it is the recipe's default:
+   *  `secondary` in the kit's. */
+  color?: TagColor;
+  children: ReactNode;
+  className?: string;
+  /** Classes for the named parts. */
+  classNames?: { label?: string };
+};
 
 /**
  * A static label — an order number, a plan name, a status, a price — drawn
- * on a colour-role container. Presentational and server-safe: not a chip
- * (chips are actions and filters, this never reacts to the pointer) and not
- * a badge (the notification dot or count anchored on an icon: `Badge`).
+ * on a colour-role container. Not a chip (chips are actions and filters, this
+ * never reacts to the pointer) and not a badge (the notification dot or count
+ * anchored on an icon: `Badge`).
  *
  *   <Tag>#42</Tag>
  *   <Tag color="error">Canceled</Tag>
  *   <Tag variant="filled" color="primary">Paid</Tag>
  *   <Tag variant="outlined">Required</Tag>
+ *
+ * Its look is a recipe (`tagRecipe`): a project adds a colour or a variant of
+ * its own, or changes a default, with `extendTagRecipe` and
+ * `RecipesProvider`, and then writes `<Tag color="waiting">`. A colour known
+ * only at run time (one a person picked) is given on the tag, through the
+ * same measures:
+ *
+ *   <Tag style={{ "--tag-tonal": fill, "--tag-on-tonal": text } as CSSProperties}>
+ *
+ * The root is `data-slot="tag"` with `data-variant` and `data-color`, and
+ * takes `className`. Its one part is `label` (`tag-label`), a key of
+ * `classNames`. It is a client part that a server page may draw.
  *
  * Material 3 does not describe this component. The spec has no standalone
  * label pill. The
@@ -97,21 +178,31 @@ export type TagProps = VariantProps<typeof styles> &
  * palette swap restyles every tag.
  */
 export function Tag({
-  variant = "tonal",
-  color = "secondary",
+  variant,
+  color,
   className,
+  classNames,
   children,
   ...rest
 }: TagProps) {
+  const recipe = useRecipe("tag", TagRecipeContext, tagRecipe);
+  const defaults = configOf(recipe).defaultVariants as { variant: TagVariant; color: TagColor };
+  sayUnknownNames("Tag", recipe, { variant, color });
+  const s = recipe({ variant, color } as Look);
   return (
     <span
       data-slot="tag"
-      data-variant={variant}
-      data-color={color}
+      data-variant={variant ?? defaults.variant}
+      data-color={color ?? defaults.color}
       {...rest}
-      className={styles({ variant, color, className })}
+      className={s.base({ className })}
     >
-      <Label size="medium" component="span" className="text-inherit">
+      <Label
+        size="medium"
+        component="span"
+        data-slot="tag-label"
+        className={s.label({ className: classNames?.label })}
+      >
         {children}
       </Label>
     </span>

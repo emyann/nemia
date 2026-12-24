@@ -1,16 +1,27 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import {
   Label,
   ProgressBar as AriaProgressBar,
   type ProgressBarProps as AriaProgressBarProps,
 } from "react-aria-components";
 
+import { configOf, extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
 import { tv } from "../utils";
 
-const styles = tv({
+/**
+ * Material's progress indicator, as a recipe: its parts (`slots`), and no axis.
+ * It is the one drawn where neither `ProgressIndicatorRecipeContext` nor
+ * `RecipesProvider` gives one; a project's own is
+ * `extendProgressIndicatorRecipe`.
+ *
+ * What it draws (`variant`, `shape`, `isIndeterminate`) decides its anatomy:
+ * only a rule names it.
+ */
+export const progressIndicatorRecipe = tv({
   slots: {
     base: "flex w-full flex-col gap-2",
     header: "flex items-baseline justify-between gap-2",
@@ -26,6 +37,9 @@ const styles = tv({
     stopIndicator:
       "absolute top-1/2 right-0 -translate-y-1/2 rounded-shape-full bg-primary",
     circle: "shrink-0",
+    // The line itself where it is a stroke: both circles, and the wave.
+    activeStroke: "stroke-primary",
+    remainingStroke: "stroke-secondary-container",
   },
   variants: {
     variant: {
@@ -39,9 +53,105 @@ const styles = tv({
         activeIndicator: "overflow-hidden rounded-none bg-transparent",
       },
     },
+    isIndeterminate: {
+      true: { circle: "animate-spin motion-reduce:animate-none" },
+      false: {},
+    },
   },
-  defaultVariants: { variant: "linear", shape: "flat" },
+  compoundVariants: [
+    // The sweeping segment lies on the track, with no gap beside it.
+    {
+      shape: "flat",
+      isIndeterminate: true,
+      class: {
+        track: "bg-secondary-container",
+        activeIndicator: "md3-progress-linear-sweep transition-none",
+      },
+    },
+    // A box around it cuts the sweeping wave.
+    {
+      shape: "wavy",
+      isIndeterminate: true,
+      class: { activeIndicator: "md3-progress-linear-sweep overflow-visible transition-none" },
+    },
+    // The track stays flat, in the middle of the wave's height.
+    {
+      shape: "wavy",
+      isIndeterminate: false,
+      class: { remainingTrack: "inset-y-auto top-1/2 -translate-y-1/2 overflow-hidden" },
+    },
+  ],
+  defaultVariants: { variant: "linear", shape: "flat", isIndeterminate: false },
 });
+
+/** The type of a progress indicator's recipe: the kit's, or a project's extension of it. */
+export type ProgressIndicatorRecipe = typeof progressIndicatorRecipe;
+
+type ProgressIndicatorShape = "flat" | "wavy";
+type ProgressIndicatorPart =
+  | "header"
+  | "label"
+  | "value"
+  | "track"
+  | "activeIndicator"
+  | "remainingTrack"
+  | "stopIndicator"
+  | "circle"
+  | "activeStroke"
+  | "remainingStroke";
+/** The parts of one indicator, each a function of the caller's class. */
+type Parts = ReturnType<ProgressIndicatorRecipe>;
+type PartClassNames = Partial<Record<ProgressIndicatorPart, string>>;
+
+/** What a project adds to a progress indicator's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type ProgressIndicatorRecipeExtension = RecipeExtension<
+  "base" | ProgressIndicatorPart,
+  Record<never, never>,
+  { variant?: "linear" | "circular"; shape?: ProgressIndicatorShape; isIndeterminate?: boolean },
+  { shape: ProgressIndicatorShape }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    progressIndicator: ProgressIndicatorRecipe;
+  }
+}
+
+/**
+ * A project's progress indicator: a recipe (Material's unless another is given)
+ * with the project's classes added to its parts. Given to `RecipesProvider` as
+ * `progressIndicator`, every one under it is drawn with it.
+ *
+ *   const progressIndicator = extendProgressIndicatorRecipe({
+ *     slots: {
+ *       activeIndicator: "bg-tertiary",
+ *       activeStroke: "stroke-tertiary",
+ *       stopIndicator: "bg-tertiary",
+ *     },
+ *     defaultVariants: { shape: "wavy" },
+ *   });
+ *
+ * It has no axis. The flat line is a box, coloured by `bg-…` on the parts
+ * `activeIndicator` and `remainingTrack`; the circles and the wave are strokes,
+ * coloured by `stroke-…` on `activeStroke` and `remainingStroke`. The flat line
+ * that sweeps has no `remainingTrack`: its colour behind is the part `track`'s,
+ * by a rule: `{ shape: "flat", isIndeterminate: true, class: { track: "bg-…" } }`.
+ *
+ * A rule may name `variant` (`linear`, `circular`), `shape` (`flat`, `wavy`)
+ * and `isIndeterminate`. The default of `shape` alone may be changed: the
+ * others are what the indicator says.
+ */
+export function extendProgressIndicatorRecipe(
+  extension: ProgressIndicatorRecipeExtension,
+  from: ProgressIndicatorRecipe = progressIndicatorRecipe,
+): ProgressIndicatorRecipe {
+  return extendRecipe("ProgressIndicator", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const ProgressIndicatorRecipeContext = createContext<ProgressIndicatorRecipe | null>(null);
 
 /** The one keyframe the kit cannot express in Tailwind's own utilities.
     Rendered with `href` + `precedence` so React hoists it into `<head>` and
@@ -119,9 +229,9 @@ const SWEEPING_WAVE = lineWave(
 export type ProgressIndicatorProps = Omit<AriaProgressBarProps, "children"> & {
   /** `linear` (default) fills the width it is given; `circular` is a ring. */
   variant?: "linear" | "circular";
-  /** The active indicator's shape: `flat` (default), or `wavy`, Material 3
-      Expressive's wave. */
-  shape?: "flat" | "wavy";
+  /** The active indicator's shape: `flat`, or `wavy`, Material 3 Expressive's
+      wave. Left out, it is the recipe's default: `flat` in Material's. */
+  shape?: ProgressIndicatorShape;
   /** A visible label. Prefer it over `aria-label` where there is room — the
       spec asks the label to name what is loading. */
   label?: ReactNode;
@@ -133,6 +243,8 @@ export type ProgressIndicatorProps = Omit<AriaProgressBarProps, "children"> & {
   /** Track and active-indicator thickness in px; default 4. */
   thickness?: number;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: PartClassNames;
 };
 
 /**
@@ -205,18 +317,41 @@ export type ProgressIndicatorProps = Omit<AriaProgressBarProps, "children"> & {
  *   component carries its own motion; React de-duplicates it by `href`, so a
  *   page with twenty progress bars still emits one rule. Both animations
  *   respect `prefers-reduced-motion`.
+ *
+ * Its look is a recipe (`progressIndicatorRecipe`): a project gives its own
+ * classes to a part, or makes `wavy` its default, with
+ * `extendProgressIndicatorRecipe` and `RecipesProvider`.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `header`
+ * (`progress-header`), `label` (`progress-label`), `value` (`progress-value`),
+ * `track` (`progress-track`), `activeIndicator` (`progress-active-indicator`),
+ * `remainingTrack` (`progress-remaining-track`), `stopIndicator`
+ * (`progress-stop-indicator`) and `circle` (`progress-circle`). Two are strokes:
+ * `activeStroke`, which is `progress-active-indicator` in a circle and
+ * `progress-active-stroke` in a wavy line, and `remainingStroke`, a circle's
+ * `progress-remaining-track`. The root is `data-slot="progress-indicator"` with
+ * `data-variant` and `data-shape`, and takes `className`.
  */
 export function ProgressIndicator({
   variant = "linear",
-  shape = "flat",
+  shape: shapeProp,
   label,
   showValue = false,
-  size = shape === "wavy" ? WAVE.circular.size : CIRCLE_SIZE,
+  size: sizeProp,
   thickness = THICKNESS,
   className,
+  classNames,
   ...props
 }: ProgressIndicatorProps) {
-  const s = styles({ variant, shape });
+  const recipe = useRecipe(
+    "progressIndicator",
+    ProgressIndicatorRecipeContext,
+    progressIndicatorRecipe,
+  );
+  const shape =
+    shapeProp ?? (configOf(recipe).defaultVariants.shape as ProgressIndicatorShape);
+  const size = sizeProp ?? (shape === "wavy" ? WAVE.circular.size : CIRCLE_SIZE);
+  const s = recipe({ variant, shape, isIndeterminate: props.isIndeterminate ?? false });
   const Ring = shape === "wavy" ? WavyCircle : Circle;
   const Line = shape === "wavy" ? WavyBar : Bar;
 
@@ -236,28 +371,51 @@ export function ProgressIndicator({
           {variant === "circular" ? (
             <>
               <Ring
+                classes={s}
+                classNames={classNames}
                 size={size}
                 thickness={thickness}
                 percentage={isIndeterminate ? undefined : (percentage ?? 0)}
               />
-              {label ? <Label className={s.label()}>{label}</Label> : null}
+              {label ? (
+                <Label
+                  data-slot="progress-label"
+                  className={s.label({ className: classNames?.label })}
+                >
+                  {label}
+                </Label>
+              ) : null}
             </>
           ) : (
             <>
               {(label || (showValue && !isIndeterminate)) && (
-                <div className={s.header()}>
+                <div
+                  data-slot="progress-header"
+                  className={s.header({ className: classNames?.header })}
+                >
                   {label ? (
-                    <Label className={s.label()}>{label}</Label>
+                    <Label
+                      data-slot="progress-label"
+                      className={s.label({ className: classNames?.label })}
+                    >
+                      {label}
+                    </Label>
                   ) : (
                     <span />
                   )}
                   {showValue && !isIndeterminate && (
-                    <span className={s.value()}>{valueText}</span>
+                    <span
+                      data-slot="progress-value"
+                      className={s.value({ className: classNames?.value })}
+                    >
+                      {valueText}
+                    </span>
                   )}
                 </div>
               )}
               <Line
                 classes={s}
+                classNames={classNames}
                 thickness={thickness}
                 percentage={isIndeterminate ? undefined : (percentage ?? 0)}
               />
@@ -273,10 +431,12 @@ export function ProgressIndicator({
     determinate only — the stop indicator flush with the trailing end. */
 function Bar({
   classes,
+  classNames,
   thickness,
   percentage,
 }: {
-  classes: ReturnType<typeof styles>;
+  classes: Parts;
+  classNames?: PartClassNames;
   thickness: number;
   percentage: number | undefined;
 }) {
@@ -285,29 +445,25 @@ function Bar({
   return (
     <div
       data-slot="progress-track"
-      className={classes.track({
-        className: indeterminate ? "bg-secondary-container" : undefined,
-      })}
+      className={classes.track({ className: classNames?.track })}
       style={{ height: thickness }}
     >
       {indeterminate ? (
         <div
           data-slot="progress-active-indicator"
-          className={classes.activeIndicator({
-            className: "md3-progress-linear-sweep transition-none",
-          })}
+          className={classes.activeIndicator({ className: classNames?.activeIndicator })}
           style={{ width: `${SEGMENT * 100}%` }}
         />
       ) : (
         <>
           <div
             data-slot="progress-active-indicator"
-            className={classes.activeIndicator()}
+            className={classes.activeIndicator({ className: classNames?.activeIndicator })}
             style={{ width: `${percentage}%` }}
           />
           <div
             data-slot="progress-remaining-track"
-            className={classes.remainingTrack()}
+            className={classes.remainingTrack({ className: classNames?.remainingTrack })}
             // The 4dp gap only exists once there is an active indicator to be
             // separated from; at 0 % the track runs edge to edge.
             style={{
@@ -317,7 +473,7 @@ function Bar({
           />
           <div
             data-slot="progress-stop-indicator"
-            className={classes.stopIndicator()}
+            className={classes.stopIndicator({ className: classNames?.stopIndicator })}
             style={{ height: thickness, width: thickness }}
           />
         </>
@@ -330,10 +486,12 @@ function Bar({
     is as wide as the value and shows the wave inside it. */
 function WavyBar({
   classes,
+  classNames,
   thickness,
   percentage,
 }: {
-  classes: ReturnType<typeof styles>;
+  classes: Parts;
+  classNames?: PartClassNames;
   thickness: number;
   percentage: number | undefined;
 }) {
@@ -343,27 +501,29 @@ function WavyBar({
     // The track and the wave are clipped apart, the one to its own height and
     // round ends, so each has a box on the same sweep: they keep step.
     const sweeping = { width: `${SEGMENT * 100}%` };
-    const sweep = "md3-progress-linear-sweep absolute inset-y-0 left-0";
     return (
       <div
         data-slot="progress-track"
-        className={classes.track()}
+        className={classes.track({ className: classNames?.track })}
         style={{ height }}
       >
         <div
           className="absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden rounded-shape-full"
           style={{ height: thickness }}
         >
-          <div className={sweep} style={sweeping}>
+          <div
+            className="md3-progress-linear-sweep absolute inset-y-0 left-0"
+            style={sweeping}
+          >
             {/* Each piece is longer than the whole track, whose ends cut it. */}
             <div
               data-slot="progress-remaining-track"
-              className={classes.remainingTrack()}
+              className={classes.remainingTrack({ className: classNames?.remainingTrack })}
               style={{ right: `calc(100% + ${GAP}px)`, width: "500%" }}
             />
             <div
               data-slot="progress-remaining-track"
-              className={classes.remainingTrack()}
+              className={classes.remainingTrack({ className: classNames?.remainingTrack })}
               style={{ left: `calc(100% + ${GAP}px)`, width: "500%" }}
             />
           </div>
@@ -371,10 +531,14 @@ function WavyBar({
         <div className="absolute inset-0 overflow-hidden">
           <div
             data-slot="progress-active-indicator"
-            className={sweep}
+            className={classes.activeIndicator({ className: classNames?.activeIndicator })}
             style={sweeping}
           >
-            <LineWave thickness={thickness} wave={SWEEPING_WAVE} />
+            <LineWave
+              className={classes.activeStroke({ className: classNames?.activeStroke })}
+              thickness={thickness}
+              wave={SWEEPING_WAVE}
+            />
           </div>
         </div>
       </div>
@@ -386,22 +550,23 @@ function WavyBar({
   return (
     <div
       data-slot="progress-track"
-      className={classes.track()}
+      className={classes.track({ className: classNames?.track })}
       style={{ height }}
     >
       <div
         data-slot="progress-active-indicator"
-        className={classes.activeIndicator()}
+        className={classes.activeIndicator({ className: classNames?.activeIndicator })}
         style={{ width }}
       >
-        <LineWave thickness={thickness} wave={LINE_WAVE} />
+        <LineWave
+          className={classes.activeStroke({ className: classNames?.activeStroke })}
+          thickness={thickness}
+          wave={LINE_WAVE}
+        />
       </div>
       <div
         data-slot="progress-remaining-track"
-        className={classes.remainingTrack({
-          className:
-            "inset-y-auto top-1/2 -translate-y-1/2 overflow-hidden",
-        })}
+        className={classes.remainingTrack({ className: classNames?.remainingTrack })}
         style={{
           height: thickness,
           left: percentage > 0 ? `calc(${width} + ${GAP}px)` : 0,
@@ -411,7 +576,7 @@ function WavyBar({
         {/* Inside the track, so it is cut away as the track runs out. */}
         <div
           data-slot="progress-stop-indicator"
-          className={classes.stopIndicator()}
+          className={classes.stopIndicator({ className: classNames?.stopIndicator })}
           style={{ height: thickness, width: thickness }}
         />
       </div>
@@ -422,9 +587,11 @@ function WavyBar({
 /** A wave as wide as the box it is in, with round ends, at any width and with
     no measuring: its path is longer than any bar, and a dash cuts it. */
 function LineWave({
+  className,
   thickness,
   wave: { path, perWidth },
 }: {
+  className: string;
   thickness: number;
   wave: ReturnType<typeof lineWave>;
 }) {
@@ -435,8 +602,9 @@ function LineWave({
       className="absolute top-1/2 left-0 h-px w-full overflow-visible"
     >
       <path
+        data-slot="progress-active-stroke"
         d={`M${thickness / 2} 0l${path}`}
-        className="stroke-primary"
+        className={className}
         strokeWidth={thickness}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -456,10 +624,14 @@ function LineWave({
 /** The circular ring. The `-90°` turn lives on a `<g>` rather than the `<svg>`
     so `animate-spin` owns the element's own transform. */
 function Circle({
+  classes,
+  classNames,
   size,
   thickness,
   percentage,
 }: {
+  classes: Parts;
+  classNames?: PartClassNames;
   size: number;
   thickness: number;
   percentage: number | undefined;
@@ -484,9 +656,7 @@ function Circle({
       viewBox={`0 0 ${size} ${size}`}
       fill="none"
       aria-hidden="true"
-      className={
-        indeterminate ? "shrink-0 animate-spin motion-reduce:animate-none" : "shrink-0"
-      }
+      className={classes.circle({ className: classNames?.circle })}
     >
       <g transform={`rotate(-90 ${center} ${center})`}>
         {!indeterminate && (
@@ -495,7 +665,7 @@ function Circle({
             cx={center}
             cy={center}
             r={radius}
-            className="stroke-secondary-container"
+            className={classes.remainingStroke({ className: classNames?.remainingStroke })}
             strokeWidth={thickness}
             strokeLinecap="round"
             strokeDasharray={`${trackLength} ${Math.max(circumference - trackLength, 0)}`}
@@ -507,7 +677,7 @@ function Circle({
           cx={center}
           cy={center}
           r={radius}
-          className="stroke-primary"
+          className={classes.activeStroke({ className: classNames?.activeStroke })}
           strokeWidth={thickness}
           strokeLinecap="round"
           strokeDasharray={`${activeLength} ${Math.max(circumference - activeLength, 0)}`}
@@ -529,10 +699,14 @@ const CIRCLE_WAVES = Math.round(
 /** The wavy ring: the wave closes on itself, and a dash cuts it at the value.
     Lengths along both rings are in percent (`pathLength`). */
 function WavyCircle({
+  classes,
+  classNames,
   size,
   thickness,
   percentage,
 }: {
+  classes: Parts;
+  classNames?: PartClassNames;
   size: number;
   thickness: number;
   percentage: number | undefined;
@@ -565,9 +739,7 @@ function WavyCircle({
       viewBox={`0 0 ${size} ${size}`}
       fill="none"
       aria-hidden="true"
-      className={
-        indeterminate ? "shrink-0 animate-spin motion-reduce:animate-none" : "shrink-0"
-      }
+      className={classes.circle({ className: classNames?.circle })}
     >
       {!indeterminate && track > 0 && (
         <circle
@@ -577,7 +749,7 @@ function WavyCircle({
           r={radius}
           pathLength={100}
           transform={`rotate(-90 ${center} ${center})`}
-          className="stroke-secondary-container"
+          className={classes.remainingStroke({ className: classNames?.remainingStroke })}
           strokeWidth={thickness}
           strokeLinecap="round"
           strokeDasharray={`${track} 100`}
@@ -589,7 +761,7 @@ function WavyCircle({
           data-slot="progress-active-indicator"
           d={`M${points.join("L")}Z`}
           pathLength={100}
-          className="stroke-primary"
+          className={classes.activeStroke({ className: classNames?.activeStroke })}
           strokeWidth={thickness}
           strokeLinecap="round"
           strokeLinejoin="round"

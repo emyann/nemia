@@ -1,14 +1,18 @@
 /**
  * The board's motion rule (`DESIGN.md`, *Motion*) as far as the source text says it. The look's times in Motion's units (`MOTION`,
  * `src/lib/motion.ts`) are a copy of `look/moving.css`'s and the theme's, and one that drifts is refused; the theme's duration scale runs
- * from short to long. Over every file of `src` outside the kit, a move longer than 350 ms with its delay, and anything that repeats, is
- * refused, written in a stylesheet, in a class or in script (`element.animate`, Motion's `transition`), but the signs of work under way
- * `REPEATS` names, each with why; one that no longer matches its file is refused too.
+ * from short to long, and no curve of it bounces. Over every file of `src` outside the kit, a move longer than 350 ms with its delay, and
+ * anything that repeats, is refused, written in a stylesheet, in a class or in script (`element.animate`, Motion's `transition`), but the
+ * signs of work under way `REPEATS` names, each with why; one that no longer matches its file is refused too. And no row
+ * of the kit is given to `Moving` as it is, since both would animate it.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isIdentifier, isJsxAttribute, isJsxExpression, isJsxOpeningElement, isJsxSelfClosingElement } from 'tsrs/ast';
+import type { Node } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { MOTION } from '../src/lib/motion.ts';
 
 const WEB = path.join(import.meta.dirname, '..');
@@ -137,12 +141,45 @@ const breaches = (file: string, source: string, named: Record<string, number> = 
     .map(([found]) => found),
 ];
 
-/** Every source of the board outside the kit and the stories, by its path from `src`, with its text. */
+/** Every source of the board outside the kit, by its path from `src`, with its text. */
 const sources = () =>
   fs
     .globSync('**/*.{ts,tsx,css}', { cwd: path.join(WEB, 'src') })
-    .filter((file) => !file.startsWith('components/ui/ds/') && !file.endsWith('.stories.tsx'))
+    .filter((file) => !file.startsWith('components/ui/ds/'))
     .map((file) => ({ file, source: fs.readFileSync(path.join(WEB, 'src', file), 'utf8') }));
+
+/** Each easing of `css` that goes past its end or back before its start on the way, a bounce, by its name. */
+const overshoots = (css: string) =>
+  [...css.matchAll(/--md-sys-motion-easing-([\w-]+):\s*cubic-bezier\(([^)]+)\)/g)].flatMap(([, name, curve]) => {
+    const [, first, , second] = curve.split(',').map(Number);
+    return [first, second].every((y) => y >= 0 && y <= 1) ? [] : [name];
+  });
+
+/** The kit's rows that are Motion elements of their own, unless `render` draws them as another. */
+const KIT_ROWS = ['Row', 'GridListItem', 'TreeItem'];
+
+/** Each kit row `source` hands to a part by `as` with no `render` beside it, by its name: two Motion elements on one node. */
+const doubled = (source: string) => {
+  const found: string[] = [];
+  const open: Node[] = [parsed('x.tsx', source)];
+  for (let at = open.pop(); at; at = open.pop()) {
+    if (isJsxOpeningElement(at) || isJsxSelfClosingElement(at)) {
+      const given = at.attributes.properties.filter(isJsxAttribute).map(({ name, initializer }) => ({
+        name: name.getText(),
+        is:
+          initializer && isJsxExpression(initializer) && initializer.expression && isIdentifier(initializer.expression)
+            ? initializer.expression.text
+            : '',
+      }));
+      const as = given.find(({ name }) => name === 'as')?.is ?? '';
+      if (KIT_ROWS.includes(as) && !given.some(({ name }) => name === 'render')) found.push(as);
+    }
+    at.forEachChild((child) => {
+      open.push(child);
+    });
+  }
+  return found;
+};
 
 const STEPS = ['short', 'medium', 'long', 'extra-long'].flatMap((size) => [1, 2, 3, 4].map((n) => `--md3-duration-${size}-${n}`));
 
@@ -174,6 +211,35 @@ describe("the look's motion tokens", () => {
     const css = THEME;
     assert.ok(STEPS.filter((name) => declared(css, name) !== undefined).length >= 12, 'the theme declares the scale');
     assert.deepEqual(disorder(css), []);
+  });
+});
+
+describe('no curve of the theme bounces', () => {
+  test("REFUSED: the kit's own curve for its small parts", () => {
+    const css = ':root { --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9); }';
+    assert.deepEqual(overshoots(css), ['expressive-fast-spatial']);
+  });
+
+  test('each easing of the theme stays between its start and its end', () => {
+    assert.ok(declared(THEME, '--md-sys-motion-easing-expressive-fast-spatial'), 'the theme declares the curve the kit may bounce on');
+    assert.deepEqual(overshoots(THEME), []);
+  });
+});
+
+describe('a row is moved once', () => {
+  test('REFUSED: a row of the kit given to Moving with no render', () => {
+    assert.deepEqual(doubled('const a = <Moving as={Row} moved="row">x</Moving>;'), ['Row']);
+    assert.deepEqual(doubled('const a = <Moving as={TreeItem} moved="row" />;'), ['TreeItem']);
+    assert.deepEqual(doubled('const a = <Moving as={Row} render={(row) => <tr {...row} />} moved="row" />;'), []);
+    assert.deepEqual(doubled('const a = <Moving as="li" moved="row" />;'), []);
+  });
+
+  test("none of the board's is: draw it by render, as InboxRow does, or its leaving fade is cut short in some presses", () => {
+    const all = sources().filter(({ file }) => file.endsWith('.tsx'));
+    assert.deepEqual(
+      all.flatMap(({ file, source }) => doubled(source).map((row) => `${file}: ${row}`)),
+      [],
+    );
   });
 });
 
@@ -223,7 +289,7 @@ describe('what may not move', () => {
   });
 
   test('nothing of the board does, but what REPEATS names, and each of those is still there', () => {
-    const all = sources();
+    const all = sources().filter(({ file }) => !file.endsWith('.stories.tsx'));
     const named = Object.assign({}, ...all.map(({ source }) => numbersIn(source)));
     const found = all.flatMap(({ file, source }) => breaches(file, source, named).map((match) => `${file}: ${match}`));
     assert.deepEqual([...new Set(found)].sort(), REPEATS.map(({ file, match }) => `${file}: ${match}`).sort());

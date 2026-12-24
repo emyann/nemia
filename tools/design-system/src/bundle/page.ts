@@ -1,7 +1,8 @@
 /**
  * The seam between the board's code and the page a canvas mounts it on: React, ReactDOM and the JSX runtime resolve to the page's
- * React 18 globals, with the two hooks of React 19 the board calls (`useEffectEvent`, `use` over a context) and a ref handed to a
- * function component as a prop, which React 18 drops; and the esbuild options every bundle of the producer shares.
+ * React 18 globals, with the two hooks of React 19 the board calls (`useEffectEvent`, `use` over a context), a context drawn as its
+ * own provider (`<Context value>`), which React 18 takes for its consumer, and a ref handed to a function component as a prop, which
+ * React 18 drops; and the esbuild options every bundle of the producer shares.
  */
 import type { BuildOptions, Plugin } from 'esbuild';
 import fs from 'node:fs';
@@ -37,7 +38,7 @@ const plain = (type) => typeof type === "function" && !(type.prototype && type.p
 const jsx = (type, props, key) => {
   const { children, ...rest } = props || {};
   if (key !== undefined) rest.key = key;
-  let drawn = type;
+  let drawn = type && type.$$typeof === Symbol.for("react.context") && "value" in rest ? type.Provider : type;
   if (rest.ref !== undefined && plain(type)) { rest.__ref = rest.ref; delete rest.ref; drawn = holderOf(type); }
   if (children === undefined) return R.createElement(drawn, rest);
   return Array.isArray(children) ? R.createElement(drawn, rest, ...children) : R.createElement(drawn, rest, children);

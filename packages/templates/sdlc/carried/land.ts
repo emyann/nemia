@@ -31,10 +31,15 @@
  *   `CiRed`, on a red `ci`
  *   there, which `ci-watch.ts` judges again and sends back, and is False only on a `ci` there only cancelled, a refresh that refuses, or
  *   what a person answers.
- * - **`landed`** with no remote (`localWrite`): the repository's own checkout, clean on the base, takes every result branch of the run in
- *   one `git merge --no-ff --no-commit`; the local check (`--local-check`) judges the merged tree and the merge is committed, or taken
- *   back and False written. The message: the subject is the first line of the run's brief, the body one line per commit of the result.
+ * - **`landed`** with no remote (`localWrite`), where no `turn` is written: the repository's own checkout, clean on the base, takes every
+ *   result branch of the run in one `git merge --no-ff --no-commit`; the local check (`--local-check`) judges the merged tree and the
+ *   merge is committed, or taken back and False written. The message: the subject is the first line of the run's brief, the body one line
+ *   per commit of the result.
  * - **`ci`** and `base-ci` are `ci-watch.ts`'s.
+ *
+ * Each write gives its state as its reason, one of the words its program.yaml declares for the condition (`land-states.ts`), and what it
+ * is about where there is one thing: on GitHub the run's pull request, with its own page as the link; in the checkout the commit that
+ * brought the result in, with no link, since it has no address.
  *
  * The passes follow the factory's unfinished runs (`follow.ts`): one on each line of their watch, and one every 30 s at the latest
  * (`WF_LAND_SECONDS`). A woken pass reads GitHub and git only for what the store moved (`pace.ts`): a condition nothing is written for
@@ -65,6 +70,7 @@ import {
   derivesOf,
   gh,
   leftOut,
+  mergeOf,
   origin,
   pastHeadOf,
   ownWhy,
@@ -80,15 +86,24 @@ import { conditionDue } from './ci-write.ts';
 import { Refusal, base, git, pushTo, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
-import { type Checkout, type Pull, landWrite, localWrite, turnWrite } from './land-write.ts';
+import { type Checkout, landWrite, localWrite, turnWrite } from './land-write.ts';
 import { Unmerged, lacksBase, refresh } from './refresh.ts';
 import { SENT_BACK, forwarded, sentBack } from './send-back.ts';
+import type { StateOf, Written } from './land-states.ts';
 
 /** A check of a step's current try as the api serves it, with the condition it waits on where it waits on one. */
 type ServedCheck = {
   name: string;
   verdict: { result: string } | null;
-  condition?: { name: string; try: number; status: 'True' | 'False' | 'Unknown' | null; message: string | null; reason?: string | null };
+  condition?: {
+    name: string;
+    try: number;
+    status: 'True' | 'False' | 'Unknown' | null;
+    message: string | null;
+    reason?: string | null;
+    subject?: string | null;
+    link?: string | null;
+  };
 };
 
 /** A step of a served run, as far as the program reads one. */
@@ -109,61 +124,29 @@ type ServedRun = {
   status: { startedAt: string | null; steps: ServedStep[] };
 };
 
-/**
- * Who unblocks a False, written with it (`nemia condition --unblock`): `recheck`, CI is due again, so the check is run again; `person`, no
- * step can mend it. A land step is a wait node with no session, so even a False that is the change's own is a person's: no try mends it.
- */
-type Unblock = 'recheck' | 'person';
+/** A state of `landed` on GitHub. */
+type LandedState = StateOf<'github', 'landed'>;
 
-/** What the program writes of a condition: its status and the words with it, and with a False who unblocks it. */
-type Written =
-  | { status: 'True' | 'Unknown'; message: string; reason?: Reason }
-  | { status: 'False'; message: string; unblock: Unblock; reason?: Reason };
+/** What the program writes of `turn`. */
+type TurnWritten = Written<'github', 'turn'>;
 
-/**
- * The codes the program writes with `turn` and `landed` (`nemia condition --reason`), CamelCase as Kubernetes' condition reasons are.
- * `Parallel` is the one a `turn` carries where the run takes no slot; `Queued`, `Testing`, `Merging` and `Unmergeable` are those of a
- * pull request in the base's merge queue, which the program reads back to know it queued the pull request on this try. `SentBack` is a
- * conflict with the base asked back to the implementer to merge (`send-back.ts`): the condition stays Unknown, and the program leaves it
- * alone until the try is moved behind.
- */
-type Reason =
-  | 'Merged'
-  | 'Slot'
-  | 'Parallel'
-  | 'Refreshed'
-  | 'Behind'
-  | 'NoPullRequest'
-  | 'NotOwn'
-  | 'SeveralPullRequests'
-  | 'RefreshRefused'
-  | 'Queued'
-  | 'Testing'
-  | 'Merging'
-  | 'Unmergeable'
-  | 'Ejected'
-  | 'QueueMergeMethod'
-  | 'Conflicting'
-  | 'CiRed'
-  | 'CiCancelled'
-  | 'EnqueueDeclined'
-  | 'MergeDeclined'
-  | 'AwaitingPush'
-  | 'PushRejected'
-  | 'AwaitingCi'
-  | 'AwaitingMergeable'
-  | 'LeftOut'
-  | 'SentBack';
+/** What the program writes of `landed`, on GitHub or in the checkout. */
+type LandedWritten = Written<'github', 'landed'> | Written<'local', 'landed'>;
 
 /** The reasons a `landed` written Unknown carries once the program queued the pull request: the places of an entry in the queue. */
-const QUEUED_REASONS: readonly string[] = ['Queued', 'Testing', 'Merging', 'Unmergeable'] satisfies Reason[];
+const QUEUED_REASONS: readonly string[] = ['Queued', 'Testing', 'Merging', 'Unmergeable'] satisfies LandedState[];
 
 /**
  * The False of a refusal no step can mend: `message`, unblocked by a person.
  * @param message The words.
- * @param reason The code written with them.
+ * @param reason The state written with them.
  */
-const personal = (message: string, reason: Reason) => ({ status: 'False' as const, message, unblock: 'person' as const, reason });
+const personal = <R extends string>(message: string, reason: R) => ({
+  status: 'False' as const,
+  message,
+  unblock: 'person' as const,
+  reason,
+});
 
 /** What the program was started with. */
 type Given = {
@@ -237,10 +220,16 @@ const holds = (r: ServedRun) =>
   });
 
 /** Writes `written` as the condition `name` of the step's try, unless the api serves just that already. */
-function write(id: string, step: ServedStep, served: ServedCheck, name: string, written: Written) {
+function write(id: string, step: ServedStep, served: ServedCheck, name: string, written: TurnWritten | LandedWritten) {
   const was = served.condition;
   const tried = step.current?.try ?? was?.try ?? 1;
-  if (was?.status === written.status && (was.message ?? '') === written.message && (was.reason ?? null) === (written.reason ?? null))
+  if (
+    was?.status === written.status &&
+    (was.message ?? '') === written.message &&
+    was.reason === written.reason &&
+    (was.subject ?? undefined) === written.subject &&
+    (was.link ?? undefined) === written.link
+  )
     return;
   const ran = run('nemia', [
     'condition',
@@ -254,7 +243,10 @@ function write(id: string, step: ServedStep, served: ServedCheck, name: string, 
     '--try',
     String(tried),
     ...(written.status === 'False' ? ['--unblock', written.unblock] : []),
-    ...(written.reason ? ['--reason', written.reason] : []),
+    '--reason',
+    written.reason,
+    ...(written.subject ? ['--subject', written.subject] : []),
+    ...(written.link ? ['--link', written.link] : []),
   ]);
   if (ran.status !== 0) throw new Unread(`\`nemia condition ${id} ${step.name} ${name}\` failed: ${ran.err}`);
   process.stdout.write(`nemia land: ${id} ${step.name} ${name}: ${written.status} for try ${tried}\n`);
@@ -266,17 +258,27 @@ function at(dir: string | undefined) {
   process.chdir(dir);
 }
 
-/** How the run's pull requests stand as `Pull` says, with the one open pull request and the merge commit where there is one. */
+/**
+ * How the run's pull requests stand as `Pull` says, with the one open pull request and the merge commit where there is one; where they
+ * stand as none the program lands, the state that says which, and the merged pull request it is `about` where there is one alone.
+ */
 function pullOf(id: string) {
   const { merged, open } = standing(id);
   if (merged.length > 1 || open.length > 1 || (merged.length === 1 && open.length === 1))
     return {
       pull: 'other' as const,
+      reason: 'SeveralPullRequests' as const,
       why: `the run has ${merged.length} merged and ${open.length} open pull requests, and a run lands one`,
     };
   if (merged.length === 1) {
     const oid = merged[0].mergeCommit?.oid;
-    if (!oid) return { pull: 'other' as const, why: `#${merged[0].number} is merged but names no merge commit: read ${merged[0].url}` };
+    if (!oid)
+      return {
+        pull: 'other' as const,
+        reason: 'Missing' as const,
+        about: merged[0],
+        why: `#${merged[0].number} is merged but names no merge commit: read ${merged[0].url}`,
+      };
     run('git', ['fetch', 'origin']);
     const parents = run('git', ['rev-list', '--parents', '-n', '1', oid]);
     if (parents.status !== 0)
@@ -284,15 +286,27 @@ function pullOf(id: string) {
     if (parents.out.trim().split(' ').length - 1 < 2)
       return {
         pull: 'other' as const,
+        reason: 'Squashed' as const,
+        about: merged[0],
         why: `#${merged[0].number} landed as ${short(oid)}, which is not a merge commit: it was squashed or rebased`,
       };
     return { pull: 'merged' as const, pr: merged[0], oid };
   }
   if (open.length === 1) {
-    const pull: Pull = (open[0].mergeable ?? '').toUpperCase() === 'CONFLICTING' ? 'conflicting' : 'open';
-    return { pull, pr: open[0] };
+    const conflicts = (open[0].mergeable ?? '').toUpperCase() === 'CONFLICTING';
+    return { pull: conflicts ? ('conflicting' as const) : ('open' as const), pr: open[0] };
   }
   return { pull: 'none' as const };
+}
+
+/**
+ * What a condition written on GitHub is about: the run's one pull request, opened at its own page, or nothing where it has none or
+ * several.
+ * @param found How the run's pull requests stand.
+ */
+function aboutOf(found: ReturnType<typeof pullOf>) {
+  const pr = 'pr' in found ? found.pr : 'about' in found ? found.about : undefined;
+  return pr ? { subject: `#${pr.number}`, link: pr.url } : {};
 }
 
 /** `commits` of the run's result branches the base lacks, one line each, as the merge's body: its subjects as git holds them. */
@@ -397,7 +411,7 @@ function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGi
   if (act === 'wait')
     return {
       status: 'Unknown' as const,
-      reason: (r.held ? 'Behind' : 'NoPullRequest') as Reason,
+      reason: r.held ? ('Behind' as const) : ('NoPullRequest' as const),
       message: r.held
         ? `waiting behind ${r.holder}, which is landing: ${queue ? 'one run that changes a derived file lands at a time' : 'one run lands at a time'}`
         : `no open pull request has a branch of \`wf/${r.id}/\` as its head: the implement step opens it`,
@@ -405,16 +419,22 @@ function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGi
   const merged = r.found.pull === 'merged';
   return {
     status: 'True' as const,
-    reason: (merged ? 'Merged' : 'Slot') as Reason,
+    reason: merged ? ('Merged' as const) : ('Slot' as const),
     message: merged
       ? `#${r.pr?.number} is merged already`
       : `the landing's turn: ${short(r.pr?.headRefOid ?? '')} holds \`${r.onto}\`, and ci judges it`,
   };
 }
 
-/** The turn: what the program does for `turn`, and the condition it writes for it. */
+/** The turn: what the program does for `turn`, and the condition it writes for it, about the run's pull request. */
 function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: string | undefined, due: boolean) {
   const r = readGithub(served, given, holder);
+  const said = turnMade(r, waiting, given, due);
+  return said && ({ ...said, ...aboutOf(r.found) } satisfies TurnWritten);
+}
+
+/** What the program does for `turn` once the pull request is read, and what it says of it. */
+function turnMade(r: ReturnType<typeof readGithub>, waiting: ServedCheck, given: Given, due: boolean) {
   const { queue, merging, derives, lacks } = turnFacts(r, given);
   const act = turnWrite({
     due,
@@ -440,7 +460,7 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
   if (act === 'refuse')
     return personal(
       `${('why' in r.found ? r.found.why : r.ownNot) ?? "the pull request is not the run's own"}. Nothing is merged.\n${retryLine(r.id)}`,
-      r.found.pull === 'other' ? 'SeveralPullRequests' : 'NotOwn',
+      r.found.pull === 'other' ? r.found.reason : 'NotOwn',
     );
   const pr = r.pr!;
   return broughtUp(
@@ -448,7 +468,6 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
     pr,
     given,
     'True',
-    'Refreshed',
     (head) =>
       `the landing's turn: \`${pr.headRefName}\` lacked \`${r.onto}\`, which is merged into it${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}; ${short(head)} is pushed, and ci judges it`,
   );
@@ -483,7 +502,6 @@ function pushedTip(r: ReturnType<typeof readGithub>) {
  * @param pr The run's own open pull request.
  * @param given What the program was started with.
  * @param status What is written once the head is pushed: True for the turn, Unknown for `landed`, which waits for ci on it.
- * @param reason The code written with `status`.
  * @param said The words written with `status`, of the head pushed.
  */
 function broughtUp<S extends 'True' | 'Unknown'>(
@@ -491,7 +509,6 @@ function broughtUp<S extends 'True' | 'Unknown'>(
   pr: Pr,
   given: Given,
   status: S,
-  reason: Reason,
   said: (head: string) => string,
 ) {
   try {
@@ -505,7 +522,7 @@ function broughtUp<S extends 'True' | 'Unknown'>(
       install: given.install,
       retry: retryLine(r.id),
     });
-    return { status, message: said(head), reason };
+    return { status, message: said(head), reason: 'Refreshed' as const };
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
     if (err instanceof Unmerged) return sentBackOnGithub(r, err.files, { message: err.message, reason: 'RefreshRefused' });
@@ -520,7 +537,11 @@ function broughtUp<S extends 'True' | 'Unknown'>(
  * @param conflicts The files that conflict, where the pass read them.
  * @param refused The words and code of the refusal a person would be given where the run is not sent back.
  */
-function sentBackOnGithub(r: ReturnType<typeof readGithub>, conflicts: readonly string[], refused: { message: string; reason: Reason }) {
+function sentBackOnGithub<R extends string>(
+  r: ReturnType<typeof readGithub>,
+  conflicts: readonly string[],
+  refused: { message: string; reason: R },
+) {
   forwarded(r.repo, r.onto);
   return sentBack(r.id, r.step, { cause: 'conflict', conflicts }, refused);
 }
@@ -558,8 +579,8 @@ function mergedOn(served: ServedRun, pr: Pr, onto: string) {
  * for a ci only cancelled, which a recheck reads again once CI ran it again.
  */
 function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: ReturnType<typeof leftOut>, q: Queued, enqueued: boolean) {
-  const person = (why: string, reason: Reason) => ({ why, reason, unblock: 'person' as Unblock });
-  if (r.found.pull === 'other') return person('why' in r.found ? r.found.why : 'the run has several pull requests', 'SeveralPullRequests');
+  const person = <S extends LandedState>(why: string, reason: S) => ({ why, reason, unblock: 'person' as const });
+  if (r.found.pull === 'other') return person(r.found.why, r.found.reason);
   if (r.found.pull === 'merged')
     return person(`the merge of #${r.pr?.number} leaves out ${withCommits(left)}, commits whose patch it does not hold`, 'LeftOut');
   if (!r.pr) return person('no pull request of the run is open', 'NoPullRequest');
@@ -586,8 +607,8 @@ function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: R
     );
   return {
     why: `${ci.words}, and only a green pull request lands: CI runs it again, at ${r.pr.url}/checks, and a recheck reads it`,
-    reason: 'CiCancelled' as Reason,
-    unblock: 'recheck' as Unblock,
+    reason: 'CiCancelled' as const,
+    unblock: 'recheck' as const,
   };
 }
 
@@ -703,9 +724,16 @@ function queuedOn(pr: Pr, q: Queued, onto: string, id: string) {
   };
 }
 
-/** What the program does for `landed` on GitHub, and the condition it writes. */
+/** What the program does for `landed` on GitHub, and the condition it writes, about the run's pull request. */
 function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean) {
-  const { r, head, left, mergeable, pushing, ci, current, q, enqueued } = readLanded(served, given, waiting);
+  const read = readLanded(served, given, waiting);
+  const said = landedMade(served, waiting, given, due, read);
+  return said && ({ ...said, ...aboutOf(read.r.found) } satisfies Written<'github', 'landed'>);
+}
+
+/** What the program does for `landed` on GitHub once the pull request is read, and what it says of it. */
+function landedMade(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean, read: ReturnType<typeof readLanded>) {
+  const { r, head, left, mergeable, pushing, ci, current, q, enqueued } = read;
   const act = landWrite({
     due,
     decided: decidedIn(waiting),
@@ -737,7 +765,6 @@ function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: bo
       pr,
       given,
       'Unknown',
-      'Refreshed',
       (pushed) =>
         `\`${r.onto}\` moved past ${short(pr.headRefOid)} after the turn: it is merged into \`${pr.headRefName}\`${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}, ${short(pushed)} is pushed, and the landing waits for ci on it`,
     );
@@ -804,11 +831,10 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
   const body = subjectsOf(named, onto);
   const staged = run('git', ['merge', '-q', '--no-ff', '--no-commit', ...named.map((it) => it.tip)], repo);
   if (run('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], repo).status !== 0)
-    return {
-      status: 'False' as const,
-      unblock: 'person' as const,
-      message: `\`git merge\` of ${named.map((it) => it.branch).join(', ')} did not start in ${repo}: ${staged.err}\nNothing is merged.\n${retryLine(id)}`,
-    };
+    return personal(
+      `\`git merge\` of ${named.map((it) => it.branch).join(', ')} did not start in ${repo}: ${staged.err}\nNothing is merged.\n${retryLine(id)}`,
+      'Unstarted',
+    );
   const conflicts = run('git', ['diff', '--name-only', '--diff-filter=U'], repo).out.trim();
   if (conflicts || staged.status !== 0) {
     taken(repo);
@@ -822,36 +848,33 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
           reason: 'Conflicting',
         },
       );
-    return {
-      status: 'False' as const,
-      unblock: 'person' as const,
-      message: `merging the run's result into \`${onto}\` conflicts in ${conflicts.split('\n').join(', ') || 'a path'}: the base moved under the work, and a person merges \`${onto}\` into the run's branch and resolves it. The merge is taken back.\n${retryLine(id)}`,
-    };
+    return personal(
+      `merging the run's result into \`${onto}\` conflicts in ${conflicts.split('\n').join(', ') || 'a path'}: the base moved under the work, and a person merges \`${onto}\` into the run's branch and resolves it. The merge is taken back.\n${retryLine(id)}`,
+      'Conflicting',
+    );
   }
   if (given.localCheck) {
     const checked = judged(repo, given.localCheck);
     if (!checked.ok) {
       taken(repo);
-      return {
-        status: 'False' as const,
-        unblock: 'person' as const,
-        message: `the local check (\`${given.localCheck}\`) ${checked.status === null ? 'did not finish' : `exited ${checked.status}`} on the merged tree, which is taken back; \`${onto}\` is as it was. It said:\n${checked.said}\nA person fixes what it names on the branch.\n${retryLine(id)}`,
-      };
+      return personal(
+        `the local check (\`${given.localCheck}\`) ${checked.status === null ? 'did not finish' : `exited ${checked.status}`} on the merged tree, which is taken back; \`${onto}\` is as it was. It said:\n${checked.said}\nA person fixes what it names on the branch.\n${retryLine(id)}`,
+        'Failed',
+      );
     }
     run('git', ['checkout', '-q', '--', '.'], repo);
   }
   const made = run('git', ['commit', '-q', '--no-verify', '-m', subject, ...(body ? ['-m', body] : [])], repo);
   if (made.status !== 0) {
     taken(repo);
-    return {
-      status: 'False' as const,
-      unblock: 'person' as const,
-      message: `\`git commit\` failed in ${repo}: ${made.err}\nThe merge is taken back.\n${retryLine(id)}`,
-    };
+    return personal(`\`git commit\` failed in ${repo}: ${made.err}\nThe merge is taken back.\n${retryLine(id)}`, 'Uncommitted');
   }
+  const landed = short(run('git', ['rev-parse', 'HEAD'], repo).out.trim());
   return {
     status: 'True' as const,
-    message: `the run's result is merged into \`${onto}\` in ${repo} as ${short(run('git', ['rev-parse', 'HEAD'], repo).out.trim())}: ${subject}`,
+    reason: 'Merged' as const,
+    subject: landed,
+    message: `the run's result is merged into \`${onto}\` in ${repo} as ${landed}: ${subject}`,
   };
 }
 
@@ -876,14 +899,19 @@ function landedHere(served: ServedRun, waiting: ServedCheck, given: Given, due: 
     process.stdout.write(`nemia land: ${id}: took back a merge a stopped landing left staged in ${repo}\n`);
     return undefined;
   }
-  if (act === 'pass')
+  if (act === 'pass') {
+    const merge = mergeOf(named, onto);
     return {
       status: 'True' as const,
+      reason: 'Merged' as const,
+      ...(merge ? { subject: short(merge) } : {}),
       message: `every commit of \`wf/${id}/\` is on \`${onto}\` in ${repo}, by its patch, at ${short(run('git', ['rev-parse', onto], repo).out.trim())}`,
     };
+  }
   if (act === 'wait')
     return {
       status: 'Unknown' as const,
+      reason: 'Busy' as const,
       message: `waiting: the checkout ${repo} is a person's now, and a landing never merges into one — ${why}. A person finishes with it (\`git switch ${onto}\`, commit or stash), and the landing goes on`,
     };
   return mergedHere(served, repo, onto, named, given);
@@ -894,7 +922,8 @@ function actOn(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', giv
   const waiting = waitOn(step, name);
   if (!waiting) return undefined;
   if (name === 'turn') return turnOf(served, waiting, given, holder, true);
-  return given.github ? landedOn(served, waiting, given, true) : landedHere(served, waiting, given, true);
+  if (given.github) return landedOn(served, waiting, given, true);
+  return landedHere(served, waiting, given, true) satisfies Written<'local', 'landed'> | undefined;
 }
 
 /** Whether the step has reached the condition `name`, which waits and is not yet decided for its try. */
@@ -921,8 +950,8 @@ function settle(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', gi
     );
     if (!written) return;
     write(id, step, waitOn(step, name)!, name, written);
-    if (name === 'turn' && written.status === 'True' && !('reason' in written && written.reason === 'Parallel')) holders.add(id);
-    if (name === 'landed' && (written.status !== 'Unknown' || ('reason' in written && written.reason === SENT_BACK))) holders.delete(id);
+    if (name === 'turn' && written.status === 'True' && written.reason !== 'Parallel') holders.add(id);
+    if (name === 'landed' && (written.status !== 'Unknown' || written.reason === SENT_BACK)) holders.delete(id);
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
     process.stderr.write(`nemia land: ${id} ${step.name} ${name}: ${err.message}\n`);

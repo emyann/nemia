@@ -4,7 +4,7 @@ metadata:
   name: github-landing
   description: Lands each change of build and quick on GitHub. A program pushes the implement step's branch and opens its pull request with gh's sign-in on the host, CI judges it, and a landing program merges it, with no session.
 spec:
-  version: 2.4.0
+  version: 2.5.0
   needs: { template: { name: sdlc, version: ">=20.5 <21" } }
   settings:
     ciCheck:

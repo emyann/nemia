@@ -1,15 +1,25 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import {
   Toolbar as AriaToolbar,
   type ToolbarProps as AriaToolbarProps,
 } from "react-aria-components";
 
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
 import { tv } from "../utils";
 
-const styles = tv({
+/**
+ * Material's toolbar, as a recipe: its parts (`slots`) and the values of `color`.
+ * It is the one drawn where neither `ToolbarRecipeContext` nor `RecipesProvider`
+ * gives one; a project's own is `extendToolbarRecipe`.
+ *
+ * Where it stands (`variant`, `orientation`) is not its look: only a rule names
+ * it.
+ */
+export const toolbarRecipe = tv({
   slots: {
     base: "flex items-center",
     group: "inline-flex items-center gap-2",
@@ -79,14 +89,88 @@ const styles = tv({
   },
 });
 
+/** The type of a toolbar's recipe: the kit's, or a project's extension of it. */
+export type ToolbarRecipe = typeof toolbarRecipe;
+
+/** The names `color` takes: Material's two. A project that adds one to its recipe
+ *  adds its name here (`extendToolbarRecipe` shows how). */
+export interface ToolbarColors {
+  standard: true;
+  vibrant: true;
+}
+
+type ToolbarColor = keyof ToolbarColors;
+
+/** What a project adds to a toolbar's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type ToolbarRecipeExtension = RecipeExtension<
+  "base" | "group" | "fab",
+  { color: ToolbarColor },
+  { variant?: "docked" | "floating"; orientation?: "horizontal" | "vertical" }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    toolbar: ToolbarRecipe;
+  }
+}
+
+/**
+ * A project's toolbar: a recipe (Material's unless another is given) with the
+ * project's values added, or put in place of those of the same name. Given to
+ * `RecipesProvider` as `toolbar`, every toolbar under it is drawn with it.
+ *
+ *   const toolbar = extendToolbarRecipe({
+ *     variants: {
+ *       color: {
+ *         quiet: {
+ *           base: "bg-surface text-on-surface [&_[data-slot=icon-button-icon]]:text-on-surface",
+ *           fab: "[&_[data-slot=button]]:bg-surface [&_[data-slot=button]_*]:text-on-surface",
+ *         },
+ *       },
+ *     },
+ *     compoundVariants: [
+ *       { variant: "floating", class: { base: "rounded-shape-small", fab: "[&_[data-slot=button]]:rounded-shape-small" } },
+ *     ],
+ *     defaultVariants: { color: "quiet" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/Toolbar" {
+ *     interface ToolbarColors { quiet: true }
+ *   }
+ *
+ * A colour says the bar's, and paints it onto the kit's controls in it by their
+ * slots, as Material's two do: one that says nothing of them leaves each its own.
+ *
+ * A rule may name `variant` (`docked`, `floating`) and `orientation`. **A
+ * floating toolbar's corners are changed by a rule on `variant: "floating"`**,
+ * which comes after Material's and wins, and so is its elevation.
+ */
+export function extendToolbarRecipe(
+  extension: ToolbarRecipeExtension,
+  from: ToolbarRecipe = toolbarRecipe,
+): ToolbarRecipe {
+  return extendRecipe("Toolbar", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const ToolbarRecipeContext = createContext<ToolbarRecipe | null>(null);
+
 export type ToolbarProps = AriaToolbarProps & {
   /** `docked` spans the bottom of the window; `floating` floats over it. */
   variant?: "docked" | "floating";
-  /** `standard` (default) for low emphasis; `vibrant` draws attention. */
-  color?: "standard" | "vibrant";
+  /** `standard` for low emphasis, `vibrant` to draw attention, or a name the
+      project gave its recipe. Left out, it is the recipe's default: `standard`
+      in Material's. */
+  color?: ToolbarColor;
   /** A floating toolbar's FAB, set 8dp after it: the kit's `Button
       variant="fab"`. */
   fab?: ReactNode;
+  /** Classes for the named parts, drawn where there is a `fab`. */
+  classNames?: { group?: string; fab?: string };
 };
 
 /**
@@ -147,16 +231,27 @@ export type ToolbarProps = AriaToolbarProps & {
  *   tab order, and Tab comes back to the control last focused.
  * - **Scrolling.** Hiding or collapsing on scroll needs a scroll container
  *   the kit does not own, as with `TopAppBar`.
+ *
+ * Its look is a recipe (`toolbarRecipe`): a project adds a colour of its own, or
+ * changes the default, with `extendToolbarRecipe` and `RecipesProvider`. The root
+ * is `data-slot="toolbar"` with `data-variant` and `data-color`, and takes
+ * `className`. Its other parts, each with its `data-slot` and its key in
+ * `classNames`, are there with a `fab`: `group` (`toolbar-group`), around both,
+ * and `fab` (`toolbar-fab`).
  */
 export function Toolbar({
   variant = "docked",
-  color = "standard",
+  color: colorProp,
   orientation = "horizontal",
   fab,
   className,
+  classNames,
   ...props
 }: ToolbarProps) {
-  const s = styles({ variant, color, orientation });
+  const recipe = useRecipe("toolbar", ToolbarRecipeContext, toolbarRecipe);
+  sayUnknownNames("Toolbar", recipe, { color: colorProp });
+  const color = colorProp ?? (configOf(recipe).defaultVariants.color as ToolbarColor);
+  const s = recipe({ variant, color, orientation } as Parameters<ToolbarRecipe>[0]);
 
   const toolbar = (
     <AriaToolbar
@@ -173,9 +268,9 @@ export function Toolbar({
 
   // `…floating.fab.between-space`: 8dp between the toolbar and its FAB.
   return (
-    <div data-slot="toolbar-group" className={s.group()}>
+    <div data-slot="toolbar-group" className={s.group({ className: classNames?.group })}>
       {toolbar}
-      <div data-slot="toolbar-fab" className={s.fab()}>
+      <div data-slot="toolbar-fab" className={s.fab({ className: classNames?.fab })}>
         {fab}
       </div>
     </div>

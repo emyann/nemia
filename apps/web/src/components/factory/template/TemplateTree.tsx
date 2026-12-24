@@ -42,8 +42,8 @@ function Item({ node }: { node: TreeNode }) {
 
 /**
  * The tree of what a template brings, on the kit's Tree, dense: the template at its root, its branches under it. Workflows and the
- * picked node's ancestors are open at first; a branch with nothing in it is dimmed, and can still be picked. The only motion is the
- * kit's own chevron turn, which says a branch opened.
+ * picked node's ancestors are open at first; a branch with nothing in it is dimmed, and can still be picked. The motion is the
+ * kit's own: as a branch opens or closes its chevron turns, its rows fade, and the rows under it travel to their place.
  * @param props.root The tree, from `treeOf`.
  * @param props.selected The id of the node picked.
  * @param props.onPick What a press on a node does with its id.

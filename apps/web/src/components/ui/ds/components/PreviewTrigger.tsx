@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import {
   Popover,
   PreviewTrigger as AriaPreviewTrigger,
@@ -9,7 +9,62 @@ import {
 } from "react-aria-components";
 
 import { popUpMotion } from "../motion";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { tv } from "../utils";
+
+/**
+ * The kit's preview card, as a recipe: its one part, `base`, and no axis. It is
+ * the one drawn where neither `PreviewCardRecipeContext` nor `RecipesProvider`
+ * gives one; a project's own is `extendPreviewCardRecipe`.
+ */
+export const previewCardRecipe = tv({
+  slots: {
+    base: [
+      "bg-surface-container-high text-on-surface rounded-shape-medium shadow-elevation-2",
+      "max-w-[min(28rem,calc(100vw-2rem))] p-4 outline-hidden",
+      popUpMotion,
+    ],
+  },
+});
+
+/** The type of a preview card's recipe: the kit's, or a project's extension of it. */
+export type PreviewCardRecipe = typeof previewCardRecipe;
+
+/** What a project adds to a preview card's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type PreviewCardRecipeExtension = RecipeExtension<"base", Record<never, never>, object>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    previewCard: PreviewCardRecipe;
+  }
+}
+
+/**
+ * A project's preview card: a recipe (the kit's unless another is given) with
+ * the project's classes added to its surface. Given to `RecipesProvider` as
+ * `previewCard`, every preview under it is drawn with it.
+ *
+ *   const previewCard = extendPreviewCardRecipe({
+ *     slots: { base: "rounded-none border border-outline shadow-none" },
+ *   });
+ *
+ * It has no axis. The card unrolls from the edge that touches its trigger, and
+ * that motion is the kit's.
+ */
+export function extendPreviewCardRecipe(
+  extension: PreviewCardRecipeExtension,
+  from: PreviewCardRecipe = previewCardRecipe,
+): PreviewCardRecipe {
+  return extendRecipe("PreviewCard", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const PreviewCardRecipeContext = createContext<PreviewCardRecipe | null>(null);
+
+export type PreviewTriggerProps = AriaPreviewTriggerProps;
 
 /**
  * A preview: a non-modal popover that opens on hover, on focus and on long
@@ -41,20 +96,10 @@ import { tv } from "../utils";
  *
  * Deviation: MD3's motion for an overlay of this kind is unspecified, so the
  * card takes a menu's: 200 ms in (`short-4`), 150 ms out (`short-3`).
- */
-
-const styles = tv({
-  base: [
-    "bg-surface-container-high text-on-surface rounded-shape-medium shadow-elevation-2",
-    "max-w-[min(28rem,calc(100vw-2rem))] p-4 outline-hidden",
-    popUpMotion,
-  ],
-});
-
-export type PreviewTriggerProps = AriaPreviewTriggerProps;
-
-/**
- * Wraps exactly two children: a focusable trigger, then a `PreviewCard`.
+ *
+ * It wraps exactly two children: a focusable trigger, then a `PreviewCard`,
+ * whose look is a recipe (`previewCardRecipe`): a project gives it its own
+ * classes with `extendPreviewCardRecipe` and `RecipesProvider`.
  */
 export function PreviewTrigger(props: PreviewTriggerProps) {
   return <AriaPreviewTrigger {...props} />;
@@ -80,13 +125,14 @@ export function PreviewCard({
   className,
   "aria-label": ariaLabel = "Preview",
 }: PreviewCardProps) {
+  const s = useRecipe("previewCard", PreviewCardRecipeContext, previewCardRecipe)();
   return (
     <Popover
       data-slot="preview-card"
       placement={placement}
       offset={offset}
       aria-label={ariaLabel}
-      className={styles({ className })}
+      className={s.base({ className })}
     >
       {children}
     </Popover>

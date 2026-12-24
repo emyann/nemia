@@ -53,6 +53,16 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
   test('a step whose fence writes nothing has its workspace read-only beside the home', () => {
     assert.deepEqual(filed(READER, { workspace: WS, start: found() }).mounts?.[0], { path: WS, readOnly: true });
   });
+  test('the home a session starts in is filed read-only for the system that runs it alone, and one that starts in its workspace is filed none', () => {
+    const own = { path: '/runs/r/artifacts/design', readOnly: false, ruled: true };
+    const home = { path: HOME, readOnly: true, backendOnly: true };
+    const mounted = (t: Parameters<typeof filed>[1]) => (filed(DESIGN, t).mounts ?? []) as readonly { path: string }[];
+    assert.deepEqual(mounted({ workspace: WS, start: found() }), [{ path: WS, readOnly: false, ruled: true }, own, home]);
+    assert.equal(
+      mounted({ workspace: WS }).some((m) => m.path === WS || m.path === HOME),
+      false,
+    );
+  });
   test("the home's .mcp.json is the servers' file where it has one", () => {
     assert.equal(filed(DESIGN, { workspace: WS, start: found({ mcp: true }) }).projectMcpFrom, HOME);
   });
@@ -222,11 +232,11 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
       assert.equal((unwritten as unknown as { claude: { settings: string } }).claude.settings, settings, 'left as given');
     }
   });
-  test('the switches of a mount never reach the runtime, which takes a path, a mode and `ruled` alone', () => {
+  test('the switches of a mount never reach the runtime, which takes a path, a mode, `ruled` and `backendOnly` alone', () => {
     const config = filed(DESIGN, { workspace: WS, start: found(), run: { volumes: [{ path: '/vol', readOnly: true, claudeMd: true }] } });
     for (const m of config.mounts ?? [])
       assert.deepEqual(
-        Object.keys(m).filter((k) => !['path', 'readOnly', 'ruled'].includes(k)),
+        Object.keys(m).filter((k) => !['path', 'readOnly', 'ruled', 'backendOnly'].includes(k)),
         [],
       );
   });

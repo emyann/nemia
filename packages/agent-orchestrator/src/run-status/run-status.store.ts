@@ -12,7 +12,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused } from '../keyspace/keyspace.store.ts';
 import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
-import { runPut } from '../runs/rows.store.ts';
+import { runPutIfThere } from '../runs/rows.store.ts';
 import { statusColumns } from './run-row.ts';
 import { comparedText, fingerprintOf, stateOfDoc, servedStatus, type StatusDoc, type StatusRecord } from './run-status.ts';
 
@@ -58,7 +58,8 @@ const fitted = (id: string, doc: StatusDoc) =>
 /**
  * Each observed run's status written into its row where it differs from the row's (`recordDue`, by fingerprint), with the run's labels, all
  * in one transaction. A status that would pass what a record holds (`RECORD_CEILING`) is written as the run left unjudged. A run with no
- * row, gone since it was judged, is passed over; a write another hand raced is refused and left to the next pass.
+ * row is passed over, one removed as the statuses are written among them, so its removal costs no other run its status; a write another
+ * hand raced is refused and left to the next pass. Answers how many statuses it wrote.
  * @param observed The record of each run the pass judged and built, or the run left unjudged, by the run's id.
  */
 export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (observed: ReadonlyMap<string, StatusDoc>) {
@@ -81,11 +82,13 @@ export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (obs
   const wrote = yield* keyspace
     .within((tx) =>
       Effect.gen(function* () {
+        let written = 0;
         for (const [id, doc] of docs) {
-          yield* runPut(tx, id, 'status', statusColumns(doc));
+          if (!(yield* runPutIfThere(tx, id, 'status', statusColumns(doc)))) continue;
           yield* labelsWritten(tx, 'runs', '', id, doc.metadata.labels);
+          written++;
         }
-        return docs.length;
+        return written;
       }),
     )
     .pipe(Effect.catchTag('KeyRefused', (_err: KeyRefused) => Effect.succeed(0)));

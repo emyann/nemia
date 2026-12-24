@@ -101,7 +101,8 @@ cannot be written the spawn is refused, naming the folder. On macOS the sign-ins
   detached session has no terminal to inject into, and without it the walled processes keep the worker's process group, so its SIGTERM to
   the group still reaches them.
 - **macOS.** `sandbox-exec -p <profile>`: everything allowed, the denied folders unreadable, nothing writable, then each grant read or read
-  and written, the later rule winning. Seatbelt has no pid namespace, so a session still sees the host's processes
+  and written, the later rule winning. A folder between a writable grant and a read-only path inside it can be neither moved nor removed,
+  since a rule holds a path by its name; bubblewrap binds each such folder on itself, which a move refuses too. Seatbelt has no pid namespace, so a session still sees the host's processes
   (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
 - **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install

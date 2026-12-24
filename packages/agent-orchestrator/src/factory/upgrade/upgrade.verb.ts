@@ -238,7 +238,7 @@ const judgedTo = Effect.fn('judgedTo')(function* (
   if ('problems' in read)
     return yield* Effect.fail(
       new Invalid({
-        message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}; give a parameter the version requires with --set <key>=<value>:\n${read.problems.join('\n')}\n${notDone}`,
+        message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}; give a setting the version requires with --set <key>=<value>:\n${read.problems.join('\n')}\n${notDone}`,
         details: { kind: 'Factory', name: factory.name },
       }),
     );
@@ -536,7 +536,7 @@ function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone:
   }
   if (plan !== planDigest(asked.factory, asked.render, asked.source, asked.switched?.from))
     throw new Conflict({
-      message: `${verb}: --plan ${plan} is not the plan of ${asked.factory.name}'s upgrade now — the factory's file, the template, its version, the parameters or the render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
+      message: `${verb}: --plan ${plan} is not the plan of ${asked.factory.name}'s upgrade now — the factory's file, the template, its version, the settings or the render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
       details: { kind: 'Factory', name: asked.factory.name },
     });
   return asked;

@@ -60,7 +60,7 @@ export const BENCH_FACTORY = { ...millFactory({ name: 'bench' }), template: null
 const BLANK: Template = {
   ...MILL,
   metadata: { ...MILL.metadata, name: 'blank' },
-  spec: { ...MILL.spec, version: '1.0.0', description: 'An empty factory.', parameters: {} },
+  spec: { ...MILL.spec, version: '1.0.0', description: 'An empty factory.', settings: {} },
   status: { ...MILL.status, workflows: [], agents: [], skills: [], programs: [], mcpServers: [] },
 };
 

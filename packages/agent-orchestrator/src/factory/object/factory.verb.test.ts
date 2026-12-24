@@ -162,7 +162,7 @@ test('a factory whose template declares a boolean that follows a host is told ho
     model: { type: 'string', description: 'a model', whenOrigin: 'example.org' },
     lands: { type: 'boolean', description: 'whether it lands there', default: false, whenOrigin: 'example.org' },
   });
-  assert.deepEqual([follow?.host, follow?.parameter], ['example.org', 'lands']);
+  assert.deepEqual([follow?.host, follow?.setting], ['example.org', 'lands']);
   assert.match(follow?.line ?? '', /^nemia factory upgrade acme --to 4\.9\.0 --set lands=true --dry-run$/);
   assert.equal(followOf('acme', '4.9.0', { lands: { type: 'boolean', description: 'whether it lands', default: false } }), undefined);
 });
@@ -172,7 +172,7 @@ test('a template that starts an add-on on a host is followed by attaching it, an
     { name: 'there', settings: [], whenOrigin: 'example.org' },
     { name: 'here', settings: [], unlessOrigin: 'example.org' },
   ]);
-  assert.deepEqual([follow?.host, follow?.parameter], ['example.org', 'there']);
+  assert.deepEqual([follow?.host, follow?.setting], ['example.org', 'there']);
   assert.match(follow?.line ?? '', /^nemia factory upgrade acme --to 4\.9\.0 --detach here --add-on there --dry-run$/);
   assert.equal(followOf('acme', '4.9.0', {}, [{ name: 'here', settings: [], unlessOrigin: 'example.org' }]), undefined);
 });

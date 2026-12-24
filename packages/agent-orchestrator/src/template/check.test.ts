@@ -525,6 +525,13 @@ describe('the check of a template folder: the whole folder passes, and each rule
     const old = stepText('implement', (lines) => [...lines.filter((l) => !l.startsWith('check:')), 'check: ${{ parameters.check }}']);
     assertRefused(refusalsOf(undefined, undefined, undefined, old), implement, [], 'settings.check');
   });
+  test('a manifest that declares its settings under the former key, parameters, is refused with the key to write', () => {
+    const former = refusalsOf((d) => {
+      const { settings, ...spec } = d['nemia.yaml'].spec;
+      d['nemia.yaml'].spec = { ...spec, parameters: settings };
+    });
+    assertRefused(former, 'nemia.yaml', ['spec', 'parameters'], 'spec.settings');
+  });
   test('two places that declare one setting differently are refused, and alike they pass', () => {
     const page = 'workflows/dev/WORKFLOW.md';
     const apart = { [page]: pageDeclaring('spend: { type: number, description: Dollars., default: 3 }') };
@@ -591,7 +598,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     );
     assert.ok(
       declared({ type: 'string', default: '', ask: 'yes' }).some((r) => r.file === 'nemia.yaml' && r.at.includes('ask')),
-      'ask: yes is refused by the layout at the parameter',
+      'ask: yes is refused by the layout at the setting',
     );
   });
   test('a ${{ settings.<name> }} nemia.yaml does not declare is refused, in a step file at its line and in a text the render writes at its file, and a declared one passes', () => {

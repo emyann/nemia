@@ -1,6 +1,6 @@
 /**
  * The Template (`src/template.ts`): a template whose manifest gives every key, one that gives the least and says its problems, and a
- * page of them, as the Api's endpoints answer them, every key kept; a parameter whose type is none of its words, and another kind,
+ * page of them, as the Api's endpoints answer them, every key kept; a setting whose type is none of its words, and another kind,
  * refused.
  */
 import { test } from 'vitest';
@@ -18,7 +18,7 @@ const full = {
     description: 'a mill',
     instruction: { path: 'NEMIA.md' },
     rules: { path: 'RULES.md' },
-    parameters: {
+    settings: {
       rules: { type: 'string', description: 'the rules', default: 'be kind' },
       budget: { type: 'number', description: 'a cap' },
     },
@@ -42,7 +42,7 @@ const broken = {
   apiVersion: API_VERSION,
   kind: 'Template',
   metadata: { name: 'broken', creationTimestamp: '2026-11-05T10:00:00.000Z', resourceVersion: 'r0' },
-  spec: { parameters: {}, hires: {} },
+  spec: { settings: {}, hires: {} },
   status: {
     source: '/builtin/broken',
     workflows: [],
@@ -65,7 +65,7 @@ test("the Api's get answers a template and its list a page of them, every key ke
   assert.equal(answered('templates', 'listAll', { ...page, kind: 'FactoryList' }), undefined);
 });
 
-test('REFUSED: a parameter whose type is none of its words', () => {
-  const spec = { ...full.spec, parameters: { n: { type: 'date', description: 'when' } } };
+test('REFUSED: a setting whose type is none of its words', () => {
+  const spec = { ...full.spec, settings: { n: { type: 'date', description: 'when' } } };
   assert.throws(() => Schema.decodeUnknownSync(Template)({ ...full, spec }));
 });

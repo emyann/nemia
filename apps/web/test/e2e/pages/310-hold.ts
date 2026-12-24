@@ -92,8 +92,8 @@ async function heldWithWords(page: Page) {
       `on Runs, which says less, ${id} is drawn with its steps held on its rail`,
     );
     await expectVisible(
-      page.locator(`[data-runs-page] [data-run="${id}"] [data-now-words]`, { hasText: /^held\b/i }),
-      'and its row says the hold in its few words, as the card does: a row says what a card at md does',
+      page.locator(`[data-runs-page] [data-section="in-flight"] [data-run="${id}"] [data-now-words]`, { hasText: /^held\b/i }),
+      'and its row, among the runs in flight, says the hold in its few words, as the card does: a row says what a card at md does',
     );
     await settled(page);
     await photograph(page, path.join(OUT, `hold-said-runs-${theme}.png`), { fullPage: true });

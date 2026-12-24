@@ -1,7 +1,8 @@
 /**
  * The status columns of the runs' rows (`runStatusesWritten`, `runStatusesHeld`): the first observation of a run writes its row, the same
  * again keeps it so the head stands, a status that moved updates it, a run with no row is passed over, a run left unjudged is recorded as
- * so, and a status past what a record holds is recorded as a run left unjudged while the others are written as they are.
+ * so, and a status past what a record holds is recorded as a run left unjudged while the others are written as they are. A run removed while
+ * the statuses are written is passed over too, and costs no other run its status.
  */
 import { test, vi } from 'vitest';
 import { scratch } from 'test-kit/scratch';
@@ -11,7 +12,7 @@ import { StoreWrites } from '../pace/pace.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
 import { runKey, runStatusKey } from '../runs/run-keys.ts';
-import { plantRun } from '../../testing.ts';
+import { dropRun, plantRun } from '../../testing.ts';
 import type { StatusDoc, StatusRecord } from './run-status.ts';
 import { recordIn, runRowOf, runStatusesHeld, runStatusesWritten } from './run-status.store.ts';
 
@@ -48,7 +49,8 @@ const stored = () => {
         ),
       ),
     ).then((rows) => rows.map((row) => ({ key: row.key, value: row.value })));
-  return { run, head, keyspace, text, planted, columns, labels };
+  const dropped = (id: string) => dropRun(home, id);
+  return { run, head, keyspace, text, planted, columns, labels, dropped };
 };
 
 const metadata = {
@@ -100,6 +102,32 @@ test('a first observation writes the row, the same again keeps it, a moved statu
     'a run the store has no row of is passed over',
   );
   assert.equal((await s.run(runStatusesHeld())).has('gone'), false);
+});
+
+/** `docs`, which the writer walks once it has read which runs have a row and before it writes any: `between` is done as the walk starts. */
+class WalkedAfter extends Map<string, StatusDoc> {
+  readonly between: () => void;
+  constructor(docs: readonly (readonly [string, StatusDoc])[], between: () => void) {
+    super(docs);
+    this.between = between;
+  }
+  override [Symbol.iterator]() {
+    this.between();
+    return super[Symbol.iterator]();
+  }
+}
+
+test('a run removed between the read of its row and the write is passed over, and the others are written', async () => {
+  const s = stored();
+  s.planted(['aaaa', 'gone', 'zzzz']);
+  const observed = new WalkedAfter(
+    ['aaaa', 'gone', 'zzzz'].map((id) => [id, recordOf('running')] as const),
+    () => s.dropped('gone'),
+  );
+  assert.equal(await s.run(runStatusesWritten(observed)), 2, 'the two runs still there are written');
+  assert.deepEqual([...(await s.run(runStatusesHeld())).keys()].sort(), ['aaaa', 'zzzz']);
+  assert.equal(await s.columns('gone'), undefined, 'no row is made again of the run removed');
+  assert.deepEqual(await s.labels('gone'), [], 'and no label is left of it');
 });
 
 test('a run with a row that the pass did not observe is left as it is, with the observed one written', async () => {

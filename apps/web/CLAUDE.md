@@ -131,7 +131,7 @@ a fix or an upgrade is at work, or, through `CutPress`, `CutIconPress`, `Pending
 while its press is out: each takes `pending`, refuses a second press by the pointer, the keyboard and its form, and keeps its look and the
 focus (`look/pressOut.ts`), so a caller gives `isDisabled` for its other reasons alone. A press handed down by a trigger is refused too (a
 `Menu`'s, a `FileTrigger`'s), so a menu whose action is out takes one of them as its `triggerButton`. The other controls make the same
-promise with the same prop: `PendingSwitch` (the kit's `Switch`), `CutSelect`, `CutComboBox`, and `RadioTileGroup` with the `RadioTile` asked for;
+promise with the same prop: `PendingSwitch` (the kit's `Switch`, a plate that says On or Off by `look/switch.recipe.ts`: its label inside for a short name, `labelPosition="start"` with a line for a settings row), `CutSelect`, `CutComboBox`, and `RadioTileGroup` with the `RadioTile` asked for;
 `PendingLine` for the same glyph with its words in one
 status line, `at="late"` for a read, held back, and `at="now"` for what a press asked; `Picture` for an image, whose place is held until it
 loads or fails, said with a `label` and silent without; `CutComboBox` and `CutSearch` take `reading` while what they suggest is for an
@@ -699,7 +699,7 @@ e2e page*.
 
 - A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/Moving.tsx`, by the kit's `RecipesProvider`), which
   the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
-  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`), and holds a table's and a grid list's rows
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is flat in `DESIGN.md`'s reference block, and
   `test/motion.test.ts` refuses any curve of the theme that overshoots.

@@ -109,10 +109,6 @@ describe("the theme: the generator's output for the board's DESIGN.md, linted, f
 
 /** The kit's selected and active parts, each token pointed at a role: the text's ink, and `surface` where the ink is drawn upon. */
 const INK = {
-  '--md-comp-switch-selected-track-color': 'on-surface',
-  '--md-comp-switch-selected-handle-color': 'surface',
-  '--md-comp-switch-selected-hover-handle-color': 'surface-container-highest',
-  '--md-comp-switch-selected-icon-color': 'on-surface',
   '--md-comp-checkbox-selected-container-color': 'on-surface',
   '--md-comp-checkbox-selected-icon-color': 'surface',
   '--md-comp-radio-button-selected-icon-color': 'on-surface',
@@ -125,6 +121,9 @@ const INK = {
   '--md-comp-button-text-label-text-color': 'on-surface',
   '--md-comp-icon-button-standard-selected-icon-color': 'on-surface',
 } as const;
+
+/** The kit's tokens no part of the board reads: its switch is drawn by a recipe of the look's (`look/switch.recipe.ts`). */
+const UNREAD = /^--md-comp-switch-/;
 
 /** The component tokens a block of theme.css writes, by name, each with the role it points at. */
 const componentRolesIn = (css: string) =>
@@ -147,14 +146,17 @@ const undeparted = (design: string) => {
 
 describe("the kit's selected parts are ink, by its component tokens", () => {
   test('each component token is written in both schemes of the theme, to its role', () => {
-    assert.deepEqual(Object.keys(INK), Object.keys(COMPONENT_TOKENS));
+    assert.deepEqual(
+      Object.keys(INK),
+      Object.keys(COMPONENT_TOKENS).filter((token) => !UNREAD.test(token)),
+    );
     const { light, dark } = schemesOf(fs.readFileSync(path.join(web, 'theme', 'theme.css'), 'utf8'));
     assert.deepEqual(light, INK);
     assert.deepEqual(dark, INK);
   });
   test('REFUSED: a token cut and another pointed at primary is found in the generated theme', () => {
     const look = fs.readFileSync(path.join(web, 'DESIGN.md'), 'utf8');
-    const cut = /^ *--md-comp-switch-selected-track-color:.*\n/m;
+    const cut = /^ *--md-comp-checkbox-selected-container-color:.*\n/m;
     const radio = '--md-comp-radio-button-selected-icon-color: var(--md-sys-color-on-surface);';
     assert.match(look, cut, 'the fixture cuts a token the look writes');
     assert.ok(look.includes(radio), 'the fixture changes a token the look writes');
@@ -164,7 +166,7 @@ describe("the kit's selected parts are ink, by its component tokens", () => {
       look.replace(cut, '').replace(radio, '--md-comp-radio-button-selected-icon-color: var(--md-sys-color-primary);'),
     );
     const { light } = schemesOf(fs.readFileSync(path.join(generated(other).out, 'theme.css'), 'utf8'));
-    assert.equal('--md-comp-switch-selected-track-color' in light, false);
+    assert.equal('--md-comp-checkbox-selected-container-color' in light, false);
     assert.equal(light['--md-comp-radio-button-selected-icon-color'], 'primary');
   });
   test('each component token the reference block writes has its departure under `## Where we differ from Material`', () => {

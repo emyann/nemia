@@ -5,6 +5,7 @@
  */
 import type { AddOnFiles, AddOnsNext, AddOnsNextOf, PinStanding, PinStandingOf } from '../../../contracts/add-on-pins.contract.ts';
 import type { Problem } from '../../template/door/templates.ts';
+import type { SettingsDeclared } from '../../setting/setting.ts';
 import type { FactoryAddOn } from '../factory.ts';
 
 /** An add-on whose place holds another version than the factory has: what an upgrade that names its `source` moves. */
@@ -23,9 +24,17 @@ export type AddOnsUnready = { next: Exclude<AddOnsNext, 'Assemble'>; faults: rea
 
 /**
  * What a render answers where it does not render: every problem a line, with the template's name and version where they were read, the
- * add-ons at fault where they are why, and whether a setting was refused.
+ * add-ons at fault where they are why, whether a setting was refused, and the settings it and the workflows offered beside it declare,
+ * where the template itself reads.
  */
-export type Unrendered = { problems: string[]; version?: string; name?: string; addOns?: AddOnsUnready; settingRefused?: true };
+export type Unrendered = {
+  problems: string[];
+  version?: string;
+  name?: string;
+  addOns?: AddOnsUnready;
+  settingRefused?: true;
+  settings?: { readonly declared: SettingsDeclared; readonly offered: SettingsDeclared };
+};
 
 /**
  * How a pinned add-on stands now that its place is read.

@@ -117,8 +117,12 @@ const renderPairs = (before: RenderFilled, after: RenderFilled) => [
   ),
 ];
 
+/** The render of a template that did not render: nothing let through, so all that a change brings back is said. */
+const NOTHING_RENDERED: RenderFilled = { entries: [], programs: new Map(), hires: {} };
+
 /**
- * The access of each step, machine need, agent, role, program and hire that `after` fills otherwise than `before`, both ways.
+ * The access of each step, machine need, agent, role, program and hire that `after` fills otherwise than `before`, both ways: all of
+ * the render after where there was none before, and none of the render before where there is none after.
  * @param before The factory's files filled with the settings it holds.
  * @param after The same files filled with the settings asked.
  */
@@ -126,5 +130,5 @@ export const settingsPairs = (before: SettingsFilled, after: SettingsFilled) =>
   [
     ...pairsOf(before.steps, after.steps, stepAccess),
     ...pairsOf(before.needs ?? new Map(), after.needs ?? new Map(), (need, check) => lineAccess(`need ${need}: command check ${check}`)),
-    ...(before.render === undefined || after.render === undefined ? [] : renderPairs(before.render, after.render)),
+    ...(after.render === undefined ? [] : renderPairs(before.render ?? NOTHING_RENDERED, after.render)),
   ] satisfies AccessPair[];

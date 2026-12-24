@@ -253,7 +253,8 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
-/** How often each table is opened: a row drawn as two Motion elements loses its fade in about one press of seven, never in each. */
+/** How often each table is opened: a row drawn as two Motion elements loses its fade in about one press of seven, never in
+ *  each, so `test/motion.test.ts` refuses that row in the source. */
 const OPENED = 6;
 
 test(

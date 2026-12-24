@@ -19,7 +19,7 @@ import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
 import { MARK_MEANS, runMarkOf } from '../run-marks/run-marks.ts';
 import type { Answered, Asked } from '../door/asked.ts';
-import type { RunRef, RunWhere } from '../runs/index.ts';
+import type { EndedRow, RunRef, RunWhere, TeardownLooked } from '../runs/index.ts';
 
 /**
  * A folder a step may reach beyond its workspace, as the runtime takes it (`config.mounts`): an absolute path, and whether the step may
@@ -761,6 +761,9 @@ export type Spent = {
   readonly voided?: readonly RetryAsk[];
 };
 
+/** What was left beside a run's worktrees and is kept with its files: how many entries, and the folder that holds them. */
+export type Beside = { readonly entries: number; readonly at: string };
+
 /**
  * The run store's shape, as a plain value of synchronous methods: a run's record, its claim on the card it was started from, a person's
  * asks and the files a person keeps beside it, by run id and never by path. The tick writes the record; a person's verbs write their own
@@ -838,9 +841,23 @@ export type RunStore = {
     readonly opened: () => string[];
     /**
      * The id of every run whose observed status, as the run controller last wrote it, says it is finished, sorted, its row open or
-     * closed: a finished run whose worktrees are kept keeps its row open, and is no less at rest for it.
+     * closed.
      */
     readonly finished: () => string[];
+    /** The ended runs among `ids` by their rows' columns alone: succeeded, failed or cancelled, as the run controller observed them. */
+    readonly ended: (ids: readonly string[]) => readonly EndedRow[];
+    /**
+     * The ended runs whose teardown is due for a look at `now`, the one due longest first, `limit` at most, those at rest and those that a
+     * minute after their last activity still are not: one read of an index, so a run that waits out its delay costs no pass anything.
+     */
+    readonly teardownDue: (now: number, limit: number) => readonly EndedRow[];
+    /** How many ended runs keep their worktrees because their work is unsaved, and the bytes those took when they were last looked at. */
+    readonly unsaved: () => { readonly runs: number; readonly bytes: number };
+    /**
+     * What the teardown sweep found of each run it looked at (`TeardownLooked`), written while the run's stamp holds: the ids written. The
+     * sweep is its one writer.
+     */
+    readonly looked: (all: readonly TeardownLooked[]) => readonly string[];
     /**
      * Closes the run's row, only while its stamp is `stamp` (the one `stamps` or `stamp` read): true where it is closed, false where a
      * write moved the stamp since and the row stands open.
@@ -886,8 +903,15 @@ export type RunStore = {
     readonly filesAt: (id: string) => string | undefined;
     /** Remove the run's files directory: null once it is gone, there before or not; else the first line of why it would not go. */
     readonly dropFiles: (id: string) => string | null;
-    /** Write the prune marker a person's `nemia prune` puts on the run, whole over the one there; `undefined` takes the marker away. */
-    readonly prune: (id: string, marker: Pruned | undefined) => void;
+    /** Moves what is left in the run's folder of worktrees `within` into its files, at the time `at`, and removes the folder. */
+    readonly keepBeside: (id: string, within: string, at: string) => Beside;
+    /** What was left beside the run's worktrees and is kept with its files; undefined where nothing is. */
+    readonly keptBeside: (id: string) => Beside | undefined;
+    /**
+     * Write the prune marker a prune or the teardown puts on the run, whole over the one there; `undefined` takes the marker away. With a
+     * `stamp`, only while the run's row is at it, in one transaction. Answers whether it wrote.
+     */
+    readonly prune: (id: string, marker: Pruned | undefined, stamp?: string) => boolean;
     /** The prune marker as its file reads now, with no read of the record: undefined for a run with none. */
     readonly pruned: (id: string) => Pruned | undefined;
   };

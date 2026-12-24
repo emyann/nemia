@@ -10,13 +10,12 @@
  * with its row closed (`leavesWorkingSet`). It reads the runs of the working set, and any other run by its id: it grows with the
  * runs not finished, not with the runs there are. A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { over, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import type { QueueStarted } from '../inbox/index.ts';
 import { Informer } from '../rest/informer.verb.ts';
 import type { RunStatusWord } from 'objects';
+import { runEnded } from '../run-ending/run-ending.ts';
 import { RUN_PHASE_IN_PLAY, type RunPhase } from '../phase/phase.ts';
 import { judgedNow } from '../summary/summary.verb.ts';
 import { admissionOrder, slotFree } from '../cap/cap.ts';
@@ -53,7 +52,6 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { ProposalsAct } from '../apply/act.verb.ts';
 import type { RunState } from '../apply/apply.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
-import { freeable } from '../forget/prune/prune.ts';
 import { judged, judgingOf, kept, observed } from './reconcile.verb.ts';
 import { leavesWorkingSet, openRuns, dropped, type WorkingSet } from './working-set.verb.ts';
 import type { PauseStanding } from '../pause/pause.ts';
@@ -226,16 +224,16 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
     if (ws.runs.has(id)) return undefined;
     const rid = yield* Effect.try({ try: () => RunId.read(id), catch: () => undefined }).pipe(Effect.orElseSucceed(() => undefined));
     if (rid === undefined || !(yield* (yield* RunDoor).runs.exists(rid))) return 'gone' satisfies RunState;
-    const outcome = (yield* runStatusesHeld([id])).get(id)?.record.status.outcome;
-    return outcome === 'succeeded' || outcome === 'failed' || outcome === 'cancelled' ? (outcome satisfies RunState) : undefined;
+    const status = (yield* runStatusesHeld([id])).get(id)?.record.status.status;
+    return status !== undefined && runEnded(status) ? (status satisfies RunState) : undefined;
   }).pipe(
     Effect.provideService(StoreRoot, home),
     Effect.orElseSucceed(() => undefined),
   );
 
 /**
- * Under `WF_VERIFY_REST`, the rows' `open` column compared with their statuses: a run whose status is not finished
- * (no outcome written, or one still running) must be open (no record is decoded). A run that finished keeps its flag until it leaves
+ * Under `WF_VERIFY_REST`, the rows' `open` column compared with their statuses: a run whose status says it has
+ * not ended must be open. A run that ended keeps its flag until it leaves
  * the working set, and one may still have a stale status for a moment after a retry, so an open flag on a finished run is no difference.
  * Dies naming the runs on a difference: a write that named a run without opening it would leave the run unreconciled for good.
  */
@@ -245,9 +243,8 @@ const marksVerified = Effect.fnUntraced(function* () {
   const marked = new Set(yield* door.opened());
   const held = yield* runStatusesHeld(ids);
   const finished = (id: string) => {
-    const outcome = held.get(id)?.record.status.outcome;
-    if (outcome !== undefined && outcome !== null) return true;
-    return false;
+    const status = held.get(id)?.record.status;
+    return status !== undefined && ((status.outcome ?? null) !== null || runEnded(status.status));
   };
   const unmarked = ids.filter((id) => !marked.has(id) && !finished(id));
   if (unmarked.length === 0) return;
@@ -316,42 +313,19 @@ const feedErrorOf = (
   );
 
 /**
- * Whether a worktree of `run` is still on disk: a step's workspace in the run's folder of worktrees. What a session wrote beside it in
- * that folder is no worktree: nothing sweeps it, so it holds no run.
- */
-const worktreeStands = (home: string, run: Run) => {
-  const within = path.join(home, 'worktrees', run.id) + path.sep;
-  return Object.values(run.steps).some((s) => s.workspace?.startsWith(within) && fs.existsSync(s.workspace));
-};
-
-/**
- * Each run of the working set that is finished and owed nothing more taken out of it, its row closed while the stamp its record was
- * read at still holds (`leavesWorkingSet`): its status written, its worktrees freed
- * or kept (`WF_KEEP_WORKTREES`) or not the sweep's to free, and its last words said on the feed. Where nothing sweeps (the working set
- * has no `finished` hub) no worktree is owed. A write that named the run since leaves the
- * mark open, and the run is reconciled again on that write's account.
+ * Each run of the working set that has ended and is owed nothing more taken out of it, its row closed while the stamp its record was
+ * read at still holds (`leavesWorkingSet`): its status written and its last words said on the feed. Its worktree is its teardown's to
+ * give back, which reads the run's row (`src/teardown/`). A write that named the run since leaves the mark open, and the run is
+ * reconciled again on that write's account.
  * @param ws The working set.
  * @param feedSaid Whether the feed has said the last words of every run reconciled.
  */
 const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) {
-  if (ws.finishing.size === 0) return;
-  const home = yield* StoreRoot;
-  const keeps = yield* setting('keepWorktrees');
   const door = (yield* RunDoor).runs;
-  const swept = ws.finished !== undefined;
   for (const id of ws.finishing) {
-    const run = ws.runs.get(id);
-    const advanced = ws.advanced.get(id);
     const stamp = ws.stamps.get(id);
-    if (!run || !advanced || stamp === undefined) continue;
-    const freeing = freeable([{ run, status: advanced.status, feed: advanced.feed }]).includes(id);
-    const leaves = leavesWorkingSet({
-      finished: true,
-      statusSettled: true,
-      worktreeSettled: !swept || keeps || !freeing || !worktreeStands(home, run),
-      feedSaid,
-    });
-    if (leaves && (yield* door.close(RunId.read(id), stamp))) dropped(ws, id, false);
+    if (stamp === undefined || !leavesWorkingSet({ finished: true, statusSettled: true, feedSaid })) continue;
+    if (yield* door.close(RunId.read(id), stamp)) dropped(ws, id, false);
   }
 });
 

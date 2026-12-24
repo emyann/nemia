@@ -6,7 +6,7 @@
  * nothing a restart must not lose. A home it removes has its trust taken back with it (`untrustFrozenHomes`).
  */
 import { Clock, Duration, Effect } from 'effect';
-import { paced } from '../forget/prune/free.verb.ts';
+import { paced } from '../pace/paced.verb.ts';
 import { RUN_FORGETTING_PREFIX } from '../runs/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { untrustFrozenHomes } from '../trust/home.verb.ts';

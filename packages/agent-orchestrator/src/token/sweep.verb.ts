@@ -8,7 +8,7 @@
  * restart halfway, or a second pass, deletes nothing twice.
  */
 import { Duration, Effect, PubSub } from 'effect';
-import { paced } from '../forget/prune/free.verb.ts';
+import { paced } from '../pace/paced.verb.ts';
 import { RunId } from '../record/record.model.ts';
 import type { Run } from '../record/record.ts';
 import { RunDoor } from '../runs/runs.store.ts';

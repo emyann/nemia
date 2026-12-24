@@ -5,8 +5,7 @@
  *
  * Its loops wake on the writes of the process they run in (`StoreWrites`, which the keyspace and the chat publish to) and keep their timer
  * as backstop (`paced`): a write the api's handlers make wakes them at once, and a write another process makes is read at the backstop.
- * The retention wakes when a run reaches finished, on a hub of their own that the run controller publishes to, and tells
- * the controller on another when it has settled a run's due, so a finished run leaves the working set.
+ * The teardown wakes when a run ends, on a hub of its own that the run controller publishes to.
  */
 import { Cause, Deferred, Effect, Exit, Fiber, Metric, PubSub, type Scope } from 'effect';
 import fs from 'node:fs';
@@ -42,7 +41,7 @@ import { nemiaController } from '../controller/nemia.verb.ts';
 import { outdatedNow } from '../nemia/her-state.verb.ts';
 import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
-import { free } from '../forget/prune/free.verb.ts';
+import { teardown } from '../teardown/teardown.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { journalsMoved } from '../task-events/task-events.store.ts';
@@ -392,8 +391,8 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * once and every `QUOTA_EVERY_MS` (`askedQuota`, through `quota` where given), sets the quota's gauges at each good reading
  * (`QUOTA_METRICS`), and hands each pass the latest reading, which the pass keeps among the recent and so in the series. The
  * controllers run on fibers of their own (`subscriptionController`, `nemiaController`, `programController`, `factoryController`; the
- * list is `docs/architecture.md`, *The controllers*), and the run controller is this loop (`runController`). On another it frees the
- * worktrees of the runs the latest pass answered finished (`free`), which no pass waits on. On another, once the first pass has
+ * list is `docs/architecture.md`, *The controllers*), and the run controller is this loop (`runController`). On another it gives back the
+ * worktrees of the ended runs that are due (`teardown`), which no pass waits on. On another, once the first pass has
  * answered and every `DISK_EVERY` after, it measures what the store takes on the disk (`disk`), asking the engine what it keeps by
  * task, and hands each pass the latest reading as it does the quota: no pass walks the store, and a sweep that failed leaves the passes
  * none. On another, once the first pass has answered and every `RETAIN_EVERY` after, it removes the installed releases no one needs
@@ -472,7 +471,10 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const home = yield* StoreRoot;
     const unheld = yield* Effect.try({ try: () => limitRefusal(config, scope), catch: (err) => err });
     if (unheld) return yield* Effect.fail(unheld);
-    yield* Effect.try({ try: () => [config.verifyRest, config.keepWorktrees], catch: (err) => err });
+    yield* Effect.try({
+      try: () => [config.verifyRest, config.keepWorktrees, config.teardownSucceededDays, config.teardownFailedDays],
+      catch: (err) => err,
+    });
     const taken = yield* Effect.acquireRelease(
       Effect.try({
         try: () => takeStore(home, { every, cwd: repo, by: holder, release: leaseRelease(runningRelease()) }),
@@ -509,16 +511,13 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(over(e)(subscriptionController()));
     yield* Effect.forkScoped(over(e)(nemiaController()));
     yield* Effect.forkScoped(factoryController());
-    yield* Effect.forkScoped(clones());
-    yield* Effect.forkScoped(compaction());
-    yield* Effect.forkScoped(definitionSweep());
+    yield* Effect.all([Effect.forkScoped(clones()), Effect.forkScoped(compaction()), Effect.forkScoped(definitionSweep())]);
     yield* Effect.forkScoped(needs(memo));
     const finished = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
-    const settled = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
-    const ws = freshWorkingSet({ finished, settled });
+    const ws = freshWorkingSet({ finished });
     workingSetGiven(e, ws);
     const held = () => [...ws.advanced.values()];
-    yield* Effect.forkScoped(over(e)(free(held, finished, settled)));
+    yield* Effect.forkScoped(over(e)(teardown(held, finished)));
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(disk(held, (read) => void (measured = read))), over(e)));

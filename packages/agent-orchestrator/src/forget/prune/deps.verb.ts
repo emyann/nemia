@@ -1,11 +1,12 @@
 /**
  * The daemon's retention of installed dependencies: a run at rest — finished, failed, cancelled, waiting on a person or at a gate, or
  * finished by its row whatever the pass found and whether its row is open or closed — keeps its worktrees but not the `node_modules` an
- * install made in them, once it has rested an hour at one stamp (`depsIdle`, one sweep `clearIdleDeps`, which `free` runs beside
- * `freeOnce`). The checkout stays whole, and so does all a person reads to decide the run; the next filing in a worktree installs its
- * dependencies again (`keepWorktreeInstalled`), from the checkout's hardlinks or from npm's cache.
- * A verb: it reads the runs a pass answered, the store's worktrees and this user's processes on every sweep; the clocks it keeps
- * (`FreeMemory.resting`) are lost at a restart, which only delays a clear.
+ * install made in them, once it has rested an hour at one stamp (`depsIdle`, one sweep `clearIdleDeps`). It stays apart from the teardown,
+ * whose loop runs it (`src/teardown/teardown.verb.ts`): it reaches runs that have not ended, at a gate or a question, and takes no
+ * worktree. The checkout stays whole, and so does all a person reads to decide the run; the next filing in a worktree installs its
+ * dependencies again (`keepWorktreeInstalled`), from the checkout's hardlinks or from npm's cache. A verb: it reads the runs a pass
+ * answered, the store's worktrees and this user's processes on every sweep; the clocks it keeps (`DepsMemory`) are lost at a restart,
+ * which only delays a clear.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +21,12 @@ import { clearDeps, depsFolders, emptyClearing } from '../../workspace/worktree.
 import { freedBytes } from './freed.store.ts';
 import type { DepsSeen } from '../../../contracts/deps-idle.contract.ts';
 import { depsClearedLine, depsIdle, LEFT_MARKS, runOfEnvironment, worksIn, type Answered } from './prune.ts';
+
+/** What the clearings of one daemon remember: since when each resting run's dependencies have waited to be cleared, by run. */
+export type DepsMemory = { readonly resting: Map<string, DepsSeen> };
+
+/** What a daemon's clearings remember when it starts: nothing. */
+export const freshDepsMemory = () => ({ resting: new Map() }) satisfies DepsMemory as DepsMemory;
 
 /** How long a run rests at one stamp before its dependencies are cleared: most gates and questions are answered within it. */
 export const DEPS_IDLE = 60 * 60 * 1000;
@@ -101,8 +108,7 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
  * - the candidates are the repository runs, not pruned, with a `node_modules` in a worktree under `worktrees/<id>/`: those the pass
  *   answered, at rest where it found them at rest or where their row says finished (`runs.finished()`), and those it did not that are
  *   finished or whose row is closed (`runs.opened()`), at rest: a finished run is at rest for its dependencies whatever else holds its
- *   pass out of rest, and leaves the working set only once its worktrees are settled, which one that succeeded and kept its worktree
- *   never is; a row opens again when a try writes it;
+ *   pass out of rest; a row opens again when a try writes it;
  * - each is asked `depsIdle`, with the stamp it has now (`runs.stamps()`) and the clock kept of it, and the clock it answers is kept;
  * - of those due, a run with a process of its own, or one working in any of its worktrees, keeps its dependencies this sweep;
  * - up to `DEPS_A_SWEEP` of the rest have each `node_modules` cleared (`clearDeps`), said once (`depsClearedLine`).
@@ -111,10 +117,7 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
  * @param answers What the working set holds of each run.
  * @param memory What the sweeps remember: its clocks are read and written here.
  */
-export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
-  answers: readonly Answered[],
-  memory: { readonly resting: Map<string, DepsSeen> },
-) {
+export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: readonly Answered[], memory: DepsMemory) {
   const home = yield* StoreRoot;
   yield* Effect.tryPromise(() => emptyClearing(home)).pipe(
     Effect.catchCause((cause) =>

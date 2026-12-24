@@ -5,7 +5,7 @@
  * and what it moves of the row besides its revision is `runWriteMoves`' (`run-status/run-row.ts`). The Run door's layers are built on
  * these.
  */
-import { Effect, Option, Schema } from 'effect';
+import { Clock, Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { tableKeyOf, tableRowOf } from '../keyspace/index.ts';
 import { runStatusKey } from './run-keys.ts';
@@ -52,8 +52,10 @@ const pointedTo = (tx: KeyTxn, id: string, points: readonly string[]) =>
 
 /**
  * The run's row written: made where it has none, else changed in the columns given, its revision moved, its stamp moved where `part`
- * moves them and the run opened again where it opens it (`runWriteMoves`), and its change logged, all in `tx`.
- * A status write is announced under the key the run controller's own writes are (`runStatusKey`), which wakes no run.
+ * moves them and the run opened again where it opens it (`runWriteMoves`), and its change logged, all in `tx`. A write that moves the
+ * stamp makes the teardown sweep look at the run at once, and one that is activity starts its delay again and forgets what was found.
+ * A status write, or one of what the teardown sweep found, is announced under the key the run controller's own writes are
+ * (`runStatusKey`), which wakes no run.
  * @param tx The transaction.
  * @param id The run's id.
  * @param part The part of the run the write changes.
@@ -65,15 +67,21 @@ export const runPut = (tx: KeyTxn, id: string, part: RunPart, columns: Readonly<
   Effect.gen(function* () {
     const there = yield* runRow(tx, id);
     const moves = runWriteMoves(part);
+    const now = yield* Clock.currentTimeMillis;
     const put = yield* tx.put('runs', {
       verb: there === undefined ? 'create' : 'update',
       namespace: NAMESPACE,
       name: id,
       expected: null,
-      columns: { ...columns, ...(moves.opens ? { open: 1 } : {}) },
+      columns: {
+        ...columns,
+        ...(moves.opens ? { open: 1 } : {}),
+        ...(moves.stamp ? { teardown_due: now } : {}),
+        ...(moves.activity ? { active_ms: now, teardown: null } : {}),
+      },
       files: [],
       revisionColumns: moves.stamp ? ['stamp_revision'] : [],
-      ...(part === 'status' ? { published: runStatusKey(id) } : {}),
+      ...(part === 'status' || part === 'teardown' ? { published: runStatusKey(id) } : {}),
     });
     if (points !== undefined) yield* pointedTo(tx, id, points);
     return put;

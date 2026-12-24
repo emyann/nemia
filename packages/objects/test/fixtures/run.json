@@ -145,6 +145,7 @@
       "files": true
     },
     "setup": [],
+    "teardown": null,
     "holdUntil": [],
     "read": null,
     "waitingOnYou": [],

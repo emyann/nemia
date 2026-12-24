@@ -93,12 +93,12 @@ const sources = (dir: string) =>
 
 test("REFUSED: a file of `src`, `bin` or `place` that is no test and imports Effect's testing entry; a test file may", () => {
   const line = "import { TestClock } from 'effect/testing';";
-  for (const file of [`${FROM_ROOT}/src/prune/free.verb.ts`, `${FROM_ROOT}/bin/nemia.ts`, `${FROM_ROOT}/place/git/git.ts`])
+  for (const file of [`${FROM_ROOT}/src/pace/paced.verb.ts`, `${FROM_ROOT}/bin/nemia.ts`, `${FROM_ROOT}/place/git/git.ts`])
     assert.deepEqual(steeredBreaches(file, line), [
       `${file} imports effect/testing, which is for tests alone: a file that runs reads Effect's clock as it is given, and only a ` +
         'test file (*.test.ts, or under a test/ folder) steers it',
     ]);
-  const src = `${FROM_ROOT}/src/prune/free.verb.ts`;
+  const src = `${FROM_ROOT}/src/pace/paced.verb.ts`;
   assert.equal(steeredBreaches(src, "const t = await import('effect/testing');").length, 1, 'a dynamic import');
   assert.equal(steeredBreaches(src, "import * as TestClock from 'effect/testing/TestClock';").length, 1, 'a file of the entry');
   assert.equal(steeredBreaches(src, "export { TestClock } from 'effect/testing';").length, 1, 'handed on');

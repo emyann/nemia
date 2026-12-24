@@ -170,7 +170,7 @@ const ASSIGNEE_LINES: readonly Case[] = [
  * The six words the store's lines say, spelled here by hand as the owner named them: `store paused` and `store resumed`, each with the
  * moment the pause was put as its note, `not ready` and `ready`,
  * the store's readiness, the first with each missing piece a run waits on and its fix as its note, and `left running, ended`, the
- * processes of a finished run the daemon's free sweep ended, the run and each process in its note.
+ * processes of a finished run the daemon's teardown sweep ended, the run and each process in its note.
  */
 const STORE_LINES: readonly Case[] = [
   { kind: 'Store', word: 'store paused', note: 'since 2026-10-16T04:00:00.000Z', reason: 'StorePaused' },

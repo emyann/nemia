@@ -7,7 +7,7 @@
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
-import { paced } from '../forget/prune/free.verb.ts';
+import { paced } from '../pace/paced.verb.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from './keyspace.store.ts';
 import { shrinkDue } from './keyspace.ts';
 import { indexSweep } from '../definition-index/definition-index.store.ts';

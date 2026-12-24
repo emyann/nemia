@@ -1,6 +1,6 @@
 /**
  * The git processes a pass's place starts, counted by the meter on git for real (`place.spawned`): as many on a store of finished runs as
- * on none, and one more a repository whose runs' tips are read; and two factories on two repositories asking the one place the pass is
+ * on none; and two factories on two repositories asking the one place the pass is
  * given, each process it starts counted once. The test place starts no process, so an equality on what it started would hold of
  * nothing: these keep the git place. The questions a step asks (`place.calls`) are counted in working-set.test.ts.
  *
@@ -24,7 +24,7 @@ import { plainEngine } from '../../test/promised.ts';
 import { runGiven, runOver } from '../../test/placed.ts';
 import { startRun } from '../runner.ts';
 import { tickRun } from './tick.verb.ts';
-import { freshWorkingSet, sweptWorkingSet } from './working-set.verb.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
 import { gitPlaceLayer, builtinGitPlace } from '../place/builtin.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
@@ -151,19 +151,19 @@ const TWO = folder('plan', 'work');
 const inFlight: Run[] = [];
 
 /**
- * The working set every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. Its retention
- * sweep is still to come, so a finished run works in a worktree it waits on, held and judged at rest, as it does between its ending and
- * the sweep.
+ * The working set every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. A finished run
+ * leaves it at the pass that says its last words.
  */
-const MEMO = sweptWorkingSet();
+const MEMO = freshWorkingSet();
 /** A pass that judges every run the memo answers again in full, and throws where the two differ. */
 const verified = () => runWith(h.e, tickRun({ repo: ROOT, workingSet: MEMO, verifyRest: true }));
 /** A pass as the daemon makes it: the memo trusted. */
 const measured = async (memo = MEMO) =>
   (await runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: false }))).cost! satisfies PassCost;
 
-/** Whether every run but those in flight is held in the working set at rest: finished, and judged so. */
-const resting = () => listRuns(ROOT).every((r) => inFlight.some((f) => f.id === r.id) || MEMO.advanced.get(r.id)?.feed.atRest === true);
+/** Whether every run but those in flight is judged at rest, or has finished and left the working set. */
+const resting = () =>
+  listRuns(ROOT).every((r) => inFlight.some((f) => f.id === r.id) || !MEMO.runs.has(r.id) || MEMO.advanced.get(r.id)?.feed.atRest === true);
 
 /**
  * Passes until every run but those in flight has finished and the memo answers it: filed, admitted, started, signed, settled, at rest. A
@@ -214,13 +214,9 @@ test("a pass starts as many git processes on 10 and on 20 finished runs as on no
     [10, ten],
     [20, twenty],
   ] as const) {
-    assert.ok(resting(), `every finished run of ${at} is held at rest`);
-    assert.equal(
-      places(c),
-      places(none) + ISOLATED_REPOS.length,
-      `${at} finished runs: one for-each-ref a repository whose runs' tips are read (three runs on each of two), and no more`,
-    );
-    assert.equal(c.spawned, none.spawned + ISOLATED_REPOS.length, `${at} finished runs: no process more than those`);
+    assert.ok(resting(), `every finished run of ${at} is at rest or has left the set`);
+    assert.equal(places(c), places(none), `${at} finished runs: no question of git more`);
+    assert.equal(c.spawned, none.spawned, `${at} finished runs: no process more`);
   }
 });
 

@@ -110,3 +110,4 @@ export {
   type ViewPartProps,
 } from './view.ts';
 export { SetupDuty } from './run-setup.ts';
+export { RunTeardown, TeardownDuty } from './run-teardown.ts';

@@ -1,10 +1,8 @@
 /**
  * Pruning a finished run: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`)
  * and what a run whose files went or a held one refuses (`filesGoneRefusal`, `heldRefusal`), and the lines that say what it frees
- * (`pruneLines`); and the daemon's rule for a finished run: which runs it may free (`freeable`), which of them a sweep takes (`freeTurn`),
- * why it leaves one out until a person acts (`untaken`, `untakenWords`), and what it says of one it left (`freeSaid`) or freed
- * (`freedLine`); and the sweep's backstop behind the runtime: which run a process of this user is of (`runOfEnvironment`), what the sweep
- * does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), which runs it ends processes of (`finishedAtRest`), and its
+ * (`pruneLines`), or what the daemon's teardown removed (`freedLine`); and the backstop behind the runtime: which run a process of this
+ * user is of (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), and its
  * words (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. And the rule for a resting run's installed
  * dependencies: when its clock says they are cleared (`depsIdle`, proved by `contracts/deps-idle.contract.ts`), whether a process works in
  * a folder (`worksIn`), and what is said of a run cleared (`depsClearedLine`); `deps.verb.ts` applies it. Pure.
@@ -12,16 +10,13 @@
 import path from 'node:path';
 import { holdOf } from '../../wait-point/wait-point.ts';
 import { firstPiece } from '../../piece/piece.ts';
-import { andList, isRepositoryRun, prunedWords, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
+import { andList, isRepositoryRun, prunedWords, type Beside, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
 import { heldOn, holdWord } from '../../wait/wait.ts';
 import { sizeOf } from '../../artifacts/artifacts.ts';
 import type { Decision } from '../../decide/decide.ts';
 import { engineWords, type EngineForgetting } from '../forgetting/forgetting.ts';
-import type { Untaken, UntakenWhy } from '../../../contracts/sweep-untaken.contract.ts';
-import type { FreeTurn } from '../../../contracts/free-turn.contract.ts';
 import type { LeftBehindOf } from '../../../contracts/left-behind.contract.ts';
 import type { DepsIdle } from '../../../contracts/deps-idle.contract.ts';
-import { runOver } from '../../run-ending/run-ending.ts';
 import type { RunStatusWord } from 'objects';
 
 /**
@@ -78,7 +73,15 @@ export type PruneFacts = {
   decided: Decision['kind'] | undefined;
   held: string | null;
   owed: readonly string[];
-  worktrees: ReadonlyArray<{ path: string; heldBy?: string; offBranch?: string; changes?: readonly string[]; fix?: string }>;
+  worktrees: ReadonlyArray<{
+    path: string;
+    heldBy?: string;
+    offBranch?: string;
+    changes?: readonly string[];
+    /** Its status did not read, so what it holds uncommitted is not known. */
+    unread?: true;
+    fix?: string;
+  }>;
   /** Whether this prune would remove the run's files directory (`--artifacts`, and one is there). */
   files?: boolean;
   /** Why the run's steps do not read (an unfrozen folder, or the steps it froze), where they do not: the run was judged without them. */
@@ -190,8 +193,9 @@ function worktreeRefusal(w: PruneFacts['worktrees'][number], again: string) {
  *   nothing   no worktree of it is left to remove — nor, under `--artifacts`, a files directory — and `nothing` says why
  *   prunable  what `nemia prune --yes` would remove: each worktree, with what it holds on disk, and under `--artifacts` its files directory
  *   pruned    those removed, and the run marked pruned; `left`, each git would not remove when asked, in its words, with the place's
- *             command to look in it (`fix`); each left because the place's `remove` did not answer (`unread`, why); and the files
- *             directory when what was in it did not all go
+ *             command to look in it (`fix`); each left because the place's `remove` did not answer (`unread`, why); the files
+ *             directory when what was in it did not all go; and the run's folder of worktrees when what was beside them would not move
+ *             into its files (`beside`, why)
  */
 export type Pruning = {
   id: string;
@@ -201,7 +205,14 @@ export type Pruning = {
   worktrees: Array<{ path: string; bytes: number }>;
   /** The run's files directory (`runs/<id>/artifacts/`), under `--artifacts`: what it holds, or on `pruned` what its removal freed. */
   artifacts?: { path: string; bytes: number };
-  left: Array<{ path: string; git: string; fix?: string } | { path: string; unread: string } | { path: string; files: string }>;
+  left: Array<
+    | { path: string; git: string; fix?: string }
+    | { path: string; unread: string }
+    | { path: string; files: string }
+    | { path: string; beside: string }
+  >;
+  /** What was found beside the worktrees once none was left, moved into the run's files: how many entries and where. */
+  beside?: Beside;
   /** When the run was pruned, on `pruned`. */
   at?: string;
   /**
@@ -240,6 +251,27 @@ export function pruneLines(p: Pruning) {
   return (engine ? [...storeLines(p), `   ${engine}`] : storeLines(p)) satisfies string[];
 }
 
+/** What was moved from beside the worktrees into the run's files, as a line, where anything was. */
+const besideLines = (p: Pick<Pruning, 'beside'>) =>
+  p.beside && p.beside.entries > 0
+    ? [`   moved ${p.beside.entries} ${p.beside.entries === 1 ? 'entry' : 'entries'} left beside its worktrees to ${p.beside.at}`]
+    : [];
+
+/**
+ * What a removal left of a run, a line each, with why and what to do about it. Pure.
+ * @param p What `nemia prune` did with the run.
+ */
+export const leftLines = (p: Pick<Pruning, 'id' | 'left' | 'unmerged' | 'artifacts'>) =>
+  p.left.map((l) => {
+    const again = (artifacts: boolean) => pruneAgain(p.id, { unmerged: p.unmerged, artifacts });
+    if ('git' in l)
+      return `   kept ${l.path}: git would not remove it — ${l.git}; look in it before anything is forced${l.fix ? `: ${l.fix}` : ''}`;
+    if ('unread' in l)
+      return `   kept ${l.path}: the place's remove did not answer — ${l.unread}; ${again(Boolean(p.artifacts))} once it does`;
+    if ('beside' in l) return `   kept ${l.path}: ${l.beside}; ${again(Boolean(p.artifacts))} once that is settled`;
+    return `   kept what is left in ${l.path}: ${l.files} — what is still there is kept, and read as it is; ${again(true)} removes it once it can be`;
+  });
+
 /** What `nemia prune` says of one run's worktrees and files. */
 function storeLines(p: Pruning) {
   const n = p.worktrees.length;
@@ -247,18 +279,13 @@ function storeLines(p: Pruning) {
   const what = !p.artifacts ? worktrees : n ? `${worktrees} and its files` : 'its files';
   const each = [...p.worktrees, ...(p.artifacts ? [p.artifacts] : [])].map((w) => `   ${w.path}  ${sizeOf(w.bytes)}`);
   if (p.kind === 'refused') return [`${p.id}  not pruned: ${p.refusal}`];
-  if (p.kind === 'nothing') return [`${p.id}  nothing to prune: ${p.nothing}`];
+  if (p.kind === 'nothing') return [`${p.id}  nothing to prune: ${p.nothing}`, ...besideLines(p), ...leftLines(p)];
   if (p.kind === 'prunable') return [`${p.id}  would remove ${what}, ${sizeOf(pruningBytes(p))}`, ...each];
   return [
     `${p.id}  pruned: removed ${what}, ${sizeOf(pruningBytes(p))} freed; ${p.artifacts ? 'its record and branches are kept' : 'its record, branches and files are kept'}`,
     ...each,
-    ...p.left.map((l) =>
-      'git' in l
-        ? `   kept ${l.path}: git would not remove it — ${l.git}; look in it before anything is forced${l.fix ? `: ${l.fix}` : ''}`
-        : 'unread' in l
-          ? `   kept ${l.path}: the place's remove did not answer — ${l.unread}; ${pruneAgain(p.id, { unmerged: p.unmerged, artifacts: Boolean(p.artifacts) })} once it does`
-          : `   kept what is left in ${l.path}: ${l.files} — what is still there is kept, and read as it is; ${pruneAgain(p.id, { unmerged: p.unmerged, artifacts: true })} removes it once it can be`,
-    ),
+    ...besideLines(p),
+    ...leftLines(p),
   ];
 }
 
@@ -266,96 +293,11 @@ function storeLines(p: Pruning) {
 export type Answered = { readonly run: Run; readonly status: RunStatusWord; readonly feed: { readonly atRest?: true } };
 
 /**
- * The runs the daemon may free of their worktrees, by id, among what a pass answered: at rest, succeeded or cancelled, and a
- * repository's. Pure. Every other run is none of the rule's, and nothing is asked of its place: one in flight, failed, stopped, over
- * its budget or waiting on a person may still be tried again from its worktree, and a folder run's folders are its work. A cancelled
- * run is at rest whatever it holds or waits on (`holdKeepsOut`, rest.ts); a finished run left out for good is said (`untaken`). Whether
- * a succeeded run is merged is not read here: the prune's own judgement refuses one that is not (`pruneRefusal`).
- * @param answers The runs a pass answered, each with its status and whether it was at rest.
- */
-export const freeable = (answers: readonly Answered[]) =>
-  answers.filter((a) => a.feed.atRest === true && runOver(a.status) && isRepositoryRun(a.run)).map((a) => a.run.id);
-
-/**
- * The candidates one sweep judges: up to `bound` of those never judged, in order; and once every one has been, the one whose judgement
- * no longer stands, the one judged longest ago. A judgement stands while the run's stamp is the one it was judged at and less than
- * `again` milliseconds have passed (`contracts/free-turn.contract.ts`). Pure. So a store with many finished runs is freed `bound` a
- * sweep, and a run that stays — one awaiting its merge, a worktree a person must see to — costs no judgement while nothing it read moved.
- * @param candidates The runs the daemon may free, in order (`freeable`), each with its stamp now and the judgement kept of it, if any.
- * @param bound The most candidates one sweep judges.
- * @param now The time now, in milliseconds.
- * @param again How long a judgement stands, in milliseconds, whatever the stamp says.
- */
-export const freeTurn: FreeTurn = (candidates, bound, now, again) => {
-  const fresh = candidates.filter((c) => c.judged === null).slice(0, Math.max(0, bound));
-  if (fresh.length || bound < 1) return fresh.map((c) => c.id);
-  const owed = candidates.filter(
-    (c) => c.judged !== null && !(c.stamp !== null && c.judged.stamp === c.stamp && now - c.judged.at < again),
-  );
-  return owed
-    .filter((c) => owed.every((o) => (c.judged?.at ?? 0) <= (o.judged?.at ?? 0)))
-    .slice(0, 1)
-    .map((c) => c.id);
-};
-
-/**
- * What the daemon says of a run it judged and did not free — or null, when the refusal is the rule's own boundary and nothing is to be
- * said. Pure. Said: a place that did not answer (`facts` undefined: the judgement got no further), and a finished run — merged or
- * cancelled, nothing holding it, no hand-off owed — whose worktree is what refuses, locked, on no branch or holding changes: a person
- * must see to it. Not said: a run not merged or not over, which is kept on purpose.
- * @param facts What the prune found of the run, or undefined where its place did not answer.
- * @param refusal Why the prune would not free it (`pruneRefusal`), or what the place said.
- */
-export function freeSaid(facts: PruneFacts | undefined, refusal: string) {
-  if (!facts) return refusal;
-  const finished = (facts.decided === 'merged' || facts.decided === 'cancelled') && !facts.held && !facts.owed.length;
-  return finished ? refusal : null;
-}
-
-/**
- * What the daemon says of a run it freed: how many worktrees, and the bytes that freed. Pure.
- * @param p The run freed: its id and the worktrees removed, each with its bytes.
+ * What the daemon says of a run it tore down: how many worktrees, and the bytes that freed. Pure.
+ * @param p The run torn down: its id and the worktrees removed, each with its bytes.
  */
 export const freedLine = (p: Pick<Pruning, 'id' | 'worktrees'>) =>
-  `${p.id}  freed: removed ${p.worktrees.length} worktree${p.worktrees.length === 1 ? '' : 's'}, ${sizeOf(prunedBytes(p.worktrees))}; its record, branches and files are kept`;
-
-/**
- * Why the sweep leaves a finished run out of its candidates until a person acts (`sweep-untaken.contract.ts`), or null. Pure.
- * @param r What the rule reads of the run: its status, whether it is at rest, a repository's, held, and froze a workflow.
- * @public
- */
-export const untaken: Untaken = (r) => {
-  if (r.atRest || !r.repository || (r.status !== 'succeeded' && r.status !== 'cancelled')) return null;
-  if (r.status === 'succeeded' && r.held) return 'held';
-  return r.frozen ? null : 'unfrozen';
-};
-
-/**
- * What `untaken` reads of a run a pass answered. Pure.
- * @param a The run as the pass answered it.
- */
-export const untakenOf = (a: Answered) =>
-  untaken({
-    status: a.status,
-    atRest: a.feed.atRest === true,
-    repository: isRepositoryRun(a.run),
-    held: Boolean(holdOf(a.run)),
-    frozen: a.run.stepsFiles !== undefined,
-  });
-
-/**
- * What the daemon says of a finished run it leaves out of its candidates until a person acts (`untaken`): its hold, as `nemia get runs`
- * says it, and how to lift it; or that its record froze no workflow, and the prune a person runs for it. Pure.
- * @param run The run left out.
- * @param why Why it is left out (`untaken`): its hold, or no frozen workflow.
- */
-export function untakenWords(run: Run, why: UntakenWhy) {
-  const held = holdOf(run);
-  if (why === 'held' && held) {
-    return `it is ${holdWord(heldOn(held), held)}, and a held run is not at rest, so no sweep frees it: lift the hold (nemia hold ${run.id} --off), and a later sweep frees it`;
-  }
-  return `its record froze no workflow, so no pass finds it at rest and no sweep frees it: free it by hand, nemia prune ${run.id}`;
-}
+  `${p.id}  torn down: removed ${p.worktrees.length} worktree${p.worktrees.length === 1 ? '' : 's'}, ${sizeOf(prunedBytes(p.worktrees))}; its record, branches and files are kept`;
 
 /** The variable a session is given its step's files by (`STEP_FILES`, `filed.ts`), a folder under `<home>/runs/<id>/`. */
 const STEP_FILES_MARK = 'WF_STEP_FILES';
@@ -392,15 +334,12 @@ export function runOfEnvironment(env: Readonly<Record<string, string>>, home: st
 
 /**
  * What the sweep does with the process `p`, read against the run `run`: nothing of the daemon's own process nor of a run not finished
- * and at rest; it ends one the run's sessions started (`runOf`), wherever it works; and another working in the run's worktree — the
- * folder or one inside it, never a folder named alike beside it (`<worktree>2`) — holds it. Pure.
+ * and at rest, nor of another's; it ends one the run's sessions started (`runOf`), wherever it works. Pure.
  * @param p The process, as the sweep reads it.
  * @param run The run, as the sweep reads it.
  */
 export const leftBehindOf: LeftBehindOf = (p, run) => {
-  if (p.own || !run.finished) return 'none';
-  if (p.runOf === run.id) return 'end';
-  return worksIn(p.cwd, run.worktree) ? 'holds' : 'none';
+  return !p.own && run.finished && p.runOf === run.id ? 'end' : 'none';
 };
 
 /**
@@ -431,14 +370,6 @@ export const depsIdle: DepsIdle = (c, now, idle) => {
  */
 export const depsClearedLine = (id: string, worktrees: number, bytes: number) =>
   `${id}  dependencies cleared: ${worktrees} worktree${worktrees === 1 ? '' : 's'}, ${sizeOf(bytes)}; the checkout is kept, and the next step installs them again`;
-
-/**
- * The runs whose processes the sweep ends, by id, among what a pass answered: at rest, succeeded or cancelled, as `freeable` reads them,
- * a folder run's too, since a process a session left runs whatever place its run has. A failed run is not: it may be tried again. Pure.
- * @param answers The runs a pass answered, each with its status and whether it was at rest.
- */
-export const finishedAtRest = (answers: readonly Answered[]) =>
-  answers.filter((a) => a.feed.atRest === true && (a.status === 'succeeded' || a.status === 'cancelled')).map((a) => a.run.id);
 
 /** A process as the sweep's words name it: its pid and its command's name. */
 export type NamedProcess = { readonly pid: number; readonly name: string };

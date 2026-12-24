@@ -129,7 +129,7 @@ export const STORE = 'store';
 
 /**
  * The store's line of the feed: when, which store (`STORE`), the word — its pause put or lifted (`storeOnce`), its readiness
- * (`readinessLines`), or the processes of a finished run the daemon's free sweep ended
+ * (`readinessLines`), or the processes of a finished run the daemon's teardown sweep ended
  * (`leftEndedLine`) — and the note beside it: the moment the pause was put, each missing piece a run
  * waits on with its fix, or the run and each process ended. A put carries who put the pause (`by`), the person's words for why
  * (`why`) and the caller who put it (`actor`), each where the pause's file says it, never in the note, which pairs the put with its
@@ -294,7 +294,7 @@ export function startedLine(pid: number, replaced: DaemonStanding, at: string, n
 }
 
 /**
- * The line the daemon's free sweep writes once it has ended the processes a finished run `run` left running, at `at`, `note` naming the
+ * The line the daemon's teardown sweep writes once it has ended the processes a finished run `run` left running, at `at`, `note` naming the
  * run and each process (`leftLineNote`): the store's, labelled with the run alone, so a subscription scoped to that run is handed it.
  * Built from its own fields. Pure.
  * @param run The id of the finished run whose processes were ended.
@@ -480,7 +480,7 @@ export function foldFeed(fold: FeedFold, lines: readonly FeedLine[]) {
 
 /**
  * The store's line `l` folded: a one-shot counted, the store's readiness kept as the last word said of it,
- * any other passed — the processes a finished run left running that the free sweep ended (`LeftEnded`) and the keeper's beats that
+ * any other passed — the processes a finished run left running that the teardown sweep ended (`LeftEnded`) and the keeper's beats that
  * began to fail (`NemiaUnkept`) among them, deeds with no
  * word to stand, so it moves no pause or readiness.
  */

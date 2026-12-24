@@ -9,6 +9,7 @@
  * answered by queries of the `runs` table that holds what it writes. A program over the engine and the store's root.
  */
 import { Effect } from 'effect';
+import { runEnded } from '../run-ending/run-ending.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../run.ts';
@@ -20,7 +21,7 @@ import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { folderReader } from '../summary/reads.verb.ts';
 import { summaryOf, unjudgedFields } from '../summary/run-summary.verb.ts';
 import type { Judgement, UnjudgedStep } from '../summary/judgement.verb.ts';
-import { observedRecordOf, stateOfRecord, type RecordMetadata, type StatusDoc } from './run-status.ts';
+import { observedRecordOf, type RecordMetadata, type StatusDoc } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -59,7 +60,7 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   const git = standingReader(yield* standingSnapshot());
   const folders = folderReader(home);
   const observed = new Map<string, StatusDoc>();
-  const finished = new Set<string>();
+  const ended = new Set<string>();
   for (const run of runs) {
     const one = judged.get(run.id);
     if (one === undefined) continue;
@@ -81,14 +82,14 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
       continue;
     }
     const core = yield* runObjectCore(run, runReadingOf(steps), { said: SAID, listed: true });
-    const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true));
+    const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true, null));
     const { parts, growing } = framedPartsOf(summaryOf(one.judgement, home), one.judgement, now);
     const record = observedRecordOf(framed(answer, parts), now, growing);
     observed.set(run.id, record);
-    if (stateOfRecord(record) === 'finished') finished.add(run.id);
+    if (runEnded(record.status.status)) ended.add(run.id);
   }
   yield* runStatusesWritten(observed);
-  return finished;
+  return ended;
 });
 
 /**

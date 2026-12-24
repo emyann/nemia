@@ -122,7 +122,7 @@
     },
     {
       "term": "Left running, ended",
-      "meaning": "a Warning line about the store, `LeftEnded`, labelled with its run: written by the daemon's free sweep when it ended processes a finished run (at rest, succeeded or cancelled) left running, its note naming the run and each process by its pid and command. The daemon's deed, one line a run and sweep.",
+      "meaning": "a Warning line about the store, `LeftEnded`, labelled with its run: written by the daemon's teardown sweep when it ended processes a finished run (at rest, succeeded or cancelled) left running, its note naming the run and each process by its pid and command. The daemon's deed, one line a run and sweep.",
       "type": "Reason"
     },
     {

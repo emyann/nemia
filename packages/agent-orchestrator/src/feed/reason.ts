@@ -72,7 +72,7 @@ export const DENIED = 'denied: ';
 
 /**
  * The word each of a person's acts, each of the two runtime faults, a step's closeout read, the store's pause and
- * its conflicts, a pinned run behind its files, the store's readiness and the free sweep's end of what a finished run left running say,
+ * its conflicts, a pinned run behind its files, the store's readiness and the teardown sweep's end of what a finished run left running say,
  * the one place it is spelled: the owner named the first six at their slice's design gate, `closed out` on its card, `revisions behind`
  * at its design's, the conflicts' two at theirs, the readiness' two codes on theirs (`NotReady`, `Ready`,
  * said as the codes read), the two codes of her session's definition
@@ -303,7 +303,7 @@ const STEP_WORDS: readonly Rule[] = [
  * The store's words: its pause put and lifted, each a person's verb, said once per pause (`storeOnce`); and the store's readiness, a word
  * that stands until a piece a
  * run waits on goes missing or is put back (`readinessLines`), the tick's judgement of the daemon's read; and the processes a finished
- * run left running that the daemon's free sweep ended (`leftEndedLine`), its deed, a line per run and sweep that ended any; and the
+ * run left running that the daemon's teardown sweep ended (`leftEndedLine`), its deed, a line per run and sweep that ended any; and the
  * keeper's beats that began to fail (`unkeptLine`), once where it began; neither is a word the fold keeps.
  */
 const STORE_WORDS: readonly Rule[] = [

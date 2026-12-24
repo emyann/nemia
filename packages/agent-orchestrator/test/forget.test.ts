@@ -54,7 +54,7 @@ import { stepsNow } from './steps-now.ts';
 import { runTasks } from '../src/record/record.ts';
 import { LINE_NAME } from '../src/run.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
-import { freeOnce, freshFreeMemory } from '../src/forget/prune/free.verb.ts';
+import { teardownOnce } from '../src/teardown/teardown.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
@@ -251,15 +251,11 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     await pass(other.id);
     kept = `${other.id}-implement`;
   });
-  s.test('the sweep after the pass that found it at rest removes its worktree, and marks the run pruned', async () => {
+  s.test('the teardown after the pass that found it at rest removes its worktree, and marks the run pruned', async () => {
     const wt = runRecord(ROOT, id).steps.implement.workspace!;
-    const answers = (await tick()).runs.filter((a) => a.run.id === id);
-    assert.equal(answers[0]?.feed.atRest, true, 'at rest: what a sweep is fed');
-    const done = await stage.runWith(e(), freeOnce(answers, freshFreeMemory()));
-    assert.deepEqual(
-      done.freed.map((p) => [p.id, p.kind]),
-      [[id, 'pruned']],
-    );
+    await tick();
+    await tick();
+    assert.deepEqual((await stage.runWith(e(), teardownOnce())).freed, [id]);
     assert.ok(!fs.existsSync(wt) && !under('worktrees', id), 'its worktree is gone');
     assert.ok(hasBranch(repo, runRecord(ROOT, id).steps.implement.branch!), 'its branch kept');
     assert.ok(runText(ROOT, id) !== undefined, 'and its record');

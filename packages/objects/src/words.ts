@@ -55,11 +55,11 @@ export const WAIT_ON = ['run', 'limit', 'pause', 'hold', 'setup'] as const;
 /** One of `WAIT_ON`. */
 export type WaitOn = (typeof WAIT_ON)[number];
 
-/** Where a duty of a run's setup stands: still to be done, done, or failed and tried again by itself. */
-export const SETUP_STATES = ['pending', 'done', 'failed'] as const;
+/** Where a duty of a run's setup or teardown stands: still to be done, done, or failed and tried again by itself. */
+export const DUTY_STATES = ['pending', 'done', 'failed'] as const;
 
-/** One of `SETUP_STATES`. @public */
-export type SetupState = (typeof SETUP_STATES)[number];
+/** One of `DUTY_STATES`. @public */
+export type DutyState = (typeof DUTY_STATES)[number];
 
 /**
  * Why a duty of a run's setup is not done: never made yet (`NotMade`), made once and removed since (`Removed`), what it is made from is
@@ -69,6 +69,38 @@ export const SETUP_REASONS = ['NotMade', 'Removed', 'SourceGone', 'MakeFailed'] 
 
 /** One of `SETUP_REASONS`. @public */
 export type SetupReason = (typeof SETUP_REASONS)[number];
+
+/** Where an ended run's teardown stands: not due yet, kept for a reason a person or a process ends, owed now, or done. */
+export const TEARDOWN_STATES = ['waiting', 'kept', 'owed', 'done'] as const;
+
+/** One of `TEARDOWN_STATES`. @public */
+export type TeardownState = (typeof TEARDOWN_STATES)[number];
+
+/**
+ * Why an ended run's teardown is not done: its delay runs (`NotDue`), something of the run is still to settle (`NotSettled`), a person
+ * holds it (`Held`), the server keeps every worktree (`KeepWorktrees`), a person locked it (`Locked`), a process works in it (`InUse`),
+ * what is there could not be read (`Unread`), it holds work no branch has (`Unsaved`), or removing it failed (`RemoveFailed`).
+ */
+export const TEARDOWN_REASONS = [
+  'NotDue',
+  'NotSettled',
+  'Held',
+  'KeepWorktrees',
+  'Locked',
+  'InUse',
+  'Unread',
+  'Unsaved',
+  'RemoveFailed',
+] as const;
+
+/** One of `TEARDOWN_REASONS`. @public */
+export type TeardownReason = (typeof TEARDOWN_REASONS)[number];
+
+/** Why a duty of a run's teardown is not done: not asked yet (`NotAsked`), asked and not answered (`Asked`), or failed (`Failed`). */
+export const TEARDOWN_DUTY_REASONS = ['NotAsked', 'Asked', 'Failed'] as const;
+
+/** One of `TEARDOWN_DUTY_REASONS`. @public */
+export type TeardownDutyReason = (typeof TEARDOWN_DUTY_REASONS)[number];
 
 /** Where a person is asked for an answer (reason `AwaitingAnswer`): by the session itself (`session`), or by the closeout (`closeout`). */
 export const ANSWER_VIA = ['session', 'closeout'] as const;

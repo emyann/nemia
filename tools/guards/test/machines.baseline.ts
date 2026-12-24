@@ -39,7 +39,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/src/decide/decision.verb.ts': 1,
     'packages/agent-orchestrator/src/ending/ending.ts': 3,
     'packages/agent-orchestrator/src/feed/feed.ts': 2,
-    'packages/agent-orchestrator/src/forget/prune/prune.ts': 2,
     'packages/agent-orchestrator/src/phase/phase.ts': 2,
     'packages/agent-orchestrator/src/rest/rest.ts': 1,
     'packages/agent-orchestrator/src/summary/judgement.verb.ts': 1,

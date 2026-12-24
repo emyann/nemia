@@ -150,13 +150,38 @@
       "meaning": "how many runs of a list's namespace and labels are in each run state, on the metadata of a list asked by state (`RunListMeta`, `packages/objects/src/run.ts`), counted before its `fieldSelector` and its page."
     },
     {
-      "term": "Setup state",
-      "meaning": "where a duty of a run's setup stands: still to be done (`pending`), `done`, or `failed` and tried again by itself (`SETUP_STATES`, `packages/objects/src/words.ts`).",
-      "type": "SetupState",
+      "term": "Duty state",
+      "meaning": "where a duty of a run's setup or teardown stands: still to be done (`pending`), `done`, or `failed` and tried again by itself (`DUTY_STATES`, `packages/objects/src/words.ts`).",
+      "type": "DutyState",
+      "retired": [
+        {
+          "spelling": "SetupState",
+          "card": "run-core: An ended run gives back what it holds, and says what it owes"
+        }
+      ],
       "lifecycle": {
         "is": "not-a-lifecycle",
         "why": "worked out at each read from what is on disk and the last failure, never written down"
       }
+    },
+    {
+      "term": "Teardown state",
+      "meaning": "where an ended run's teardown stands: `waiting` for its time, `kept` for a reason a person can settle, `owed` and being done, or `done` (`TEARDOWN_STATES`, `packages/objects/src/words.ts`).",
+      "type": "TeardownState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out at each look from the disk, the run's marks and the clock, and kept on the row as what was observed"
+      }
+    },
+    {
+      "term": "Teardown reason",
+      "meaning": "why an ended run's teardown is not done: its delay runs (`NotDue`), something is still to settle (`NotSettled`), it is held (`Held`), the server keeps every worktree (`KeepWorktrees`), its worktree is locked (`Locked`), a process works in it (`InUse`), it did not read (`Unread`), its work is not saved (`Unsaved`), or the removal failed (`RemoveFailed`) (`TEARDOWN_REASONS`, `packages/objects/src/words.ts`).",
+      "type": "TeardownReason"
+    },
+    {
+      "term": "Teardown duty reason",
+      "meaning": "why a duty of a run's teardown is not done: it is not asked yet (`NotAsked`), asked and not done (`Asked`), or its last attempt failed (`Failed`) (`TEARDOWN_DUTY_REASONS`, `packages/objects/src/words.ts`).",
+      "type": "TeardownDutyReason"
     },
     {
       "term": "Setup reason",

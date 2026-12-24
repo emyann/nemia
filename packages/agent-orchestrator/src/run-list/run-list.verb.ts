@@ -17,7 +17,9 @@
  * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
 import { Effect } from 'effect';
+import { ENDED, teardownIn } from '../runs/run-lists.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { teardownOf } from '../teardown/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, type Cell } from '../keyspace/keyspace.store.ts';
 import { labelsWhere } from '../keyspace/labels.store.ts';
@@ -68,6 +70,8 @@ type PageRow = {
   readonly state: RunState;
   readonly status: string;
   readonly finished_ms: number | null;
+  readonly ended: number;
+  readonly teardown: string | null;
 };
 
 /**
@@ -95,7 +99,7 @@ type Answered = { readonly item: RunObject } | { readonly unjudged: RunUnjudged 
 
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
- * is given), or a run left unjudged named with why.
+ * is given) with where its teardown stands laid over it, or a run left unjudged named with why.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
  */
@@ -117,7 +121,14 @@ const answeredOf = (row: PageRow, asOf: number | undefined) => {
       kind: 'Run',
       metadata: { ...record.metadata, resourceVersion: String(row.revision) },
       spec: record.spec,
-      status: servedStatus(record, asOf),
+      status: {
+        ...servedStatus(record, asOf),
+        teardown: teardownOf({
+          ended: row.ended === 1,
+          cuts: record.spec.isolate === true,
+          found: teardownIn(row.teardown),
+        }),
+      },
     },
   } satisfies Answered;
 };
@@ -196,7 +207,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (names.length > 0)
     rows.push(
       ...(yield* keyspace.rows.all<PageRow>(
-        `SELECT r.name, r.revision, r.run_namespace, r.state, r.status, r.finished_ms FROM runs AS r WHERE r.namespace = '' AND r.name IN (${names.map(() => '?').join(', ')})`,
+        `SELECT r.name, r.revision, r.run_namespace, r.state, r.status, r.finished_ms, ${ENDED} AS ended, r.teardown FROM runs AS r WHERE r.namespace = '' AND r.name IN (${names.map(() => '?').join(', ')})`,
         names,
       )),
     );

@@ -35,6 +35,10 @@ export type WordAttempt = AttemptClock & {
   closedOut?: boolean;
   former?: 'unsigned';
   closeout?: unknown;
+  /** The harness's own id for its session: null or absent for one nothing named, as one that never started. */
+  nativeId?: string | null;
+  /** What the runtime was told of why nothing started. */
+  error?: string;
   /** What its cgroup said of its memory, for an attempt run under a memory limit (`AttemptMemory`). */
   memory?: AttemptMemory;
 };
@@ -196,3 +200,14 @@ export const killedMemoryOf = (v: WordView | undefined) =>
         .reverse()
         .find((a) => (a.memory?.oomKills ?? 0) >= 1)?.memory
     : undefined;
+
+/**
+ * Why the session of a task's current turn (`currentTurn`) never started, in the words of what refused it, on one line: its last attempt's
+ * error, where that attempt failed and no session of it was ever named. Undefined for one that started, that has not ended, or that
+ * nothing said why. Read off the view on every pass, never off a transition.
+ * @param v The engine's view of the task; undefined where it has none.
+ */
+export const startErrorOf = (v: WordView | undefined) => {
+  const last = v ? currentTurn(v.state).at(-1) : undefined;
+  return last?.ended === 'failed' && !last.nativeId ? last.error?.trim().replace(/\s+/g, ' ') || undefined : undefined;
+};

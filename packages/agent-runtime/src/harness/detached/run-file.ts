@@ -223,6 +223,11 @@ const RunFileSchema = Schema.StructWithRest(
      */
     startRefused: Schema.optionalKey(Schema.Struct({ line: Schema.Finite, field: Schema.String, found: Schema.String })),
     /**
+     * Why the harness never started a session: the last line it wrote on stderr, where it failed before its start event, or why it could
+     * not be spawned. The run's `Sighting.error`. Absent from a run whose session started, and where nothing said why.
+     */
+    startError: Schema.optionalKey(Schema.String),
+    /**
      * The harness's process, as the worker wrote it the moment it spawned it: its pid, which leads the harness's process group, and when
      * it started (`processStart`), absent where there is no `/proc`. What a run left behind is found by it once its worker has ended or
      * is gone (`left.ts`). Absent before the harness was started, and from a run file written before it was kept.

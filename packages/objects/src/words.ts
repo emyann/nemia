@@ -61,11 +61,26 @@ export const DUTY_STATES = ['pending', 'done', 'failed'] as const;
 /** One of `DUTY_STATES`. @public */
 export type DutyState = (typeof DUTY_STATES)[number];
 
+/** The phases of a run a program may take a duty in: before its steps start, or once it ended. */
+export const DUTY_PHASES = ['setup', 'teardown'] as const;
+
+/** One of `DUTY_PHASES`. */
+export type DutyPhase = (typeof DUTY_PHASES)[number];
+
+/**
+ * Why a duty asked of its holder is not done: not asked yet (`NotAsked`), asked and not answered (`Asked`), failed (`Failed`), or no
+ * program of the factory declares it any more (`HolderGone`). A teardown's duty says one of these.
+ */
+export const DUTY_REASONS = ['NotAsked', 'Asked', 'Failed', 'HolderGone'] as const;
+
+/** One of `DUTY_REASONS`. @public */
+export type DutyReason = (typeof DUTY_REASONS)[number];
+
 /**
  * Why a duty of a run's setup is not done: never made yet (`NotMade`), made once and removed since (`Removed`), what it is made from is
- * gone (`SourceGone`), or making it failed (`MakeFailed`).
+ * gone (`SourceGone`), making it failed (`MakeFailed`), or, of a program's, one of `DUTY_REASONS`.
  */
-export const SETUP_REASONS = ['NotMade', 'Removed', 'SourceGone', 'MakeFailed'] as const;
+export const SETUP_REASONS = ['NotMade', 'Removed', 'SourceGone', 'MakeFailed', ...DUTY_REASONS] as const;
 
 /** One of `SETUP_REASONS`. @public */
 export type SetupReason = (typeof SETUP_REASONS)[number];
@@ -79,7 +94,8 @@ export type TeardownState = (typeof TEARDOWN_STATES)[number];
 /**
  * Why an ended run's teardown is not done: its delay runs (`NotDue`), something of the run is still to settle (`NotSettled`), a person
  * holds it (`Held`), the server keeps every worktree (`KeepWorktrees`), a person locked it (`Locked`), a process works in it (`InUse`),
- * what is there could not be read (`Unread`), it holds work no branch has (`Unsaved`), or removing it failed (`RemoveFailed`).
+ * what is there could not be read (`Unread`), it holds work no branch has (`Unsaved`), removing it failed (`RemoveFailed`), it is ready to
+ * go and waits for a duty that was asked (`DutyAsked`), or nothing is left on disk and a duty is still not done (`DutyOwed`).
  */
 export const TEARDOWN_REASONS = [
   'NotDue',
@@ -91,16 +107,12 @@ export const TEARDOWN_REASONS = [
   'Unread',
   'Unsaved',
   'RemoveFailed',
+  'DutyAsked',
+  'DutyOwed',
 ] as const;
 
 /** One of `TEARDOWN_REASONS`. @public */
 export type TeardownReason = (typeof TEARDOWN_REASONS)[number];
-
-/** Why a duty of a run's teardown is not done: not asked yet (`NotAsked`), asked and not answered (`Asked`), or failed (`Failed`). */
-export const TEARDOWN_DUTY_REASONS = ['NotAsked', 'Asked', 'Failed'] as const;
-
-/** One of `TEARDOWN_DUTY_REASONS`. @public */
-export type TeardownDutyReason = (typeof TEARDOWN_DUTY_REASONS)[number];
 
 /** Where a person is asked for an answer (reason `AwaitingAnswer`): by the session itself (`session`), or by the closeout (`closeout`). */
 export const ANSWER_VIA = ['session', 'closeout'] as const;

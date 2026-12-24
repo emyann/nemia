@@ -2,7 +2,8 @@
  * The terminal's numbering of a step's questions (`numbered.ts`), one table per function: the letters, equal to those
  * `objects` gives (`letterOf`), the block `nemia decide` prints (`questionLines`), the `--answer` form it offers (`answerForm`), and each
  * `--answer` value resolved to the board's answer or refused (`numberedAnswers`), each refusal row breaking one rule and asserted by the
- * facts it names. The questions as data are in `question.test.ts`; a run's questions answered at the terminal in `test/retry.test.ts` and `test/closeouts.test.ts`.
+ * facts it names. The questions as data are in `question.test.ts`; a run's questions answered at the terminal in
+ * `test/retry.test.ts` and `test/closeouts.test.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

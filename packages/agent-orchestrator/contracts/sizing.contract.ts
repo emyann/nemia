@@ -2,15 +2,17 @@
  * How much work a machine takes (packages/agent-orchestrator, src/service/sizing.ts, `sizedFor`): the sessions at once
  * (`WF_MAX_CONCURRENT`), the memory limit each runs under where its step names none (`WF_MEMORY_LIMIT`), the memory each asks of the
  * machine where its step names none (`WF_MEMORY_REQUEST`, the request the runtime admits it by), and the floor kept for the daemon and
- * the machine (`WF_MEMORY_RESERVED`), and the memory a step's check asks where its step names none (`WF_CHECK_MEMORY_REQUEST`), read off
+ * the machine (`WF_MEMORY_RESERVED`), and the room left beside the sessions for one heavy check, read off
  * the machine's memory and CPUs when `nemia service install --size auto` writes its unit. The reference machine — 16 GiB and 8 vCPU —
- * runs 4 sessions at once, each asking 2.5 GiB and held under 8 GiB, with a check asking 3 GiB beside them and 2 GiB kept.
+ * runs 4 sessions at once, each asking 2.5 GiB and held under 8 GiB, with a heavy check's 3 GiB beside them and 2 GiB kept.
  *
  * Why a check beside them: a step's check is a task of its own, admitted by its request as a session is, after its session has ended.
  * Admission holds the rest back while memory is short, and holds a waiting check's memory against the newer sessions (the runtime's
  * `admission.contract.ts`), so what the machine must give at once is every session and one check: then no run's check waits for good.
- * A check asks 3 GiB: one of its commands at a time peaks at one to three gigabytes (a typecheck, a type-aware lint, a suite at two
- * workers held near 2 GB, the repository's `CLAUDE.md`), and several of them at once, with the sessions' own runs, took the machine.
+ * The room is a heavy check's, 3 GiB, which such a check names itself (one that names nothing asks a small default,
+ * `WF_CHECK_MEMORY_REQUEST`, which the installer writes no value for): one of its commands at a time peaks at one to three gigabytes
+ * (a typecheck, a type-aware lint, a suite at two workers held near 2 GB, the repository's `CLAUDE.md`), and several of them at once,
+ * with the sessions' own runs, took the machine.
  *
  * Why each: a session with its test suite and its browser holds about 1.4 GiB on average (seven held about 10 GB of 16 on the owner's
  * laptop), so each asks 2.5 GiB of the machine; one CPU is left to the daemon and the machine; a limit is a ceiling, not a reservation,
@@ -27,8 +29,8 @@ import { type Implementation, spec } from '@emyann/tsverify';
 export type Machine = { readonly memoryMiB: number; readonly cpus: number };
 
 /**
- * What the machine takes: the sessions at once, the memory limit and the request of each, the request of a check, and the floor kept,
- * each in MiB.
+ * What the machine takes: the sessions at once, the memory limit and the request of each, the room left beside them for one heavy check
+ * (`checkRequestMiB`), and the floor kept, each in MiB.
  */
 export type Sized = {
   readonly maxConcurrent: number;
@@ -41,7 +43,7 @@ export type Sized = {
 /** The machine's memory each session asks on average, in MiB. */
 export const MIB_PER_SESSION = 2560;
 
-/** The machine's memory each check asks, in MiB: the highest peak of one of its commands. */
+/** The machine's memory a heavy check asks, in MiB: the highest peak of one of its commands. */
 export const MIB_PER_CHECK = 3072;
 
 /** The floor kept for the daemon and the machine, in MiB: an eighth of the machine, and 1 GiB at least. */
@@ -93,7 +95,7 @@ const sizedForSpec = spec<(machine: Machine) => Sized>({
     },
     aCheckAsksItsShare: {
       description:
-        'A check asks 3 GiB where its limit and the machine allow it, never more than the limit it runs under nor what the machine allocates, and 1 GiB at least',
+        'A heavy check has 3 GiB of room where its limit and the machine allow it, never more than the limit it runs under nor what the machine allocates, and 1 GiB at least',
       condition: ({ input: [m], output }) =>
         output.checkRequestMiB >= 1024 &&
         output.checkRequestMiB <= MIB_PER_CHECK &&
@@ -143,7 +145,8 @@ export type SizedFor = Implementation<typeof sizedForSpec>;
 /**
  * The settings a daemon runs under, against its machine, as `nemia doctor` reads them, in bytes: the machine's memory, the floor kept
  * (`WF_MEMORY_RESERVED`, or its default), the sessions at once (`WF_MAX_CONCURRENT`), the default limit and request of a session
- * (`WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`), and the default request of a check (`WF_CHECK_MEMORY_REQUEST`), each null where unset.
+ * (`WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`), each null where unset, and the default request of a check (`WF_CHECK_MEMORY_REQUEST`, or its
+ * small default where unset, so never null).
  */
 export type Configured = {
   readonly totalBytes: number;
@@ -151,7 +154,7 @@ export type Configured = {
   readonly maxConcurrent: number;
   readonly limitBytes: number | null;
   readonly requestBytes: number | null;
-  readonly checkRequestBytes: number | null;
+  readonly checkRequestBytes: number;
 };
 
 /**
@@ -174,9 +177,6 @@ export type MemoryFit =
 
 /** What a session asks where its step names nothing: its request, else its limit, as Kubernetes defaults a request; null for neither. */
 const perSession = (c: Configured) => c.requestBytes ?? c.limitBytes;
-
-/** What a check asks where its step names nothing: the checks' own request, else what a session asks; null for neither. */
-const perCheck = (c: Configured) => c.checkRequestBytes ?? perSession(c);
 
 /**
  * What the machine allocates beside one check, in bytes: its memory less the floor and the check's ask, or with one session at once
@@ -210,7 +210,7 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
     c.maxConcurrent <= 2 ** 16 &&
     (c.limitBytes === null || someBytes(c.limitBytes)) &&
     (c.requestBytes === null || someBytes(c.requestBytes)) &&
-    (c.checkRequestBytes === null || someBytes(c.checkRequestBytes)),
+    someBytes(c.checkRequestBytes),
   ensures: {
     uncountedExactlyWithNeither: {
       description: 'With neither a default limit nor a default request, no session is counted, and doctor says so',
@@ -221,8 +221,8 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
         'The sessions at once are over exactly when what they ask together and a check beside them ask is more than the machine allocates',
       condition: ({ input: [c], output }) => {
         const per = perSession(c);
-        const check = perCheck(c);
-        return (output.verdict === 'over') === (per !== null && check !== null && per > eachMayAsk(c, check));
+        const check = c.checkRequestBytes;
+        return (output.verdict === 'over') === (per !== null && per > eachMayAsk(c, check));
       },
     },
     overNamesTheAsks: {
@@ -230,10 +230,9 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
       condition: ({ input: [c], output }) => {
         if (output.verdict !== 'over') return true;
         const per = perSession(c);
-        const check = perCheck(c);
+        const check = c.checkRequestBytes;
         return (
           per !== null &&
-          check !== null &&
           output.perSessionBytes === per &&
           output.perCheckBytes === check &&
           output.allocatableBytes === c.totalBytes - c.reservedBytes
@@ -244,8 +243,8 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
       description: 'An over verdict says no session fits where the check alone is more than the machine allocates beside it',
       condition: ({ input: [c], output }) => {
         if (output.verdict !== 'over') return true;
-        const check = perCheck(c);
-        return check !== null && (besideACheck(c, check) >= 0 || output.sessionsFit === 0);
+        const check = c.checkRequestBytes;
+        return besideACheck(c, check) >= 0 || output.sessionsFit === 0;
       },
     },
     overSaysHowManyFit: {
@@ -254,8 +253,8 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
       condition: ({ input: [c], output }) => {
         if (output.verdict !== 'over' || c.maxConcurrent === 1) return true;
         const per = perSession(c);
-        const check = perCheck(c);
-        if (per === null || check === null) return false;
+        const check = c.checkRequestBytes;
+        if (per === null) return false;
         const room = c.totalBytes - c.reservedBytes - check;
         const fit = output.sessionsFit;
         return room < 0 || (Number.isInteger(fit) && fit * per <= room && (fit + 1) * per > room);
@@ -266,8 +265,8 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
       condition: ({ input: [c], output }) => {
         const room = c.totalBytes - c.reservedBytes;
         const per = perSession(c);
-        const check = perCheck(c);
-        const sessionsFit = per !== null && check !== null && per <= eachMayAsk(c, check);
+        const check = c.checkRequestBytes;
+        const sessionsFit = per !== null && per <= eachMayAsk(c, check);
         const limitOver = c.limitBytes !== null && c.limitBytes > room;
         return (
           (output.verdict === 'limitOver') === (sessionsFit && limitOver) &&

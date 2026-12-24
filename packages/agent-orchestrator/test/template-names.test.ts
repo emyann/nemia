@@ -22,6 +22,8 @@ const KEPT_NAMES: Readonly<Record<string, string>> = {
   answer: "the core's own verb and kind: a question answered, a run waiting on an answer",
   backlog: "the card's own kind in a route: a card filed back to the inbox",
   build: "the release's own source: `from: 'build'` against 'archive'",
+  checkMemoryRequest:
+    "the core's own setting, what the daemon gives a check nothing names an amount for (`WF_CHECK_MEMORY_REQUEST`), which a template's parameter is named after",
   door: "the core's own word for the layer in front of a store (a door)",
   labelValues: "the core's own setting, `spec.labelValues`, which a template's parameter is named after",
   requiredLabels: "the core's own setting, `spec.requiredLabels`, which a template's parameter is named after",

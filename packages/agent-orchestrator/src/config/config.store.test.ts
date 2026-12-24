@@ -299,14 +299,16 @@ describe('each WF_ variable reads its default unset, empty or blank, and the val
       ['2560Mi', '8Gi', '2Gi'],
     ],
     [
-      'WF_CHECK_MEMORY_REQUEST: unset or blank, none; a quantity, as written, at or under WF_MEMORY_LIMIT; in the settings',
+      'WF_CHECK_MEMORY_REQUEST: unset or blank, 256Mi, or the limit where that is lower; a quantity, as written; in the settings',
       () => [
         checkMemoryRequest({}),
         checkMemoryRequest({ WF_CHECK_MEMORY_REQUEST: ' ' }),
+        checkMemoryRequest({ WF_MEMORY_LIMIT: '8Gi', WF_MEMORY_REQUEST: '2Gi' }),
+        checkMemoryRequest({ WF_MEMORY_LIMIT: '128Mi' }),
         checkMemoryRequest({ WF_CHECK_MEMORY_REQUEST: ' 3Gi ', WF_MEMORY_LIMIT: '8Gi' }),
         settingsOf({ WF_CHECK_MEMORY_REQUEST: '3072Mi' }).checkMemoryRequest,
       ],
-      [undefined, undefined, '3Gi', '3072Mi'],
+      ['256Mi', '256Mi', '256Mi', '128Mi', '3Gi', '3072Mi'],
     ],
     ['WF_MEMORY_RESERVED a quantity, as written, padding trimmed', () => memoryReserved({ WF_MEMORY_RESERVED: ' 2Gi ' }), '2Gi'],
     [

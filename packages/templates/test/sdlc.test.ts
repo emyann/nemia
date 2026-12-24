@@ -51,11 +51,20 @@ const TREES = await rendered([
       'landingInstall=x install',
       'lightMemoryRequest=768Mi',
       'implementMemoryRequest=3Gi',
+      'checkMemoryRequest=300Mi',
+      'implementCheckMemoryRequest=1Gi',
+      'localCheckMemoryRequest=2Gi',
+      'roundCheckMemoryRequest=3Gi',
     ]),
   },
   { name: 'github', template: COPY, ...onGithub() },
   { name: 'plain', template: COPY },
   { name: 'own', template: COPY, sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest='] },
+  {
+    name: 'emptied',
+    template: COPY,
+    ...onGithub(['checkMemoryRequest=', 'implementCheckMemoryRequest=', 'localCheckMemoryRequest=', 'roundCheckMemoryRequest=']),
+  },
 ]);
 
 /** The tree of the factory `name`, which the controller seeded. */
@@ -289,6 +298,36 @@ test('applied with no --set, each setting takes its default', () => {
   }
   keepsOneWay(tree, false);
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('the top-level folders of the repository'));
+});
+
+/**
+ * What each check of an implement step asks of the machine, by the way the tree `name` was rendered: its own amount, else its step's
+ * `checkMemory:`, and null where neither names one, for the daemon's default. A condition runs nothing, so it is told as one.
+ */
+const asksOf = (name: string, workflow: string) => {
+  const implement = loaded(name, workflow).find((step) => step.name === 'implement');
+  return Object.fromEntries(
+    (implement?.checks ?? []).map((check) => [
+      check.name,
+      check.condition === undefined ? (check.memoryRequest ?? implement?.checkMemory ?? null) : 'a condition',
+    ]),
+  );
+};
+
+describe('what each check of implement asks of the machine: the small default, but for the heavy ones, which name their own amount', () => {
+  const conditions = { push: 'a condition', ci: 'a condition' };
+  const small = { probe: '256Mi', parts: '256Mi', own: '256Mi' };
+  const rows = [
+    ['plain', 'build', { ...small, local: '2560Mi' }],
+    ['plain', 'quick', { size: '256Mi', ...small, local: '2560Mi' }],
+    ['github', 'build', { ...small, local: '2560Mi', round: '2560Mi', ...conditions }],
+    ['github', 'quick', { size: '256Mi', ...small, local: '2560Mi', ...conditions }],
+    ['set', 'build', { probe: '300Mi', parts: '300Mi', own: '1Gi', local: '2Gi', round: '3Gi', ...conditions }],
+    ['set', 'quick', { size: '300Mi', probe: '300Mi', parts: '300Mi', own: '1Gi', local: '2Gi', ...conditions }],
+    ['emptied', 'build', { probe: null, parts: null, own: null, local: null, round: null, ...conditions }],
+    ['emptied', 'quick', { size: null, probe: null, parts: null, own: null, local: null, ...conditions }],
+  ] as const;
+  for (const [name, workflow, asked] of rows) test(`${name}: ${workflow}`, () => assert.deepEqual(asksOf(name, workflow), asked));
 });
 
 /**

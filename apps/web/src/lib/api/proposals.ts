@@ -141,7 +141,7 @@ export const undoProposal = (factory: string, name: string) => proposals.undo(fa
 
 /**
  * The parts of the factory `name` a proposal of it may change, as they stand now, in the shape the proposal carries them: its workflows
- * from its spec, and its rules and its instruction from its words, each left out where it has none.
+ * and its settings from its spec, and its rules and its instruction from its words, each left out where it has none.
  * @param name The factory's name.
  */
 async function factoryNow(name: string) {
@@ -150,6 +150,7 @@ async function factoryNow(name: string) {
     workflows: [...(factory.spec.workflows ?? [])],
     ...(words.rules.words !== null && { rules: words.rules.words }),
     ...(words.instruction.words !== null && { instruction: words.instruction.words }),
+    ...(factory.spec.settings !== undefined && { settings: { ...factory.spec.settings } }),
   };
 }
 

@@ -182,7 +182,8 @@ A check that waits on a condition is judged again by the tick once that conditio
 and its harness's pool, the highest priority first (`agent-runtime/src/core/admission.ts`); the orchestrator hands it the ceiling
 (`WF_MAX_CONCURRENT`) and files each step's momentum as its task's priority, and keeps its run slots (`src/cap/cap.ts`, `WF_MAX_RUNS`). A
 turn carries a priority of its own where its answer gives one (`Engine.answer`'s `priority`), and the engine keeps room for the turns
-at a priority or above (`keptRoom`: places beyond the ceiling, memory within the machine's room), kept by admission alone; while it is
+at a priority or above (`keptRoom`: places beyond the ceiling, memory within the machine's room), kept by admission alone, and may
+lend that memory, never the places, to the pools the orchestrator names (`memoryLentTo`: its checks); while it is
 `unschedulable` for a pool, the wait of every queued task there says so: a pause is so for every pool but `machine`, the server's own jobs. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
 is the orchestrator's (`storeAdmission`, `src/runtime-client.ts`).
 
@@ -335,8 +336,8 @@ claims the proposal (`applying`) before it writes an object, so a decline never 
 the pass fails a claim whose process ended. The phase is moved by one function, `proposalMove` (`src/proposal/machine.ts`), which the
 Proposal door asks before each write. A write
 goes through the doors of the kinds it changes (the Workflow, Agent, Skill and Factory doors), the Factory's wiring judged by
-`wiringRefusal` as a person's is; the person's settings of a factory — its repositories, volumes, harness settings, revisions,
-template, and an agent's custom instructions — no proposal carries. An agent's fence no longer reaches the commands that write a
+`wiringRefusal` as a person's is; what is the person's of a factory — its repositories, volumes, harness settings, revisions,
+template, and an agent's custom instructions — no proposal carries, while the settings its workflows and template declare one does. An agent's fence no longer reaches the commands that write a
 factory's definitions (`PROPOSED_INSTEAD` and `agentClassOf`, `src/admission/class.ts`): it proposes instead. The api's handlers serve
 the two groups over those programs, reading the caller off the request, the undo among them (`proposals.undo` over `undoProgram`); the client's verbs are `nemia propose` (`-f <file>`, `--objects
 '<json>'`, `--undo <proposal>`, which calls the undo, `--title <line>`, `--body <text>`, `--at run-end`) and `nemia proposals approve|decline` (`apps/cli/src/commands/rest/proposals.ts`), whose words are also the MCP port's

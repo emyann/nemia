@@ -63,7 +63,7 @@
     },
     {
       "term": "Memory request",
-      "meaning": "`WF_MEMORY_REQUEST`, the memory each session asks of the machine when its step names no `memoryRequest:`, a Kubernetes quantity: handed to the engine as its default request (`storeLimits`), which admits a session while the requests it holds and this one fit the machine above its reserved memory. Unset, each asks its limit, its step's `memory:` where it names one; refused above `WF_MEMORY_LIMIT` (`memoryRequest`, `packages/agent-orchestrator/src/config/config.store.ts`, `packages/agent-orchestrator/src/runtime-client.ts`). `WF_CHECK_MEMORY_REQUEST` is the same for a check the daemon files with no `checkMemory:` (`checkMemoryRequest`), else a check asks what a session does.",
+      "meaning": "`WF_MEMORY_REQUEST`, the memory each session asks of the machine when its step names no `memoryRequest:`, a Kubernetes quantity: handed to the engine as its default request (`storeLimits`), which admits a session while the requests it holds and this one fit the machine above its reserved memory. Unset, each asks its limit, its step's `memory:` where it names one; refused above `WF_MEMORY_LIMIT` (`memoryRequest`, `packages/agent-orchestrator/src/config/config.store.ts`, `packages/agent-orchestrator/src/runtime-client.ts`). `WF_CHECK_MEMORY_REQUEST` is the same for a check the daemon files where neither it nor its step names an amount (`checkMemoryRequest`): unset, 256Mi, or `WF_MEMORY_LIMIT` where that is lower, never what a session asks.",
       "type": "Settings"
     },
     {

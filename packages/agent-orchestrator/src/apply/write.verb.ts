@@ -1,9 +1,9 @@
 /**
  * One proposed object written into its factory, through the doors and verbs that already write a factory: a Workflow through the Workflow
  * door at the factory's tree, judged as `nemia apply -f workflow.yaml` judges it (`factoryWriteOf`); an Agent and a Skill through their
- * doors at the tree; a Hire and the Factory's attached workflows through `wire`, judged by `wiringRefusal`; an McpServer, the rules and the
- * instruction through the Factory door, so a Factory's spec is written through the doors alone. Answers the revision it made:
- * `<resource>/<name>#<n>`, the definition's revision, for a kind the index counts, else `<resource>/<name>`.
+ * doors at the tree; a Hire and the Factory's attached workflows through `wire`, judged by `wiringRefusal`; an McpServer, the rules, the
+ * instruction and the settings through the Factory door, so a Factory's spec is written through the doors alone. Answers the revision it
+ * made: `<resource>/<name>#<n>`, the definition's revision, for a kind the index counts, else `<resource>/<name>`.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,6 +11,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import {
   RESOURCE_PLURALS,
+  settingsMerged,
   type AgentSpec,
   type HireSpec,
   type LibraryAddSpec,
@@ -44,6 +45,7 @@ import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import { fillsOf } from '../factory/factory.ts';
 import { verbOf } from '../propose/propose.verb.ts';
+import { settingsAsked, type SettingsSent } from '../propose/settings.verb.ts';
 
 /** An Agent's spec as the Agent door's draft. */
 const agentDraftOf = (name: string, spec: AgentSpec) => ({
@@ -278,11 +280,16 @@ const accessWritten = (factory: string, object: ProposedObject) =>
     return uncounted(object);
   });
 
-/** The Factory's attached workflows, rules and instruction, each the proposal names, written through the Factory door. */
-const factoryWritten = (factory: string, object: ProposedObject) =>
+/**
+ * The Factory's attached workflows, rules, instruction and settings, each the proposal names, written through the Factory door. The
+ * settings are judged first (`settingsAsked`), so ones the factory no longer takes leave the rest unwritten, and are written name by name
+ * over the record as it then stands.
+ */
+const factoryWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
-    const spec = object.spec as { workflows?: readonly string[]; rules?: string; instruction?: string };
+    const spec = object.spec as { workflows?: readonly string[]; rules?: string; instruction?: string; settings?: SettingsSent };
     const door = yield* FactoryDoor;
+    if (spec.settings !== undefined) yield* settingsAsked(place.home, factory, spec.settings);
     if (spec.workflows !== undefined) {
       const was = (yield* filedFactory(factory, 'attach')).workflows;
       for (const workflow of spec.workflows.filter((w) => !was.includes(w))) yield* wire(factory, { verb: 'attach', workflow });
@@ -290,6 +297,11 @@ const factoryWritten = (factory: string, object: ProposedObject) =>
     }
     if (spec.rules !== undefined) yield* door.rules.write(FactoryName.read(factory), spec.rules);
     if (spec.instruction !== undefined) yield* door.instruction.write(FactoryName.read(factory), spec.instruction);
+    if (spec.settings !== undefined) {
+      const { settings: held, ...rest } = yield* filedFactory(factory, 'upgrade');
+      const settings: NonNullable<typeof held> = settingsMerged(held, spec.settings);
+      yield* door.factories.rewrite({ ...rest, ...(Object.keys(settings).length > 0 && { settings }) });
+    }
     return uncounted(object);
   });
 
@@ -315,7 +327,7 @@ export const objectWritten = (place: ProposalPlace, factory: string, object: Pro
       case 'McpServer':
         return serverWritten(factory, object);
       case 'Factory':
-        return factoryWritten(factory, object);
+        return factoryWritten(place, factory, object);
       case 'LibraryAdd':
         return libraryAddWritten(factory, object);
       case 'Role':

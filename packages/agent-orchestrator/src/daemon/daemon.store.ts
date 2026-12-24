@@ -48,7 +48,8 @@ const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
  * limit a task with none of its own is filed under and the slice its scope is made in (`storeLimits`), each absent when unset. `request`
  * (`WF_MEMORY_REQUEST`, `memoryRequest`) and `reserved` (`WF_MEMORY_RESERVED`, `memoryReserved`, else an eighth of the machine's
  * `totalBytes`, 1 GiB at least: `reservedFor`) are what the runtime admits a session by against the machine's memory (`storeLimits`,
- * `storeAdmission`), `request` absent when unset; `kept` (`WF_KEPT_TURNS`, `keptTurns`) the turns a person waits on that the engine keeps
+ * `storeAdmission`), `request` absent when unset; `checkRequest` (`WF_CHECK_MEMORY_REQUEST`, `checkMemoryRequest`, else its small
+ * default) what a check that names nothing asks; `kept` (`WF_KEPT_TURNS`, `keptTurns`) the turns a person waits on that the engine keeps
  * room for beyond the ceiling (`storeAdmission`). A refusal of any of them is thrown, so the pass that reads them refuses itself, and
  * so does the daemon's start.
  * @param config The settings the daemon is given, each read as its reader answers it.
@@ -58,7 +59,6 @@ export const ceilings = (config: Settings, totalBytes: () => number = os.totalme
   const memory = config.memoryLimit;
   const parent = config.cgroupParent;
   const request = config.memoryRequest;
-  const checkRequest = config.checkMemoryRequest;
   return {
     sessions: config.maxConcurrent,
     kept: config.keptTurns,
@@ -66,7 +66,7 @@ export const ceilings = (config: Settings, totalBytes: () => number = os.totalme
     ...(memory === undefined ? {} : { memory }),
     ...(parent === undefined ? {} : { cgroupParent: parent }),
     ...(request === undefined ? {} : { request }),
-    ...(checkRequest === undefined ? {} : { checkRequest }),
+    checkRequest: config.checkMemoryRequest,
     reserved: config.memoryReserved ?? `${reservedFor(Math.floor(totalBytes() / 2 ** 20))}Mi`,
   };
 };

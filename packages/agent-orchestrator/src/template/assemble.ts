@@ -290,7 +290,7 @@ function settingsRead(addOn: Package, spec: AddOnSpec, workflow: string) {
     .filter(([key]) => key.startsWith(`${workflow}/`))
     .flatMap(([, extend]) => [
       typeof extend.instructions === 'object' ? own(extend.instructions.path) : (extend.instructions ?? ''),
-      ...(extend.checks ?? []).map((check) => check.run ?? ''),
+      ...(extend.checks ?? []).flatMap((check) => Object.values(check).filter((value) => typeof value === 'string')),
     ]);
   return new Set([...inserted, ...added].flatMap(namesRead));
 }

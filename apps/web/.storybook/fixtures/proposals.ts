@@ -1,12 +1,11 @@
 /**
- * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`,
- * `Frame/Sidebar`): proposals typed by `objects`' own `Proposal` (`proposal`, `reviewGrown`, `hireMade`, `hireRemoved`,
- * `rulesEdited`), with the definitions they change as they stand now (`definitionsNow`), so a key the api adds or renames fails
- * the typecheck here first; a factory as the board views it (`factoryView`); the list's own items (`listed`, `LISTED`), the
- * factory's proposals modelled on the owner's list, with the instant and the zone its pictures are drawn at (`LIST_NOW`,
- * `LIST_ZONE`); a card not started (`unstartedCard`) or queued (`queuedCard`); and the frame's light answer of the runs
- * (`openRuns`). Each story seeds its own query client with them (`seeded`), its queries never asked of the network, so the part
- * draws the state the story names.
+ * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`, `Frame/Sidebar`):
+ * proposals typed by `objects`' own `Proposal` (`proposal`, `reviewGrown`, `hireMade`, `hireRemoved`, `rulesEdited`, `settingChanged`,
+ * `settingWidened`), with the definitions they change as they stand now (`definitionsNow`), so a key the api adds or renames fails the
+ * typecheck here first; a factory as the board views it (`factoryView`); the list's own items (`listed`, `LISTED`), the factory's
+ * proposals modelled on the owner's list, with the instant and the zone its pictures are drawn at (`LIST_NOW`, `LIST_ZONE`); a card not
+ * started (`unstartedCard`) or queued (`queuedCard`); and the frame's light answer of the runs (`openRuns`). Each story seeds its own
+ * query client with them (`seeded`), its queries never asked of the network, so the part draws the state the story names.
  */
 import { QueryClient } from '@tanstack/react-query';
 import { OWNER_USER, PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
@@ -276,8 +275,12 @@ const RULES_NOW = [
   '- Say a refused call at the top of your sign-off.',
 ].join('\n');
 
-/** The factory's attached workflows and rules as they stand, the parts a proposal of it may change. */
-const FACTORY_NOW = { workflows: ['build'], rules: RULES_NOW };
+/** The factory's attached workflows, rules and settings as they stand, the parts a proposal of it may change. */
+const FACTORY_NOW = {
+  workflows: ['build'],
+  rules: RULES_NOW,
+  settings: { testCommand: 'npm test', stepMemory: '1Gi', language: 'en' },
+};
 
 /**
  * A proposal that edits one line of the factory's rules, waiting.
@@ -302,6 +305,66 @@ export const rulesEdited = (name: string) =>
       proposedBy: { agent: 'nemia' },
       changes: [{ resource: 'factories', name: FACTORY, verb: 'update', access: 'same' }],
       widens: false,
+    },
+  }) satisfies Proposal;
+
+/**
+ * A proposal that changes one of the factory's three settings, the memory its steps ask for, waiting.
+ * @param name The proposal's name.
+ */
+export const settingChanged = (name: string) =>
+  ({
+    ...proposal(name, 'waiting'),
+    spec: {
+      objects: [
+        {
+          kind: 'Factory',
+          verb: 'update',
+          metadata: { name: FACTORY, resourceVersion: 'factory-3' },
+          spec: { settings: { stepMemory: '3Gi' } },
+        },
+      ],
+      title: 'a step ran out of memory',
+    },
+    status: {
+      phase: 'waiting',
+      proposedBy: { agent: 'nemia' },
+      changes: [{ resource: 'factories', name: FACTORY, verb: 'update', access: 'same' }],
+      widens: false,
+    },
+  }) satisfies Proposal;
+
+/**
+ * A proposal that changes the setting a step's check runs, waiting: it widens access, and says by what.
+ * @param name The proposal's name.
+ */
+export const settingWidened = (name: string) =>
+  ({
+    ...proposal(name, 'waiting'),
+    spec: {
+      objects: [
+        {
+          kind: 'Factory',
+          verb: 'update',
+          metadata: { name: FACTORY, resourceVersion: 'factory-3' },
+          spec: { settings: { testCommand: 'npm test && npm run lint' } },
+        },
+      ],
+      title: 'the check lints too',
+    },
+    status: {
+      phase: 'waiting',
+      proposedBy: { agent: 'nemia' },
+      changes: [
+        {
+          resource: 'factories',
+          name: FACTORY,
+          verb: 'update',
+          access: 'widens',
+          widenedBy: ['build/implement: its check command changes'],
+        },
+      ],
+      widens: true,
     },
   }) satisfies Proposal;
 

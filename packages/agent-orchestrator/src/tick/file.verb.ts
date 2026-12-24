@@ -98,16 +98,15 @@ type Spec = Parameters<Engine['file']>[0];
 
 /**
  * What one of a step's checks asks of the machine, a container's `resources`: its own `memoryRequest:`, else its step's `checkMemory:`,
- * else the daemon's default for a check (`WF_CHECK_MEMORY_REQUEST`), as `requests.memory` alone, or nothing, where the engine's default
- * request stands (`WF_MEMORY_REQUEST`). The runtime gives a request alone the engine's default limit beside it.
+ * else the daemon's default for a check (`WF_CHECK_MEMORY_REQUEST`, small where unset), as `requests.memory` alone, never what a session
+ * asks. The runtime gives a request alone the engine's default limit beside it.
  * @param step The step whose check it is.
  * @param check The check.
- * @param byDefault What a check asks where neither names any, or undefined where the daemon gives none.
+ * @param byDefault What a check asks where neither names any.
  */
-const checkRequestOf = (step: StepSpec, check: CheckSpec, byDefault?: string) => {
-  const memory = check.memoryRequest ?? step.checkMemory ?? byDefault;
-  return memory === undefined ? {} : { resources: { requests: { memory } } };
-};
+const checkRequestOf = (step: StepSpec, check: CheckSpec, byDefault: string) => ({
+  resources: { requests: { memory: check.memoryRequest ?? step.checkMemory ?? byDefault } },
+});
 
 /**
  * What the task of a condition written asks of the machine: no memory, since it is a shell that prints the writer's message and exits,

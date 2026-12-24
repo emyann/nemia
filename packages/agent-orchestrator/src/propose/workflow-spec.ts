@@ -32,8 +32,9 @@ export type WorkflowSpecRead = {
  * top level, where a Workflow's spec carries a step's fence and from where its write puts it back under the block (`fencedPairs`). A
  * block that holds anything but a fence map, or a fence key also set at the top level, is carried as it reads, for the write to refuse
  * in the parser's words; so is a key that names no harness.
+ * @param keys The keys of a step or an agent, as its frontmatter reads.
  */
-const fenceRead = (keys: Record<string, unknown>) =>
+export const fenceRead = (keys: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(keys).flatMap(([key, value]) => {
       if (!isHarnessBlock(key) || !isMap(value)) return [[key, value]];

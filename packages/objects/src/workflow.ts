@@ -418,7 +418,7 @@ const stepKeyFields = {
   checkMemory: Schema.optionalKey(
     Text.annotate({
       description:
-        "The memory the step's check asks of the machine, as a container's request such as 256Mi; it keeps the daemon's default limit, and unset asks the daemon's default request.",
+        "The memory the step's check asks of the machine, as a container's request such as 256Mi; it keeps the daemon's default limit, and unset asks the daemon's small default for a check, 256Mi.",
     }),
   ),
   retries: Schema.optionalKey(

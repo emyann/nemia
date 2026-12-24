@@ -60,8 +60,8 @@ export type Pooled = { pool?: string };
  */
 export type Privileged = { privileged?: true };
 
-/** The room an engine keeps for the turns of a priority or higher (`EngineOptions.keptRoom`). */
-export type KeptRoomOption = { priority: number; sessions: number; memory?: string };
+/** The room an engine keeps for the turns of a priority or higher, and the pools its memory is lent to (`EngineOptions.keptRoom`). */
+export type KeptRoomOption = { priority: number; sessions: number; memory?: string; memoryLentTo?: readonly string[] };
 
 /** What a long wait raises a queued task to (`EngineOptions.raiseWaiting`). */
 export type RaiseWaitingOption = { priority: number; afterMs: number };
@@ -69,21 +69,32 @@ export type RaiseWaitingOption = { priority: number; afterMs: number };
 /** The largest priority the kept room names: a Pod's priority is an int32. */
 const KEPT_PRIORITY_MOST = 2 ** 31 - 1;
 
+/** The keys a kept room takes. */
+const KEPT_ROOM_KEYS = new Set(['priority', 'sessions', 'memory', 'memoryLentTo']);
+
+/** Why the pools the kept memory is lent to cannot be read, or `undefined`: anything but a list of pool names. */
+const memoryLentToRefusalOf = (given: unknown) =>
+  given === undefined || (Array.isArray(given) && given.every((pool) => typeof pool === 'string' && pool !== ''))
+    ? undefined
+    : `\`keptRoom.memoryLentTo: ${JSON.stringify(given) ?? typeof given}\` is not a list of pools. Give the names of the pools whose tasks may start in the kept memory, as \`['short']\`, or leave it out to lend it to none.`;
+
 /**
- * Why `keptRoom` cannot be held, or `undefined`: anything but `{ priority, sessions, memory? }`, a `priority` not a whole number in
- * int32, `sessions` not a whole number from 0, a `memory` `memoryBytesOf` does not read.
+ * Why `keptRoom` cannot be held, or `undefined`: anything but `{ priority, sessions, memory?, memoryLentTo? }`, a `priority` not a
+ * whole number in int32, `sessions` not a whole number from 0, a `memoryLentTo` that is no list of pool names, a `memory`
+ * `memoryBytesOf` does not read.
  */
 const keptRoomRefusalOf = (given: unknown) => {
   if (given === undefined) return undefined;
   const fix = "Give `{ priority: 1000, sessions: 1, memory: '4Gi' }`, or leave it out to keep none.";
-  if (!Predicate.isObject(given) || Object.keys(given).some((k) => k !== 'priority' && k !== 'sessions' && k !== 'memory'))
+  if (!Predicate.isObject(given) || Object.keys(given).some((k) => !KEPT_ROOM_KEYS.has(k)))
     return `\`keptRoom: ${JSON.stringify(given) ?? typeof given}\` is not a kept room. ${fix}`;
   const { priority, sessions, memory } = given;
   if (typeof priority !== 'number' || !Number.isInteger(priority) || priority < -KEPT_PRIORITY_MOST - 1 || priority > KEPT_PRIORITY_MOST)
     return `\`keptRoom.priority: ${JSON.stringify(priority) ?? typeof priority}\` is not a priority. Give a whole number from ${-KEPT_PRIORITY_MOST - 1} to ${KEPT_PRIORITY_MOST}: the turns at it or above take the kept room.`;
   if (typeof sessions !== 'number' || !Number.isInteger(sessions) || sessions < 0)
     return `\`keptRoom.sessions: ${JSON.stringify(sessions) ?? typeof sessions}\` is not a count of places. Give a whole number from 0, the places kept in each pool beyond \`maxConcurrent\`.`;
-  if (memory === undefined) return undefined;
+  const lent = memoryLentToRefusalOf(given.memoryLentTo);
+  if (lent !== undefined || memory === undefined) return lent;
   if (typeof memory !== 'string') return `\`keptRoom.memory: ${JSON.stringify(memory)}\` is not a quantity. ${fix}`;
   const words = memoryQuantityRefusal(memory);
   return words ? `\`keptRoom.memory\`: ${words}` : undefined;
@@ -170,8 +181,10 @@ export type EngineOptions = {
    * places in each pool beyond `maxConcurrent`, and `memory`, a Kubernetes quantity, of the machine's room while `reserved` is given,
    * which no turn below `priority` is admitted into — as a ResourceQuota scoped to a PriorityClass bounds the other classes, kept by
    * admission alone, since nothing running is stopped for it. A turn that may take it takes a kept place before a place under the
-   * ceiling. Refused at `Engine.layer` for a `priority` that is not a whole number in int32, `sessions` that is not a whole number from
-   * 0, and a `memory` `memoryBytesOf` does not read. Absent: none is kept.
+   * ceiling. `memoryLentTo` names the pools whose tasks may start in the kept memory all the same, never in a kept place: short work,
+   * which gives it back as it ends. What such a task takes is not counted as used of it, so the other turns below `priority` still see
+   * all of it kept. Refused at `Engine.layer` for a `priority` that is not a whole number in int32, `sessions` that is not a whole
+   * number from 0, a `memory` `memoryBytesOf` does not read, and a `memoryLentTo` that is not a list of names. Absent: none is kept.
    */
   keptRoom?: KeptRoomOption;
   /**
@@ -757,8 +770,8 @@ const machineOf = (options: EngineOptions) => {
 };
 
 /**
- * The room an engine keeps, as a pass holds it (`AdmissionRule.kept`): the priority, the places per pool and the memory in bytes,
- * nothing where none is given.
+ * The room an engine keeps, as a pass holds it (`AdmissionRule.kept`): the priority, the places per pool, the memory in bytes and the
+ * pools it is lent to where some are named; nothing where none is given.
  */
 const keptOf = (room: KeptRoomOption | undefined) =>
   room === undefined
@@ -767,6 +780,7 @@ const keptOf = (room: KeptRoomOption | undefined) =>
         priority: room.priority,
         slots: room.sessions,
         bytes: room.memory === undefined ? 0 : (memoryBytesOf(room.memory) ?? 0),
+        ...(room.memoryLentTo === undefined ? {} : { memoryLentTo: room.memoryLentTo }),
       };
 
 /**

@@ -288,7 +288,7 @@ export type StepSpec = {
    * quantity the runtime reads, refused at load where it reads none, and refused without a `check:`. Filed as the check's request alone:
    * the runtime admits the check by it and gives it the engine's default limit beside it, as a LimitRange's default limit lands on a
    * container that names a request alone. Of several checks, each asks its own `memoryRequest:` where it names one, else this. Absent:
-   * the engine's default request (`WF_MEMORY_REQUEST`).
+   * the daemon's default for a check (`WF_CHECK_MEMORY_REQUEST`, 256Mi unset), never what a session asks.
    */
   checkMemory?: string;
   /** How many times the run re-files the step after its check refuses it. Absent means none. */
@@ -776,7 +776,7 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
     "the step's named checks, a YAML list of `{ name, run or condition, after, enabled, memoryRequest }`: each runs once the checks it waits on passed (the one above it where it names none, `after: []` for none), `enabled: false` turns one off, `condition: <name>` in place of `run:` waits on a condition its writer writes True for the step's try, `memoryRequest:` is the memory that check asks of the machine in place of `checkMemory:`, and the step is verified once every one exits 0 or is written True",
   run: "a command node's shell line: the node runs it with no agent session, signs off `done` on exit 0 with an answer its `output:` decodes, and `failed` on any other exit",
   checkMemory:
-    "the memory the step's check asks of the machine, a container's request — `256Mi`: the check is admitted by it and keeps the daemon's default limit; unset asks the daemon's default (`WF_MEMORY_REQUEST`)",
+    "the memory the step's check asks of the machine, a container's request — `256Mi`: the check is admitted by it and keeps the daemon's default limit; unset asks the daemon's default for a check (`WF_CHECK_MEMORY_REQUEST`, 256Mi unset)",
   retries: COUNTS.retries.counts,
   checkFailurePolicy:
     'which exit codes of its check a person answers: `{ rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }`, read in order, the first that holds deciding — on `FailStep` the run tries nothing on its own and waits on you',

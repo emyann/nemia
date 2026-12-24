@@ -148,9 +148,10 @@ export const TableRows: StoryObj<{ count: number }> = {
 };
 
 /** Rows of the kit's table in another order, as a sort gives them: each is drawn in its new place at once, and none travels. */
-export const TableOrder: StoryObj = {
-  render: () => {
-    const [order, setOrder] = useState(names(4));
+export const TableOrder: StoryObj<{ count: number }> = {
+  args: { count: 4 },
+  render: ({ count }) => {
+    const [order, setOrder] = useState(names(count));
     return (
       <div className="flex flex-col gap-4">
         <div className="flex">

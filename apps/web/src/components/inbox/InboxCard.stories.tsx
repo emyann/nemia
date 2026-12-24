@@ -41,7 +41,7 @@ function Losing({ entries }: { entries: readonly InboxEntry[] }) {
   return (
     <>
       <InboxList entries={shown} />
-      <Button className="hidden" data-lose-card onPress={() => setShown((before) => before.slice(0, -1))}>
+      <Button variant="outlined" className="hidden" data-lose-card onPress={() => setShown((before) => before.slice(0, -1))}>
         Lose one
       </Button>
     </>

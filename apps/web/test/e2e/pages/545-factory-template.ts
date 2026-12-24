@@ -114,7 +114,7 @@ export default {
    * A factory made from a template shows it as a tree with an inspector on its Settings, read through the template it applied: the root
    * (what is yours, the upgrade state and each condition the daemon wrote), a workflow with the hire that is the factory's own marked
    * YOURS, an agent with the steps it is hired into, and Settings, "N of M changed", under the template's groups, a row opened to its
-   * line. Where the template cannot be read yet, the api's words stand over the conditions, drift in the failure colour. A factory made
+   * field. Where the template cannot be read yet, the api's words stand over the conditions, drift in the failure colour. A factory made
    * from none has no Template tab. Each state photographed.
    */
   name: 'factory-template',
@@ -200,8 +200,7 @@ export default {
         throw new Error(`the groups come in the order the template names them, not ${headings.join()}`);
       await expectText(view(page, 'settings').locator('[data-setting]').last(), 'notes', 'the setting of no group comes last');
       await view(page, 'settings').locator('[data-setting="heat"] button').first().click();
-      await expectText(view(page, 'settings').locator('[data-setting="heat"] [data-setting-whole]'), '5', 'a row opens to its whole value');
-      await expectCount(view(page, 'settings').locator('input, textarea'), 0, 'nothing is edited here');
+      await expectVisible(view(page, 'settings').locator('[data-setting="heat"]').getByRole('textbox'), 'a row opens to its field');
       await pictured(page, 'setting-opened');
 
       await settingsOf(page, FACTORIES.hiring.name);

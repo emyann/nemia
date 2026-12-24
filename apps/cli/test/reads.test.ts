@@ -23,7 +23,15 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { CHECK_OUTPUT_PAGE, type CheckOutput, LIST_PAGE, type StepCloseout, type StepTry } from 'objects';
+import {
+  CHECK_OUTPUT_PAGE,
+  type CheckOutput,
+  type Factory,
+  type FactorySettings,
+  LIST_PAGE,
+  type StepCloseout,
+  type StepTry,
+} from 'objects';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { checkOutputPrinted } from '../src/reads/check-output.ts';
@@ -628,15 +636,23 @@ test('each flag that narrows a read reaches the key it names, and `nemia step` l
   const run = await nemia(['get', 'runs', RUN, '--keys', 'metadata.name', '-o', 'json']);
   assert.equal(run.code, 0, run.err);
   assert.deepEqual((JSON.parse(run.out) as { answer: unknown }).answer, { metadata: { name: RUN } });
+  const included = await nemia(['get', 'factories', 'default', '--include', 'settings', '-o', 'json']);
+  assert.equal(included.code, 0, included.err);
+  assert.ok('settings' in (JSON.parse(included.out) as Factory).status);
+  const settings = await nemia(['factory', 'settings', 'default', '--json']);
+  assert.equal((JSON.parse(settings.out) as FactorySettings).factory, 'default', settings.err);
   for (const key of [/bodyFrom=3/, /bodyLimit=7/, /tail=5/, /dryRun=All/, /keys=metadata\.name/]) assert.match(asked.join('\n'), key);
 });
 
-test('REFUSED: `nemia get --keys` on a list, on a kind that is no run and beside an -o that prints no keys, and `nemia wait` for no duration, exit 2', async () => {
+test('REFUSED: `nemia get --keys` on a list, on a kind that is no run and beside an -o that prints no keys, `--include` but on one factory, and `nemia wait` for no duration, exit 2', async () => {
   for (const argv of [
     ['get', 'runs', '--keys', 'status.phase'],
     ['get', 'cards', 'any', '--keys', 'spec'],
     ['get', 'runs', RUN, '--keys', 'status.phase', '-o', 'name'],
     ['get', 'runs', RUN, '--keys', 'status.phase', '-o', 'wide'],
+    ['get', 'factories', '--include', 'settings'],
+    ['get', 'runs', RUN, '--include', 'settings'],
+    ['get', 'factories', 'default', '--include', 'other'],
     ['wait', '--dry-run', '--for', 'soon'],
   ])
     assert.equal((await nemia(argv)).code, 2, argv.join(' '));

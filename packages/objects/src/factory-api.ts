@@ -57,7 +57,7 @@ import {
 } from './api-params.ts';
 import { dryRunQuery, Forbidden, InternalError, listQuery, objectErrors } from './api-errors.ts';
 import { UngrantedRow } from './ungranted.ts';
-import { ACCESS_MODES } from './words.ts';
+import { ACCESS_MODES, FACTORY_INCLUDES } from './words.ts';
 
 /** The body of `PUT /api/factories/:name/access`: the mode the factory is to be at. */
 export const FactoryAccessSet = Schema.Struct({
@@ -119,9 +119,21 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     OpenApi.Description,
     'Lists the factories, which no namespace holds, a page at a time, the default first; ?labelSelector= keeps those whose labels match. Answers a FactoryList, or the same page as a Table where the request asks for one.',
   ),
-  HttpApiEndpoint.get('get', '/api/factories/:name', { params: factoryParams, success: FactoryObject, error: objectErrors }).annotate(
+  HttpApiEndpoint.get('get', '/api/factories/:name', {
+    params: factoryParams,
+    query: {
+      include: Schema.optionalKey(
+        Schema.Literals(FACTORY_INCLUDES).annotate({
+          description:
+            'A part the read answers beside the factory: settings, each setting it declares and what reads it, in status.settings.',
+        }),
+      ),
+    },
+    success: FactoryObject,
+    error: objectErrors,
+  }).annotate(
     OpenApi.Description,
-    'Reads one factory by its name: its repositories, workflows, places, settings and status. Answers the Factory.',
+    'Reads one factory by its name: its repositories, workflows, places, settings and status. With ?include=settings its status.settings holds each setting it declares with its type, its default, the value it holds and what of the factory reads it, and the files whose settings could not be read; a change is a proposal of the Factory naming that setting alone, at the version answered. Answers the Factory.',
   ),
   HttpApiEndpoint.put('put', '/api/factories/:name', {
     params: factoryParams,

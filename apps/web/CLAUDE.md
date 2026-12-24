@@ -336,6 +336,10 @@ here.
 
 ## Where a thing is written
 
+- A factory's setting is drawn and edited by `components/setting` alone: `SettingEdit`, its row, on the settings page and, through
+  `StepSettings`, on a step's page and its edit page. It is saved by `saveSetting` (`lib/saveSetting.ts`): the setting is read again,
+  then a proposal of that one setting is filed at the version read and approved in the same press, but where somebody else approves, or
+  where the api says it widens access: then it waits, and the row links to it.
 - Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`); a factory's own workflow is written by the namespace's save (`PUT /api/namespaces/<f>/workflows/<name>`: a proposal filed and approved in one call), or, where the api's read says someone else approves (`savesApproved: false`), by a proposal's filing, checked by `POST …/proposals?dryRun=All` and answered with no parsed keys, so Read is off there. Which press the page draws is `editPress`. What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
 
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by

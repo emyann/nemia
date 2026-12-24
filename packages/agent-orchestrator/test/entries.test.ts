@@ -99,6 +99,7 @@ const PINNED: Record<string, string[]> = {
     'proposalsListed',
     'proposeProgram',
     'agentWouldBe',
+    'factorySettings',
     'saveApprovedFor',
     'saveProgram',
     'undoProgram',

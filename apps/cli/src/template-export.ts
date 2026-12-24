@@ -73,7 +73,7 @@ export async function templateExported(words: readonly string[], entry: Entry, e
     VERB,
     (c) =>
       Effect.all(
-        { factory: c.factories.get({ params: { name } }), said: c.factories.words({ params: { name } }) },
+        { factory: c.factories.get({ params: { name }, query: {} }), said: c.factories.words({ params: { name } }) },
         { concurrency: 'unbounded' },
       ),
     env,

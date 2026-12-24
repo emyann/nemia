@@ -23,6 +23,7 @@
 import { Schema } from 'effect';
 import { TriggerSpec } from './trigger.ts';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
+import { FactorySettings } from './factory-settings.ts';
 import { FactoryWritten } from './written.ts';
 import {
   ACCESS_MODES,
@@ -398,6 +399,7 @@ export const FactoryStatus = Schema.Struct({
   upgrade: Schema.optionalKey(FactoryUpgrade.annotate({ description: 'The upgrade waiting on the person.' })),
   untrusted: Schema.Array(FactoryUntrusted).annotate({ description: 'Its places a harness does not trust now.' }),
   error: Schema.optionalKey(Schema.String.annotate({ description: 'Why its record does not read; absent on a factory that reads.' })),
+  settings: Schema.optionalKey(FactorySettings),
 }).annotate({
   description:
     'What the controller last observed of the factory: its conditions, the template version applied, an upgrade waiting, its untrusted places, and why its record does not read.',

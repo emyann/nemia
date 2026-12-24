@@ -326,7 +326,7 @@
     {
       "term": "Setting",
       "type": "SettingDeclaration",
-      "meaning": "a value that a workflow's files or a template's own files read, declared once by name with its type, what it is for and a default: by the workflow's page (`settings:` in its WORKFLOW.md) for what its files read, and by the template's manifest (`spec.settings` in nemia.yaml) for what the template's files outside the workflows read (`SettingDeclaration`, `packages/agent-orchestrator/src/setting/setting.ts`). A factory holds one value for each name, kept in its file as `settings`, the same for every run, whether it was made from a template or not; a run keeps the values it started with."
+      "meaning": "a value that a workflow's files or a template's own files read, declared once by name with its type, what it is for and a default: by the workflow's page (`settings:` in its WORKFLOW.md) for what its files read, and by the template's manifest (`spec.settings` in nemia.yaml) for what the template's files outside the workflows read (`SettingDeclaration`, `packages/agent-orchestrator/src/setting/setting.ts`). A factory holds one value for each name, kept in its file as `settings`, the same for every run, whether it was made from a template or not; a run keeps the values it started with. Who reads each is worked out from the factory's files and served with its value (`factorySettings`, `packages/agent-orchestrator/src/factory/settings/settings-read.verb.ts`, at `GET /api/factories/<name>?include=settings`)."
     },
     {
       "term": "Setting expression",

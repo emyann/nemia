@@ -378,6 +378,8 @@ const conditionOf = (
       writtenAt: null,
       lastTransitionTime: null,
       reason,
+      subject: null,
+      link: null,
       unblock: null,
     },
   };

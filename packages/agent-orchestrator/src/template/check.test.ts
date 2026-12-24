@@ -861,6 +861,19 @@ describe('the check of a template folder: the whole folder passes, and each rule
     const second = { run: 'node other.ts', writes: ['ready'], duties: one('ready') };
     assertRefused(duty(one('ready'), { other: second }), 'programs/other/program.yaml', at('condition'), 'keeper');
   });
+  test('the states a program declares are of conditions it writes, a word or more each, every one a CamelCase code; none is fine', () => {
+    const FILE = 'programs/keeper/program.yaml';
+    const states = (more: Record<string, unknown>) =>
+      refusalsOf((docs) => {
+        const held: Record<string, unknown> = docs;
+        held[FILE] = doc('Program', 'keeper', { run: 'node keeper.ts', writes: ['ready', 'gone'], ...more });
+      });
+    assert.deepEqual(states({}), []);
+    assert.deepEqual(states({ states: { ready: ['Queued', 'Ready'] } }), []);
+    assertRefused(states({ states: { other: ['Queued'] } }), FILE, ['spec', 'states', 'other'], 'writes:');
+    assertRefused(states({ states: { ready: ['Queued', 'ready now'] } }), FILE, ['spec', 'states', 'ready', 1], 'ready now');
+    assertRefused(states({ states: { ready: [] } }), FILE, ['spec', 'states', 'ready'], 'states:');
+  });
   test('every refusal comes back at once, sorted by file', () => {
     const refusals = refusalsOf(
       (d) => {

@@ -5,7 +5,7 @@ import { attemptVerdict, checkFailureAction, checkUnblock, checkVerdictOf, verdi
 import { outOfMemory } from '../out-of-memory/index.ts';
 import { killedMemoryOf, phaseOfView } from '../views/views-words.ts';
 import type { Views } from '../summary/reads.verb.ts';
-import { checkTasksOf, type Run, type StepRecord } from '../record/record.ts';
+import { checkTasksOf, type ConditionWritten, type Run, type StepRecord } from '../record/record.ts';
 import { checkLine, hasChecks, stepChecks, type StepSpec } from '../step/step.ts';
 import { asked, type Engine } from '../runtime-client.ts';
 
@@ -49,6 +49,8 @@ export type StepCheck = {
     writtenAt: string | null;
     lastTransitionTime: string | null;
     reason: ConditionReason | null;
+    subject: string | null;
+    link: string | null;
     unblock: CheckUnblock | null;
   };
   refused: {
@@ -139,6 +141,13 @@ const unreadableOutput = (run: Run, taskId: string, err: unknown) =>
 const unblockOf = (verdict: CheckVerdict, killedBy: OomKilledBy | null, policy: StepSpec['checkFailurePolicy']) =>
   checkUnblock({ result: verdict.result, killedBy, action: checkFailureAction(policy, verdict.exit ?? 'unfinished'), written: null });
 
+/** What the writer of a condition said of it beside its status and its words, each null where it gave none. */
+const saidOf = (written: Pick<ConditionWritten, 'reason' | 'subject' | 'link'> | undefined) => ({
+  reason: written?.reason ?? null,
+  subject: written?.subject ?? null,
+  link: written?.link ?? null,
+});
+
 /**
  * A condition's check as the record stands for the try the step is on: the written condition, and what its writer says unblocks it
  * (`checkUnblock`, a status written False being a refusal), as `retries:` reads it: the step's `checkFailurePolicy:` applied to the exit of
@@ -160,7 +169,7 @@ const conditionOf = (name: string, current: StepRecord, action: ReturnType<typeo
       message: written?.message ?? null,
       writtenAt: written?.at ?? null,
       lastTransitionTime: written?.transitionedAt ?? null,
-      reason: written?.reason ?? null,
+      ...saidOf(written),
       unblock: asked,
     },
   };

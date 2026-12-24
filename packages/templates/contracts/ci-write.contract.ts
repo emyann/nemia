@@ -366,3 +366,27 @@ const mergeWriteSpec = spec<(read: MergeRead) => Act>({
   },
 });
 export type MergeWrite = Implementation<typeof mergeWriteSpec>;
+
+/**
+ * Where a CI context with no verdict stands, as the word written with `ci` and `base-ci` Unknown: `Expected`, nothing reported it yet;
+ * `Queued`, reported and none of its runs started; `Running`, one of them started; `Cancelled`, its runs ended with no verdict.
+ */
+export type CiWait = 'Expected' | 'Queued' | 'Running' | 'Cancelled';
+
+const waitStateSpec = spec<(ci: Ci, started: readonly boolean[]) => CiWait>({
+  ensures: {
+    runsOnceOneOfItsRunsStarted: {
+      description: 'A context still to be judged is Running exactly where one of its runs has started',
+      condition: ({ input: [ci, started], output }) => (output === 'Running') === (ci === 'pending' && started.some((one) => one)),
+    },
+    isQueuedUntilOneStarts: {
+      description: 'A context still to be judged is Queued exactly where none of its runs has started',
+      condition: ({ input: [ci, started], output }) => (output === 'Queued') === (ci === 'pending' && !started.some((one) => one)),
+    },
+    isCancelledWhereItsRunsEndedWithNoVerdict: {
+      description: 'A context whose every run ended with no verdict is Cancelled, and no other is',
+      condition: ({ input: [ci], output }) => (output === 'Cancelled') === (ci === 'superseded'),
+    },
+  },
+});
+export type WaitState = Implementation<typeof waitStateSpec>;

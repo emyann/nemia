@@ -6,12 +6,11 @@
  *
  * `cut` is run from the root of a worktree with a merge of the base in progress (`MERGE_HEAD` the base, `HEAD` the branch's reviewed
  * tip). For each template of the workspace it reads the version the base records, the version where the branch forked (the merge base)
- * and the branch's own, merges `nemia.yaml` over the three with their version line set to the base's, and digests the merged content at
- * the base's version: where that is the digest the base records, nothing of the template changed and the base's record stands; where it
- * is not, or where the branch bumped its major (a template whose starting add-ons need its next major does not lint at its last, so its
- * content is not digested at the base's version then), the template takes the least version above the base's of the kind the branch
- * bumped by (`landedVersion`, which
- * `contracts/version.contract.ts` proves), and its record is that version with the digest of the content under it. So two runs that
+ * and the branch's own, merges `nemia.yaml` over the three with their version line set to the base's, and compares the merged files with
+ * the base's: where none differs, the base's record stands; where one does, the template takes the least version above the base's of the
+ * kind the branch bumped by (`landedVersion`, which `contracts/version.contract.ts` proves), and its record is that version with the
+ * digest of the content under it. The files are compared by git and linted only at the version taken, since a template whose starting
+ * add-ons need its next version does not lint at its last. So two runs that
  * changed one template side by side never both claim one version. It writes the version into `nemia.yaml` and the record into
  * `released.json`, and `git add`s each, changing nothing else; it refuses, exit 1 with what to do on stderr and the merge as it was,
  * where a file it derives conflicts outside the version line, where another file is left unmerged, or where a template changed and its
@@ -217,6 +216,16 @@ function merged(ours: string, forked: string, theirs: string) {
 /** Where `cut` reads: the repository's root, the workspace's path from it, the commit the branch forked at, and git's modes there. */
 type Seat = { root: string; ws: string; fork: string; modes: ReadonlyMap<string, number> };
 
+/**
+ * Whether a file of the template at `folder` (from the repository's root), its `nemia.yaml` aside, differs in the worktree from the base
+ * being merged, by its content or its mode. Read off git, never off a lint: content that needs its next version does not lint at its last.
+ */
+const filesMoved = (root: string, folder: string) => {
+  const ran = git(root, 'diff', '--quiet', 'MERGE_HEAD', '--', folder, `:(exclude)${folder}/nemia.yaml`);
+  if (ran.code !== 0 && ran.code !== 1) throw new Error(`git diff could not compare ${folder} with the base: ${ran.err.trim()}`);
+  return ran.code === 1;
+};
+
 /** The template `template` cut against the base: its manifest merged, and its version and record decided by `landedVersion`. */
 function cutOne(seat: Seat, template: string, records: { base: Records; head: Records }) {
   const { root, ws, fork, modes } = seat;
@@ -239,9 +248,7 @@ function cutOne(seat: Seat, template: string, records: { base: Records; head: Re
     throw new Refusal(
       `${file} conflicts with the base outside its version line: merge the base into the branch, resolve ${file} there and bump its spec.version, then land again`,
     );
-  const changed =
-    bumpOf(seam.forked, seam.branch) === 'major' ||
-    digestOf(path.join(root, ws), template, modes, { 'nemia.yaml': manifest }) !== recorded.digest;
+  const changed = manifest !== withVersion(base, seam.base) || filesMoved(root, `${ws}/${template}`);
   const landed = landedVersion({ ...seam, changed });
   if (landed.kind === 'refused')
     throw new Refusal(

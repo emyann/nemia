@@ -1,11 +1,12 @@
 /**
- * The conditions a program is bound to write (`declaredWrites`): the `writes:` its factory declares for it, found by the factory's name
- * and its own, and none for a program the factory does not declare, one of another factory or a token that names no factory.
+ * What a program declares of the conditions it writes (`declaredProgram`): the `writes:` and the `states:` its factory declares for it,
+ * found by the factory's name and its own, and none for a program the factory does not declare, one of another factory or a token that
+ * names no factory.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { FactoryListing } from '../factory/factory.ts';
-import { declaredWrites } from './condition.verb.ts';
+import { declaredProgram } from './condition.verb.ts';
 
 const listing = [
   {
@@ -16,17 +17,21 @@ const listing = [
     hires: {},
     schedules: {},
     tree: '/trees/mill',
-    programs: { 'ci-writer': { run: 'node writer.ts', writes: ['ci', 'base-ci'] }, quiet: { run: 'node quiet.ts', writes: [] } },
+    programs: {
+      'ci-writer': { run: 'node writer.ts', writes: ['ci', 'base-ci'], states: { ci: ['Queued', 'Passed'] } },
+      quiet: { run: 'node quiet.ts', writes: [] },
+    },
   },
-] as FactoryListing[];
+] as unknown as FactoryListing[];
 
-test('a declared program writes the conditions its writes: names, and a program that declares none writes none', () => {
-  assert.deepEqual(declaredWrites(listing, 'mill', 'ci-writer'), ['ci', 'base-ci']);
-  assert.deepEqual(declaredWrites(listing, 'mill', 'quiet'), []);
+test('a declared program writes the conditions its writes: names in the states its states: gives, and one that declares none has none', () => {
+  assert.deepEqual(declaredProgram(listing, 'mill', 'ci-writer'), { writes: ['ci', 'base-ci'], states: { ci: ['Queued', 'Passed'] } });
+  assert.deepEqual(declaredProgram(listing, 'mill', 'quiet'), { writes: [], states: {} });
 });
 
 test('a program the factory does not declare, one of another factory and a token of no factory write nothing', () => {
-  assert.deepEqual(declaredWrites(listing, 'mill', 'gone'), []);
-  assert.deepEqual(declaredWrites(listing, 'other', 'ci-writer'), []);
-  assert.deepEqual(declaredWrites(listing, null, 'ci-writer'), []);
+  const none = { writes: [], states: {} };
+  assert.deepEqual(declaredProgram(listing, 'mill', 'gone'), none);
+  assert.deepEqual(declaredProgram(listing, 'other', 'ci-writer'), none);
+  assert.deepEqual(declaredProgram(listing, null, 'ci-writer'), none);
 });

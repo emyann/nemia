@@ -70,7 +70,7 @@ export function placed() {
 export const served = (
   name: string,
   passed: boolean,
-  condition?: { name: string; status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string },
+  condition?: { name: string; status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string; subject?: string; link?: string },
 ) => ({
   name,
   verdict: { result: passed ? 'passed' : 'running' },
@@ -82,6 +82,8 @@ export const served = (
           status: condition.status ?? null,
           message: condition.message ?? null,
           reason: condition.reason ?? null,
+          subject: condition.subject ?? null,
+          link: condition.link ?? null,
         },
       }
     : {}),
@@ -149,6 +151,8 @@ export function pass(runs: string, rules: readonly Rule[], more: Record<string, 
       tried: at('--try'),
       unblock: argv.includes('--unblock') ? at('--unblock') : null,
       reason: argv.includes('--reason') ? at('--reason') : null,
+      subject: argv.includes('--subject') ? at('--subject') : null,
+      link: argv.includes('--link') ? at('--link') : null,
     };
   });
   const toNemia = (fs.existsSync(askedLog) ? fs.readFileSync(askedLog, 'utf8').split('\n').filter(Boolean) : []).map(

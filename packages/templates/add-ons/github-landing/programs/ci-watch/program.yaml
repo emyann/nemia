@@ -6,3 +6,7 @@ metadata:
 spec:
   run: node "$WF_CARRIED_FILES/ci-watch.ts" --check "${{ settings.ciCheck }}" --wait-on-ci "${{ settings.landingWaitsOnCi }}" --refresh "${{ settings.landingRefresh }}" --derives "${{ settings.landingDerives }}" --install "${{ settings.landingInstall }}" --labels "${{ settings.pullRequestLabels }}"
   writes: [pushed, ci, base-ci]
+  states:
+    pushed: [Pushed, Pushing, Waiting, Unread, Refused, Blocked]
+    ci: [Passed, Merged, Skipped, Missing, Several, Expected, Queued, Running, Cancelled, Dispatched, Stuck, Rerunning, Refreshed, RefreshRefused, Conflicting, Failed, SentBack, Rejudged]
+    base-ci: [Passed, Skipped, Unmerged, Several, Missing, Squashed, Expected, Queued, Running, Cancelled, Rerunning, Failed]

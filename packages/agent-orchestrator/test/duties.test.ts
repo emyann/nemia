@@ -11,7 +11,8 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
+import { ConditionReason, isConditionReason } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { addFactoryAt, factoryText, plantFactory, runDoorAt, runRecord } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -392,6 +393,36 @@ test('a torn-down run that is retried is asked its setup duty again before its w
   await answered(id, 'database', 'True', undefined, 2);
   assert.deepEqual((await pass(id)).tried, ['implement']);
   assert.ok(fs.existsSync(workspace));
+});
+
+test('an answer of the program that holds a duty gives a state it declares for it, as its other writes do; a person gives any, or none', async () => {
+  const { id } = await mill(SETUP).start();
+  await pass(id);
+  const states = Schema.decodeSync(Schema.Record(Schema.String, Schema.Array(ConditionReason)))({ database: ['Creating', 'Created'] });
+  writeTreeWiring(ROOT, 'mill', {
+    workflows: ['one', 'notes'],
+    hires: {},
+    programs: { preview: { run: 'node preview.ts', writes: ['database'], states, duties: [SETUP] } },
+  });
+  const says = (status: 'True' | 'Unknown', reason: string | undefined, caller: ReturnType<typeof programOf> | typeof PERSON) =>
+    stage.runWith(
+      engine(),
+      dutyAnswered({
+        runId: id,
+        duty: 'database',
+        status,
+        try: 1,
+        message: 'as the test says',
+        caller,
+        ...(isConditionReason(reason) ? { reason } : {}),
+      }),
+    );
+  await assert.rejects(says('Unknown', undefined, programOf('preview')), refusedFor('Invalid', 'FieldValueRequired'));
+  await assert.rejects(says('Unknown', 'Testing', programOf('preview')), refusedFor('Invalid', 'FieldValueNotSupported'));
+  assert.equal((await rows(id))[0]?.answer, null, 'nothing refused was written');
+  await says('Unknown', 'Creating', programOf('preview'));
+  assert.equal((await rows(id))[0]?.answer?.reason, 'Creating');
+  assert.equal((await says('True', undefined, PERSON)).state, 'done');
 });
 
 test('a setup duty whose program is gone holds nothing, one whose factory does not read still holds, and a renamed program answers it', async () => {

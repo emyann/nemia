@@ -7,7 +7,8 @@
  * The pure decisions are proved by `contracts/ci-write.contract.ts`; here is only that the watcher reads them from the world and acts
  * on them: green and red at the step's head, a head that is not the step's, a step that has not reached its condition, the one re-run of a
  * red across a restart (read from `run_attempt`), a dispatch, a repository with no CI, a write already served, and `base-ci`; and
- * who each False says unblocks it (`--unblock`).
+ * who each False says unblocks it (`--unblock`), and the state each write gives, with what it is about (`--reason`, `--subject`,
+ * `--link`).
  *
  * Its subject is a spawned script, git and `gh`: a boundary file.
  */
@@ -19,13 +20,27 @@ import { BRANCH, asked, pass, placed, runOf, served, step } from './ci-watch.ts'
 import { CI_URL, type Rule, gitIn } from './origin.ts';
 import { DERIVED, listed, parents, stands, world } from './land.ts';
 
+/** The pull request every fixture serves, as a write's subject and link name it. */
+const PR = 'https://github.com/o/r/pull/7';
+
+/** What each write of the pass `r` says of its condition: its status, its state, its subject and its link. */
+const saidIn = (r: ReturnType<typeof pass>) => r.written.map((w) => [w.status, w.reason, w.subject, w.link]);
+
+/** A condition served back as the pass `r` wrote it, as the api keeps it. */
+const servedBack = (r: ReturnType<typeof pass>) => {
+  const [w] = r.written;
+  assert.ok(w, r.err);
+  const { message, reason, subject, link } = w;
+  return { status: 'Unknown' as const, message, ...(reason && subject && link ? { reason, subject, link } : {}) };
+};
+
 /** A commit of the base the merge is made on, and its merge commit, and the head's: forty hexadecimal digits each. */
 const [MERGE, FIRST, SECOND, HEAD_TREE, MERGE_TREE] = ['a', 'b', 'c', 'd', 'e'].map((c) => c.repeat(40));
 
 /** The implement step of the run, whose last check waits on `ci`, with `before` standing for what the checks before it did. */
 const implement = (
   repo: string,
-  over: { before?: boolean; condition?: { status?: 'True' | 'False' | 'Unknown'; message?: string }; status?: string } = {},
+  over: { before?: boolean; condition?: Partial<NonNullable<Parameters<typeof served>[2]>>; status?: string } = {},
 ) =>
   step('implement', repo, over.status ? { status: over.status } : {}, [
     served('push', over.before ?? true),
@@ -37,7 +52,7 @@ const pull = (head: string, rollup: unknown[], more: Record<string, unknown> = {
   JSON.stringify([
     {
       number: 7,
-      url: 'https://github.com/o/r/pull/7',
+      url: PR,
       state: 'OPEN',
       baseRefName: 'main',
       headRefName: BRANCH,
@@ -64,6 +79,7 @@ test('a green context at the step’s head writes True for the step’s try, and
     r.written.map((w) => [w.run, w.step, w.name, w.status, w.tried]),
     [['r-1', 'implement', 'ci', 'True', '1']],
   );
+  assert.deepEqual(saidIn(r), [['True', 'Passed', '#7', PR]]);
   assert.equal(r.written[0]?.unblock, null, 'only a False says who unblocks it');
   assert.match(r.written[0]?.message ?? '', new RegExp(head.slice(0, 12)));
 });
@@ -77,7 +93,7 @@ test('a red whose log names a failing line writes False, naming the head, the jo
   assert.equal(r.code, 0, r.err);
   assert.equal(r.written.length, 1);
   const [said] = r.written;
-  assert.equal(said?.status, 'False');
+  assert.deepEqual(saidIn(r), [['False', 'Failed', '#7', CI_URL]]);
   assert.equal(said?.unblock, 'retry', "the change's own red: the step is tried again");
   assert.ok(said?.message.includes(head.slice(0, 12)), 'the head');
   assert.ok(said?.message.includes(CI_URL), 'the Actions address');
@@ -115,16 +131,13 @@ test('a red the logs do not call the change’s is re-run once; the first attemp
   const first = pass(runOf(implement(repo)), rules(1, 1));
   assert.equal(first.code, 0, first.err);
   assert.equal(asked(first.calls, 'run rerun 1234 --failed').length, 1, 'the failed jobs are re-run');
-  assert.deepEqual(
-    first.written.map((w) => w.status),
-    ['Unknown'],
-  );
+  assert.deepEqual(saidIn(first), [['Unknown', 'Rerunning', '#7', CI_URL]]);
   const awaiting = pass(runOf(implement(repo)), rules(2, 1));
   assert.equal(awaiting.code, 0, awaiting.err);
   assert.equal(asked(awaiting.calls, 'run rerun').length, 0, 'a run past its first attempt is never re-run again');
   assert.deepEqual(
-    awaiting.written.map((w) => w.status),
-    ['Unknown'],
+    saidIn(awaiting),
+    [['Unknown', 'Running', '#7', CI_URL]],
     'the red of the first attempt is not a verdict while the re-run has not reported',
   );
   const red = pass(runOf(implement(repo)), rules(2, 2));
@@ -149,8 +162,8 @@ test('a red due again whose re-run GitHub refuses writes False for a recheck: CI
   assert.equal(r.code, 0, r.err);
   assert.equal(asked(r.calls, 'run rerun 1234 --failed').length, 1, 'the re-run was asked');
   assert.deepEqual(
-    r.written.map((w) => [w.status, w.unblock]),
-    [['False', 'recheck']],
+    r.written.map((w) => [w.status, w.unblock, w.reason]),
+    [['False', 'recheck', 'Failed']],
   );
 });
 
@@ -168,16 +181,38 @@ test('a context absent past the stuck bound has the workflow GitHub queued dispa
   const first = pass(runOf(implement(repo)), rules([queued]));
   assert.equal(first.code, 0, first.err);
   assert.equal(asked(first.calls, `workflow run ci.yml --ref ${BRANCH}`).length, 1);
-  assert.deepEqual(
-    first.written.map((w) => w.status),
-    ['Unknown'],
-  );
+  assert.deepEqual(saidIn(first), [['Unknown', 'Dispatched', '#7', `${PR}/checks`]]);
   const again = pass(runOf(implement(repo)), rules([queued, { ...queued, databaseId: 10, event: 'workflow_dispatch' }]));
   assert.equal(asked(again.calls, 'workflow run').length, 0, 'never a second dispatch');
-  assert.deepEqual(
-    again.written.map((w) => w.status),
-    ['Unknown'],
-  );
+  assert.deepEqual(saidIn(again), [['Unknown', 'Expected', '#7', `${PR}/checks`]]);
+
+  const refusing = [{ when: 'workflow run', status: 1, err: 'HTTP 422: no workflow_dispatch trigger' }, ...rules([queued])];
+  const stuck = pass(runOf(implement(repo)), refusing);
+  assert.deepEqual(saidIn(stuck), [['Unknown', 'Stuck', '#7', `${PR}/checks`]]);
+  const kept = pass(runOf(implement(repo, { condition: servedBack(stuck) })), refusing);
+  assert.deepEqual([asked(kept.calls, 'workflow run'), kept.written], [[], []], 'a dispatch GitHub refused is not asked a second time');
+});
+
+test('a context not judged yet is written Queued until one of its runs starts, Running after, and Cancelled once ended with no verdict', () => {
+  const { repo, head } = placed();
+  for (const [rest, state] of [
+    [{ status: 'QUEUED' }, 'Queued'],
+    [{ status: 'IN_PROGRESS' }, 'Running'],
+    [{ status: 'COMPLETED', conclusion: 'CANCELLED' }, 'Cancelled'],
+  ] as const) {
+    const r = pass(runOf(implement(repo)), [{ when: 'pr list', out: pull(head, [entry(rest)]) }]);
+    assert.deepEqual(saidIn(r), [['Unknown', state, '#7', CI_URL]], r.err);
+  }
+});
+
+test('a run that stands on no one pull request is written Missing or Several, about none', () => {
+  const { repo, head } = placed();
+  const two = JSON.stringify([...JSON.parse(pull(head, [])), ...JSON.parse(pull(head, [], { number: 8 }))]);
+  for (const [out, state] of [
+    ['[]', 'Missing'],
+    [two, 'Several'],
+  ] as const)
+    assert.deepEqual(saidIn(pass(runOf(implement(repo)), [{ when: 'pr list', out }])), [['Unknown', state, null, null]]);
 });
 
 test('a head and a base that declare no CI workflow have True written within one pass, saying the local check judged it', () => {
@@ -187,10 +222,7 @@ test('a head and a base that declare no CI workflow have True written within one
     { when: 'contents/.github/workflows', status: 1, err: 'gh: Not Found (HTTP 404)' },
   ]);
   assert.equal(r.code, 0, r.err);
-  assert.deepEqual(
-    r.written.map((w) => w.status),
-    ['True'],
-  );
+  assert.deepEqual(saidIn(r), [['True', 'Skipped', '#7', PR]]);
   assert.match(r.written[0]?.message ?? '', /local check judged it/);
 });
 
@@ -199,10 +231,12 @@ test('an Unknown already served with the same words writes nothing', () => {
   const rules: Rule[] = [{ when: 'pr list', out: pull(head, [entry({ status: 'IN_PROGRESS' })]) }];
   const first = pass(runOf(implement(repo)), rules);
   assert.equal(first.written.length, 1, first.err);
-  const [said] = first.written;
-  const second = pass(runOf(implement(repo, { condition: { status: 'Unknown', message: said?.message } })), rules);
+  const second = pass(runOf(implement(repo, { condition: servedBack(first) })), rules);
   assert.equal(second.code, 0, second.err);
   assert.deepEqual(second.written, []);
+  const { reason: _, ...stateless } = servedBack(first);
+  const older = pass(runOf(implement(repo, { condition: stateless })), rules);
+  assert.deepEqual(saidIn(older), [['Unknown', 'Running', '#7', CI_URL]], 'one kept with no state is written again with it');
 });
 
 test('a condition already True or False for the try is left alone', () => {
@@ -250,11 +284,13 @@ test('base-ci: green at the merge commit writes True; red after a re-run writes 
     green.written.map((w) => [w.step, w.name, w.status]),
     [['land', 'base-ci', 'True']],
   );
+  assert.deepEqual(saidIn(green), [['True', 'Passed', '#7', PR]]);
   const red = pass(landed(repo, landing(repo)), merged([atMerge('failure')]));
   assert.deepEqual(
     red.written.map((w) => [w.name, w.status]),
     [['base-ci', 'False']],
   );
+  assert.deepEqual(saidIn(red), [['False', 'Failed', '#7', CI_URL]]);
   assert.match(red.written[0]?.message ?? '', /turned the base branch red/);
   assert.equal(red.written[0]?.unblock, 'person', 'the merge is on the base already: no step mends it');
   assert.match(red.written[0]?.message ?? '', /Then: nemia retry \S+ land --recheck$/m, 'a wait node takes only a recheck');
@@ -268,10 +304,26 @@ test('base-ci: a red on its first attempt is re-run once and written Unknown', (
   );
   const r = pass(landed(repo, landing(repo)), rules);
   assert.equal(asked(r.calls, 'run rerun 1234 --failed').length, 1);
-  assert.deepEqual(
-    r.written.map((w) => w.status),
-    ['Unknown'],
-  );
+  assert.deepEqual(saidIn(r), [['Unknown', 'Rerunning', '#7', CI_URL]]);
+});
+
+test('base-ci: a merge not judged yet says why it waits: none merged, several, no merge commit named, squashed, or its context cancelled', () => {
+  const { repo } = placed();
+  const one = { state: 'MERGED', mergeCommit: { oid: MERGE } };
+  const two = JSON.stringify([...JSON.parse(pull(SECOND, [], one)), ...JSON.parse(pull(SECOND, [], { ...one, number: 8 }))]);
+  const squashed = { when: `commits/${MERGE}`, out: JSON.stringify({ parents: [{ sha: FIRST }] }) };
+  const rows: [Rule[], unknown[]][] = [
+    [[{ when: 'pr list', out: '[]' }], ['Unmerged', null, null]],
+    [[{ when: 'pr list', out: two }], ['Several', null, null]],
+    [[{ when: 'pr list', out: pull(SECOND, [], { state: 'MERGED', mergeCommit: null }) }], ['Missing', '#7', PR]],
+    [
+      [squashed, ...merged([])],
+      ['Squashed', '#7', PR],
+    ],
+    [merged([]), ['Expected', '#7', PR]],
+    [merged([atMerge('cancelled')]), ['Cancelled', '#7', CI_URL]],
+  ];
+  for (const [rules, said] of rows) assert.deepEqual(saidIn(pass(landed(repo, landing(repo)), rules)), [['Unknown', ...said]]);
 });
 
 test('base-ci: a red due again whose re-run GitHub refuses, and a merge cancelled where the base’s tip holding it is red, write False for a recheck', () => {
@@ -285,8 +337,8 @@ test('base-ci: a red due again whose re-run GitHub refuses, and a merge cancelle
   const again = pass(landed(repo, landing(repo)), refused);
   assert.equal(asked(again.calls, 'run rerun 1234 --failed').length, 1, again.err);
   assert.deepEqual(
-    again.written.map((w) => [w.name, w.status, w.unblock]),
-    [['base-ci', 'False', 'recheck']],
+    again.written.map((w) => [w.name, w.status, w.unblock, w.reason]),
+    [['base-ci', 'False', 'recheck', 'Failed']],
   );
   const TIP = 'f'.repeat(40);
   const cancelled = [
@@ -299,24 +351,18 @@ test('base-ci: a red due again whose re-run GitHub refuses, and a merge cancelle
   const r = pass(landed(repo, landing(repo)), cancelled);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((w) => [w.name, w.status, w.unblock]),
-    [['base-ci', 'False', 'recheck']],
+    r.written.map((w) => [w.name, w.status, w.unblock, w.reason]),
+    [['base-ci', 'False', 'recheck', 'Failed']],
   );
 });
 
 test('base-ci: --wait-on-ci false writes True with no gh call, and a merge whose tree is the head’s needs no wait', () => {
   const { repo } = placed();
   const off = pass(landed(repo, landing(repo)), merged([]), {}, ['--wait-on-ci', 'false']);
-  assert.deepEqual(
-    off.written.map((w) => w.status),
-    ['True'],
-  );
+  assert.deepEqual(saidIn(off), [['True', 'Skipped', null, null]]);
   assert.deepEqual(off.calls, [], 'GitHub is not read');
   const same = pass(landed(repo, landing(repo)), merged([], [HEAD_TREE, HEAD_TREE]));
-  assert.deepEqual(
-    same.written.map((w) => w.status),
-    ['True'],
-  );
+  assert.deepEqual(saidIn(same), [['True', 'Passed', '#7', PR]]);
   assert.match(same.written[0]?.message ?? '', /same tree/);
 });
 
@@ -332,6 +378,7 @@ test('the land step’s ci condition, once the pull request is merged, writes Tr
     r.written.map((w) => [w.name, w.status]),
     [['ci', 'True']],
   );
+  assert.deepEqual(saidIn(r), [['True', 'Merged', '#7', PR]]);
 });
 
 test('the land step’s ci waits while the run’s branch is ahead of the head GitHub shows: the landing’s push is not shown yet', () => {
@@ -363,8 +410,8 @@ test('a conflict only in derived files is refreshed with no session: the base me
   assert.equal(gitIn(run.run, 'rev-parse', 'HEAD').trim(), pushed);
   assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
   assert.deepEqual(
-    r.written.map((x) => [x.name, x.status]),
-    [['ci', 'Unknown']],
+    r.written.map((x) => [x.name, x.status, x.reason, x.subject]),
+    [['ci', 'Unknown', 'Refreshed', '#7']],
   );
   assert.ok(r.written[0]?.message.includes(pushed.slice(0, 12)), 'names the head CI will judge');
 });
@@ -396,8 +443,8 @@ test('a conflict where the factory names no refresh writes False and pushes noth
   const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', '--refresh', '']);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((x) => [x.name, x.status, x.unblock]),
-    [['ci', 'False', 'retry']],
+    r.written.map((x) => [x.name, x.status, x.unblock, x.reason]),
+    [['ci', 'False', 'retry', 'Conflicting']],
   );
   assert.equal(remoteTip(w), run.tip);
 });
@@ -443,8 +490,8 @@ test('a land step sent back twice already waits on a person at its third conflic
     ...REFRESH,
   ]);
   assert.deepEqual(
-    r.written.map((x) => [x.step, x.status, x.unblock]),
-    [['land', 'False', 'person']],
+    r.written.map((x) => [x.step, x.status, x.unblock, x.reason]),
+    [['land', 'False', 'person', 'Conflicting']],
   );
   assert.ok(r.written[0]?.message.includes('2 times') && r.written[0].message.includes('nemia refresh r-1 --base'), r.written[0]?.message);
   assert.deepEqual(
@@ -515,8 +562,8 @@ test('a land step served the checkout waits on a person at its third unmerged re
     ...REFRESH,
   ]);
   assert.deepEqual(
-    refused.written.map((x) => [x.step, x.status, x.unblock]),
-    [['land', 'False', 'person']],
+    refused.written.map((x) => [x.step, x.status, x.unblock, x.reason]),
+    [['land', 'False', 'person', 'RefreshRefused']],
   );
   assert.deepEqual(
     refused.asked.map((a) => a[0]),
@@ -568,8 +615,8 @@ test('REFUSED: a merge left unfinished in the step’s worktree is not refreshed
   const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((x) => [x.name, x.status, x.unblock]),
-    [['ci', 'False', 'person']],
+    r.written.map((x) => [x.name, x.status, x.unblock, x.reason]),
+    [['ci', 'False', 'person', 'RefreshRefused']],
   );
   assert.ok(r.written[0]?.message.includes(run.run), 'names the worktree');
   assert.equal(remoteTip(w), run.tip);
@@ -605,17 +652,18 @@ test('a red at the land step is re-run once, and one that stands is sent back on
   const { repo, head } = placed();
   const first = pass(landOn(repo), redAt(head, 1));
   assert.equal(asked(first.calls, 'run rerun 1234 --failed').length, 1, first.err);
-  assert.deepEqual([first.asked, first.written.map((w) => w.status)], [[], ['Unknown']]);
+  assert.deepEqual([first.asked, saidIn(first)], [[], [['Unknown', 'Rerunning', '#7', CI_URL]]]);
   const rerun = first.written[0]?.message ?? '';
   const sentence = rerun.split('\n')[0] ?? '';
   for (const part of [head.slice(0, 12), 'was red', 'api', 're-run']) assert.ok(sentence.includes(part), sentence);
   const pendingRerun = redAt(head, 2).map((rule) =>
     rule.when === 'actions/jobs/5678' ? { ...rule, out: JSON.stringify({ run_attempt: 1 }) } : rule,
   );
-  const awaited = pass(landOn(repo, { status: 'Unknown', message: rerun }), pendingRerun);
+  const awaited = pass(landOn(repo, servedBack(first)), pendingRerun);
   assert.deepEqual([awaited.asked, awaited.written], [[], []], 'the red stays said while its re-run is pending');
-  const elsewhere = pass(landOn(repo, { status: 'Unknown', message: rerun.replace(head.slice(0, 12), '0123456789ab') }), pendingRerun);
-  assert.equal(elsewhere.written.length, 1, 'the red of another head is not kept');
+  const other = { ...servedBack(first), message: rerun.replace(head.slice(0, 12), '0123456789ab') };
+  const elsewhere = pass(landOn(repo, other), pendingRerun);
+  assert.deepEqual(saidIn(elsewhere), [['Unknown', 'Running', '#7', CI_URL]], 'the red of another head is not kept');
 
   const red = pass(landOn(repo), redAt(head, 2));
   assert.deepEqual(
@@ -623,6 +671,7 @@ test('a red at the land step is re-run once, and one that stands is sent back on
     [['land', 'ci', 'Unknown', 'SentBack']],
     red.err,
   );
+  assert.deepEqual([red.written[0]?.subject, red.written[0]?.link], ['#7', PR]);
   const said = `ci failed at ${head.slice(0, 12)} of #7: api`;
   assert.ok(red.written[0]?.message.startsWith(said), red.written[0]?.message);
   const sent = red.asked.filter((a) => a[0] === 'refresh');
@@ -653,8 +702,8 @@ test('with a conflict and a red sent back already the third waits on a person, s
 
   const third = pass(landOn(tree), redAt(tip, 2), { NEMIA_MERGES: '2', NEMIA_SENT: JSON.stringify([null, red]) });
   assert.deepEqual(
-    third.written.map((x) => [x.status, x.unblock]),
-    [['False', 'person']],
+    third.written.map((x) => [x.status, x.unblock, x.reason, x.link]),
+    [['False', 'person', 'Failed', CI_URL]],
     third.err,
   );
   const message = third.written[0]?.message ?? '';

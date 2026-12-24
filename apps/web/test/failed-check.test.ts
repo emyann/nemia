@@ -61,6 +61,8 @@ describe('failedInputOf: a check as the card reads it', () => {
       writtenAt: null,
       lastTransitionTime: null,
       reason: null,
+      subject: null,
+      link: null,
       unblock: null,
     },
   } as const;

@@ -217,6 +217,28 @@ test("a major whose starting add-ons need it lands over the last major's base, w
   assert.equal(record(at.ws).sdlc?.version, `${major}.0.0`);
 });
 
+test("a minor its own starting add-on needs lands over the last minor's base, which they do not lint at", () => {
+  const at = world();
+  ownOrchestrator(at.root);
+  const [major, minor] = at.at;
+  const addOn = 'add-ons/github-landing';
+  const needing = (range: string) => (text: string) => text.replace(/version: ">=\S+ </, `version: ">=${range} <`);
+  change(at, { [`${addOn}/nemia.yaml`]: needing(`${major}`) });
+  ok(at.root, 'checkout', '-q', '-b', 'b');
+  const [addOnMajor, addOnMinor] = parts(versionOf(at.ws, addOn) ?? '');
+  const taken = `${addOnMajor}.${addOnMinor + 1}.0`;
+  const needsTheMinor = (text: string) => needing(`${major}.${minor + 1}`)(text).replace(/^( {2}version: )\S+$/m, `$1${taken}`);
+  change(at, { [`${addOn}/nemia.yaml`]: needsTheMinor, 'sdlc/RULES.md': appended('What the add-on needs.') }, [major, minor + 1, 0]);
+  ok(at.root, 'checkout', '-q', 'main');
+  elsewhere(at.root, 'the base');
+  ok(at.root, 'checkout', '-q', 'b');
+  assert.equal(mergeBase(at.root), 0);
+  const ran = cut(at.root);
+  assert.equal(ran.code, 0, ran.err);
+  assert.deepEqual([record(at.ws).sdlc?.version, record(at.ws)[addOn]?.version], [`${major}.${minor + 1}.0`, taken]);
+  assert.deepEqual(apart(at.ws), [], 'the record is sound on the merged tree');
+});
+
 test('a base that moved and touched no template keeps its record byte for byte', () => {
   const at = world();
   ok(at.root, 'checkout', '-q', '-b', 'b');

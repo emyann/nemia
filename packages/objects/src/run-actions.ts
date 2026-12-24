@@ -743,7 +743,15 @@ export const RunConditionWrite = Schema.Struct({
   message: Schema.String.annotate({ description: "The writer's words with the status: what it saw, and what to do where it is False." }),
   reason: Schema.optionalKey(ConditionReason).annotate({
     description:
-      "A CamelCase code of the writer's own (Queued) for where the condition stands, with any status. Left out, it has none, and a write without one clears the one before.",
+      "A CamelCase code of the writer's own (Queued) for where the condition stands, with any status. Left out, it has none, and a write without one clears the one before. A program that declares its states for the condition gives one of them at every write.",
+  }),
+  subject: Schema.optionalKey(Schema.String).annotate({
+    description:
+      'What the condition is about, one line of 1 to 64 characters with no space at either end, such as #12. Left out, it has none, and a write without one clears the one before.',
+  }),
+  link: Schema.optionalKey(Schema.String).annotate({
+    description:
+      'The web address that opens the subject, http or https, given only with a subject. Left out, it has none, and a write without one clears the one before.',
   }),
   unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)).annotate({
     description:
@@ -769,7 +777,8 @@ export const RunDutyWrite = Schema.Struct({
   try: Schema.Finite.annotate({ description: "The asking the answer speaks of, from 1: the duty's asked.try as the run serves it." }),
   message: Schema.String.annotate({ description: "The writer's words with the status: what it did, and what to do where it is False." }),
   reason: Schema.optionalKey(ConditionReason).annotate({
-    description: "A CamelCase code of the writer's own (Creating) beside its message. Left out, it has none.",
+    description:
+      "A CamelCase code of the writer's own (Creating) beside its message. Left out, it has none; a program that declares its states for the condition gives one of them at every write.",
   }),
 }).annotate({ identifier: 'RunDutyWrite' });
 export type RunDutyWrite = typeof RunDutyWrite.Type;

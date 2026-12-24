@@ -6,6 +6,7 @@
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
+import { ConditionReason } from './run-step.ts';
 import { DUTY_PHASES, PROGRAM_PHASES } from './words.ts';
 
 /** What a program takes on for every run of its factory. */
@@ -30,6 +31,12 @@ const ProgramSpec = Schema.Struct({
   writes: Schema.Array(Schema.String).annotate({
     description: 'The conditions the program writes, by name, each one a check of a step may wait on (`condition:`).',
   }),
+  states: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Array(ConditionReason)).annotate({
+      description:
+        'The states the program gives each condition, by the condition it writes: every write of that condition by the program gives one of them as its reason, a duty it answers included. A condition not named here is written with any reason, or none; absent where the program declares none.',
+    }),
+  ),
   duties: Schema.Array(ProgramDuty).annotate({
     description: "What the program takes on in a run's setup or teardown; empty where it takes nothing.",
   }),

@@ -253,9 +253,23 @@ export type ConditionReason = typeof ConditionReason.Type;
 /** Whether a value is a `ConditionReason`: a string of its form. @param value What is asked. */
 export const isConditionReason = Schema.is(ConditionReason);
 
+/** The form of a condition's subject, one statement of it: one line of 1 to 64 characters, no space at either end, so it is drawn whole. */
+export const CONDITION_SUBJECT_FORM = /^\S(?:.{0,62}\S)?$/;
+
+/** The form of a condition's link, one statement of it: a web address, http or https, of at most 2048 characters and no white space. */
+export const CONDITION_LINK_FORM = /^(?=.{1,2048}$)https?:\/\/\S+$/;
+
+/** Whether a text is a condition's subject (`CONDITION_SUBJECT_FORM`). @param text What is asked. */
+export const isConditionSubject = (text: string) => CONDITION_SUBJECT_FORM.test(text);
+
+/** Whether a text is a condition's link (`CONDITION_LINK_FORM`), so none that runs is one. @param text What is asked. */
+export const isConditionLink = (text: string) => CONDITION_LINK_FORM.test(text);
+
 /**
  * The condition a check of a step waits on, as it stands for the try the step is on: its name, the try, what was written for that try
- * (`status`, null while nothing was), the writer's words and when.
+ * (`status`, null while nothing was), the writer's words and when. Where it stands is its `reason`, as a Kubernetes condition's is. What it
+ * is about, `subject` and `link`, departs from Kubernetes, whose condition has neither: the shape is GitHub's check run (`name`,
+ * `details_url`), so a client draws both without reading them out of the message.
  */
 export const StepCondition = Schema.Struct({
   name: Schema.String.annotate({ description: "The condition's name, as the check's condition: says it." }),
@@ -269,6 +283,12 @@ export const StepCondition = Schema.Struct({
   reason: Schema.NullOr(ConditionReason).annotate({
     description:
       "The writer's own CamelCase code for where the condition stands, beside its message; null where it gave none, or wrote none.",
+  }),
+  subject: NullString.annotate({
+    description: 'What the condition is about, in one short line, such as #12; null where its writer gave none, or wrote none.',
+  }),
+  link: NullString.annotate({
+    description: 'The web address that opens the subject, http or https; null where its writer gave none, or wrote none.',
   }),
   unblock: Schema.NullOr(Schema.Literals(CHECK_UNBLOCKS)).annotate({
     description:

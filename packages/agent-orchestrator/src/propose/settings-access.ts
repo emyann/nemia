@@ -5,7 +5,7 @@
  * hidden by a further one in another. Pure.
  */
 import type { Access } from '../../contracts/proposal-access.contract.ts';
-import { keysOf } from '../factory/upgrade/relied.ts';
+import { keysOf } from '../factory/upgrade/index.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { keysAccess, NO_ACCESS } from './access.ts';
 

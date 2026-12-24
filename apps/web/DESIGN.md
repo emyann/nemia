@@ -275,7 +275,8 @@ Everything a person selects or sets is ink, never yellow and never violet:
   slider's track, an icon a person can press.
 - **Focus** is the kit's ring: 3 pixels of `secondary`, which is ink here,
   2 pixels off the control, drawn at once with no transition, the same on
-  every control but the switch, where it stands 6 off to clear the ticks. The look's own parts draw the same ring in the same ink.
+  every control but the switch, where it stands 6 off to clear the ticks. The
+  look's own parts draw the same ring in the same ink.
 - **A row that is pressed answers the pointer.** A table's row, a list's
   item and a tab that lead somewhere take the state layer under the
   pointer, as the kit's interactive row does; a row that leads nowhere
@@ -618,9 +619,10 @@ still be out; the look is one recipe (`look/switch.recipe.ts`).
   pressed.
 
 Off, it is square in an `outline-variant` hairline. On, the cell is turned
-over to ink with its word in `background`, the line is ink, the top right corner is cut and each other
-corner takes a small tick, 4 pixels outside, which the focus ring clears. It
-is ink and never yellow: a switch is a state, not a move that waits.
+over to ink with its word in `background`, the line is ink, the top right
+corner is cut and each other corner takes a small tick, 4 pixels outside,
+which the focus ring clears. It is ink and never yellow: a switch is a state,
+not a move that waits.
 
 The word is drawn and never read out: a screen reader hears the switch's name
 and its own state. At 11 pixels it is under the 13 px floor of *Sizes*, as a

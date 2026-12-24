@@ -27,8 +27,10 @@
  */
 import { Effect, Schema } from 'effect';
 import path from 'node:path';
-import { claudeOwn, claudeReads } from './folder.ts';
+import { claudeReads } from './folder.ts';
 import { claudeHandedOn } from './handed.ts';
+import { claudeFolderReady, claudeTakenBack, leftRecordOf, recordsTaken } from './taken.ts';
+import { attachedRecordOf, everyRun, filesOf, isOpen, readRun } from './attached-file.ts';
 import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
 import { claudeModels } from './models.ts';
@@ -38,6 +40,8 @@ import type { Observation, RunnerOps, SpawnRequest } from '../seam.ts';
 import {
   detachedFind,
   detachedOps,
+  endedRun,
+  endedRunsOf,
   leaseGone,
   writtenBy,
   type HarnessIO,
@@ -53,6 +57,7 @@ import { mcpFolderOf, projectMcpConfig } from '../mcp.ts';
 import { ownBytesOf } from '../../core/own-bytes.ts';
 import { programIn } from '../harness-bin.ts';
 import { refusedOsError, RunnerError } from '../error.ts';
+import { forgetFiles } from '../forget.ts';
 import { BridgeFactsSchema, bridgeOf } from './session-bridge.ts';
 import type { Attached } from './attached.ts';
 import type { Backend } from '../backend.ts';
@@ -113,9 +118,11 @@ const HEARD_FILE = 'heard';
  * job is held by (`hold`), the job's hold file there (`holdFile`), the store's sessions' drain
  * (`drainFile`), and the bounds a test shortened (`holdMs`, `holdPollMs`), each only where given.
  *
- * Before any of it, the Claude Code the session would run (`executable`) is asked whether this machine is signed in, within `signInMs`
- * (`claudeSignedOutRefusal`): signed out, or with no answer, the spawn is refused, before anything runs. Where neither `executable` nor
- * the engine's `AE_CLAUDE_EXECUTABLE` names one, `<harnessBin>/claude`, where it exists at this spawn, is the job's (`io.program`).
+ * First, the config folder the session runs under is made ready (`claudeFolderReady`), on the host, where the folder it is made from is
+ * there to read. Then, before the rest, the Claude Code the session would run (`executable`) is asked whether this machine is signed in,
+ * within `signInMs` (`claudeSignedOutRefusal`): signed out, or with no answer, the spawn is refused, before anything runs. Where neither
+ * `executable` nor the engine's `AE_CLAUDE_EXECUTABLE` names one, `<harnessBin>/claude`, where it exists at this spawn, is the job's
+ * (`io.program`).
  */
 const claudePrepare = (
   r: SpawnRequest,
@@ -125,6 +132,7 @@ const claudePrepare = (
   signInMs?: number,
   harnessBin?: string,
 ) => {
+  claudeFolderReady(r);
   const signedOut = claudeSignedOutRefusal(r, executable, signInMs, harnessBin);
   if (signedOut) throw new Error(signedOut);
   const found = r.config?.projectMcp ? undefined : projectMcpConfig(mcpFolderOf(r.cwd, r.config));
@@ -207,7 +215,6 @@ export const CLAUDE_JOB_BIN = path.join(path.dirname(fileURLToPath(import.meta.u
 export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signInMs?: number, harnessBin?: string) =>
   ({
     name: 'claude',
-    own: (r) => claudeOwn(r.config),
     reads: claudeReads,
     command: (_r, io) => {
       const requestFile = io?.requestFile;
@@ -369,6 +376,52 @@ const withHeardFiles = (job: RunnerOps, spec: HarnessSpec, root: string) =>
       ),
   }) satisfies RunnerOps as RunnerOps;
 
+/** What the ended job whose run file is `run` left for the host to take back (`leftRecordOf`). */
+const jobRecordOf = (run: ReturnType<typeof endedRun>) => run && leftRecordOf(run, run.nativeId, run.resumeFrom);
+
+/**
+ * The jobs' runner `job`, its release taking the job's conversation back into the host's folder and removing the job's own
+ * (`claudeTakenBack`), once the inner release has: nothing of the job runs any more then. A job still at work, which a release leaves
+ * alone, is left whole.
+ */
+const withRecordsTaken = (job: RunnerOps, spec: HarnessSpec, root: string) =>
+  ({
+    ...job,
+    release: (session, task) =>
+      verbOf(job, 'release')(session, task).pipe(
+        Effect.tap(() =>
+          Effect.suspend(() => claudeTakenBack('release', session.sessionId, jobRecordOf(endedRun(spec, root, session.sessionId)))),
+        ),
+      ),
+  }) satisfies RunnerOps as RunnerOps;
+
+/**
+ * The conversation `resumeFrom` copied into the host's folder from each run that ended under it and was not released yet, so a session
+ * that resumes it now finds all of it. The run's own folder stays for its release.
+ */
+const copiedBefore = (spec: HarnessSpec, root: string, resumeFrom: string) => {
+  const held = [...everyRun(root).values()].filter((run) => run.sessionId === resumeFrom && !isOpen(run.state));
+  const left = [...endedRunsOf(spec, root, resumeFrom).map(jobRecordOf), ...held.map(attachedRecordOf)];
+  for (const record of left) if (record !== undefined) recordsTaken(record, true);
+};
+
+/**
+ * Forgetting a session of the runner `ops`: its conversation taken back first, unless `dry`, where no release had; and beside what the
+ * jobs' runner removes, a held session's own folder, once it has ended.
+ */
+const forgetOf = (ops: RunnerOps, spec: HarnessSpec, root: string) =>
+  ((session, { dry }) =>
+    Effect.gen(function* () {
+      const { run, own } = filesOf(root, session.name);
+      const held = readRun(run);
+      const ended = held !== undefined && isOpen(held.state) ? undefined : held;
+      const left = ended === undefined ? jobRecordOf(endedRun(spec, root, session.name)) : attachedRecordOf(ended);
+      if (!dry) yield* claudeTakenBack('forget', session.name, left);
+      const gone = yield* verbOf(ops, 'forget')(session, { dry });
+      const beside = yield* forgetFiles(spec.name, ended === undefined ? [] : [own], () => [], dry);
+      return { ...gone, files: [...gone.files, ...beside.files] };
+    })) satisfies NonNullable<RunnerOps['forget']>;
+
 /**
  * The verb `verb` of `ops`, one of the runners this module composes, each of which gives it: a runner without it was composed
  * wrong, and is thrown naming the verb rather than called as absent.
@@ -384,7 +437,7 @@ const verbOf = <K extends keyof RunnerOps>(ops: RunnerOps, verb: K) => {
 const unhanded = (root: string) => (cause: unknown) =>
   new RunnerError({
     verb: 'spawn',
-    message: `the copies of Claude Code's sign-ins a walled session reads could not be written under ${root}: ${cause instanceof Error ? cause.message : String(cause)}. Make that path a folder the engine can write, then start it again.`,
+    message: `what a walled Claude Code session is started with, the copies of its sign-ins and the conversation it resumes, could not be written under ${root}: ${cause instanceof Error ? cause.message : String(cause)}. Make that path a folder the engine can write, then start it again.`,
     ...(refusedOsError(cause) ? { refused: true } : {}),
   });
 
@@ -394,9 +447,10 @@ const unhanded = (root: string) => (cause: unknown) =>
  * (`LONG_LIVED_UNHELD`). Every verb is the jobs' runner's, each look reading a job's bridge file and hold file into its sighting
  * (`withBridgeFiles`, `withHoldFiles`) and the engine's pass copying what it heard to the store (`withHeardFiles`). A spawn the backend
  * walls is first handed copies of the sign-ins it may read (`claudeHandedOn`), a refresh once sent not cut by an interruption, and is
- * refused where they cannot be written. `quota` asks Claude Code for the plan's usage through the Agent SDK (`claudeQuota`), of the Claude
- * Code its jobs run, a token's answer carrying what the store's sessions last heard (`claudeHeardFile`), and `answer` is the holder's,
- * where this engine holds the sessions.
+ * refused where they cannot be written. A session that has ended has its conversation taken back at its release (`withRecordsTaken`), or
+ * before that at the start of one that resumes it (`copiedBefore`). `quota` asks Claude Code for the plan's usage through the Agent SDK
+ * (`claudeQuota`), of the Claude Code its jobs run, a token's answer carrying what the store's sessions last heard (`claudeHeardFile`), and
+ * `answer` is the holder's, where this engine holds the sessions.
  * @param options The runner's store root, the Claude Code it runs, and the bounds and scope parent its jobs are given.
  * @param attached The attached sessions this process holds; absent where it holds none, so a long-lived task is refused.
  */
@@ -414,12 +468,18 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
     options.harnessBin,
   );
   const scoped = options.backend ? { backend: options.backend } : {};
-  const plain = withHeardFiles(withHoldFiles(withBridgeFiles(detachedOps(spec, root, scoped), root), spec, root), spec, root);
+  const jobs = withRecordsTaken(detachedOps(spec, root, scoped), spec, root);
+  const plain = withHeardFiles(withHoldFiles(withBridgeFiles(jobs, root), spec, root), spec, root);
   const job = attached ? withAttached(plain, attached) : plain;
   const plainFind = detachedFind(spec, root);
-  const handed = claudeHandedOn(options.backend, { root, executable: options.claudeExecutable, harnessBin: options.harnessBin });
+  const handedOn = claudeHandedOn(options.backend, { root, executable: options.claudeExecutable, harnessBin: options.harnessBin });
+  const handed = async (r: SpawnRequest) => {
+    if (r.resumeFrom !== undefined) copiedBefore(spec, root, r.resumeFrom);
+    return handedOn(r);
+  };
   return {
     ...job,
+    forget: forgetOf(job, spec, root),
     find: (name) => (attached?.has(name) ? Effect.succeed({ sessionId: name }) : plainFind(name)),
     spawn: (r) =>
       r.restartPolicy === 'Always' && !attachedLongLived(r, attached)

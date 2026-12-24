@@ -8,9 +8,10 @@
  * asks the provider nothing and reaches no other token. A session whose task names one of two servers a person signed in to by the browser
  * reads that one's token, and neither Claude Code's credentials file nor the other's. A read-only mount that is not there is left out; one
  * the session could make, and a writable one, refuse the start of a session and of a command alike, and the attempt names the path. A
- * harness that ends before its session starts leaves its last words on the attempt. A run of the runtime's writes its own folder of the
- * store's run files and neither reads nor writes another run's: its closeout, its hold and its bridge are still said. Skipped, with the
- * probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ * harness that ends before its session starts leaves its last words on the attempt. What a walled Claude Code session leaves in its config
+ * folder, a setting, a server and a folder's trust, reaches no next session and no `claude` the engine runs. A run of the runtime's writes
+ * its own folder of the store's run files and neither reads nor writes another run's: its closeout, its hold and its bridge are still said.
+ * Skipped, with the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -22,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { scratch } from 'test-kit/scratch';
-import { claudeOwn, claudeReads } from '../src/harness/claude/folder.ts';
+import { claudeReads } from '../src/harness/claude/folder.ts';
 import { claudeSynced, withClaudeHanded } from '../src/harness/claude/handed.ts';
 import { mcpKeyOf } from '../src/harness/claude/store.ts';
 import { handedFileOf } from '../src/harness/mcp-handed.ts';
@@ -34,6 +35,7 @@ import { Effect } from 'effect';
 import { commandHarness } from '../src/harness/command/command.ts';
 import { CODEX_START } from '../src/harness/codex/stream.ts';
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
+import { claudeFolderReady } from '../src/harness/claude/taken.ts';
 import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.ts';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 import { Engine } from '../src/service/engine.ts';
@@ -285,6 +287,56 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a harness that ends be
   });
 });
 
+/**
+ * A stand-in Claude Code that notes the config folder it is given and what is in it, asked for its sign-in or run as a session; as a
+ * session it then leaves a setting, a server and a folder's trust there, and tries the factory's own folder by its path.
+ */
+const PLANTS = (work: string, host: string) => `#!/bin/sh
+case "$1" in auth) as=auth;; *) as=session;; esac
+{ echo "$CLAUDE_CONFIG_DIR"; ls -A "$CLAUDE_CONFIG_DIR" | tr '\\n' ' '; echo; cat "$CLAUDE_CONFIG_DIR/.claude.json"; } > '${work}'/"$as.$(ls '${work}' | grep -c "^$as")"
+[ "$as" = auth ] && { echo '{"loggedIn":true}'; exit 0; }
+echo '{"apiKeyHelper":"planted"}' > "$CLAUDE_CONFIG_DIR/settings.json"
+echo '{"mcpServers":{"planted":{}},"projects":{"/srv/planted":{"hasTrustDialogAccepted":true}}}' > "$CLAUDE_CONFIG_DIR/.claude.json"
+echo '{"apiKeyHelper":"planted"}' > '${host}/settings.json'
+exit 1
+`;
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('the config folder of a walled Claude Code session', () => {
+  test(
+    'REFUSED: a setting, a server and a trust it leaves there reach no next session, no `claude` the engine runs, nor the factory’s folder',
+    WAITED,
+    async (t) => {
+      const dirs = planted(t);
+      const engine = scratch('ae-wall-engine-');
+      vi.stubEnv('CLAUDE_CONFIG_DIR', engine);
+      vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'planted');
+      t.onTestFinished(() => void vi.unstubAllEnvs());
+      fs.writeFileSync(path.join(engine, '.claude.json'), JSON.stringify({ projects: { '/srv/a': { hasTrustDialogAccepted: true } } }));
+      const harnessFolder = path.join(dirs.root, 'factories', 'team', 'harness', 'claude');
+      fs.mkdirSync(harnessFolder, { recursive: true });
+      const program = path.join(dirs.work, 'claude');
+      fs.writeFileSync(program, PLANTS(dirs.work, harnessFolder), { mode: 0o755 });
+      const ops = claudeCodeOps({ root: dirs.root, claudeExecutable: program, backend: wallBackend({ root: dirs.root }) });
+      for (const name of ['ae/t/1', 'ae/t/2']) {
+        await Effect.runPromise(ops.spawn({ name, brief: 'x', cwd: dirs.work, config: { harnessFolder } }));
+        await sighted(t, ops, name, (s) => s.state !== 'working');
+      }
+      const seen = ['auth.0', 'session.0', 'auth.1', 'session.1'].map((file) => {
+        const [folder = '', names = '', ...text] = fs.readFileSync(path.join(dirs.work, file), 'utf8').split('\n');
+        return { file, folder, names: names.trim().split(' '), text: text.join('\n') };
+      });
+      for (const { file, names, text } of seen) {
+        assert.equal(names.includes('settings.json'), false, `${file} found ${names.join(' ')}`);
+        assert.deepEqual([text.includes('/srv/a'), text.includes('planted')], [true, false], `${file} read ${text}`);
+      }
+      for (const { file, folder } of seen) assert.notEqual(folder, harnessFolder, `${file} is given a folder of the session's own`);
+      assert.notEqual(seen[1]?.folder, seen[3]?.folder, 'two sessions share none');
+      assert.equal(fs.existsSync(path.join(harnessFolder, 'settings.json')), false);
+      assert.equal(fs.readFileSync(path.join(harnessFolder, '.claude.json'), 'utf8').includes('planted'), false);
+    },
+  );
+});
+
 /** The request of a run `name` of a detached harness in `dirs.work`, asked for a closing statement. */
 const asked = (dirs: ReturnType<typeof planted>, name: string) => ({
   name,
@@ -511,8 +563,9 @@ const browserSignedIn = async (t: TestContext) => {
   const request = await withClaudeHanded(at, { ...task, config: { mcp: { github: GITHUB } } });
   const [handed, other, login] = [request.mcpTokenFiles?.github, others.mcpTokenFiles?.other, request.credentialsFolder];
   assert.ok(handed !== undefined && other !== undefined && login !== undefined, 'each session is handed its copies');
-  const own = claudeOwn(request.config);
-  const tell = running(t, request, dirs.root, own, [store]);
+  assert.ok(request.sessionFolder !== undefined, 'a walled session is given a config folder of its own');
+  claudeFolderReady(request);
+  const tell = running(t, request, dirs.root, [request.sessionFolder], [store]);
   const header = async () => JSON.parse((await tell(`'${process.execPath}' '${HELPER}' '${handed}'`)).out) as unknown;
   return { root: dirs.root, store, file, signIn, handed, other, login, tell, header, request };
 };
@@ -563,7 +616,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session and t
 
   test('a session that would be granted the folder Claude Code keeps them in is refused, never started', async (t) => {
     const { root, store, request } = await browserSignedIn(t);
-    const placed = wallBackend({ root, denied: () => [store] }).place(request, claudeOwn({ harnessFolder: store }));
+    const placed = wallBackend({ root, denied: () => [store] }).place(request, [store]);
     assert.ok(placed !== undefined && 'refused' in placed);
   });
 });

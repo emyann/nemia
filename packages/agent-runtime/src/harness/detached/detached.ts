@@ -23,7 +23,7 @@ import path from 'node:path';
 import type { Denial, Sighting, SpentSoFar, Usage } from '../../core/index.ts';
 import { RunnerError, type RunnerOps, type SpawnRequest, type TranscriptEvent } from '../seam.ts';
 import { forgetFiles, keptOf } from '../forget.ts';
-import { readTranscript } from '../transcript.ts';
+import { readTranscript, type RecordFolders } from '../transcript.ts';
 import { countRead, readText } from '../../core/engine/tally.ts';
 import { instantNow } from '../../core/engine/now.ts';
 import { elapsedMs, type Instant } from '../../core/clock.ts';
@@ -125,15 +125,15 @@ export type HarnessSpec = {
    * and may read the disk to find it, as `prepare` does; `events` is pure, given the line parsed, the
    * byte offset it starts at, and the file, for a refusal to name. Absent, the runner has no `transcript`, and `logs` is what it gives.
    * `records`, optional, finds the record of many sessions in one pass, each id's paths, where `file` asked once an id would
-   * list the harness's folders once an id. `file` and `records` are given the harness folders the runs' tasks ran under
-   * (`RunFile.harnessFolder`), where their records are looked for beside the harness's own.
+   * list the harness's folders once an id. `file` and `records` are given the folders the runs' own files
+   * name (`RecordFolders`), where their records are looked for before the harness's own.
    * `spent`, optional, is what the session at work has spent so far by its record `file`, as the harness wrote it there at or after
    * `since`, the run's start in ms (`Sighting.spent`); a throw is a line of it that does not decode.
    */
   transcript?: {
-    file: (nativeId: string, harnessFolder?: string) => string | undefined;
+    file: (nativeId: string, folders?: RecordFolders) => string | undefined;
     events: (entry: unknown, offset: number, file: string) => TranscriptEvent[];
-    records?: (nativeIds: readonly string[], harnessFolders?: readonly string[]) => Map<string, string[]>;
+    records?: (nativeIds: readonly string[], folders?: readonly RecordFolders[]) => Map<string, string[]>;
     spent?: (file: string, since: number) => SpentSoFar | undefined;
   };
   /**
@@ -288,7 +288,7 @@ const sightingOf = (
  */
 const spentOf = (spec: HarnessSpec, run: RunFile) => {
   const read = spec.transcript?.spent;
-  const file = read && run.nativeId && run.capUsd !== undefined ? spec.transcript?.file(run.nativeId, run.harnessFolder) : undefined;
+  const file = read && run.nativeId && run.capUsd !== undefined ? spec.transcript?.file(run.nativeId, run) : undefined;
   if (!read || file === undefined) return undefined;
   try {
     const spent = read(file, startOf(run));
@@ -311,8 +311,11 @@ const withSpent = (spec: HarnessSpec, run: RunFile, sighting: Sighting, warning?
 /** The spend cap a request asked for, as its run file keeps it (`RunFile.capUsd`): none where it asked none. */
 const capOf = (r: SpawnRequest) => (r.config?.budgetUsd !== undefined ? { capUsd: r.config.budgetUsd } : {});
 
-/** The harness folder a request ran its session under, as its run file keeps it (`RunFile.harnessFolder`): none where it asked none. */
-const folderOf = (r: SpawnRequest) => (r.config?.harnessFolder !== undefined ? { harnessFolder: r.config.harnessFolder } : {});
+/** The folders a request's session leaves its record in, as its run file keeps them (`RecordFolders`): none where it asked none. */
+const folderOf = (r: SpawnRequest) => ({
+  ...(r.config?.harnessFolder !== undefined ? { harnessFolder: r.config.harnessFolder } : {}),
+  ...(r.sessionFolder !== undefined ? { sessionFolder: r.sessionFolder } : {}),
+});
 
 /** The file a command's worker reads once at its exit, for a spec that runs a task's command and a task that names one. */
 const terminationOf = (spec: HarnessSpec, r: SpawnRequest) =>
@@ -388,8 +391,13 @@ const ANSWER_FILE = 'closeout.json';
  */
 const NO_RUN_FILES = [`.${ANSWER_FILE}`, '.schema.json', '.mcp.json', '.request.json'];
 
-/** The path of the run of `spec` under `name` in its harness's folder, with no end: what each of its files is named from. */
-const runPathOf = (spec: Pick<HarnessSpec, 'name'>, root: string, name: string) => path.join(root, 'runs', spec.name, safe(name));
+/**
+ * The path of the run of `spec` under `name` in its harness's folder, with no end: what each of its files is named from.
+ * @param spec The harness, by its name.
+ * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
+ * @param name The run's name.
+ */
+export const runPathOf = (spec: Pick<HarnessSpec, 'name'>, root: string, name: string) => path.join(root, 'runs', spec.name, safe(name));
 
 /**
  * Where the session of the run of `spec` under `name` wrote `file` (`writtenFile`), for its runner to read as what a session wrote.
@@ -567,6 +575,43 @@ const runNamed = (spec: HarnessSpec, root: string, name: string) => {
   return (at && 'run' in at ? { name, run: at.run } : undefined) satisfies Run | undefined;
 };
 
+/** Every run whose file in `dir`, a harness's folder of them, reads. */
+const runsIn = (dir: string) => {
+  if (!fs.existsSync(dir)) return [];
+  const out: Run[] = [];
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.json') || NO_RUN_FILES.some((end) => f.endsWith(end))) continue;
+    try {
+      const run = runFileIn(readText(path.join(dir, f)));
+      if (typeof run !== 'string' && run.name) out.push({ name: run.name, run });
+    } catch {}
+  }
+  return out;
+};
+
+/**
+ * The run file of the run of `spec` under `name`, once it has ended (`wordOf`); undefined while it is at work, and where there is none.
+ * @param spec The harness whose run it is.
+ * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
+ * @param name The run's name.
+ */
+export const endedRun = (spec: HarnessSpec, root: string, name: string) => {
+  const run = runNamed(spec, root, name)?.run;
+  return run !== undefined && wordOf(spec, root, name, run, instantNow()) !== 'working' ? run : undefined;
+};
+
+/**
+ * The run files of the runs of `spec` that have ended under the harness's own id `nativeId`, the one started first first.
+ * @param spec The harness whose runs are looked in.
+ * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
+ * @param nativeId The harness's own session id.
+ */
+export const endedRunsOf = (spec: HarnessSpec, root: string, nativeId: string) =>
+  runsIn(path.join(root, 'runs', spec.name))
+    .filter(({ name, run }) => run.nativeId === nativeId && wordOf(spec, root, name, run, instantNow()) !== 'working')
+    .sort((a, b) => startOf(a.run) - startOf(b.run))
+    .map(({ run }) => run);
+
 /** The file a run's `stream` is kept whole in, beside its run file in `dir`. */
 const streamFileOf = (dir: string, name: string, stream: StreamName) => path.join(dir, `${safe(name)}.${stream}`);
 
@@ -582,12 +627,9 @@ const outputOps = (spec: HarnessSpec, dir: string) =>
       }
     : {}) satisfies Pick<RunnerOps, 'output'>;
 
-/** The harness folders the sessions ran under, each once, as their run files keep them: a session with no run file names none. */
-const foldersOf = (spec: HarnessSpec, root: string, sessions: readonly { name: string }[]) => [
-  ...new Set(
-    sessions.flatMap((s) => (fs.existsSync(runFileOf(spec, root, s.name)) ? (runNamed(spec, root, s.name)?.run.harnessFolder ?? []) : [])),
-  ),
-];
+/** The folders the sessions left their records in, as their run files keep them: a session with no run file names none. */
+const foldersOf = (spec: HarnessSpec, root: string, sessions: readonly { name: string }[]) =>
+  sessions.flatMap((s) => (fs.existsSync(runFileOf(spec, root, s.name)) ? (runNamed(spec, root, s.name)?.run ?? []) : []));
 
 /**
  * What a detached runner keeps of a session, off one listing of its run folder: `files`, the session's run file and every file
@@ -689,7 +731,7 @@ const transcriptOf = (spec: HarnessSpec, root: string, reader: NonNullable<Harne
       try: async () => {
         const hit = runNamed(spec, root, sessionId);
         const nativeId = hit ? hit.run.nativeId : sessionId;
-        return readTranscript(nativeId ? reader.file(nativeId, hit?.run.harnessFolder) : undefined, after, reader.events);
+        return readTranscript(nativeId ? reader.file(nativeId, hit?.run) : undefined, after, reader.events);
       },
       catch: (cause) =>
         new RunnerError({ verb: 'transcript', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` }),
@@ -708,7 +750,7 @@ const followOps = (spec: HarnessSpec, root: string, dir: string) => {
     return {
       state: stateOfWord(wordOf(spec, root, name, at.run, instantNow())),
       ...(at.run.nativeId ? { nativeId: at.run.nativeId } : {}),
-      ...(at.run.harnessFolder ? { harnessFolder: at.run.harnessFolder } : {}),
+      folders: at.run,
     };
   };
   return {
@@ -958,7 +1000,7 @@ const LEFT_RUNNING = (name: string, { group, scope }: Left) => {
   );
 };
 
-/** What a request's run file keeps of what it asked: its termination message, its spend cap and its harness folder. */
+/** What a request's run file keeps of what it asked: its termination message, its spend cap and its folders. */
 const askedOf = (spec: HarnessSpec, r: SpawnRequest) => ({ ...terminationOf(spec, r), ...capOf(r), ...folderOf(r) });
 
 /** The run a request resumes and the cost it carries, where the harness carries one across a resume. */
@@ -996,18 +1038,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
   const launchedFile = (name: string) => besideRun(spec, root, name, LAUNCHED_END);
   const saidFiles = (name: string) => saidFilesAt(path.join(dir, safe(name)), spec.streams);
 
-  const readAll = () => {
-    if (!fs.existsSync(dir)) return [];
-    const out: Run[] = [];
-    for (const f of fs.readdirSync(dir)) {
-      if (!f.endsWith('.json') || NO_RUN_FILES.some((end) => f.endsWith(end))) continue;
-      try {
-        const run = runFileIn(readText(path.join(dir, f)));
-        if (typeof run !== 'string' && run.name) out.push({ name: run.name, run });
-      } catch {}
-    }
-    return out;
-  };
+  const readAll = () => runsIn(dir);
 
   const outputs: SaidMemo = new Map();
   const outputOf = (name: string, run: RunFile, word: string) =>

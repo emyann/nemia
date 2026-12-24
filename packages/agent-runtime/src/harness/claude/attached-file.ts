@@ -16,9 +16,12 @@ import { Option, Schema } from 'effect';
 import type { AskQuestion, PermissionFacts, SessionAsk } from '../../core/index.ts';
 import { BridgeFactsSchema } from './session-bridge.ts';
 import { CarriedSchema } from '../detached/run-file.ts';
+import { ownFolderOf } from '../detached/own-folder.ts';
 import type { SpawnRequest } from '../seam.ts';
+import type { RecordFolders } from '../transcript.ts';
 import { IMAGE } from '../image.ts';
 import { alive, processStart } from '../../process/alive.ts';
+import { leftRecordOf } from './taken.ts';
 import { ATTACHED_STATES, attachedMove, OPEN, SIGHTED_AS, type AttachedEvent } from './attached-machine.ts';
 import {
   DRAIN_FILE,
@@ -116,17 +119,27 @@ export type AttachedFacts = typeof RunFactsSchema.Type;
 
 const RunFactsSchema = Schema.StructWithRest(Schema.Struct(runFields), looseKeys);
 
-const RequestFolder = Schema.Struct({ config: Schema.Struct({ harnessFolder: Schema.String }) });
+const RequestHarnessFolder = Schema.Struct({ config: Schema.Struct({ harnessFolder: Schema.String }) });
+const RequestSessionFolder = Schema.Struct({ sessionFolder: Schema.String });
 
 /**
- * The harness folder a session's task ran under (`config.harnessFolder`), read off the spawn its run file keeps; undefined where the
- * task had none, and for a run file written before the folders.
+ * The folders a session's record is kept in, read off the spawn its run file keeps: its own (`sessionFolder`), absent for a session of no
+ * wall and for one started before it had one, and the host's (`config.harnessFolder`), absent where the task had none.
  * @param run The session's run file.
  */
-export const harnessFolderOfRun = (run: AttachedRun | undefined) => {
+export const foldersOfRun = (run: AttachedRun | undefined) => {
   const request = run?.request;
-  return request !== undefined && Schema.is(RequestFolder)(request) ? request.config.harnessFolder : undefined;
+  return {
+    sessionFolder: Schema.is(RequestSessionFolder)(request) ? request.sessionFolder : undefined,
+    harnessFolder: Schema.is(RequestHarnessFolder)(request) ? request.config.harnessFolder : undefined,
+  } satisfies RecordFolders;
 };
+
+/**
+ * What an attached session that has ended left for the host to take back (`leftRecordOf`).
+ * @param run The session's run file.
+ */
+export const attachedRecordOf = (run: AttachedRun) => leftRecordOf(foldersOfRun(run), run.sessionId, run.request.resumeFrom);
 
 /** The folder of an engine's attached sessions: the store's drains' folder too (`drainFolder`), where they are kept beside them. */
 const attachedDir = (root: string) => drainFolder(root);
@@ -136,8 +149,9 @@ const safe = (name: string) => name.replace(/[^A-Za-z0-9._-]/g, '_');
 
 /**
  * The files of the session under `name`: its run file, its stop, the interrupt another process asks its turn's end with, the words said
- * to it, its capture, and its MCP config — which nothing writes any more, an attached session's servers riding `Options.mcpServers`
- * (`session-options.ts`), and which the spawn clears so a session started by an older runtime leaves none behind unread.
+ * to it, its capture, its own folder, the one place of the store it writes (`own`), and its MCP config — which nothing writes any more, an
+ * attached session's servers riding `Options.mcpServers` (`session-options.ts`), and which the spawn clears so a session started by an
+ * older runtime leaves none behind unread.
  * @param root The engine's store root, under which the attached sessions' folder is.
  * @param name The session's name, the engine's `ae/<task>/<n>`.
  */
@@ -152,6 +166,7 @@ export const filesOf = (root: string, name: string) => {
     answers: `${base}.answers.jsonl`,
     out: `${base}.out.jsonl`,
     mcp: `${base}.mcp.json`,
+    own: ownFolderOf(base),
   };
 };
 

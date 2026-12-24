@@ -63,7 +63,8 @@ import {
   writeRun,
   type AttachedFacts,
   type AttachedRun,
-  harnessFolderOfRun,
+  foldersOfRun,
+  attachedRecordOf,
 } from './attached-file.ts';
 import {
   cutTurn,
@@ -82,6 +83,9 @@ import {
 } from './attached-session.ts';
 import type { Backend } from '../backend.ts';
 import { endScopeIn, inUseIn, scopeLeft } from '../cgroup.ts';
+import { removeWhole } from '../forget.ts';
+import { groupLeft } from '../detached/left.ts';
+import { claudeTakenBack, recordsTaken } from './taken.ts';
 import { sessionDrainFile, sessionDrainOf } from '../../core/engine/drain.ts';
 import { cutWords } from '../../core/restart.ts';
 import { IN_TURN, LET_GO, OPEN } from './attached-machine.ts';
@@ -359,13 +363,28 @@ export const letGoOf = (
   });
 
 /**
+ * What the run file of `run` keeps of its request once it is taken up on `given`: the folders its session runs under and its record is in
+ * from now on. A session that ran in the host's folder until now, started before one had a folder of its own, is given its conversation
+ * from there, so the host had it resume it (`resumeFrom`), and takes it back as grown.
+ */
+const requestTakenUp = (run: AttachedRun, given: SpawnRequest) => {
+  const { sessionFolder: ran, ...request } = run.request;
+  if (given.sessionFolder === undefined) return request;
+  const config = { ...(request.config as object | undefined), harnessFolder: given.config?.harnessFolder };
+  const resumeFrom = ran === undefined && run.sessionId !== undefined ? { resumeFrom: run.sessionId } : {};
+  return { ...request, config, sessionFolder: given.sessionFolder, ...resumeFrom };
+};
+
+/**
  * How a holder takes up a session left behind under `root` (*Taken up*): what is left of its Claude Code's process group and of its
  * scope killed (`endScopeOf`), then
  * ended `canceled` where it was stopped, `failed` where it never named its session, `failed` with `limit: 'budget'` where its attempt
  * has spent its cap (`resumedRequest`), and else resumed by `start` under the same session id, with what is left of its cap — or
  * ended `failed` where `start` refuses it (a memory limit this host can no longer hold), so the next look does not take it up again. Its
  * servers' tokens and its login's copy are worked out again and refreshed where due (`withTokensGiven`, `handed`), never read off the
- * request it kept; a holder that let go meanwhile (`holds`) starts nothing, and leaves the run to the next one.
+ * request it kept, and so is its config folder, made anew with the conversation of the one it ran under (`claudeFolderReady`), or that
+ * conversation taken back where no wall holds it any more; a holder that let go meanwhile (`holds`) starts nothing, and leaves the run to
+ * the next one.
  */
 const adoptIn =
   (
@@ -389,8 +408,10 @@ const adoptIn =
     if (stopped(run) || !run.sessionId) return void writeRun(root, mine, stopped(run) ? 'canceled' : 'failed');
     if (given === undefined) return void writeRun(root, { ...mine, limit: 'budget' }, 'failed');
     if (!holds()) return;
+    const left = attachedRecordOf(run);
+    if (given.sessionFolder === undefined && left !== undefined) recordsTaken(left);
     try {
-      start(given, mine, noteOf(run), run.sessionId, false, true);
+      start(given, { ...mine, request: requestTakenUp(run, given) }, noteOf(run), run.sessionId, false, true);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       writeRun(root, mine, 'failed');
@@ -559,16 +580,27 @@ const failed = (verb: string) => (cause: unknown) =>
 
 /**
  * The holder's `release`: of a session that has ended (not `isOpen`), what is left in its scope (`scopeLeft`) killed, failing while it
- * held anything, so the engine asks again on its next pass and lets the session go once its scope is empty.
+ * held anything, so the engine asks again on its next pass and lets the session go once its scope is empty. Then nothing of the session
+ * runs, its process group read too where it left a conversation, and that is taken back (`claudeTakenBack`).
  */
 const releaseOn = (root: string) =>
   ((session) =>
     Effect.try({
       try: () => {
         const run = readRun(filesOf(root, session.sessionId).run);
-        if (run === undefined || isOpen(run.state)) return;
+        if (run === undefined || isOpen(run.state)) return undefined;
         const left = scopeLeft(run.cgroup);
-        if (left === undefined) return;
+        const record = attachedRecordOf(run);
+        const group =
+          record && run.childPid !== undefined
+            ? groupLeft({ pid: run.childPid, ...(run.childStart === undefined ? {} : { start: run.childStart }) })
+            : undefined;
+        if (left === undefined && group === undefined) return record;
+        killGroup(group);
+        if (left === undefined)
+          throw new Error(
+            `\`${run.name}\` has ended, and its Claude Code's process group ${group} still held a process: it was killed, and the next pass asks again until it is empty.`,
+          );
         endScopeIn(left.folder, 'SIGKILL');
         throw new Error(
           `\`${run.name}\` has ended, and its scope ${left.folder} still held pids ${left.pids.join(', ')}: they were killed, and the next` +
@@ -576,7 +608,7 @@ const releaseOn = (root: string) =>
         );
       },
       catch: failed('release'),
-    })) satisfies NonNullable<RunnerOps['release']>;
+    }).pipe(Effect.flatMap((record) => claudeTakenBack('release', session.sessionId, record)))) satisfies NonNullable<RunnerOps['release']>;
 
 /**
  * The refusal of an interrupt of session `name`, which is not answering: there is no turn to end.
@@ -603,8 +635,9 @@ const opsOf = (
     spawn: (r) =>
       Effect.try({
         try: () => {
-          const { run: runFile, out, stop, interrupt, say, mcp, asks, answers } = filesOf(root, r.name);
-          for (const f of [runFile, out, stop, interrupt, say, mcp, asks, answers]) fs.rmSync(f, { force: true });
+          const { own, ...files } = filesOf(root, r.name);
+          for (const f of Object.values(files)) fs.rmSync(f, { force: true });
+          removeWhole(own);
           const run: AttachedFacts = {
             name: r.name,
             ...thisHolder(),
@@ -640,7 +673,7 @@ const opsOf = (
         try: () => {
           const held = readRun(filesOf(root, name).run);
           const id = held?.sessionId;
-          return readTranscript(id ? claudeTranscriptFile(id, harnessFolderOfRun(held)) : undefined, after, claudeTranscriptEvents);
+          return readTranscript(id ? claudeTranscriptFile(id, foldersOfRun(held)) : undefined, after, claudeTranscriptEvents);
         },
         catch: failed('transcript'),
       }),

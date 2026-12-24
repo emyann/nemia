@@ -100,7 +100,8 @@ const NO_MOVES: readonly AddOnToMove[] = [];
 
 /**
  * The dry run of `ask` on `factory` with the add-ons `moves` moved too, read each time it is asked; none until a factory is picked.
- * While a new ask is out, the last plan asked with the same moves stays.
+ * While a new ask is out, the last plan asked with the same moves stays. The window left and come back to asks nothing again: a refused
+ * read asked again loses its refusal, and the add-ons to move would go and come back; the api holds a filing to its plan's digest.
  */
 const planQuery = (factory: string, ask: FactoryUpgradeWrite | null, moves: readonly AddOnToMove[]) => ({
   queryKey: ['upgrade-plan', factory, moves, ask] as const,
@@ -109,6 +110,8 @@ const planQuery = (factory: string, ask: FactoryUpgradeWrite | null, moves: read
   retry: false,
   gcTime: 0,
   staleTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
 });
 
 /**

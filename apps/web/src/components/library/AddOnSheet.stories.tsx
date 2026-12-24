@@ -62,12 +62,11 @@ export const Refused: Story = {
   },
 };
 
+/** The plan of the add with the factory's other add-ons moved, its template kept at its version. */
+const PLAN = upgradePlan({ name: 'forge', from: '2.0.0', to: '2.0.0', addOns: [{ name: 'inspect', to: '1.2.0' }, ...PLANNED_MOVES] });
+
 /** The factory's other add-ons must move too: the dry run is refused until they are asked. */
-const behind = {
-  msw: {
-    handlers: [upgradeHandler(upgradePlan({ addOns: [{ name: 'inspect', to: '1.2.0' }, ...PLANNED_MOVES] }), undefined, BEHIND)],
-  },
-};
+const behind = { msw: { handlers: [upgradeHandler(PLAN, undefined, BEHIND)] } };
 
 /** The sheet once it names the add-ons to move. */
 const needing = async () => {

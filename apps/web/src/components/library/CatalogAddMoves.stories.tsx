@@ -154,6 +154,23 @@ export const OtherFactory: Story = {
   },
 };
 
+/** The window left and come back to: the add-ons to move stay as they are, the focus on their press, and nothing is asked again. */
+export const WindowBack: Story = {
+  play: async () => {
+    const open = await picked('data-upgrade-moves-press');
+    const press = open.querySelector<HTMLElement>('[data-upgrade-moves-press]')!;
+    press.focus();
+    filed.previewed = null;
+    window.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    await expect(open.querySelector('[data-upgrade-moves-press]')).toBe(press);
+    await expect(open.querySelector('[data-add-on-reading]')).toBeNull();
+    await expect(document.activeElement).toBe(press);
+    await expect(filed.previewed).toBeNull();
+    atRest();
+  },
+};
+
 /** A refusal no move settles: the api's words, and no press offers to move anything. */
 export const AddOnStuck: Story = {
   parameters: { msw: { handlers: [upgradeHandler(PLAN, undefined, STUCK)] } },

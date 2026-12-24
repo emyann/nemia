@@ -756,7 +756,8 @@ export const factoryTemplate = {
 /** A factory, its rules, its instruction and the lines a person types for it (`/api/factories`). */
 export const factories = {
   /** Every factory, the default one among them (`GET /api/factories`), every page. */
-  listAll: () => everyPage((asked) => call((c) => c.factories.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(FactoryList))),
+  listAll: (signal?: AbortSignal) =>
+    everyPage((asked) => call((c) => c.factories.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(FactoryList), signal)),
   /**
    * A factory filed (`POST /api/factories`): by its name, with the volumes the body names, none where it names none, made from the
    * template it names.
@@ -765,7 +766,7 @@ export const factories = {
   /** The factory `name`. */
   get: (name: string) => call((c) => c.factories.get({ params: { name } }), read(Factory)),
   /** The lines a person types for every factory, by name, the default factory first: `GET /api/factorycommands`. */
-  commandsAll: () => call((c) => c.factories.commandsAll(), read(AllFactoryCommands)),
+  commandsAll: (signal?: AbortSignal) => call((c) => c.factories.commandsAll(), read(AllFactoryCommands), signal),
   /** The permission rules of the factory `name`'s settings files, and what each step of its workflows can reach. */
   permissions: (name: string) => call((c) => c.factories.permissions({ params: { name } }), read(FactoryPermissions)),
   /** The words of the factory `name`: its rules, what every agent hired into it is told, and its instruction, what Nemia is to know. */

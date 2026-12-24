@@ -3,7 +3,7 @@
  * Shift+Enter makes a new line — with no stop, a session's turn being the engine's to end and not a reader's. What is the step's alone
  * is here: the mutation that posts the words (`sayToStep`), which calls the package's own `say()` so the words go to the session
  * through its harness and onto the step's record; the line that says what a terminal would type instead; and a refusal shown as the api
- * said it, the package's words or the engine's, with the words it refused put back in the field to send again (`start`).
+ * said it, the package's words or the engine's. The composer holds the words while they are out, and keeps those refused to send again.
  *
  * It is drawn only while there is a session to say anything to (`sayable`). Where there is none, the stopped band stands in its place
  * and says so once (`SessionBand`), rather than a switched-off box saying the same thing in a second voice.
@@ -40,19 +40,16 @@ export function SessionComposer({ runId, step, line, onSaid }: Props) {
       void queryClient.invalidateQueries({ queryKey: ['runs', runId], exact: true });
     },
   });
-  const refused = send.isError ? (send.variables ?? '') : '';
 
   return (
     <section aria-label={`Say something to ${step}`} className="flex shrink-0 flex-col gap-2">
       <Composer
-        key={`${send.failureCount}`}
-        start={refused}
         marks={MARKS}
         label="Message"
         placeholder={`Say something to ${step}`}
         off={false}
         sendLabel="Send"
-        onSend={(words) => send.mutate(words)}
+        onSend={(words) => send.mutateAsync(words)}
       />
       <p className="min-w-0 truncate text-body-small text-on-surface-variant">
         as <code className="font-mono">{line}</code>

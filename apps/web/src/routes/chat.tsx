@@ -22,7 +22,7 @@ function ChatPage() {
   const nemia = useQuery(nemiaQuery).data;
   const open = useQuery(frameRunsQuery(Route.fullPath)).data;
   const now = new Date(useNow(30_000));
-  const presence = presenceOf(chat.state.presence, chat.kept !== null, open?.counts.waiting ?? 0, chat.state.events);
+  const presence = presenceOf(chat.state.presence, chat.kept.length > 0, open?.counts.waiting ?? 0, chat.state.events);
 
   return (
     <ScanLines className="flex min-h-0 flex-1 flex-col">

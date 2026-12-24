@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { FactoryProposals } from '@/components/factory/FactoryProposals';
 import { factoriesQuery } from '@/lib/api/factories';
+import { ensured } from '@/lib/ensured';
 import { proposalsQuery } from '@/lib/api/proposals';
 import { proposalsSearch } from '@/lib/proposals';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -16,7 +17,7 @@ export const Route = createFileRoute('/factories/$factory_/proposals/')({
   staticData: { frame: 'wide' },
   validateSearch: (search) => proposalsSearch(search),
   loader: async ({ context, params }) => {
-    const factories = await context.queryClient.ensureQueryData(factoriesQuery);
+    const factories = await ensured(() => context.queryClient.ensureQueryData(factoriesQuery));
     if (factories.some((f) => f.name === params.factory && !f.default))
       await context.queryClient.prefetchQuery(proposalsQuery(params.factory));
   },

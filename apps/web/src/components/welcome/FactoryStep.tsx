@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { Milestone } from 'objects';
-import { CutButton, PageName, TextLink, CutPress } from '@/components/look';
+import { CutButton, PageName, Pending, TextLink, CutPress } from '@/components/look';
+import { Body } from '@/components/ui/ds';
 import { useHerSheet } from '@/components/frame/HerSheet';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { milestonesQuery } from '@/lib/api/readiness';
@@ -25,6 +26,7 @@ const WATCH_EVERY_MS = 3_000;
 export function FactoryStep() {
   const her = useHerSheet();
   const [way, setWay] = useState<FactoryWay | undefined>(undefined);
+  const [asked, setAsked] = useState(false);
   const [made, setMade] = useState<{ how: FactoryMade; name: string } | undefined>(undefined);
   const { data: templates } = useSuspenseQuery(templatesQuery);
   const milestones = useSuspenseQuery({
@@ -54,12 +56,13 @@ export function FactoryStep() {
         <>
           <FactoryWays value={way} onChange={setWay} />
           {screen === 'nemia' && (
-            <section data-factory-panel="nemia" className="flex flex-col items-start gap-3">
-              <p className="m-0 text-body-medium text-on-surface-variant">This page moves on once she makes it.</p>
-              <CutPress data-factory-talk onPress={her.show}>
-                Talk to Nemia
-              </CutPress>
-            </section>
+            <NemiaPanel
+              waiting={asked || her.open}
+              onTalk={() => {
+                setAsked(true);
+                her.show();
+              }}
+            />
           )}
           {screen === 'form' && (
             <section data-factory-panel="form">
@@ -80,6 +83,26 @@ export function FactoryStep() {
         )}
       </footer>
     </article>
+  );
+}
+
+/**
+ * The panel of Talk to Nemia: the press that opens her chat, under what this page does next, or, once she was asked (`waiting`), the
+ * wait for the factory she makes.
+ */
+function NemiaPanel({ waiting, onTalk }: { waiting: boolean; onTalk: () => void }) {
+  return (
+    <section data-factory-panel="nemia" className="flex flex-col items-start gap-3">
+      <div role="status" className="flex items-center gap-2 text-on-surface-variant">
+        {waiting && <Pending />}
+        <Body size="medium" component="p" className="m-0">
+          {waiting ? 'Waiting for your factory…' : 'This page moves on once she makes it.'}
+        </Body>
+      </div>
+      <CutPress data-factory-talk onPress={onTalk}>
+        Talk to Nemia
+      </CutPress>
+    </section>
   );
 }
 

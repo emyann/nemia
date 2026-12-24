@@ -1,10 +1,15 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { atRest } from '../../../.storybook/play';
+import { Button } from '@/components/ui/ds';
 import type { ConversationItem } from '@/lib/conversation';
 import { Talk, TalkEmpty } from './Talk';
 
 /**
- * The family's talk: an item of every kind at once, the line over what is new, the compact density, a message being written, and the
- * empty shell.
+ * The family's talk: an item of every kind at once, the line over what is new, the compact density, a message being written, the
+ * empty shell, words just sent, which rise in once and stand still when they are taken, and a line for what is under way. The move is
+ * read by `test/e2e/motion.test.ts`, moving and still.
  */
 const meta: Meta = { title: 'Run/Talk' };
 export default meta;
@@ -153,4 +158,85 @@ export const Empty: StoryObj = {
       </TalkEmpty>
     </div>
   ),
+};
+
+/** Words of the person's, the `n`th: being sent, or taken, under the id the conversation gives them. */
+const words = (n: number, sending: boolean) =>
+  ({
+    kind: 'said',
+    id: sending ? `sending:${n}` : `p:sent-${n}`,
+    who: 'You',
+    at: '2026-10-15T17:43:00.000Z',
+    text: `Land the run first, then the card (${n}).`,
+    markdown: false,
+    yours: true,
+    links: [],
+    ...(sending ? { sending: true as const } : {}),
+  }) satisfies ConversationItem<Own>;
+
+/** Words sent: they rise in from the send and say they are being sent; taken, they stand where they stood. */
+export const Sent: StoryObj<{ taken: number }> = {
+  args: { taken: 0 },
+  render: ({ taken: from }) => {
+    const [sent, setSent] = useState(from);
+    const [taken, setTaken] = useState(from);
+    const own = Array.from({ length: sent }, (_, at) => words(at + 1, at >= taken));
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          <Button variant="outlined" size="xsmall" onPress={() => setSent(sent + 1)}>
+            Send
+          </Button>
+          <Button variant="outlined" size="xsmall" onPress={() => setTaken(sent)}>
+            Take
+          </Button>
+        </div>
+        <div style={PANEL}>
+          <Talk
+            items={[...ITEMS.slice(0, 3), ...own]}
+            marks="chat"
+            label="Nemia's talk"
+            backLabel="Earlier messages"
+            newAt={null}
+            unread={0}
+            readable={null}
+            onRead={() => {}}
+          />
+        </div>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Take' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-chat-sending]')).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-chat-sending]')).toHaveTextContent('Sending…'));
+    await expect(canvas.getAllByText(/^Land the run first/)).toHaveLength(2);
+    atRest();
+  },
+};
+
+/** Something is under way with nothing of it to draw yet: the caller's words, under all the rest. */
+export const Waiting: StoryObj<{ waiting: string }> = {
+  args: { waiting: 'Answering…' },
+  render: ({ waiting }) => (
+    <div style={PANEL}>
+      <Talk
+        items={ITEMS.slice(0, 1)}
+        marks="chat"
+        label="Nemia's talk"
+        backLabel="Earlier messages"
+        newAt={null}
+        unread={0}
+        readable={null}
+        onRead={() => {}}
+        waiting={waiting}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-chat-waiting]')).toHaveTextContent('Answering…');
+  },
 };

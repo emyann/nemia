@@ -406,6 +406,7 @@ const factoryOn = (name: string, repos: string[], error: string | null = null) =
     workflowRepos: {},
     access: 'record' as const,
     firstWorkflow: null,
+    apply: 'applied' as const,
     template: null,
   }) satisfies Factory;
 const FACTORIES = [factoryOn('default', ['/code/app']), factoryOn('solo', ['/r/a']), factoryOn('pair', ['/r/a', '/r/b'])];

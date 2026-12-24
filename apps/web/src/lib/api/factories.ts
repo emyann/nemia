@@ -7,6 +7,8 @@
  */
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { Schema } from 'effect';
+import type { FactoryApply } from '../../../contracts/factory-apply.contract.ts';
+import { factoryApply } from './factoryApply.ts';
 import { UnreadAnswer } from './read.ts';
 import { SIGN_IN_HELD } from './signInHeld.ts';
 import { askOnMount } from './mounted.ts';
@@ -123,6 +125,8 @@ export type Factory = {
   access: AccessMode;
   /** The workflow a first card on it runs in, null where it names none (`firstWorkflowOf`). */
   firstWorkflow: string | null;
+  /** Where the last change filed to it stands: still being applied, held, or applied (`factoryApply`). */
+  apply: FactoryApply;
   /** How it comes to land as a clone of its template's followed host would: absent where its template follows none. */
   follow?: NonNullable<FactoryCommands['follow']>;
 };
@@ -166,6 +170,12 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
     workflowRepos: { ...spec.workflowRepos },
     access: spec.access ?? 'record',
     firstWorkflow: spec.firstWorkflow ?? null,
+    apply: factoryApply({
+      templated: spec.template !== undefined,
+      generation: factory.metadata.generation ?? 1,
+      observed: status.observedGeneration ?? null,
+      applied: status.conditions.find((c) => c.type === 'Applied')?.status ?? null,
+    }),
     ...(commands.follow === undefined ? {} : { follow: commands.follow }),
     volumes: spec.volumes.map((v) => ({
       path: v.path,
@@ -178,24 +188,30 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
   };
 };
 
-/** The lines of every factory by name, in one read. */
-const commandsByName = async () => new Map((await factories.commandsAll()).items.map((item) => [item.name, item.commands]));
+/** The lines of every factory by name, in one read, which `signal` aborts. */
+const commandsByName = async (signal?: AbortSignal) =>
+  new Map((await factories.commandsAll(signal)).items.map((item) => [item.name, item.commands]));
+
+/** How often the factories are read again while a change filed to one is being applied, in ms. */
+export const APPLY_EVERY_MS = 2_000;
 
 /**
- * The factories: the default factory first, then each in the store, each with its lines. Not polled: a factory changes when
- * a person runs the CLI's `factory`. Read again on each visit, unless a
+ * The factories: the default factory first, then each in the store, each with its lines. Read again every
+ * `APPLY_EVERY_MS` while a change filed to one of them is being applied, since the feed has no line for a clean merge, and not
+ * polled otherwise: a factory changes when a person runs the CLI's `factory`. Read again on each visit, unless a
  * loader read it a moment before (`askOnMount`). A factory filed between the list's read and the lines' read has no lines
  * yet, and is left out until the next read.
  */
 export const factoriesQuery = queryOptions({
   queryKey: ['factories'],
-  queryFn: async () => {
-    const [listed, commands] = await Promise.all([factories.listAll(), commandsByName()]);
+  queryFn: async ({ signal }) => {
+    const [listed, commands] = await Promise.all([factories.listAll(signal), commandsByName(signal)]);
     return listed.items.flatMap((factory) => {
       const lines = commands.get(factory.metadata.name);
       return lines === undefined ? [] : [factoryViewOf(factory, lines)];
     });
   },
+  refetchInterval: (query) => (query.state.data?.some((factory) => factory.apply === 'applying') ? APPLY_EVERY_MS : false),
   refetchOnMount: askOnMount,
 });
 

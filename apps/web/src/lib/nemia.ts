@@ -122,15 +122,17 @@ export const PRUNE_WORDS = 'Ask her to forget or correct one.';
 
 /**
  * The one line under her name in her chat's header, off what the api answers of her and where she is (`presence`): `Stuck`
- * while her session is not up and the api says why no message starts it, `Down` while it is not up and nothing says why (before the first
- * read, or her chat unread), `Resting` where one would, `Answering` while a turn is in progress, else
+ * while her session is not up and the api says why no message starts it, `Down` while it is not up and nothing says why (her chat
+ * could not be read), `Reading…` before the first read, `Resting` where one would, `Answering` while a turn is in progress, else
  * `Up`, each followed by what her sessions cost where the api counted it. The cost is what her ended sessions cost, whole
  * (`spendWords`, which the header carries as its title), never a day's: nothing the board reads counts a day of hers.
  * @param nemia What the api answers of her, or undefined while it is unread.
  * @param presence Where she is: down, answering, or with a message not sent.
+ * @param reading Whether her chat is still being read for the first time, when nothing says yet where she is; false by default.
  */
-export function chatHeaderLine(nemia: NemiaStatus | undefined, presence: Presence) {
+export function chatHeaderLine(nemia: NemiaStatus | undefined, presence: Presence, reading = false) {
   const spent = nemia?.spend ? ` · ${dollars(nemia.spend.usd)}` : '';
+  if (reading) return `Reading…${spent}`;
   if (presence.down) return `${presence.cannotStart === null ? 'Down' : 'Stuck'}${spent}`;
   if (presence.resting) return `Resting${spent}`;
   if (presence.answering) return `Answering${spent}`;
@@ -146,9 +148,11 @@ export function chatHeaderLine(nemia: NemiaStatus | undefined, presence: Presenc
  * @param presence Where she is: down, answering, or with a message not sent.
  * @param asking Whether one question of hers waits on the person; false by default.
  * @param refused Whether the api answered and refused the message this browser keeps; false by default.
+ * @param reading Whether her chat is still being read for the first time, when nothing says yet where she is; false by default.
  */
-export function composerWords(presence: Presence, asking = false, refused = false) {
+export function composerWords(presence: Presence, asking = false, refused = false, reading = false) {
   if (presence.notSent) return refused ? 'Send again, edit or discard the message above' : 'Waiting for the daemon';
+  if (reading) return 'Ask Nemia';
   if (presence.down) return 'Write now; she reads it later';
   if (presence.resting) return 'Write to wake her';
   if (asking) return 'Or answer in your own words';

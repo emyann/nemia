@@ -13,8 +13,8 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { Checkbox, Radio, RadioGroup } from '@/components/ui/ds';
-import { CutBubble, CutTag, TEXT_LINK, PendingButton } from '@/components/look';
+import { Body, Checkbox, Radio, RadioGroup } from '@/components/ui/ds';
+import { CutBubble, CutTag, TEXT_LINK, Pending, PendingButton } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { askAnswered, askState, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';
@@ -165,6 +165,20 @@ export function AskChose({ ask }: { ask: Ask }) {
   );
 }
 
+/** The words the person answered the ask with in the composer, while they are out: where the line of what they chose will stand. */
+function AskAnswering({ answering }: { answering: ChatAnswering }) {
+  const words = answering.picks[0]?.words;
+  if (words === undefined || answering.write.kind !== 'out') return null;
+  return (
+    <div data-chat-answering role="status" className="flex min-w-0 items-start gap-2 text-on-surface-variant">
+      <Pending size={16} />
+      <Body size="small" component="span" className="min-w-0 break-words">
+        Sending: {words}
+      </Body>
+    </div>
+  );
+}
+
 /** The one question's options as rows, several of them where it takes several: a checkbox each, a radio each otherwise. */
 function Options({ question, pick, onPick }: { question: AskQuestion; pick: AskPick; onPick: (pick: AskPick) => void }) {
   const chosen = pick.labels ?? [];
@@ -246,6 +260,7 @@ export function ChatAsk({
             </PendingButton>
             <AskLinks text={ask.text} />
           </div>
+          {answering !== undefined && <AskAnswering answering={answering} />}
           {answering?.write.kind === 'refused' && <Refusal error={answering.write.error} not="Not answered" />}
         </>
       )}

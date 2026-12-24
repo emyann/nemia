@@ -1358,6 +1358,24 @@ describe('toAdmit with a long wait raised: a task of a low priority is never kep
     assert.deepEqual(toAdmit(views, rule, HALF_HOUR - 1).admit, ['later']);
     assert.deepEqual(toAdmit(views, rule, HALF_HOUR).admit, ['first']);
   });
+  test('raised above the steps in flight, its memory is held for it: small ones behind it wait, where raised level with them they take it', () => {
+    const ask = (id: string, filed: number, priority: number, memory: string) => {
+      const view = queued(id, filed, 'a', priority);
+      return { ...view, state: { ...view.state, resources: { requests: { memory } } } } satisfies AdmissionView;
+    };
+    const small = [ask('review', 2, 1, '1Gi'), ask('another', 3, 1, '1Gi')];
+    const build = live('build', 'working');
+    const running = { ...build, state: { ...build.state, resources: { requests: { memory: '4Gi' } } } } satisfies AdmissionView;
+    const waiting = [ask('first', 0, 0, '4Gi'), ...small];
+    const views = [running, ...waiting];
+    const machine = () => ({ totalBytes: 7 * GI, availableBytes: 3 * GI, reservedBytes: 0 });
+    const level = { ...under(5), machine, raised: { priority: 1, afterMs: HALF_HOUR * 1000 } };
+    assert.deepEqual(toAdmit(views, level, HALF_HOUR).admit, ['review', 'another']);
+    const above = { ...level, raised: { ...level.raised, priority: 2 } };
+    assert.deepEqual(toAdmit(views, above, HALF_HOUR).admit, []);
+    const ended = { ...above, machine: () => ({ ...machine(), availableBytes: 7 * GI }) };
+    assert.deepEqual(toAdmit(waiting, ended, HALF_HOUR).admit, ['first', 'review', 'another']);
+  });
   test("a check's and a person's turn still go before it, and it takes no room kept for a person", () => {
     const check = queued('check', 9, 'a', 2);
     assert.deepEqual(toAdmit([first, check], raising, HALF_HOUR).admit, ['check']);

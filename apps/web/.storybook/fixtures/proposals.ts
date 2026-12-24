@@ -13,6 +13,7 @@ import { OWNER_USER, PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from '
 import type { InboxEntry } from '../../src/lib/api/inbox';
 import { definitionNowKey } from '../../src/lib/api/proposals';
 import type { ProposalListed } from '../../src/lib/proposals';
+import type { FactoryApply } from '../../contracts/factory-apply.contract';
 
 /** The factory every fixture here is in. */
 export const FACTORY = 'nemia';
@@ -78,6 +79,7 @@ export const factoryView = (name: string, isDefault = false) => ({
   template: null,
   untrusted: [],
   upgrade: null,
+  apply: 'applied' as FactoryApply,
   volumes: [],
   costLines: {},
   workflowRepos: { build: 'nemia' },

@@ -5,7 +5,7 @@ import { askPairing, claimPairing } from '@/lib/api/pairing';
 import { signIn } from '@/lib/api/session';
 import { pairingRead } from '@/lib/pairingRead';
 import { clientNameOf } from '@/lib/setup';
-import { PendingButton } from '@/components/look';
+import { Pending, PendingButton } from '@/components/look';
 
 /** How often a pairing's claim is asked again while it waits on the person, in milliseconds. */
 const CLAIM_EVERY_MS = 2_000;
@@ -23,8 +23,8 @@ const statusOf = (error: unknown) => {
 const failureOf = (keep: Error | null, claimed: Error | null) => (keep ?? claimed)?.message;
 
 /**
- * A pairing asked for, waiting: the code the person approves, large, and the command that approves it at the server's shell; whether it
- * waits or was approved and is being signed in.
+ * A pairing asked for, waiting: the code the person approves, large, and the command that approves it at the server's shell; and, with
+ * the wait's glyph, whether it waits or was approved and is being signed in, which holds until the page has loaded again.
  */
 function PairCode({ code, approved }: { code: string; approved: boolean }) {
   return (
@@ -36,7 +36,8 @@ function PairCode({ code, approved }: { code: string; approved: boolean }) {
       >
         {code}
       </p>
-      <p data-pair-said className="text-body-small text-on-surface-variant" aria-live="polite">
+      <p data-pair-said className="flex items-center gap-2 text-body-small text-on-surface-variant" aria-live="polite">
+        <Pending size={16} />
         {approved ? 'Approved. Signing in…' : 'Waiting for approval…'}
       </p>
     </div>
@@ -79,7 +80,7 @@ export function PairBrowser() {
     ask.mutate();
   };
 
-  if (asked !== undefined && !lapsed && !failed) return <PairCode code={asked.code} approved={send.isPending} />;
+  if (asked !== undefined && !lapsed && !failed) return <PairCode code={asked.code} approved={send.isPending || send.isSuccess} />;
   return (
     <div data-pair-browser={failed ? 'failed' : lapsed ? 'lapsed' : 'idle'} className="flex flex-col gap-2">
       {failed && (

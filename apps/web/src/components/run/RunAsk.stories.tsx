@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/ds';
 import { RunAsk } from './RunAsk';
 import type { RunDetail } from '@/lib/runView';
 import { clientFor, FAILED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
+import { CODES, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 
 /** What a run asks of a person, in one frame: the gate's words and its one filled action. */
 const meta: Meta<{ run: RunDetail; width: number }> = {
@@ -32,6 +33,24 @@ export const AtItsGate: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-run-ask]').length).toBe(1);
     await expect(canvasElement.querySelector('[data-run-ask-form] [data-gate-place="page"]')).not.toBeNull();
+  },
+};
+
+/** A run torn down after its check failed, its files kept: the api names no step waiting on you, and still takes a try. */
+const TORN_DOWN = {
+  ...FAILED,
+  waitingOnYou: [],
+  pruned: { at: '2026-11-11T09:00:00.000Z', worktrees: [{ path: '/wf/worktrees/r-1/design', bytes: 48_000_000 }], artifacts: null },
+  steps: FAILED.steps.map((step) => ({ ...step, ...stepOf(CODES.refused, [tryOf(1, CODES.refused, true, null)]), name: step.name })),
+} satisfies RunDetail;
+
+/** A torn-down run offers its retry again. */
+export const TornDown: Story = {
+  args: { run: TORN_DOWN, width: 640 },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-run-ask]').length).toBe(1);
+    await expect(canvasElement.querySelector('[data-run-ask-form]')).not.toBeNull();
+    await expect(canvas.getByRole('button', { name: /try again/i })).toBeVisible();
   },
 };
 

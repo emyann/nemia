@@ -18,7 +18,7 @@ export type AskFacts = {
   readonly filesGone: boolean;
   /** Whether the api names the step among those that wait on a person (`waitingOnYou`). */
   readonly named: boolean;
-  /** Whether the step's own state is one that waits on a person (`waitsOnYou`). */
+  /** Whether the step's own state is one that waits on a person (`waitsOnPerson`). */
   readonly waits: boolean;
 };
 

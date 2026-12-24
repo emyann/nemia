@@ -33,11 +33,14 @@ import {
   dropRunStatus,
   keepSteps,
   plantCard,
+  plantDuties,
   plantRun,
   plantRunStatus,
   plantRow,
   dropCard,
   dropRow,
+  RunId,
+  runDoorAt,
 } from 'agent-orchestrator/testing';
 
 /** Waits for `ok`, read every 20 ms, said as `what` if it never comes. */
@@ -405,6 +408,24 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
       'the approval is written to the run, and it leaves the waiting once judged',
     );
     assert.deepEqual(changes(w.events, other), ['ADDED'], 'the run still waiting has no change');
+  } finally {
+    await w.stop();
+  }
+});
+
+test('a watch of the runs that owe a duty sends a run ADDED when it is asked, and DELETED when it is answered', async (t) => {
+  gatedRun(t, 'w-owes');
+  plantDuties(root, 'w-owes', [{ name: 'preview-gone', phase: 'teardown', program: 'preview' }]);
+  await passed(runtime);
+  const w = await watch(t, '/api/runs?watch=true&fieldSelector=status.owes%3Dpreview-gone');
+  try {
+    assert.deepEqual(await w.initial(), [], 'not asked, it owes nothing');
+    await runDoorAt(root, (door) => door.duties.ask(RunId.read('w-owes'), 'teardown', null));
+    await waitFor(t, () => changes(w.events, 'w-owes').includes('ADDED'), 'the run is sent once it is asked');
+    const answer = { status: 'True', message: '', at: '2026-11-05T07:00:00.000Z', by: 'preview' } as const;
+    await runDoorAt(root, (door) => door.duties.answer(RunId.read('w-owes'), 'preview-gone', answer));
+    await waitFor(t, () => changes(w.events, 'w-owes').includes('DELETED'), 'and leaves once it is answered');
+    assert.deepEqual(changes(w.events, 'w-owes'), ['ADDED', 'DELETED']);
   } finally {
     await w.stop();
   }

@@ -600,6 +600,7 @@ describe("a store's runs read on the list and on a run's page: each summarized w
         onDisk: { worktrees: false, files: false },
         setup: run.status.setup,
         teardown: null,
+        owes: [],
         waiting: null,
         holdUntil: [],
         holding: null,

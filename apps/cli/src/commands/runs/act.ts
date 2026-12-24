@@ -10,7 +10,9 @@ import {
   isConditionReason,
   DEFAULT_NAMESPACE,
   DRY_RUN_ALL,
+  type Run,
   type RunConditionWritten,
+  type RunDutyWritten,
   type Event,
   type FeedWait,
   HOLD_WORDS,
@@ -199,31 +201,61 @@ export const conditionLines = ({ condition: c }: RunConditionWritten, runId: str
         `   the next tick ${c.status === 'True' ? `goes on past ${step}'s check` : c.status === 'False' ? `refuses ${step}'s check, as a failed check is` : `leaves ${step} waiting`}`,
       ];
 
+/** The status, the words and the reason a line writes, whichever form it takes. */
+const writtenIn = (args: Args) => {
+  const typed = textArg(args, 'status');
+  const status = typed === 'True' ? 'True' : typed === 'False' ? 'False' : 'Unknown';
+  const said = textArg(args, 'reason');
+  const reason = said !== undefined && isConditionReason(said) ? { reason: said } : {};
+  return { status, message: textArg(args, 'message') ?? '', ...reason } as const;
+};
+
 /**
- * `nemia condition <runId> <step> <name> --status …`: the condition written for the try the step is on, or the one `--try` names (the api
- * refuses any other).
+ * What `nemia condition <runId> <duty>` prints of a duty answered: where it stands, for which asking, and what comes of it.
+ * @param written The answer of the api.
+ * @param runId The run's id.
+ */
+export const dutyLines = ({ duty }: RunDutyWritten, runId: string) => [
+  `${runId}  ${duty.name}: ${duty.state} for try ${duty.try}`,
+  duty.state === 'done'
+    ? `   the run's ${duty.phase} goes on without waiting for it`
+    : `   the run still waits for it: nemia condition ${runId} ${duty.name} --status True says it is done`,
+];
+
+/** The duty `duty` of `run` answered, for the asking it is on, or the one `--try` names (the api refuses any other). */
+const dutyAnswered = async (args: Args, run: Run, duty: string) => {
+  const { name, namespace = DEFAULT_NAMESPACE } = run.metadata;
+  const given = textArg(args, 'try');
+  const found = [...run.status.setup, ...(run.status.teardown?.duties ?? [])].find((d) => d.name === duty);
+  const tried = given === undefined ? (found?.asked?.try ?? 1) : Number(given);
+  const written = await asked('condition', (c) =>
+    c.runs.duty({ params: { namespace, name, condition: duty }, payload: { ...writtenIn(args), try: tried } }),
+  );
+  said(dutyLines(written, name));
+  return 0;
+};
+
+/**
+ * `nemia condition <runId> [<step>] <name> --status …`: the condition written for the try the step is on, or the one `--try` names (the
+ * api refuses any other); with no step, the run's duty of that name answered (`dutyAnswered`).
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function condition(args: Args) {
   const name = runOf(args);
   const step = textArg(args, 'step') ?? '';
   const run = wholeOf(await asked('condition', (c) => c.runs.show({ params: { name }, query: {} })));
+  const named = textArg(args, 'condition');
+  if (named === undefined) return await dutyAnswered(args, run, step);
   const namespace = run.metadata.namespace ?? DEFAULT_NAMESPACE;
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
-  const status = textArg(args, 'status') === 'True' ? 'True' : textArg(args, 'status') === 'False' ? 'False' : 'Unknown';
-  const saidReason = textArg(args, 'reason');
-  const reason = saidReason !== undefined && isConditionReason(saidReason) ? saidReason : undefined;
   const unblock = CHECK_UNBLOCKS.find((u) => u === textArg(args, 'unblock'));
-  const named = textArg(args, 'condition') ?? '';
   const written = await asked('condition', (c) =>
     c.runs.condition({
       params: { namespace, name, step, condition: named },
       payload: {
-        status,
+        ...writtenIn(args),
         try: tried,
-        message: textArg(args, 'message') ?? '',
-        ...(reason === undefined ? {} : { reason }),
         ...(unblock === undefined ? {} : { unblock }),
       },
     }),

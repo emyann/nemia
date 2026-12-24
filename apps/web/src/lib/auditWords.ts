@@ -111,6 +111,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'runs.approve': ['approve', 'approve', 'a step of the run'],
   'runs.route': ['send', 'route', 'a step of the run'],
   'runs.condition': ['report', 'report on', 'a step of the run'],
+  'runs.duty': ['report', 'report on', 'a duty of the run'],
   'runs.say': ['say', 'tell', 'a step of the run'],
   'files.upload': ['add', 'add', 'a file'],
   'files.link': ['key', 'create', 'a link to upload a file'],

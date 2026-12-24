@@ -1,5 +1,6 @@
 /**
- * The board's list of the runs, the RunList asked by a field (`GET /api/runs?fieldSelector=status.state…` or `status.outcome…`): the runs
+ * The board's list of the runs, the RunList asked by a field (`GET /api/runs?fieldSelector=status.state…`, `status.outcome…` or
+ * `status.owes=<duty>`): the runs
  * not finished by name and the finished newest first by when their work stopped, those of one outcome too, a page at a time by their own
  * token, each kept to its namespace; a plain list carries no frame; a selector that is none is a 422; and the three reads it replaced are
  * gone, 404.
@@ -12,7 +13,7 @@ import path from 'node:path';
 import type { RunList } from 'objects';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keepSteps, plantRun, plantRunStatus, runStatusText, testPlace } from 'agent-orchestrator/testing';
+import { keepSteps, plantDuties, plantRun, plantRunStatus, RunId, runDoorAt, runStatusText, testPlace } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../app.ts';
 import { Engine } from '../store.ts';
 import { passed } from '../../test/passed.ts';
@@ -143,11 +144,31 @@ test("a namespace's list by state keeps its factory's runs, and default those wh
   assert.deepEqual(plain.metadata.counts, { waiting: 0, inFlight: 1, finished: 2 });
 });
 
+test('the runs that owe a duty are asked by its name, each saying what it owes; one that was not asked, or has done it, is not among them', async () => {
+  for (const id of ['l-moves', 'l-asks', 'l-first'])
+    plantDuties(root, id, [{ name: 'preview-gone', phase: 'teardown', program: 'preview' }]);
+  assert.deepEqual(namesOf(await read<RunList>('/api/runs?fieldSelector=status.owes%3Dpreview-gone')), []);
+  for (const id of ['l-moves', 'l-first']) await runDoorAt(root, (door) => door.duties.ask(RunId.read(id), 'teardown', null));
+  const owing = await read<RunList>('/api/runs?fieldSelector=status.owes%3Dpreview-gone');
+  assert.deepEqual(
+    owing.items.map((item) => [item.metadata.name, item.status.owes]),
+    [
+      ['l-first', ['preview-gone']],
+      ['l-moves', ['preview-gone']],
+    ],
+  );
+  const answer = { status: 'True', message: '', at: at(55), by: 'preview' } as const;
+  await runDoorAt(root, (door) => door.duties.answer(RunId.read('l-first'), 'preview-gone', answer));
+  assert.deepEqual(namesOf(await read<RunList>('/api/runs?fieldSelector=status.owes%3Dpreview-gone')), ['l-moves']);
+  assert.ok(!namesOf(await read<RunList>('/api/runs?fieldSelector=status.owes!%3Dpreview-gone')).includes('l-moves'));
+});
+
 test('REFUSED 422: a fieldSelector that is none of the forms, and a token of the other order', async () => {
   for (const query of [
     'fieldSelector=spec.repo%3Dx',
     'fieldSelector=status.state%3Ddone',
     'fieldSelector=status.outcome%3Ddone',
+    'fieldSelector=status.owes%3Dpreview-gone,status.owes%3Ddatabase',
     'fieldSelector=status.state%3Dwaiting,status.state%3DinFlight',
   ]) {
     const res = await app().request(`/api/runs?${query}`);

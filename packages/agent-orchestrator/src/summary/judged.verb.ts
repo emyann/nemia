@@ -32,7 +32,7 @@ import { asksOfAPerson, RUN_PHASE_IN_PLAY } from '../phase/phase.ts';
 import { waitingSinceOf } from '../timeline/index.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import type { StepSpec } from '../step/step.ts';
-import type { ConditionWriter } from '../program/program.ts';
+import type { ProgramStanding } from '../program/program.ts';
 import type { CheckVerdict } from '../check/index.ts';
 import {
   runCodes,
@@ -583,8 +583,10 @@ export type JudgeHow = {
   config?: Settings;
   /** The store's runs as the caller listed them, the checkout's claims read among them (`ListReadingHow`'s `store`); left out, listed. */
   store?: () => readonly Run[];
-  /** Who writes each condition in the run's factory (`ListReadingHow`'s `writerOf`); left out, a step says no more than that it runs. */
-  writerOf?: ((condition: string) => ConditionWriter) | undefined;
+  /**
+   * Where the programs of the run's factory stand (`ListReadingHow`'s `programs`); left out, a step says no more than what it waits for.
+   */
+  programs?: readonly ProgramStanding[] | undefined;
 };
 
 /** Whether the tick may still lift the hold on its own: it names runs or cards, and none waits on a person. */
@@ -621,7 +623,7 @@ export const judge = Effect.fn('judge')(function* (
   names: readonly string[],
   held: readonly StepSpec[] | null,
   views: Views,
-  { reader, git, standings = () => [], parent, parents, config, store, writerOf }: JudgeHow,
+  { reader, git, standings = () => [], parent, parents, config, store, programs }: JudgeHow,
 ) {
   const steps = judgedSteps(run, held);
   const shown = [...steps, ...names.filter((name) => !steps.some((s) => s.name === name)).map(bare)];
@@ -636,7 +638,7 @@ export const judge = Effect.fn('judge')(function* (
     ...(parent ? { parent } : {}),
     ...(parents ? { parents } : {}),
     ...(store ? { store } : {}),
-    writerOf,
+    programs,
   });
   const { status, ready, check, retry, round } = read.assessed;
   const waiting = runWaitingOf(run, read.waiting);

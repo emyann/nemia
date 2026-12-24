@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { Option, Result, Schema } from 'effect';
-import { PROPOSAL_PHASES } from 'objects';
+import { ProgramDuty, PROPOSAL_PHASES } from 'objects';
 import {
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
@@ -78,7 +78,16 @@ const TreeWiringSchema = Schema.StructWithRest(
     triggers: Schema.optionalKey(Schema.Record(Schema.String, CardTriggerSchema)),
     labelValues: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
     requiredLabels: Schema.optionalKey(Schema.Array(Schema.String)),
-    programs: Schema.optionalKey(Schema.Record(Schema.String, Schema.Struct({ run: Schema.String, writes: Schema.Array(Schema.String) }))),
+    programs: Schema.optionalKey(
+      Schema.Record(
+        Schema.String,
+        Schema.Struct({
+          run: Schema.String,
+          writes: Schema.Array(Schema.String),
+          duties: Schema.optionalKey(Schema.Array(ProgramDuty)),
+        }),
+      ),
+    ),
     radius: Schema.optionalKey(
       Schema.Struct({
         agentFacing: Schema.Array(Schema.String),

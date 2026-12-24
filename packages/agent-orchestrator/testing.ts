@@ -27,6 +27,7 @@ import {
   volumesGiven,
 } from './src/factory/door/factories.store.ts';
 import { workedOnNone } from './src/factory/factory.store.ts';
+import { dutiesMadeIn } from './src/runs/duties.store.ts';
 import { factoriesDirAt } from './src/factory/factory.store.ts';
 import { wire } from './src/factory/wiring/wire.verb.ts';
 import { ownAgentRefusal } from './src/factory/wiring/own-agent.store.ts';
@@ -107,6 +108,9 @@ import { CardName } from './src/inbox/inbox.model.ts';
 import { thawed } from './src/runs/kept-runs.store.ts';
 import { taskEntriesInserted, taskEventRows } from './src/task-events/task-events.store.ts';
 export { taskStoreOps } from './src/runtime-client.ts';
+
+/** A run's id as the Run door takes it. */
+export { RunId } from './src/record/record.model.ts';
 
 /**
  * A program over the Factory door run at once at the store `home` (`StoreRoot`), a refusal thrown as itself: how a test reads and writes
@@ -896,6 +900,28 @@ export const plantRun = (root: string, id: string, text: string) => {
     ),
   );
 };
+
+/**
+ * Duties planted on a run of the store `root`, as a start freezes a factory's programs' (`frozenDuties`): each by its name, its phase and
+ * the program that holds it, required and not asked yet.
+ * @param root The store's root folder.
+ * @param id The run's id, whose row is there.
+ * @param duties The duties to plant.
+ */
+export const plantDuties = (
+  root: string,
+  id: string,
+  duties: ReadonlyArray<{ readonly name: string; readonly phase: 'setup' | 'teardown'; readonly program: string }>,
+) =>
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      dutiesMadeIn(
+        tx,
+        id,
+        duties.map((duty) => ({ ...duty, required: true, held: true, mark: 'idle', tries: 0, askedAt: null, answer: null })),
+      ),
+    ),
+  );
 
 /** The record at `key` in `tx`, read from the doc table the key is under. */
 const heldIn = (tx: KeyTxn, key: string) => {

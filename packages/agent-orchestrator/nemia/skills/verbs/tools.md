@@ -590,7 +590,7 @@ Its arguments:
 ## condition
 
 ```text
-  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
+  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]
     write a condition a check of the step waits on (condition: <name> in its checks:): True lets
     the step go on, False refuses it as a failed check is (it counts against retries:, then waits
     on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -607,6 +607,10 @@ Its arguments:
     <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
     says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
     writes it, at the gate or once the step is approved; a wait is met by the work it names.
+    nemia condition <runId> <name>, with no step: answer a duty a program of the factory holds in the
+    run's setup or teardown. True says it is done, and typed by a person skips it; False says it failed
+    and Unknown that it is under way, and it is owed still. Only the program that declares it now or a
+    person writes it, once it was asked; --try is the asking it speaks of, else the one it is on.
 ```
 
 Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Named as a thing to do the step asks around its gate, True says it is done and any other status that it is not, and only a person writes it. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.

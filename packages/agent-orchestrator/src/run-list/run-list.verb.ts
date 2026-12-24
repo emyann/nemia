@@ -10,14 +10,18 @@
  * revision, the list's own at the store's head. A run the controller could not judge is no `Run`: it is left out of `items` and named in
  * `unjudged` with why, never dropped with no word.
  *
- * A list asked by a field (`?fieldSelector=status.state…`, `runStateSelector`, or `status.outcome…`, `runOutcomeSelector`) is the board's:
+ * A list asked by a field (`?fieldSelector=status.state…`, `runStateSelector`, `status.outcome…`, `runOutcomeSelector`, or
+ * `status.owes=<duty>`, `runOwesSelector`) is the board's, and a program's that looks for its work:
  * it counts the runs its namespace and labels keep by state (`metadata.counts`, `GROUP BY state`) before it selects
  * (`takenBy`) and pages, orders by name — or, for a selector that takes finished runs alone (`status.state=finished`,
  * `status.outcome=<outcome>`), newest first by when their work stopped (`finished_ms`, its own token) — and lays the frame's parts on each
  * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
-import { Effect } from 'effect';
-import { ENDED, teardownIn } from '../runs/run-lists.store.ts';
+import { Effect, Schema } from 'effect';
+import { ENDED, OWES, OWES_OF, teardownIn } from '../runs/run-lists.store.ts';
+import { DUTIES_OF, dutiesFrom } from '../runs/duties.store.ts';
+import { dutyTelling } from '../duty/duty.verb.ts';
+import type { DutyTold } from '../duty/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { teardownOf } from '../teardown/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -30,13 +34,22 @@ import { listOf, selectorsRefused } from '../object/listed.verb.ts';
 import { badLimit, continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
 import { recordIn } from '../run-status/run-status.store.ts';
 import { servedStatus } from '../run-status/index.ts';
-import { finishedAfter, finishedToken, runNamespace, runOutcomeSelector, type RunSelector, runStateSelector } from './run-list.ts';
+import {
+  finishedAfter,
+  finishedToken,
+  runNamespace,
+  runOutcomeSelector,
+  runOwesSelector,
+  type RunSelector,
+  runStateSelector,
+} from './run-list.ts';
 
 export { runNamespace };
 
 /**
  * What a list of runs is asked: its namespace (none for every run), `?limit=`, `?continue=`, its label selectors, OR'd, and its
- * `?fieldSelector=`, the runs in one state (`runStateSelector`) or the finished runs of one outcome (`runOutcomeSelector`).
+ * `?fieldSelector=`, the runs in one state (`runStateSelector`) the finished runs of one outcome (`runOutcomeSelector`) or those that owe
+ * a duty (`runOwesSelector`).
  */
 export type RunQuery = {
   readonly namespace?: string | undefined;
@@ -55,9 +68,10 @@ const fieldSelectorOf = (query: RunQuery) => {
   return (
     runStateSelector(query.fieldSelector) ??
     runOutcomeSelector(query.fieldSelector) ??
+    runOwesSelector(query.fieldSelector) ??
     new Invalid({
       details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.fieldSelector' }] },
-      message: `fieldSelector ${JSON.stringify(query.fieldSelector)} is no selector of the runs: pass one term, on the run's state, status.state=<state>, status.state==<state> or status.state!=<state>, the state one of ${oneOf(RUN_STATES)}, or on a finished run's outcome, status.outcome=<outcome>, status.outcome==<outcome> or status.outcome!=<outcome>, the outcome one of ${oneOf(RUN_OUTCOMES)}; or leave fieldSelector out to list every run`,
+      message: `fieldSelector ${JSON.stringify(query.fieldSelector)} is no selector of the runs: pass one term, on the run's state, status.state=<state>, status.state==<state> or status.state!=<state>, the state one of ${oneOf(RUN_STATES)}, or on a finished run's outcome, status.outcome=<outcome>, status.outcome==<outcome> or status.outcome!=<outcome>, the outcome one of ${oneOf(RUN_OUTCOMES)}, or on a duty of its factory's programs it owes, status.owes=<duty>, status.owes==<duty> or status.owes!=<duty>; or leave fieldSelector out to list every run`,
     })
   );
 };
@@ -72,6 +86,8 @@ type PageRow = {
   readonly finished_ms: number | null;
   readonly ended: number;
   readonly teardown: string | null;
+  readonly duties: string | null;
+  readonly owes: string;
 };
 
 /**
@@ -82,11 +98,11 @@ const keptOf = (query: RunQuery) => {
   const selectors = query.labelSelector ?? [];
   const refused = selectorsRefused(selectors, 'run');
   if (refused !== undefined) return refused;
-  const labels = labelsWhere('runs', 'r', parseSelectors(selectors));
+  const labels = labelsWhere('runs', 'runs', parseSelectors(selectors));
   const params: Cell[] = [];
-  const parts = ['r.status IS NOT NULL'];
+  const parts = ['runs.status IS NOT NULL'];
   if (query.namespace !== undefined) {
-    parts.push('r.run_namespace = ?');
+    parts.push('runs.run_namespace = ?');
     params.push(query.namespace);
   }
   parts.push(labels.text);
@@ -97,13 +113,17 @@ const keptOf = (query: RunQuery) => {
 /** A run of a page: its object, decoded off its status at the row's revision, or why it is none. */
 type Answered = { readonly item: RunObject } | { readonly unjudged: RunUnjudged };
 
+/** The names the `owes` column holds. */
+const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
+
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
- * is given) with where its teardown stands laid over it, or a run left unjudged named with why.
+ * is given) with where its teardown stands and what it owes laid over it, or a run left unjudged named with why.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
+ * @param told What the duties of its factory's programs are told against.
  */
-const answeredOf = (row: PageRow, asOf: number | undefined) => {
+const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
   const record = recordIn(row.status);
   if (record === null || 'unjudged' in record)
     return {
@@ -123,37 +143,44 @@ const answeredOf = (row: PageRow, asOf: number | undefined) => {
       spec: record.spec,
       status: {
         ...servedStatus(record, asOf),
-        teardown: teardownOf({
-          ended: row.ended === 1,
-          cuts: record.spec.isolate === true,
-          found: teardownIn(row.teardown),
-        }),
+        teardown: teardownOf(
+          {
+            ended: row.ended === 1,
+            cuts: record.spec.isolate === true,
+            found: teardownIn(row.teardown),
+            duties: dutiesFrom(row.duties),
+          },
+          told,
+        ),
+        owes: [...namesIn(row.owes)],
       },
     },
   } satisfies Answered;
 };
 
 /** The objects and the unjudged runs of the page `rows`, each decoded in the order of `names`. */
-const pageAnswered = (names: readonly string[], rows: readonly PageRow[], asOf: number | undefined) => {
+const pageAnswered = Effect.fnUntraced(function* (names: readonly string[], rows: readonly PageRow[], asOf: number | undefined) {
+  const telling = yield* dutyTelling(rows.map((row) => ({ duties: dutiesFrom(row.duties) })));
   const byName = new Map(rows.map((row) => [row.name, row]));
   const items: RunObject[] = [];
   const unjudged: RunUnjudged[] = [];
   for (const name of names) {
     const row = byName.get(name);
     if (row === undefined) continue;
-    const answer = answeredOf(row, asOf);
+    const answer = answeredOf(row, asOf, telling({ id: row.name, ended: row.ended === 1, factory: row.run_namespace }));
     if (answer.item !== undefined) items.push(answer.item);
     else if (answer.unjudged !== undefined) unjudged.push(answer.unjudged);
   }
   return { items, unjudged };
-};
+});
 
 /** The finished state of a row as a query says it: its outcome where it is finished, none for a run not finished. */
-const OUTCOME = "(CASE WHEN r.state = 'finished' THEN r.outcome END)";
+const OUTCOME = "(CASE WHEN runs.state = 'finished' THEN runs.outcome END)";
 
 /** The condition and parameters of the runs a field selector takes. */
 const takenBy = (field: RunSelector) => {
-  if ('state' in field) return { text: field.equal ? 'r.state = ?' : 'r.state != ?', params: [field.state] as Cell[] };
+  if ('owes' in field) return { text: field.equal ? OWES : `NOT ${OWES}`, params: [field.owes] as Cell[] };
+  if ('state' in field) return { text: field.equal ? 'runs.state = ?' : 'runs.state != ?', params: [field.state] as Cell[] };
   return {
     text: field.equal ? `${OUTCOME} = ?` : `(${OUTCOME} IS NULL OR ${OUTCOME} != ?)`,
     params: [field.outcome] as Cell[],
@@ -163,9 +190,9 @@ const takenBy = (field: RunSelector) => {
 /** The condition and parameters of the runs past the place a page starts after: none where it starts at the first. */
 const pastOf = (after: string | { readonly name: string; readonly finishedAt: string } | undefined) => {
   if (after === undefined) return { text: [] as string[], params: [] as Cell[] };
-  if (typeof after === 'string') return { text: ['r.name > ?'], params: [after] as Cell[] };
+  if (typeof after === 'string') return { text: ['runs.name > ?'], params: [after] as Cell[] };
   const at = Date.parse(after.finishedAt);
-  return { text: ['(r.finished_ms < ? OR (r.finished_ms = ? AND r.name > ?))'], params: [at, at, after.name] as Cell[] };
+  return { text: ['(runs.finished_ms < ? OR (runs.finished_ms = ? AND runs.name > ?))'], params: [at, at, after.name] as Cell[] };
 };
 
 /** The place a page continues after, as its token says it, or why the token is refused. */
@@ -185,9 +212,9 @@ const pagedOf = Effect.fnUntraced(function* (
   const past = pastOf(after);
   const cond: string[] = [where.text, ...past.text];
   const params: Cell[] = [...where.params, ...past.params];
-  const order = finishedOrder ? 'r.finished_ms DESC, r.name' : 'r.name';
+  const order = finishedOrder ? 'runs.finished_ms DESC, runs.name' : 'runs.name';
   const listed = yield* keyspace.rows.all<{ readonly name: string; readonly finished_ms: number | null }>(
-    `SELECT r.name, r.finished_ms FROM runs AS r WHERE ${cond.join(' AND ')} ORDER BY ${order} LIMIT ?`,
+    `SELECT runs.name, runs.finished_ms FROM runs WHERE ${cond.join(' AND ')} ORDER BY ${order} LIMIT ?`,
     [...params, size + 1],
   );
   const more = listed.length > size;
@@ -197,7 +224,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (more && last !== undefined) {
     const tail = pastOf(finishedOrder ? { name: last.name, finishedAt: new Date(last.finished_ms ?? 0).toISOString() } : last.name);
     const [count] = yield* keyspace.rows.all<{ readonly n: number }>(
-      `SELECT COUNT(*) AS n FROM runs AS r WHERE ${[where.text, ...tail.text].join(' AND ')}`,
+      `SELECT COUNT(*) AS n FROM runs WHERE ${[where.text, ...tail.text].join(' AND ')}`,
       [...where.params, ...tail.params],
     );
     remaining = count?.n ?? 0;
@@ -207,7 +234,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (names.length > 0)
     rows.push(
       ...(yield* keyspace.rows.all<PageRow>(
-        `SELECT r.name, r.revision, r.run_namespace, r.state, r.status, r.finished_ms, ${ENDED} AS ended, r.teardown FROM runs AS r WHERE r.namespace = '' AND r.name IN (${names.map(() => '?').join(', ')})`,
+        `SELECT runs.name, runs.revision, runs.run_namespace, runs.state, runs.status, runs.finished_ms, ${ENDED} AS ended, runs.teardown, ${DUTIES_OF}, ${OWES_OF} FROM runs WHERE runs.namespace = '' AND runs.name IN (${names.map(() => '?').join(', ')})`,
         names,
       )),
     );
@@ -238,19 +265,19 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
   if (field === undefined) {
     const page = yield* pagedOf(keyspace, kept, asked, false);
     if (page instanceof Invalid) return yield* Effect.fail(page);
-    const { items, unjudged } = pageAnswered(page.names, page.rows, undefined);
+    const { items, unjudged } = yield* pageAnswered(page.names, page.rows, undefined);
     const answered: RunList = { ...listOf('Run', page, items, String(head)), ...(unjudged.length ? { unjudged } : {}) };
     return answered;
   }
   const now = Date.now();
   const counts = { waiting: 0, inFlight: 0, finished: 0 };
   for (const row of yield* keyspace.rows.all<{ readonly state: RunState; readonly n: number }>(
-    `SELECT r.state, COUNT(*) AS n FROM runs AS r WHERE ${kept.text} GROUP BY r.state`,
+    `SELECT runs.state, COUNT(*) AS n FROM runs WHERE ${kept.text} GROUP BY runs.state`,
     kept.params,
   ))
     counts[row.state] = row.n;
   const taken = takenBy(field);
-  const finishedOrder = field.equal && ('outcome' in field || field.state === 'finished');
+  const finishedOrder = !('owes' in field) && field.equal && ('outcome' in field || field.state === 'finished');
   const page = yield* pagedOf(
     keyspace,
     { text: `${kept.text} AND ${taken.text}`, params: [...kept.params, ...taken.params] },
@@ -258,7 +285,7 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
     finishedOrder,
   );
   if (page instanceof Invalid) return yield* Effect.fail(page);
-  const { items, unjudged } = pageAnswered(page.names, page.rows, now);
+  const { items, unjudged } = yield* pageAnswered(page.names, page.rows, now);
   const list = listOf('Run', page, items, String(head));
   return {
     ...list,

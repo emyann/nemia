@@ -8,6 +8,7 @@
 import { DEFAULT_NAMESPACE, RUN_OUTCOMES, RUN_STATES } from 'objects';
 import type { RunNamespace } from '../../contracts/run-namespace.contract.ts';
 import type { RunOutcomeSelectorOf, RunSelector } from '../../contracts/run-outcome-selector.contract.ts';
+import type { RunOwesSelectorOf } from '../../contracts/run-owes-selector.contract.ts';
 import type { RunStateSelectorOf } from '../../contracts/run-state-selector.contract.ts';
 import { Invalid } from '../refusal/refusal.ts';
 
@@ -56,6 +57,28 @@ export const runOutcomeSelector: RunOutcomeSelectorOf = (text) => {
   if (operator === null) return null;
   const outcome = outcomeOf(rest.slice(operator.length));
   return outcome === null ? null : { outcome, equal: operator !== '!=' };
+};
+
+/** Each way the duty a run owes is asked by, the longer first: `status.owes=` opens the text of `status.owes==` too. */
+const OWES_EQUAL_TWICE = 'status.owes==';
+const OWES_UNEQUAL = 'status.owes!=';
+const OWES_EQUAL = 'status.owes=';
+
+/**
+ * The selector `text` spells on what a run owes (`RunOwesSelector`): `status.owes`, then `==`, `!=` or `=`, then a duty's name; null for
+ * anything else.
+ * @param text The selector's text, as a list was asked it.
+ */
+export const runOwesSelector: RunOwesSelectorOf = (text) => {
+  const spelled = text.startsWith(OWES_EQUAL_TWICE)
+    ? { owes: text.slice(OWES_EQUAL_TWICE.length), equal: true }
+    : text.startsWith(OWES_UNEQUAL)
+      ? { owes: text.slice(OWES_UNEQUAL.length), equal: false }
+      : text.startsWith(OWES_EQUAL)
+        ? { owes: text.slice(OWES_EQUAL.length), equal: true }
+        : null;
+  if (spelled === null || spelled.owes === '' || spelled.owes.startsWith('=') || spelled.owes.includes(',')) return null;
+  return spelled;
 };
 
 /** A finished run's place in its list: its name, and when its work stopped (ISO), as its status says `finishedAt`. */

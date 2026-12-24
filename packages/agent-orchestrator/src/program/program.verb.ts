@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
+import { holdersOf, isLate, type DutyHolders } from '../duty/index.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { EngineService, asked, type Engine } from '../runtime-client.ts';
@@ -37,15 +38,13 @@ import {
   programTaskId,
   programsDue,
   isProgramTaskOf,
-  writerOfIn,
-  type ConditionWriter,
   type ProgramHeld,
   type ProgramStanding,
 } from './program.ts';
 import { admissionWords, type HeldBack } from '../list/list.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import type { Run } from '../record/record.ts';
-import type { FactoryListing, Program } from '../factory/factory.ts';
+import { DEFAULT_NAMESPACE, type FactoryListing, type Program } from '../factory/factory.ts';
 
 /** The controller's record of the tasks it filed: its file in the store. */
 const recordFile = (home: string) => path.join(home, 'programs.json');
@@ -242,6 +241,20 @@ export const standingOf = Effect.fn('standingOf')(function* (e: Engine, home: st
 });
 
 /**
+ * Who holds each duty of each factory now, off one listing: for a factory, by its name (`default` for a run that names none), the
+ * programs that declare one, nobody where it declares none or is gone, and null where it does not read, so nobody can say.
+ * @param home The store's root folder.
+ */
+export const dutyHoldersAt = Effect.fn('dutyHoldersAt')(function* (home: string) {
+  const listing = yield* listedAt(home);
+  return (factory: string | undefined) => {
+    const found = listing.find((l) => l.name === (factory ?? DEFAULT_NAMESPACE));
+    const holders: DutyHolders = found === undefined ? new Map() : 'error' in found ? null : holdersOf(found.programs ?? {});
+    return holders;
+  };
+});
+
+/**
  * Where every factory's programs stand, by the factory's name (`standingOf` over what the store's factories declare). Read once for a
  * listing of runs, only by a caller whose runs wait on a condition.
  * @param e The engine the programs' tasks are read from.
@@ -252,21 +265,35 @@ export const programsStanding = Effect.fn('programsStanding')(function* (e: Engi
 });
 
 /**
- * Who writes each condition for each of `runs`, by the run's id: read off the programs' standing (`programsStanding`), and only where one
- * of the runs' steps waits on a condition, so a listing of runs that wait on none reads no program.
+ * Whether what is said of a run names a program of its factory: a step of it waits on a condition, or a duty of it is late.
+ * @param run The run, whose duties are read.
+ * @param steps The steps it is judged by.
+ * @param told The time now, and after how long a duty is late.
+ */
+export const namesPrograms = (
+  run: Pick<Run, 'duties'>,
+  steps: readonly StepSpec[],
+  told: { readonly now: number; readonly lateMs: number },
+) => steps.some((s) => stepChecks(s).some((c) => c.condition !== undefined)) || (run.duties ?? []).some((duty) => isLate(duty, told));
+
+/**
+ * Where the programs of the factory of each of `runs` stand, by the run's id (`programsStanding`): read only where what is said of one of
+ * the runs names a program (`namesPrograms`), so a listing of runs that wait on none reads none.
  * @param e The engine the programs' tasks are read from.
  * @param home The store's root folder.
  * @param runs The runs, each with the steps it is judged by.
+ * @param told The time now, and after how long a duty is late.
  */
-export const writersOfRuns = Effect.fn('writersOfRuns')(function* (
+export const programsOfRuns = Effect.fn('programsOfRuns')(function* (
   e: Engine,
   home: string,
   runs: readonly { readonly run: Run; readonly steps: readonly StepSpec[] }[],
+  told: { readonly now: number; readonly lateMs: number },
 ) {
-  const writers = new Map<string, (condition: string) => ConditionWriter>();
-  const waiting = runs.filter(({ steps }) => steps.some((s) => stepChecks(s).some((c) => c.condition !== undefined)));
-  if (waiting.length === 0) return writers;
+  const programs = new Map<string, readonly ProgramStanding[]>();
+  const waiting = runs.filter(({ run, steps }) => namesPrograms(run, steps, told));
+  if (waiting.length === 0) return programs;
   const standing = yield* programsStanding(e, home);
-  for (const { run } of waiting) writers.set(run.id, writerOfIn(standing.get(run.factory ?? 'default') ?? []));
-  return writers;
+  for (const { run } of waiting) programs.set(run.id, standing.get(run.factory ?? DEFAULT_NAMESPACE) ?? []);
+  return programs;
 });

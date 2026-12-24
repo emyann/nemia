@@ -22,7 +22,7 @@ const program = (name: string, writes: string[], status: Program['status']) =>
     apiVersion: 'nemia/v1',
     kind: 'Program',
     metadata: { name, namespace: FACTORY, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
-    spec: { run: 'node $WF_CARRIED_FILES/writer.ts', writes },
+    spec: { run: 'node $WF_CARRIED_FILES/writer.ts', writes, duties: [] },
     status,
   }) satisfies Program;
 

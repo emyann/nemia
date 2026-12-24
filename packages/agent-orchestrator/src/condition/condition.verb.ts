@@ -24,7 +24,7 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import { conditionWriteRefusal } from './condition.ts';
 
 /** Who writes: a user by its name, or an agent by a session's token (its run and step). */
-const ConditionCaller = Schema.Union([
+export const ConditionCaller = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('user'), name: Schema.String, token: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
   Schema.Struct({
     kind: Schema.Literal('agent'),

@@ -19,6 +19,7 @@ import type {
   DEFAULT_NAMESPACE as OBJECTS_DEFAULT,
   FactoryConditionReason,
   FactoryConditionType,
+  ProgramDuty,
   RevisionsPolicy,
 } from 'objects';
 
@@ -78,9 +79,9 @@ export const DEFAULT_REVISIONS: RevisionsPolicy = 'pinned';
 
 /**
  * A program of a factory's template (`programs/<name>/program.yaml`): the command the daemon keeps running for the factory, and the
- * conditions it writes (`nemia condition`), by name.
+ * conditions it writes (`nemia condition`), by name, and the duties it takes in a run's setup or teardown, where it takes any.
  */
-export type Program = { readonly run: string; readonly writes: readonly string[] };
+export type Program = { readonly run: string; readonly writes: readonly string[]; readonly duties?: readonly ProgramDuty[] };
 
 /**
  * A factory as its file says it: its name, the file's minus `.json`, its volumes, the folders and repositories it reaches, each read-only

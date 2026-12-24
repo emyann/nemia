@@ -5,6 +5,7 @@
  * by a template (`adoptLines`); and the lines a person types to resolve a conflict or approve a proposal. Ported word for word from the
  * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
  */
+import { wallFixLines } from '../runs/bare.ts';
 import { startedLines } from './lines.ts';
 import type { FactoryAddPlan, FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
 
@@ -152,7 +153,7 @@ function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePl
   if (first) return [firstLine(name)];
   const was = from ?? UNKNOWN;
   if (switched === undefined)
-    return [was === to ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${to}` : `${name}: ${was} → ${to}`];
+    return [was === to ? `${name}: its ${addOns === undefined ? 'settings' : 'add-ons'} at ${to}` : `${name}: ${was} → ${to}`];
   return [
     `${name}: ${switched.from} ${was} → ${switched.to} ${to}`,
     `switch: ${switched.to} is another template than ${switched.from}, the one ${name}'s base was rendered from, so the merge has no common base: nothing tells your own work from what ${switched.from} left, and each conflict below, a file only your tree holds among them, asks your choice`,
@@ -170,6 +171,7 @@ export function planLines(plan: FactoryUpgradePlan) {
   const { name, merge, next } = plan;
   const lines = [
     ...headLines(plan),
+    ...unwalledLines(plan),
     ...(plan.personOnly === undefined ? [] : [`person only: ${PERSON}`]),
     ...addOnLines(plan.addOns),
     ...breaksLines(plan.breaks),
@@ -200,6 +202,19 @@ export function planLines(plan: FactoryUpgradePlan) {
   ];
 }
 
+/**
+ * What an upgrade warns of where the version counts on the machine's wall and the machine cannot make one: what it lacks, and
+ * each command that mends it, as `nemia bare` prints it.
+ * @param plan The upgrade's plan as the api answers it.
+ */
+export const unwalledLines = (plan: Pick<FactoryUpgradePlan, 'name' | 'to' | 'unwalled'>) =>
+  plan.unwalled === undefined
+    ? []
+    : [
+        `no wall: ${plan.name} at ${plan.to} counts on a wall around each session, and this machine cannot make one: ${plan.unwalled.message}`,
+        ...wallFixLines(plan.unwalled.fixes),
+      ];
+
 /** `names` as a list a person reads, or `none`. */
 const listed = (names: readonly string[]) => (names.length ? names.join(', ') : 'none');
 
@@ -218,17 +233,18 @@ const runsLine = ({ ids, policy }: FactoryAdoptPlan['plan']['runs']) =>
     : 'runs waiting or in flight: none';
 
 /**
- * What `nemia factory adopt --dry-run` prints of a hand-made factory's takeover: what stays, what the template rewires, the rules no
- * longer read and
+ * What `nemia factory adopt --dry-run` prints of a hand-made factory's takeover: what stays, the settings dropped, what the template
+ * rewires, the rules no longer read and
  * the line that writes them into the tree, the runs waiting or in flight, what it would strand, and the line to type, which carries the
  * plan's digest. Nothing is written.
  */
 export function adoptLines({ plan, digest, line }: FactoryAdoptPlan) {
-  const { factory, kept, workflows, hires, revisions, rules, stranded } = plan;
+  const { factory, kept, workflows, hires, revisions, rules, stranded, dropped } = plan;
   const blocked = stranded.cards.length > 0 || stranded.schedules.length > 0;
   return [
     `${factory}: taken over by the template, in place — nothing is written until nemia factory adopt`,
     `stays: its name, its schedules (${listed(kept.schedules)}), ${kept.instruction ? 'its instruction' : 'no instruction'}, its volumes, the repositories it works on among them (${listed(kept.volumes)}), its harness settings (${listed(kept.settings)}), its cards, its runs and its stats`,
+    ...(dropped.length ? [`settings dropped: ${dropped.join(', ')}`] : []),
     `workflows: + ${listed(workflows.added)}; - ${listed(workflows.dropped)}; kept ${listed(workflows.kept)}`,
     hires.length ? 'hires:' : 'hires: unchanged',
     ...hires.map(hireLine),

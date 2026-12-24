@@ -1,6 +1,6 @@
 /**
  * The Template: a factory template Nemia builds in, served as an object no namespace holds (cluster-scoped), by its name. Its `spec` is
- * its manifest's spec as written (`nemia.yaml`): the content's version, the factory's instruction and rules, the parameters a person
+ * its manifest's spec as written (`nemia.yaml`): the content's version, the factory's instruction and rules, the settings a person
  * fills when applying it, who fills each `<workflow>/<step>`, and whether its runs follow merged revisions. Its `status` is what Nemia
  * read of it: where it is read from, its content's digest, the names of its workflows, agents and skills — each served as a
  * sub-resource, in the Schemas a namespace serves them in — and what stops it being read, where something does.
@@ -9,7 +9,7 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
-import { REVISIONS_POLICIES, TEMPLATE_PARAMETER_TYPES } from './words.ts';
+import { REVISIONS_POLICIES, SETTING_TYPES } from './words.ts';
 
 /** Text as a template writes it: the words themselves, or a file of the template (`{ path }`). */
 export const TemplateText = Schema.Union([
@@ -19,9 +19,9 @@ export const TemplateText = Schema.Union([
 export type TemplateText = typeof TemplateText.Type;
 
 /** A value a person gives when the template is applied: its type, what it is for, and the value taken when they give none. */
-export const TemplateParameter = Schema.Struct({
-  type: Schema.Literals(TEMPLATE_PARAMETER_TYPES).annotate({ description: "The parameter's type." }),
-  description: Schema.String.annotate({ description: 'What the parameter is for.' }),
+export const TemplateSetting = Schema.Struct({
+  type: Schema.Literals(SETTING_TYPES).annotate({ description: "The setting's type." }),
+  description: Schema.String.annotate({ description: 'What the setting is for.' }),
   default: Schema.optionalKey(
     Schema.Union([Schema.String, Schema.Number, Schema.Boolean]).annotate({ description: 'The value taken when the person gives none.' }),
   ),
@@ -32,18 +32,17 @@ export const TemplateParameter = Schema.Struct({
   ),
   ask: Schema.optionalKey(
     Schema.Boolean.annotate({
-      description:
-        'Whether the template asks this parameter of a person applying it, drawn open rather than folded; never with whenOrigin.',
+      description: 'Whether the template asks this setting of a person applying it, drawn open rather than folded; never with whenOrigin.',
     }),
   ),
   group: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'The heading the template reads this setting under. Groups are listed in the order the template first names one, in the order of the parameters, with the settings of no group after them; absent where the template names none, which reads as a flat list.',
+        'The heading the template reads this setting under. Groups are listed in the order the template first names one, in the order of the settings, with the settings of no group after them; absent where the template names none, which reads as a flat list.',
     }),
   ),
 });
-export type TemplateParameter = typeof TemplateParameter.Type;
+export type TemplateSetting = typeof TemplateSetting.Type;
 
 /** An add-on a template lists as its factory's start (`spec.addOns`). */
 export const TemplateAddOn = Schema.Struct({
@@ -96,7 +95,15 @@ export const TemplateUpgrade = Schema.Struct({
         "The closeout fields the version removes, each written <workflow>/<step>.<field>: an upgrade is held while a file of that workflow in the factory's tree still names one its step no longer declares.",
     }),
   ),
-}).annotate({ description: 'What an upgrade onto the version from an older major attaches and removes.' });
+  countsOnWall: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "Whether the version counts on the machine's wall for what its agents' fences no longer refuse: an upgrade onto it warns where the machine cannot make one.",
+    }),
+  ),
+}).annotate({
+  description: 'What an upgrade onto the version from an older major attaches and removes, and whether it counts on the wall.',
+});
 export type TemplateUpgrade = typeof TemplateUpgrade.Type;
 
 /** The manifest's spec, as written; a key it does not give is absent. */
@@ -105,9 +112,9 @@ export const TemplateSpec = Schema.Struct({
   description: Schema.optionalKey(Schema.String.annotate({ description: 'What the template is.' })),
   instruction: Schema.optionalKey(TemplateText.annotate({ description: "The factory's instruction." })),
   rules: Schema.optionalKey(TemplateText.annotate({ description: "The factory's rules." })),
-  parameters: Schema.Record(Schema.String, TemplateParameter).annotate({
+  settings: Schema.Record(Schema.String, TemplateSetting).annotate({
     description:
-      "The values a person fills when applying the template, by parameter name, in the order the template declares them: its manifest's settings first, then each workflow page's, by the page's path.",
+      "The values a person fills when applying the template, by setting name, in the order the template declares them: its manifest's settings first, then each workflow page's, by the page's path.",
   }),
   hires: Schema.Record(Schema.String, Schema.String).annotate({
     description: 'The agent that fills each <workflow>/<step>, by that name.',
@@ -123,7 +130,7 @@ export const TemplateSpec = Schema.Struct({
   upgrade: Schema.optionalKey(TemplateUpgrade),
 }).annotate({
   description:
-    "The template's manifest as written: its version, description, instruction, rules, parameters, hires, revisions policy and the add-ons a factory starts with.",
+    "The template's manifest as written: its version, description, instruction, rules, settings, hires, revisions policy and the add-ons a factory starts with.",
 });
 export type TemplateSpec = typeof TemplateSpec.Type;
 
@@ -199,7 +206,7 @@ const TemplateListed = Schema.Struct({
   ...Template.fields,
   spec: TemplateSpec.mapFields(Struct.omit(['instruction', 'rules'])).annotate({
     description:
-      "The template's manifest without its instruction or rules, which a read of the template answers: its version, description, parameters, hires, revisions policy and starting add-ons.",
+      "The template's manifest without its instruction or rules, which a read of the template answers: its version, description, settings, hires, revisions policy and starting add-ons.",
   }),
 }).annotate({ description: "A template as a list serves it, without its files' content (LISTED_WITHOUT)." });
 type TemplateListed = typeof TemplateListed.Type;

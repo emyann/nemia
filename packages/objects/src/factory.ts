@@ -24,6 +24,7 @@ import { Schema } from 'effect';
 import { TriggerSpec } from './trigger.ts';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactorySettings } from './factory-settings.ts';
+import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
 import {
   ACCESS_MODES,
@@ -247,7 +248,8 @@ export const FactorySpec = Schema.Struct({
   }),
   harnessSettings: Schema.optionalKey(
     HarnessSettings.annotate({
-      description: 'Its harness settings, by harness, each a record of the settings its record names; absent where its record names none.',
+      description:
+        'Its harness settings, by harness, each a record of the settings its record names: for claude, attribution, autoMode (allow and environment, the lines auto mode reads), includeGitInstructions and language; absent where its record names none.',
     }),
   ),
   revisions: Schema.optionalKey(
@@ -583,7 +585,7 @@ export const FactoryCommands = Schema.Struct({
   follow: Schema.optionalKey(
     Schema.Struct({
       host: Schema.String.annotate({ description: 'The host the factory follows, as its template declares it (whenOrigin).' }),
-      parameter: Schema.String.annotate({
+      setting: Schema.String.annotate({
         description: "The template's boolean setting, or the add-on it starts with, that follows the host.",
       }),
       line: Schema.String.annotate({
@@ -633,6 +635,18 @@ export const TemplateGiven = Schema.Union([
   }),
 ]);
 export type TemplateGiven = typeof TemplateGiven.Type;
+
+/**
+ * An add-on an upgrade must also move (a Status's `details.addOns`): the version the factory has it at, the one its place holds now, and
+ * the `given` that, sent back in the upgrade's `addOns`, moves it.
+ */
+export const AddOnToMove = Schema.Struct({
+  name: Schema.String.annotate({ description: "The add-on's name." }),
+  from: Schema.String.annotate({ description: 'The version the factory has it at.' }),
+  to: Schema.String.annotate({ description: 'The version its place holds now.' }),
+  given: TemplateGiven.annotate({ description: "What to send back, as it is, in the upgrade's addOns to move it." }),
+}).annotate({ description: 'An add-on an upgrade must also move, from which version to which.' });
+export type AddOnToMove = typeof AddOnToMove.Type;
 
 /**
  * A factory filed (`POST /api/factories`): its name, its volumes, none or several, each a folder of the machine the api runs on by its
@@ -807,6 +821,7 @@ export const FactoryUpgradePlan = Schema.Struct({
         'True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for; absent otherwise.',
     }),
   ),
+  unwalled: Unwalled,
   breaks: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description:
@@ -819,7 +834,8 @@ export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 /**
  * The preview of a hand-made factory's takeover by a template: what it keeps, the workflows added, dropped and kept, each hire changed,
  * the revisions policy before and after, the store's rules no longer read (their file, null where they hold no words), its runs waiting
- * or in flight and the policy they follow after, and each card and schedule it would strand; with the plan's digest and the adopt line.
+ * or in flight and the policy they follow after, each card and schedule it would strand, and the settings it drops; with the plan's
+ * digest and the adopt line.
  */
 export const FactoryAdoptPlan = Schema.Struct({
   kind: Schema.Literal('adopt').annotate({ description: 'Which preview this is: the takeover of a hand-made factory.' }),
@@ -871,6 +887,10 @@ export const FactoryAdoptPlan = Schema.Struct({
       ).annotate({ description: 'The cards the takeover would strand.' }),
       schedules: Schema.Array(Schema.String).annotate({ description: 'The schedules the takeover would strand.' }),
     }).annotate({ description: 'The cards and schedules the takeover would strand.' }),
+    dropped: Schema.Array(Schema.String).annotate({
+      description:
+        'The settings the factory holds that the takeover drops: neither the template nor a workflow it will offer declares them.',
+    }),
   }).annotate({ description: 'What the takeover changes of the factory.' }),
   digest: Schema.String.annotate({ description: "The plan's digest." }),
   line: Schema.String.annotate({ description: "The line that adopts the factory, with the plan's digest." }),
@@ -936,6 +956,7 @@ export const FactoryUpgraded = Schema.Struct({
   addOns: AddOnMoves,
   first: FirstAddOns,
   suggests: SuggestedTriggers,
+  unwalled: Unwalled,
 });
 export type FactoryUpgraded = typeof FactoryUpgraded.Type;
 

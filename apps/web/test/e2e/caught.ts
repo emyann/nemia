@@ -1,5 +1,56 @@
 /** How a test catches a part as it moves: the look's (`motion.test.ts`), and the pages that hold a move's wiring (`pages/`). */
-import type { Page } from 'playwright';
+import { errors, type JSHandle, type Page } from 'playwright';
+import { refusedBy } from './checks.ts';
+
+/** The longest a move, or the end of one, has to come once it is caused: the longest takes 350 ms, and the rest is a loaded machine's. */
+export const COMES_MS = 5_000;
+
+/** Each of what `part` finds, as a refusal says it: its `data-` attributes, its box, and what still moves it. */
+const shownOf = (page: Page, part: string) =>
+  page.locator(part).evaluateAll((all) =>
+    all.map((one) => {
+      const { left, top, width, height } = one.getBoundingClientRect();
+      const moves = one.getAnimations({ subtree: true }).map((move) => `${move.playState} at ${move.currentTime}`);
+      const said = [...one.attributes].filter(({ name }) => name.startsWith('data-')).map(({ name, value }) => `${name}="${value}"`);
+      return `<${one.localName} ${said.join(' ')}> at ${[left, top, width, height].map(Math.round).join(' ')}, moves: ${moves.join('; ') || 'none'}`;
+    }),
+  );
+
+/**
+ * Waits for `wait` to be met, `timeout` at the longest, and refuses it by its name, with what the page shows of `part`, where it is not.
+ * @param page The page waited on.
+ * @param assertion What is waited for, as the refusal names it.
+ * @param part What of the page the refusal says, by its selector.
+ * @param wait The wait, given the bound to take.
+ * @param timeout How long it has, in milliseconds.
+ */
+export async function met<T>(page: Page, assertion: string, part: string, wait: (timeout: number) => Promise<T>, timeout = COMES_MS) {
+  try {
+    return await wait(timeout);
+  } catch (err) {
+    if (!(err instanceof errors.TimeoutError)) throw err;
+    throw refusedBy(assertion, { kind: 'NeverCame', timeout, showed: await shownOf(page, part) });
+  }
+}
+
+/**
+ * Has the page watch for a move before what causes it: resolves once the page watches, so that the press after it cannot come first, with
+ * what waits for the answer, bounded as `met` is. A `page.evaluate` left unawaited before the press gives no such order: the browser may
+ * hand the page the key first, and a watch that starts once the move is over waits for ever.
+ * @param page The page that watches.
+ * @param assertion The move, as the refusal names it.
+ * @param part What moves, by its selector.
+ * @param watching The page's own watch, started: a list it puts its answer in once it has it.
+ * @param timeout How long the answer has once it is asked for, in milliseconds.
+ */
+export async function watched<T>(page: Page, assertion: string, part: string, watching: Promise<JSHandle<T[]>>, timeout = COMES_MS) {
+  const answers = await watching;
+  return async () => {
+    await met(page, assertion, part, (timeout) => page.waitForFunction((all) => all.length > 0, answers, { timeout }), timeout);
+    const [answer] = await answers.jsonValue();
+    return answer;
+  };
+}
 
 /** A box in the window, as a move starts from it or ends on it. */
 type At = { left: number; top: number; width: number; height: number };
@@ -21,14 +72,14 @@ export const boxOf = (page: Page, selector: string) =>
 type Move = { ms: number; from: At; to: At };
 
 /**
- * Presses `press`, by its selector or the function that does it, and catches the move of what `part` finds first at its first frame: held
- * still by the page itself, so that no loaded machine misses it, read at its two ends and let go. Where the part does not
- * move within `patience` frames, none.
+ * Presses `press`, by its selector or the function that does it, once the page watches, and catches the move of what `part` finds first at
+ * its first frame: held still by the page itself, so that no loaded machine misses it, read at its two ends and let go. Where the part
+ * does not move within `patience` frames, none.
  */
 export async function caught(page: Page, press: string | (() => Promise<void>), part: string, patience = 60) {
-  const move = page.evaluate(
-    ({ part, patience }) =>
-      new Promise<{ ms: number; from: At; to: At } | null>((done) => {
+  const watching = await page.evaluateHandle(
+    ({ part, patience }) => ({
+      move: new Promise<{ ms: number; from: At; to: At } | null>((done) => {
         const box = (element: Element) => {
           const { left, top, width, height } = element.getBoundingClientRect();
           return { left, top, width, height };
@@ -59,11 +110,12 @@ export async function caught(page: Page, press: string | (() => Promise<void>), 
         };
         look();
       }),
+    }),
     { part, patience },
   );
   if (typeof press === 'string') await page.locator(press).first().click();
   else await press();
-  return move satisfies Promise<Move | null>;
+  return watching.evaluate(({ move }) => move) satisfies Promise<Move | null>;
 }
 
 /**

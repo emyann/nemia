@@ -105,9 +105,15 @@ cannot be written the spawn is refused, naming the folder. On macOS the sign-ins
   (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
 - **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install
-  bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, `sudo sysctl -w
+  bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, first a profile
+  for bwrap alone (`/etc/apparmor.d/bwrap`), then, for every program of the machine, `sudo sysctl -w
   kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. socat is not asked for: it only
   bridges a filtering proxy, and this wall filters nothing.
+
+- **A mount that is not there.** A read-only one is left out: there is nothing to read, and bubblewrap refuses to bind it. Two still
+  refuse the start on Linux: a writable one, whose writes would land in the wall's empty home and be lost, and a read-only one inside a
+  folder the session writes, which it could otherwise make. `place` refuses them before anything starts, so a session and a command alike
+  end `unstartable`, the attempt's `error` naming the path.
 
 The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
 git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, and a check's reach by its

@@ -840,12 +840,18 @@ test("a factory's required label keys, as its file states them, are served on it
 
 test("a templated factory's PUT changes its settings as a person edits them, and one left out is retired", async () => {
   const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
+  const place = scratch('nemia-api-retiring-');
+  const page = '---\ndescription: Spends.\nsettings:\n  budget: { type: number, description: Dollars a run., default: 5 }\n---\n';
+  write(path.join(place, 'workflows', 'spending', 'WORKFLOW.md'), page);
+  write(path.join(place, 'workflows', 'spending', 'spend.md'), '---\nkind: step\n---\nSpend it.\n');
   addFactory({
     name: 'retiring',
-    volumes: [repoR].map((r) => `${r}:rw`),
+    volumes: [`${place}:rw`],
     template: { source: '/t/team', version: '0.1.0' },
     settings: { budget: 7, landingCheckMemory: '2Gi' },
   });
+  const folder = path.join(root, 'factories', 'retiring');
+  write(path.join(folder, 'tree', 'factory.json'), JSON.stringify({ workflows: ['spending'], hires: {} }));
   try {
     const served = (await get<Factory>('/api/factories/retiring')).body;
     assert.deepEqual(served.spec.settings, { budget: 7, landingCheckMemory: '2Gi' });
@@ -858,5 +864,6 @@ test("a templated factory's PUT changes its settings as a person edits them, and
     assert.deepEqual((await get<Factory>('/api/factories/retiring')).body.spec.settings, { budget: 9 });
   } finally {
     removeFactory('retiring');
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 });

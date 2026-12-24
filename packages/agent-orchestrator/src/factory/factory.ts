@@ -325,6 +325,7 @@ export const FACTORY_CONDITION_REASONS = [
   'NoUpgrade',
   'TemplateInvalid',
   'VersionDrift',
+  'AddOnDrift',
   'Rendered',
   'ParamsChanged',
   'ContentChanged',
@@ -1050,7 +1051,7 @@ export const unofferedTriggerRefusal = (factory: string, workflow: string) =>
  * @param triggers The names of its own triggers.
  */
 export const untriggeredRefusal = (factory: string, name: string, triggers: readonly string[]) =>
-  `${factory} has no trigger ${name} of its own. ${triggers.length ? `Its own: ${[...triggers].sort().join(', ')}.` : 'It has none of its own.'} A trigger its template defines is taken back by setting its parameter empty and nemia factory upgrade ${factory}, one it accepted by nemia factory upgrade ${factory} --decline <name>. Nothing was untriggered.`;
+  `${factory} has no trigger ${name} of its own. ${triggers.length ? `Its own: ${[...triggers].sort().join(', ')}.` : 'It has none of its own.'} A trigger its template defines is taken back by emptying the setting its selector reads, with nemia factory upgrade ${factory}, one it accepted by nemia factory upgrade ${factory} --decline <name>. Nothing was untriggered.`;
 
 /**
  * Why `factory` cannot be relieved of `workflow` while a trigger of it targets the workflow: the trigger taken back, then the detach.
@@ -1069,7 +1070,7 @@ export const triggeredDetachRefusal = (factory: string, workflow: string, trigge
  * @param triggers The names of its template's triggers on it.
  */
 export const templateTriggeredDetachRefusal = (factory: string, workflow: string, triggers: readonly string[]) =>
-  `${factory}'s template triggers ${workflow} by ${triggers.join(', ')}, which would queue cards on a workflow it no longer offers: set the setting each trigger's selector reads empty, at the version applied — nemia factory upgrade ${factory} --to <its version> --set <parameter>= --plan <the digest nemia factory upgrade --dry-run prints> — then detach it. Nothing was detached.`;
+  `${factory}'s template triggers ${workflow} by ${triggers.join(', ')}, which would queue cards on a workflow it no longer offers: set the setting each trigger's selector reads empty, at the version applied — nemia factory upgrade ${factory} --to <its version> --set <setting>= --plan <the digest nemia factory upgrade --dry-run prints> — then detach it. Nothing was detached.`;
 
 /**
  * Why `factory` cannot name a trigger `name`: its schedule of the workflow so named is the trigger of the time kind by that name.

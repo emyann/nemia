@@ -3,11 +3,12 @@
  * refusals an object's verbs and a definition's answer with; and the query every list of the `Api` takes. Shared by every group
  * (`api.ts`, `run-api.ts`, `card-api.ts`, …).
  *
- * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed` and `pruned`. A second: a
- * cause about a line of a file carries its `line` and `column`, which Kubernetes' `StatusCause` has no field for.
+ * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed`, `pruned` and `addOns`.
+ * A second: a cause about a line of a file carries its `line` and `column`, which Kubernetes' `StatusCause` has no field for.
  */
 import { Effect, Schema } from 'effect';
 import { DRY_RUN_ALL } from './commands-flags.ts';
+import { AddOnToMove } from './factory.ts';
 import { API_VERSION } from './meta.ts';
 import { CAUSE_CODES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
 
@@ -36,7 +37,7 @@ export const StatusCause = Schema.Struct({
 }).annotate({ description: 'One thing that made a refusal: a code, the key it is about, the words and where it sits in a file.' });
 export type StatusCause = typeof StatusCause.Type;
 
-/** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's three keys. */
+/** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's four keys. */
 export const StatusDetails = Schema.Struct({
   kind: Schema.optionalKey(
     Schema.Literals(KINDS).annotate({ description: 'The kind of the object the refusal is about, where it has one.' }),
@@ -63,7 +64,16 @@ export const StatusDetails = Schema.Struct({
       description: 'Nemia: when a thing a 410 refuses was removed (nemia prune --artifacts), as an ISO 8601 time.',
     }),
   ),
-}).annotate({ description: 'What a refusal is about: the object, what made it refused, and what holds it, is exposed or was removed.' });
+  addOns: Schema.optionalKey(
+    Schema.Array(AddOnToMove).annotate({
+      description:
+        'Nemia: the add-ons an upgrade must also move, sent back in its addOns to preview it with them; present only where moving them is all that is left.',
+    }),
+  ),
+}).annotate({
+  description:
+    'What a refusal is about: the object, what made it refused, what holds it, is exposed or was removed, and what must also move.',
+});
 export type StatusDetails = typeof StatusDetails.Type;
 
 /**

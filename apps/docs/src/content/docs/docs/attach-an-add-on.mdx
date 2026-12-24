@@ -79,9 +79,12 @@ before you attach it.
 nemia factory upgrade myapp --add-on security-review --dry-run
 ```
 
-Until you do, the factory keeps the version it has, even when Nemia ships a newer one. Its `Applied` condition says which add-on
-moved and the command that moves it. A template upgrade and an add-on move can go in one command: `--to <version>` with
-`--add-on <name>`.
+Until you do, the factory keeps the version it has and its runs go on, even when Nemia ships a newer one. Its `Applied` condition
+says which add-ons have other versions and the command that previews moving them.
+
+A template upgrade and its add-on moves go in one command: `--to <version>` with an `--add-on <name>` for each. You need not work
+out which: the preview of a new version names every add-on that must move, from which version to which, and prints the one line that
+previews it all. On the board, the factory's settings list them with **Preview with them**. Nothing moves until you file the plan.
 
 ## Detach it
 

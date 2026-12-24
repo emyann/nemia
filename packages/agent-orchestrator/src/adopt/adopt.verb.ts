@@ -12,7 +12,7 @@ import { informerMemo } from '../rest/informer.verb.ts';
 import { runsSummarized } from '../summary/summary.verb.ts';
 import { runInFactory, kindOf } from '../run-state/run-state.ts';
 import { DRY_RUN_ALL, FACTORY_ADOPT_WORDS, type CauseCode } from 'objects';
-import type { Args } from '../command/command.ts';
+import { shellArg, type Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { FactoryDoor, filedFactory, refuseName } from '../factory/door/factories.store.ts';
@@ -20,11 +20,12 @@ import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { renderedAt } from '../factory/applied/applied.verb.ts';
+import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import { adopted, adoptPlan, adoptRefusal, templatedAdoptRefusal, type AdoptPlan } from './adopt.ts';
 import type { AdoptRefusal } from '../../contracts/adopt.contract.ts';
-import { adoptionAt, planDigest, shellArg, stageAdoption } from './adopt.store.ts';
+import { adoptionAt, planDigest, stageAdoption } from './adopt.store.ts';
 
 /** The cause each kind of `adoptRefusal`'s answer is refused as: what the takeover would strand is told from what it would leave behind. */
 const ADOPT_CAUSES = {
@@ -70,7 +71,8 @@ type Asked = {
  * The takeover `args` ask, as `verb` reads it, refused in order before anything is written: the name (`refuseName`, the default
  * factory a `Conflict`); no `--template` (`Invalid`); the factory (`NotFound`, naming those there are); one made from a template already
  * (`Conflict`, naming the upgrade); a name no builtin template has (`NotFound`, `templatePlace`); and a template that does not render
- * with the `--set` words given (`Invalid`, every problem). A bare `--template` word is a builtin name, anything else a path
+ * with the `--set` words given over the settings the factory holds (`Invalid`, every problem), those that neither the template nor a
+ * workflow the factory will offer declares dropped (`overlaid`). A bare `--template` word is a builtin name, anything else a path
  * (`sourceGiven`).
  */
 const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: string, notDone: string) {
@@ -94,7 +96,7 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
     );
   const source = sourceGiven(given);
   const sets = manyOf(args, 'sets');
-  const render = yield* renderedAt({ source }, sets);
+  const render = yield* renderedAt({ source }, { sets, held: factory.settings ?? {}, offered: builtinSettings() });
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({
@@ -126,7 +128,7 @@ const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
     verify: false,
   });
   const open = summaries.filter((r) => runInFactory(factory.name)(r) && kindOf(r) !== 'finished').map((r) => r.id);
-  const plan = adoptPlan(factory, read.adoption, open, read.rules);
+  const plan = adoptPlan(factory, read.adoption, open, read.rules, render.dropped);
   return { kind: 'adopt', plan, digest, line: adoptLine(factory.name, source, sets, digest) } satisfies AdoptPreview;
 });
 

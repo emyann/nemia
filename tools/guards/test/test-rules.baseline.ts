@@ -1,6 +1,6 @@
 /**
- * The debt the two words rules of `test-rules.test.ts` open, counted per file in two records, each only shrinking. A line is in one
- * record only: `pinnedWords` leaves out what `refusalWords` finds.
+ * The debt the two words rules of `test-rules.test.ts` open, counted per file in two records, each only shrinking. A file is a test
+ * or a helper module under a `test/`. A line is in one record only: `pinnedWords` leaves out what `refusalWords` finds.
  *
  * `PINNED_WORDS`: every line of a test whose assertion over what the code said — a process's `stderr`, the reason a verb gives, a
  * `why` or `words`, or a helper's pattern a throws expects (`refusedWith(/…/)`) — expects a whole sentence, a string or a pattern of
@@ -95,6 +95,11 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * two checks is the thing held (`refusal.test.ts`' `remoteControl` rows, `brief.test.ts`' order of values); the sentence that
  * `refusalWords` composes from a verb and a refusal (`verb-refusals.test.ts`); and the report `waits.ts` writes of what it saw
  * (`waits.test.ts`). The rest assert each refusal's tag, its closed `reason`, its `exitCode` or its class.
+ *
+ * The helpers and fixtures under a `test/` hold five lines in five files, seeded the day the sweep first read them: `visit.ts` and
+ * `worker.ts` of the board's e2e print or record why a run failed; `forgetting.ts`' `saidOf` hands a refusal's words on as the line
+ * the command prints; `viewer-engine.ts` writes a failed read's words to its parent; and `waits/unread.ts` asserts the
+ * `Error` its own stand-in throws.
  */
 export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/api/src/mcp/tools.test.ts': 4,
@@ -102,6 +107,8 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/docs/test/generated.test.ts': 1,
   'apps/docs/test/glossary.test.ts': 1,
   'apps/docs/test/mermaid.test.ts': 1,
+  'apps/web/test/e2e/visit.ts': 1,
+  'apps/web/test/e2e/worker.ts': 1,
   'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 2,
   'packages/agent-orchestrator/src/folder/version.store.test.ts': 1,
   'packages/agent-orchestrator/src/inbox/inbox.test.ts': 1,
@@ -115,6 +122,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/test/child.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/faces.test.ts': 6,
   'packages/agent-orchestrator/test/factory-start.test.ts': 2,
+  'packages/agent-orchestrator/test/forgetting.ts': 1,
   'packages/agent-orchestrator/test/observe-render.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/old-store.test.ts': 1,
   'packages/agent-orchestrator/test/runtime-client.test.ts': 2,
@@ -130,6 +138,8 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-runtime/test/a2a-handler.test.ts': 1,
   'packages/agent-runtime/test/a2a.test.ts': 4,
   'packages/agent-runtime/test/brief.test.ts': 1,
+  'packages/agent-runtime/test/fixtures/viewer-engine.ts': 1,
+  'packages/agent-runtime/test/fixtures/waits/unread.ts': 1,
   'packages/agent-runtime/test/refusal.test.ts': 2,
   'packages/agent-runtime/test/remote-quotes.test.ts': 6,
   'packages/agent-runtime/test/said.test.ts': 1,

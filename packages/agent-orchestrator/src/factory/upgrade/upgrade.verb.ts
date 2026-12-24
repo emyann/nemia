@@ -15,11 +15,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tried } from '../../runtime-client.ts';
 import { DRY_RUN_ALL, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, type CatalogTrust } from 'objects';
-import type { Args } from '../../command/command.ts';
+import { shellArg, type Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { BLANK } from './blank.ts';
 import { firstAddOnsAsked, firstAddOnsTaken, startsAccepted } from './blank.verb.ts';
+import { declaredAt, declaredFor, unwalledNow, type Unwalled } from './declared.verb.ts';
 import { ownerObjects } from './owner-spec.ts';
 import { acceptedAtOf, startsWanted, suggestedBy, type Suggested } from './suggested.ts';
 import type { Relied } from './relied.ts';
@@ -37,17 +38,13 @@ import { filedByAPerson } from './filer.verb.ts';
 import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
-import { templateRead } from '../applied/from-catalog.verb.ts';
-import { TemplateSource } from '../../template/door/templates.model.ts';
-import { TemplateDoor } from '../../template/door/templates.store.ts';
-import { checkedTree, packageSkillNames } from '../../template/template.store.ts';
-import { upgradeDeclaredIn } from '../../template/index.ts';
-import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
 import { addOnMoves, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
-import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
+import { askedWords, attachGiven, previewWords, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
+import { unrenderedRefusal } from './unrendered.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
+import { offeredSettings } from '../settings/declared.verb.ts';
 import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
 import {
   phasesNamed,
@@ -60,7 +57,6 @@ import {
   upgradeMerge,
   type RenderedAt,
   type UpgradeMerge,
-  type Unrendered,
 } from '../applied/applied.verb.ts';
 import {
   appliedDir,
@@ -94,8 +90,8 @@ import {
   type TreeMerge,
   type ResolutionOwner,
 } from './index.ts';
+import type { Unrendered } from '../applied/pins.ts';
 import type { Status } from '../applied/applied.store.ts';
-import { shellArg } from '../../adopt/adopt.store.ts';
 import { planDigest } from '../../adopt/adopt.store.ts';
 
 /** A factory made from a template. */
@@ -121,54 +117,8 @@ type Asked = {
   moves: readonly AddOnMove[];
   accepts: readonly string[];
   removed: readonly string[];
+  unwalled: Unwalled | undefined;
 };
-
-/**
- * The entries of `spec.upgrade` of the template `at` names, and the keys it declares removed: what an upgrade that crosses into its
- * major reads.
- */
-const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
-  const place = yield* templateRead(at);
-  const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  return { name: tree.name, ...(yield* tried(() => upgradeDeclaredIn(checkedTree(tree, packageSkillNames()).folder))) };
-});
-
-/**
- * What the declaration of the template version an upgrade crosses into adds to it: none for a switch, which the target's name against the
- * status's decides before any render; else the add-ons it
- * picks on the settings the factory held (`upgradePicks`) with the words each was picked by, the names of every entry that holds (what
- * `--detach` may name before the factory has it), and the settings it declares removed. None where the upgrade does not cross into a
- * higher major, which reads no declaration.
- */
-const declaredFor = Effect.fn('declaredFor')(function* (
-  at: TemplateAt,
-  asked: { factory: Templated; from: string | undefined; to: string; status: Status | undefined; detach: readonly string[] },
-) {
-  const { factory, status } = asked;
-  if (!crossesMajor(asked.from, asked.to)) return NO_DECLARATION;
-  const { name: templateName, listed, removed } = yield* declaredAt(at);
-  if (status?.template !== undefined && mergeBaseOf(status.template, templateName) === 'none') return NO_DECLARATION;
-  const entries = listed.map(({ entry }) => entry);
-  const held = Object.entries(status?.params ?? factory.settings ?? {}).flatMap(([key, value]) =>
-    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? [{ key, value }] : [],
-  );
-  const had = (factory.template.addOns ?? []).map((one) => one.name);
-  const holding = entries.filter((one) => upgradeHolds(one, held));
-  const picks = upgradePicks(entries, held, had, asked.detach).map((name) => {
-    const when = holding
-      .find((one) => one.name === name)
-      ?.whenSetting.map((one) => `${one.key}=${String(one.value)}`)
-      .join(', ');
-    return { name, when: when ?? '' };
-  });
-  return { picks, holding: holding.map((one) => one.name), removed } satisfies Declared;
-});
-
-/** What a declaration adds to an upgrade: the add-ons it picks and the words each was picked by, those that hold, and what it removes. */
-type Declared = { picks: readonly { name: string; when: string }[]; holding: readonly string[]; removed: readonly string[] };
-
-/** The declaration of an upgrade that reads none. */
-const NO_DECLARATION = { picks: [], holding: [], removed: [] } satisfies Declared;
 
 /** A version as a template declares it: three numbers, `x.y.z`. */
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -194,9 +144,9 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
 }
 
 /**
- * The template `at` rendered with `factory`'s settings: as its file holds them where `sets` is not given, as the controller
- * renders it; else those the template declares overlaid by `sets`, the others dropped (`overlaid`). Refused where it is at another
- * version than `to`, or does not render.
+ * The template `at` rendered with `factory`'s settings: those the template or a workflow the factory offers declares (`offeredSettings`)
+ * overlaid by the `--set` words of `args`, the others dropped (`overlaid`). Refused where it is at another version than `to`, or does
+ * not render, in the words of the upgrade `args` ask.
  */
 const renderTo = Effect.fn('renderTo')(function* (
   verb: string,
@@ -204,14 +154,14 @@ const renderTo = Effect.fn('renderTo')(function* (
   at: TemplateAt,
   to: string,
   notDone: string,
-  sets: readonly string[] | undefined,
+  args: Args,
   addOns: readonly FactoryAddOn[],
 ) {
+  const sets = setsGiven(args);
   const params = factory.settings ?? {};
-  const read = yield* renderedOrNot(
-    sets === undefined ? renderedAt(at, setsOf(params), undefined, addOns) : renderedAt(at, sets, params, addOns),
-  );
-  return yield* judgedTo(verb, factory, at, to, notDone, read);
+  const offered = yield* offeredSettings(factory, yield* StoreRoot);
+  const read = yield* renderedOrNot(renderedAt(at, { sets, held: params, addOns, offered }));
+  return yield* judgedTo(verb, factory, at, to, notDone, args, read);
 });
 
 /** The render `read` of the template `at`, refused where it is at another version than `to`, or does not render (`renderTo`). */
@@ -221,6 +171,7 @@ const judgedTo = Effect.fn('judgedTo')(function* (
   at: TemplateAt,
   to: string,
   notDone: string,
+  args: Args,
   read: RenderedAt | Unrendered,
 ) {
   const { source } = at;
@@ -235,13 +186,7 @@ const judgedTo = Effect.fn('judgedTo')(function* (
         details: { kind: 'Factory', name: factory.name },
       }),
     );
-  if ('problems' in read)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}; give a parameter the version requires with --set <key>=<value>:\n${read.problems.join('\n')}\n${notDone}`,
-        details: { kind: 'Factory', name: factory.name },
-      }),
-    );
+  if ('problems' in read) return yield* Effect.fail(unrenderedRefusal({ factory, to, source, args, verb, notDone }, read));
   return read;
 });
 
@@ -313,7 +258,7 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
     : [];
   const attached = [...picked, ...addOns.filter((one) => !picked.some((other) => other.name === one.name))];
 
-  const render = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
+  const render = yield* renderTo(verb, factory, at, to, notDone, args, attached).pipe(
     Effect.mapError((error) =>
       error instanceof Invalid && declared.picks.length
         ? new Invalid({
@@ -331,11 +276,11 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
  * from no template (`Invalid`) and one not rendered (`Conflict`); a `--to` that is no `x.y.z` (`Invalid`); a `--template` naming no
  * builtin template (`NotFound`, `templatePlace`); a template at another version
  * than `--to` (`Conflict`, naming `--template`); a template that does not render with the factory's settings overlaid by each
- * `--set` (`Invalid`, a `--set` of a key it declares none of among them); a `--template` while the status names a version but not yet
- * the template the base holds, no upgrade waiting (`Conflict`, naming `nemia up`, whose next pass names it); the version its base holds
- * asked again, the same content or another (`Conflict`); and a downgrade without `--downgrade` where `downgrades` (`Conflict`). A switch
- * onto a template of another name is judged by no version: its numbers are another template's. Where no status names the version its
- * base holds, any `--to` is taken: the controller checks it against the base.
+ * `--set` (`Invalid`, a `--set` of a key neither it nor a workflow the factory offers declares among them); a `--template` while the
+ * status names a version but not yet the template the base holds, no upgrade waiting (`Conflict`, naming `nemia up`, whose next pass
+ * names it); the version its base holds asked again, the same content or another (`Conflict`); and a downgrade without `--downgrade`
+ * where `downgrades` (`Conflict`). A switch onto a template of another name is judged by no version: its numbers are another template's.
+ * Where no status names the version its base holds, any `--to` is taken: the controller checks it against the base.
  */
 const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: string, notDone: string, downgrades = true) {
   const home = yield* StoreRoot;
@@ -386,6 +331,8 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
     const when = declared.picks.find((one) => one.name === move.name)?.when;
     return when === undefined ? move : { ...move, when };
   });
+  const { countsOnWall } = switched === undefined ? declared : yield* declaredAt(at);
+  const unwalled = countsOnWall ? yield* unwalledNow() : undefined;
   return yield* tried(() =>
     upgradeChecked(
       {
@@ -402,6 +349,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
         moves,
         accepts,
         removed: declared.removed,
+        unwalled,
         ...(same ? { same } : {}),
       },
       verb,
@@ -420,7 +368,9 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
 const unnamedBase = Effect.fn('unnamedBase')(function* (verb: string, factory: Templated, given: string, notDone: string) {
   const { source } = factory.template;
   const params = factory.settings ?? {};
-  const own = yield* renderedOrNot(renderedAt(factory.template, setsOf(params)));
+  const own = yield* renderedOrNot(
+    renderedAt(factory.template, { sets: setsOf(params), offered: yield* offeredSettings(factory, yield* StoreRoot) }),
+  );
   const why = `${factory.name}'s status does not name the template its base was rendered from yet, so whether ${given} is another template, to merge with no common base, cannot be told`;
   if ('problems' in own && own.name === undefined && nameOfSource(source) === undefined)
     return new Conflict({
@@ -518,7 +468,7 @@ const planRequired = (asked: Asked, args: Args) =>
 
 /** The line that previews the upgrade `asked` as `args` give it. */
 const previewLine = (asked: Asked, args: Args) =>
-  `nemia factory upgrade ${[asked.factory.name, '--to', asked.to, ...askedWords(args, asked.source), '--dry-run'].map(shellArg).join(' ')}`;
+  previewWords(asked.factory.name, { to: asked.to, words: askedWords(args, asked.source), moves: [] });
 
 /**
  * The upgrade `asked`, held to the plan a person previewed: refused where it changes the factory's settings and no `--plan` is given
@@ -536,7 +486,7 @@ function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone:
   }
   if (plan !== planDigest(asked.factory, asked.render, asked.source, asked.switched?.from))
     throw new Conflict({
-      message: `${verb}: --plan ${plan} is not the plan of ${asked.factory.name}'s upgrade now — the factory's file, the template, its version, the parameters or the render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
+      message: `${verb}: --plan ${plan} is not the plan of ${asked.factory.name}'s upgrade now — the factory's file, the template, its version, the settings or the render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
       details: { kind: 'Factory', name: asked.factory.name },
     });
   return asked;
@@ -564,7 +514,11 @@ type Planned = {
   first?: true;
   personOnly?: true;
   suggests?: readonly Suggested[];
+  unwalled?: Unwalled;
 };
+
+/** What an upgrade says of a machine with no wall, as its answers say it: left out where there is nothing to say. */
+const unwalledSaid = (unwalled: Unwalled | undefined) => (unwalled === undefined ? {} : { unwalled });
 
 /** The add-ons an upgrade changes, as its answers say them: left out where it changes none. */
 const movesSaid = (moves: readonly AddOnMove[]) => (moves.length ? { addOns: moves } : {});
@@ -624,6 +578,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     ...(switched ? { switched } : {}),
     ...movesSaid(moves),
     ...personSaid(yield* tried(() => personOnlyOf(asked))),
+    ...unwalledSaid(asked.unwalled),
     ...(yield* tried(() => suggestsSaid(base, render.entries, asked.accepts))),
     ...(yield* reliesSaid(factory, base, render.entries)),
     ...(yield* tried(() => installsSaid(factory, base, render))),
@@ -720,6 +675,7 @@ type Upgraded = {
   addOns?: readonly AddOnMove[];
   first?: true;
   suggests?: readonly Suggested[];
+  unwalled?: Unwalled;
 };
 
 /** A templated factory's upgrade written into its file (`FACTORY_UPGRADE`). */
@@ -760,6 +716,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
     conflicts,
     ...movesSaid(moves),
     ...suggests,
+    ...unwalledSaid(asked.unwalled),
   };
 });
 
@@ -833,7 +790,9 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
         details: { kind: 'Factory', name: factory.name },
       }),
     );
-  const read = yield* renderedOrNot(renderedAt(factory.template, setsOf(factory.settings ?? {}), undefined, factory.template.addOns));
+  const offered = yield* offeredSettings(factory, home);
+  const sets = setsOf(factory.settings ?? {});
+  const read = yield* renderedOrNot(renderedAt(factory.template, { sets, addOns: factory.template.addOns, offered }));
   const ahead = read.version !== undefined && read.version !== to ? read.version : undefined;
   const sameTemplate = read.name === undefined || status?.template === undefined || mergeBaseOf(status.template, read.name) === 'common';
   if (ahead !== undefined && to === from && sameTemplate)
@@ -843,7 +802,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
         details: { kind: 'Factory', name: factory.name },
       }),
     );
-  const render = yield* judgedTo(verb, factory, factory.template, to, notDone, read);
+  const render = yield* judgedTo(verb, factory, factory.template, to, notDone, args, read);
   const switched = switchOf(status, render);
   const same = yield* sameVersionOf(factory.template, status, base, render, switched, factory.template.addOns ?? [], false);
   if (to === from && switched === undefined && same !== 'params')

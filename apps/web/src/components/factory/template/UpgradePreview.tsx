@@ -1,16 +1,19 @@
 /**
  * The preview of an upgrade and the press that files it. A Preview press asks the api's dry run (nothing is written, nothing kept across
  * visits); the plan it answers is drawn whole, and its digest is what the Upgrade press files. The press is offered only where every
- * workflow would still load. Nothing moves: the plan is drawn at once when it arrives.
+ * workflow would still load. Where the factory's add-ons must move too, the api's answer names them, and one press previews the same
+ * upgrade with them. The add-ons to move and the plan each rise in once from the press that asked, and fade as they go; under reduced
+ * motion each is drawn at once.
  */
-import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
+import type { AddOnToMove, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
-import { CutPress, PendingButton } from '@/components/look';
+import { CutFrame, CutPress, Moving, MovingGroup, PendingButton } from '@/components/look';
+import { WallFixes } from '@/components/setup/WallRow';
 import { Body, Title } from '@/components/ui/ds';
-import { fileUpgrade, previewUpgrade } from '@/lib/api/factories';
+import { focusRing } from '@/components/ui/ds/utils';
+import { AddOnsToMove, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { upgradeOffer } from '@/lib/upgradeOffer';
 
 /** One section of the plan: its heading and its lines, marked by its name for the tests. */
@@ -90,25 +93,37 @@ function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
 }
 
 /**
- * An upgrade plan drawn whole: the add-ons it moves, what it would break, what it installs, the settings it drops, its conflicts and
- * the files that merge cleanly. Each section is marked `data-plan-section`; a section with nothing to say is not drawn.
+ * An upgrade plan drawn whole: the wall this machine lacks where the version counts on one, the add-ons it moves, what it would break,
+ * what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section is marked `data-plan-section`; a
+ * section with nothing to say is not drawn.
  * @param props.plan What the api's dry run answered.
+ * @param props.versions Holds the line of its versions, for the caller that gives it the focus; none where nobody does.
  */
-export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
+export function UpgradePlanView({ plan, versions }: { plan: FactoryUpgradePlan; versions?: Ref<HTMLDivElement> }) {
   const installs = plan.installs;
   const rows = installs === undefined ? [] : INSTALLS.filter(([key]) => installs[key].length > 0);
   const relies = plan.relies ?? [];
   return (
     <div className="flex min-w-0 flex-col gap-4" data-upgrade-plan>
-      <Body size="medium" component="p" data-plan-versions>
-        {plan.name}: <span className="font-mono">{plan.first === true ? 'no template' : (plan.from ?? 'unknown')}</span> →{' '}
-        <span className="font-mono">{plan.to}</span>
-      </Body>
+      <div ref={versions} tabIndex={-1} className={focusRing()} data-plan-versions>
+        <Body size="medium" component="p">
+          {plan.name}: <span className="font-mono">{plan.first === true ? 'no template' : (plan.from ?? 'unknown')}</span> →{' '}
+          <span className="font-mono">{plan.to}</span>
+        </Body>
+      </div>
       {plan.first === true && (
         <Part name="first" title="Template">
           <Body size="medium" component="p">
             It goes onto the blank template, keeping its workflows.
           </Body>
+        </Part>
+      )}
+      {plan.unwalled !== undefined && (
+        <Part name="unwalled" title="No wall" tone="yours">
+          <Body size="medium" component="p" className="break-words">
+            This version counts on a wall. {plan.unwalled.message}
+          </Body>
+          <WallFixes fixes={plan.unwalled.fixes} />
         </Part>
       )}
       {plan.addOns !== undefined && plan.addOns.length > 0 && (
@@ -208,46 +223,122 @@ export function PlanOffer({
 }
 
 /**
- * A Preview press for the upgrade `ask` of `factory`, and under it the plan it answers with the press that files it. A refusal of
- * either shows the api's words; a refused filing drops the plan, so the person previews again.
+ * The add-ons an upgrade must also move, each from the version the factory has to the one it would take, and the press that previews the
+ * upgrade with them. Nothing is moved by it: it asks for a plan.
+ */
+function AddOnsOffer({ addOns, press, pending }: { addOns: readonly AddOnToMove[]; press: () => void; pending: boolean }) {
+  return (
+    <CutFrame>
+      <div className="flex min-w-0 flex-col gap-3 px-4 py-4" data-upgrade-moves>
+        <Title size="small" component="h3">
+          Add-ons to move
+        </Title>
+        <ul className="flex min-w-0 flex-col gap-1">
+          {addOns.map((one) => (
+            <Body size="medium" component="li" key={one.name} className="break-words" data-upgrade-move={one.name}>
+              {one.name} <span className="font-mono">{one.from}</span> → <span className="font-mono">{one.to}</span>
+            </Body>
+          ))}
+        </ul>
+        <div>
+          <CutPress data-upgrade-moves-press pending={pending} onPress={press}>
+            Preview with {addOns.length === 1 ? 'it' : 'them'}
+          </CutPress>
+        </div>
+      </div>
+    </CutFrame>
+  );
+}
+
+/** What a preview asks, and whether it was asked from the add-ons to move, whose press goes with them. */
+type Asked = { ask: FactoryUpgradeWrite; moving: boolean };
+
+/** What the last preview answered: a plan, or the add-ons that must move too, each kept with the ask it answers. */
+type Answer = { ask: FactoryUpgradeWrite } & ({ plan: FactoryUpgradePlan } | { addOns: readonly AddOnToMove[] });
+
+/**
+ * A Preview press for the upgrade `ask` of `factory`, and under it what it answers: the plan with the press that files exactly what was
+ * previewed, or the add-ons that must move too with the press that previews it with them. Any other refusal shows the api's words; a
+ * refused filing drops the plan, so the person previews again. What takes the place of a press that went takes its focus.
  * @param props.factory The factory's name.
  * @param props.ask What the upgrade asks: a version, or add-ons to attach, move or detach.
  */
 export function UpgradePreview({ factory, ask }: { factory: string; ask: FactoryUpgradeWrite }) {
   const queryClient = useQueryClient();
-  const [plan, setPlan] = useState<FactoryUpgradePlan | null>(null);
-  const preview = useMutation({ mutationFn: () => previewUpgrade(factory, ask), onSuccess: setPlan });
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [arrived, setArrived] = useState(0);
+  const line = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (arrived > 0) line.current?.focus();
+  }, [arrived]);
+  const preview = useMutation({
+    mutationFn: (asked: Asked) => previewUpgrade(factory, asked.ask),
+    onSuccess: (plan, asked) => setAnswer({ ask: asked.ask, plan }),
+    onError: (error, asked) => setAnswer(error instanceof AddOnsToMove ? { ask: asked.ask, addOns: error.addOns } : null),
+    onSettled: (_plan, _error, asked) => {
+      if (asked.moving) setArrived((n) => n + 1);
+    },
+  });
   const filed = useMutation({
-    mutationFn: (digest: string) => fileUpgrade(factory, { ...ask, plan: digest }),
+    mutationFn: (write: FactoryUpgradeWrite) => fileUpgrade(factory, write),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['factories'] });
-      setPlan(null);
+      setAnswer(null);
     },
-    onError: () => setPlan(null),
+    onError: () => setAnswer(null),
   });
+  const plan = answer !== null && 'plan' in answer ? answer.plan : null;
+  const addOns = answer !== null && 'addOns' in answer ? answer.addOns : null;
+  const moving = preview.isPending && preview.variables.moving;
   return (
     <div className="flex min-w-0 flex-col gap-3" data-upgrade-preview>
       <div>
         <PendingButton
           variant="outlined"
           data-upgrade-preview-press
-          pending={preview.isPending}
+          pending={preview.isPending && !moving}
+          isDisabled={moving}
           onPress={() => {
             filed.reset();
-            preview.mutate();
+            preview.mutate({ ask, moving: false });
           }}
         >
           Preview
         </PendingButton>
       </div>
-      {preview.isError && <Refusal error={preview.error} not="Not previewed" />}
-      {filed.isError && <Refusal error={filed.error} not="Not upgraded" />}
-      {plan !== null && (
-        <>
-          <UpgradePlanView plan={plan} />
-          <PlanOffer plan={plan} press={() => filed.mutate(plan.next.digest)} pending={filed.isPending} label="Upgrade" />
-        </>
+      {preview.isError && !(preview.error instanceof AddOnsToMove) && (
+        <div ref={line} tabIndex={-1} className={focusRing()}>
+          <Refusal error={preview.error} not="Not previewed" />
+        </div>
       )}
+      {filed.isError && <Refusal error={filed.error} not="Not upgraded" />}
+      <MovingGroup>
+        {answer !== null && addOns !== null && (
+          <Moving key="moves" moved="card" className="min-w-0">
+            <AddOnsOffer
+              addOns={addOns}
+              pending={moving}
+              press={() =>
+                preview.mutate({
+                  ask: { ...answer.ask, addOns: [...(answer.ask.addOns ?? []), ...addOns.map((one) => one.given)] },
+                  moving: true,
+                })
+              }
+            />
+          </Moving>
+        )}
+        {answer !== null && plan !== null && (
+          <Moving key="plan" moved="card" className="flex min-w-0 flex-col gap-3">
+            <UpgradePlanView plan={plan} versions={line} />
+            <PlanOffer
+              plan={plan}
+              press={() => filed.mutate({ ...answer.ask, plan: plan.next.digest })}
+              pending={filed.isPending}
+              label="Upgrade"
+            />
+          </Moving>
+        )}
+      </MovingGroup>
     </div>
   );
 }

@@ -52,7 +52,7 @@ export const hireRows = (template: Template, factory: Factory) => hiresOf(hiresR
  * @param held The settings the factory holds.
  */
 export const settingReads = (template: Template, held: Readonly<Record<string, string | number | boolean>>) =>
-  Object.entries(template.spec.parameters).map(
+  Object.entries(template.spec.settings).map(
     ([name, p]) =>
       ({
         name,

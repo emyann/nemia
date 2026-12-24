@@ -93,7 +93,7 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
       quiet('implement', 'running (working)', {
         tries: [aTry(1)],
         spent: null,
-        denied: { words: '1 call denied: Bash(cd)', calls: ['Bash(cd)'] },
+        denied: { words: '1 call denied: Bash(cd)', calls: ['Bash(cd)'], unchecked: [] },
       }),
       quiet('review', 'waiting', { spec: { ...step().spec!, loop: 'implement', rounds: 3 }, tries: [] }),
     ]);
@@ -191,7 +191,7 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
       quiet('implement', 'running (working)', {
         tries: [aTry(1)],
         lastLine: 'Writing the e2e page.',
-        denied: { words: '1 call denied', calls: ['Bash(cd)'] },
+        denied: { words: '1 call denied', calls: ['Bash(cd)'], unchecked: [] },
       }),
     ]);
     assert.deepEqual(card.note, { text: 'Writing the e2e page.', icon: 'info' });

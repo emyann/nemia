@@ -1,7 +1,8 @@
 /**
  * A proposal of a factory's settings, over a factory made from a template by the client's own verbs and rendered by the controller's
  * pass: the story of a memory a step asks (proposed, approved, read by the next run started, undone), what a setting reaches as the
- * person who approves is told it, each refusal at the proposal and at the apply, and a factory whose template moved. Kinds, fields and
+ * person who approves is told it, each refusal at the proposal and at the apply, a factory whose template moved, and one that holds a
+ * setting that no longer fits, mended by a proposal and by a write of the whole factory alike. Kinds, fields and
  * values are asserted, never a sentence. The store is the file's own, at `ROOT`, given as `ENV`.
  */
 import { describe, test } from 'vitest';
@@ -11,7 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
-import type { ProposedObject, StatusDetails } from 'objects';
+import { settingsMerged, type ProposedObject, type StatusDetails } from 'objects';
 import { advanceRun, runWith } from '../src/runner.ts';
 import { approveProgram } from '../src/approval/approve.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
@@ -19,6 +20,8 @@ import type { Env } from '../src/config/config.store.ts';
 import { appliedDir, treeDir } from '../src/factory/applied/applied.store.ts';
 import { FactoryDoor, filedFactory } from '../src/factory/door/factories.store.ts';
 import { FactoryName } from '../src/factory/factory.model.ts';
+import { factoryObject } from '../src/factory/object/factory.verb.ts';
+import { FACTORY_PUT } from '../src/factory/put.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -28,7 +31,7 @@ import { setKey } from './step-key.ts';
 import { staged, story } from './story.ts';
 import { teamCopy } from './team.ts';
 import { templated as programsAt } from './templated.ts';
-import { told } from './typed.ts';
+import { handled, told } from './typed.ts';
 
 const ROOT = scratch('wf-proposal-settings-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
@@ -127,6 +130,22 @@ const byHand = (name: string, settings: Record<string, string | number | boolean
       yield* (yield* FactoryDoor).factories.rewrite({ ...record, settings: { ...record.settings, ...settings } });
     }).pipe(Effect.provideService(StoreRoot, ROOT)),
   );
+
+/** The Factory `name` written whole as it is served, but for its `settings`. */
+const writtenWhole = async (name: string, settings: Record<string, string | number | boolean>) => {
+  const { spec } = await run(factoryObject(ROOT, name).pipe(Effect.provideService(StoreRoot, ROOT)));
+  return handled(FACTORY_PUT, { factory: name, spec: { ...spec, settings } }, { env: ENV, e: stage.board().e });
+};
+
+/** The change `asked` of the settings of the factory `name`, proposed and approved. */
+const throughProposal = async (name: string, asked: Record<string, string | number | null>) => {
+  const { phase, message } = await approved(name, (await proposed(name, { settings: asked })).metadata.name);
+  assert.equal(phase, 'applied', message);
+};
+
+/** The same change, by a write of the whole factory. */
+const throughWrite = (name: string, asked: Record<string, string | number | null>) =>
+  writtenWhole(name, settingsMerged(settingsOf(name), asked));
 
 /** Every file of the factory `name`'s tree by its path, with its text. */
 const treeOf = (name: string) => {
@@ -291,4 +310,32 @@ test('a factory made from no template: a setting a workflow it offers declares i
   assert.equal((await approved('plain', proposal.metadata.name)).phase, 'applied');
   assert.deepEqual(settingsOf('plain'), { spend: 4, keptSkills: '' });
   assert.equal((await refusedAs('plain', { settings: { colour: 'red' } }))[1], 'FieldValueNotFound');
+});
+
+describe('a factory made from a template that holds a setting that no longer fits is mended', () => {
+  for (const [how, name, change] of [
+    ['a proposal', 'mended-by-proposal', throughProposal],
+    ['a write of the whole factory', 'mended-by-write', throughWrite],
+  ] as const)
+    test(`by ${how}: another setting changes beside a stray one, the stray one is taken off, and a value of another type is put right`, async () => {
+      await factory(name);
+      await byHand(name, { stray: 'x' });
+      await change(name, { guard: 'node other.ts' });
+      assert.deepEqual(settingsOf(name), { ...HELD, guard: 'node other.ts', stray: 'x' });
+      await change(name, { stray: null });
+      assert.deepEqual(settingsOf(name), { ...HELD, guard: 'node other.ts' });
+      await byHand(name, { spend: 'lots' });
+      await change(name, { spend: 6 });
+      assert.deepEqual(settingsOf(name), { ...HELD, guard: 'node other.ts', spend: 6 });
+    });
+  test('a program changed beside the setting put right widens, by its name, though the template did not render before', async () => {
+    await factory('unrendered');
+    await byHand('unrendered', { spend: 'lots' });
+    const [change] = (await proposed('unrendered', { settings: { spend: 6, guard: 'node other.ts' } })).status.changes;
+    assert.equal(change?.access, 'widens');
+    assert.ok(
+      change.widenedBy?.some((line) => line.startsWith('program guard: ')),
+      JSON.stringify(change.widenedBy),
+    );
+  });
 });

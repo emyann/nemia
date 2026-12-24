@@ -401,8 +401,8 @@ test("the answers: a box for a step that asks, Try again for a refused check wit
 
 test('a step `denials: fail` stopped is offered Try again with a new session first, as `wf decide` offers it, and its row names the calls it was denied', () => {
   const html = offersMarkup([
-    { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)' },
-    { step: 'bare', case: 'denied', kind: 'retry', calls: null },
+    { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)', judged: true },
+    { step: 'bare', case: 'denied', kind: 'retry', calls: null, judged: false },
   ]);
   const rows = new Map(
     [...html.matchAll(/<li [^>]*?data-offer="denied" data-kind="retry" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
@@ -412,7 +412,7 @@ test('a step `denials: fail` stopped is offered Try again with a new session fir
   );
   const said = (name: string) => unescaped(textsOf(/<p [^>]*data-said="true"[^>]*>([\s\S]*?)<\/p>/.exec(rows.get(name)!)![1]).join(' '));
   assert.equal(said('notes'), `notes ${OFFERS.denied.said('denied: Write(/tmp/w/notes.md)')}`, 'the calls the api named');
-  assert.equal(said('bare'), `bare ${OFFERS.denied.said(null)}`, 'and none where it named none');
+  assert.equal(said('bare'), `bare ${OFFERS.denied.unjudged(null)}`, 'and none where it named none, nor an allow where none was judged');
   assert.notEqual(OFFERS.denied.said('x'), OFFERS.denied.said(null), 'the calls are in the sentence');
   assert.deepEqual(
     kitRadios(rows.get('notes')!),

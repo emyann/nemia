@@ -28,6 +28,9 @@ export type StateFacts = WaitFacts & { readonly status: string; readonly moving:
 const asks = (run: WaitFacts) =>
   !run.cancelledAt && (run.waitingOnYou.length > 0 || run.waiting?.waitingOnYou === true || run.holding?.waitingOnYou === true);
 
+/** A person's hold stands on the run, and nobody called it off: it goes on once the hold lifts, so it has not ended. */
+const held = (run: WaitFacts) => run.holding !== null && !run.cancelledAt;
+
 /** The run's ask is the person's own move: asked, and nobody has the run in hand. */
 const yours = (run: WaitFacts) => asks(run) && run.assignee === null;
 
@@ -74,9 +77,15 @@ const kindOfSpec = spec<(run: StateFacts) => RunState>({
       description: 'A run is listed finished only when it asks nothing of a person and nothing of it moves',
       condition: ({ input: [run], output }) => output !== 'finished' || (!asks(run) && !run.moving),
     },
-    whatNeitherAsksMovesNorRunsIsFinished: {
-      description: 'A run that asks nothing of a person, of which nothing moves, and that is not running is listed finished',
-      condition: ({ input: [run], output }) => asks(run) || run.moving || run.status === 'running' || output === 'finished',
+    aHeldRunThatAsksNothingIsInFlight: {
+      description:
+        'A run a person holds, that nobody called off and that asks nothing of a person, is listed in flight whatever its status says, never finished: it only waits for its hold to lift',
+      condition: ({ input: [run], output }) => !held(run) || asks(run) || output === 'inFlight',
+    },
+    whatNeitherAsksMovesRunsNorIsHeldIsFinished: {
+      description:
+        'A run that asks nothing of a person, of which nothing moves, that is not running and that no hold stands on is listed finished',
+      condition: ({ input: [run], output }) => asks(run) || run.moving || run.status === 'running' || held(run) || output === 'finished',
     },
     aRunningRunCalledOffIsInFlightUntilItsWaitNeedsAPerson: {
       description:

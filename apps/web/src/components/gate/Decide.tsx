@@ -222,7 +222,7 @@ export function AnswerRow({ runId, offer, line }: { runId: string; offer: Answer
 /** What a step needs, as its row says it after its name, when it is not a question: a question is drawn as the markdown it is (`Asks`). */
 function offerSaid(offer: RowAnswer) {
   if (offer.case === 'answer') return OFFERS.answer.said;
-  if (offer.case === 'denied') return OFFERS.denied.said(offer.calls);
+  if (offer.case === 'denied') return OFFERS.denied[offer.judged ? 'said' : 'unjudged'](offer.calls);
   const { said } = OFFERS['try-again'];
   if (offer.failed?.move === 'recheck') return said.machine;
   if (offer.failed?.move === 'person') return said.person;

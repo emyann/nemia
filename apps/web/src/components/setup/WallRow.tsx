@@ -72,8 +72,11 @@ function Ask({ onAllow, onCancel, isPending }: { onAllow: (why: string) => void;
   );
 }
 
-/** Each command the api answers that mends the machine, with what it does and the control that copies it; nothing where none does. */
-function WallFixes({ fixes }: { fixes: Wall['fixes'] }) {
+/**
+ * Each command the api answers that mends the machine, with what it does and the control that copies it; nothing where none does.
+ * @param props.fixes The commands, as the api answers them.
+ */
+export function WallFixes({ fixes }: { fixes: Wall['fixes'] }) {
   if (fixes.length === 0) return null;
   return (
     <ul className="mt-2 flex flex-col gap-3 border-l-2 border-outline-variant pl-3">

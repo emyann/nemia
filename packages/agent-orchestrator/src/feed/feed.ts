@@ -39,7 +39,6 @@ import { runCodes, type AnswerVia, type WaitOn } from '../phase/phase.ts';
 import { takeoverLine, type DaemonStanding } from '../daemon/daemon.ts';
 import {
   DAEMON_STARTED,
-  DENIED,
   isOnce,
   codesOf,
   messageOf,
@@ -54,6 +53,7 @@ import {
   type LineSource,
   type LineType,
 } from './reason.ts';
+import { denialOnce, onceInvolved, onceKey, takenBack, type FeedDenial } from './denied-once.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
 import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
@@ -61,7 +61,7 @@ import type { ConflictsDue } from '../../contracts/conflicts-said.contract.ts';
 import type { AddsMissingDue } from '../../contracts/adds-missing-said.contract.ts';
 
 export { DAEMON_STARTED, REMOVED, LINE_WORDS };
-export type { InvolvedKind, Reason };
+export type { FeedDenial, InvolvedKind, Reason };
 
 /** The version every line this `nemia` writes is stamped with; a line with none is upgraded on read (`upgraded`). */
 export const FEED_VERSION = 'nemia/v1';
@@ -88,9 +88,9 @@ export type FeedLabels = ClosedFeedLabels & Readonly<Record<string, string>>;
  * What a v1 line says besides the four fields it keeps for one release: its version, what it is about (`involved`), its labels, the
  * `reason` a machine selects on and what qualifies it (`on`, what a `Waiting` line waits on; `via`, where an `AwaitingAnswer` line's
  * answer is asked), how serious it is (`type`), whether it waits on a person (`waits`), who wrote it (`source`) and the
- * `message` a person reads. And, on a `ToolDenied` one-shot alone, the `call` the harness denied, as `denialText` spells it, and `try`,
- * the step's try it belongs to, from 1 — the two fields a selector matches a denial by, and the two the tick counts the denials already
- * written by.
+ * `message` a person reads. And, on a `ToolDenied` or a `ToolUnchecked` one-shot alone, the `call` the harness refused, as `denialText`
+ * spells it, and `try`, the step's try it belongs to, from 1 — the two fields a selector matches a denial by, and the two the tick counts
+ * the denials already written by.
  *
  * Every one is optional on the type, because a line read off a feed written by an older `nemia` has none: `upgraded` is the one door
  * that fills them in, and every reader downstream of it sees them all.
@@ -337,6 +337,8 @@ export const unkeptLine = (note: string, at: string) =>
 export type FeedFold = {
   said: Map<string, FeedSaid>;
   shots: Map<string, number>;
+  /** How many `ToolDenied` lines of each key of `shots` name each call: what `takenBack` reads a denial later found unjudged off. */
+  denied: Map<string, Map<string, number>>;
   /** The `Clash/` and `Wait/` keys of `said` whose last word is a clash or a stalled wait: what a pass settles,
   read without walking `said`. */
   standing: Set<string>;
@@ -348,7 +350,7 @@ export type FeedFold = {
 
 /** A fold of nothing. */
 export const freshFold = () =>
-  ({ said: new Map(), shots: new Map(), standing: new Set(), puts: new Map(), ofRun: new Map() }) satisfies FeedFold;
+  ({ said: new Map(), shots: new Map(), denied: new Map(), standing: new Set(), puts: new Map(), ofRun: new Map() }) satisfies FeedFold;
 
 /**
  * A process's fold of the feed, as far as it has read it: the id of the row it read to (`cursor`). A memo whose cursor is past the feed's
@@ -382,18 +384,6 @@ const READINESS_KEY = 'Readiness/store';
 
 /** Where the fold keeps the word last said of her session's definition, a key of its own as `READINESS_KEY` is. */
 const NEMIA_KEY = 'Nemia/session';
-/**
- * Where the fold counts one occurrence of a one-shot: the reason its word names, what the line is about (`foldKey`'s shape, so `forget`
- * reads the run off it), the try it belongs to, and the note that tells one occurrence from another — the note last, so `holdOnce` reads
- * it back off the key. A run id and a step name are slugs and carry no `#`, so the note is what follows the second one.
- */
-const onceKey = (involved: Involved, reason: Reason, tried: number | undefined, note: string | undefined) =>
-  `${reason} ${involved.kind}/${involved.name}#${tried ?? 0}#${note ?? ''}`;
-
-/** What a one-shot of `run`, of its step `step` where it is of one, is about: the same `Involved` a line of it carries. */
-const onceInvolved = (run: string, step: string | undefined) =>
-  (step === undefined ? { kind: 'Run', name: run } : { kind: 'Step', name: `${run}/${step}` }) satisfies Involved;
-
 /** The reason `line` names, its own where it has one, else the word's by the table. */
 const reasonOfLine = (line: FeedLine, involved: Involved) => (line.reason ?? reasonOf(line, involved.kind)) satisfies Reason;
 
@@ -403,6 +393,7 @@ function forget(fold: FeedFold, run: string) {
   for (const key of fold.ofRun.get(run) ?? []) {
     fold.said.delete(key);
     fold.shots.delete(key);
+    fold.denied.delete(key);
   }
   fold.ofRun.delete(run);
   for (const reason of PUT_REASONS) fold.puts.delete(putKey(onceInvolved(run, undefined), reason));
@@ -432,6 +423,10 @@ const counted = (fold: FeedFold, line: FeedLine, involved: Involved, reason: Rea
   const key = onceKey(involved, reason, line.try, line.note);
   fold.shots.set(key, (fold.shots.get(key) ?? 0) + 1);
   filed(fold, involved, key);
+  if (reason === 'ToolDenied' && line.call !== undefined) {
+    const calls = fold.denied.get(key) ?? new Map<string, number>();
+    fold.denied.set(key, calls.set(line.call, (calls.get(line.call) ?? 0) + 1));
+  }
   if ((line.try ?? 0) !== 0 || !PUT_REASONS.some((r) => r === reason)) return;
   const at = putKey(involved, reason);
   const notes = fold.puts.get(at);
@@ -574,8 +569,10 @@ type About = (o: Once) => Involved;
  * **One occurrence is offered once.** Nothing here can tell two offers of one occurrence from two occurrences — that is what counting by
  * place means — so whoever offers is what keeps them apart: `holdOnce` leaves the absence rule silent about the hold the pass itself
  * lifted, rather than offering the same lift twice and trusting this to notice.
+ *
+ * A line whose occurrence has since moved to another reason holds no place: `back` says how many of each key's are so (`takenBack`).
  */
-function oncePast(fold: FeedFold, about: About, offers: readonly Once[]) {
+function oncePast(fold: FeedFold, about: About, offers: readonly Once[], back: ReadonlyMap<string, number> = new Map()) {
   const walked = new Map<string, number>();
   const out: Once[] = [];
   for (const o of offers) {
@@ -583,7 +580,7 @@ function oncePast(fold: FeedFold, about: About, offers: readonly Once[]) {
     const key = onceKey(involved, reasonOf(o, involved.kind), o.try, o.note);
     const nth = walked.get(key) ?? 0;
     walked.set(key, nth + 1);
-    if (nth < (fold.shots.get(key) ?? 0)) continue;
+    if (nth < (fold.shots.get(key) ?? 0) - (back.get(key) ?? 0)) continue;
     out.push(o);
   }
   return out;
@@ -999,15 +996,6 @@ function waitLines(fold: FeedFold, at: string, waits: FeedWaits) {
   return [...begun, ...ended];
 }
 
-/** One call a step's sessions were denied, as the one-shot the feed writes of it: the call in its word and as a field of its own. */
-const denialOnce = (d: FeedDenial) => ({
-  step: d.step,
-  word: `${DENIED}${d.call}`,
-  note: `try ${d.try}`,
-  call: d.call,
-  try: d.try,
-});
-
 /**
  * The one-shot a step's closeout read says: `closed out`, its note the try it is of. The note is all the line carries of it — the closeout
  * itself is in the log record `emitFeed` writes beside the line (`FeedCloseout`), never in the feed.
@@ -1035,7 +1023,7 @@ function onceLines(fold: FeedFold, at: string, run: string, words: FeedWords) {
     ...(words.faults ?? []),
     ...(words.closeouts ?? []).map(closeoutOnce),
   ];
-  return oncePast(fold, (o) => onceInvolved(run, o.step), offers).map(
+  return oncePast(fold, (o) => onceInvolved(run, o.step), offers, takenBack(fold.denied, run, words.denials ?? [])).map(
     (o) =>
       upgraded({
         at,
@@ -1308,13 +1296,6 @@ export type FeedWords = {
  * keeps the line alone, so a review's findings or a spec's body costs the feed table nothing.
  */
 export type FeedCloseout = { step: string; try: number; said: unknown; read: Closeout | { error: string } };
-
-/**
- * One call a step's sessions were denied, as a pass read it off the task's view: the step, the try it belongs to (from 1, as the task's
- * attempts are ordered), and the call in the runtime's words (`denialText`). What a `ToolDenied` one-shot is written from
- * (`denialLines`), in the order the runtime journalled them.
- */
-export type FeedDenial = { step: string; try: number; call: string };
 
 /**
  * The engine's word for a task, as the feed keeps it: every word of a session at work — `starting`, `working`, `quiescent`, `ending`,

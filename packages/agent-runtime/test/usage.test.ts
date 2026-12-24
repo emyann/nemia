@@ -697,6 +697,19 @@ describe('a long-lived attempt is counted across its processes, and its counts a
         { kind: 'denied', at: '2026-10-05T19:40:01Z', attempt: 1, tool: 'Glob' },
       ]);
       assert.match(attemptLine(state.attempts[0]), /^attempt 1 {2}running since \S+ {2}denied: Bash\(ls\), Glob$/);
+      const unjudged: Event = { ...denied, unchecked: 'NoVerdict' };
+      assert.match(entryLine('t-1', unjudged), /not checked: Bash\(ls\)$/);
+      assert.match(
+        attemptLine(
+          fold('t-1', [
+            { kind: 'filed', at: denied.at, brief: 'b', cwd: '/r' },
+            { kind: 'starting', at: denied.at, attempt: 1 },
+            unjudged,
+            denied,
+          ]).attempts[0],
+        ),
+        /denied: Bash\(ls\) {2}not checked: Bash\(ls\)$/,
+      );
     },
   );
 });

@@ -88,11 +88,11 @@ const filing = (step: typeof IMPLEMENT, ago: number, kinds: string[]): SpanSeed 
 });
 
 /** A call a harness denied `step`'s session, as the daemon's span of it. */
-const denied = (step: typeof IMPLEMENT, ago: number, tool: string, call: string): SpanSeed => ({
+const denied = (step: typeof IMPLEMENT, ago: number, tool: string, call: string, unchecked = 'none'): SpanSeed => ({
   name: 'step.denied',
   ago,
   took: 0,
-  attributes: { ...step, run: RUN, task: taskOf(step), tool, call },
+  attributes: { ...step, run: RUN, task: taskOf(step), tool, call, unchecked },
 });
 
 /** A wait of `step` in the seeded run that ended with `outcome`. */
@@ -233,7 +233,7 @@ const DAEMON: ServiceSeed = {
     denied(IMPLEMENT, 40_000, 'Bash', 'Bash(git push)'),
     denied(IMPLEMENT, 38_000, 'Bash', 'Bash(git push)'),
     denied(IMPLEMENT, 36_000, 'Skill', 'Skill(md3-spec)'),
-    denied(REVIEW, 20_000, 'Bash', 'Bash(npm test)'),
+    denied(REVIEW, 20_000, 'Bash', 'Bash(npm test)', 'NoVerdict'),
     denied(REVIEW, 18_000, 'mcp__playwright__browser_navigate', 'mcp__playwright__browser_navigate'),
     ...TIMELINE,
     largest(RUN, 269_000_000),

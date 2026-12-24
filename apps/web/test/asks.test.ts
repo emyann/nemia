@@ -217,7 +217,10 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
         },
       }),
       step('docs', 'unsigned'),
-      step('notes', 'denied', { denied: { words: 'denied: Write(/tmp/w/notes.md)', calls: ['Write(/tmp/w/notes.md)'] } }),
+      step('notes', 'denied', { denied: { words: 'denied: Write(/tmp/w/notes.md)', calls: ['Write(/tmp/w/notes.md)'], unchecked: [] } }),
+      step('unjudged', 'denied', {
+        denied: { words: 'not checked: Bash(make)', calls: [], unchecked: [{ call: 'Bash(make)', reason: 'NoVerdict' }] },
+      }),
       step('plan', 'succeeded · BLOCKED', {
         needs: 'Which plan?',
         note: 'try 2 asked (--fresh, with your answer) — the next tick files it',
@@ -226,7 +229,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       step('review', 'rounds exhausted'),
       step('tokens', 'unverified · done'),
     ];
-    const waiting = ['implement', 'quiet', 'theme', 'lint', 'docs', 'notes', 'review'];
+    const waiting = ['implement', 'quiet', 'theme', 'lint', 'docs', 'notes', 'unjudged', 'review'];
     assert.deepEqual(
       offersOf(run(steps, waiting)),
       [
@@ -235,7 +238,8 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
         { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, failed: null },
         { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, failed: null },
         { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null },
-        { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)' },
+        { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)', judged: true },
+        { step: 'unjudged', case: 'denied', kind: 'retry', calls: 'not checked: Bash(make)', judged: false },
         { step: 'review', case: 'enough', kind: 'approve' },
       ],
       'a step denied a call under `denials: fail` is offered a try in a new session, with the calls the api named; review, out of rounds, its approval as it stands; plan, its try asked, nothing; and tokens, done, waits on nobody',
@@ -581,7 +585,7 @@ describe('modeAt, checkNamed: how an answer’s box starts, and which check a pe
     assert.equal(modeAt(failed('retry')), 'continue');
     assert.equal(modeAt({ ...failed('retry'), failed: null }), 'continue');
     assert.equal(modeAt({ ...failed('retry'), failed: null, unfinished: true }), 'recheck');
-    assert.equal(modeAt({ step: 'implement', case: 'denied', kind: 'retry', calls: null }), 'fresh');
+    assert.equal(modeAt({ step: 'implement', case: 'denied', kind: 'retry', calls: null, judged: false }), 'fresh');
   });
   test('a person’s recheck names the check they fixed, and no other ask does', () => {
     assert.deepEqual(checkNamed(failed('person'), true), { check: 'turn' });

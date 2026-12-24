@@ -7,18 +7,18 @@ type CardsSent = Extract<NonNullable<StepView['sent']>, { cards: unknown }>['car
 const DONE = { create: 'filed', patch: 'amended', delete: 'removed' } as const;
 
 /**
- * What a card node did, in words: how many cards it filed, amended and removed, how many a person declined at the gate, and how many it
- * left, in that order, each said only where there is one ("removed 4 cards", "filed 3 cards, left 1").
+ * What a card node did, in words: how many cards it filed, amended and removed, how many a person declined at the gate, how many were
+ * refused, and how many it left, in that order, each said only where there is one ("removed 4 cards", "filed 3 cards, left 1").
  *
  * @param cards what the node did to each card of its list
  */
 export const cardsWords = (cards: CardsSent) => {
   const counts = new Map<string, number>();
   for (const { act } of cards) {
-    const word = act in DONE ? DONE[act as keyof typeof DONE] : act === 'declined' ? 'declined' : 'left';
+    const word = act in DONE ? DONE[act as keyof typeof DONE] : act === 'declined' || act === 'refused' ? act : 'left';
     counts.set(word, (counts.get(word) ?? 0) + 1);
   }
-  const said = ['filed', 'amended', 'removed', 'declined', 'left'].flatMap((word) => {
+  const said = ['filed', 'amended', 'removed', 'declined', 'refused', 'left'].flatMap((word) => {
     const n = counts.get(word);
     return n === undefined ? [] : [{ word, n }];
   });

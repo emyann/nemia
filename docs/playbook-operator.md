@@ -241,6 +241,11 @@ rm "$S"/node_modules; git worktree remove "$S"
      `nemia pause` (each session parks at its next tool call), the same `nemia upgrade <tag>` (it goes on this time, and a person's pause stands
      through it; asked through the api, `nemia server upgrade <tag>`, it starts under the pause too), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
      session the restart parks ends unstartable on the new release, for a person to retry.
+     **Where bubblewrap is installed and AppArmor refuses it a user namespace** (Ubuntu 23.10 and later: `nemia bare` says `setting up uid
+     map: Permission denied`), `nemia bare` prints two fixes: give the person the first alone, the profile `/etc/apparmor.d/bwrap`, which
+     opens user namespaces to bwrap and nothing else, its lines pasted whole. The second, `sudo sysctl -w
+     kernel.apparmor_restrict_unprivileged_userns=0` and its file in `/etc/sysctl.d`, opens them to every program of the machine: only
+     where the profile does not do, and never both.
   3. Jobs and their checks are not paused, nor waited for — a landing's check waiting on CI among them: they run on, on the release
      they started on, since the take-over's pause has no timeout and the restart signals the daemon alone (`KillMode=process`), and
      the new daemon reads their results. Every new try, round or resume starts on the new release.
@@ -346,8 +351,8 @@ rm "$S"/node_modules; git worktree remove "$S"
 - **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
   credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
   `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then
-  `nemia factory upgrade <factory> --to 20.0.0`. Nothing in the machinery holds the order, and a factory on an sdlc before 20 goes straight there
-  at its next upgrade.
+  `nemia factory upgrade <factory> --to 20.0.0`. From sdlc 20.7.0 (`countsOnWall`) the upgrade and its `--dry-run` warn, with what to
+  install, where the machine cannot make a wall; they refuse nothing, so the order is still yours to hold.
 - **Never touch the main checkout** (npm, git, a file) while a landing is checking in it.
 
 ### A harness update

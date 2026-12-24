@@ -93,7 +93,8 @@ type HireChange = {
 /**
  * What a takeover of a factory will change, as the person previews it: what stays, the workflows added and dropped, each hire changed,
  * the revisions policy before and after, the store's rules that will no longer be read (their file, where they hold words), the runs that
- * wait on a person or are in flight and the policy they follow after, and each card and schedule it would strand.
+ * wait on a person or are in flight and the policy they follow after, each card and schedule it would strand, and the settings it holds
+ * that the takeover drops, by name.
  */
 export type AdoptPlan = {
   readonly factory: string;
@@ -109,6 +110,7 @@ export type AdoptPlan = {
   readonly rules: string | null;
   readonly runs: { readonly ids: readonly string[]; readonly policy: RevisionsPolicy };
   readonly stranded: { readonly cards: readonly AdoptedCard[]; readonly schedules: readonly string[] };
+  readonly dropped: readonly string[];
 };
 
 /** `names` sorted, each once. */
@@ -129,13 +131,14 @@ function hireChanges(was: Hires, now: Hires) {
 
 /**
  * What taking `factory` over as `adoption` says will change (`AdoptPlan`): `runs`, its runs that wait on a person or are in flight, and
- * `rules`, the store's rules file of it where it holds words, which the tree's take the place of.
+ * `rules`, the store's rules file of it where it holds words, which the tree's take the place of, and `dropped`, the settings it loses.
  * @param factory The factory as it is in the store.
  * @param adoption What the takeover is judged against, the render's wiring among it.
  * @param runs The ids of its runs that wait on a person or are in flight.
  * @param rules The store's rules file of the factory, or null where it holds no words.
+ * @param dropped The settings the factory holds that neither the template nor a workflow it will offer declares, by name.
  */
-export function adoptPlan(factory: Factory, adoption: Adoption, runs: readonly string[], rules: string | null) {
+export function adoptPlan(factory: Factory, adoption: Adoption, runs: readonly string[], rules: string | null, dropped: readonly string[]) {
   const was = new Set(factory.workflows);
   const now = new Set(adoption.wiring.workflows);
   const policy = adoption.wiring.revisions ?? DEFAULT_REVISIONS;
@@ -160,6 +163,7 @@ export function adoptPlan(factory: Factory, adoption: Adoption, runs: readonly s
       cards: strandedCards(adoption.cards, adoption.wiring.workflows),
       schedules: strandedSchedules(factory.schedules, adoption.wiring.workflows),
     },
+    dropped,
   } satisfies AdoptPlan;
 }
 
@@ -175,8 +179,8 @@ const hireLine = (h: HireChange) =>
       : `  ~ ${h.step}: ${h.was ?? ''} → ${h.now ?? ''}`;
 
 /**
- * `plan` as `nemia factory upgrade --dry-run` prints it for a hand-made factory: what stays, what the template rewires, the rules no
- * longer read and
+ * `plan` as `nemia factory upgrade --dry-run` prints it for a hand-made factory: what stays, the settings dropped, what the template
+ * rewires, the rules no longer read and
  * the line that writes them into the tree, the runs waiting or in flight and the policy they follow after, what it would strand, and
  * the line to type, `adopt`, which carries the plan's `digest`. Nothing is written.
  * @param plan What the takeover will change.
@@ -184,11 +188,12 @@ const hireLine = (h: HireChange) =>
  * @param adopt The line to type that takes the factory over.
  */
 export function adoptLines(plan: AdoptPlan, digest: string, adopt: string) {
-  const { factory, kept, workflows, hires, revisions, rules, runs, stranded } = plan;
+  const { factory, kept, workflows, hires, revisions, rules, runs, stranded, dropped } = plan;
   const blocked = stranded.cards.length > 0 || stranded.schedules.length > 0;
   return [
     `${factory}: taken over by the template, in place — nothing is written until nemia factory adopt`,
     `stays: its name, its schedules (${listed(kept.schedules)}), ${kept.instruction ? 'its instruction' : 'no instruction'}, its volumes, the repositories it works on among them (${listed(kept.volumes)}), its harness settings (${listed(kept.settings)}), its cards, its runs and its stats`,
+    ...(dropped.length ? [`settings dropped: ${dropped.join(', ')}`] : []),
     `workflows: + ${listed(workflows.added)}; - ${listed(workflows.dropped)}; kept ${listed(workflows.kept)}`,
     hires.length ? 'hires:' : 'hires: unchanged',
     ...hires.map(hireLine),

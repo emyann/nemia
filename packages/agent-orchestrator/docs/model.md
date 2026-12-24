@@ -279,7 +279,7 @@ erDiagram
     TemplateSource source PK
     string name
     string version
-    object parameters
+    object settings
     object hires FK
     list workflows FK
     string digest "optional"

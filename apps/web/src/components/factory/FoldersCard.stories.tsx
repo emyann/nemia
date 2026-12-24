@@ -30,7 +30,7 @@ export const Three: Story = {
   },
 };
 
-/** The same at 360 pixels: the switches wrap under the folder's name. */
+/** The same at 360 pixels: the two switches stand side by side under the folder's name, its menu beside the name. */
 export const Narrow: Story = {
   render: (args) => (
     <div className="@container/page" style={{ width: 360 }}>
@@ -39,6 +39,8 @@ export const Narrow: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    const switches = [...canvasElement.querySelector('[data-factory-volume]')!.querySelectorAll('[data-volume-switch]')];
+    await expect(new Set(switches.map((one) => one.getBoundingClientRect().top)).size).toBe(1);
   },
 };
 

@@ -227,6 +227,23 @@ export const SETTLED_STREAM = [
   resultLine({}),
 ].join('\n');
 
+/**
+ * A session refused two calls, one no check gave a verdict on and one a rule refused: each event says the same of both, and only the
+ * result says which was not judged.
+ */
+export const UNCHECKED_STREAM = [
+  stream.init,
+  stream.calls(['toolu_u1', 'Bash', { command: 'make test' }], ['toolu_u2', 'WebFetch', { url: 'https://example.com' }]),
+  stream.denied('toolu_u1', 'Bash'),
+  stream.denied('toolu_u2', 'WebFetch'),
+  resultLine({
+    permission_denials: [
+      { tool_name: 'Bash', tool_use_id: 'toolu_u1', tool_input: { command: 'make test' }, auto_mode_unchecked: 'no_verdict' },
+      { tool_name: 'WebFetch', tool_use_id: 'toolu_u2', tool_input: { url: 'https://example.com' } },
+    ],
+  }),
+].join('\n');
+
 const LONE = [stream.init, stream.denied('toolu_b', 'Bash')].join('\n');
 
 const STREAMS = [
@@ -256,6 +273,7 @@ const STREAMS = [
   VERSIONED_STREAM,
   MODE_STREAM,
   SETTLED_STREAM,
+  UNCHECKED_STREAM,
 ];
 
 const CODEX = [

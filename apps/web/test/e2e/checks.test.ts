@@ -37,6 +37,7 @@ import {
   watch,
 } from './checks.ts';
 import { openFold } from './board.ts';
+import { watched } from './caught.ts';
 import { until, WAITED } from '../waits.ts';
 
 /** Whether a rejection is the `Refused` of `assertion` that found `finding`: the facts a check carries, never its words. */
@@ -206,6 +207,41 @@ test('openFold presses a fold once what the page reads has moved it, so its pres
     assert.equal(await fold.locator('button').getAttribute('aria-expanded'), 'true', opens ? 'one opening stays open' : 'one closed opens');
   }
 });
+
+/** Has the page watch for `#part` to go, by its own frames, as a test of the look watches for a move. */
+const goneFrom = (page: Page, timeout?: number) =>
+  watched(
+    page,
+    'the part goes',
+    '#part',
+    page.evaluateHandle(() => {
+      const seen: string[] = [];
+      const look = () => (document.querySelector('#part') ? requestAnimationFrame(look) : seen.push('gone'));
+      look();
+      return seen;
+    }),
+    timeout,
+  );
+
+test(
+  'REFUSED by watched: a move that never comes, with what the page shows; one over before it is asked for is answered',
+  WAITED,
+  async () => {
+    const { page } = await pageWith(
+      `<p id="part" data-state="open" style="position: absolute; left: 1px; top: 2px; width: 30px; height: 40px; margin: 0">here</p>
+    <script>addEventListener('keydown', () => document.querySelector('#part').remove());</script>`,
+    );
+    const never = await goneFrom(page, 300);
+    await assert.rejects(
+      never(),
+      refusedWith('the part goes', { kind: 'NeverCame', timeout: 300, showed: ['<p data-state="open"> at 1 2 30 40, moves: none'] }),
+    );
+    const goes = await goneFrom(page);
+    await page.keyboard.press('Escape');
+    await page.locator('#part').waitFor({ state: 'detached' });
+    assert.equal(await goes(), 'gone');
+  },
+);
 
 test('REFUSED by atRest: a part that is not there, one a read may still move, one that moves and one held by what moves; one with a loop in it is at rest', async () => {
   const slides = (loops: string) => `<style>@keyframes slide { to { opacity: 0.5 } }</style>

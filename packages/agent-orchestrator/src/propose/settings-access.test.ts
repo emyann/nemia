@@ -141,6 +141,13 @@ describe('what filled files let through and run, before against after', () => {
       ['program land: its run command changes'],
     ],
     ["a role's file changed", render({ [ROLE]: 'rules: []' }), render({ [ROLE]: 'rules: [x]' }), 'widens', [`role file ${ROLE} changes`]],
+    [
+      'a template that did not render and does now, all it brings said',
+      { steps: new Map() },
+      render({}, { land: 'node b.ts' }),
+      'widens',
+      ['program land: its run command changes'],
+    ],
     ['another agent hired', render({}, {}, { 'dev/a': 'one' }), render({}, {}, { 'dev/a': 'two' }), 'widens', ['hire dev/a two']],
   ] as const)
     test(`${what}: ${access}`, () => {

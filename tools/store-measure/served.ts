@@ -77,9 +77,9 @@ export async function listedWithin(s: Served) {
  * @param root The folder holding the copy's `wf` and `ae`.
  */
 export const tasksIn = async (root: string) => {
-  const { taskRowsCounted } = await import('./test/store.ts');
+  const { taskIdsIn } = await import('./test/store.ts');
   const files = path.join(root, 'ae', 'tasks');
-  return taskRowsCounted(path.join(root, 'wf')).tasks + (fs.existsSync(files) ? fs.readdirSync(files).length : 0);
+  return (await taskIdsIn(path.join(root, 'wf'))).length + (fs.existsSync(files) ? fs.readdirSync(files).length : 0);
 };
 
 /**

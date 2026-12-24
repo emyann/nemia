@@ -7,8 +7,9 @@
  * and files it again. A program's task is the program harness (the
  * runtime's command harness
  * under a name of its own, in a pool no session ceiling bounds), long-lived (`restartPolicy: 'Always'`): its restart and its
- * back-off are the runtime's, never this controller's, and a task the
- * runtime settled is not filed again under its id. The program runs in its factory's tree with the factory's carried files
+ * back-off are the runtime's, never this controller's. A task that settled after a stop was asked of it is forgotten by the engine, which
+ * files an id once, and filed again where its id is declared again; one that settled with no stop asked is not filed again under its id.
+ * The program runs in its factory's tree with the factory's carried files
  * (`WF_CARRIED_FILES`) and its own session token (`WF_SESSION_TOKEN`), minted as it is filed, in the factory and no run's, so what it
  * writes through the api (`nemia condition`) is a token holder's. Level-triggered: it carries nothing between beats, so a restart owes
  * what the record and the engine say.
@@ -173,15 +174,28 @@ const heldOf = (e: Engine, ids: readonly string[]) =>
   });
 
 /**
- * One beat over the programs `declared`: the tasks of the record read off the engine, each task owed filed (its id recorded first, so a
- * filing that fails is tried again under the same id) and each owed a stop asked. Answers what it filed and what it stopped.
+ * Whether the engine forgot the settled task `id`, so its id can be filed again: false, with a warning, where it could not yet (its
+ * harness still holds the session), which the next beat asks again.
+ */
+const forgotten = (e: Engine, id: string) =>
+  e.forget([id], { yes: true }).pipe(
+    Effect.as(true),
+    Effect.catch((err) =>
+      Effect.as(Effect.logWarning(`The program task ${id} could not be filed again on this beat: ${err.message}`), false),
+    ),
+  );
+
+/**
+ * One beat over the programs `declared`: the tasks of the record and those declared read off the engine (a program restored has left the
+ * record and may still have its stopped task there), each task owed filed (its id recorded first, so a filing that fails is tried again
+ * under the same id; a stopped one forgotten first) and each owed a stop asked. Answers what was owed: what to file and what to stop.
  * @param declared The programs the factories' templates declare now (`declaredPrograms`).
  */
 export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[]) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const ids = filedIds(home);
-  const held = yield* heldOf(e, ids);
+  const held = yield* heldOf(e, [...new Set([...ids, ...declared.map((d) => d.id)])]);
   const due = programsDue(
     declared.map((d) => d.id),
     held,
@@ -191,13 +205,13 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   ]);
   for (const id of due.file) {
     const d = declared.find((one) => one.id === id);
-    if (d !== undefined) {
+    if (d !== undefined && (!held.some((h) => h.id === id) || (yield* forgotten(e, id)))) {
       yield* programToken(d);
       yield* asked('file', e.file({ id: d.id, ...d.filing }));
     }
   }
-  for (const h of held.filter((one) => one.settled && declared.some((d) => d.id === one.id)))
-    yield* Effect.logWarning(programDownMessage(h.id));
+  for (const h of held.filter((one) => one.settled && !one.stopRequested && declared.some((d) => d.id === one.id)))
+    yield* Effect.logWarning(programDownMessage(h.id, false));
   for (const id of due.stop) yield* asked('stop', e.stop(id).pipe(Effect.catchTag('StopRefused', () => Effect.void)));
   return due;
 });

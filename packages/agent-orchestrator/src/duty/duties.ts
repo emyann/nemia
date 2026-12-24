@@ -195,5 +195,12 @@ export const dutyServed = (duty: RunDuty, told: DutyTold) =>
     message: dutyWords(duty, told),
     ...(duty.askedAt === null
       ? {}
-      : { asked: { at: new Date(duty.askedAt).toISOString(), try: duty.tries, late: !isOver(duty, told) && isLate(duty, told) } }),
+      : {
+          asked: {
+            at: new Date(duty.askedAt).toISOString(),
+            try: duty.tries,
+            ...(duty.answer?.message ? { message: duty.answer.message } : {}),
+            late: !isOver(duty, told) && isLate(duty, told),
+          },
+        }),
   }) satisfies SetupDuty;

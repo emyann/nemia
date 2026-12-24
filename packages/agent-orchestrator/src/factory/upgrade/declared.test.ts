@@ -12,6 +12,7 @@ import { scratch } from 'test-kit/scratch';
 import { describe, test, vi } from 'vitest';
 import { readFactoryAt } from '../../../testing.ts';
 import { testPlace } from '../../../place/memory/index.ts';
+import type { StatusDetails } from 'objects';
 import { refusedAbout } from '../../../test/assessed.ts';
 import { factoryTyped } from '../../../test/factory-typed.ts';
 import { eachTest } from '../../../test/placed.ts';
@@ -47,6 +48,7 @@ type Plan = {
   addOns?: readonly { name: string; to?: string; when?: string }[];
   switched?: unknown;
   breaks?: readonly string[];
+  unwalled?: { message: string; fixes: readonly { message: string; command: string }[] };
   next: { digest: string; dropped: readonly string[]; removed?: readonly string[] };
 };
 
@@ -78,6 +80,17 @@ async function made(name: string, sets: string[] = [], proofCommand = true, plan
   await factory('add', name, '--template', dir, '--volume', `${repo}:rw`, ...sets.flatMap((one) => ['--set', one]));
   await reconciled(readFactoryAt(ROOT, name) as never);
   return dir;
+}
+
+/** The template in `dir` copied under the name `other`; the copy's folder. */
+function renamed(dir: string) {
+  const other = path.join(scratch('wf-declared-other-'), 'other');
+  fs.cpSync(dir, other, { recursive: true });
+  fs.writeFileSync(
+    path.join(other, 'nemia.yaml'),
+    fs.readFileSync(path.join(other, 'nemia.yaml'), 'utf8').replace(/^(\s+name:) mill$/m, '$1 other'),
+  );
+  return other;
 }
 
 describe('an upgrade into a major attaches the add-ons the version declares, picked by the settings the factory held', () => {
@@ -189,19 +202,65 @@ describe('the declaration is read only where an upgrade crosses into a higher ma
     const plan = (await upgrade('detached', '--to', '1.0.0', '--detach', 'proof', '--dry-run')) as Plan;
     assert.equal(plan.addOns, undefined);
   });
-  test('a switch onto a template of another name reads no declaration', async () => {
+  test('a switch onto a template of another name attaches and removes nothing the version declares', async () => {
     const dir = await made('switch', ['remote=true']);
     millAfter(dir, REMOTE_PICKS);
-    const other = path.join(scratch('wf-declared-other-'), 'other');
-    fs.cpSync(dir, other, { recursive: true });
-    fs.writeFileSync(
-      path.join(other, 'nemia.yaml'),
-      fs.readFileSync(path.join(other, 'nemia.yaml'), 'utf8').replace(/^(\s+name:) mill$/m, '$1 other'),
-    );
+    const other = renamed(dir);
     const plan = (await upgrade('switch', '--to', '1.0.0', '--template', other, '--dry-run')) as Plan;
     assert.ok(plan.switched !== undefined, 'it is a switch');
     assert.equal(plan.addOns, undefined);
     assert.equal(plan.next.removed, undefined);
+  });
+});
+
+describe('a version that counts on the wall warns on a machine that cannot make one, and refuses nothing', () => {
+  const fix = { message: 'install the wall', command: 'install-the-wall' };
+  const noWall = () => stood().plantWall({ kind: 'missing', why: 'no wall here', words: 'no wall here', fixes: [fix] });
+  const unwalled = { message: 'no wall here', fixes: [fix] };
+  const COUNTS = { countsOnWall: true };
+
+  test('the plan and the upgrade filed both carry what the machine lacks and what to install', async () => {
+    millAfter(await made('unwalled'), COUNTS);
+    noWall();
+    const plan = (await upgrade('unwalled', '--to', '1.0.0', '--dry-run')) as Plan;
+    assert.deepEqual(plan.unwalled, unwalled);
+    const answer = (await upgrade('unwalled', '--to', '1.0.0', '--plan', plan.next.digest)) as Pick<Plan, 'unwalled'>;
+    assert.deepEqual(answer.unwalled, unwalled);
+  });
+  test('nothing is said where the machine walls', async () => {
+    millAfter(await made('walled'), COUNTS);
+    stood().plantWall({ kind: 'walls' });
+    assert.equal(((await upgrade('walled', '--to', '1.0.0', '--dry-run')) as Plan).unwalled, undefined);
+  });
+  test('nothing is said where the version declares nothing, or declares that it does not', async () => {
+    const dir = await made('silent');
+    noWall();
+    for (const declared of [undefined, { countsOnWall: false }]) {
+      millAfter(dir, declared);
+      assert.equal(((await upgrade('silent', '--to', '1.0.0', '--dry-run')) as Plan).unwalled, undefined);
+    }
+  });
+  test('nothing is said of an upgrade inside the major, which the factory crossed into before', async () => {
+    const dir = await made('inside');
+    millAfter(dir, undefined);
+    await filed('inside', '--to', '1.0.0');
+    await reconciled(readFactoryAt(ROOT, 'inside') as never);
+    millAfter(dir, COUNTS, '1.1.0');
+    noWall();
+    assert.equal(((await upgrade('inside', '--to', '1.1.0', '--dry-run')) as Plan).unwalled, undefined);
+  });
+  test('a switch onto another template that counts on the wall warns, whatever the two versions', async () => {
+    const dir = await made('switched');
+    millAfter(dir, undefined);
+    await filed('switched', '--to', '1.0.0');
+    await reconciled(readFactoryAt(ROOT, 'switched') as never);
+    noWall();
+    for (const version of ['0.9.0', '1.0.0', '2.0.0']) {
+      millAfter(dir, COUNTS, version);
+      const plan = (await upgrade('switched', '--to', version, '--template', renamed(dir), '--dry-run')) as Plan;
+      assert.ok(plan.switched !== undefined, 'it is a switch');
+      assert.deepEqual(plan.unwalled, unwalled, version);
+    }
   });
 });
 
@@ -299,7 +358,11 @@ describe('REFUSED: an add-on the declaration picks that does not assemble, namin
     await filed('clash', '--add-on', 'rival');
     await reconciled(readFactoryAt(ROOT, 'clash') as never);
     millAfter(dir, REMOTE_PICKS);
-    await assert.rejects(upgrade('clash', '--to', '1.0.0', '--dry-run'), refusedAbout('Invalid', { kind: 'Factory', name: 'clash' }));
+    await assert.rejects(upgrade('clash', '--to', '1.0.0', '--dry-run'), (err: { _tag?: string; details?: StatusDetails }) => {
+      const causes = err.details?.causes?.map(({ reason, field }) => [reason, field]);
+      assert.deepEqual([err._tag, causes], ['Invalid', [['FieldValueInvalid', 'addOns[rival]']]]);
+      return true;
+    });
     const plan = (await upgrade('clash', '--to', '1.0.0', '--detach', 'proof', '--dry-run')) as Plan;
     assert.equal(plan.addOns, undefined, 'the fix the refusal names goes without the add-on the declaration picks');
     assert.deepEqual(

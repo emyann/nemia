@@ -7,13 +7,13 @@
  * `needs` the template's version is outside) is `assembledTree`'s, not this function's. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { TemplateParameterType } from 'objects';
+import type { SettingType } from 'objects';
 
 /** A setting's value as a manifest writes it: a string, a number or a boolean. */
 export type StartingValue = string | number | boolean;
 
 /** One setting a starting add-on is given: the add-on's setting by its key, and the type its value reads as. */
-export type StartingSetting = { readonly key: string; readonly kind: TemplateParameterType };
+export type StartingSetting = { readonly key: string; readonly kind: SettingType };
 
 /**
  * One entry of a template's `spec.addOns`: the builtin add-on's name, the settings the factory starts with for it, and the origin
@@ -36,7 +36,7 @@ export type StartingAddOn = {
 export type StartingOrigin = { readonly originHost?: string };
 
 /** A setting an add-on's manifest declares: its key and its type. */
-export type DeclaredSetting = { readonly key: string; readonly type: TemplateParameterType };
+export type DeclaredSetting = { readonly key: string; readonly type: SettingType };
 
 /** A builtin add-on, as its manifest reads: its name and the settings it declares. */
 export type ShippedAddOn = { readonly name: string; readonly settings: readonly DeclaredSetting[] };

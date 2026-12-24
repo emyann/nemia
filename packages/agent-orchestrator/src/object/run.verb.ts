@@ -293,7 +293,7 @@ const sentOf = (
     | { runs: readonly { part: string; run: string; at: string }[] }
     | { card: string; at: string }
     | {
-        cards: readonly { card: string; act: CardAct }[];
+        cards: readonly { card: string; act: CardAct; message?: string }[];
         proposals?: readonly { item: string; proposal: string | null; act: ProposalAct; message?: string }[];
         at: string;
       }
@@ -304,7 +304,7 @@ const sentOf = (
   if ('cards' in sent)
     return {
       sent: {
-        cards: sent.cards.map((c) => ({ card: c.card, act: c.act })),
+        cards: sent.cards.map((c) => ({ card: c.card, act: c.act, ...(c.message === undefined ? {} : { message: c.message }) })),
         ...(sent.proposals === undefined
           ? {}
           : { proposals: sent.proposals.map((p) => ({ item: p.item, proposal: p.proposal, act: p.act, message: p.message ?? null })) }),

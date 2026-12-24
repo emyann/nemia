@@ -88,13 +88,15 @@ export type FactorySpec = {
   /**
    * What an upgrade onto this version from an older major does (`upgradeDeclaredIn`): `addOns`, the builtin add-ons it attaches, each
    * by name and the values the factory held of settings (`whenSetting`) it is picked by; `removedSettings`, the settings this major
-   * removes, said removed rather than dropped; and `removedOutputs`, the closeout fields it removes, each `<workflow>/<step>.<field>`,
-   * which hold the upgrade while the merged tree still names one.
+   * removes, said removed rather than dropped; `removedOutputs`, the closeout fields it removes, each `<workflow>/<step>.<field>`,
+   * which hold the upgrade while the merged tree still names one; and `countsOnWall`, that the version counts on the machine's wall for
+   * what its agents' fences no longer refuse, which the upgrade warns of where the machine cannot make one.
    */
   upgrade?: {
     addOns?: readonly { name: string; whenSetting?: Readonly<Record<string, string | number | boolean>> }[];
     removedSettings?: readonly string[];
     removedOutputs?: readonly string[];
+    countsOnWall?: boolean;
   };
 };
 
@@ -271,11 +273,19 @@ type Leaf =
   | 'any'
   | 'not-yet';
 
-/** A document's shape: a leaf, a list of one shape, or named fields, some required, and the shape of any other key (`rest`). */
+/**
+ * A document's shape: a leaf, a list of one shape, or named fields, some required, the shape of any other key (`rest`), and each key
+ * that was renamed, by its former name (`renamed`), whose refusal names the key to write.
+ */
 type Shape =
   | Leaf
   | { readonly list: Shape }
-  | { readonly fields: Readonly<Record<string, Shape>>; readonly required?: readonly string[]; readonly rest?: Shape };
+  | {
+      readonly fields: Readonly<Record<string, Shape>>;
+      readonly required?: readonly string[];
+      readonly rest?: Shape;
+      readonly renamed?: Readonly<Record<string, string>>;
+    };
 
 /** The fence keys of every harness, the package's one list of them (`harness/harness.ts`), read by the template's shape. */
 export { HARNESS_FENCE_KEYS } from '../harness/harness.ts';
@@ -395,11 +405,13 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
           addOns: { list: { fields: { name: 'string', whenSetting: { fields: {}, rest: 'value' } }, required: ['name'] } },
           removedSettings: 'strings',
           removedOutputs: 'strings',
+          countsOnWall: 'boolean',
         },
       },
       imports: { list: 'not-yet' },
     },
     required: ['version', 'hires'],
+    renamed: { parameters: 'settings' },
   },
   AddOn: {
     fields: {
@@ -549,7 +561,11 @@ function fieldsRefusals(file: string, shape: Extract<Shape, { fields: unknown }>
   const each = Object.entries(value).flatMap(([key, held]) => {
     const inner = shape.fields[key] ?? shape.rest;
     if (inner !== undefined) return shapeRefusals(file, inner, held, [...at, key]);
-    const message = `${spelled([...at, key])} is no key of ${spelled(at)}, which holds ${known.join(', ')}: rename it, or remove it.`;
+    const now = Object.hasOwn(shape.renamed ?? {}, key) ? shape.renamed?.[key] : undefined;
+    const message =
+      now === undefined
+        ? `${spelled([...at, key])} is no key of ${spelled(at)}, which holds ${known.join(', ')}: rename it, or remove it.`
+        : `${spelled([...at, key])} is the former name of ${spelled([...at, now])}: write ${now}: in its place.`;
     return [{ file, at: [...at, key], message }];
   });
   return [...missing, ...each];

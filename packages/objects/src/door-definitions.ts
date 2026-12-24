@@ -64,7 +64,7 @@ export {
   TemplateFile,
   TemplateFiles,
   TemplateList,
-  TemplateParameter,
+  TemplateSetting,
   TemplateSpec,
   TemplateStatus,
   TemplateText,

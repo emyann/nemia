@@ -106,8 +106,10 @@ export const StatsOverview = Schema.Struct({
     Schema.Struct({
       agent: Schema.NullOr(Schema.String).annotate({ description: 'The agent; null for a step that names none.' }),
       tries: count('Its tries in the range.'),
-      deniedPerTry: measured('The mean calls refused a try; null where none was measured.'),
-      before: measured('The mean calls refused a try over the window before; null where that counted nothing.'),
+      deniedPerTry: measured('The mean calls refused a try, those nobody judged left out; null where none was measured.'),
+      before: measured(
+        'The mean calls refused a try, those nobody judged left out, over the window before; null where that counted nothing.',
+      ),
     }),
     'A row per agent over the range.',
   ),
@@ -159,8 +161,12 @@ export const StatsFactories = Schema.Struct({
 });
 export type StatsFactories = typeof StatsFactories.Type;
 
-/** A refused call, with its count. */
-const Denial = Schema.Struct({ call: text('The call refused.'), count: count('How many times.'), runs: count('In how many runs.') });
+/** A refused call, with its count: a call nobody judged is in none. */
+const Denial = Schema.Struct({
+  call: text('The call refused; one nobody judged is not counted.'),
+  count: count('How many times.'),
+  runs: count('In how many runs.'),
+});
 
 /** `view=steps`. */
 export const StatsSteps = Schema.Struct({
@@ -177,8 +183,8 @@ export const StatsSteps = Schema.Struct({
       ranMs: measured('Their session and check run time, in ms; null where none was measured.'),
       gateWaitMs: measured('The mean wait for a person at a gate, in ms; null where none was measured.'),
       checks: verdicts('Its tries by the verdict of their checks.'),
-      deniedPerTry: measured('The mean calls refused a try; null where none was measured.'),
-      denials: list(Denial, 'The five calls refused most, most first.'),
+      deniedPerTry: measured('The mean calls refused a try, those nobody judged left out; null where none was measured.'),
+      denials: list(Denial, 'The five calls refused most, most first; one nobody judged is not counted.'),
       checkRows: list(
         Schema.Struct({
           workflow: text('The workflow.'),
@@ -214,7 +220,7 @@ export const StatsSteps = Schema.Struct({
           costUsd: measured('Their cost.'),
           ranMs: measured('Their run time.'),
           gateWaitMs: measured('Their mean gate wait.'),
-          deniedPerTry: measured('Their mean calls refused.'),
+          deniedPerTry: measured('Their mean calls refused, those nobody judged left out.'),
         }),
       ).annotate({ description: 'The same figures over the window before; null where that counted nothing.' }),
     }),
@@ -233,7 +239,7 @@ export const StatsAgents = Schema.Struct({
       steps: list(Schema.String, 'The steps it fills.'),
       tries: count('Its tries in the range.'),
       costUsd: measured('What they cost, in US dollars; null where none was measured.'),
-      deniedPerTry: measured('The mean calls refused a try; null where none was measured.'),
+      deniedPerTry: measured('The mean calls refused a try, those nobody judged left out; null where none was measured.'),
       skillsPerTry: measured('The mean skills a try loaded; null where none was measured.'),
       denials: list(
         Schema.Struct({
@@ -247,7 +253,7 @@ export const StatsAgents = Schema.Struct({
             'The most frequent commands refused under the call.',
           ),
         }),
-        'The five calls refused most, with their commands.',
+        'The five calls refused most, with their commands; one nobody judged is not counted.',
       ),
       skills: list(
         Schema.Struct({ skill: text('The skill.'), tries: count('The tries that loaded it.'), offered: measured('The tries offered it.') }),
@@ -257,7 +263,7 @@ export const StatsAgents = Schema.Struct({
         Schema.Struct({
           tries: count('Its tries in the window before.'),
           costUsd: measured('Their cost.'),
-          deniedPerTry: measured('Their mean calls refused.'),
+          deniedPerTry: measured('Their mean calls refused, those nobody judged left out.'),
           skillsPerTry: measured('Their mean skills loaded.'),
         }),
       ).annotate({ description: 'The same figures over the window before; null where that counted nothing.' }),

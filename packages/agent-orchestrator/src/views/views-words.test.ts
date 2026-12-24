@@ -1,11 +1,11 @@
 /**
  * What a session's memory record says in the orchestrator's words: which attempt of a task's current turn was killed at its limit
- * (`killedMemoryOf`), a byte count as a quantity a person types back into `memory:` (`memoryBytesWord`), and the words a step's note
- * carries (`outOfMemoryWords`), checked by the facts they name, never their sentence.
+ * (`killedMemoryOf`), why one never started (`startErrorOf`), a byte count as a quantity a person types back into `memory:`
+ * (`memoryBytesWord`), and the words a step's note carries (`outOfMemoryWords`), checked by the facts they name, never their sentence.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { doneWith, killedMemoryOf, type AttemptMemory, type WordAttempt, type WordView } from './views-words.ts';
+import { doneWith, killedMemoryOf, startErrorOf, type AttemptMemory, type WordAttempt, type WordView } from './views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
 import { memoryBytesWord as objectsBytesWord } from 'objects';
 
@@ -43,6 +43,19 @@ describe('killedMemoryOf reads the kill off the current turn’s attempts', () =
     assert.deepEqual(killedMemoryOf(view([attempt(KILLED), attempt({ limitBytes: 4 * GI, oomKills: 0 })])), KILLED));
   test('a held task killed in an earlier turn, clean in the one it is on: none', () =>
     assert.equal(killedMemoryOf(view([attempt(KILLED, 0), attempt({ limitBytes: 4 * GI, oomKills: 0 }, 1)], 1)), undefined));
+});
+
+describe('startErrorOf reads why a session never started off the current turn’s last attempt', () => {
+  const refused = (error: string, over: Partial<WordAttempt> = {}) => ({ ...attempt(), nativeId: null, error, ...over }) as WordAttempt;
+  const rows: [string, WordView | undefined, string | undefined][] = [
+    ['no view: none', undefined, undefined],
+    ['failed with no session named: its words, on one line', view([refused('no path\n  /a/next')]), 'no path /a/next'],
+    ['failed with nothing said: none', view([attempt()]), undefined],
+    ['a session was named, so it started: none', view([refused('no answer', { nativeId: 's-1' })]), undefined],
+    ['refused, then an attempt that succeeded: none', view([refused('no path'), { ...attempt(), ended: 'succeeded' }]), undefined],
+    ['refused in an earlier turn: none', view([refused('no path'), attempt(undefined, 1)], 1), undefined],
+  ];
+  for (const [name, given, said] of rows) test(name, () => assert.equal(startErrorOf(given), said));
 });
 
 describe('doneWith says whether a task of a run still owes anything', () => {

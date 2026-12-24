@@ -20,7 +20,7 @@ test('a list and a block scalar in a frontmatter are keys with their whole value
 
 const TEMPLATE = {
   metadata: { name: 'mill' },
-  spec: { version: '1.0.0', parameters: {}, hires: {} },
+  spec: { version: '1.0.0', settings: {}, hires: {} },
   status: { triggers: [], access: [], mcpServers: [], programs: [] },
 };
 const FACTORY = { name: 'x', hires: {}, template: { settings: {} } };

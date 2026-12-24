@@ -3,10 +3,12 @@ import { tv, type VariantProps } from "../utils";
 /**
  * The MD3 field container — the **style module** every field in the kit renders
  * from: `TextField`, `NumberField`, `PhoneField`, `Select`, `ComboBox`,
- * `DatePicker` and `DateRangePicker`.
- * Fork this one file and every field in the app changes anatomy together; see
- * the kit's docs, "Retheming — the three layers", for what a style module is
- * allowed to do and what a kit update guarantees about it:
+ * `DatePicker`, `DateRangePicker` and `TimePicker`. It is Material's recipe for
+ * the key `field` of `RecipesProvider`: a project gives its own shape, colours
+ * and defaults once, for every field, with `extendFieldRecipe`
+ * (`./field-recipe.ts`), and edits no file. Only a change of the anatomy itself
+ * (a label stacked over the box) is an edit of this file; see the kit's docs,
+ * "Retheming — the three layers", for what that costs at an update:
  * https://github.com/french-tech-homies/design-system/blob/main/docs/theming.md
  *
  * Spec: https://m3.material.io/components/text-fields/{overview,specs,guidelines,accessibility}
@@ -81,6 +83,27 @@ import { tv, type VariantProps } from "../utils";
  * each `Card`. Set it on any other ancestor whose background is not
  * `surface`, e.g.
  * `[--md3-field-notch:var(--md-sys-color-surface-container)]` on a pane.
+ *
+ * ## Structure and look
+ *
+ * What makes a field work is keyed by `kind`, which only a rule may name, so
+ * a project's own `variant` has it without writing it: the padding, the
+ * label's resting place, its float and its focus colour. What a field looks
+ * like is its `variant` (colours, lines, and what a state does to them) and
+ * its `shape` (the corners). The structure reads measures the look sets on
+ * `container`, each with the outlined field's value where none is set:
+ *
+ * | Measure | Is | Where none is set |
+ * | --- | --- | --- |
+ * | `--field-inset` | where the text starts and ends | 1rem |
+ * | `--field-padding-top`, `--field-padding-bottom` | above and below the text | 0.9375rem (`text`), 0.75rem (`composite`), 0 (`trigger`, `segmented`) |
+ * | `--field-label-top` | the floated label's top | 0px, on the line |
+ * | `--field-label-shift` | how far it then moves up | -50%, half its height |
+ * | `--field-label-inset` | the notch around the label, taken off its left | 0.25rem |
+ * | `--field-corner-bottom` | `round`'s two bottom corners | the extra-small corner |
+ *
+ * The focus lines and the other states' are the variant's: Material's are the
+ * rules below keyed by `variant` and `kind`, and go with a replaced variant.
  */
 /**
  * Focus outranks hover on an invalid field. The hover rule stacks two
@@ -96,7 +119,13 @@ const FOCUSED_INVALID = {
     "group-data-invalid/tf:group-hover/tfc:group-data-focus-visible/tfc:text-error",
 };
 
-export const fieldStyles = tv({
+/** The filled indicator of a container that holds the focus in it. */
+const FOCUSED_WITHIN_LINE = [
+  "group-focus-within/tfc:border-b-2 group-focus-within/tfc:border-primary group-hover/tfc:group-focus-within/tfc:border-primary",
+  "group-data-invalid/tf:group-focus-within/tfc:border-error group-data-invalid/tf:group-hover/tfc:group-focus-within/tfc:border-error",
+];
+
+export const fieldRecipe = tv({
   slots: {
     base: "group/tf flex flex-col",
     container: [
@@ -110,7 +139,7 @@ export const fieldStyles = tv({
       "group-data-invalid/tf:caret-error",
     ],
     label: [
-      "pointer-events-none absolute z-10 origin-left text-body-large font-body-large text-on-surface-variant transition-all motion-reduce:transition-none duration-short-4 ease-standard",
+      "pointer-events-none absolute top-1/2 left-[calc(var(--field-inset,1rem)-var(--field-label-inset,0.25rem))] z-10 origin-left -translate-y-1/2 px-[var(--field-label-inset,0.25rem)] text-body-large font-body-large text-on-surface-variant transition-all motion-reduce:transition-none duration-short-4 ease-standard",
       "group-data-invalid/tf:text-error group-data-invalid/tf:group-hover/tfc:text-on-error-container group-data-invalid/tf:group-data-open/tf:text-error group-data-invalid/tf:group-hover/tfc:group-data-open/tf:text-error",
       "group-data-disabled/tf:text-on-surface/38",
     ],
@@ -120,66 +149,68 @@ export const fieldStyles = tv({
       "mr-3 shrink-0 text-on-surface-variant group-data-invalid/tf:text-error group-data-invalid/tf:group-hover/tfc:text-on-error-container group-data-disabled/tf:text-on-surface/38",
     affix:
       "shrink-0 text-body-large font-body-large text-on-surface-variant group-data-disabled/tf:text-on-surface/38",
-    indicator: "",
-    stateLayer: "",
+    /** What a `prefix` and a `suffix` add to `affix`: their side's padding,
+        where nothing stands beside them. */
+    prefix: "",
+    suffix: "",
+    // A layer over the whole box, so that a line drawn on one of its edges
+    // follows the container's corners, whatever they are.
+    indicator:
+      "pointer-events-none absolute inset-0 rounded-[inherit] [corner-shape:inherit]",
+    stateLayer:
+      "pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity motion-reduce:transition-none [corner-shape:inherit]",
     supporting:
       "flex gap-4 px-4 pt-1 text-body-small font-body-small text-on-surface-variant group-data-invalid/tf:text-error group-data-disabled/tf:text-on-surface/38",
     supportingText: "flex-1",
     counter: "ml-auto shrink-0 tabular-nums",
     segment: "",
   },
+  // In this order, since a later value wins: a variant's colours over its
+  // kind's, a shape's measures over its variant's.
   variants: {
-    variant: {
-      filled: {
-        container: [
-          "rounded-t-shape-extra-small bg-surface-container-highest",
-          "group-data-disabled/tf:bg-on-surface/4",
-        ],
-        label: "left-4 top-1/2 -translate-y-1/2",
-        indicator: [
-          "pointer-events-none absolute inset-x-0 bottom-0 h-px bg-on-surface-variant transition-all motion-reduce:transition-none duration-short-4",
-          "group-hover/tfc:bg-on-surface",
-          "group-data-open/tf:h-0.5 group-data-open/tf:bg-primary",
-          "group-data-invalid/tf:bg-error group-data-invalid/tf:group-hover/tfc:bg-on-error-container group-data-invalid/tf:group-data-open/tf:bg-error group-data-invalid/tf:group-hover/tfc:group-data-open/tf:bg-error",
-          "group-data-disabled/tf:bg-on-surface/38",
-        ],
-        stateLayer:
-          "pointer-events-none absolute inset-0 rounded-t-shape-extra-small bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none group-hover/tfc:state-opacity-hover",
-      },
-      outlined: {
-        container: [
-          "rounded-shape-extra-small border border-outline",
-          "hover:border-on-surface",
-          "group-data-open/tf:border-primary group-data-open/tf:outline group-data-open/tf:outline-3 group-data-open/tf:-outline-offset-3 group-data-open/tf:outline-primary",
-          "group-data-invalid/tf:border-error group-data-invalid/tf:hover:border-on-error-container group-data-invalid/tf:group-data-open/tf:outline-error",
-          "group-data-disabled/tf:border-on-surface/12",
-        ],
-        label: [
-          "left-3 top-1/2 -translate-y-1/2 px-1",
-          "group-hover/tfc:text-on-surface",
-          "bg-[var(--md3-field-notch,var(--md-sys-color-surface))]",
-        ],
-        indicator: "hidden",
-        stateLayer: "hidden",
-      },
-    },
+    /** The structure, per anatomy: padding, and what floats the label. */
     kind: {
-      text: {},
+      text: {
+        input:
+          "px-[var(--field-inset,1rem)] pt-[var(--field-padding-top,0.9375rem)] pb-[var(--field-padding-bottom,0.9375rem)]",
+        label: [
+          "peer-focus:text-body-small peer-focus:font-body-small peer-not-placeholder-shown:text-body-small peer-not-placeholder-shown:font-body-small",
+          "peer-focus:text-primary",
+          "group-data-invalid/tf:peer-focus:text-error",
+          "peer-focus:top-[var(--field-label-top,0px)] peer-focus:translate-y-[var(--field-label-shift,-50%)] peer-not-placeholder-shown:top-[var(--field-label-top,0px)] peer-not-placeholder-shown:translate-y-[var(--field-label-shift,-50%)]",
+        ],
+        trailingIcon: "group-data-invalid/tf:peer-focus:text-error",
+      },
       composite: {
-        container: "min-h-14 w-full flex-wrap gap-2",
+        container:
+          "min-h-14 w-full flex-wrap gap-2 px-[var(--field-inset,1rem)] pt-[var(--field-padding-top,0.75rem)] pb-[var(--field-padding-bottom,0.75rem)]",
         input: "h-8 min-w-24",
-        // The container grows with the chips, so the resting label is anchored
-        // to the first 56dp row instead of the container's middle.
-        label: "top-7",
+        label: [
+          // The container grows with the chips, so the resting label is anchored
+          // to the first 56dp row instead of the container's middle.
+          "top-7",
+          "group-focus-within/tfc:text-body-small group-focus-within/tfc:font-body-small group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-data-populated/tfc:text-body-small group-data-populated/tfc:font-body-small",
+          "group-focus-within/tfc:text-primary group-data-open/tf:text-primary",
+          FOCUSED_INVALID.composite,
+          "group-focus-within/tfc:top-[var(--field-label-top,0px)] group-focus-within/tfc:translate-y-[var(--field-label-shift,-50%)] group-data-open/tf:top-[var(--field-label-top,0px)] group-data-open/tf:translate-y-[var(--field-label-shift,-50%)] group-data-populated/tfc:top-[var(--field-label-top,0px)] group-data-populated/tfc:translate-y-[var(--field-label-shift,-50%)]",
+        ],
         leadingIcon: "ml-0",
-        trailingIcon: "mr-0",
+        trailingIcon: ["mr-0", FOCUSED_INVALID.composite],
       },
       segmented: {
-        container: "h-14 w-full gap-1",
+        container:
+          "h-14 w-full gap-1 pt-[var(--field-padding-top,0px)] pr-3 pb-[var(--field-padding-bottom,0px)] pl-[var(--field-inset,1rem)]",
         // The row of segments; transparent while the label rests on it.
         input: [
           "flex items-center whitespace-nowrap tabular-nums opacity-0 transition-opacity motion-reduce:transition-none duration-short-4",
           "group-focus-within/tfc:opacity-100 group-data-open/tf:opacity-100 group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:opacity-100",
+        ],
+        label: [
+          "group-focus-within/tfc:text-body-small group-focus-within/tfc:font-body-small group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:text-body-small group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:font-body-small",
+          "group-focus-within/tfc:text-primary group-data-open/tf:text-primary",
+          FOCUSED_INVALID.composite,
+          "group-focus-within/tfc:top-[var(--field-label-top,0px)] group-focus-within/tfc:translate-y-[var(--field-label-shift,-50%)] group-data-open/tf:top-[var(--field-label-top,0px)] group-data-open/tf:translate-y-[var(--field-label-shift,-50%)]",
+          "group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:top-[var(--field-label-top,0px)] group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:translate-y-[var(--field-label-shift,-50%)]",
         ],
         // The segment with focus is marked in `primary-container`: Material
         // draws no segment, and a caret alone does not show which part a
@@ -192,122 +223,173 @@ export const fieldStyles = tv({
           "group-data-disabled/tf:text-on-surface/38",
         ],
         leadingIcon: "ml-0",
-        trailingIcon: "-mr-2",
+        trailingIcon: ["-mr-2", FOCUSED_INVALID.composite],
       },
       trigger: {
-        container: "h-14 w-full gap-3 text-left outline-none",
+        container:
+          "h-14 w-full gap-3 px-[var(--field-inset,1rem)] pt-[var(--field-padding-top,0px)] pb-[var(--field-padding-bottom,0px)] text-left outline-none",
         // The "input" slot is whatever displays the value — a `SelectValue`.
         input: "truncate data-placeholder:text-transparent",
+        label: [
+          "group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-data-populated/tfc:text-body-small group-data-populated/tfc:font-body-small",
+          "group-data-focus-visible/tfc:text-primary group-data-open/tf:text-primary",
+          FOCUSED_INVALID.trigger,
+          "group-data-open/tf:top-[var(--field-label-top,0px)] group-data-open/tf:translate-y-[var(--field-label-shift,-50%)] group-data-populated/tfc:top-[var(--field-label-top,0px)] group-data-populated/tfc:translate-y-[var(--field-label-shift,-50%)]",
+        ],
         leadingIcon: "ml-0",
         trailingIcon: "mr-0",
       },
     },
-    hasLeadingIcon: { true: {} },
-    hasTrailingIcon: { true: {} },
+    /** Material's two looks: colours and lines, and what a state does to them. */
+    variant: {
+      filled: {
+        container: [
+          "bg-surface-container-highest",
+          "group-data-disabled/tf:bg-on-surface/4",
+          "[--field-padding-top:1.5rem] [--field-padding-bottom:0.5rem]",
+          "[--field-label-top:0.5rem] [--field-label-shift:0px] [--field-label-inset:0px]",
+          "[--field-corner-bottom:0px]",
+        ],
+        indicator: [
+          "border-b border-on-surface-variant transition-all motion-reduce:transition-none duration-short-4",
+          "group-hover/tfc:border-on-surface",
+          "group-data-open/tf:border-b-2 group-data-open/tf:border-primary",
+          "group-data-invalid/tf:border-error group-data-invalid/tf:group-hover/tfc:border-on-error-container group-data-invalid/tf:group-data-open/tf:border-error group-data-invalid/tf:group-hover/tfc:group-data-open/tf:border-error",
+          "group-data-disabled/tf:border-on-surface/38",
+        ],
+        stateLayer: "bg-on-surface group-hover/tfc:state-opacity-hover",
+      },
+      outlined: {
+        container: [
+          "border border-outline",
+          "hover:border-on-surface",
+          "group-data-open/tf:border-primary group-data-open/tf:outline group-data-open/tf:outline-3 group-data-open/tf:-outline-offset-3 group-data-open/tf:outline-primary",
+          "group-data-invalid/tf:border-error group-data-invalid/tf:hover:border-on-error-container group-data-invalid/tf:group-data-open/tf:outline-error",
+          "group-data-disabled/tf:border-on-surface/12",
+        ],
+        label: [
+          "group-hover/tfc:text-on-surface",
+          "bg-[var(--md3-field-notch,var(--md-sys-color-surface))]",
+        ],
+        indicator: "hidden",
+        stateLayer: "hidden",
+      },
+    },
+    /** The corners, whole. The lines, the state layer and the focus outline
+        follow them. */
+    shape: {
+      round: {
+        container:
+          "rounded-t-[var(--md-sys-shape-corner-extra-small)] rounded-b-[var(--field-corner-bottom,var(--md-sys-shape-corner-extra-small))]",
+      },
+    },
+    /** The field that is drawn, for a rule that is one component's alone. */
+    component: {
+      none: {},
+      textField: {},
+      numberField: {},
+      phoneField: {},
+      select: {},
+      comboBox: {},
+      datePicker: {},
+      timePicker: {},
+    },
+    hasLeadingIcon: { true: {}, false: {} },
+    hasTrailingIcon: { true: {}, false: {} },
+    hasPrefix: { true: {}, false: {} },
+    hasSuffix: { true: {}, false: {} },
     multiline: {
       true: {
         container: "items-start",
         input: "min-h-24 resize-y field-sizing-content",
-        label: "top-4 translate-y-0",
+        // The label rests at the top instead of the vertical middle, and
+        // floats without moving up by half of itself.
+        label:
+          "top-4 translate-y-0 peer-focus:translate-y-0 peer-not-placeholder-shown:translate-y-0",
       },
+      false: {},
     },
   },
   compoundVariants: [
-    // Padding, focus source and the label's float triggers, per anatomy.
+    // Material's filled box is square at the bottom, so its line needs no
+    // corner, and a rounded layer's border is anti-aliased twice wherever the
+    // page is scaled, which draws the line fainter. A shape or a `filled` of a
+    // project's drops this rule, and the line takes the box's corners.
+    { variant: "filled", shape: "round", class: { indicator: "rounded-none" } },
+    // Structure: what stands beside the text. With a leading icon the label
+    // starts after the icon, and a composite container tightens to the 12dp
+    // icon padding.
+    {
+      hasLeadingIcon: true,
+      class: {
+        label:
+          "left-[calc(var(--field-inset,1rem)+2.25rem-var(--field-label-inset,0.25rem))]",
+      },
+    },
+    {
+      hasLeadingIcon: true,
+      kind: "composite",
+      class: { container: "pl-[calc(var(--field-inset,1rem)-0.25rem)]" },
+    },
+    { hasPrefix: true, class: { input: "pl-1" } },
+    { hasSuffix: true, class: { input: "pr-1" } },
+    { hasLeadingIcon: false, class: { prefix: "pl-[var(--field-inset,1rem)]" } },
+    { hasTrailingIcon: false, class: { suffix: "pr-[var(--field-inset,1rem)]" } },
+    // The focus lines of Material's two variants, and where a component's
+    // token set differs from the text field's.
     {
       variant: "filled",
       kind: "text",
       class: {
-        input: "px-4 pt-6 pb-2",
-        label: [
-          "peer-focus:text-body-small peer-focus:font-body-small peer-not-placeholder-shown:text-body-small peer-not-placeholder-shown:font-body-small",
-          "peer-focus:text-primary",
-          "group-data-invalid/tf:peer-focus:text-error",
-          "peer-focus:top-2 peer-focus:translate-y-0 peer-not-placeholder-shown:top-2 peer-not-placeholder-shown:translate-y-0",
-        ],
         indicator:
-          "peer-focus:h-0.5 peer-focus:bg-primary group-data-invalid/tf:peer-focus:bg-error",
-        trailingIcon: "group-data-invalid/tf:peer-focus:text-error",
+          "peer-focus:border-b-2 peer-focus:border-primary group-data-invalid/tf:peer-focus:border-error",
         stateLayer: "peer-focus:opacity-0",
       },
     },
     {
-      variant: "outlined",
-      kind: "text",
-      class: {
-        input: "px-4 py-3.75",
-        container: [
-          "focus-within:border-primary focus-within:outline focus-within:outline-3 focus-within:-outline-offset-3 focus-within:outline-primary",
-          "group-data-invalid/tf:focus-within:outline-error",
-        ],
-        label: [
-          "peer-focus:text-body-small peer-focus:font-body-small peer-not-placeholder-shown:text-body-small peer-not-placeholder-shown:font-body-small",
-          "peer-focus:text-primary",
-          "group-data-invalid/tf:peer-focus:text-error",
-          "peer-focus:top-0 peer-not-placeholder-shown:top-0",
-        ],
-        trailingIcon: "group-data-invalid/tf:peer-focus:text-error",
-      },
-    },
-    {
       variant: "filled",
-      kind: "composite",
+      kind: ["composite", "segmented"],
       class: {
-        container: "px-4 pt-6 pb-2",
-        label: [
-          "group-focus-within/tfc:text-body-small group-focus-within/tfc:font-body-small group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-data-populated/tfc:text-body-small group-data-populated/tfc:font-body-small",
-          "group-focus-within/tfc:text-primary group-data-open/tf:text-primary",
-          FOCUSED_INVALID.composite,
-          "group-focus-within/tfc:top-2 group-focus-within/tfc:translate-y-0 group-data-open/tf:top-2 group-data-open/tf:translate-y-0 group-data-populated/tfc:top-2 group-data-populated/tfc:translate-y-0",
-        ],
-        indicator: [
-          "group-focus-within/tfc:h-0.5 group-focus-within/tfc:bg-primary group-hover/tfc:group-focus-within/tfc:bg-primary",
-          "group-data-invalid/tf:group-focus-within/tfc:bg-error group-data-invalid/tf:group-hover/tfc:group-focus-within/tfc:bg-error",
-        ],
-        trailingIcon: FOCUSED_INVALID.composite,
+        indicator: FOCUSED_WITHIN_LINE,
         stateLayer:
           "group-focus-within/tfc:opacity-0 group-hover/tfc:group-focus-within/tfc:opacity-0",
       },
     },
     {
+      variant: "filled",
+      kind: "trigger",
+      class: {
+        // The select set turns the filled label `on-surface` on hover; the
+        // text field's stays put.
+        label: "group-hover/tfc:text-on-surface",
+        indicator:
+          "group-data-focus-visible/tfc:border-b-2 group-data-focus-visible/tfc:border-primary group-data-invalid/tf:group-data-focus-visible/tfc:border-error group-data-invalid/tf:group-hover/tfc:group-data-focus-visible/tfc:border-error",
+      },
+    },
+    {
+      variant: "outlined",
+      kind: ["text", "segmented"],
+      class: {
+        container: [
+          "focus-within:border-primary focus-within:outline focus-within:outline-3 focus-within:-outline-offset-3 focus-within:outline-primary",
+          "group-data-invalid/tf:focus-within:outline-error",
+        ],
+      },
+    },
+    {
       variant: "outlined",
       kind: "composite",
       class: {
         container: [
-          "px-4 py-3",
           // The autocomplete set's focused outline is 2dp, not the text
           // field's 3dp.
           "focus-within:border-primary focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary",
           "group-data-open/tf:outline-2 group-data-open/tf:-outline-offset-2",
           "group-data-invalid/tf:focus-within:outline-error",
         ],
-        label: [
-          "group-focus-within/tfc:text-body-small group-focus-within/tfc:font-body-small group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-data-populated/tfc:text-body-small group-data-populated/tfc:font-body-small",
-          // …and its label keeps `on-surface-variant` on hover.
-          "group-hover/tfc:text-on-surface-variant",
-          "group-focus-within/tfc:text-primary group-data-open/tf:text-primary group-hover/tfc:group-focus-within/tfc:text-primary",
-          FOCUSED_INVALID.composite,
-          "group-focus-within/tfc:top-0 group-data-open/tf:top-0 group-data-populated/tfc:top-0",
-        ],
-        trailingIcon: FOCUSED_INVALID.composite,
-      },
-    },
-    {
-      variant: "filled",
-      kind: "trigger",
-      class: {
-        container: "px-4 pt-6 pb-2",
-        label: [
-          "group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-data-populated/tfc:text-body-small group-data-populated/tfc:font-body-small",
-          // The select set turns the filled label `on-surface` on hover; the
-          // text field's stays put.
-          "group-hover/tfc:text-on-surface",
-          "group-data-focus-visible/tfc:text-primary group-data-open/tf:text-primary",
-          FOCUSED_INVALID.trigger,
-          "group-data-open/tf:top-2 group-data-open/tf:translate-y-0 group-data-populated/tfc:top-2 group-data-populated/tfc:translate-y-0",
-        ],
-        indicator:
-          "group-data-focus-visible/tfc:h-0.5 group-data-focus-visible/tfc:bg-primary group-data-invalid/tf:group-data-focus-visible/tfc:bg-error group-data-invalid/tf:group-hover/tfc:group-data-focus-visible/tfc:bg-error",
+        // …and its label keeps `on-surface-variant` on hover.
+        label:
+          "group-hover/tfc:text-on-surface-variant group-hover/tfc:group-focus-within/tfc:text-primary",
       },
     },
     {
@@ -315,91 +397,34 @@ export const fieldStyles = tv({
       kind: "trigger",
       class: {
         container: [
-          "px-4",
           "data-focus-visible:border-primary data-focus-visible:outline data-focus-visible:outline-3 data-focus-visible:-outline-offset-3 data-focus-visible:outline-primary",
           "group-data-invalid/tf:outline-error group-data-invalid/tf:data-focus-visible:outline-error",
-          // `outline-none` above pins the outline style, so name it again.
+          // `outline-none` in the kind pins the outline style, so name it again.
           "data-focus-visible:outline-solid group-data-open/tf:outline-solid",
         ],
-        label: [
-          "group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-data-populated/tfc:text-body-small group-data-populated/tfc:font-body-small",
-          "group-data-focus-visible/tfc:text-primary group-data-open/tf:text-primary",
-          FOCUSED_INVALID.trigger,
-          "group-data-open/tf:top-0 group-data-populated/tfc:top-0",
-        ],
       },
     },
+    // One component's own rules, last. A phone field's country picker stands
+    // where the text would start.
     {
-      variant: "filled",
-      kind: "segmented",
-      class: {
-        container: "pl-4 pr-3 pt-6 pb-2",
-        label: [
-          "group-focus-within/tfc:text-body-small group-focus-within/tfc:font-body-small group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:text-body-small group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:font-body-small",
-          "group-focus-within/tfc:text-primary group-data-open/tf:text-primary",
-          FOCUSED_INVALID.composite,
-          "group-focus-within/tfc:top-2 group-focus-within/tfc:translate-y-0 group-data-open/tf:top-2 group-data-open/tf:translate-y-0 group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:top-2 group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:translate-y-0",
-        ],
-        indicator: [
-          "group-focus-within/tfc:h-0.5 group-focus-within/tfc:bg-primary group-hover/tfc:group-focus-within/tfc:bg-primary",
-          "group-data-invalid/tf:group-focus-within/tfc:bg-error group-data-invalid/tf:group-hover/tfc:group-focus-within/tfc:bg-error",
-        ],
-        trailingIcon: FOCUSED_INVALID.composite,
-        stateLayer:
-          "group-focus-within/tfc:opacity-0 group-hover/tfc:group-focus-within/tfc:opacity-0",
-      },
-    },
-    {
-      variant: "outlined",
-      kind: "segmented",
-      class: {
-        container: [
-          "pl-4 pr-3",
-          // The text field's 3dp focused outline.
-          "focus-within:border-primary focus-within:outline focus-within:outline-3 focus-within:-outline-offset-3 focus-within:outline-primary",
-          "group-data-invalid/tf:focus-within:outline-error",
-        ],
-        label: [
-          "group-focus-within/tfc:text-body-small group-focus-within/tfc:font-body-small group-data-open/tf:text-body-small group-data-open/tf:font-body-small group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:text-body-small group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:font-body-small",
-          "group-focus-within/tfc:text-primary group-data-open/tf:text-primary",
-          FOCUSED_INVALID.composite,
-          "group-focus-within/tfc:top-0 group-data-open/tf:top-0 group-has-[[data-type]:not([data-type=literal]):not([data-placeholder])]/tfc:top-0",
-        ],
-        trailingIcon: FOCUSED_INVALID.composite,
-      },
-    },
-    // With a leading icon the label starts after the icon, and a composite
-    // container tightens to the 12dp icon padding.
-    { hasLeadingIcon: true, variant: "filled", class: { label: "left-13" } },
-    { hasLeadingIcon: true, variant: "outlined", class: { label: "left-12" } },
-    {
-      hasLeadingIcon: true,
-      kind: "composite",
-      class: { container: "pl-3" },
-    },
-    // Multiline: the label rests at the top instead of the vertical middle.
-    {
-      multiline: true,
-      variant: "filled",
-      class: {
-        label: "top-4 peer-focus:top-2 peer-not-placeholder-shown:top-2",
-      },
-    },
-    {
-      multiline: true,
-      variant: "outlined",
-      class: {
-        label: "top-4 peer-focus:top-0 peer-not-placeholder-shown:top-0",
-      },
+      component: "phoneField",
+      class: { container: "pl-1", input: "pl-3", label: "left-20" },
     },
   ],
   defaultVariants: {
-    variant: "outlined",
     kind: "text",
+    variant: "outlined",
+    shape: "round",
+    component: "none",
     hasLeadingIcon: false,
     hasTrailingIcon: false,
+    hasPrefix: false,
+    hasSuffix: false,
     multiline: false,
   },
 });
 
-export type FieldVariantProps = VariantProps<typeof fieldStyles>;
+/** What the recipe takes, every axis. The kit's own fields are typed by
+    `./field-recipe.ts`, whose names are open; this is for a project that
+    draws a field of its own from the recipe. */
+export type FieldVariantProps = VariantProps<typeof fieldRecipe>;

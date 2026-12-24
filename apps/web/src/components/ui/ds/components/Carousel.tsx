@@ -8,7 +8,9 @@ import {
   type LinkProps as AriaLinkProps,
   useLocale,
 } from "react-aria-components";
-import { cn, focusRing, tv } from "../utils";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { focusRing, tv } from "../utils";
 
 /** Material's six layouts. */
 export type CarouselLayout =
@@ -29,7 +31,15 @@ const DEFAULT_ITEM_WIDTH = 200;
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-const styles = tv({
+/**
+ * Material's carousel and its item, as one recipe: their parts (`slots`), and no
+ * axis. It is the one drawn where neither `CarouselRecipeContext` nor
+ * `RecipesProvider` gives one; a project's own is `extendCarouselRecipe`.
+ *
+ * How the row scrolls (`mode`, `snap`, `centered`, `oneAtATime`) and what an item
+ * is (`withOutline`, `isMultiAspect`) are not its look: only a rule names them.
+ */
+export const carouselRecipe = tv({
   slots: {
     base: "relative w-full",
     scroller: "@container size-full overscroll-x-contain",
@@ -45,7 +55,7 @@ const styles = tv({
     ],
     content: "size-full",
     stateLayer: [
-      "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
+      "absolute inset-0 rounded-[inherit] [corner-shape:inherit] transition motion-reduce:transition-none pointer-events-none",
       "bg-on-surface opacity-0 group-data-hovered/carousel-item:state-opacity-hover group-data-focus-visible/carousel-item:state-opacity-focus group-data-pressed/carousel-item:state-opacity-pressed",
     ],
   },
@@ -87,7 +97,10 @@ const styles = tv({
       true: {
         container: "border border-outline data-focus-visible:border-on-surface",
       },
+      false: {},
     },
+    // After `mode`, whose width it takes the place of.
+    isMultiAspect: { true: { item: "w-auto" }, false: {} },
   },
   compoundVariants: [
     // A row's snap points, and the padding that centres its first and last
@@ -102,7 +115,78 @@ const styles = tv({
     { mode: "row", snap: true, centered: true, class: { item: "snap-center" } },
     { mode: "row", oneAtATime: true, class: { item: "snap-always" } },
   ],
+  defaultVariants: {
+    mode: "row",
+    snap: false,
+    centered: false,
+    oneAtATime: false,
+    withOutline: false,
+    isMultiAspect: false,
+  },
 });
+
+/** The type of a carousel's recipe: the kit's, or a project's extension of it. */
+export type CarouselRecipe = typeof carouselRecipe;
+
+type CarouselPart = "scroller" | "frame" | "track" | "spacer" | "layer";
+type CarouselItemPart = "container" | "content" | "stateLayer";
+/** How the row scrolls, which an item is asked with too. */
+type Scrolling = {
+  mode?: "row" | "keyline" | "column";
+  snap?: boolean;
+  centered?: boolean;
+  oneAtATime?: boolean;
+};
+
+/** What a project adds to a carousel's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type CarouselRecipeExtension = RecipeExtension<
+  "base" | CarouselPart | "item" | CarouselItemPart,
+  Record<never, never>,
+  Scrolling & { withOutline?: boolean; isMultiAspect?: boolean }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    carousel: CarouselRecipe;
+  }
+}
+
+/**
+ * A project's carousel: a recipe (Material's unless another is given) with the
+ * project's classes added to its parts. Given to `RecipesProvider` as
+ * `carousel`, every carousel under it is drawn with it.
+ *
+ *   const carousel = extendCarouselRecipe({
+ *     slots: {
+ *       container: "rounded-none rounded-tr-[24px] [corner-shape:bevel]",
+ *       stateLayer: "group-data-hovered/carousel-item:opacity-0",
+ *     },
+ *   });
+ *
+ * It has no axis. An item's corners, colours and shadow are the part
+ * `container`'s; a full-screen item stays square, its ring drawn inside, unless
+ * a rule says otherwise. A state's effect is left out by the class that undoes
+ * it on the part `stateLayer`: `group-data-hovered/carousel-item:`,
+ * `group-data-focus-visible/carousel-item:` and
+ * `group-data-pressed/carousel-item:`; the shadow under the pointer by
+ * `data-hovered:shadow-none` on `container`. A rule may name `withOutline`,
+ * `isMultiAspect`, and how the row scrolls: `mode` (`row`, `keyline` or, full
+ * screen, `column`), `snap`, `centered` and `oneAtATime`. The parts `frame`,
+ * `track`, `spacer`, `layer` and `item` place the items: a class that moves
+ * them breaks the scrolling.
+ */
+export function extendCarouselRecipe(
+  extension: CarouselRecipeExtension,
+  from: CarouselRecipe = carouselRecipe,
+): CarouselRecipe {
+  return extendRecipe("Carousel", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const CarouselRecipeContext = React.createContext<CarouselRecipe | null>(null);
+
 
 // ---------------------------------------------------------------------------
 // The keyline arithmetic: pure, and the whole of what Material's dynamic
@@ -314,8 +398,7 @@ function neighbour(root: HTMLElement, forward: boolean) {
 type CarouselContextValue = {
   count: number;
   layout: CarouselLayout;
-  mode: "row" | "keyline" | "column";
-  itemClass: string;
+  scrolling: Scrolling;
   itemLabel: (index: number, count: number) => string;
   register: (index: number, el: HTMLElement | null) => void;
   onItemFocus: (index: number, el: HTMLElement) => void;
@@ -372,7 +455,7 @@ export type CarouselProps = Omit<
     /** Classes for the root (the region). */
     className?: string;
     /** Classes for the named parts. */
-    classNames?: { scroller?: string };
+    classNames?: Partial<Record<CarouselPart, string>>;
     ref?: React.Ref<HTMLElement>;
   };
 
@@ -422,12 +505,17 @@ export type CarouselProps = Omit<
  * header. Not inside the carousel or beside it.
  *
  * Parts, each with its `data-slot`: on `Carousel`, the root (`carousel`,
- * with `data-layout`) and `scroller` (`carousel-scroller`); on
+ * with `data-layout`) and `scroller` (`carousel-scroller`), and what places the
+ * items in it: `frame` (`carousel-frame`), `track` (`carousel-track`), `spacer`
+ * (`carousel-spacer`) and `layer` (`carousel-layer`); on
  * `CarouselItem`, the root (`carousel-item`, with `data-index` and
  * `data-size`: `large`, `medium` or `small`, which item text can follow
  * with `in-data-[size=small]:hidden`), `container`
  * (`carousel-item-container`, the button or link), `content`
- * (`carousel-item-content`) and `stateLayer` (`state-layer`).
+ * (`carousel-item-content`) and `stateLayer` (`state-layer`). Its look is a
+ * recipe (`carouselRecipe`, where the item's root is the part `item`): a project
+ * gives its own classes to a part with `extendCarouselRecipe` and
+ * `RecipesProvider`.
  *
  * The kit's own, where Material gives no value: the row's height (224px,
  * `h-56` on the root; full-screen fills its parent), the large width's
@@ -661,12 +749,16 @@ export function Carousel(props: CarouselProps) {
   const snap = keylineLayout || scrolling === "snap";
   const oneAtATime = layout === "hero" || layout === "center-aligned-hero";
 
+  const recipe = useRecipe("carousel", CarouselRecipeContext, carouselRecipe);
+  const look = React.useMemo<Scrolling>(
+    () => ({ mode, snap, centered, oneAtATime }),
+    [mode, snap, centered, oneAtATime],
+  );
   const context = React.useMemo<CarouselContextValue>(
     () => ({
       count,
       layout,
-      mode,
-      itemClass: styles({ mode, snap, centered, oneAtATime }).item(),
+      scrolling: look,
       itemLabel,
       register: (index, el) => {
         items.current[index] = el;
@@ -684,10 +776,10 @@ export function Carousel(props: CarouselProps) {
         if (visible) scrollToItem(index);
       },
     }),
-    [count, layout, mode, snap, centered, oneAtATime, itemLabel, scrollToItem],
+    [count, layout, look, itemLabel, scrollToItem],
   );
 
-  const s = styles({ mode, snap, centered, oneAtATime });
+  const s = recipe(look);
 
   const fallbackWidth =
     arrangement && !(layout !== "multi-browse" && itemWidth === undefined)
@@ -724,13 +816,18 @@ export function Carousel(props: CarouselProps) {
         className={s.scroller({ className: classNames?.scroller })}
         onScroll={onScroll}
       >
-        <div className={s.frame()}>
+        <div data-slot="carousel-frame" className={s.frame({ className: classNames?.frame })}>
           {keyline && geometry ? (
-            <div aria-hidden className={s.track()}>
+            <div
+              aria-hidden
+              data-slot="carousel-track"
+              className={s.track({ className: classNames?.track })}
+            >
               {states.map((_, i) => (
                 <div
                   key={i}
-                  className={s.spacer()}
+                  data-slot="carousel-spacer"
+                  className={s.spacer({ className: classNames?.spacer })}
                   style={{
                     width: i === states.length - 1 ? geometry.width : step,
                   }}
@@ -739,7 +836,8 @@ export function Carousel(props: CarouselProps) {
             </div>
           ) : null}
           <div
-            className={s.layer()}
+            data-slot="carousel-layer"
+            className={s.layer({ className: classNames?.layer })}
             style={keyline && geometry ? { width: geometry.width } : undefined}
           >
             <CarouselContext.Provider value={context}>
@@ -779,7 +877,7 @@ type CarouselItemBaseProps = {
   /** Classes for the item's root (the group, which is placed and sized). */
   className?: string;
   /** Classes for the named parts. */
-  classNames?: { container?: string; content?: string; stateLayer?: string };
+  classNames?: Partial<Record<CarouselItemPart, string>>;
 };
 
 export type CarouselItemProps = CarouselItemBaseProps &
@@ -806,13 +904,17 @@ export function CarouselItem(props: CarouselItemProps) {
     classNames,
     ...action
   } = props;
+  const recipe = useRecipe("carousel", CarouselRecipeContext, carouselRecipe);
   const carousel = React.useContext(CarouselContext);
   const index = React.useContext(ItemIndexContext);
   if (!carousel) throw new Error("CarouselItem must be inside a Carousel.");
-  const { count, layout, mode, itemClass, itemLabel, register, onItemFocus } =
-    carousel;
-  const s = styles({ mode, withOutline });
+  const { count, layout, scrolling, itemLabel, register, onItemFocus } = carousel;
   const multiAspect = layout === "uncontained-multi-aspect-ratio";
+  const s = recipe({
+    ...scrolling,
+    withOutline: withOutline ?? false,
+    isMultiAspect: multiAspect,
+  });
 
   const inner = (
     <>
@@ -845,8 +947,8 @@ export function CarouselItem(props: CarouselItemProps) {
       data-slot="carousel-item"
       data-index={index}
       // Written as the row scrolls in the keyline layouts.
-      data-size={mode === "keyline" ? undefined : "large"}
-      className={cn(itemClass, multiAspect && "w-auto", className)}
+      data-size={scrolling.mode === "keyline" ? undefined : "large"}
+      className={s.item({ className })}
       style={
         multiAspect
           ? { aspectRatio: clamp(aspectRatio ?? 1, 9 / 16, 16 / 9) }

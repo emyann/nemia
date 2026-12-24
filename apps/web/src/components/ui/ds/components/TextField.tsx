@@ -14,12 +14,15 @@ import {
 
 import { ErrorIcon, renderIcon, type IconProp } from "../icons";
 import { composeTailwindRenderProps } from "../render-props";
-import { fieldStyles, type FieldVariantProps } from "./field-styles";
-
-const styles = fieldStyles;
+import { cn } from "../utils";
+import {
+  type FieldClassNames,
+  type FieldLook,
+  useFieldStyles,
+} from "./field-recipe";
 
 export type TextFieldProps = Omit<AriaTextFieldProps, "className"> &
-  Pick<FieldVariantProps, "variant"> & {
+  FieldLook & {
     label?: string;
     /** Helper text under the field; replaced by `errorMessage` when invalid. */
     supportingText?: ReactNode;
@@ -40,6 +43,8 @@ export type TextFieldProps = Omit<AriaTextFieldProps, "className"> &
     showCharacterCount?: boolean;
     className?: string;
     inputClassName?: string;
+    /** Classes for the named parts. */
+    classNames?: FieldClassNames;
   };
 
 /**
@@ -50,7 +55,18 @@ export type TextFieldProps = Omit<AriaTextFieldProps, "className"> &
  * Spec: https://m3.material.io/components/text-fields/{overview,specs,guidelines,accessibility}
  * — measurements, colour per state and the CSS-only floating label live with
  * the shared container styles in `./field-styles.ts` (also used by
- * `NumberField`, `PhoneField`, `Select` and `ComboBox`).
+ * `NumberField`, `PhoneField`, `Select`, `ComboBox` and the pickers). A
+ * project gives every field its shape, its colours and its defaults at once,
+ * with `extendFieldRecipe` (`./field-recipe.ts`) under the key `field` of
+ * `RecipesProvider`.
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `container`
+ * (`text-field-container`), `input`, `label`, `leadingIcon` (`leading-icon`),
+ * `trailingIcon` (`trailing-icon`), `prefix` and `suffix` (both over
+ * `affix`), `stateLayer` (`state-layer`), `indicator` (`active-indicator`),
+ * `supporting` (`supporting-text`), `supportingText` (its lines, `supporting-text-line`) and
+ * `counter` (`character-count`). The root is `data-slot="text-field"` with
+ * `data-variant` and `data-shape`, and takes `className`.
  *
  * Strings: `errorLabel` names the error icon, "Error" by default; React Aria
  * translates the rest. `NumberField`, `PhoneField` and `ComboBox` take it too.
@@ -92,9 +108,11 @@ export function TextField(props: TextFieldProps) {
     suffix,
     multiline = false,
     showCharacterCount = false,
-    variant = "outlined",
+    variant,
+    shape,
     className,
     inputClassName,
+    classNames,
     onChange,
     ...fieldProps
   } = props;
@@ -104,29 +122,32 @@ export function TextField(props: TextFieldProps) {
     String(props.value ?? props.defaultValue ?? "").length,
   );
 
-  const s = styles({
-    variant,
-    hasLeadingIcon: !!leadingIcon,
-    hasTrailingIcon: !!trailingIcon,
-    multiline,
-  });
-
-  const inputProps = {
-    placeholder: placeholder ?? " ",
-    className: s.input({
-      className: [prefix && "pl-1", suffix && "pr-1", inputClassName]
-        .filter(Boolean)
-        .join(" "),
-    }),
-  };
   // The error icon is MD3's second, colour-independent error signal. A
   // consumer-provided trailing icon (e.g. a clear button) takes precedence.
   const showErrorIcon = !!props.isInvalid && !trailingIcon;
 
+  const s = useFieldStyles(
+    "textField",
+    {
+      variant,
+      shape,
+      hasLeadingIcon: !!leadingIcon,
+      hasTrailingIcon: !!trailingIcon || showErrorIcon,
+      hasPrefix: !!prefix,
+      hasSuffix: !!suffix,
+      multiline,
+    },
+    classNames,
+  );
+  const inputProps = {
+    placeholder: placeholder ?? " ",
+    className: cn(s.input(), inputClassName),
+  };
+
   return (
     <AriaTextField
       data-slot="text-field"
-      data-variant={variant}
+      {...s.dataProps}
       {...fieldProps}
       onChange={(value) => {
         setLength(value.length);
@@ -143,7 +164,7 @@ export function TextField(props: TextFieldProps) {
         {prefix && (
           <span
             data-slot="prefix"
-            className={s.affix({ className: leadingIcon ? "" : "pl-4" })}
+            className={cn(s.affix(), s.prefix())}
           >
             {prefix}
           </span>
@@ -156,9 +177,7 @@ export function TextField(props: TextFieldProps) {
         {suffix && (
           <span
             data-slot="suffix"
-            className={s.affix({
-              className: trailingIcon || showErrorIcon ? "" : "pr-4",
-            })}
+            className={cn(s.affix(), s.suffix())}
           >
             {suffix}
           </span>
@@ -200,11 +219,14 @@ export function TextField(props: TextFieldProps) {
       <div data-slot="supporting-text" className={s.supporting()}>
         {/* Live region so assistive tech announces the swapped-in error. */}
         <div role="alert" className="contents">
-          <FieldError className={s.supportingText()}>{errorMessage}</FieldError>
+          <FieldError data-slot="supporting-text-line" className={s.supportingText()}>
+            {errorMessage}
+          </FieldError>
         </div>
         {supportingText && (
           <Text
             slot="description"
+            data-slot="supporting-text-line"
             className={`${s.supportingText()} group-data-invalid/tf:hidden`}
           >
             {supportingText}

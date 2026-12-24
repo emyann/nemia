@@ -174,12 +174,20 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
   `-large-increased`, `-extra-large`, `-full`. Never `rounded-lg`: it does not follow the theme.
 - **Elevation**: `shadow-elevation-1` to `shadow-elevation-5`.
 - **Motion**: `duration-short-1` to `duration-long-4`, `ease-standard`,
-  `ease-emphasized` and their `-accelerate` / `-decelerate` forms. Enter with
+  `ease-emphasized` and their `-accelerate` / `-decelerate` forms, and
+  `ease-expressive-fast-spatial`, the bounce. Enter with
   `ease-emphasized-decelerate`, exit with `ease-emphasized-accelerate`.
   - **The rule**: every change a person causes moves once, from its cause.
-    Nothing lasts past 350 ms with its delay, loops or overshoots. Under
-    reduced motion everything is drawn at once, fades included: write
-    `motion-reduce:transition-none` beside each `transition-*` class.
+    Nothing lasts past 350 ms with its delay, or loops, and nothing
+    overshoots but the parts named next. Under reduced motion everything is
+    drawn at once, fades included: write `motion-reduce:transition-none` beside each `transition-*` class.
+  - **A few small parts of the kit may bounce**, over `duration-medium-3`
+    (`duration-medium-1` for a FAB menu's items, which wait their turn):
+    buttons and the switch, the FAB menu, the bottom navigation indicator, and
+    chips making room. Only their corners, widths and positions do, each named
+    in the transition, never `transition-all`. Colour, opacity and the press
+    dip never bounce, nor does anything else: a dialog, a sheet, a surface that
+    grows in place, a pop-up, a tab, a rail item, a row, a calendar month.
   - **Four parts may repeat**, to say that something is under way:
     `LoadingIndicator`, the indeterminate `ProgressIndicator`, `Skeleton` and
     the loading `Button`'s spinner. All four are still under reduced motion.
@@ -188,6 +196,16 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     nothing for it, and open the dialog from the press (`onPress`), since one
     opened more than 300 ms after it only fades in. Lay no entrance of your
     own over a kit overlay.
+  - **A `GrowSurface` moves by itself**, out of the button or the FAB beside it
+    in its `GrowTrigger` and back into it. A folded one stays on the page for
+    200 ms: a test waits for it to go. An open one takes no pointer for its
+    first 500 ms, so that a double click does not answer it: a test that clicks
+    in it waits for that too.
+  - **A swipe closes a bottom sheet and the modal navigation drawer**: the
+    sheet by its drag handle, the drawer by touch or pen, anywhere on it. Both
+    then call `onClose`. `modalProps={{ isDismissable: false }}` stops it on a
+    modal sheet, and a sheet with `showDragHandle={false}` has none. Add no
+    drag of your own to either.
   - **A pop-up unrolls from the edge that touches its control** (a menu, a
     popover, a select's options, a docked calendar, a preview card), in
     200 ms, and closes in 150; a context menu from the pointer. A closed one
@@ -198,6 +216,38 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     the content slides the way the person went. The old panel stays on the
     page, inert, for 100 ms: a test that reads a panel by its text waits for
     the old one to go.
+  - **A date picker moves by itself**: its months slide the way the person
+    went, and its year grid and menus fade in. The old month or view stays on
+    the page, inert, for 100 ms: a test finds a day or a year by its role,
+    which skips it, or waits for it to go.
+  - **A closed FAB menu's items leave one after another**, and stay on the
+    page for up to 350 ms, inert: a test that closes the menu waits for them
+    to go.
+  - **A closed snackbar and a cleared badge animate out**, and stay on the page
+    for 200 ms: the snackbar as an inert copy with no role
+    (`data-slot="snackbar-leaving"`), the badge hidden, as it always is, its
+    destination's name already changed. A test finds a snackbar by its role or
+    by `data-slot="snackbar"`; one that reads either by its text waits for it
+    to go. Clear a badge by its value (no `badge`, or 0), and keep its host.
+  - **Chips make room by themselves** in a `ChipGroup` (filter chips) and a
+    `ChipSet` (input chips, a few assist chips): they glide when one is added,
+    removed or widens. Give the set its chips as direct children, each with a
+    `key`, and not a `div` or a fragment around them. A removed chip fades for
+    200 ms and is `inert` meanwhile: a test waits for it to go, and code that
+    looks for the next chip to focus passes over it
+    (`[data-slot=chip]:not([inert])`). Import nothing from `motion` for it.
+  - **Rows glide by themselves** when a `GridList` is put in another order, a
+    `Table` is sorted or a level of a `Tree` opens or closes: give each row a
+    stable `id`, never its index. A closed level's rows fade for 200 ms and are
+    `inert` meanwhile: a test waits for them to go before it counts rows. A row
+    that is added or deleted, any change of a list, a table or a tree that
+    shows more than 50 rows, and one given a `render` of its own are drawn at
+    once.
+  - **A navigation rail glides by itself** between collapsed and expanded: its
+    icons, labels, badges and indicator move with its width when `isExpanded`
+    changes on one `NavigationRail`. Two rails swapped for each other do not
+    glide. A collapsed rail is 96dp, or 80 with `isNarrow`: give `className` a
+    width for the expanded one only.
   - **A compact control dips to 97 % while it is pressed** (a button, an icon
     button, a FAB, a chip, a segment), and while the menu it opened is open. A
     row, a table row, a menu item and a tab do not, and a button in a standard
@@ -244,9 +294,12 @@ opacity follows the state.
   classes.
 - Every kit root carries `data-slot="<component>"`. Target a part by its slot,
   never by a class name.
-- Anything backed by React Aria is a client component. `Card`, `ListItem`,
-  `MenuItem`, `Tag`, `Badge`, `Divider`, `TopAppBar`, `EmptyState`,
-  `Skeleton`, `DialogContent` and the type primitives render on the server.
+- Every component is a client component, and a server page may draw it. The
+  type primitives and `StateLayer` run on the server alone. From a server
+  page, an icon component may be passed to `EmptyState`, `MenuItem` and
+  `DialogContent`, and a `renderImage` to `CardContent`; to any other
+  component, pass elements and text, or draw it in a client file. A handler
+  (`onPress`) always needs a client file.
 - Content that is loading and whose shape is known: `Skeleton`, in a
   `SkeletonGroup` that says "Loading" once. Its size is a `className`, and
   so is another corner (`rounded-shape-full` for what stands for a button).
@@ -254,6 +307,8 @@ opacity follows the state.
   `shape="wavy"` is the expressive form; a very small circle stays flat.
 - A button whose action runs takes `isLoading`: it takes no second press
   and says "Loading" to a screen reader, or its `loadingLabel` ("Saving").
+  It draws a round arc, or the shapes the project's `loadingIndicator` recipe
+  names: never place a `LoadingIndicator` in a button by hand.
   What comes of the action is the page's to say: a snackbar, or a
   `role="status"` line.
 - A dialog that holds a form or a list is still a `ModalDialog` with
@@ -261,6 +316,27 @@ opacity follows the state.
   the two buttons. `type: "submit"` and `form: "<the form's id>"` on the
   confirm make it submit the form; while it `isLoading` the dialog is not
   dismissed.
+
+- **A short form or a question, asked where its button stands**, is a
+  `GrowSurface` in a `GrowTrigger`, beside a `Button` of any variant, a FAB or an
+  extended FAB. The button grows into it; the page behind has no scrim: it
+  can be read, scrolled and pressed. It cannot be typed in, nor its text stay
+  selected, while the surface is open, since the focus comes back to the
+  surface: beside a search field that must keep working, take a standard
+  `SideSheet`. One is open at a time: opening another folds it, unless that
+  other was opened from inside it. Which of the four to take:
+  - `GrowSurface`: one or two fields, or a short confirmation of what can be
+    undone or done again. Not closed by a press outside.
+  - `ModalDialog`: a decision that cannot be taken back, or that must stop the
+    page.
+  - `Popover`: what opens beside a control that stays there.
+  - `FabMenu`: two to six actions. One action is never a menu: it is an extended
+    FAB, which may grow.
+
+  A FAB keeps its row as the form's head (`head="trigger"`, the default); a
+  confirmation has its `title` alone (`head="title"`) and its own Cancel. A
+  button with `slot="close"` closes it with no handler, from a server page too.
+  A sent form closes it through `isOpen` on the `GrowTrigger`.
 
 ## Where the focus goes
 
@@ -321,18 +397,29 @@ named. So before a kit part is drawn any other way than it is:
 Never restyle a part quietly: no CSS laid over a kit part's markup, and no
 departure that `## Where we differ from Material` does not name.
 
-**A component with a recipe is restyled through it.** A component that
-exports `extend<Name>Recipe` has one: look for it in the component's file,
-never in a list, since each release opens more. Today `Button` exports
-`buttonRecipe`, `extendButtonRecipe` and `ButtonRecipeContext`: a shape or a
-variant of the project's, another default, a pressed shape or none, and the
-dip under a press are values the project adds to the recipe in a file of its
-own, given once at the root. Never copy the component for its look, and never
-write the same classes on every instance. Use the names the project's recipe
-has (read its file, and its `## Shapes and variants` in `DESIGN.md`); a name
-it lacks is an error in the console. How a recipe is written: the `ds-identity`
-skill, "What tokens cannot say", and the comment on `extendButtonRecipe` in
-`<kit>/components/Button.tsx`.
+**A component with a recipe is restyled through it.** A component that exports
+`extend<Name>Recipe` has one: look for it in the component's file, never in a
+list, since each release opens more. A shape, a variant or a colour of the
+project's, another default, a pressed shape or none, the dip under a press, how
+a FAB menu opens, and a class on one of its parts are values the project adds with it, in a file of
+its own, all given once at the root by `RecipesProvider`
+(`<kit>/recipes-provider.tsx`). `LoadingIndicator`'s says also which of
+Material's seven shapes are drawn (`extendLoadingIndicatorRecipe`), in a
+loading `Button` too. A `Dialog` is restyled by `dialogContent` (its box) and
+`modal` (its scrim), a `ContextMenu` by `menu` and `menuItem`. Never copy
+the component for its look, and never write the same classes on every instance.
+Use the names the project's recipe has (read its file, and its `## Shapes and
+variants` in `DESIGN.md`); a name it lacks is an error in the console. How a
+recipe is written: the `ds-identity` skill, "What tokens cannot say", and the
+comment on each component's `extend<Name>Recipe`.
+
+**Every field's box is one recipe**, `extendFieldRecipe`
+(`<kit>/components/field-recipe.ts`), given as `field`: `TextField`,
+`NumberField`, `PhoneField`, `Select`, `ComboBox` and the date and time
+pickers. Restyle it once, never field by field; one field that differs is a
+rule of it (`{ component: "select", class: … }`). What a component draws beside
+the box (a select's menu, the calendar) has a recipe of its own, in the
+component's file, as `ImageField`, `DropZone` and the search have.
 
 One rule: **an edit of a kit file is allowed, priced and rarely needed.**
 
@@ -349,7 +436,15 @@ One rule: **an edit of a kit file is allowed, priced and rarely needed.**
   `className` on the component, a class on one of its
   named parts through `classNames` (on a component whose doc comment lists
   its parts: `Tooltip`, `Card`, `Carousel` and `CarouselItem`, `Table`'s
-  `Column` and `Cell`, `IconButton`;
+  `Column` and `Cell`, `Avatar`, `Meter`, `ProgressIndicator`,
+  `LoadingIndicator`, `Snackbar`, `BottomSheet`, `SideSheet`, `Modal`,
+  `DisclosureTrigger`, `Tab`, `TreeItem`, `BottomNavigation`,
+  `NavigationRail`, `NavigationDrawer`, `Toolbar`, `Menu`, `IconButton`,
+  `FabMenu`, `Chip` and `ChipGroup`, `SplitButton`,
+  `Segment`, `Pressable`, `Breadcrumb`, `Checkbox`, `Radio`, their groups,
+  `Switch`, `Slider`, the fields, `ImageField`, the search,
+  `Tag`, `Badge`, `EmptyState`, `ListItem`, `MenuItem`, `DialogContent`,
+  `TopAppBar`, `GrowSurface`;
   a part's name is a prop, and a release that renames one lists it as a
   break), a wrapper component in the project, a new component beside the
   kit. Edit a kit file last, and write
@@ -362,16 +457,17 @@ and the project's identity lives in the first two.
 | Layer             | Files                                                                                         | The project may                                              | A kit update                                                  |
 | :---------------- | :-------------------------------------------------------------------------------------------- | :----------------------------------------------------------- | :------------------------------------------------------------ |
 | **Tokens**        | the project's `DESIGN.md` and its generated `theme/`                                          | change anything, through `DESIGN.md` (the `ds-identity` skill) | never touches them                                            |
-| **Style modules** | `<kit>/components/field-styles.ts`, the field container behind every text-like field          | edit the file                                                | replaces it, keeping slot and variant names; the edit is put back by hand |
-| **Behaviour**     | every other kit file: the components, `<kit>/utils.ts`, `<kit>/render-props.ts`, `<kit>/motion.ts`, `<kit>/icons.tsx` | edit a file, at the price above                              | replaces them, with Material's and accessibility's fixes, keeping no name; the edit is put back by hand |
+| **Style modules** | `<kit>/components/field-styles.ts`, the field container behind every text-like field          | extend it as a recipe (`extendFieldRecipe`), or edit the file for its anatomy | replaces it, keeping slot and variant names; the edit is put back by hand |
+| **Behaviour**     | every other kit file: the components, `<kit>/utils.ts`, `<kit>/render-props.ts`, `<kit>/motion.ts`, `<kit>/glide.tsx`, `<kit>/recipe.ts`, `<kit>/recipes-provider.tsx`, `<kit>/icons.tsx` | edit a file, at the price above                              | replaces them, with Material's and accessibility's fixes, keeping no name; the edit is put back by hand |
 
 - **A token change is free.** Colours, type, corners, elevation, motion,
   state opacities, dark mode and the component tokens all come from
   `DESIGN.md`. If a look can be
   reached there, reach it there.
-- **A style-module edit costs one merge per update.** Edit
-  `<kit>/components/field-styles.ts` when the field anatomy itself must change
-  (stacked labels instead of floating ones). Its slot and variant names are
+- **A style-module edit costs one merge per update.** A field's shape, colours,
+  lines and default are a recipe's, and free. Edit
+  `<kit>/components/field-styles.ts` only when the field anatomy itself must
+  change (stacked labels instead of floating ones). Its slot and variant names are
   kept across updates; what a slot contains may change. An update replaces
   the file, and the project's edit is put back by hand from the diff.
 - **An edit of any other kit file costs one merge per file per update**, and

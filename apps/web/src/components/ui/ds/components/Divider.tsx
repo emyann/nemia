@@ -1,41 +1,122 @@
-import { type HTMLAttributes } from "react";
+"use client";
 
-import { tv, type VariantProps } from "../utils";
+import { createContext, type HTMLAttributes } from "react";
 
-const styles = tv({
-  base: "shrink-0 bg-outline-variant forced-colors:bg-[ButtonBorder]",
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
+import { tv } from "../utils";
+
+/**
+ * Material's divider, as a recipe: one part (`base`) and the values of
+ * `variant`. It is the one drawn where neither `DividerRecipeContext` nor
+ * `RecipesProvider` gives one; a project's own is `extendDividerRecipe`.
+ */
+export const dividerRecipe = tv({
+  slots: {
+    base: "shrink-0 bg-outline-variant forced-colors:bg-[ButtonBorder]",
+  },
   variants: {
     orientation: {
-      horizontal: "h-px w-full",
-      vertical: "w-px self-stretch",
+      horizontal: { base: "h-px w-full" },
+      vertical: { base: "w-px self-stretch" },
     },
+    // The insets are margins, on a side the orientation says: the rules below.
     variant: {
-      "full-width": "",
-      inset: "",
-      "middle-inset": "",
+      "full-width": {},
+      inset: {},
+      "middle-inset": {},
     },
   },
   compoundVariants: [
     // 16dp leading inset; the trailing edge stays flush (spec: right margin 0).
-    { orientation: "horizontal", variant: "inset", class: "ms-4 w-auto" },
-    { orientation: "horizontal", variant: "middle-inset", class: "mx-4 w-auto" },
-    { orientation: "vertical", variant: "inset", class: "mt-4 self-auto" },
-    { orientation: "vertical", variant: "middle-inset", class: "my-4 self-auto" },
+    { orientation: "horizontal", variant: "inset", class: { base: "ms-4 w-auto" } },
+    { orientation: "horizontal", variant: "middle-inset", class: { base: "mx-4 w-auto" } },
+    { orientation: "vertical", variant: "inset", class: { base: "mt-4 self-auto" } },
+    { orientation: "vertical", variant: "middle-inset", class: { base: "my-4 self-auto" } },
   ],
   defaultVariants: { orientation: "horizontal", variant: "full-width" },
 });
 
-export type DividerProps = VariantProps<typeof styles> &
-  Omit<HTMLAttributes<HTMLDivElement>, "role" | "children"> & {
-    /** Hidden from assistive technology (the MD3 default). Set `false` where
-        the line is the only boundary marker and should be a `separator`. */
-    decorative?: boolean;
-    className?: string;
-  };
+/** The type of a divider's recipe: Material's, or a project's extension of it. */
+export type DividerRecipe = typeof dividerRecipe;
+
+/** The names `variant` takes: Material's three. A project that adds one to its
+ *  recipe adds its name here (`extendDividerRecipe` shows how). */
+export interface DividerVariants {
+  "full-width": true;
+  inset: true;
+  "middle-inset": true;
+}
+
+type DividerVariant = keyof DividerVariants;
+type DividerOrientation = "horizontal" | "vertical";
+
+/** What the recipe is called with, where a name may be a project's own. */
+type Look = Parameters<DividerRecipe>[0];
+
+/** What a project adds to a divider's recipe, or puts in place of a value of
+ *  it: `RecipeExtension` says what each part does. */
+export type DividerRecipeExtension = RecipeExtension<
+  "base",
+  { variant: DividerVariant },
+  { orientation?: DividerOrientation }
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    divider: DividerRecipe;
+  }
+}
+
+/**
+ * A project's divider: a recipe (Material's unless another is given) with the
+ * project's values added, or put in place of those of the same name. Given to
+ * `RecipesProvider` as `divider`, every divider under it is drawn with it.
+ *
+ *   const divider = extendDividerRecipe({
+ *     variants: { variant: { strong: "bg-outline" } },
+ *     compoundVariants: [
+ *       { variant: "strong", orientation: "horizontal", class: "h-0.5" },
+ *       { variant: "strong", orientation: "vertical", class: "w-0.5" },
+ *     ],
+ *     defaultVariants: { variant: "strong" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/Divider" {
+ *     interface DividerVariants { strong: true }
+ *   }
+ *
+ * What a variant draws one way in a row and another in a column (its
+ * thickness, its margins) is a rule for each `orientation`.
+ */
+export function extendDividerRecipe(
+  extension: DividerRecipeExtension,
+  from: DividerRecipe = dividerRecipe,
+): DividerRecipe {
+  return extendRecipe("Divider", from, extension);
+}
+
+/** A recipe for the dividers under it alone. It wins over `RecipesProvider`,
+    the usual way; empty where none is given. */
+export const DividerRecipeContext = createContext<DividerRecipe | null>(null);
+
+export type DividerProps = Omit<HTMLAttributes<HTMLDivElement>, "role" | "children"> & {
+  /** `full-width`, `inset`, `middle-inset`, or one the project named in its
+   *  recipe. Left out, it is the recipe's default: `full-width`, Material's. */
+  variant?: DividerVariant;
+  /** Default `horizontal`. */
+  orientation?: DividerOrientation;
+  /** Hidden from assistive technology (the MD3 default). Set `false` where
+      the line is the only boundary marker and should be a `separator`. */
+  decorative?: boolean;
+  className?: string;
+};
 
 /**
  * A divider — the 1dp `outline-variant` line that groups content and implies
- * hierarchy. Presentational and server-safe: no React Aria, no `"use client"`.
+ * hierarchy.
  *
  *   <Divider />                            full-width, the section separator
  *   <Divider variant="inset" />            16dp leading inset, for list rows
@@ -64,6 +145,12 @@ export type DividerProps = VariantProps<typeof styles> &
  * marking a boundary (a menu's section break) to get `role="separator"` with
  * the matching `aria-orientation`.
  *
+ * Its look is a recipe (`dividerRecipe`): a project adds a variant, or changes
+ * the default, with `extendDividerRecipe` and `RecipesProvider`. The root is
+ * its one part: `data-slot="divider"` with `data-variant` and
+ * `data-orientation`, taking `className`. It is a client part that a server
+ * page may draw.
+ *
  * Deviation: Material's spec also lists 8dp right/bottom margins for a divider
  * used as a component's own trailing rule. The kit leaves spacing to the
  * layout — every other component here does — so a caller adds `my-2` rather
@@ -71,21 +158,23 @@ export type DividerProps = VariantProps<typeof styles> &
  */
 export function Divider({
   orientation = "horizontal",
-  variant = "full-width",
+  variant,
   decorative = true,
   className,
   ...rest
 }: DividerProps) {
+  const recipe = useRecipe("divider", DividerRecipeContext, dividerRecipe);
+  sayUnknownNames("Divider", recipe, { variant });
   return (
     <div
       data-slot="divider"
       data-orientation={orientation}
-      data-variant={variant}
+      data-variant={variant ?? (configOf(recipe).defaultVariants.variant as DividerVariant)}
       {...(decorative
         ? { role: "presentation", "aria-hidden": true }
         : { role: "separator", "aria-orientation": orientation })}
       {...rest}
-      className={styles({ orientation, variant, className })}
+      className={recipe({ orientation, variant } as Look).base({ className })}
     />
   );
 }

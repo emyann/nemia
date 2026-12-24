@@ -839,6 +839,7 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.2, 0, 0, 1);
   --md3-duration-short-1: 50ms;
   --md3-duration-short-2: 100ms;
   --md3-duration-short-3: 150ms;

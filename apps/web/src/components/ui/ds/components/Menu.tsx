@@ -8,19 +8,83 @@ import {
   Popover,
   MenuItem as AriaMenuItem,
   Separator,
+  type SeparatorProps,
   type Selection,
 } from "react-aria-components";
 import { CheckIcon } from "../icons";
 import { popUpMotion } from "../motion";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { tv } from "../utils";
 import MenuItem, { type MenuItemProps } from "./MenuItem";
 
-export const menuStyles = tv({
-  base: [
-    "bg-surface-container-high rounded-shape-extra-small shadow-elevation-2 p-1 min-w-[112px] max-w-[280px] outline-hidden",
-    popUpMotion,
-  ],
+/**
+ * Material's menu, as a recipe: its parts (`slots`), and no axis. It is the one
+ * drawn where neither `MenuRecipeContext` nor `RecipesProvider` gives one; a
+ * project's own is `extendMenuRecipe`. `ContextMenu` draws from it too, and an
+ * item's look is `MenuItem`'s recipe.
+ */
+export const menuRecipe = tv({
+  slots: {
+    base: [
+      "bg-surface-container-high rounded-shape-extra-small shadow-elevation-2 p-1 min-w-[112px] max-w-[280px] outline-hidden",
+      popUpMotion,
+    ],
+    header: "border-b border-outline-variant px-3 pt-2 pb-3 mb-1 text-on-surface",
+    // Menus spec: divider 1dp, 8dp above and below, as wide as the container
+    // (the -mx-1 takes back the menu's own 4dp padding).
+    divider: "-mx-1 my-2 h-px border-0 bg-outline-variant",
+  },
 });
+
+/** The type of a menu's recipe: the kit's, or a project's extension of it. */
+export type MenuRecipe = typeof menuRecipe;
+
+/** What a project adds to a menu's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type MenuRecipeExtension = RecipeExtension<
+  "base" | "header" | "divider",
+  Record<never, never>,
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    menu: MenuRecipe;
+  }
+}
+
+/**
+ * A project's menu: a recipe (Material's unless another is given) with the
+ * project's classes added to its parts. Given to `RecipesProvider` as `menu`,
+ * every `Menu` and `ContextMenu` under it is drawn with it.
+ *
+ *   const menu = extendMenuRecipe({
+ *     slots: {
+ *       base: "rounded-none border border-outline shadow-none",
+ *       divider: "bg-outline",
+ *     },
+ *   });
+ *
+ * It has no axis. `base` is the surface: a padding of its own changes the
+ * divider's margins too, which take back Material's 4dp. An item's look is
+ * `MenuItem`'s recipe (`menuItem`). A select's and a split button's menus are
+ * their own. The menu unrolls from the edge that touches its trigger, and that
+ * motion is the kit's.
+ */
+export function extendMenuRecipe(
+  extension: MenuRecipeExtension,
+  from: MenuRecipe = menuRecipe,
+): MenuRecipe {
+  return extendRecipe("Menu", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const MenuRecipeContext = React.createContext<MenuRecipe | null>(null);
+
+/** The menu's recipe, drawn: what `Menu` and `ContextMenu` read it by. */
+export const useMenu = () => useRecipe("menu", MenuRecipeContext, menuRecipe)();
 
 export type MenuItemType = {
   id: string;
@@ -74,17 +138,16 @@ type MenuProps = {
   header?: React.ReactNode;
   /** Extra classes on the popover surface (e.g. a width). */
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: { header?: string };
 };
 
-const headerStyles = tv({
-  base: "border-b border-outline-variant px-3 pt-2 pb-3 mb-1 text-on-surface",
-});
-
-// Menus spec: divider 1dp, 8dp above and below, as wide as the container
-// (the -mx-1 takes back the menu's own 4dp padding).
-const dividerStyles = tv({
-  base: "-mx-1 my-2 h-px border-0 bg-outline-variant",
-});
+/** A menu's divider: React Aria's `Separator`, drawn with the recipe. `Menu`
+ *  gives it the props its collection adds. */
+function MenuDivider(props: SeparatorProps) {
+  const s = useMenu();
+  return <Separator data-slot="menu-divider" {...props} className={s.divider()} />;
+}
 
 /**
  * One entry of a menu, as a row or a divider: what `Menu` and `ContextMenu`
@@ -96,11 +159,7 @@ export function menuRow(
   staysOpen: boolean,
 ) {
   return item.type === "divider" ? (
-    <Separator
-      data-slot="menu-divider"
-      id={item.id}
-      className={dividerStyles()}
-    />
+    <MenuDivider id={item.id} />
   ) : (
     <AriaMenuItem
       data-slot="menu-item"
@@ -169,6 +228,12 @@ export function menuRow(
  * Deviation: Material lets a disabled item take focus. React Aria's menu
  * passes it, and so does this one.
  *
+ * Its look is a recipe (`menuRecipe`), which `ContextMenu` shares: a project gives
+ * its own classes to a part with `extendMenuRecipe` and `RecipesProvider`. The
+ * surface, `base`, is `data-slot="menu-popover"` and takes `className`; `header`
+ * (`menu-header`) is a key of `classNames`; `divider` is `menu-divider`. The list
+ * in the surface is `data-slot="menu"`.
+ *
  * Spec: https://m3.material.io/components/menus/{overview,specs,guidelines,accessibility}
  */
 export function Menu(props: MenuProps) {
@@ -180,12 +245,14 @@ export function Menu(props: MenuProps) {
     onOpenChange,
     header,
     className,
+    classNames,
     selectionMode,
     selectedKeys,
     defaultSelectedKeys,
     onSelectionChange,
     disallowEmptySelection,
   } = props;
+  const s = useMenu();
   // The list is unmounted while the menu is closed, so a selection React
   // Aria held inside it would be lost at every close. Uncontrolled, it is
   // held here.
@@ -209,14 +276,18 @@ export function Menu(props: MenuProps) {
       <Popover
         placement={placement}
         {...(offset !== undefined ? { offset } : {})}
-        className={menuStyles({ className })}
+        data-slot="menu-popover"
+        className={s.base({ className })}
       >
         {({ isExiting }) => (
           // Still on the page as it leaves, the list must answer nothing: a
           // second Enter would run the item again.
           <div className="contents" inert={isExiting}>
             {header && (
-              <div data-slot="menu-header" className={headerStyles()}>
+              <div
+                data-slot="menu-header"
+                className={s.header({ className: classNames?.header })}
+              >
                 {header}
               </div>
             )}

@@ -1,46 +1,29 @@
-import { type HTMLAttributes } from "react";
+import { type HTMLAttributes, type Ref } from "react";
 
-import { tv } from "../utils";
+import { BadgeView } from "./BadgeView";
 
-const styles = tv({
-  base: "pointer-events-none inline-flex shrink-0 items-center justify-center rounded-shape-full",
-  variants: {
-    // `md.comp.badge.color` is `error`, `…large.label-text.color` `on-error`:
-    // the default. The other roles are a project's, each on its own `on-`.
-    color: {
-      primary: "bg-primary text-on-primary",
-      secondary: "bg-secondary text-on-secondary",
-      tertiary: "bg-tertiary text-on-tertiary",
-      error: "bg-error text-on-error",
-    },
-    size: {
-      // `md.comp.badge.size`
-      small: "size-1.5",
-      // `md.comp.badge.large.size`, 16 to 34dp wide, 4dp beside the text.
-      large:
-        "h-4 min-w-4 max-w-8.5 px-1 text-label-small font-label-small whitespace-nowrap",
-    },
-    anchored: { true: "absolute", false: "" },
-  },
-  compoundVariants: [
-    // Bottom leading corner 6×6dp from the icon's top trailing corner.
-    {
-      size: "small",
-      anchored: true,
-      class: "top-0 start-[calc(100%-6px)]",
-    },
-    // Bottom leading corner 14dp down and 12dp in: the top is 2dp above.
-    {
-      size: "large",
-      anchored: true,
-      class: "-top-0.5 start-[calc(100%-12px)]",
-    },
-  ],
-  defaultVariants: { color: "error", size: "small", anchored: false },
-});
+// The recipe is the client part's; a project imports it from here.
+export {
+  type BadgeRecipe,
+  BadgeRecipeContext,
+  type BadgeRecipeExtension,
+  badgeRecipe,
+  extendBadgeRecipe,
+} from "./BadgeView";
 
-/** The colour roles a badge is drawn in. `error` is Material's. */
-export type BadgeColor = "primary" | "secondary" | "tertiary" | "error";
+/**
+ * The names `color` takes: the roles a badge is drawn in. `error` is
+ * Material's. A project that adds one to its recipe adds its name here
+ * (`extendBadgeRecipe` shows how).
+ */
+export interface BadgeColors {
+  primary: true;
+  secondary: true;
+  tertiary: true;
+  error: true;
+}
+
+export type BadgeColor = keyof BadgeColors;
 
 /** A host's `badge`: a count or a short status, or `true` for the dot. */
 export type BadgeValue = number | string | true;
@@ -83,11 +66,15 @@ export type BadgeProps = Omit<HTMLAttributes<HTMLSpanElement>, "children"> & {
   /** On the top trailing corner of the positioned parent, the icon's box. */
   anchored?: boolean;
   /**
-   * The fill, its text in the matching `on-` role. Default `error`,
-   * Material's; the others are not Material's, for a project whose colours
+   * The fill, its text in the matching `on-` role, or a colour the project
+   * named in its recipe. Left out, it is the recipe's default: `error`,
+   * Material's. The others are not Material's, for a project whose colours
    * mean something else ("waits on you" rather than "failed").
    */
   color?: BadgeColor;
+  /** Classes for the named parts. */
+  classNames?: { text?: string };
+  ref?: Ref<HTMLSpanElement>;
 };
 
 /**
@@ -126,7 +113,20 @@ export type BadgeProps = Omit<HTMLAttributes<HTMLSpanElement>, "children"> & {
  * through their `badge` and `badgeLabel`. A count of 0 draws nothing and says
  * nothing.
  *
- * Presentational and server-safe: no React Aria, no `"use client"`.
+ * **Leaving.** A badge whose host clears it (no value, 0 or an empty text)
+ * shrinks and fades away in `short-4`, with its last value, while the host's
+ * name changes at once. The host keeps it and marks it `data-exiting`
+ * (`useLeaving`, `motion.ts`); used on its own, a badge goes with whatever
+ * draws it. One that appears does so at once, and under reduced motion one
+ * that leaves is gone at once.
+ *
+ * **Its look is a recipe** (`badgeRecipe`): a project adds a colour, or
+ * changes the default, with `extendBadgeRecipe` and `RecipesProvider`, which
+ * reaches the badges other components draw. The badge is drawn by a client
+ * part (`BadgeView.tsx`); this file is server-safe, so a server page may call
+ * `hasBadge` and `badgeAccessibleText`. The root is `data-slot="badge"` with
+ * `data-size` and `data-color`, and takes `className`; its one part is `text`
+ * (`badge-text`), a key of `classNames`.
  *
  * **Colour.** `color` draws the badge in `primary`, `secondary` or
  * `tertiary` instead, the text in the matching `on-` role, as `Meter` and
@@ -145,30 +145,10 @@ export type BadgeProps = Omit<HTMLAttributes<HTMLSpanElement>, "children"> & {
 export function Badge({
   value,
   max = BADGE_MAX,
-  anchored = false,
-  color = "error",
-  className,
   ...rest
 }: BadgeProps) {
   if (value === 0 || value === "") return null;
-  const text = shownText(value, max);
-  const size = text === undefined ? "small" : "large";
-
-  return (
-    <span
-      data-slot="badge"
-      data-size={size}
-      data-color={color}
-      aria-hidden="true"
-      {...rest}
-      className={styles({ color, size, anchored, className })}
-    >
-      {/* A count reads left to right in any page ("999+", never "+999"),
-          so the text alone is isolated as such: the box keeps the page's
-          direction, which is what moves it to the other corner. */}
-      {text === undefined ? null : <bdi dir="ltr">{text}</bdi>}
-    </span>
-  );
+  return <BadgeView {...rest} text={shownText(value, max)} />;
 }
 
 export default Badge;

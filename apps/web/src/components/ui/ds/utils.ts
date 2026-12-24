@@ -100,6 +100,7 @@ export const twMergeConfig = {
             "emphasized",
             "emphasized-accelerate",
             "emphasized-decelerate",
+            "expressive-fast-spatial",
           ],
         },
       ],

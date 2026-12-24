@@ -1,74 +1,25 @@
 import React, { type ReactNode } from "react";
-import { cn, focusRing, tv, type VariantProps } from "../utils";
-import { Body, Headline } from "../primitives/Typography";
+import { cn } from "../utils";
+import { CardContentView, CardView } from "./CardView";
 
-const styles = tv({
-  extend: focusRing,
-  slots: {
-    base: "relative rounded-shape-medium overflow-hidden transition-colors motion-reduce:transition-none duration-short-4",
-    stateLayer: [
-      "absolute inset-0 transition motion-reduce:transition-none pointer-events-none",
-      "bg-on-surface opacity-0 group-hover/grid-list-item:state-opacity-hover group-data-focus-visible/grid-list-item:state-opacity-focus group-data-pressed/grid-list-item:state-opacity-pressed group-data-dragging/grid-list-item:state-opacity-dragged",
-    ],
-    content: "flex flex-col p-4",
-    media: "w-full mb-4",
-    header: "mb-2",
-    headline: "text-on-surface mb-1",
-    supportingText: "text-on-surface-variant",
-    actions: "mt-4 flex justify-end",
-  },
-  variants: {
-    variant: {
-      filled: {
-        base: "[--md3-field-notch:var(--md-sys-color-surface-container-highest)] bg-surface-container-highest",
-      },
-      outlined: {
-        // Said here too: an outlined card in a dialog or a sheet would
-        // otherwise take the colour that one sets.
-        base: "[--md3-field-notch:var(--md-sys-color-surface)] bg-surface border border-outline-variant",
-      },
-      elevated: {
-        base: "[--md3-field-notch:var(--md-sys-color-surface-container-low)] bg-surface-container-low",
-      },
-    },
-    elevation: {
-      none: "",
-      low: "shadow-elevation-1",
-      medium: "shadow-elevation-2",
-      high: "shadow-elevation-3",
-    },
-    isDisabled: {
-      true: {
-        base: "opacity-38 cursor-default",
-      },
-    },
-    isDragged: {
-      true: {
-        stateLayer: "state-opacity-dragged",
-      },
-    },
-  },
-  compoundVariants: [
-    // Material's dragged elevations: level 4 for an elevated card, level 3
-    // for a filled or an outlined one.
-    {
-      isDragged: true,
-      variant: "elevated",
-      class: { base: "shadow-elevation-4" },
-    },
-    {
-      isDragged: true,
-      variant: ["filled", "outlined"],
-      class: { base: "shadow-elevation-3" },
-    },
-  ],
-  defaultVariants: {
-    variant: "filled",
-    elevation: "none",
-    isDisabled: false,
-    isDragged: false,
-  },
-});
+// The recipe is the client part's; a project imports it from here.
+export {
+  type CardRecipe,
+  CardRecipeContext,
+  type CardRecipeExtension,
+  cardRecipe,
+  extendCardRecipe,
+} from "./CardView";
+
+/**
+ * The names `variant` takes: Material's three. A project that adds one to its
+ * recipe adds its name here (`extendCardRecipe` shows how).
+ */
+export interface CardVariants {
+  filled: true;
+  outlined: true;
+  elevated: true;
+}
 
 /**
  * What the root takes of HTML: every attribute that places a card and names
@@ -76,38 +27,39 @@ const styles = tv({
  * `data-*`), and nothing that makes it operated: no event handler, no
  * `tabIndex`.
  */
-type CardRootProps = Omit<
+export type CardRootProps = Omit<
   React.HTMLAttributes<HTMLElement>,
   keyof React.DOMAttributes<HTMLElement> | "tabIndex"
 >;
 
-type BaseCardProps = Omit<VariantProps<typeof styles>, "elevation"> &
-  CardRootProps & {
-    children?: ReactNode;
-    /** The root's element. A card that is one of a list is an `li`. */
-    component?: "div" | "section" | "article" | "li";
-    ref?: React.Ref<HTMLElement>;
-    isDragged?: boolean;
-    isDisabled?: boolean;
-    /** Classes for the card's container. */
-    className?: string;
-    /** Classes for the named parts. */
-    classNames?: {
-      content?: string;
-      stateLayer?: string;
-    };
-    // Interaction states forwarded from the parent `GridListItem` render props.
-    // Styling is driven by the `group-*/grid-list-item` classes in `stateLayer`,
-    // so these are accepted but not consumed directly.
-    isHovered?: boolean;
-    isPressed?: boolean;
-    isFocused?: boolean;
+type BaseCardProps = CardRootProps & {
+  children?: ReactNode;
+  /** The root's element. A card that is one of a list is an `li`. */
+  component?: "div" | "section" | "article" | "li";
+  ref?: React.Ref<HTMLElement>;
+  isDragged?: boolean;
+  isDisabled?: boolean;
+  /** Classes for the card's container. */
+  className?: string;
+  /** Classes for the named parts. */
+  classNames?: {
+    content?: string;
+    stateLayer?: string;
   };
+  // Interaction states forwarded from the parent `GridListItem` render props.
+  // Styling is driven by the `group-*/grid-list-item` classes in `stateLayer`,
+  // so these are accepted but not consumed directly.
+  isHovered?: boolean;
+  isPressed?: boolean;
+  isFocused?: boolean;
+};
 
 type FilledCardProps = BaseCardProps & { variant?: "filled" };
 type OutlinedCardProps = BaseCardProps & { variant?: "outlined" };
+/** An elevation is `elevated`'s, or a variant's of the project's whose recipe
+ *  has a rule for it. */
 type ElevatedCardProps = BaseCardProps & {
-  variant?: "elevated";
+  variant?: Exclude<keyof CardVariants, "filled" | "outlined">;
   elevation?: "low" | "medium" | "high";
 };
 
@@ -142,6 +94,12 @@ export type CardProps = FilledCardProps | OutlinedCardProps | ElevatedCardProps;
  * (`card-headline`), `supportingText` (`card-supporting-text`), `actions`
  * (`card-actions`). The root is `data-slot="card"` with `data-variant`.
  *
+ * **Its look is a recipe** (`cardRecipe`), one for the card and its
+ * `CardContent`, whose parts are those of `classNames`: a project adds a
+ * variant, or changes the default, with `extendCardRecipe` and
+ * `RecipesProvider`. The card is drawn by a client part (`CardView.tsx`);
+ * this file is server-safe, so a server page may pass `renderImage`.
+ *
  * Gaps against Material's pages, by name:
  * - **Directly actionable card**: a card that is itself a button or a link,
  *   with its ripple, its focus indicator and its tab stop. Not built.
@@ -159,64 +117,12 @@ export type CardProps = FilledCardProps | OutlinedCardProps | ElevatedCardProps;
  * Spec: https://m3.material.io/components/cards/{overview,specs,guidelines,accessibility}
  */
 export default function Card(props: CardProps) {
-  const {
-    children,
-    variant,
-    isDragged,
-    isDisabled,
-    className,
-    classNames,
-    component: Component = "div",
-    ref,
-    ...rest
-  } = props;
-  // What is the card's own never reaches the DOM: the states a parent
-  // `GridListItem` forwards, and `elevation`, which is on one member of the
-  // union only.
-  const rootProps: CardRootProps & {
-    elevation?: "low" | "medium" | "high";
-    isHovered?: boolean;
-    isPressed?: boolean;
-    isFocused?: boolean;
-  } = { ...rest };
-  const asked = rootProps.elevation;
-  delete rootProps.elevation;
-  delete rootProps.isHovered;
-  delete rootProps.isPressed;
-  delete rootProps.isFocused;
-  const elevation = variant === "elevated" ? (asked ?? "low") : "none";
-
-  const s = styles({ variant, elevation, isDragged, isDisabled });
-
-  const hasMedia = React.Children.toArray(children).some(
+  const hasMedia = React.Children.toArray(props.children).some(
     (child) =>
       React.isValidElement<{ media?: unknown }>(child) &&
       "media" in child.props,
   );
-
-  return (
-    <Component
-      {...rootProps}
-      // One ref type for four elements: each is an HTMLElement.
-      ref={ref as React.Ref<never>}
-      data-slot="card"
-      data-variant={variant ?? "filled"}
-      className={s.base({ className })}
-    >
-      <div
-        data-slot="state-layer"
-        className={s.stateLayer({ className: classNames?.stateLayer })}
-      />
-      <div
-        data-slot="card-content"
-        className={s.content({
-          className: cn(hasMedia && "p-0", classNames?.content),
-        })}
-      >
-        {children}
-      </div>
-    </Component>
-  );
+  return <CardView {...props} hasMedia={hasMedia} />;
 }
 
 export { Card };
@@ -286,85 +192,21 @@ export function CardContent({
   renderImage = defaultImageRenderer,
   classNames,
 }: CardContentProps) {
-  const s = styles();
-
-  const aspectRatioClasses = {
-    "16:9": "aspect-video",
-    "4:3": "aspect-[4/3]",
-    "1:1": "aspect-square",
-    auto: "",
-  };
-
+  const image = (src: string) =>
+    renderImage(
+      mediaAspectRatio === "auto"
+        ? { src, alt: mediaAlt, fill: false, className: "h-auto w-full" }
+        : { src, alt: mediaAlt, fill: true, className: "object-cover" },
+    );
   return (
-    <>
-      {media && (
-        <div
-          data-slot="card-media"
-          className={s.media({
-            className: cn(
-              aspectRatioClasses[mediaAspectRatio],
-              "relative overflow-hidden",
-              classNames?.media,
-            ),
-          })}
-        >
-          {typeof media === "string"
-            ? renderImage(
-                mediaAspectRatio === "auto"
-                  ? {
-                      src: media,
-                      alt: mediaAlt,
-                      fill: false,
-                      className: "h-auto w-full",
-                    }
-                  : {
-                      src: media,
-                      alt: mediaAlt,
-                      fill: true,
-                      className: "object-cover",
-                    },
-              )
-            : media}
-        </div>
-      )}
-      <div
-        data-slot="card-header"
-        className={s.header({
-          className: cn(media && "p-4", classNames?.header),
-        })}
-      >
-        {headline && (
-          <Headline
-            size="medium"
-            component="div"
-            data-slot="card-headline"
-            className={s.headline({ className: classNames?.headline })}
-          >
-            {headline}
-          </Headline>
-        )}
-        {supportingText && (
-          <Body
-            component="div"
-            data-slot="card-supporting-text"
-            className={s.supportingText({
-              className: classNames?.supportingText,
-            })}
-          >
-            {supportingText}
-          </Body>
-        )}
-      </div>
-      {actions && (
-        <div
-          data-slot="card-actions"
-          className={s.actions({
-            className: cn(media && "px-4 pb-4", classNames?.actions),
-          })}
-        >
-          {actions}
-        </div>
-      )}
-    </>
+    <CardContentView
+      headline={headline}
+      supportingText={supportingText}
+      media={media && typeof media === "string" ? image(media) : media}
+      hasMedia={!!media}
+      mediaAspectRatio={mediaAspectRatio}
+      actions={actions}
+      classNames={classNames}
+    />
   );
 }

@@ -17,26 +17,34 @@ import {
 } from "react-aria-components";
 
 import { ChevronDownIcon, renderIcon, type IconProp } from "../icons";
+import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
 import { focusRing, tv } from "../utils";
 
-
 /* -------------------------------------------------------------------------
-   Styles
+   The recipe
    ---------------------------------------------------------------------- */
 
-const styles = tv({
+/**
+ * The kit's disclosure and its group, as one recipe: their parts (`slots`) and
+ * the values of `variant`. It is the one drawn where neither
+ * `DisclosureRecipeContext` nor `RecipesProvider` gives one; a project's own is
+ * `extendDisclosureRecipe`.
+ */
+export const disclosureRecipe = tv({
   slots: {
     group: "w-full",
     base: "group/disclosure w-full",
     header: "m-0",
     trigger: [
+      focusRing(),
       "group/disclosure-trigger relative isolate flex w-full items-center gap-4",
       "min-h-14 px-4 py-2 text-start",
       "cursor-pointer outline-none disabled:cursor-default",
     ],
     stateLayer:
-      "pointer-events-none absolute inset-0 -z-10 bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/disclosure-trigger:state-opacity-hover group-data-focus-visible/disclosure-trigger:state-opacity-focus group-data-pressed/disclosure-trigger:state-opacity-pressed group-disabled/disclosure-trigger:opacity-0",
+      "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] [corner-shape:inherit] bg-on-surface opacity-0 transition-opacity motion-reduce:transition-none duration-short-4 group-hover/disclosure-trigger:state-opacity-hover group-data-focus-visible/disclosure-trigger:state-opacity-focus group-data-pressed/disclosure-trigger:state-opacity-pressed group-disabled/disclosure-trigger:opacity-0",
     leadingIcon:
       "size-6 shrink-0 text-on-surface-variant group-disabled/disclosure-trigger:text-on-surface/38",
     label:
@@ -64,25 +72,117 @@ const styles = tv({
       outlined: {
         group: "flex flex-col gap-2",
         base: "rounded-shape-medium border border-outline-variant overflow-hidden",
-        trigger: "rounded-none",
+        // The box clips: the ring is drawn inside the row.
+        trigger: "rounded-none -outline-offset-3",
       },
     },
   },
   defaultVariants: { variant: "plain" },
 });
 
-type DisclosureVariant = "plain" | "outlined";
+/** The names `variant` takes: the kit's two. A project that adds one to its
+ *  recipe adds its name here (`extendDisclosureRecipe` shows how). */
+export interface DisclosureVariants {
+  plain: true;
+  outlined: true;
+}
+
+type DisclosureVariant = keyof DisclosureVariants;
+type TriggerPart = "stateLayer" | "leadingIcon" | "label" | "indicator";
+
+/** What the recipe is called with, where a name may be a project's own. */
+type Look = Parameters<DisclosureRecipe>[0];
+
+/** The type of a disclosure's recipe: the kit's, or a project's extension of it. */
+export type DisclosureRecipe = typeof disclosureRecipe;
+
+/** What a project adds to a disclosure's recipe, or puts in place of a value of it:
+ *  `RecipeExtension` says what each part does. */
+export type DisclosureRecipeExtension = RecipeExtension<
+  "group" | "base" | "header" | "trigger" | TriggerPart | "panel" | "panelContent",
+  { variant: DisclosureVariant },
+  object
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    disclosure: DisclosureRecipe;
+  }
+}
+
+/**
+ * A project's disclosure: a recipe (the kit's unless another is given) with the
+ * project's values added, or put in place of those of the same name. Given to
+ * `RecipesProvider` as `disclosure`, every `Disclosure` and `DisclosureGroup`
+ * under it is drawn with it.
+ *
+ *   const disclosure = extendDisclosureRecipe({
+ *     slots: { stateLayer: "group-hover/disclosure-trigger:opacity-0" },
+ *     variants: {
+ *       variant: {
+ *         tinted: {
+ *           group: "flex flex-col gap-1",
+ *           base: "bg-surface-container",
+ *           trigger: "rounded-none -outline-offset-3",
+ *           label: "text-primary",
+ *         },
+ *       },
+ *     },
+ *     defaultVariants: { variant: "tinted" },
+ *   });
+ *
+ * A new name is said to TypeScript once, where the project keeps its types:
+ *
+ *   declare module "@/components/ui/ds/components/Disclosure" {
+ *     interface DisclosureVariants { tinted: true }
+ *   }
+ *
+ * A variant whose `base` clips (`overflow-hidden`) draws the ring inside its
+ * trigger, with `-outline-offset-3` on the part `trigger`. A state's effect is
+ * left out by the class that undoes it on the part `stateLayer`:
+ * `group-hover/disclosure-trigger:`,
+ * `group-data-focus-visible/disclosure-trigger:` and
+ * `group-data-pressed/disclosure-trigger:`. How the panel opens is the kit's.
+ */
+export function extendDisclosureRecipe(
+  extension: DisclosureRecipeExtension,
+  from: DisclosureRecipe = disclosureRecipe,
+): DisclosureRecipe {
+  return extendRecipe("Disclosure", from, extension);
+}
+
+/** A recipe for what is under it alone. It wins over `RecipesProvider`, the
+    usual way; empty where none is given. */
+export const DisclosureRecipeContext = createContext<DisclosureRecipe | null>(null);
 
 /** A `DisclosureGroup` styles the rows inside it, so every `Disclosure` in a
-    group reads its variant from here instead of being told twice. */
-const VariantContext = createContext<DisclosureVariant>("plain");
+    group reads its variant from here instead of being told twice, and so do the
+    parts of a `Disclosure`. Empty where none says one: it is then the
+    recipe's default. */
+const VariantContext = createContext<DisclosureVariant | undefined>(undefined);
+
+/** The recipe drawn here, asked with `own`, else with the variant around it,
+    else with its default. A group (`isRoot`) does not read what is around it:
+    one inside another takes the default. */
+function useDisclosure(own?: DisclosureVariant, isRoot = false) {
+  const recipe = useRecipe("disclosure", DisclosureRecipeContext, disclosureRecipe);
+  const around = useContext(VariantContext);
+  sayUnknownNames("Disclosure", recipe, { variant: own });
+  const variant =
+    own ??
+    (isRoot ? undefined : around) ??
+    (configOf(recipe).defaultVariants.variant as DisclosureVariant);
+  return { variant, s: recipe({ variant } as Look) };
+}
 
 /* -------------------------------------------------------------------------
    DisclosureGroup — the accordion
    ---------------------------------------------------------------------- */
 
 export type DisclosureGroupProps = AriaDisclosureGroupProps & {
-  /** `plain` (default) separates rows with hairlines; `outlined` boxes each. */
+  /** `plain` separates rows with hairlines, `outlined` boxes each, or a name
+      the project gave its recipe. Left out, it is the recipe's default:
+      `plain` in the kit's. */
   variant?: DisclosureVariant;
   children: ReactNode;
 };
@@ -100,12 +200,12 @@ export type DisclosureGroupProps = AriaDisclosureGroupProps & {
  * built from instead.
  */
 export function DisclosureGroup({
-  variant = "plain",
+  variant: variantProp,
   className,
   children,
   ...props
 }: DisclosureGroupProps) {
-  const s = styles({ variant });
+  const { variant, s } = useDisclosure(variantProp, true);
 
   return (
     <VariantContext.Provider value={variant}>
@@ -175,22 +275,31 @@ export type DisclosureProps = AriaDisclosureProps & {
  * motion — React Aria measures the panel and publishes
  * `--disclosure-panel-height`, which is what the transition reads, and the
  * whole transition is behind `motion-safe:`.
+ *
+ * Its look is a recipe (`disclosureRecipe`), its group's, header's and panel's
+ * too: a project adds a variant of its own, or changes the default, with
+ * `extendDisclosureRecipe` and `RecipesProvider`. The parts: `group`
+ * (`disclosure-group`), `base` (`disclosure`), `header` (`disclosure-header`),
+ * `trigger` (`disclosure-trigger`), `panel` (`disclosure-panel`) and
+ * `panelContent` (`disclosure-panel-content`), each reached by its own
+ * component's `className`, `headerClassName` or `contentClassName`; and in the
+ * trigger, by its `classNames`, `stateLayer` (`state-layer`), `leadingIcon` (the
+ * icon itself, which carries no `data-slot`), `label` (`disclosure-label`) and
+ * `indicator` (`disclosure-indicator`).
  */
 export function Disclosure({
-  variant,
+  variant: variantProp,
   className,
   children,
   ...props
 }: DisclosureProps) {
-  const inherited = useContext(VariantContext);
-  const resolved = variant ?? inherited;
-  const s = styles({ variant: resolved });
+  const { variant, s } = useDisclosure(variantProp);
 
   return (
-    <VariantContext.Provider value={resolved}>
+    <VariantContext.Provider value={variant}>
       <AriaDisclosure
         data-slot="disclosure"
-        data-variant={resolved}
+        data-variant={variant}
         {...props}
         className={composeTailwindRenderProps(className, s.base())}
       >
@@ -214,6 +323,8 @@ export type DisclosureTriggerProps = {
       Keep it non-interactive: this is the inside of a `<button>`. */
   trailing?: ReactNode;
   className?: string;
+  /** Classes for the named parts. */
+  classNames?: Partial<Record<TriggerPart, string>>;
 };
 
 /**
@@ -229,20 +340,34 @@ export function DisclosureTrigger({
   showIndicator = true,
   trailing,
   className,
+  classNames,
 }: DisclosureTriggerProps) {
-  const s = styles({ variant: useContext(VariantContext) });
+  const { s } = useDisclosure();
 
   return (
     <Button
       slot="trigger"
       data-slot="disclosure-trigger"
-      className={focusRing({ className: s.trigger({ className }) })}
+      className={s.trigger({ className })}
     >
-      <span data-slot="state-layer" className={s.stateLayer()} />
-      {icon ? renderIcon(icon, 24, s.leadingIcon()) : null}
-      <span className={s.label()}>{children}</span>
+      <span
+        data-slot="state-layer"
+        className={s.stateLayer({ className: classNames?.stateLayer })}
+      />
+      {icon ? renderIcon(icon, 24, s.leadingIcon({ className: classNames?.leadingIcon })) : null}
+      <span
+        data-slot="disclosure-label"
+        className={s.label({ className: classNames?.label })}
+      >
+        {children}
+      </span>
       {trailing}
-      {showIndicator ? <ChevronDownIcon className={s.indicator()} /> : null}
+      {showIndicator ? (
+        <ChevronDownIcon
+          data-slot="disclosure-indicator"
+          className={s.indicator({ className: classNames?.indicator })}
+        />
+      ) : null}
     </Button>
   );
 }
@@ -260,7 +385,7 @@ export function DisclosureHeader({
   headerClassName,
   ...props
 }: DisclosureHeaderProps) {
-  const s = styles();
+  const { s } = useDisclosure();
 
   return (
     <Heading
@@ -301,7 +426,7 @@ export function DisclosurePanel({
   children,
   ...props
 }: DisclosurePanelProps) {
-  const s = styles({ variant: useContext(VariantContext) });
+  const { s } = useDisclosure();
 
   return (
     <AriaDisclosurePanel

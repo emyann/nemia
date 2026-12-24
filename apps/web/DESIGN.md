@@ -758,6 +758,7 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-state-pressed-state-layer-opacity: 18%;
   --md-sys-state-dragged-state-layer-opacity: 22%;
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.2, 0, 0, 1);
   --md-comp-switch-selected-track-color: var(--md-sys-color-on-surface);
   --md-comp-switch-selected-handle-color: var(--md-sys-color-surface);
   --md-comp-switch-selected-hover-handle-color: var(--md-sys-color-surface-container-highest);

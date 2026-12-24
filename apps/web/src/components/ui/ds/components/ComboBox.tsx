@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  createContext,
   useContext,
   useEffect,
   useRef,
@@ -36,19 +37,25 @@ import {
   type IconProp,
 } from "../icons";
 import { popUpMotion } from "../motion";
+import { extendRecipe, type RecipeExtension } from "../recipe";
+import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
-import { fieldStyles, type FieldVariantProps } from "./field-styles";
+import {
+  type FieldClassNames,
+  type FieldLook,
+  type FieldStyles,
+  useFieldStyles,
+} from "./field-recipe";
 import { SelectItem } from "./Select";
 import { focusRing, tv } from "../utils";
 
-const styles = fieldStyles;
-
 /**
- * The pieces that are *not* the field container: the input chips (a chip is
- * its own Material component) and the menu the field opens. They stay here so
- * that re-theming fields, chips and menus are three independent edits.
+ * What a combo box draws beside the field every field shares, as a recipe: the
+ * button that opens its menu, the input chips of a multiple selection, and the
+ * menu. The field itself is `fieldRecipe` (`./field-styles.ts`), and a row of
+ * the menu is `MenuItem`'s. A project's own is `extendComboBoxRecipe`.
  */
-const comboBoxStyles = tv({
+export const comboBoxRecipe = tv({
   slots: {
     trigger: [
       focusRing(),
@@ -80,13 +87,64 @@ const comboBoxStyles = tv({
   },
 });
 
+/** The type of a combo box recipe: Material's, or a project's extension of it. */
+export type ComboBoxRecipe = typeof comboBoxRecipe;
+
+type ComboBoxPart = keyof ReturnType<ComboBoxRecipe>;
+
+/** What a project adds to a combo box's own parts. The recipe has no axis: a
+ *  part is changed through `slots`, whose classes come after the kit's. */
+export type ComboBoxRecipeExtension = RecipeExtension<
+  ComboBoxPart,
+  Record<never, never>,
+  Record<never, never>
+>;
+
+declare module "../recipes-provider" {
+  interface Recipes {
+    /** A combo box's trigger, chips and menu. Its box is `field`'s. */
+    comboBox: ComboBoxRecipe;
+  }
+}
+
+/**
+ * A project's combo box: a recipe (Material's unless another is given) with
+ * the project's classes after the kit's. Given to `RecipesProvider` as
+ * `comboBox`, beside `field`, which draws the box.
+ *
+ *   const comboBox = extendComboBoxRecipe({
+ *     slots: { chip: "rounded-none", chipRemove: "rounded-none", popover: "rounded-none" },
+ *   });
+ *
+ * The box of a combo box that differs from the other fields is a rule of the
+ * `field` recipe (`{ component: "comboBox", class: … }`, `extendFieldRecipe`).
+ * The trigger is marked `data-pressed` for as long as the menu is open:
+ * `data-pressed:not-group-data-open/tf:` is a press on a closed one.
+ */
+export function extendComboBoxRecipe(
+  extension: ComboBoxRecipeExtension,
+  from: ComboBoxRecipe = comboBoxRecipe,
+): ComboBoxRecipe {
+  return extendRecipe("ComboBox", from, extension);
+}
+
+/** A recipe for the combo boxes under it alone. It wins over `RecipesProvider`;
+    empty where none is given. */
+export const ComboBoxRecipeContext = createContext<ComboBoxRecipe | null>(null);
+
+type ComboBoxClassNames = Omit<
+  FieldClassNames,
+  "affix" | "prefix" | "suffix" | "supportingText" | "counter"
+> &
+  Partial<Record<ComboBoxPart, string>>;
+
 type SelectionMode = "single" | "multiple";
 
 export type ComboBoxProps<
   T extends object,
   M extends SelectionMode = "single",
 > = Omit<AriaComboBoxProps<T, M>, "className" | "children" | "defaultItems"> &
-  Pick<FieldVariantProps, "variant"> & {
+  FieldLook & {
     label?: string;
     /** Helper text under the field; replaced by `errorMessage` when invalid. */
     supportingText?: ReactNode;
@@ -104,6 +162,8 @@ export type ComboBoxProps<
     items?: Iterable<T>;
     children: ReactNode | ((item: T) => ReactNode);
     className?: string;
+    /** Classes for the named parts. */
+    classNames?: ComboBoxClassNames;
   };
 
 /**
@@ -147,7 +207,21 @@ export type ComboBoxProps<
  * carries the padding and grows past 56dp, and the label floats off
  * `data-populated` (set here: text typed or chips selected), `:focus-within`
  * or `data-open`. The outlined label notch uses `--md3-field-notch` like
- * `TextField`. Only the chips and the menu are styled locally, below.
+ * `TextField`. Only the chips, the trigger and the menu are this file's
+ * (`comboBoxRecipe`). A project gives the first its look as `field`
+ * (`extendFieldRecipe`), for every field at once, and the second as
+ * `comboBox` (`extendComboBoxRecipe`).
+ *
+ * Parts, each with its `data-slot` and its key in `classNames`: `container`
+ * (`combo-box-container`), `input`, `label`, `leadingIcon` (`leading-icon`),
+ * `trailingIcon` (`trailing-icon`, the error icon), `stateLayer`
+ * (`state-layer`), `indicator` (`active-indicator`), `supporting`
+ * (`supporting-text`), `trigger` (`combo-box-trigger`), `chevron`
+ * (`combo-box-chevron`), `chips` (`combo-box-chips`), `chip` (`input-chip`),
+ * `chipRemove` (`chip-remove`), `popover` (`combo-box-popover`), `listBox`
+ * (`combo-box-list`) and `emptyState` (`combo-box-empty`). The root is
+ * `data-slot="combo-box"` with `data-variant` and `data-shape`, and takes
+ * `className`.
  *
  * `items` may arrive after mount (a query), so two things are wired for it:
  * they are handed to the `ComboBox` as `defaultItems` *and* to the `ListBox`,
@@ -177,22 +251,31 @@ export function ComboBox<T extends object, M extends SelectionMode = "single">(
     placeholder,
     items,
     children,
-    variant = "outlined",
+    variant,
+    shape,
     className,
+    classNames,
     ...comboBoxProps
   } = props;
-  const s = styles({
-    variant,
-    kind: "composite",
-    hasLeadingIcon: !!leadingIcon,
-  });
-  const c = comboBoxStyles();
+  const s = useFieldStyles(
+    "comboBox",
+    {
+      variant,
+      shape,
+      kind: "composite",
+      hasLeadingIcon: !!leadingIcon,
+      // The chevron, always drawn.
+      hasTrailingIcon: true,
+    },
+    classNames,
+  );
+  const c = useRecipe("comboBox", ComboBoxRecipeContext, comboBoxRecipe)();
   const multiple = comboBoxProps.selectionMode === "multiple";
 
   return (
     <AriaComboBox
       data-slot="combo-box"
-      data-variant={variant}
+      {...s.dataProps}
       {...comboBoxProps}
       // Uncontrolled (`defaultItems`, not `items`): React Aria only runs its
       // own "contains" filter while the item list is *not* controlled, and
@@ -205,6 +288,7 @@ export function ComboBox<T extends object, M extends SelectionMode = "single">(
         <Field
           styles={s}
           chipStyles={c}
+          classNames={classNames}
           label={label}
           supportingText={supportingText}
           errorMessage={errorMessage}
@@ -215,14 +299,17 @@ export function ComboBox<T extends object, M extends SelectionMode = "single">(
           isInvalid={renderProps.isInvalid}
           multiple={multiple}
         >
-          <Popover data-slot="combo-box-popover" className={c.popover()}>
+          <Popover
+            data-slot="combo-box-popover"
+            className={c.popover({ className: classNames?.popover })}
+          >
             <ListBox
               data-slot="combo-box-list"
               items={items}
               renderEmptyState={() => (
-                <EmptyOptions className={c.emptyState()} />
+                <EmptyOptions className={c.emptyState({ className: classNames?.emptyState })} />
               )}
-              className={c.listBox()}
+              className={c.listBox({ className: classNames?.listBox })}
             >
               {children}
             </ListBox>
@@ -264,8 +351,9 @@ function useTriggerPressWithoutScroll(group: RefObject<HTMLDivElement | null>) {
 }
 
 type FieldProps = {
-  styles: ReturnType<typeof styles>;
-  chipStyles: ReturnType<typeof comboBoxStyles>;
+  styles: FieldStyles;
+  chipStyles: ReturnType<ComboBoxRecipe>;
+  classNames?: ComboBoxClassNames;
   label?: string;
   supportingText?: ReactNode;
   errorMessage?: string | ((validation: ValidationResult) => string);
@@ -286,6 +374,7 @@ type FieldProps = {
 function Field({
   styles: s,
   chipStyles: c,
+  classNames,
   label,
   supportingText,
   errorMessage,
@@ -345,21 +434,21 @@ function Field({
             data-slot="combo-box-chips"
             aria-label="Selected"
             onRemove={removeKeys}
-            className={c.chips()}
+            className={c.chips({ className: classNames?.chips })}
           >
-            <TagList items={selected} className={c.chips()}>
+            <TagList items={selected} className={c.chips({ className: classNames?.chips })}>
               {(item) => (
                 <Tag
                   id={item.key}
                   textValue={item.textValue}
                   data-slot="input-chip"
-                  className={c.chip()}
+                  className={c.chip({ className: classNames?.chip })}
                 >
                   {item.textValue}
                   <Button
                     slot="remove"
                     data-slot="chip-remove"
-                    className={c.chipRemove()}
+                    className={c.chipRemove({ className: classNames?.chipRemove })}
                   >
                     <XIcon size={18} />
                   </Button>
@@ -397,9 +486,13 @@ function Field({
         <Button
           data-slot="combo-box-trigger"
           aria-label="Show options"
-          className={c.trigger()}
+          className={c.trigger({ className: classNames?.trigger })}
         >
-          <ChevronDownIcon size={24} className={c.chevron()} />
+          <ChevronDownIcon
+            size={24}
+            data-slot="combo-box-chevron"
+            className={c.chevron({ className: classNames?.chevron })}
+          />
         </Button>
         <span data-slot="state-layer" className={s.stateLayer()} />
         <span data-slot="active-indicator" className={s.indicator()} />
@@ -428,7 +521,9 @@ function EmptyOptions({ className }: { className: string }) {
   const state = useContext(ComboBoxStateContext);
   const filtering = (state?.inputValue ?? "") !== "";
   return (
-    <div className={className}>{filtering ? "No matches" : "No options"}</div>
+    <div data-slot="combo-box-empty" className={className}>
+      {filtering ? "No matches" : "No options"}
+    </div>
   );
 }
 

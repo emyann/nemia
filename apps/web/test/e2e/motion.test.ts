@@ -253,6 +253,70 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
+test("a table's row that leaves fades in place, on the Inbox's list too; under reduced motion it is gone at once", WAITED, async () => {
+  for (const [id, press, watch, count] of [
+    ['look-moving--table-rows', 'Remove one', '[data-moving]', 3],
+    ['store-inboxcard--list', '[data-lose-card]', 'tr[data-card]', 4],
+  ] as const) {
+    await opened(id, false, async (page) => {
+      const left = await pressed(page, press, watch, 'table', 40);
+      const fading = left.filter((frame) => frame.leaving === 1);
+      assert.ok(
+        fading.some((frame) => frame.count === count && (frame.opacity.at(-1) ?? 1) < 1 && (frame.opacity.at(-1) ?? 0) > 0),
+        `${id}: the row that leaves fades: ${left.map((frame) => frame.opacity.at(-1))}`,
+      );
+      assert.ok(
+        fading.every((frame) => frame.opacity.slice(0, -1).every((opacity) => opacity === 1)),
+        `${id}: and it alone does`,
+      );
+      assert.deepEqual([left.at(-1)?.count, left.at(-1)?.leaving], [count - 1, 0], `${id}: it is gone by the last frame`);
+    });
+    await opened(id, true, async (page) => {
+      const left = await pressed(page, press, watch, 'table', 20);
+      assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === count - 1, `${id}: gone at once`);
+    });
+  }
+});
+
+/**
+ * How each row `watch` names is moved from its place, in each of the `count` frames painted after the button called `press` is pressed:
+ * read after the paint, since the kit's rows are put at their old place and let go within one frame, before it is painted.
+ */
+const painted = (page: Page, press: string, watch: string, count: number) =>
+  page.evaluate(
+    async ({ press, watch, count }) => {
+      const button = [...document.querySelectorAll('button')].find((one) => one.textContent === press);
+      if (!button) throw new Error(`no button called ${press}`);
+      const frames: string[][] = [];
+      const { port1, port2 } = new MessageChannel();
+      button.click();
+      await new Promise<void>((done) => {
+        port1.onmessage = () => {
+          frames.push([...document.querySelectorAll(watch)].map((one) => getComputedStyle(one).transform));
+          if (frames.length < count) requestAnimationFrame(() => port2.postMessage(null));
+          else done();
+        };
+        requestAnimationFrame(() => port2.postMessage(null));
+      });
+      port1.close();
+      return frames;
+    },
+    { press, watch, count },
+  );
+
+test("REFUSED: a table's rows travel to another order", WAITED, async () => {
+  await opened('look-moving--table-order', false, async (page) => {
+    await page.waitForLoadState('networkidle');
+    for (const _ of ['once', 'and back']) {
+      const frames = await painted(page, 'Reverse', '[data-ordered]', 30);
+      assert.ok(
+        frames.every((rows) => rows.length === 4 && rows.every((at) => at === 'none')),
+        `each row stands in its place: ${frames.map((rows) => rows.join(' '))}`,
+      );
+    }
+  });
+});
+
 test("the wall's row folds what a press on its switch brings and takes; under reduced motion each is at once", WAITED, async () => {
   const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="ask"]', '[data-wall]', count);
   const takenBack = (page: Page) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="allowed"]', '[data-wall]', 40);

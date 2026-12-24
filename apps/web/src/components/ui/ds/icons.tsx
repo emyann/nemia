@@ -43,15 +43,22 @@ function isIconComponent(icon: unknown): icon is IconComponent {
   );
 }
 
-type SvgProps = { size?: number; className?: string };
+type SvgProps = {
+  size?: number;
+  className?: string;
+  /** Names the glyph as a part of the component that draws it. */
+  "data-slot"?: string;
+};
 
 function Svg({
   size = 24,
   className,
+  "data-slot": slot,
   children,
 }: SvgProps & { children: React.ReactNode }) {
   return (
     <svg
+      data-slot={slot}
       width={size}
       height={size}
       viewBox="0 0 24 24"

@@ -28,6 +28,7 @@
  * none, since this door reads no root of its own module's (`test/root-given.test.ts`).
  */
 import { Context, Effect, Layer } from 'effect';
+import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { checked, fromThrow, rootedDoor } from '../../door/door.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { Conflict, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
@@ -279,10 +280,40 @@ export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files
     },
   }) satisfies FactoryLayer;
 
+/**
+ * `layer` over the store `home`, each of its writes of a factory's own files run as a write Nemia makes (`nemiaWrites`), the whole of it
+ * inside: its transaction of the records too, so the ledger is never written within one.
+ */
+const ledgered = (home: string, layer: FactoryLayer) =>
+  ({
+    ...layer,
+    factories: {
+      ...layer.factories,
+      rewrite: (factory) =>
+        factory.tree === undefined ? layer.factories.rewrite(factory) : nemiaWrites(home, factory.name, layer.factories.rewrite(factory)),
+    },
+    access: { ...layer.access, write: (name, mode) => nemiaWrites(home, name, layer.access.write(name, mode)) },
+    rules: {
+      ...layer.rules,
+      write: (name, words) => nemiaWrites(home, name, layer.rules.write(name, words)),
+      clear: (name) => nemiaWrites(home, name, layer.rules.clear(name)),
+    },
+    instruction: {
+      ...layer.instruction,
+      write: (name, words) => nemiaWrites(home, name, layer.instruction.write(name, words)),
+      clear: (name) => nemiaWrites(home, name, layer.instruction.clear(name)),
+    },
+    folder: {
+      ...layer.folder,
+      place: (name, files) => nemiaWrites(home, name, layer.folder.place(name, files)),
+      remove: (name) => nemiaWrites(home, name, layer.folder.remove(name)),
+    },
+  }) satisfies FactoryLayer;
+
 /** The Factory door over the store at `root`: its records in the keyspace, its files where they are. */
 const filesAt = (root: string) => {
   const records = recordsAt(root);
-  return factoryDoorOver(factoryLayerOf(records, factoryFiles(root, records.read)));
+  return factoryDoorOver(ledgered(root, factoryLayerOf(records, factoryFiles(root, records.read))));
 };
 
 /**

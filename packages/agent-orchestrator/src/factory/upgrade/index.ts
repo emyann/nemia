@@ -3,7 +3,7 @@
  * common base (`switchTrees`); the person's choices composed into it, and the plan said; and how each conflict is resolved, by a
  * proposal of the object that holds its file, or by the person's choice (`resolutionOf`, `takenFromTree`).
  */
-export { diff3Lines, linesOf } from './lines.ts';
+export { diff2Lines, diff3Lines, linesOf } from './lines.ts';
 export {
   baseTemplateOf,
   compareVersions,

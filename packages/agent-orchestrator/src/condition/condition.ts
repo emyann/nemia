@@ -1,7 +1,8 @@
 /**
  * What a step's condition means (agent-orchestrator): where a check that waits on one stands off what was written for it
  * (`conditionStanding`, proved by contracts/condition-standing.contract.ts), whether a caller may write it (`conditionWriteRefusal`,
- * proved by contracts/condition-write.contract.ts), and the file a write is kept in, read on every pass and laid on the run's record
+ * proved by contracts/condition-write.contract.ts) and whether what it says may be kept (`conditionSaidRefusal`, proved by
+ * contracts/condition-said.contract.ts), and the file a write is kept in, read on every pass and laid on the run's record
  * (`personConditions`, `withConditions`, `unconditioned`), as a person's route is (`src/route/person-route.ts`). Pure: the verb writes,
  * the pass reads, and nothing is carried between them.
  */
@@ -10,6 +11,7 @@ import type { ConditionRejudged } from '../../contracts/condition-rejudged.contr
 import type { ConditionStanding } from '../../contracts/condition-standing.contract.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
+import type { ConditionSaidRefusalOf } from '../../contracts/condition-said.contract.ts';
 import type { CheckUnblock, ConditionReason } from 'objects';
 import type { Actor } from 'objects';
 import { checkTaskId, type ConditionWritten, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
@@ -49,6 +51,22 @@ export const conditionWriteRefusal: ConditionWriteRefusalOf = (writer, target, s
 };
 
 /**
+ * Why what a write says of its condition may not be kept, or null where it may: its writer, a program, declares the states of the
+ * condition and the write gives none (`ReasonRequired`) or another (`ReasonNotSupported`); its subject or its link is off its form; or a
+ * link has no subject to open. Asked once the caller is known to be one that may write it.
+ * @param said The states the writer declares for the condition, null where it declares none; the state written; and the subject and the
+ *   link, each against its form.
+ */
+export const conditionSaidRefusal: ConditionSaidRefusalOf = (said) => {
+  const { states, reason, subject, link } = said;
+  if (states !== null && reason === null) return 'ReasonRequired';
+  if (states !== null && !states.some((state) => state === reason)) return 'ReasonNotSupported';
+  if (subject === 'unfit') return 'SubjectInvalid';
+  if (link === 'unfit') return 'LinkInvalid';
+  return link === 'fits' && subject === 'absent' ? 'SubjectRequired' : null;
+};
+
+/**
  * Whether a check that waits on a condition is judged again, because the condition was written again after the check's verdict was
  * recorded and no longer says it: any other word against a verdict of this try, only a False against one a recheck kept. Never on a step
  * whose every check passed, nor where nothing is written for this try. Proved by `contracts/condition-rejudged.contract.ts`.
@@ -72,6 +90,12 @@ const UNBLOCKS = ['recheck', 'retry', 'person'] as const satisfies readonly Chec
 /** The form of a reason, spelt here so this file loads no value of `objects`; a test holds it equal to `CONDITION_REASON_FORM`. */
 export const REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/;
 
+/** The form of a subject, spelt here as the reason's is; a test holds it equal to `CONDITION_SUBJECT_FORM`. */
+export const SUBJECT_FORM = /^\S(?:.{0,62}\S)?$/;
+
+/** The form of a link, spelt here as the reason's is; a test holds it equal to `CONDITION_LINK_FORM`. */
+export const LINK_FORM = /^(?=.{1,2048}$)https?:\/\/\S+$/;
+
 /**
  * The name of a condition's file in a run's asks folder: `condition-<step>~<n>~<name>`, which `~` no step's or condition's name holds.
  * @param step The step the condition is written for.
@@ -84,6 +108,14 @@ export const conditionAsk = (step: string, n: number, name: string) => `conditio
 const isActor = (value: unknown): value is Actor =>
   typeof value === 'object' && value !== null && 'kind' in value && (value.kind === 'user' || value.kind === 'agent');
 
+/** What a condition's record keeps beside its status and its words, each only where it has its form: one that has not is left out. */
+const codesOf = ({ unblock, reason, subject, link }: Readonly<Record<string, unknown>>) => ({
+  ...(UNBLOCKS.some((u) => u === unblock) ? { unblock: unblock as CheckUnblock } : {}),
+  ...(typeof reason === 'string' && REASON_FORM.test(reason) ? { reason: reason as ConditionReason } : {}),
+  ...(typeof subject === 'string' && SUBJECT_FORM.test(subject) ? { subject } : {}),
+  ...(typeof link === 'string' && LINK_FORM.test(link) ? { link } : {}),
+});
+
 /**
  * The conditions written for a run's steps, from the names in its asks and a reader of each: a file that does not read as a condition
  * written conditions nothing. Never consumed: read on every pass, as an approval is.
@@ -95,7 +127,7 @@ export function personConditions(names: readonly string[], read: (name: string) 
     if (!name.startsWith('condition-')) return [];
     const held = read(name);
     const said = 'read' in held && typeof held.read === 'object' && held.read !== null ? (held.read as Record<string, unknown>) : {};
-    const { step, name: condition, status, message, at, transitionedAt, by, actor, unblock, reason } = said;
+    const { step, name: condition, status, message, at, transitionedAt, by, actor } = said;
     const [wrote, tried] = [said.try, typeof said.try === 'number' && Number.isInteger(said.try) && said.try >= 1];
     if (typeof step !== 'string' || typeof condition !== 'string' || typeof wrote !== 'number' || !tried) return [];
     if (!STATUSES.some((s) => s === status) || typeof message !== 'string' || typeof at !== 'string') return [];
@@ -110,8 +142,7 @@ export function personConditions(names: readonly string[], read: (name: string) 
         transitionedAt: typeof transitionedAt === 'string' ? transitionedAt : at,
         by: typeof by === 'string' ? by : null,
         ...(isActor(actor) ? { actor } : {}),
-        ...(UNBLOCKS.some((u) => u === unblock) ? { unblock: unblock as CheckUnblock } : {}),
-        ...(typeof reason === 'string' && REASON_FORM.test(reason) ? { reason: reason as ConditionReason } : {}),
+        ...codesOf(said),
       } satisfies WrittenFor,
     ];
   });

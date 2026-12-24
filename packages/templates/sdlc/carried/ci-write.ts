@@ -10,6 +10,7 @@ import type {
   Act,
   Asked,
   Ci,
+  CiWait,
   ConditionDue,
   HeadRead,
   HeadWrite,
@@ -25,9 +26,10 @@ import type {
   RejudgeAct,
   RejudgeRead,
   RejudgeWrite,
+  WaitState,
 } from '../../contracts/ci-write.contract.ts';
 
-export type { Act, Asked, Ci, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red, RejudgeAct, RejudgeRead };
+export type { Act, Asked, Ci, CiWait, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red, RejudgeAct, RejudgeRead };
 
 /**
  * Whether the step has reached a condition: it is checking its try, a check of it waits on the condition, and every check listed before
@@ -98,4 +100,15 @@ export const rejudgeWrite: RejudgeWrite = (r) => {
   if (r.pull === 'merged') return 'rejudge';
   if (!open || r.tip === 'apart') return 'nothing';
   return r.tip === 'ahead' ? 'push' : 'rejudge';
+};
+
+/**
+ * Where a CI context with no verdict stands, as the word `ci` and `base-ci` are written Unknown with.
+ * @param ci How the context reads.
+ * @param started For each run that reported it, whether it has started.
+ */
+export const waitState: WaitState = (ci, started) => {
+  if (ci === 'superseded') return 'Cancelled';
+  if (ci !== 'pending') return 'Expected';
+  return started.some((one) => one) ? 'Running' : 'Queued';
 };

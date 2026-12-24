@@ -110,6 +110,8 @@ const ConditionWritten = Schema.Struct({
   actor: Schema.optionalKey(Actor),
   unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)),
   reason: Schema.optionalKey(Schema.toType(ConditionReason)),
+  subject: Schema.optionalKey(Schema.String),
+  link: Schema.optionalKey(Schema.String),
 });
 
 export const Step = Schema.Struct({

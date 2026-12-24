@@ -133,12 +133,13 @@ export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id
 
 /**
  * What a program's object says as its spec, of a program as its factory or its template declares it. Pure.
- * @param program The line it runs, the conditions it writes and the duties it takes.
+ * @param program The line it runs, the conditions it writes, the states it gives them and the duties it takes.
  */
 export const programSpecOf = (program: Program) =>
   ({
     run: program.run,
     writes: [...program.writes],
+    ...(program.states === undefined ? {} : { states: program.states }),
     duties: (program.duties ?? []).map((duty) => ({ ...duty })),
   }) satisfies ProgramObject['spec'];
 

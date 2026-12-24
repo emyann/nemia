@@ -2516,8 +2516,13 @@ checks:
   is a refusal as before. The same word is served on the check (`unblock`, `checkUnblock`, proved by
   `contracts/check-unblock.contract.ts`), where the board offers Recheck, Try again or Fix it by it.
 - **A condition can carry a reason**: `--reason <Code>`, a short CamelCase code of the writer's own (`Queued`), allowed with any
-  status. Nemia checks its form (`ConditionReason`) and never its words. It is served on the check's `condition.reason` (null where none was
-  written), and each write replaces the whole condition, so a write without it clears the one before.
+  status. Nemia checks its form (`ConditionReason`), and its words only against the ones the program that writes it declares (`states:`,
+  below). It is served on the check's `condition.reason` (null where none was written), and each write replaces the whole condition, so a
+  write without it clears the one before.
+- **A condition can say what it is about**: `--subject <text>`, one line of at most 64 characters (`#12`), and `--link <url>`, the http
+  or https address that opens it, never without a subject. Served as `condition.subject` and `condition.link`, null where none was
+  written, and cleared by a write without them. Kubernetes' condition has neither field: they follow GitHub's check run, which has a
+  `name` and a `details_url`. What a write says is judged by `conditionSaidRefusal`, proved by `contracts/condition-said.contract.ts`.
 - **The step's own session never writes it**: the api refuses it `Forbidden` (`OwnStep`), as it refuses a program a condition its
   `writes:` does not name (`unwritten`), and a condition no check of the step waits on,
   or a try the step is not on (`Conflict`), likewise (`conditionWriteRefusal`, proved by `contracts/condition-write.contract.ts`).
@@ -2630,6 +2635,8 @@ metadata:
 spec:
   run: node "$WF_CARRIED_FILES/ci-writer.ts"
   writes: [ci-green, preview-ready, preview-gone]
+  states:
+    ci-green: [Queued, Running, Passed, Failed]
   duties:
     - condition: preview-ready
       phase: setup
@@ -2650,6 +2657,12 @@ spec:
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
   condition says in its note which program writes it and where that task stands (`writerOfIn`, `conditionWaitWords`), and that no
   program does where none does; the daemon's log says a settled task too.
+- **A program may declare the states it writes**, in `states:`: for a condition of its `writes:`, the reasons it gives it, each a
+  CamelCase code. Every write the program makes of that condition must then give one of them, its answer to a duty of that name included:
+  a write with none, or with another, is refused `Invalid` on `payload.reason`, naming the declared ones, and writes nothing. A
+  condition left out of `states:` takes any reason or none, and so does every write of a person or an agent. A `states:` that names a
+  condition `writes:` does not, a word of another form or an empty list is refused as the template is checked (`statesRefused`,
+  `src/template/states.ts`). Served as `spec.states`.
 - **A program may take a duty in a run's setup or teardown**, declared in `duties:`: the condition that answers it, one of its `writes:`, which
   is the duty's name; its `phase:`, `setup` or `teardown`; and, for a setup alone, `optional: true`, which holds nothing. One condition answers
   one duty of a factory, and no duty is named `worktree` or `dependencies`, Nemia's own. A duty that says otherwise is refused as the factory is

@@ -22,6 +22,7 @@ import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDA
 import { selectorsRefusal } from '../watch/selector.ts';
 import { declaredSettings } from './declared.ts';
 import { dutiesRefused } from './duties.ts';
+import { statesRefused } from './states.ts';
 import { BARE_HOST, startingOriginRefusals } from './starting-origin.ts';
 import { removedOutputRefusals } from './removed-outputs.ts';
 import { removedRefusals } from './upgrade-add-ons.ts';
@@ -292,8 +293,8 @@ function requiredLabelsRefusals(held: Held) {
 const CONDITION_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
- * What a program declares that cannot run or write: a `run:` that is blank, a condition it writes whose name no check could wait on, and
- * a duty that names nothing (`dutiesRefused`).
+ * What a program declares that cannot run or write: a `run:` that is blank, a condition it writes whose name no check could wait on, a
+ * state no write could give (`statesRefused`), and a duty that names nothing (`dutiesRefused`).
  */
 function programRefusals(held: Held) {
   const refusedDuties = dutiesRefused([...held.programs].map(([name, { writes, duties }]) => ({ name, writes, duties })));
@@ -319,7 +320,12 @@ function programRefusals(held: Held) {
     const duties = refusedDuties
       .filter((refused) => refused.name === name)
       .map(({ at, message }) => ({ file, at: ['spec', ...at], message }));
-    return [...blank, ...names, ...duties] satisfies Refusal[];
+    const states = statesRefused({ name, writes: spec.writes, states: spec.states }).map(({ at, message }) => ({
+      file,
+      at: ['spec', ...at],
+      message,
+    }));
+    return [...blank, ...names, ...states, ...duties] satisfies Refusal[];
   });
 }
 

@@ -488,22 +488,25 @@ describe('PUT …/steps/:step/conditions/:condition writes a condition a check o
     const { token: _token, ...caller } = SEATED;
     assert.deepEqual([condition.name, condition.status, condition.by], ['secret', 'True', caller]);
   });
-  test('a reason is kept and served with the condition, null where none was written, and a write without one clears it', async () => {
+  test('a reason, a subject and a link are kept and served with the condition, null where none was written, and a write without them clears them', async () => {
     waitingRun('r-cond-reason');
-    type Served = { condition: { reason: string | null } };
-    const first = await put(url('r-cond-reason'), { status: 'Unknown', try: 1, message: 'position 3 of 5', reason: 'Queued' });
+    type Said = { reason: string | null; subject: string | null; link: string | null };
+    type Served = { condition: Said };
+    const said = (c: Said | undefined) => [c?.reason, c?.subject, c?.link];
+    const about = { subject: '#12', link: 'https://example.com/12' };
+    const first = await put(url('r-cond-reason'), { status: 'Unknown', try: 1, message: 'position 3 of 5', reason: 'Queued', ...about });
     assert.equal(first.status, 200);
-    assert.equal(((await first.json()) as Served).condition.reason, 'Queued');
+    assert.deepEqual(said(((await first.json()) as Served).condition), ['Queued', about.subject, about.link]);
     const read = async () => {
       const run = (await (await app.request('/api/namespaces/default/runs/r-cond-reason', { headers: BOARD })).json()) as {
-        status: { steps: { name: string; check: { condition?: { reason: string | null } } | null }[] };
+        status: { steps: { name: string; check: { condition?: Said } | null }[] };
       };
-      return run.status.steps.find((s) => s.name === 'ship')?.check?.condition?.reason;
+      return said(run.status.steps.find((s) => s.name === 'ship')?.check?.condition);
     };
-    assert.equal(await read(), 'Queued');
+    assert.deepEqual(await read(), ['Queued', about.subject, about.link]);
     const second = await put(url('r-cond-reason'), { status: 'True', try: 1, message: 'merged' });
-    assert.equal(((await second.json()) as Served).condition.reason, null);
-    assert.equal(await read(), null);
+    assert.deepEqual(said(((await second.json()) as Served).condition), [null, null, null]);
+    assert.deepEqual(await read(), [null, null, null]);
   });
   test('REFUSED: a reason of the wrong form is a 400 on payload.reason, nothing written', async () => {
     waitingRun('r-cond-badreason');

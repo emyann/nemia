@@ -31,6 +31,7 @@ import {
 } from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
+import { STATES } from '../add-ons/github-landing/carried/states.ts';
 import { ADD_ONS, copyOf, filesUnder, nemia, onGithub, rendered, SDLC, storeEnv } from './template.ts';
 
 /** The template, copied once, and applied on one store: on GitHub with every setting set and with none, and in the checkout with none. */
@@ -225,7 +226,7 @@ const checksIn = (tree: string, workflow: string, step: string) => {
 /** The factory program `name` of `tree`, as the rendered wiring holds it: its `run:` line and the conditions it writes. */
 const programIn = (tree: string, name: string) => {
   const wiring = JSON.parse(fs.readFileSync(path.join(tree, 'factory.json'), 'utf8')) as {
-    programs?: Record<string, { run: string; writes: string[] }>;
+    programs?: Record<string, { run: string; writes: string[]; states?: Record<string, string[]> }>;
   };
   const program = wiring.programs?.[name];
   assert.ok(program, `${name} is in the tree's wiring`);
@@ -236,6 +237,7 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
   const set = treeOf('set');
   const program = programIn(set, 'ci-watch');
   assert.deepEqual(program.writes, ['pushed', 'ci', 'base-ci']);
+  assert.deepEqual(program.states, STATES, 'the words its program.yaml declares are the ones its scripts write');
   assert.ok(
     program.run.includes(
       'ci-watch.ts" --check "gate" --wait-on-ci "true" --refresh "node x.ts cut" --derives "a.json" --install "x install" --labels "work=fix:fix"',

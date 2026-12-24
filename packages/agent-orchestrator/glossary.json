@@ -189,7 +189,11 @@
     },
     {
       "term": "Condition reason",
-      "meaning": "a short CamelCase code (`^[A-Z][A-Za-z0-9]{0,1023}$`, as Kubernetes asks a condition's reason to be) that a condition's writer gives beside its message, with any status (`nemia condition --reason <Code>`). Its words are the writer's own and Nemia checks only its form (`ConditionReason`, `packages/objects/src/run-step.ts`). It is served on `StepCondition.reason`, null where none was written, and a write without it clears it."
+      "meaning": "a short CamelCase code (`^[A-Z][A-Za-z0-9]{0,1023}$`, as Kubernetes asks a condition's reason to be) that a condition's writer gives beside its message, with any status (`nemia condition --reason <Code>`). Its words are the writer's own: Nemia checks its form (`ConditionReason`, `packages/objects/src/run-step.ts`), and holds a program that declares the states it writes (`states:`) to one of them at every write (`conditionSaidRefusal`, `packages/agent-orchestrator/src/condition/condition.ts`). It is served on `StepCondition.reason`, null where none was written, and a write without it clears it."
+    },
+    {
+      "term": "Condition subject",
+      "meaning": "what a condition is about, in one line of at most 64 characters its writer gives (`nemia condition --subject`), with the web address that opens it, its link (`--link`), never given without a subject. Kubernetes' condition has neither; they follow the name and the details address of a GitHub check run. Served on `StepCondition.subject` and `StepCondition.link` (`packages/objects/src/run-step.ts`), null where none was written."
     },
     {
       "term": "Command node",
@@ -1172,7 +1176,7 @@
     },
     {
       "term": "Program",
-      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names. Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`)."
+      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names, in the states its `states:` gives for each, where it declares any. Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`)."
     },
     {
       "term": "Proposal",

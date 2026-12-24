@@ -4,10 +4,21 @@
  * Run `condition` (`PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition`) calls it with its typed input.
  * Refused before anything is written, each refusal naming the fix: a run or step not there (`NotFound`), a condition the step waits on
  * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `OwnStep`) and a program
- * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`). A name that is one of the step's own asks
+ * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`). Then what the write says is judged
+ * (`saidAllowed`): a program that declares its states for the condition gives one of them, and a subject and a link have their forms
+ * (`Invalid`). A name that is one of the step's own asks
  * (`x-shape: asks`) is a person's word on a thing to do, kept with who gave it (`askWriteAllowed`).
  */
-import { type Actor, CHECK_UNBLOCKS, CONDITION_WORDS, type CauseCode, ConditionReason, WRITTEN_CONDITION_STATUSES } from 'objects';
+import {
+  type Actor,
+  CHECK_UNBLOCKS,
+  CONDITION_WORDS,
+  type CauseCode,
+  ConditionReason,
+  isConditionLink,
+  isConditionSubject,
+  WRITTEN_CONDITION_STATUSES,
+} from 'objects';
 import { Effect, Schema } from 'effect';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -21,7 +32,7 @@ import { tryOf, type Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
-import { conditionWriteRefusal } from './condition.ts';
+import { conditionSaidRefusal, conditionWriteRefusal } from './condition.ts';
 
 /** Who writes: a user by its name, or an agent by a session's token (its run and step). */
 export const ConditionCaller = Schema.Union([
@@ -37,27 +48,82 @@ export const ConditionCaller = Schema.Union([
 ]);
 
 /**
- * The conditions the program `agent` of the factory `factory` declares it writes (`writes:`): none where the factory does not declare it.
+ * What the program `agent` of the factory `factory` declares of the conditions it writes: which (`writes:`), and the states it gives them
+ * (`states:`). None of either where the factory does not declare it.
  * @param listing The store's factories, as the Factory door lists them.
  * @param factory The factory the program is of, null where its token names none.
  * @param agent The program's name, as its token names it.
  * @public
  */
-export const declaredWrites = (listing: readonly FactoryListing[], factory: string | null, agent: string) => {
+export const declaredProgram = (listing: readonly FactoryListing[], factory: string | null, agent: string) => {
   const found = listing.find((l) => l.name === factory);
-  if (found === undefined || 'error' in found || found.tree === undefined) return [];
-  return [...(Object.entries(found.programs ?? {}).find(([name]) => name === agent)?.[1].writes ?? [])];
+  const programs = found === undefined || 'error' in found || found.tree === undefined ? {} : (found.programs ?? {});
+  const program = Object.entries(programs).find(([name]) => name === agent)?.[1];
+  return { writes: [...(program?.writes ?? [])], states: program?.states ?? {} };
 };
 
 /**
- * The conditions the program `caller` is writes, as its factory declares it: none where it is no longer declared; null where the caller is
- * no program (a person, a step's session, a standing token), whose write no `writes:` bounds.
+ * What the program `caller` is declares (`declaredProgram`), as its factory declares it now; null where the caller is no program (a
+ * person, a step's session, a standing token), whose write no declaration bounds.
  * @param caller Who writes.
  */
-const programWrites = Effect.fnUntraced(function* (caller: ConditionInput['caller']) {
+export const programDeclared = Effect.fnUntraced(function* (caller: ConditionInput['caller']) {
   if (caller.kind !== 'agent' || caller.holds !== 'program') return null;
-  return declaredWrites(yield* listedAt(yield* StoreRoot), caller.factory, caller.agent);
+  return declaredProgram(yield* listedAt(yield* StoreRoot), caller.factory, caller.agent);
 });
+
+/** What a write says of its condition beside its status and its words. */
+type Said = Pick<ConditionInput, 'reason' | 'subject' | 'link'>;
+
+/** A field of a write against its form. */
+const fieldSaid = (text: string | undefined, fits: (text: string) => boolean) =>
+  text === undefined ? 'absent' : fits(text) ? 'fits' : 'unfit';
+
+/**
+ * Refuses what a write says of its condition where it may not be kept (`conditionSaidRefusal`), each naming the fix. Asked by both writes
+ * of a condition, a step's and a duty's answer, once the caller is known to be one that may write it. The first names the run, the
+ * condition and the line that writes it, which the fix completes; the last is the state, the subject and the link the write gives.
+ * @param declared What the caller's program declares, null where the caller is none.
+ */
+export const saidAllowed = (
+  { runId, condition, line }: { readonly runId: string; readonly condition: string; readonly line: string },
+  declared: { readonly states: Readonly<Record<string, readonly ConditionReason[]>> } | null,
+  { reason, subject, link }: Said,
+) => {
+  const states = Object.entries(declared?.states ?? {}).find(([name]) => name === condition)?.[1] ?? null;
+  const refused = conditionSaidRefusal({
+    states,
+    reason: reason ?? null,
+    subject: fieldSaid(subject, isConditionSubject),
+    link: fieldSaid(link, isConditionLink),
+  });
+  const invalid = (cause: CauseCode, field: keyof Said, message: string) =>
+    Effect.fail(new Invalid({ details: { kind: 'Run', name: runId, causes: [{ reason: cause, field: `payload.${field}` }] }, message }));
+  const oneOf = `The program declares ${condition} is one of ${states?.join(', ') ?? ''} (its \`states:\`)`;
+  const fix = `Write it with one of them: ${line} --reason ${states?.[0] ?? ''}. Or add the state in programs/<name>/program.yaml and apply the template (nemia factory upgrade).`;
+  if (refused === 'ReasonRequired') return invalid('FieldValueRequired', 'reason', `${oneOf}, and this write gives no state. ${fix}`);
+  if (refused === 'ReasonNotSupported')
+    return invalid('FieldValueNotSupported', 'reason', `${oneOf}, and this write gives ${reason ?? 'none'}. ${fix}`);
+  if (refused === 'SubjectInvalid')
+    return invalid(
+      'FieldValueInvalid',
+      'subject',
+      `A subject is one line of 1 to 64 characters with no space at either end. Shorten it, and keep the rest for --message: ${line} --subject "#12".`,
+    );
+  if (refused === 'LinkInvalid')
+    return invalid(
+      'FieldValueInvalid',
+      'link',
+      `A link is a web address, http or https, of at most 2048 characters. Give one, or leave --link out: ${line} --subject "${subject ?? '#12'}" --link https://….`,
+    );
+  if (refused === 'SubjectRequired')
+    return invalid(
+      'FieldValueRequired',
+      'subject',
+      `A link opens the subject it is given with, and this write gives no subject. Name it: ${line} --subject "<words>" --link ${link ?? ''}.`,
+    );
+  return Effect.void;
+};
 
 /** Refuses an `--unblock` written beside a status that is not False, naming the form that is taken. */
 const unblockAllowed = ({
@@ -88,7 +154,7 @@ const askNamed = Effect.fnUntraced(function* (run: Run, spec: StepSpec, conditio
  * names meets (`Invalid`), one on another try (`Conflict`), and one with `--unblock`, which a check alone takes.
  */
 const askWriteAllowed = (
-  { runId, step, condition, status, try: n, unblock, caller }: Omit<ConditionInput, 'message' | 'reason'>,
+  { runId, step, condition, status, try: n, unblock, caller }: Omit<ConditionInput, 'message' | keyof Said>,
   ask: StepAskSaid,
   currentTry: number,
 ) => {
@@ -140,12 +206,18 @@ export const ConditionInput = Schema.Struct({
   message: Schema.String,
   unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)),
   reason: Schema.optionalKey(ConditionReason),
+  subject: Schema.optionalKey(Schema.String),
+  link: Schema.optionalKey(Schema.String),
   caller: ConditionCaller,
 });
 export type ConditionInput = typeof ConditionInput.Type;
 
-/** The reason a write names, as the field it is kept in, none where the writer gave none. @param reason What the writer gave. */
-const reasonGiven = (reason: ConditionReason | undefined) => (reason === undefined ? {} : { reason });
+/** What a write says of its condition as the fields it is kept in, each absent where the writer gave none. */
+const saidKept = ({ reason, subject, link }: Said) => ({
+  ...(reason === undefined ? {} : { reason }),
+  ...(subject === undefined ? {} : { subject }),
+  ...(link === undefined ? {} : { link }),
+});
 
 /** Who writes a condition, as its refusals read them: an agent by its run and step and what its program writes, a person by none. */
 const writerSaid = (caller: ConditionInput['caller'], writes: readonly string[] | null) =>
@@ -153,8 +225,9 @@ const writerSaid = (caller: ConditionInput['caller'], writes: readonly string[] 
 
 /** A person's word on an ask of the step, written once it is allowed (`askWriteAllowed`), with who gave it. */
 const askWritten = Effect.fnUntraced(function* (given: ConditionInput, ask: Parameters<typeof askWriteAllowed>[1], currentTry: number) {
-  const { runId, step, condition, status, try: n, message, reason, caller } = given;
+  const { runId, step, condition, status, try: n, message, caller } = given;
   yield* askWriteAllowed(given, ask, currentTry);
+  yield* saidAllowed({ runId, condition, line: `nemia condition ${runId} ${step} ${condition} --status ${status}` }, null, given);
   return yield* (yield* RunDoor).asks.condition(RunId.read(runId), {
     step,
     name: condition,
@@ -164,7 +237,7 @@ const askWritten = Effect.fnUntraced(function* (given: ConditionInput, ask: Para
     at: new Date().toISOString(),
     by: null,
     ...(caller.kind === 'user' ? { actor: { kind: 'user' as const, user: caller.name } } : {}),
-    ...reasonGiven(reason),
+    ...saidKept(given),
   });
 });
 
@@ -182,13 +255,15 @@ export const CONDITION: Served<
     actor?: Actor;
     unblock?: (typeof CHECK_UNBLOCKS)[number];
     reason?: ConditionReason;
+    subject?: string;
+    link?: string;
   },
   ConditionInput
 > = {
   ...CONDITION_WORDS,
   input: ConditionInput,
   handler: Effect.fnUntraced(function* (given: ConditionInput) {
-    const { runId, step, condition, status, try: n, message, unblock, reason, caller } = given;
+    const { runId, step, condition, status, try: n, message, unblock, caller } = given;
     const door = yield* RunDoor;
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
@@ -210,7 +285,8 @@ export const CONDITION: Served<
     const ask = yield* askNamed(run, spec, condition);
     if (ask !== undefined) return yield* askWritten(given, ask, currentTry);
     const waitsOn = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
-    const writes = yield* programWrites(caller);
+    const declared = yield* programDeclared(caller);
+    const writes = declared?.writes ?? null;
     const refused = conditionWriteRefusal(writerSaid(caller, writes), { run: runId, step, condition, try: n }, { waitsOn, currentTry });
     yield* unblockAllowed({ runId, step, condition, status, unblock });
     if (refused === 'OwnStep')
@@ -241,6 +317,7 @@ export const CONDITION: Served<
           message: `${step} is on try ${currentTry}, and this speaks of try ${n}: a status is written for the try the step is on. Write it again for try ${currentTry}: nemia condition ${runId} ${step} ${condition} --status ${status} --try ${currentTry}.`,
         }),
       );
+    yield* saidAllowed({ runId, condition, line: `nemia condition ${runId} ${step} ${condition} --status ${status}` }, declared, given);
     return yield* door.asks.condition(RunId.read(runId), {
       step,
       name: condition,
@@ -250,7 +327,7 @@ export const CONDITION: Served<
       at: new Date().toISOString(),
       by: caller.kind === 'agent' ? caller.agent : null,
       ...(unblock === undefined ? {} : { unblock }),
-      ...reasonGiven(reason),
+      ...saidKept(given),
     });
   }),
 };

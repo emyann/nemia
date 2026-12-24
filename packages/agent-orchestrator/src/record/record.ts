@@ -408,6 +408,10 @@ export type ConditionWritten = {
   readonly unblock?: CheckUnblock;
   /** The writer's own CamelCase code beside its message (`--reason`, `ConditionReason`); absent where the writer gave none. */
   readonly reason?: ConditionReason;
+  /** What the condition is about, in one short line (`--subject`); absent where the writer gave none. */
+  readonly subject?: string;
+  /** The web address that opens the subject (`--link`); absent where the writer gave none. */
+  readonly link?: string;
 };
 
 export type StepRecord = {

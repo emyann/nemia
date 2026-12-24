@@ -3,6 +3,7 @@
 export { documentFile, isMap, spelled, type FactorySpec, type ReadFolder, type TemplateSetting } from './layout.ts';
 export { checkTemplate } from './check.ts';
 export { dutiesOf, dutiesRefused } from './duties.ts';
+export { statesOf } from './states.ts';
 export { addOnSpec, BLOCK_NAME, blocksListed, checkAddOn, isAddOn } from './add-on.ts';
 export { assembled } from './assemble.ts';
 export { listItemsOf, withSharedLines } from './shared-lines.ts';

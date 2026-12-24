@@ -54,6 +54,7 @@ test('sdlc lists github-landing for a factory cloned from github.com and local-l
     ],
     removedSettings: ['github', 'storeRoot'],
     removedOutputs: ['build/implement.pullRequest', 'quick/implement.pullRequest'],
+    countsOnWall: true,
   });
 });
 

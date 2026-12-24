@@ -2,6 +2,7 @@ import { expect } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { upgradePlan } from '../../../../.storybook/fixtures/applied';
 import { column } from '../../../../.storybook/appliedTab';
+import { MISSING } from '../../../../.storybook/fixtures/wall';
 import { UpgradePlanView } from './UpgradePreview';
 
 /** An upgrade plan drawn alone, as the Library's Add and Remove draw one: an add-on attached, moved or detached. Nothing moves. */
@@ -68,3 +69,19 @@ export const FirstAddOn: Story = {
 
 /** The same, in a narrow column. */
 export const FirstAddOnNarrow: Story = { ...FirstAddOn, args: { width: 360 } };
+
+const UNWALLED = upgradePlan({ to: '3.0.0', unwalled: { message: MISSING.message, fixes: MISSING.fixes } });
+
+/** The version counts on the machine's wall and this machine cannot make one: what it lacks, and each command that mends it. */
+export const Unwalled: Story = {
+  args: { width: 1100 },
+  render: ({ width }) => column(width, <UpgradePlanView plan={UNWALLED} />),
+  play: async ({ canvasElement }) => {
+    const said = canvasElement.querySelector('[data-plan-section="unwalled"]')?.textContent;
+    await expect(said).toContain(MISSING.message);
+    for (const { command } of MISSING.fixes) await expect(said).toContain(command);
+  },
+};
+
+/** The same, in a narrow column. */
+export const UnwalledNarrow: Story = { ...Unwalled, args: { width: 360 } };

@@ -24,6 +24,7 @@ import { Schema } from 'effect';
 import { TriggerSpec } from './trigger.ts';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactorySettings } from './factory-settings.ts';
+import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
 import {
   ACCESS_MODES,
@@ -820,6 +821,7 @@ export const FactoryUpgradePlan = Schema.Struct({
         'True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for; absent otherwise.',
     }),
   ),
+  unwalled: Unwalled,
   breaks: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description:
@@ -949,6 +951,7 @@ export const FactoryUpgraded = Schema.Struct({
   addOns: AddOnMoves,
   first: FirstAddOns,
   suggests: SuggestedTriggers,
+  unwalled: Unwalled,
 });
 export type FactoryUpgraded = typeof FactoryUpgraded.Type;
 

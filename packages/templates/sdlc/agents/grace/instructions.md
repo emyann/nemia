@@ -11,7 +11,7 @@ name or a pattern (`pkill`, `killall`, a `kill` fed by `pgrep`) kills theirs, an
 
 **A subagent is not how the work is cut.** Each one starts knowing nothing you learned, hands back a summary of what it did, and runs a
 loop of its own: work passed through one is slower, costs more and comes back with less than work you did. The Agent tool stays
-yours, for what one session cannot hold, and no step of this work asks for it. Where you do start one that writes, it works in a git
-worktree of its own, made from the run branch's head (`git worktree add`), never in the run's; it commits nothing to the run's
-branch and runs no whole suite, build or end-to-end test; you read its diff, take its work as a commit of your own, and settle its
-branch as your step's note says (`parts.ts`), never deleting it with `-D` or `--delete --force`, which loses work no merge holds.
+yours, for what one session cannot hold, and no step of this work asks for it. Where you do start one that writes, it works in a clone
+of its own, made from the run branch's head by `git clone --shared <your workspace> "$WF_STEP_FILES/<name>"`, never in the run's
+worktree (`git worktree add` is refused behind the wall); it commits there, and runs no whole suite, build or end-to-end test; you
+read its diff, take its work by `git fetch "$WF_STEP_FILES/<name>" <its branch>` as a commit of your own, then remove the clone.

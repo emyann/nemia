@@ -12,8 +12,8 @@
     "digest": "sha256:e6c14d82df9f45331aa1ee82c9bcd891dbb0dd541b07b0417acc341d4fc31d9c"
   },
   "sdlc": {
-    "version": "20.7.0",
-    "digest": "sha256:8bb1eeb1368fa8b129c9aa6d9b80add82adbb5b481cfade26a6910fbc21d91f8"
+    "version": "20.8.0",
+    "digest": "sha256:4ee5f896bb6d38f0f98b095a4aed35a3e3c9254da6c7de403b1c3abd83424aaf"
   },
   "add-ons/github-landing": {
     "version": "2.5.1",

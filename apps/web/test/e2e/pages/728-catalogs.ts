@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { photographBothWidths } from '../board.ts';
-import { expectVisible, idle } from '../checks.ts';
+import { atRest, expectCount, expectVisible, idle } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
 
@@ -15,7 +15,9 @@ const CATALOG = 'scratch-catalog-repo';
 export default {
   /**
    * The Library's Catalogs tab: the Add a catalog form takes a scratch git repository holding one skill, left Unreviewed, and its card
-   * arrives with that label and the count `1 skill`. The page deletes the catalog and the repository after.
+   * arrives with that label and the count `1 skill`. Update reads a second skill committed since; Remove asks in place, Escape folds it
+   * back to the button, and its answer takes the card away with no reload. The page deletes the repository after, and the catalog where
+   * it is left.
    */
   name: 'catalogs',
   route: '/catalogs',
@@ -42,6 +44,27 @@ export default {
       await expectVisible(card.locator('[data-trust="unreviewed"]'), 'labelled unreviewed');
       await expectVisible(card.locator('[data-catalog-counts]', { hasText: '1 skill' }), 'and says it holds one skill');
       await photographBothWidths(page, OUT, 'catalogs', 'added');
+      fs.mkdirSync(path.join(repo, 'scratch-pack'), { recursive: true });
+      fs.writeFileSync(
+        path.join(repo, 'scratch-pack', 'SKILL.md'),
+        '---\nname: scratch-pack\ndescription: Packs a release.\n---\nPack it.\n',
+      );
+      git('add', '-A');
+      git('commit', '-q', '-m', 'second');
+      await card.locator('[data-catalog-update]').click();
+      await expectVisible(card.locator('[data-catalog-counts]', { hasText: '2 skills' }), 'Update reads the second skill');
+      const press = card.locator('[data-catalog-remove]');
+      const question = page.getByRole('dialog', { name: `Remove ${CATALOG}?` });
+      await press.click();
+      await expectVisible(question.locator('[data-catalog-stays]', { hasText: 'Nothing from it is installed.' }), 'Remove says what stays');
+      await page.keyboard.press('Escape');
+      await expectCount(question, 0, 'Escape folds the question back');
+      await expectVisible(card.locator('[data-catalog-remove]:focus'), 'and the focus is on Remove again');
+      await press.click();
+      await atRest(question, 'the question has opened');
+      await question.getByRole('button', { name: 'Remove' }).click();
+      await expectCount(page.locator(`[data-catalog="${CATALOG}"]`), 0, 'the removed catalog has no card');
+      await expectVisible(page.locator('section[aria-label="Catalogs"]:focus'), 'and the focus is on the list');
     } finally {
       await page.request.delete(api(`/api/catalogs/${CATALOG}`), { headers: JSON_BODY }).catch(() => undefined);
       fs.rmSync(repo, { recursive: true, force: true });

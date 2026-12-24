@@ -86,6 +86,22 @@ export const TrustChanged: Story = {
   },
 };
 
+/** Remove answered on the catalog's page: the question grows down from the press, and the removal goes back to Catalogs. */
+export const RemovedLeaves: Story = {
+  ...of(MARKETPLACE),
+  tags: ['network'],
+  parameters: { msw: [http.delete('/api/catalogs/acme-market', () => HttpResponse.json(MARKETPLACE))] },
+  play: async ({ canvasElement }) => {
+    const press = within(canvasElement).getByRole('button', { name: 'Remove acme-market' });
+    const top = press.getBoundingClientRect().top;
+    await userEvent.click(press);
+    const asked = await within(document.body).findByRole('dialog', { name: 'Remove acme-market?' });
+    await expect(Math.abs(asked.getBoundingClientRect().top - top)).toBeLessThan(3);
+    await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(document.querySelector('[data-story-ground]')?.getAttribute('data-at')).toBe('/catalogs'));
+  },
+};
+
 /** A repository of packages: Add on each add-on and block, none on a template, and how many factories use each. */
 export const Packages: Story = {
   ...of(PACKAGES),

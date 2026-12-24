@@ -195,13 +195,17 @@ test("a major whose starting add-ons need it lands over the last major's base, w
   const at = world();
   ownOrchestrator(at.root);
   const [major] = at.at;
-  const addOn = 'add-ons/github-landing';
+  const starting = ['add-ons/github-landing', 'add-ons/local-landing'];
+  const needsIt = (text: string) => text.replace(/version: ">=\S+ </, `version: ">=${major} <`);
   const needsTheMajor = {
-    [`${addOn}/nemia.yaml`]: (text: string) => text.replace(/version: ">=\S+ </, `version: ">=${major} <`),
+    ...Object.fromEntries(starting.map((addOn) => [`${addOn}/nemia.yaml`, needsIt])),
     [RELEASED]: (text: string) => {
-      const recorded = JSON.parse(text) as Record<string, { version: string; digest: string }>;
-      const digest = digestOf(at.ws, addOn, modesOf(at.ws));
-      return JSON.stringify({ ...recorded, [addOn]: { version: recorded[addOn]?.version, digest } });
+      const recorded = JSON.parse(text) as Records;
+      const digested = starting.map((addOn) => [
+        addOn,
+        { version: recorded[addOn]?.version, digest: digestOf(at.ws, addOn, modesOf(at.ws)) },
+      ]);
+      return JSON.stringify({ ...recorded, ...Object.fromEntries(digested) });
     },
   };
   change(at, { ...needsTheMajor, 'sdlc/RULES.md': appended('The last major.') }, [major - 1, 3, 0]);

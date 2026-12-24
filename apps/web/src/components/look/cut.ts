@@ -21,14 +21,14 @@ const far = (length: number) => (length === 0 ? '100%' : length < 0 ? `calc(100%
 
 /**
  * The outline of a box whose corners are cut, as a `polygon`'s points: the box's own, or with `inset` the outline that many pixels
- * inside it, its cuts beside the first's. A cut of 0 is the box square, in as many points, so a cut can open from it.
+ * inside it, its cuts beside the first's.
  *
  * @param cut how long a cut is along each side of the box, in pixels
  * @param inset how far inside the box the outline runs, in pixels
  * @param corners which corners are cut: the top-right and the bottom-left, or the top-right alone
  */
 export function cutPoints(cut: number, inset = 0, corners: Corners = 'two') {
-  const [a, b] = [inset, Math.max(inset, inset + cut - inset * GROWN)];
+  const [a, b] = [inset, inset + cut - inset * GROWN];
   const foot = corners === 'two' ? [`${px(b)} ${far(a)}`, `${px(a)} ${far(b)}`] : [`${px(a)} ${far(a)}`];
   return [`${px(a)} ${px(a)}`, `${far(b)} ${px(a)}`, `${far(a)} ${px(b)}`, `${far(a)} ${far(a)}`, ...foot].join(', ');
 }

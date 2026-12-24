@@ -62,7 +62,7 @@ export const Wide: Story = {
   },
 };
 
-/** The same at 360 px: the cards stack in one column, the repository breaks, the trust choice fills the row. */
+/** The same at 360 px: the cards stack in one column, the repository breaks, the trust tiles stack. */
 export const Narrow: Story = {
   ...Wide,
   render: () => (
@@ -99,7 +99,7 @@ export const AddedArrives: Story = {
     sent.length = 0;
     const form = within(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: 'Source' }), 'nemia/packages');
-    await userEvent.click(form.getByRole('radio', { name: 'trusted' }));
+    await userEvent.click(form.getByRole('radio', { name: /^Trusted/ }));
     await userEvent.click(form.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-catalog="nemia-packages"]')).not.toBeNull());
     await expect(sent).toEqual([{ source: 'nemia/packages', trust: 'trusted' }]);

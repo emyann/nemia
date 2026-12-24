@@ -1,13 +1,13 @@
 /**
  * `StillTile`, and the drawing every tile of a choice wears, which `RadioTile` and `CheckTile` share and the look's door does
- * not export; and how their groups lay tiles out (`DESIGN.md`, *Choices*). Every line of it is a layer inside the tile's own box, and the box clips nothing, so the ticks and the
- * focus ring stand outside it whole.
+ * not export; and how their groups lay tiles out (`DESIGN.md`, *Choices*). Every line of it is a layer inside the tile's
+ * own box, and the box clips nothing, so the ticks and the focus ring stand outside it whole.
  */
 import { Children, type ReactNode } from 'react';
 import { Body, Label, Title } from '@/components/ui/ds';
 import { CheckIcon } from '@/components/ui/ds/icons';
 import { cn } from '@/components/ui/ds/utils';
-import { cutEdge, cutRing, cutShape } from './cut';
+import { cutRing, cutShape } from './cut';
 import { Pending } from './Pending';
 
 /** How a group lays its tiles out: all side by side where there is the room, all stacked where not; or always stacked. */
@@ -62,15 +62,27 @@ export type TileWords = {
   recommended?: boolean;
 };
 
-/** The tile's layers under its words: its ground, its state, its edge, on the chosen one the rail and the three ticks, and its ring. */
+/** The hairline along a chosen tile's cut, in the corner's own square: one pixel across, where its border has no side. */
+const DIAGONAL = 'polygon(0 0, 100% 100%, calc(100% - 1.41px) 100%, 0 1.41px)';
+
+/**
+ * The tile's layers under its words: its focus ring, its ground, its state, its edge, and on the chosen one the rail and the three ticks.
+ * The edge is a border, not a clipped fill over the words' ground, which axe would read as the ground.
+ */
 function TileFrame({ chosen, disabled }: { chosen: boolean; disabled: boolean }) {
-  const cut = chosen ? CUT : 0;
-  const ink = disabled ? 'on-surface-variant' : 'on-surface';
+  const shape = { clipPath: cutShape(chosen ? CUT : 0, 'top-right') };
   return (
     <span aria-hidden="true" data-tile-frame className="pointer-events-none absolute inset-0">
       <span
+        className={cn(
+          'absolute hidden group-data-focus-visible/tile:block',
+          chosen ? '-inset-[5px] bg-ring' : 'inset-0 outline-[3px] outline-offset-2 outline-ring outline-solid',
+        )}
+        style={{ clipPath: chosen ? cutRing(CUT, GAP, RING, 'top-right') : undefined }}
+      />
+      <span
         className={cn('absolute inset-0 transition-[background-color,clip-path]', MOVES, chosen && 'bg-surface-container-high')}
-        style={{ clipPath: cutShape(cut, 'top-right') }}
+        style={shape}
       />
       <span
         className={cn(
@@ -78,22 +90,31 @@ function TileFrame({ chosen, disabled }: { chosen: boolean; disabled: boolean })
           MOVES,
           'group-data-hovered/tile:state-opacity-hover group-data-focus-visible/tile:state-opacity-focus group-data-pressed/tile:state-opacity-pressed',
         )}
-        style={{ clipPath: cutShape(cut, 'top-right') }}
+        style={shape}
       />
       <span
         className={cn(
-          'absolute inset-0 transition-[background-color,clip-path]',
+          'absolute inset-0 border transition-[border-color,clip-path]',
           MOVES,
-          disabled ? 'bg-on-surface/12' : chosen ? 'bg-on-surface' : 'bg-outline-variant',
+          disabled ? 'border-on-surface/12' : chosen ? 'border-on-surface' : 'border-outline-variant',
         )}
-        style={{ clipPath: cutEdge(cut, 1, 'top-right') }}
+        style={shape}
+      />
+      <span
+        className={cn(
+          'absolute top-0 right-0 size-3 origin-top-right transition-[scale]',
+          MOVES,
+          disabled ? 'bg-on-surface/12' : 'bg-on-surface',
+          !chosen && 'scale-0',
+        )}
+        style={{ clipPath: DIAGONAL }}
       />
       <span
         data-tile-rail
         className={cn(
           'absolute inset-y-0 left-0 w-1 origin-top [display:var(--tile-rail,block)] transition-[scale]',
           MOVES,
-          ink === 'on-surface' ? 'bg-on-surface' : 'bg-on-surface-variant',
+          disabled ? 'bg-on-surface-variant' : 'bg-on-surface',
           !chosen && 'scale-y-0',
         )}
       />
@@ -105,15 +126,11 @@ function TileFrame({ chosen, disabled }: { chosen: boolean; disabled: boolean })
             'absolute size-2 transition-[opacity,translate] group-data-focus-visible/tile:invisible',
             MOVES,
             corner,
-            ink === 'on-surface' ? 'border-on-surface' : 'border-on-surface-variant',
+            disabled ? 'border-on-surface-variant' : 'border-on-surface',
             !chosen && 'opacity-0 [translate:var(--tick-in)]',
           )}
         />
       ))}
-      <span
-        className="absolute -inset-[5px] hidden bg-ring group-data-focus-visible/tile:block"
-        style={{ clipPath: chosen ? cutRing(CUT, GAP, RING, 'top-right') : cutEdge(0, RING, 'top-right') }}
-      />
     </span>
   );
 }

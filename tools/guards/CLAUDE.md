@@ -39,7 +39,8 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   inputs.
 - **`test/test-rules.baseline.ts` only shrinks, in two records**: `PINNED_WORDS`, the sentences of what is not an error's message
   (a `stderr`, a `why`), and `REFUSAL_WORDS`, an error's message matched against words at any length, in every package and app and
-  the tools, the orchestrator's included, which five area parts of the errors cut are walking down. A line is in one record only.
+  the tools. The sweep reads every test file and every `.ts` under a `test/` folder, helpers and fixtures included. A line is in one
+  record only.
 - **`test/glossary.baseline.ts` holds only the renames in flight, and only shrinks**: a change that removes a retired spelling from a
   file lowers its count there in the same commit, and takes the entry off where none is left. A spelling that stays on purpose (a value a
   record on disk holds, a former spelling read with a hint, another sense of the word) is a `kept` path, with why, on its row of the

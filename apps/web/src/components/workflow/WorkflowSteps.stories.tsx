@@ -71,6 +71,7 @@ export const NightlyWide: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByText('—').length).toBeGreaterThan(0);
     await expect(canvasElement.querySelector('[data-workflow-aside]')?.textContent).toContain('Europe/Paris');
+    await expect(canvasElement.querySelector('[data-workflow-aside] [data-glyph="schedule"]')).not.toBeNull();
   },
 };
 

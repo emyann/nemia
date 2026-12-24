@@ -236,10 +236,11 @@ export const heldBytes = (text: string) => (/[\u{100}-\u{10ffff}]/u.test(text) ?
 
 /**
  * What the resolver's cache of texts read back may hold, in bytes of memory as V8 holds them (`heldBytes`), least-recently-used:
- * 32 MiB, a few times the briefs of the tasks open at once. It is for a pass that reads the open tasks' journals to read each
- * body from disk once rather than on every pass, while the daemon's resident memory does not grow with the store.
+ * 16 MiB. It is bounded by size and not by which tasks are open: a pass that judges many finished runs reads all their briefs and
+ * fills it whatever its size, so the bound is what the daemon holds. It is for a pass that reads the open tasks' journals to read each
+ * body from disk once rather than on every pass, and a text let go costs one read of its file.
  */
-const BODY_CACHE_BYTES = 32 * 1024 * 1024;
+const BODY_CACHE_BYTES = 16 * 1024 * 1024;
 
 /**
  * A cache of values by key, bounded by the bytes of memory it is told each holds, the least recently used going first. It is not Effect's

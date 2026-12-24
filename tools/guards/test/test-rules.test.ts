@@ -21,7 +21,8 @@
  *   (`apps/api/test/placed.ts`) makes one per test. Held over `apps/api` alone, with no baseline: none is left there.
  *
  * Each rule is a pure function over one test file's source text, proven first on planted sources it must refuse and must not, then
- * swept over every test file of the repository. A pinned sentence or a matched message still held is counted per file, in its own
+ * swept over every test file of the repository and every helper module under a `test/` (`isTestSource`), since a helper that takes an
+ * error's message is where the words are matched. A pinned sentence or a matched message still held is counted per file, in its own
  * record of `test/test-rules.baseline.ts`: the
  * sweep refuses a file the baseline does not name, a count that has grown, and an entry whose lines are gone, so the list only shrinks.
  * The ~1,760 assertions that pinned a sentence could not be unpinned in the run that wrote this rule, nor the lines that match a
@@ -50,10 +51,16 @@ import { PINNED_WORDS, REFUSAL_WORDS } from './test-rules.baseline.ts';
  */
 const ALLOWED = ['tools/guards/test/test-rules.test.ts'];
 
-/** Every test file of the repository but this one, beside the code or under a `test/`, by its path from the root. */
+/**
+ * Whether the sweeps read `file`: a test file wherever it stands, and every `.ts` under a `test/` folder, a helper or a fixture.
+ * @param file a path from the repository's root
+ */
+const isTestSource = (file: string) => /\.test\.tsx?$|(?:^|\/)test\/.*\.ts$/.test(file);
+
+/** Every test file and test helper of the repository but this file, by its path from the root. */
 const testFiles = () =>
   files()
-    .filter((f) => /\.test\.tsx?$/.test(f) && !ALLOWED.includes(f) && ours(f) && fs.existsSync(path.join(REPO, f)))
+    .filter((f) => isTestSource(f) && !ALLOWED.includes(f) && ours(f) && fs.existsSync(path.join(REPO, f)))
     .sort();
 
 /**
@@ -774,6 +781,18 @@ test("REFUSED: a test file of the orchestrator that matches an error's message i
   );
 });
 
+test("REFUSED: a helper under a test/ folder that matches an error's message is found, and a module of the source is not read", () => {
+  const text = 'export const said = (err: Error, fact: string) => err.message.includes(fact);\n';
+  const helpers = ['packages/objects/test/planted.ts', 'apps/api/test/fixtures/planted.ts', 'tools/guards/test/planted.ts'];
+  const planted = [...helpers, 'packages/objects/src/planted.ts', 'packages/objects/src/latest/planted.ts'];
+  const read = (file: string) => (planted.includes(file) ? text : readFile(file));
+  assert.deepEqual(
+    refusalsIn([...testFiles(), ...planted.filter(isTestSource)], read).map((refusal) => refusal.split(' ')[0]),
+    helpers,
+  );
+  assert.ok(testFiles().includes('packages/agent-orchestrator/test/forgetting.ts'), 'the sweep reads the helpers git lists');
+});
+
 test("no test of the repository matches an error's message against words but those the baseline names, with the count it names", () => {
   const files = testFiles();
   assert.ok(files.length > 200, 'the sweep reads the repository’s test files');
@@ -786,9 +805,9 @@ test('no test of the api shares a stand-in across its tests: each makes its own 
   assert.deepEqual(sweep(files, sharedStandIns), {});
 });
 
-test('every file the baseline names is a test file of the repository', () => {
+test('every file the baseline names is a test file or a test helper of the repository', () => {
   const files = testFiles();
   for (const file of [...Object.keys(PINNED_WORDS), ...Object.keys(REFUSAL_WORDS)]) {
-    assert.ok(files.includes(file), `${file} is no test file of the repository: take its line out of the baseline`);
+    assert.ok(files.includes(file), `${file} is no test file or helper of the repository: take its line out of the baseline`);
   }
 });

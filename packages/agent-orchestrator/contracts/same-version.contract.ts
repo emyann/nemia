@@ -1,10 +1,11 @@
 /**
  * A templated factory changed at the version its base holds (agent-orchestrator, src/factory/upgrade/same-version.ts). `sameVersionChange`
- * tells, by digests alone, what wanting the version the base already holds asks: nothing, where the base is already the render wanted;
- * a change of the factory's parameters alone, where the base is still the template at that version rendered with the parameters it was
- * rendered with (so the template did not change under its version, and the render wanted differs only by the parameters); else a
- * template changed under the same version, which no upgrade takes. `nemia factory upgrade --dry-run`, `upgrade` and `resolve` and the
- * factory
+ * tells what wanting the version the base already holds asks: nothing, where the base is already the render wanted and no parameter moves;
+ * a change of the factory's parameters alone, where the base is the render wanted but a parameter it holds is asked another value (one a
+ * workflow reads as it loads, which renders no file differently), or where the base is still the template at that version rendered with
+ * the parameters it was rendered with (so the template did not change under its version, and the render wanted differs only by the
+ * parameters); else a template changed under the same version, which no upgrade takes. `nemia factory upgrade --dry-run`, `upgrade` and
+ * `resolve` and the factory
  * controller judge by it alike. `choicesApply` says whether the person's choices kept in `resolutions.json` answer the merge under way:
  * those made for its version, its template and the base it merges from, so a merge since made leaves no choice to the next one at the
  * same version; a file written before the base was recorded holds choices made for a version's upgrade, never for a change of
@@ -15,9 +16,9 @@ import { type Implementation, spec } from '@emyann/tsverify';
 /**
  * What a same-version change is judged on, each a digest of a tree (`digestOf`): the base the factory holds; the template at that version
  * rendered with the parameters the base was rendered with (its status's), or none where that no longer renders; and the template at
- * that version rendered with the parameters wanted.
+ * that version rendered with the parameters wanted; and whether the parameters wanted differ from those the factory holds (`moved`).
  */
-export type SameVersionSeen = { base: string; recorded: string | undefined; wanted: string };
+export type SameVersionSeen = { base: string; recorded: string | undefined; wanted: string; moved: boolean };
 
 /**
  * What wanting the version a base holds asks: nothing (`applied`), its parameters' change alone (`params`), or a template changed under
@@ -28,8 +29,13 @@ export type SameVersionKind = 'applied' | 'params' | 'content';
 const sameVersionChangeSpec = spec<(seen: SameVersionSeen) => SameVersionKind>({
   ensures: {
     wantedHeldIsApplied: {
-      description: 'A base that already holds the render wanted asks nothing: the factory is already applied',
-      condition: ({ input: [seen], output }) => seen.wanted !== seen.base || output === 'applied',
+      description: 'A base that already holds the render wanted, with no parameter moved, asks nothing: the factory is already applied',
+      condition: ({ input: [seen], output }) => seen.wanted !== seen.base || seen.moved || output === 'applied',
+    },
+    movedUnrenderedIsParams: {
+      description:
+        'A parameter moved is a change of the parameters alone even where it renders no file differently, never an upgrade already applied',
+      condition: ({ input: [seen], output }) => seen.wanted !== seen.base || !seen.moved || output === 'params',
     },
     unchangedTemplateIsParams: {
       description:

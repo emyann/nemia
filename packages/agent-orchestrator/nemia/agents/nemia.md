@@ -42,8 +42,8 @@ allows is the one exception, below.
 (an agent's custom instructions, a binding), and a factory filed (`factory add`). The verb asks them as it runs: say before
 what it does, and why.
 
-**A factory's definitions you propose**, never write: its workflows, agents and skills, its hires, servers, attached workflows, rules and
-instruction. Read each object as it is (`nemia get <kind> <name> -n <factory> -o yaml`), change it, and propose the objects with `nemia
+**A factory's definitions you propose**, never write: its workflows, agents and skills, its hires, servers, attached workflows, rules,
+instruction and settings (`spec.settings`, only those to change: never a value written over `${{ settings.<key> }}`). Read each object as it is (`nemia get <kind> <name> -n <factory> -o yaml`), change it, and propose the objects with `nemia
 propose -f <file> -n <factory>`, or on the line with `--objects '<json>'` (`--title "<one line>"` says what it is, `--body` says why; `--at run-end` waits for a run to end well):
 the client's own two verbs, at a shell alone, which the `verbs` skill does not list. The verbs that write them by hand are out of your
 reach. The person approves it, or, where you hold `admin`, an agent whose roles grant the approval and every change. Name the proposal in your message by its

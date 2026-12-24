@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, test } from 'vitest';
 import { queueFactoryRefusal } from './queue-factory.ts';
 import assert from 'node:assert/strict';
+import { CARD_NAME_MOST } from 'objects';
 import {
   cardLabels,
   fromText,
@@ -1300,6 +1301,8 @@ describe('REFUSED by name at shipped defaults: `inboxNameRefusal` refuses a name
       '.cache-the-views-k2q9',
       ["`.cache-the-views-k2q9` is not a card's name", 'a hidden file', 'nemia get cards lists none'],
     ],
+    'a name of the most characters passes': ['n'.repeat(CARD_NAME_MOST), undefined],
+    'a name past the most characters': ['n'.repeat(CARD_NAME_MOST + 1), [String(CARD_NAME_MOST + 1), String(CARD_NAME_MOST)]],
     'no name': ['', ['this name is empty', 'nemia get cards lists it']],
     'a blank name': ['  ', ['this name is empty']],
   };

@@ -1,10 +1,11 @@
 /**
  * A card node's pass over one definition item of its list (a `Proposal`): a yes at the gate is the proposal's one approval. The pass
- * reads the proposal named `<run>-<node>-<item>` afresh, asks `gateProposalMove` (`contracts/gate-proposal.contract.ts`) what to do, and
- * makes only the proposal machinery's own moves through its door: files it as the producing step's agent (`proposalMade`), approves it as
- * the gate approval's actor (`approvalJudged`, `proposalApproved`), or declines a waiting one. A pass that died between filing and
- * approving approves on the next; nothing is filed or approved twice. What the machinery refuses is recorded as the item's act, never
- * thrown: a changed object is `stale`, a refused proposal `refused`, an approval the roles do not grant leaves it `waiting` for the person.
+ * reads the proposal the item is filed under (`filedNameOf`) afresh, asks `gateProposalMove` (`contracts/gate-proposal.contract.ts`) what
+ * to do, and makes only the proposal machinery's own moves through its door: files it as the producing step's agent (`proposalMade`),
+ * approves it as the gate approval's actor (`approvalJudged`, `proposalApproved`), or declines a waiting one. A pass that died between
+ * filing and approving approves on the next; nothing is filed or approved twice. What the machinery refuses is recorded as the item's
+ * act, never thrown: a changed object is `stale`, a refused proposal `refused`, an approval the roles do not grant leaves it `waiting`
+ * for the person.
  */
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE, OWNER_USER, type Actor, type Proposal, type ProposalAct, type ProposalPhase } from 'objects';
@@ -12,7 +13,8 @@ import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { gateProposalMove, proposalBodyOf, type ProposalItem } from '../changes/index.ts';
 import type { ChangeChoice } from '../../contracts/change-choice.contract.ts';
-import { gateProposalName, producerCaller } from '../gate-changes/judged.verb.ts';
+import { filedNameOf } from '../filed-name/filed-name.ts';
+import { producerCaller } from '../gate-changes/judged.verb.ts';
 import { proposalMade } from '../propose/propose.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { approvalJudged, proposalApproved, proposalDeclined } from '../approval/decided.verb.ts';
@@ -64,7 +66,7 @@ export const itemWidens = Effect.fnUntraced(function* (
 ) {
   const factory = run.factory ?? DEFAULT_NAMESPACE;
   const filed = yield* Effect.orElseSucceed(
-    (yield* ProposalDoor).proposals.read(factory, gateProposalName(run.id, node.name, item.name)),
+    (yield* ProposalDoor).proposals.read(factory, filedNameOf(run.id, node.name, item.name)),
     () => undefined,
   );
   if (filed !== undefined) return filed.status.widens === true;
@@ -75,7 +77,7 @@ export const itemWidens = Effect.fnUntraced(function* (
       proposalBodyOf(item),
       { home: yield* StoreRoot },
       false,
-      gateProposalName(run.id, node.name, item.name),
+      filedNameOf(run.id, node.name, item.name),
     ),
   );
   return made._tag === 'Success' && made.success.status.widens === true;
@@ -141,7 +143,7 @@ export const proposalAct = Effect.fnUntraced(function* (
   approver: Actor | undefined,
 ) {
   const factory = run.factory ?? DEFAULT_NAMESPACE;
-  const name = gateProposalName(run.id, node.name, item.name);
+  const name = filedNameOf(run.id, node.name, item.name);
   const door = (yield* ProposalDoor).proposals;
   let current = yield* door.read(factory, name);
   const move = gateProposalMove(choice, current?.status.phase ?? null);

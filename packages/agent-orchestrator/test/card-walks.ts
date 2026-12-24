@@ -11,6 +11,7 @@
 import type { DoorWalk } from './door-walks.ts';
 import { act, done } from './door-walks.ts';
 import { Effect, Exit, Cause } from 'effect';
+import { CARD_NAME_MOST } from 'objects';
 import type { CardDoorShape } from '../src/cards/cards.store.ts';
 import { CardName } from '../src/inbox/inbox.model.ts';
 import type { MissedStart } from '../src/inbox/index.ts';
@@ -155,10 +156,18 @@ export const CARD_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: "REFUSED: a name that is no card's is Invalid, nothing filed",
       walk: ({ door }) => ({
-        made: ['../x', '.hidden', 'a/b'].map((name) => act(door.cards.add(nameOf(name), aCard('Out')))),
+        made: ['../x', '.hidden', 'a/b', 'n'.repeat(CARD_NAME_MOST + 1)].map((name) => act(door.cards.add(nameOf(name), aCard('Out')))),
         list: listed(door),
       }),
-      says: { made: [{ refused: 'Invalid' }, { refused: 'Invalid' }, { refused: 'Invalid' }], list: [] },
+      says: { made: [{ refused: 'Invalid' }, { refused: 'Invalid' }, { refused: 'Invalid' }, { refused: 'Invalid' }], list: [] },
+    },
+    {
+      name: 'a name as long as a name may be is filed',
+      walk: ({ door }) => {
+        filed(door, 'n'.repeat(CARD_NAME_MOST));
+        return listed(door);
+      },
+      says: [`${'n'.repeat(CARD_NAME_MOST)}.md`],
     },
     {
       name: 'REFUSED: a text that does not read as a card is Invalid, nothing filed',

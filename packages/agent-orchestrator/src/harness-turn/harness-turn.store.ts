@@ -1,7 +1,8 @@
 /**
  * A check turn's record, `<home>/turns/<id>.json`: which harness it runs through, the runtime's task that runs it, and when it was
- * started — what `turnOf` reads the turn back by, and the readiness read the harness's latest by (`latestTurnRecord`). The folder is the
- * turn's working folder too. Written whole by a temporary file and a rename.
+ * started — what `turnOf` reads the turn back by, and the readiness read the harness's latest by (`latestTurnRecord`). Written whole
+ * by a temporary file and a rename. Beside it, `<home>/turns/<id>/` is the turn's working folder, its own, since its session writes it and
+ * no record of a turn may be a session's to write.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,10 +16,21 @@ export const TurnRecord = Schema.StructWithRest(
 export type TurnRecord = typeof TurnRecord.Type;
 
 /**
- * The folder of the check turns' records of the store at `home`, which each turn runs in.
+ * The folder of the check turns' records of the store at `home`.
  * @param home The store's root folder.
  */
 export const turnsDir = (home: string) => path.join(home, 'turns');
+
+/**
+ * The working folder of the turn `id`, its own and empty, made as it is asked: the one place of the store its session writes.
+ * @param home The store's root folder.
+ * @param id The turn's id.
+ */
+export const turnFolder = (home: string, id: string) => {
+  const folder = path.join(turnsDir(home), id);
+  fs.mkdirSync(folder, { recursive: true });
+  return folder;
+};
 
 /**
  * Writes `record` whole, by a temporary file and a rename, so no reader meets half of one.

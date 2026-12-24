@@ -20,6 +20,7 @@ import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '
 import { volumesTrusted, writableRooted } from '../volume/volume.verb.ts';
 import { cloned } from '../clones/clones.verb.ts';
 import { firstOriginOf, originSetsAt } from './declared.verb.ts';
+import { builtinSettings, offeredSettings } from '../settings/declared.verb.ts';
 import { startingHolds } from '../../template/index.ts';
 import { startingOf } from '../../template/starting.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -37,7 +38,7 @@ import type {
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
-import { movesListed, movesOffered, type Unrendered } from './pins.ts';
+import { movesListed, movesOffered, settleWords, type Unrendered } from './pins.ts';
 import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
 import { catalogPackage, catalogTrust, templateRead, trustedMoves } from './from-catalog.verb.ts';
@@ -46,7 +47,7 @@ import { previewWords } from '../upgrade/words-given.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
-import { builtinPlace, catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
+import { builtinPlace, catalogNamed, isBuiltinSource, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { declaredSettings, removedOutputLines, type FactorySpec } from '../../template/index.ts';
 import {
   appliedDir,
@@ -106,9 +107,9 @@ import { filedByAPerson } from '../upgrade/filer.verb.ts';
 /**
  * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
  * settings it rendered with, the files of a tree, each with its bytes, the template's own files as the door read them (`source`, each at
- * `<name>/<path>`), the settings held that it declares none of, dropped (none where nothing was held), every setting it and its add-ons
- * declare (`declared`), the agent its wiring hires into each `<workflow>/<step>`, and the closeout fields its version says it removes
- * (`spec.upgrade.removedOutputs`).
+ * `<name>/<path>`), the settings held that neither it nor `offered` declares, dropped (none where nothing was held), every setting it and
+ * its add-ons declare (`declared`) and those the workflows offered beside it do (`offered`, as asked), the agent its wiring hires into
+ * each `<workflow>/<step>`, and the closeout fields its version says it removes (`spec.upgrade.removedOutputs`).
  */
 export type RenderedAt = {
   name: string;
@@ -119,8 +120,21 @@ export type RenderedAt = {
   source: Entry[];
   dropped: readonly string[];
   declared: SettingsDeclared;
+  offered: SettingsDeclared;
   hires: Readonly<Record<string, string>>;
   removedOutputs: readonly string[];
+};
+
+/**
+ * What a template is rendered with: the `--set` words, each `<key>=<value>`; a factory's own settings they go over, where it is given
+ * (`held`); the add-ons assembled with it; and the settings the workflows the factory offers beside the template's own declare
+ * (`offeredSettings`), which it may hold too.
+ */
+type RenderWith = {
+  readonly sets: readonly string[];
+  readonly held?: Settings;
+  readonly addOns?: readonly FactoryAddOn[] | undefined;
+  readonly offered: SettingsDeclared;
 };
 
 /**
@@ -133,23 +147,17 @@ export const setsOf = (params: Settings) => Object.entries(params).map(([key, va
  * The template `template`: at its `source`, a folder or an archive by its whole path or the name of a builtin template
  * (`templatePlace`), or, taken from a catalog, in its repository at its commit (`templateRead`), read
  * through the Template door and rendered with `sets`, each `<key>=<value>`, over `held` where it is given — a factory's own settings,
- * those the template declares kept and the others dropped (`overlaid`) — its files read off its tree; or why it is not: its
- * problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`), every one a
- * line, with the template's version where it was read. With `addOns`, or for a template taken from a catalog, the template and they are
- * assembled first (`assembledAt`), and the files hold the lock file that says so, and a workflow of the result that does not load is a
- * problem too (`loadRefusals`). Nothing is
- * written. Refused as `templatePlace` refuses a name, and as the door
- * refuses a read.
+ * those the template or a workflow of `offered` declares kept and the others dropped (`overlaid`) — its files read off its tree; or why
+ * it is not: its problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`),
+ * every one a line, with the template's version where it was read. With `addOns`, or for a template taken from a catalog, the template
+ * and they are assembled first (`assembledAt`), and the files hold the lock file that says so, and a workflow of the result that does not
+ * load is a problem too (`loadRefusals`). Nothing is written. Refused as `templatePlace` refuses a name, and as the door refuses a read.
  */
-export const renderedAt = Effect.fn('renderedAt')(function* (
-  template: TemplateAt,
-  sets: readonly string[],
-  held?: Settings,
-  addOns: readonly FactoryAddOn[] = [],
-) {
+export const renderedAt = Effect.fn('renderedAt')(function* (template: TemplateAt, asked: RenderWith) {
+  const { addOns = [] } = asked;
   const read = yield* assembledAt(template, addOns);
   if ('problems' in read) return read satisfies RenderedAt | Unrendered;
-  const rendered = yield* tried(() => renderOpened(read.opened, read.digest, sets, held));
+  const rendered = yield* tried(() => renderOpened(read.opened, read.digest, asked));
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
   if (!addOns.length && template.from === undefined) return acceptedInto(rendered, template.accepts) satisfies RenderedAt | Unrendered;
   const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
@@ -165,8 +173,9 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
 
 /**
  * The digest of what `base` held when the status `last` was written, judged by the packages as they are now: the template at `source`
- * rendered with the settings and the add-ons `last` recorded. Where they no longer render, an add-on's old version gone from its place,
- * the base's own digest where its lock file names the template `now` was rendered from, so the template did not change under it; else none.
+ * rendered with the settings and the add-ons `last` recorded, one nothing declares any longer left out. Where they no longer render, an
+ * add-on's old version gone from its place, the base's own digest where its lock file names the template `now` was rendered from, so the
+ * template did not change under it; else none.
  * @param template The template's source, as the factory records it, and its pin where a catalog's.
  * @param last The status, by the settings and the add-ons it recorded.
  * @param base The files of the base.
@@ -179,20 +188,20 @@ export const recordedDigest = Effect.fn('recordedDigest')(function* (
   now: RenderedAt,
 ) {
   const at = { source: template.source, from: template.from, accepts: last.accepts } satisfies TemplateAt;
-  const read = yield* renderedOrNot(renderedAt(at, setsOf(last.params), undefined, last.addOns));
+  const read = yield* renderedOrNot(renderedAt(at, { sets: [], held: last.params, addOns: last.addOns, offered: now.offered }));
   if (!('problems' in read)) return templateDigestOf(read.entries);
   const locked = lockedDigestIn(base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8'));
   return locked === now.digest ? templateDigestOf(base) : undefined;
 });
 
-/** The template opened as `read`, rendered with `sets` over `held` where it is given, or why it is not (`renderedAt`). */
-function renderOpened(read: OpenTemplate, digest: string, given: readonly string[], held: Settings | undefined) {
+/** The template opened as `read`, rendered with what is asked, or why it is not (`renderedAt`). */
+function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, offered }: RenderWith) {
   if (read.problems.length)
     return { problems: read.problems.map(problemLine), name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const spec = (read.folder.documents.get('nemia.yaml') as { spec: FactorySpec }).spec;
   const declared = declaredSettings(read.folder, read.text);
-  const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given);
-  const { settings: params, refusals } = resolveSettings(declared, sets);
+  const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given, offered);
+  const { settings: params, refusals } = resolveSettings(declared, sets, offered);
   if (refusals.length)
     return { problems: refusals, version: spec.version, name: read.name, settingRefused: true } satisfies RenderedAt | Unrendered as
       | RenderedAt
@@ -216,7 +225,8 @@ function renderOpened(read: OpenTemplate, digest: string, given: readonly string
   }));
   const { hires } = rendered.wiring;
   const removedOutputs = spec.upgrade?.removedOutputs ?? [];
-  return { name: read.name, version: spec.version, digest, params, entries, source, dropped, declared, hires, removedOutputs } satisfies
+  const settings = { params, dropped, declared, offered };
+  return { name: read.name, version: spec.version, digest, ...settings, entries, source, hires, removedOutputs } satisfies
     | RenderedAt
     | Unrendered as RenderedAt | Unrendered;
 }
@@ -227,9 +237,9 @@ function renderOpened(read: OpenTemplate, digest: string, given: readonly string
  * @param read The template opened, which passes its check.
  */
 export function unloadedWorkflows(read: OpenTemplate) {
-  const { settings, refusals } = resolveSettings(declaredSettings(read.folder, read.text), []);
+  const { settings, refusals } = resolveSettings(declaredSettings(read.folder, read.text), [], {});
   if (refusals.length) return [];
-  const rendered = renderOpened(read, '', setsOf(settings), undefined);
+  const rendered = renderOpened(read, '', { sets: setsOf(settings), offered: {} });
   return 'problems' in rendered ? rendered.problems : loadRefusals(rendered.entries, rendered.hires, rendered.params);
 }
 
@@ -270,26 +280,30 @@ const templateNow = Effect.fn('templateNow')(function* (factory: Factory & { tem
   const catalog = catalogNamed(source)?.catalog;
   const fix =
     catalog === undefined ? `nemia template lint ${builtinPlace(source, yield* BuiltinTemplates)}` : `nemia catalogs update ${catalog}`;
-  const read = yield* renderedOrNot(renderedAt(factory.template, setsOf(params), undefined, factory.template.addOns));
+  const offered = yield* offeredSettings(factory, yield* StoreRoot);
+  const read = yield* renderedOrNot(renderedAt(factory.template, { sets: setsOf(params), addOns: factory.template.addOns, offered }));
   return { now: conditionOf(factory, version, fix, read), named: read.name ?? nameOfSource(source) };
 });
 
 /**
  * The render `read` as `factory`, applied at `version`, takes it: rendered, or the `Applied` condition that says why it is not. A template
  * at another version is said first, even where it does not render with the factory's settings as they are: a version that dropped or
- * added a setting is one to upgrade to, which settles the settings, and not a template to mend; add-ons that moved with it are named. At
+ * added a setting is one to upgrade to, which settles the settings, and not a template to mend; add-ons that moved with it are named, or
+ * each one no move settles, with what to do of it first. The factory's settings are named where the board previews this upgrade there. At
  * the version wanted, add-ons that only have to move are `AddOnDrift`: nothing is broken, and an upgrade moves them.
  */
 function conditionOf(factory: Factory & { template: FactoryTemplate }, version: string, fix: string, read: RenderedAt | Unrendered) {
   const moves = 'problems' in read ? movesOffered(read.addOns) : [];
+  const settle = 'problems' in read ? settleWords(read.addOns, factory.template.addOns ?? []) : '';
+  const inSettings = read.version === version || isBuiltinSource(factory.template.source);
   const next = (to: string | undefined) =>
-    `Its runs go on as they are. Preview the upgrade in the factory's settings, or with ${previewWords(factory.name, { to, words: [], moves })}`;
+    `Its runs go on as they are. Preview the upgrade ${inSettings ? "in the factory's settings, or " : ''}with ${previewWords(factory.name, { to, words: [], moves })}`;
   if (read.version !== undefined && read.version !== version)
     return condition(
       'Applied',
       false,
       'VersionDrift',
-      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}${moves.length ? `, and its add-ons have other versions: ${movesListed(moves)}` : ''}. ${next(read.version)}; or put the template back at ${version}.`,
+      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}${moves.length ? `, and its add-ons have other versions: ${movesListed(moves)}` : ''}.${settle} ${next(read.version)}; or put the template back at ${version}.`,
     ) satisfies RenderedAt | Condition as RenderedAt | Condition;
   if (moves.length)
     return condition(
@@ -1046,7 +1060,8 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const at = yield* templateTaken(given, name, 'Nothing was filed.');
   const { source } = at;
   const { addOns, sets: startingSets } = yield* startedFor(at, name, volumes);
-  const read = yield* renderedAt(at, [...startingSets, ...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')], undefined, addOns);
+  const sets = [...startingSets, ...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')];
+  const read = yield* renderedAt(at, { sets, addOns, offered: builtinSettings() });
   if ('problems' in read) return yield* Effect.fail(refusedMaking(source, name, read.problems));
   const template = {
     source,

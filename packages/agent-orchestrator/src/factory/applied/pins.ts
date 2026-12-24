@@ -129,3 +129,24 @@ export const movesOffered = (unready: AddOnsUnready | undefined) =>
  * @param moves The add-ons that moved.
  */
 export const movesListed = (moves: readonly MovedAddOn[]) => moves.map((one) => `${one.name} ${one.from} → ${one.to}`).join(', ');
+
+/**
+ * The words of `fault` with what to do of one that does not fit: another version, or none of it, detached where `held` has it.
+ * @param fault The add-on at fault.
+ * @param held The add-ons the factory has.
+ */
+export const faultWords = (fault: AddOnFault, held: readonly { name: string }[]) =>
+  fault.standing === 'Unfit'
+    ? `${fault.message} Take a version of ${fault.name} that fits, or ${held.some((one) => one.name === fault.name) ? `go without it with --detach ${fault.name}` : 'leave it out'}.`
+    : fault.message;
+
+/**
+ * What to settle before an upgrade previews: the words of each add-on no move settles, none where moving them is all that is left.
+ * @param unready The add-ons that stop the template being assembled; undefined for none.
+ * @param held The add-ons the factory has.
+ */
+export const settleWords = (unready: AddOnsUnready | undefined, held: readonly { name: string }[]) =>
+  (unready?.next === 'Settle' ? unready.faults : [])
+    .filter((one) => one.standing !== 'Moved')
+    .map((one) => ` ${faultWords(one, held)}`)
+    .join('');

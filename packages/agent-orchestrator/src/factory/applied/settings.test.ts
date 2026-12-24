@@ -10,16 +10,21 @@ const DECLARED = {
   gated: { type: 'boolean', description: 'whether ship waits', default: false },
 } as const;
 
+const OFFERED = {
+  kept: { type: 'string', description: 'the skills kept', default: '' },
+  window: { type: 'number', description: 'the days read' },
+} as const;
+
 describe("a template's settings given values: typed, defaulted, substituted, and every wrong one refused", () => {
   test('each setting takes its --set typed as declared, the last of a key winning, and its default where none gives it', () => {
-    assert.deepEqual(resolveSettings(DECLARED, ['budget=7', 'gated=true', 'budget=8']), {
+    assert.deepEqual(resolveSettings(DECLARED, ['budget=7', 'gated=true', 'budget=8'], {}), {
       settings: { budget: 8, gated: true, model: 'sonnet' },
       refusals: [],
     });
-    assert.deepEqual(resolveSettings(DECLARED, ['budget=1', 'model=a=b']).settings.model, 'a=b');
+    assert.deepEqual(resolveSettings(DECLARED, ['budget=1', 'model=a=b'], {}).settings.model, 'a=b');
   });
   test('a key not declared, a value of the wrong type, a --set with no key and a required setting not given are refused, every one', () => {
-    const { refusals } = resolveSettings(DECLARED, ['colour=red', 'gated=yes', '=3', 'model']);
+    const { refusals } = resolveSettings(DECLARED, ['colour=red', 'gated=yes', '=3', 'model'], {});
     assert.equal(refusals.length, 5, refusals.join('\n'));
     assert.ok(refusals[0].startsWith('--set colour=red'), refusals[0]);
     assert.ok(refusals[0].includes('budget, gated, model'), refusals[0]);
@@ -29,8 +34,15 @@ describe("a template's settings given values: typed, defaulted, substituted, and
     assert.ok(refusals[3].includes('add --set budget=<number>'), refusals[3]);
     assert.ok(refusals[4].startsWith('--set gated=yes'), refusals[4]);
     assert.ok(refusals[4].includes('true or false'), refusals[4]);
-    assert.match(resolveSettings(DECLARED, ['budget=lots']).refusals.join('\n'), /--set budget=lots: budget is a number, and lots is none/);
-    assert.match(resolveSettings(DECLARED, ['budget=']).refusals.join('\n'), /--set budget=: budget is a number, and nothing is none/);
+    assert.match(
+      resolveSettings(DECLARED, ['budget=lots'], {}).refusals.join('\n'),
+      /--set budget=lots: budget is a number, and lots is none/,
+    );
+    assert.match(resolveSettings(DECLARED, ['budget='], {}).refusals.join('\n'), /--set budget=: budget is a number, and nothing is none/);
+  });
+  test('a setting only an offered workflow declares is resolved where given, and absent where not', () => {
+    assert.deepEqual(resolveSettings({}, ['kept=tidy'], OFFERED), { settings: { kept: 'tidy' }, refusals: [] });
+    assert.deepEqual(resolveSettings({}, [], OFFERED), { settings: {}, refusals: [] });
   });
   describe("a factory's held settings under the --set words: those the template declares kept, the others dropped by name", () => {
     const rows: { name: string; held: Record<string, string | number | boolean>; sets: string[]; words: string[]; dropped: string[] }[] = [
@@ -60,10 +72,13 @@ describe("a template's settings given values: typed, defaulted, substituted, and
     ];
     for (const row of rows)
       test(row.name, () => {
-        assert.deepEqual(overlaid(DECLARED, row.held, row.sets), { sets: row.words, dropped: row.dropped });
+        assert.deepEqual(overlaid(DECLARED, row.held, row.sets, {}), { sets: row.words, dropped: row.dropped });
       });
+    test('a held key only an offered workflow declares is kept', () => {
+      assert.deepEqual(overlaid(DECLARED, { kept: 'tidy' }, [], OFFERED), { sets: ['kept=tidy'], dropped: [] });
+    });
     test('a --set wins over the value held for its key', () => {
-      assert.equal(resolveSettings(DECLARED, overlaid(DECLARED, { budget: 7 }, ['budget=9']).sets).settings.budget, 9);
+      assert.equal(resolveSettings(DECLARED, overlaid(DECLARED, { budget: 7 }, ['budget=9'], {}).sets, {}).settings.budget, 9);
     });
   });
   test('a ${{ settings.<name> }} inside a string is written with its value, at any depth', () => {

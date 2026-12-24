@@ -185,6 +185,7 @@ describe('an upgrade to a version while the add-ons have other versions than the
     const tree = inTree('behind', STEP);
     const [drift] = (await pass('behind')).conditions;
     assert.equal(drift?.reason, 'VersionDrift');
+    assert.doesNotMatch(drift?.message ?? '', /settings/, 'the board previews no upgrade of a template that is a folder');
     assert.equal(inTree('behind', STEP), tree);
     const err = await refusalOf('upgrade', 'behind', '--to', '0.2.0', '--dry-run');
     const at = (name: string, dir: string) => ({ name, from: '1.0.0', to: '1.1.0', given: { path: dir } });
@@ -202,7 +203,7 @@ describe('an upgrade to a version while the add-ons have other versions than the
     assert.equal((await pass('behind')).conditions[0]?.reason, 'Upgraded');
   });
   test('REFUSED: one no move settles is named first, and no move is offered beside it', async () => {
-    const { dirs } = await holding('stuck');
+    const { template, dirs } = await holding('stuck');
     released(dirs[0], { version: '1.1.0' });
     const words = fs.readFileSync(path.join(dirs[1], 'steps/lint.md'), 'utf8');
     fs.appendFileSync(path.join(dirs[1], 'steps/lint.md'), 'Changed under its version.\n');
@@ -224,6 +225,10 @@ describe('an upgrade to a version while the add-ons have other versions than the
       ],
       'the fix it names goes without the one that is gone',
     );
+    released(template, { version: '0.2.0' });
+    const [drift] = (await pass('stuck')).conditions;
+    assert.equal(drift?.reason, 'VersionDrift');
+    assert.match(drift?.message ?? '', /--detach lint/, 'a newer template hides no add-on at fault');
   });
   test('REFUSED: one that, once moved, does not fit the version is named, with the way to go without it', async () => {
     const { template, dirs } = await holding('unfit');
@@ -276,7 +281,9 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     released(dir, { version: '1.1.0' });
     fs.appendFileSync(path.join(dir, 'steps/audit.md'), 'Read its tests too.\n');
     setKey(dir, 'steps/audit.md', 'check', 'npm test');
-    assert.equal((await pass('moved')).conditions[0]?.reason, 'AddOnDrift', 'nothing moves by itself, and nothing is broken');
+    const [behind] = (await pass('moved')).conditions;
+    assert.equal(behind?.reason, 'AddOnDrift', 'nothing moves by itself, and nothing is broken');
+    assert.match(behind?.message ?? '', /settings/, 'the board previews the move there');
     assert.deepEqual(
       (await refusalOf('resolve', 'moved', STEP, '--ours')).details?.addOns,
       [{ name: 'audit', from: '1.0.0', to: '1.1.0', given: { path: dir } }],

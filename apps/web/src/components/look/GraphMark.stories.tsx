@@ -467,7 +467,7 @@ export const TriggeredS: Story = {
   render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('short')} starts={['cards']} />),
   play: async ({ canvasElement }) => {
     await leadMeetsFirstNode(canvasElement);
-    await expect(canvasElement.querySelector('[data-start="cards"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-start="cards"] [data-glyph="trigger"]')).not.toBeNull();
     await expect(canvasElement.textContent, 'unlabelled at s').not.toContain('Trigger');
   },
 };
@@ -478,7 +478,7 @@ export const ScheduledS: Story = {
   render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('main')} starts={['time']} />),
   play: async ({ canvasElement }) => {
     await leadMeetsFirstNode(canvasElement);
-    await expect(canvasElement.querySelector('[data-start="time"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-start="time"] [data-glyph="schedule"]')).not.toBeNull();
   },
 };
 

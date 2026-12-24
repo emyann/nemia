@@ -7,7 +7,7 @@ import type { StatusCause } from 'objects';
 import type { Args } from '../../command/command.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { givenOf } from '../../template/door/templates.ts';
-import { movesListed, movesOffered, type AddOnFault, type Unrendered } from '../applied/pins.ts';
+import { faultWords, movesListed, movesOffered, type AddOnFault, type Unrendered } from '../applied/pins.ts';
 import type { Factory } from '../factory.ts';
 import { askedWords, previewWords, textOf } from './words-given.ts';
 
@@ -21,12 +21,6 @@ const CAUSE = {
   Changed: 'FieldValueInvalid',
   Unfit: 'FieldValueInvalid',
 } as const satisfies Record<AddOnFault['standing'], StatusCause['reason']>;
-
-/** The words of `fault` with what to do of one that does not fit: another version, or none of it, detached where `held` has it. */
-const faultWords = (fault: AddOnFault, held: readonly { name: string }[]) =>
-  fault.standing === 'Unfit'
-    ? `${fault.message} Take a version of ${fault.name} that fits, or ${held.some((one) => one.name === fault.name) ? `go without it with --detach ${fault.name}` : 'leave it out'}.`
-    : fault.message;
 
 /**
  * The refusal of the upgrade `asked`, which does not render as `read` says.

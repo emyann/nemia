@@ -96,6 +96,12 @@ export const nameOfSource = (source: string) => {
 };
 
 /**
+ * Whether a recorded source is a builtin template's: a name, and none a catalog lists.
+ * @param source The template's source as recorded.
+ */
+export const isBuiltinSource = (source: string) => catalogNamed(source) === undefined && templateNameRefusal(source) === null;
+
+/**
  * The folder a recorded source is read from, for a line that cannot fail: a name's folder in `builtins`, a path as it is.
  * @param source The template's source as recorded.
  * @param builtins The folder of builtin templates.

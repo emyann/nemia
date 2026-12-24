@@ -35,27 +35,45 @@ type FileStat = { readonly path: string; readonly at: string; readonly stat: fs.
 const folderOf = (home: string, factory: string) => path.join(home, 'factories', factory);
 
 /**
- * The files a factory's definitions are read from, unread, by path, and when each of them and of their folders last changed. A link is
- * skipped.
+ * What `read` answers, or undefined where the disk refuses it.
+ * @param read A read of the disk.
+ */
+function readable<A>(read: () => A) {
+  try {
+    return { is: read() };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The files a factory's definitions are read from, unread, by path; when each of them and of their folders last changed; and the paths the
+ * disk refuses to say (`refused`), a folder standing for all under it. A link is skipped.
  */
 function definitionStats(home: string, factory: string) {
   const top = folderOf(home, factory);
   const files: FileStat[] = [];
   const changedAt: number[] = [];
+  const refused: string[] = [];
   const walk = (under: string) => {
     const at = path.join(top, under);
-    const stat = fs.lstatSync(at, { throwIfNoEntry: false });
+    const found = readable(() => fs.lstatSync(at, { throwIfNoEntry: false }));
+    if (found === undefined) refused.push(under);
+    const stat = found?.is;
     if (stat === undefined) return;
     if (stat.isFile()) files.push({ path: under, at, stat });
     if (stat.isFile() || stat.isDirectory()) changedAt.push(stat.ctimeMs);
-    if (stat.isDirectory()) for (const name of fs.readdirSync(at)) if (!SKIPPED.includes(name)) walk(`${under}/${name}`);
+    if (!stat.isDirectory()) return;
+    const names = readable(() => fs.readdirSync(at));
+    if (names === undefined) refused.push(under);
+    for (const name of names?.is ?? []) if (!SKIPPED.includes(name)) walk(`${under}/${name}`);
   };
   const folder = fs.lstatSync(top, { throwIfNoEntry: false });
   if (folder?.isDirectory()) {
     changedAt.push(folder.ctimeMs);
     for (const name of [FACTORY_RULES_FILE, DEFAULT_INSTRUCTION, 'tree']) walk(name);
   }
-  return { files, changedAt };
+  return { files, changedAt, refused };
 }
 
 /** The files of `stats` told by path, size and times: what does not change while no file does. */
@@ -82,8 +100,26 @@ function fileRead({ path: at, at: file }: FileStat) {
   return { path: at, digest: crypto.createHash('sha256').update(bytes).digest('hex'), text: textOf(bytes) } satisfies LedgerFile;
 }
 
-/** What the ledger holds of `factory` against `files`: whether it holds the factory, every path either has, and the files that differ. */
-const compared = (tx: KeyTxn, factory: string, files: readonly LedgerFile[]) =>
+/** The definition files of `factory` read, beside what `definitionStats` says of them: one that cannot be read is among `refused`. */
+function definitionsRead(home: string, factory: string) {
+  const { files: stats, changedAt, refused } = definitionStats(home, factory);
+  const read = stats.map((file) => ({ path: file.path, read: readable(() => fileRead(file)) }));
+  return {
+    stats,
+    changedAt,
+    files: read.flatMap((file) => (file.read === undefined ? [] : [file.read.is])),
+    refused: [...refused, ...read.flatMap((file) => (file.read === undefined ? [file.path] : []))],
+  };
+}
+
+/** The files of a factory as a look read them, and the paths it could not. */
+type Read = Pick<ReturnType<typeof definitionsRead>, 'files' | 'refused'>;
+
+/**
+ * What the ledger holds of `factory` against `files`: whether it holds the factory, every path either has, and the files that differ. A
+ * path the disk refused does not differ: what it holds is not known, so the ledger keeps what it has.
+ */
+const compared = (tx: KeyTxn, factory: string, { files, refused }: Read) =>
   Effect.gen(function* () {
     const known = (yield* tx.rows.all('SELECT factory FROM factory_ledgers WHERE factory = ?', [factory])).length > 0;
     const rows = yield* tx.rows.all<{ readonly path: string; readonly digest: string }>(
@@ -96,7 +132,7 @@ const compared = (tx: KeyTxn, factory: string, files: readonly LedgerFile[]) =>
     const changed: ChangedFile[] = [];
     for (const at of all) {
       const change = fileChange(held.get(at) ?? null, now.get(at)?.digest ?? null);
-      if (change === null) continue;
+      if (change === null || refused.some((under) => at === under || at.startsWith(`${under}/`))) continue;
       const [was] = yield* tx.rows.all<{ readonly text: string | null }>(
         'SELECT text FROM factory_ledger_files WHERE factory = ? AND path = ?',
         [factory, at],
@@ -141,14 +177,14 @@ type Looking = { readonly by: 'sweep' | 'writer'; readonly now: number; readonly
 
 /**
  * One look at the files of `factory` in the transaction `tx`, as `ledgerTurn` decides: how many entries it recorded, whether it settled
- * (false where files that may differ were left for a later look), whether it took what a write cut off left, and the files' print.
+ * (false where files that may differ were left for a later look), whether it took what a write cut off left, the files' print, and the
+ * paths the disk refused.
  */
 const lookedIn = (tx: KeyTxn, home: string, factory: string, { by, now, stillAsked }: Looking) =>
   Effect.gen(function* () {
-    const { files: stats, changedAt } = definitionStats(home, factory);
-    const files = stats.map(fileRead);
+    const { stats, changedAt, files, refused } = definitionsRead(home, factory);
     const { writing, abandoned } = yield* writesOpen(tx, factory, now);
-    const { known, all, changed } = yield* compared(tx, factory, files);
+    const { known, all, changed } = yield* compared(tx, factory, { files, refused });
     const differs = changed.length > 0;
     const turn = ledgerTurn({ by, known, writing, abandoned, differs, stillFor: stillFor(changedAt, now), stillAsked });
     const edits =
@@ -163,6 +199,7 @@ const lookedIn = (tx: KeyTxn, home: string, factory: string, { by, now, stillAsk
       settled: turn !== 'leave' || (!writing && !differs),
       cutOff: turn === 'take' && abandoned,
       print: printOf(stats),
+      refused,
     };
   });
 
@@ -201,8 +238,8 @@ const closed = (home: string, factory: string, id: string) =>
       Effect.gen(function* () {
         yield* tx.rows.run('DELETE FROM factory_ledger_writes WHERE id = ?', [id]);
         if ((yield* writesOpen(tx, factory, now)).writing) return;
-        const files = definitionStats(home, factory).files.map(fileRead);
-        yield* taken(tx, factory, files, (yield* compared(tx, factory, files)).changed);
+        const read = definitionsRead(home, factory);
+        yield* taken(tx, factory, read.files, (yield* compared(tx, factory, read)).changed);
         yield* cutOffDropped(tx, factory, now);
       }),
     );
@@ -283,6 +320,10 @@ export const factoryLooked = (home: string, factory: string, asked: { readonly s
     const now = yield* Clock.currentTimeMillis;
     const looked = yield* keyspace.within((tx) => lookedIn(tx, home, factory, { by: 'sweep', now, stillAsked: asked.stillAsked }));
     if (looked.cutOff) yield* cutOffSaid(factory);
+    if (looked.refused.length > 0)
+      yield* Effect.logWarning(
+        `files of the factory ${factory} cannot be read, so an edit made to them outside Nemia is not in the audit log until the daemon's user can read them: ${looked.refused.join(', ')}`,
+      );
     return { recorded: looked.recorded, print: looked.settled ? looked.print : undefined };
   });
 

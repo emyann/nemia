@@ -350,6 +350,20 @@ const WRITERS: readonly Writer[] = [
     writes: [(name) => runWith(e(), FACTORY_HIRE.handler({ factory: name, agent: 'implementer', step: 'dev/plan' }))],
   },
   {
+    what: 'the access mode set, which writes the tree’s wiring again without its empty map',
+    made: (name) => {
+      planted(name);
+      put(name, 'tree/factory.json', JSON.stringify({ workflows: ['dev'], hires: {}, workflowRepos: {} }));
+    },
+    writes: [
+      (name) =>
+        runWith(
+          e(),
+          Effect.flatMap(FactoryDoor, (door) => door.access.write(factoryOf(name), 'refuse')),
+        ),
+    ],
+  },
+  {
     what: 'a factory’s folder placed, then removed and placed again',
     made: recorded,
     writes: [

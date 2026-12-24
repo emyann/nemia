@@ -6,7 +6,7 @@
 import { Duration, Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
-import { paced } from '../pace/paced.verb.ts';
+import { paced, whyOf } from '../pace/paced.verb.ts';
 import { factoryLooked, ledgersForgotten } from './ledger.store.ts';
 
 /** How often the daemon looks at the factories' files. */
@@ -17,12 +17,15 @@ const STILL_ASKED = '10 seconds';
 
 /**
  * One look over the factories of the store `StoreRoot` names: each edit made outside is recorded in the audit log and taken into the
- * ledger, and the ledger of a factory no longer there is dropped. Answers how many entries it recorded.
- * @param asked How long a factory's files are to have been still, and, for a loop, the prints each look leaves the next (`seen`).
+ * ledger, and the ledger of a factory no longer there is dropped. A factory that cannot be looked at is logged by its name, and the others
+ * are still looked at. Answers how many entries it recorded.
+ * @param asked How long a factory's files are to have been still, and, for a loop, what each look leaves the next: the files' prints
+ * (`seen`), and why a factory could not be looked at (`said`), so the same reason is logged once.
  */
 export const outsideEditsNoticed = Effect.fn('outsideEditsNoticed')(function* (asked: {
   readonly stillAsked: Duration.Input;
   readonly seen?: Map<string, string>;
+  readonly said?: Map<string, string>;
 }) {
   const home = yield* StoreRoot;
   const stillAsked = Duration.toMillis(Duration.fromInputUnsafe(asked.stillAsked));
@@ -30,7 +33,16 @@ export const outsideEditsNoticed = Effect.fn('outsideEditsNoticed')(function* (a
   yield* ledgersForgotten(home, names);
   let recorded = 0;
   for (const name of names) {
-    const looked = yield* factoryLooked(home, name, { stillAsked, was: asked.seen?.get(name) });
+    const looked = yield* factoryLooked(home, name, { stillAsked, was: asked.seen?.get(name) }).pipe(
+      Effect.tap(() => Effect.sync(() => asked.said?.delete(name))),
+      Effect.catchCause((cause) => {
+        const why = whyOf(cause);
+        const again = asked.said?.get(name) === why;
+        asked.said?.set(name, why);
+        const words = `the files of the factory ${name} could not be looked at for edits made outside Nemia: ${why}`;
+        return Effect.as(again ? Effect.void : Effect.logWarning(words), { recorded: 0, print: undefined });
+      }),
+    );
     recorded += looked.recorded;
     if (looked.print === undefined) asked.seen?.delete(name);
     else asked.seen?.set(name, looked.print);
@@ -42,7 +54,8 @@ export const outsideEditsNoticed = Effect.fn('outsideEditsNoticed')(function* (a
 export const outsideEditSweep = () =>
   Effect.suspend(() => {
     const seen = new Map<string, string>();
-    return paced(() => outsideEditsNoticed({ stillAsked: STILL_ASKED, seen }), {
+    const said = new Map<string, string>();
+    return paced(() => outsideEditsNoticed({ stillAsked: STILL_ASKED, seen, said }), {
       every: LOOK_EVERY,
       words: 'The factories’ files could not be looked at for edits made outside Nemia',
     });

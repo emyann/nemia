@@ -175,6 +175,24 @@ test('files that moved a moment ago are left for a later look, which is handed n
   assert.equal((await look(home)).recorded, 1);
 });
 
+test('a file and a folder that cannot be read hide no edit of the others, and stop no write of Nemia’s', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('root reads what a mode forbids');
+  const { home, at, put } = store();
+  await look(home);
+  fs.chmodSync(at('tree/workflows/dev/WORKFLOW.md'), 0o000);
+  fs.chmodSync(at('tree/workflows/agents'), 0o000);
+  t.onTestFinished(() => fs.chmodSync(at('tree/workflows/agents'), 0o755));
+  put(PLAN, 'by hand\n');
+  assert.equal((await look(home)).recorded, 1);
+  await written(home, () => put(PLAN, 'by Nemia\n'));
+  assert.equal((await look(home)).recorded, 0, 'the write was opened and closed');
+  fs.chmodSync(at('tree/workflows/dev/WORKFLOW.md'), 0o644);
+  fs.chmodSync(at('tree/workflows/agents'), 0o755);
+  assert.equal((await look(home)).recorded, 0, 'the ledger kept what they held');
+  put('tree/workflows/agents/scribe.md', 'By hand.\n');
+  assert.equal((await look(home)).recorded, 1);
+});
+
 test('a look at a tree that did not move reads no file of it', async () => {
   const { home, put } = store();
   const { print } = await look(home);

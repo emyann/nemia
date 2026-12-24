@@ -523,7 +523,7 @@ time; `nemia audit` and the board's Audit log read it. Each entry carries the co
 (`packages/agent-orchestrator/src/audit/ledger.store.ts`), kept beside the entries in `db/audit.db`: what each file a factory's definitions are read from in its own folder held (its `tree/`, `RULES.md` and
 `NEMIA.md`) when Nemia last wrote them or last looked. Every write Nemia makes to those files runs in `nemiaWrites`, which opens a write in the ledger before it and takes the files as they stand after; the daemon looks every five
 seconds (`outsideEditSweep`), and a difference with no write open, still for ten seconds, is recorded and taken (`ledgerTurn`, proved by `packages/agent-orchestrator/contracts/outside-edit.contract.ts`). A look
-reads the ledger and the files as they stand, so an edit made while the daemon was stopped is found when it starts. Nothing is refused or undone. **A new writer of a factory's files runs in `nemiaWrites`**, or its write
+reads the ledger and the files as they stand, so an edit made while the daemon was stopped is found when it starts. A file the daemon cannot read is logged, and the ledger keeps what it holds of it until it can. Nothing is refused or undone. **A new writer of a factory's files runs in `nemiaWrites`**, or its write
 is reported as made outside, and is a row of the table in `packages/agent-orchestrator/test/definition-writers.test.ts`.
 
 ## The controllers

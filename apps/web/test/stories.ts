@@ -406,8 +406,15 @@ const buttonBindings = (file: string, tree: SourceFile) => {
   return bound;
 };
 
-/** The variants that draw the kit's button filled: its default, and its floating action. */
+/** The variants that draw the kit's button filled: its default, and its floating action, which is the page's where it floats. */
 const FILLED_VARIANTS = ['filled', 'fab'];
+
+/** Whether `node` stands in the look's `FloatingAction`, which floats a page's one main action (`DESIGN.md`, *The floating layer*). */
+const floats = (node: Node) => {
+  for (let at = node.parent; at; at = at.parent)
+    if (isJsxElement(at) && isIdentifier(at.openingElement.tagName) && at.openingElement.tagName.text === 'FloatingAction') return true;
+  return false;
+};
 
 /** The variant that draws the kit's button as words alone. */
 const TEXT_VARIANTS = ['text'];
@@ -432,10 +439,10 @@ const hasWords = (node: JsxOpeningElement | JsxSelfClosingElement) =>
     : false;
 
 /**
- * The form `node`, a button of the kit's, is drawn in where it breaks *Ink and the one action*: `filled` (no variant, the kit's
- * default being filled, or a filled one in either branch), `text` (a text variant holding words, a text action that is no link),
- * `variant?` (a variant it cannot read, or props spread with none); null for an outlined, tonal or elevated one, and a text one of an
- * icon or a face alone.
+ * The form `node`, a button of the kit's, is drawn in where it breaks *Ink and the one action*: `filled` (no variant, the kit's default
+ * being filled, or a filled one in either branch, a FAB that floats aside), `text` (a text variant holding words, a text action that is
+ * no link), `variant?` (a variant it cannot read, or props spread with none); null for an outlined, tonal or elevated one, and a text one
+ * of an icon or a face alone.
  */
 const formOf = (node: JsxOpeningElement | JsxSelfClosingElement) => {
   let spread = false;
@@ -445,6 +452,7 @@ const formOf = (node: JsxOpeningElement | JsxSelfClosingElement) => {
     const at = one.initializer;
     const value = !at ? null : isStringLiteral(at) ? [at.text] : isJsxExpression(at) && at.expression ? variantsOf(at.expression) : null;
     if (value === null) return 'variant?' as const;
+    if (value.every((v) => v === 'fab') && floats(node)) return null;
     if (value.some((v) => FILLED_VARIANTS.includes(v))) return 'filled' as const;
     if (value.some((v) => TEXT_VARIANTS.includes(v)) && hasWords(node)) return 'text' as const;
     return null;
@@ -453,10 +461,10 @@ const formOf = (node: JsxOpeningElement | JsxSelfClosingElement) => {
 };
 
 /**
- * Each button of the kit's `file`'s source draws in a form *Ink and the one action* (`DESIGN.md`) refuses, once each, as
- * `<Tag form>`: filled, which is the look's cut button alone (`CutPress`, `CutButton`), a text action, which is a link (`TextLink`),
- * and a variant it cannot read. It reads a tag bound by an import of the kit's `Button`, and a name a `routeLink` of
- * one is given. None for a file of the kit, shadcn's own `ui/`, `ai-elements/` or the look, which draw them.
+ * Each button of the kit's `file`'s source draws in a form *Ink and the one action* (`DESIGN.md`) refuses, once each, as `<Tag form>`:
+ * filled, which is the look's cut button (`CutPress`, `CutButton`) or its `FloatingAction`'s FAB, a text action, which is a link
+ * (`TextLink`), and a variant it cannot read. It reads a tag bound by an import of the kit's `Button`, and a name a `routeLink` of one is
+ * given. None for a file of the kit, shadcn's own `ui/`, `ai-elements/` or the look, which draw them.
  * @param file The file, from the workspace root.
  * @param source Its text.
  */

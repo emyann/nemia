@@ -6,7 +6,7 @@
  * browser's own click makes, is read by the look's browser tests (`test/e2e/keys.ts`).
  */
 
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 /** What of the user a play function is handed these drive: its Tab key. */
 type User = { tab: (options?: { shift?: boolean }) => Promise<void> };
@@ -133,6 +133,17 @@ export const snackbarShown = (body: HTMLElement) =>
     if (!shown) throw new Error('no snackbar is shown');
     return shown;
   });
+
+/**
+ * The surface called `name` that a button or a FAB grew into, once it takes a pointer: the kit gives it none for its first 500 ms, so
+ * that a double click on what it grew from does not answer it.
+ * @param name What it is called: its title.
+ */
+export async function grown(name: string) {
+  const surface = await within(document.body).findByRole('dialog', { name });
+  await waitFor(() => expect(getComputedStyle(surface).pointerEvents).not.toBe('none'));
+  return surface;
+}
 
 /** Where `root`'s headings go more than one level deeper than the one before them, each said `h<from> to h<to>`: none, in order. */
 export const skippedHeadings = (root: Element) => {

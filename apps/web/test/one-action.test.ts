@@ -1,8 +1,8 @@
 /**
- * *Ink and the one action* (`DESIGN.md`), held in its form: a filled button is the look's cut one alone, and a text action is a link,
- * so no file of the board draws a button of the kit's filled, as words alone, or in a variant it cannot read
- * (`buttonForms`, `stories.ts`). It needs no baseline: none is left. How many a view holds is counted where a view is drawn, by the
- * stories' preview (`overFilled`, `.storybook/filled.ts`).
+ * *Ink and the one action* (`DESIGN.md`), held in its form: a filled button is the look's cut one or a FAB that floats, and a text action
+ * is a link, so no file of the board draws a button of the kit's filled, as words alone, or in a variant it cannot read (`buttonForms`,
+ * `stories.ts`). It needs no baseline: none is left. How many a view holds is counted where a view is drawn, by the stories' preview
+ * (`overFilled`, `.storybook/filled.ts`).
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,6 +33,9 @@ test('REFUSED: a filled button of the kit, a text action with words and a varian
   assert.deepEqual(keyed('<Button variant="text" aria-label="Close">{icon}</Button>'), []);
   assert.deepEqual(keyed('<RouteButton to="/">Home</RouteButton>'), ['<RouteButton filled>']);
   assert.deepEqual(keyed('<Button variant="outlined">Go</Button>'), []);
+  assert.deepEqual(keyed('<Button variant="fab">Add</Button>'), ['<Button filled>'], 'a FAB that does not float');
+  assert.deepEqual(keyed('<FloatingAction><Grow><Button variant="fab">Add</Button></Grow></FloatingAction>'), []);
+  assert.deepEqual(keyed('<FloatingAction><Button>Add</Button></FloatingAction>'), ['<Button filled>']);
   assert.deepEqual(keyed('<Button>A</Button><Button>B</Button>'), ['<Button filled>'], 'once a file');
   for (const spared of ['apps/web/src/components/look/X.tsx', 'apps/web/src/components/ui/x.tsx', 'apps/web/test/x.tsx'])
     assert.deepEqual(buttonForms(spared, SOURCE('<Button>Go</Button>')), [], spared);

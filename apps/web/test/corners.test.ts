@@ -70,6 +70,8 @@ export interface Kept {
 const STICKER =
   "A sticker carries a number and is the look's one rounded tile (DESIGN.md, Shape); its corner is the theme's --radius-sticker.";
 const DOT = 'A dot that shows a state is round by what it draws (DESIGN.md, Shape).';
+const BEVEL =
+  "A cut drawn as a bevelled corner: the kit grows a surface from its button's computed corner, which a clip is no part of (DESIGN.md, Shape).";
 const FACE = 'A face and the ring around it are round by what they draw.';
 
 /** The radii kept, each valid in its file alone. */
@@ -77,6 +79,8 @@ export const KEPT: Kept[] = [
   { file: 'src/components/look/Sticker.tsx', radius: 'rounded-sticker', why: STICKER },
   { file: 'src/components/look/Plate.tsx', radius: 'rounded-sticker', why: STICKER },
   { file: 'src/components/look/StatTile.tsx', radius: 'rounded-sticker', why: STICKER },
+  { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-tr-[16px]', why: BEVEL },
+  { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-tr-[12px]', why: BEVEL },
   {
     file: 'src/components/nemia/NemiaRailFace.tsx',
     radius: 'rounded-face',

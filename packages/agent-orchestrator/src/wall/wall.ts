@@ -52,15 +52,23 @@ export const wallServed = (read: MachineRead, bare: BareAllowed | undefined) =>
     bare: bare ?? null,
   }) satisfies Wall as Wall;
 
-/** A command as a sentence of one line quotes it: itself, or where its whole lines are read when it has several. */
-const inOneLine = (command: string) => (command.includes('\n') ? 'type the lines `nemia bare` shows' : `\`${command}\``);
+/**
+ * A command as one line a person types: itself, or, where it has several lines, those lines quoted and handed to `sh`.
+ */
+const inOneLine = (command: string) =>
+  command.includes('\n')
+    ? `printf '%s\\n' ${command
+        .split('\n')
+        .map((line) => `'${line.replaceAll("'", () => "'\\''")}'`)
+        .join(' ')} | sh`
+    : command;
 
 /** What puts the wall in place, in a run's listing: the first command that mends the machine, and the person's other way out. */
 const fixOf = ({ fixes }: Wall) => {
   const first = fixes[0]?.command;
   return first === undefined
     ? `${ALLOW_LINE}, which runs every session with no wall`
-    : `${inOneLine(first)} (nemia doctor lists every command), or ${ALLOW_LINE}, which runs every session with no wall`;
+    : `${first.includes('\n') ? 'type the lines `nemia bare` shows' : first} (nemia doctor lists every command), or ${ALLOW_LINE}, which runs every session with no wall`;
 };
 
 /**
@@ -90,14 +98,15 @@ export const bareWarning = (wall: Wall) =>
 
 /**
  * What an upgrade is refused with, once, in one line: what this machine lacks and its commands; then the way on with no wall, each command
- * in its order and what it costs.
+ * in its order and what it costs. Each command is given whole, never as what another verb prints: the reader's `nemia` is still the older
+ * release's.
  * @param wall The machine's wall, which it cannot make.
  */
 export const carryWords = (wall: Wall) =>
   [
     'this release starts a session only inside a wall, and this machine cannot make one, so every run would wait.',
     wall.message,
-    ...wall.fixes.map((f) => `To ${f.message}: ${inOneLine(f.command)}.`),
+    ...wall.fixes.map((f) => `To ${f.message}: \`${inOneLine(f.command)}\`.`),
     'Do that, then type the upgrade again.',
     'Or go on with no wall, in this order:',
     '(1) `nemia pause`: nothing new starts, and each session parks when its tool call ends;',

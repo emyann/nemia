@@ -230,7 +230,7 @@ export const MACHINE_HARNESS = 'machine';
 /**
  * The harness a step's checks are filed on, and the pool they count in, which the memory kept for a person's turn is lent to (`keptOf`).
  */
-export const CHECK_HARNESS = 'check';
+const CHECK_HARNESS = 'check';
 
 /**
  * The engine's harnesses: each a step runs on (`STEP_HARNESSES`, the runtime's that run a brief), as the runtime configures it by default

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Effect } from 'effect';
-import { asked, CHECK_HARNESS, over, type Engine } from '../runtime-client.ts';
+import { asked, over, type Engine } from '../runtime-client.ts';
 import {
   CHECK_DEADLINE_SECONDS,
   CHECK_NICENESS,
@@ -735,7 +735,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
     'file',
     e.file({
       id: taskId,
-      harness: CHECK_HARNESS,
+      harness: 'check',
       priority: CHECK_PRIORITY,
       brief: command,
       cwd: workspace,
@@ -772,7 +772,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
     'file',
     e.file({
       id: taskId,
-      harness: CHECK_HARNESS,
+      harness: 'check',
       priority: CHECK_PRIORITY,
       brief: `condition: ${condition}`,
       cwd: recordNamed(run, name).workspace ?? run.workspace,

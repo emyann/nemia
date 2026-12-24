@@ -153,7 +153,15 @@ describe('programStatus', () => {
       'p',
     );
     assert.deepEqual([status.phase, status.restarts, status.since], ['Down', 0, '2026-11-26T10:00:02.000Z']);
-    assert.match('message' in status ? String(status.message) : '', /nemia factory upgrade/);
+    const message = 'message' in status ? String(status.message) : '';
+    assert.match(message, /nemia factory upgrade/);
+    assert.doesNotMatch(message, /daemon/, 'a restart of the daemon files no settled task again, so none is offered');
+  });
+
+  test('is Down once stopped on request, with nothing to type: the controller files it again', () => {
+    const status = programStatus({ filedAt: '2026-11-26T10:00:00.000Z', settled: 'stopped', stopRequested: true, attempts: [] }, 'p');
+    assert.equal(status.phase, 'Down');
+    assert.doesNotMatch('message' in status ? String(status.message) : '', /nemia factory upgrade/);
   });
 });
 

@@ -1,9 +1,9 @@
 /**
  * The programs' controller over the engine's stand-in and a token store of its own (`programsBeat`): one task filed for a declared program
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
- * beat or once the runtime settled it, a stop asked for the one whose factory went, and the old id stopped and the new one filed where
- * what a program runs or is filed with changed. The record of the ids it filed is the store's `programs.json`. A program an older
- * daemon filed under another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone
+ * beat or once the runtime settled it by itself, one that was stopped on request forgotten and filed again once declared again,
+ * a stop asked for the one whose factory went, and the old id stopped and the new one filed where what a program runs or is
+ * filed with changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed under another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone
  * (`PROGRAM_RESOURCES`); how admission counts that ask and the limit it runs under are `program.verb.boundary.test.ts`.
  */
 import { createHash } from 'node:crypto';
@@ -15,7 +15,7 @@ import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
-import { engineOf, EngineService } from '../runtime-client.ts';
+import { engineOf, EngineService, ForgetRefused } from '../runtime-client.ts';
 import { PROGRAM_RESOURCES } from './program.ts';
 import { PROGRAM_PRIORITY } from '../status/status.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
@@ -170,6 +170,57 @@ test('does not file again a program whose task the runtime settled, and forgets 
   assert.deepEqual(record(), [id]);
   await beat();
   assert.deepEqual(record(), [], 'the record forgets a settled task no factory declares');
+});
+
+test('files again, once, under its own id, a program that was stopped on request and is declared again, by a daemon that kept no record of it', async () => {
+  const { root, stand, beat, record } = world();
+  await beat(listed('node writer.ts'));
+  const id = stand.specs[0]?.id ?? '';
+  await beat();
+  await beat(listed('node writer.ts'));
+  assert.equal(stand.specs.length, 1, 'a task asked to stop and not settled yet is waited for');
+  stand.settle(id, 'stopped');
+  await beat();
+  assert.deepEqual(record(), [], 'the record forgets it');
+  await beat(listed('node writer.ts'));
+  assert.deepEqual(
+    stand.specs.map((s) => s.id),
+    [id, id],
+  );
+  assert.deepEqual(record(), [id]);
+  const [standing] = (
+    await Effect.runPromise(standingOf(engineOf(stand.layer), root, declaredPrograms([listed('node writer.ts')], root)))
+  ).get('mill') ?? [undefined];
+  assert.notEqual(standing?.phase, 'Down');
+  await beat(listed('node writer.ts'));
+  assert.equal(stand.specs.length, 2, 'the beat after it files nothing');
+  stand.settle(id, 'failed');
+  await beat(listed('node writer.ts'));
+  assert.equal(stand.specs.length, 2, 'one that then ended by itself is not filed again');
+});
+
+test('a stopped program the engine cannot forget yet leaves the other programs of the beat filed, and is filed by a later beat', async () => {
+  const { root, stand, beat } = world();
+  await beat(listed('node writer.ts'));
+  const id = stand.specs[0]?.id ?? '';
+  await beat();
+  stand.settle(id, 'stopped');
+  const holding = {
+    ...engineOf(stand.layer),
+    forget: () => Effect.fail(new ForgetRefused({ reason: 'WrongState', taskId: id, message: 'its harness still holds the session' })),
+  };
+  const both = [listed('node writer.ts'), listed('node writer.ts', 'forge')];
+  await Effect.runPromise(
+    programsBeat(declaredPrograms(both, root)).pipe(
+      Effect.provide(EngineService.layer(holding)),
+      Effect.provide(tokenDoorAt(root)),
+      Effect.provide(StoreRoot.layer(root)),
+    ),
+  );
+  assert.equal(stand.specs.length, 2);
+  assert.notEqual(stand.specs[1]?.id, id, 'the other factory’s program is filed');
+  await beat(...both);
+  assert.deepEqual([stand.specs.length, stand.specs[2]?.id], [3, id]);
 });
 
 /**

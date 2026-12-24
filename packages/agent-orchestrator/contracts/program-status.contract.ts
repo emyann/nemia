@@ -10,13 +10,14 @@ import type { Program } from 'objects';
 
 /**
  * A program's task, as far as its status reads it: when it was filed (absent where the engine holds none), whether the runtime settled
- * it, its attempts, and, off its view, where it stands with admission (`queued` while it waits, `admitted` until its turn starts,
- * absent once started or never queued) and, in words, why the last pass left it waiting (`words`, as `admissionWords` says it: the
+ * it, whether a stop was asked of it, its attempts, and, off its view, where it stands with admission (`queued` while it waits,
+ * `admitted` until its turn starts, absent once started or never queued) and, in words, why the last pass left it waiting (`words`, as `admissionWords` says it: the
  * caller words it, so the status leans on no arithmetic of a byte count).
  */
 export type ProgramHeld = {
   readonly filedAt?: string | undefined;
   readonly settled: string | null;
+  readonly stopRequested?: boolean | undefined;
   readonly attempts: readonly { readonly startedAt: string; readonly endedAt: string | null }[];
   readonly admission?: 'queued' | 'admitted' | undefined;
   readonly words?: string | undefined;
@@ -44,7 +45,7 @@ const programStatusSpec = spec<(held: ProgramHeld | undefined, id: string) => Pr
         (output.phase !== 'Pending' || (output.restarts === 0 && output.since === undefined && output.message === undefined)),
     },
     downExactlyWhereSettled: {
-      description: 'A filed program is Down exactly where the runtime settled its task, and says what to type so it runs again',
+      description: 'A filed program is Down exactly where the runtime settled its task, and says how it runs again',
       condition: ({ input: [held], output }) =>
         (output.phase === 'Down') === (filed(held) && settled(held)) && (output.phase !== 'Down' || output.message !== undefined),
     },

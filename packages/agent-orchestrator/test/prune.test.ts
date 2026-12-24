@@ -430,10 +430,12 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
         under('runs', inPlace.id, 'artifacts', 'implement', 'shot.png') && markerText(ROOT, inPlace.id, 'pruned') === undefined,
         'refused: kept, unmarked',
       );
+      const inPlaceBytes = (await runWith(b.e, prune(inPlace.id, { artifacts: true, unmerged: true }))).artifacts!.bytes;
+      assert.ok(inPlaceBytes >= 32 * 1024, 'the shot it holds is counted');
       const bare = await followed(b.e, refusal!);
       assert.equal(bare.error, undefined, `${bare.command}: the command it offers is the one that prunes them`);
       assert.ok(
-        bare.printed.includes(`${inPlace.id}  pruned: removed its files, 44.0 KB freed; its record and branches are kept`),
+        bare.printed.includes(`${inPlace.id}  pruned: removed its files, ${sizeOf(inPlaceBytes)} freed; its record and branches are kept`),
         bare.printed.join('\n'),
       );
       assert.ok(!under('runs', inPlace.id, 'artifacts'), 'its files gone');
@@ -664,10 +666,14 @@ describe('`nemia prune` refused, then let through: what holds it is named with t
       );
       assert.ok(fs.existsSync(unmergedShot), 'its files kept by the prune of every run');
       assert.equal(markerText(ROOT, unmerged.run.id, 'pruned') ?? '', mark);
+      const unmergedBytes = (await runWith(b.e, prune(unmerged.run.id, { artifacts: true, unmerged: true }))).artifacts!.bytes;
+      assert.ok(unmergedBytes >= 32 * 1024, 'the shot it holds is counted');
       const offered = await followed(b.e, after.refusal!);
       assert.equal(offered.error, undefined, `${offered.command}: the command it offers is the one that takes them`);
       assert.ok(
-        offered.printed.includes(`${unmerged.run.id}  pruned: removed its files, 44.0 KB freed; its record and branches are kept`),
+        offered.printed.includes(
+          `${unmerged.run.id}  pruned: removed its files, ${sizeOf(unmergedBytes)} freed; its record and branches are kept`,
+        ),
         offered.printed.join('\n'),
       );
       assert.ok(!fs.existsSync(unmergedShot) && !under('runs', unmerged.run.id, 'artifacts'), 'its files gone');

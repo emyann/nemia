@@ -499,6 +499,7 @@ export async function main(args: readonly string[]) {
       refusals: [...fence.refusals, ...ran.report.refusals],
     };
     process.stdout.write(`${warmRendered(report, before)}\n`);
+    if (ran.report.failed !== null) process.stderr.write(`store-measure warm: the daemon child failed: ${ran.report.failed}\n`);
     if (!ran.report.completed && ran.stderr !== '')
       process.stderr.write(`store-measure warm: the daemon child said, last: ${ran.stderr.trim().slice(-600)}\n`);
     if (report.refusals.length) {

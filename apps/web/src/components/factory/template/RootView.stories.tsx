@@ -1,9 +1,10 @@
 import { expect, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type Width, shaped } from '../../../../.storybook/appliedTab';
-import { MILL, BUILTIN, appliedSeeded, filed, millFactory, upgradeHandler, upgradePlan } from '../../../../.storybook/fixtures/applied';
+import { newer, preview, sections } from '../../../../.storybook/appliedUpgrade';
+import { MILL, appliedSeeded, filed, millFactory, upgradePlan } from '../../../../.storybook/fixtures/applied';
 
-/** The template's own view as the Template tab draws it, one story a state. Nothing moves. */
+/** The template's own view as the Template tab draws it, one story a state. The plan rises in from its press. */
 const meta: Meta<Width> = {
   title: 'Factory/TemplateRootView',
   parameters: { layout: 'fullscreen' },
@@ -24,23 +25,6 @@ export const RootUpgrading: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-upgrade="waiting"]')?.textContent).toContain('1 conflict'));
   },
 };
-
-/** The Preview press asked, and its plan drawn: the story's play presses it. */
-const preview = async (canvasElement: HTMLElement, userEvent: { click: (el: Element) => Promise<void> }) => {
-  await waitFor(() => expect(canvasElement.querySelector('[data-upgrade-preview-press]')).not.toBeNull());
-  const press = canvasElement.querySelector('[data-upgrade-preview-press]');
-  if (press === null) throw new Error('no preview press');
-  await userEvent.click(press);
-  await waitFor(() => expect(canvasElement.querySelector('[data-upgrade-plan]')).not.toBeNull());
-};
-
-const sections = (root: HTMLElement) => [...root.querySelectorAll('[data-plan-section]')].map((s) => s.getAttribute('data-plan-section'));
-
-const newer = (width: number, plan: ReturnType<typeof upgradePlan>, refusal?: string) => ({
-  tags: ['network'],
-  parameters: { msw: { handlers: [upgradeHandler(plan, refusal)] } },
-  render: ({ width }: Width) => shaped(appliedSeeded(millFactory(), { builtin: BUILTIN('2.1.0') }), width),
-});
 
 const INSTALLS = {
   runs: ['carried file cast.ts'],
@@ -143,7 +127,7 @@ export const Stale: Story = {
     await preview(canvasElement, userEvent);
     await userEvent.click(canvasElement.querySelector('[data-upgrade-press]') as Element);
     await waitFor(() => expect(canvasElement.querySelector('[data-refused]')?.textContent).toContain('preview the upgrade again'));
-    await expect(canvasElement.querySelector('[data-upgrade-plan]')).toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-upgrade-plan]')).toBeNull());
   },
 };
 

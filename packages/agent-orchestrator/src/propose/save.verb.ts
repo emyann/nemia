@@ -76,14 +76,15 @@ export const saveProgram = Effect.fn('saveProgram')(function* (
  * agent always (it never approves its own agent's proposal), and where the caller may not propose in the factory.
  * @param caller Who would save.
  * @param factory The factory the definition is in.
- * @param kind What the definition is: a Workflow or an Agent, the two a save files.
+ * @param kind What the definition is: a Workflow or an Agent, the two a save files, or the Factory, whose settings a client changes by a
+ * proposal it approves itself.
  * @param name The definition's name.
  * @param place Where the caller's standing is read.
  */
 export const saveApprovedFor = Effect.fn('saveApprovedFor')(function* (
   caller: ProposalCaller,
   factory: string,
-  kind: 'Workflow' | 'Agent',
+  kind: 'Workflow' | 'Agent' | 'Factory',
   name: string,
   place: ProposalPlace,
 ) {

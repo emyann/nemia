@@ -2069,6 +2069,23 @@ Its arguments:
 
 - name (<factory> at a shell): The factory's name.
 
+## factory_settings
+
+```text
+  nemia factory settings <factory> [--json]
+    the settings a factory declares, each with its value, its default and what reads it,
+    as YAML;
+    --json: as JSON
+```
+
+Reads a factory's settings: each one it declares with its type, its default, the value it holds and what of the factory reads it, and the files whose settings could not be read. A change is a proposal of the Factory naming that setting alone, at the version answered. Answers FactorySettings.
+
+Calls `GET /api/factories/:name/settings`.
+
+Its arguments:
+
+- name (<factory> at a shell): The factory's name.
+
 ## factory_server_sign-in
 
 ```text

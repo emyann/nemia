@@ -212,6 +212,9 @@ describe('a save files a proposal and approves it in one call', () => {
     assert.equal(await run(saveApprovedFor(OWNER, 'says', 'Workflow', 'dev', PLACE)), true);
     assert.equal(await run(saveApprovedFor(GUEST, 'says', 'Workflow', 'dev', PLACE)), false);
     assert.equal(await run(saveApprovedFor({ ...AGENT, factory: 'says' }, 'says', 'Workflow', 'dev', PLACE)), false);
+    assert.equal(await run(saveApprovedFor(OWNER, 'says', 'Factory', 'says', PLACE)), true);
+    assert.equal(await run(saveApprovedFor(GUEST, 'says', 'Factory', 'says', PLACE)), false);
+    assert.equal(await run(saveApprovedFor({ ...AGENT, factory: 'says' }, 'says', 'Factory', 'says', PLACE)), false);
   });
 
   test("a factory's own agent is saved the same way: one applied proposal, its file written with the skill, and its approval judged as an agent's", async () => {

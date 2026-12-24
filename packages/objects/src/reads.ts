@@ -97,6 +97,10 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
     shape: 'one',
     why: "one factory's permissions whole: as many rows as its settings files and workflow steps hold",
   },
+  'factories.settings': {
+    shape: 'one',
+    why: "one factory's settings whole: as many rows as its template and workflow pages declare",
+  },
   'factories.home': {
     shape: 'one',
     why: "one factory's home whole: the files its sessions start among, words and small scripts as small as the home",

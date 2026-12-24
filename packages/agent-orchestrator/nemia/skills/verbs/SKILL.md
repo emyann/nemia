@@ -288,6 +288,12 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                --json: as JSON
                                each tool's words: tools.md#factory_permissions
                                on the port: factory_permissions
+  nemia factory settings <factory> [--json]
+                               the settings a factory declares, each with its value, its default and what reads it,
+                               as YAML;
+                               --json: as JSON
+                               each tool's words: tools.md#factory_settings
+                               on the port: factory_settings
   nemia factory server sign-in <factory> <server> [--json]
                                where the sign-in of a factory's MCP server stands, as YAML;
                                --json: as JSON

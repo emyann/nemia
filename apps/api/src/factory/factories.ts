@@ -37,6 +37,7 @@ import {
   factoryHomeOf,
   factoryList,
   factoryObject,
+  factorySettings,
   FACTORY_PUT,
   FACTORY_RM,
   FACTORY_TRUST,
@@ -363,6 +364,12 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
       answered((s) => {
         factoryNamed(`GET /api/factories/${name}/commands`, name, 'params.name');
         return s.inRequest(factoryCommandsOf(s.home, name));
+      }),
+    )
+    .handle('settings', ({ params: { name } }) =>
+      answered((s) => {
+        factoryNamed(`GET /api/factories/${name}/settings`, name, 'params.name');
+        return s.inRequest(factorySettings(s.caller, name, { home: s.home }));
       }),
     )
     .handle('permissions', ({ params: { name } }) =>

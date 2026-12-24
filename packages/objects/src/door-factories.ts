@@ -61,6 +61,7 @@ export {
   StepPermissions,
   UnloadedWorkflow,
 } from './factory-permissions.ts';
+export { FactorySetting, FactorySettings, SettingReader, SettingsUnread } from './factory-settings.ts';
 /** What a write of a factory or of one of its parts did, on its answer alone. */
 export { FactoryWritten } from './written.ts';
 export {

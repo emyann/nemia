@@ -30,6 +30,7 @@ import {
 } from './factory.ts';
 import { FactoryHome } from './factory-home.ts';
 import { FactoryPermissions } from './factory-permissions.ts';
+import { FactorySettings } from './factory-settings.ts';
 import {
   FactoryExport,
   FactoryExportLink,
@@ -239,6 +240,14 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     "Reads a factory's permissions whole: the permission rules of the settings files of its home and each volume with which sessions read each, and for each step of each workflow it runs, its agent, fence, skills and MCP servers. Answers FactoryPermissions.",
+  ),
+  HttpApiEndpoint.get('settings', '/api/factories/:name/settings', {
+    params: factoryParams,
+    success: FactorySettings.annotate({ identifier: 'FactorySettings' }),
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Reads a factory's settings: each one it declares with its type, its default, the value it holds and what of the factory reads it, and the files whose settings could not be read. A change is a proposal of the Factory naming that setting alone, at the version answered. Answers FactorySettings.",
   ),
   HttpApiEndpoint.post('import', '/api/factories/:name/import', {
     params: factoryParams,

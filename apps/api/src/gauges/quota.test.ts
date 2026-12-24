@@ -101,7 +101,7 @@ const ranNow = async (id: string, harness: string) => {
   taskJournalWritten(root, taskId, lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
   const stepsFiles = keepSteps(root, [{ name: 'implement', after: [], body: 'Do it.', harness }]);
   const of = { id, repo: '/repos/home', baseRef: 'abc', workspace: '/repos/home', branch: 'main', isolate: true, brief: id, createdAt: at };
-  const run = { ...of, workflowDir: '/repos/home/workflows/build', stepsFiles, steps: { implement: { taskId } } };
+  const run = { ...of, workflowDir: path.join('/repos/home', 'workflows', 'dev'), stepsFiles, steps: { implement: { taskId } } };
   plantRun(root, id, JSON.stringify(run));
   await runDoorAt(root, (door) => Effect.flatMap(door.runs.read(RunId.read(id)), (read) => door.runs.rewrite(read)));
 };

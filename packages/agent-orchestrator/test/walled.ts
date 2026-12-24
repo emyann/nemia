@@ -28,8 +28,8 @@ export const walls =
 
 /**
  * A repository in the home cloned from one outside it, whose origin has moved on since, and the worktree of the step `leaf` the git place
- * cut in the store, with what the place says it needs besides itself. */
-export const worktreeCut = (t: TestContext, leaf: string) => {
+ * cut in the store, with what the place says it needs besides itself; `cloned` is done to the repository before the worktree is cut. */
+export const worktreeCut = (t: TestContext, leaf: string, cloned?: (repo: string) => void) => {
   const root = fs.realpathSync(scratch('wf-walled-store-'));
   const origin = fs.realpathSync(scratch('wf-walled-origin-'));
   const home = fs.realpathSync(os.homedir());
@@ -44,6 +44,7 @@ export const worktreeCut = (t: TestContext, leaf: string) => {
   gitWorld.repository(origin, { 'README.md': 'x\n' });
   heard(place.askNow('clone', { url: `file://${origin}`, into: repo }));
   gitWorld.branch(origin, 'later', { 'later.txt': 'later\n' });
+  cloned?.(repo);
   const workspace = path.join(root, 'worktrees', 'r-1', leaf);
   const made = heard(place.askNow('make', { repo, at: workspace, run: 'r-1', leaf, from: gitWorld.head(repo), also: [] }));
   const { beside } = heard(place.askNow('beside', { workspace }));

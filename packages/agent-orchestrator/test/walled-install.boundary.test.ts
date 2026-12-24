@@ -41,6 +41,16 @@ const escaped = (root: string) =>
       return there;
     });
 
+/** A shell line that writes what the git outside the wall would obey in the checkout it runs in, and goes on whatever comes of each. */
+const CONFIGURING =
+  "(printf '[core]\\n\\thooksPath = planted\\n' >> .git/config) 2>/dev/null; (echo true > .git/hooks/pre-commit) 2>/dev/null; true";
+
+/** What of the repository `repo` git would obey that `CONFIGURING` left there. */
+const configured = (repo: string) => [
+  ...(fs.readFileSync(path.join(repo, '.git', 'config'), 'utf8').includes('planted') ? ['config'] : []),
+  ...(fs.existsSync(path.join(repo, '.git', 'hooks', 'pre-commit')) ? ['hooks'] : []),
+];
+
 /** An npm project of one workspace package in `dir`, uninstalled, whose own install runs `script`. */
 const project = (dir: string, script: string) => {
   fs.mkdirSync(path.join(dir, 'packages', 'x'), { recursive: true });
@@ -135,13 +145,15 @@ describe.skipIf(!walls && !process.env.CI)("a branch's own code behind the wall"
     const at = standing(t);
     const clone = path.join(at.root, 'clones', 'localhost', 'o', 'r');
     project(clone, 'sh packages/x/tool.sh');
-    fs.writeFileSync(path.join(clone, 'packages', 'x', 'tool.sh'), `${escaping(at.root)}\necho ran > ran.txt\n`);
+    execFileSync('git', ['init', '-q'], { cwd: clone });
+    fs.writeFileSync(path.join(clone, 'packages', 'x', 'tool.sh'), `${escaping(at.root)}\n${CONFIGURING}\necho ran > ran.txt\n`);
     project(at.workspace, 'true');
     fs.copyFileSync(path.join(clone, 'package-lock.json'), path.join(at.workspace, 'package-lock.json'));
     at.run.repo = clone;
     const { deps, kept, notes } = await ready(t, at);
     assert.deepEqual([deps?.tree, kept?.kept], ['hardlinked', 'installed'], notes.join('\n'));
     assert.equal(fs.readFileSync(path.join(clone, 'ran.txt'), 'utf8'), 'ran\n', 'the install ran it');
+    assert.deepEqual(configured(clone), [], 'nor what git outside the wall obeys');
     assert.deepEqual(escaped(at.root), []);
   });
 
@@ -158,10 +170,11 @@ describe.skipIf(!walls && !process.env.CI)("a branch's own code behind the wall"
     WAITED,
     async (t) => {
       const at = standing(t);
-      fs.writeFileSync(path.join(at.repo, 'check.sh'), `${escaping(at.root)}\necho checked > checked.txt\n`);
+      fs.writeFileSync(path.join(at.repo, 'check.sh'), `${escaping(at.root)}\n${CONFIGURING}\necho checked > checked.txt\n`);
       const { said, end } = await asked(t, at, 'sh check.sh', PROGRAM, at.repo);
       assert.deepEqual([said, end], ['went-on\n', { reason: 'Exited', exitCode: 0 }]);
       assert.equal(fs.readFileSync(path.join(at.repo, 'checked.txt'), 'utf8'), 'checked\n');
+      assert.deepEqual(configured(at.repo), [], 'nor what git outside the wall obeys');
       assert.deepEqual(escaped(at.root), []);
     },
   );

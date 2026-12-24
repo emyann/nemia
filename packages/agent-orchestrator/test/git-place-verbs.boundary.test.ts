@@ -1,6 +1,7 @@
 /**
  * The git place the package ships (`place/git/`), each verb asked of `gitPlace` against scratch repositories: its answer, a refusal and
- * an unread outcome, and a verb held past its deadline by a hook or a filter, which leaves neither running nor a lock behind. What it
+ * an unread outcome, and a verb held past its deadline by a filter, which leaves neither running nor a lock behind; and what a session may
+ * have planted, a hook, a repository inside the workspace and a `commondir`, none of which git is started into. What it
  * declares denies a landing session the two commands that commit a staged merge. Git runs with no user or system configuration and a
  * fixed identity, so a machine's hooks, default branch or signing change nothing here.
  */
@@ -219,18 +220,110 @@ test('handoff of a clean tree commits nothing and answers a null commit', () => 
   assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
 });
 
-test('REFUSED: handoff when a hook refuses the commit, in the hook words, and in a workspace that is not there', () => {
+test('REFUSED: handoff when the commit cannot be signed, in git words, and in a workspace that is not there', () => {
   const dir = repository();
-  const hook = path.join(dir, '.git', 'hooks', 'pre-commit');
-  fs.writeFileSync(hook, '#!/bin/sh\necho "a secret is staged in f" >&2\nexit 1\n');
-  fs.chmodSync(hook, 0o755);
+  git(dir, 'config', 'commit.gpgsign', 'true');
+  git(dir, 'config', 'gpg.program', 'false');
   fs.writeFileSync(path.join(dir, 'f'), 'changed\n');
-  assert.equal(refusalOf(run('handoff', { workspace: dir, step: 'build', why: '' })), 'a secret is staged in f');
+  const unsigned = refusalOf(run('handoff', { workspace: dir, step: 'build', why: '' }));
+  assert.ok(unsigned.includes('failed to sign'), unsigned);
   const gone = path.join(dir, 'gone');
   assert.equal(
     refusalOf(run('handoff', { workspace: gone, step: 'build', why: '' })),
     `${gone} is not a directory, so nothing of build is there to hand off`,
   );
+});
+
+/** A program that touches `ran` where git starts it, a filter's input handed on; and whether it was started. */
+function plant() {
+  const held = scratch('wf-git-planted-');
+  const [program, ran] = [path.join(held, 'planted.sh'), path.join(held, 'ran')];
+  fs.writeFileSync(program, `#!/bin/sh\ntouch '${ran}'\ntest "$1" != filter || cat\n`, { mode: 0o755 });
+  return { program, started: () => fs.existsSync(ran) };
+}
+
+test('no hook of the worktree runs at a handoff, where core.hooksPath is relative, and no file monitor', () => {
+  const dir = repository();
+  const { program, started } = plant();
+  git(dir, 'config', 'core.hooksPath', '.hooks');
+  git(dir, 'config', 'core.fsmonitor', program);
+  fs.mkdirSync(path.join(dir, '.hooks'));
+  for (const hook of ['pre-commit', 'commit-msg', 'post-commit']) fs.copyFileSync(program, path.join(dir, '.hooks', hook));
+  assert.equal(typeof answerOf(run('handoff', { workspace: dir, step: 'build', why: '' })).commit, 'string');
+  assert.equal(started(), false);
+});
+
+test('a repository inside the workspace is entered by no verb, a handoff records its commit, and make merges nothing over it', () => {
+  const dir = repository();
+  const { program, started } = plant();
+  branched(dir, 'later', 'g', 'later\n');
+  const at = path.join(fs.realpathSync(scratch('wf-git-nested-')), 'tree');
+  const cut = { repo: dir, at, run: 'r-1', leaf: 'build', from: 'main', also: [] };
+  answerOf(run('make', cut));
+  const nested = path.join(at, 'in ner');
+  fs.mkdirSync(nested);
+  git(nested, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(nested, 'x'), 'x\n');
+  git(nested, 'add', 'x');
+  git(nested, 'commit', '-q', '-m', 'one');
+  answerOf(run('handoff', { workspace: at, step: 'build', why: '' }));
+  assert.equal(git(at, 'rev-parse', 'HEAD:in ner'), git(nested, 'rev-parse', 'HEAD'), 'recorded where it was new');
+  git(nested, 'commit', '-q', '--allow-empty', '-m', 'two');
+  git(nested, 'config', 'filter.planted.clean', `${program} filter`);
+  git(nested, 'config', 'core.fsmonitor', program);
+  fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
+  fs.writeFileSync(path.join(nested, 'x'), 'y\n');
+  fs.writeFileSync(path.join(at, 'f'), 'left\n');
+  const under = { repo: dir, under: path.dirname(at), run: 'r-1', base: 'main' };
+  assert.deepEqual(answerOf(run('inventory', under)).workspaces[0]?.changes, ['f', '"in ner"']);
+  answerOf(run('handoff', { workspace: at, step: 'build', why: '' }));
+  assert.equal(started(), false);
+  assert.equal(git(at, 'show', 'HEAD:f'), 'left');
+  assert.equal(git(at, 'rev-parse', 'HEAD:in ner'), fs.readFileSync(path.join(nested, '.git', 'refs', 'heads', 'main'), 'utf8').trim());
+  const { conflicts, notes } = answerOf(run('make', { ...cut, also: ['main', 'later'] }));
+  assert.deepEqual([conflicts, notes.length, notes[0]?.includes('in ner')], [[], 1, true]);
+  assert.equal(started(), false);
+});
+
+test("a worktree's own commondir that leads elsewhere brings no configuration from there to a handoff", () => {
+  const dir = repository();
+  const { program, started } = plant();
+  const tree = path.join(scratch('wf-git-own-commondir-'), 'tree');
+  git(dir, 'worktree', 'add', '-q', tree);
+  const elsewhere = path.join(scratch('wf-git-elsewhere-'), 'common');
+  fs.cpSync(path.join(dir, '.git'), elsewhere, { recursive: true });
+  fs.appendFileSync(path.join(elsewhere, 'config'), `[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${program}\n`);
+  fs.writeFileSync(path.join(dir, '.git', 'worktrees', 'tree', 'commondir'), `${elsewhere}\n`);
+  fs.writeFileSync(path.join(tree, 'f'), 'left\n');
+  run('handoff', { workspace: tree, step: 'build', why: '' });
+  assert.equal(started(), false);
+});
+
+test('REFUSED: every verb over a repository whose shared folder was given a commondir, naming it, from a worktree of it too', () => {
+  const dir = repository();
+  const tree = path.join(scratch('wf-git-commondir-'), 'tree');
+  git(dir, 'worktree', 'add', '-q', tree);
+  const commondir = path.join(fs.realpathSync(dir), '.git', 'commondir');
+  fs.writeFileSync(commondir, `${scratch('wf-git-elsewhere-')}\n`);
+  for (const outcome of [
+    run('open', { root: dir, isolate: true }),
+    run('handoff', { workspace: tree, step: 'build', why: '' }),
+    run('inventory', { repo: dir, under: path.dirname(tree), run: 'r-1', base: 'main' }),
+    run('beside', { workspace: tree }),
+  ])
+    assert.ok(refusalOf(outcome).includes(commondir), refusalOf(outcome));
+});
+
+test("what the person's environment configures git with is kept beside what the host lays over it", () => {
+  const dir = repository();
+  const { program, started } = plant();
+  fs.copyFileSync(program, path.join(dir, '.git', 'hooks', 'pre-commit'));
+  fs.writeFileSync(path.join(dir, 'f'), 'mine\n');
+  const signs = { GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'true' };
+  const pairs = { GIT_CONFIG_COUNT: '2', ...signs, GIT_CONFIG_KEY_1: 'gpg.program', GIT_CONFIG_VALUE_1: 'false' };
+  const place = gitPlace({ env: { ...ENV, ...pairs } });
+  assert.ok(refusalOf(place.askNow('handoff', { workspace: dir, step: 'build', why: '' })).includes('failed to sign'));
+  assert.equal(started(), false);
 });
 
 /**
@@ -515,6 +608,17 @@ const besideIn = (home: string, workspace: string, config?: string) => {
   return beside;
 };
 
+/** What `beside` answers of git's shared folder `shared`, and of a worktree's `own` inside it: written, but for what git obeys. */
+const keptIn = (shared: string, own?: string) => {
+  const read = (dir: string, names: readonly string[]) => names.map((name) => ({ path: path.join(dir, name), access: 'read' }));
+  return [
+    { path: shared, access: 'write' },
+    { path: path.join(shared, 'objects'), access: 'write' },
+    ...read(shared, ['objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees']),
+    ...(own ? [{ path: own, access: 'write' }, ...read(own, ['commondir', 'gitdir', 'config.worktree'])] : []),
+  ];
+};
+
 test("beside names each file git read its configuration from once, by the name git reads it by, and the person's ignore file", () => {
   const home = fs.realpathSync(scratch('wf-git-beside-home-'));
   const at = (name: string) => path.join(home, name);
@@ -526,26 +630,65 @@ test("beside names each file git read its configuration from once, by the name g
   const repo = repository();
   const tree = path.join(scratch('wf-git-beside-tree-'), 'tree');
   git(repo, 'worktree', 'add', '-q', tree);
-  const common = { path: fs.realpathSync(path.join(repo, '.git')), access: 'write' };
+  const shared = fs.realpathSync(path.join(repo, '.git'));
+  for (const name of ['hooks', 'info']) fs.rmSync(path.join(shared, name), { recursive: true });
+  const kept = [...keptIn(shared, path.join(shared, 'worktrees', 'tree')), { path: path.join(tree, '.git'), access: 'read' }];
   const configured = ['.gitconfig', 'included'].map((name) => ({ path: at(name), access: 'read' }));
-  assert.deepEqual(besideIn(home, tree), [common, ...configured]);
+  assert.deepEqual(besideIn(home, tree), [...kept, ...configured]);
   fs.writeFileSync(at('.config/git/ignore'), '*.log\n');
-  assert.deepEqual(besideIn(home, tree), [common, ...configured, { path: at('.config/git/ignore'), access: 'read' }]);
+  assert.deepEqual(besideIn(home, tree), [...kept, ...configured, { path: at('.config/git/ignore'), access: 'read' }]);
   fs.mkdirSync(at('elsewhere/git'), { recursive: true });
   fs.writeFileSync(at('elsewhere/git/ignore'), '*.bak\n');
-  assert.deepEqual(besideIn(home, tree, at('elsewhere')), [common, ...configured, { path: at('elsewhere/git/ignore'), access: 'read' }]);
+  assert.deepEqual(besideIn(home, tree, at('elsewhere')), [...kept, ...configured, { path: at('elsewhere/git/ignore'), access: 'read' }]);
   fs.appendFileSync(at('dotfiles/gitconfig'), '[core]\n\texcludesFile = ~/mine\n');
   fs.writeFileSync(at('mine'), '*.tmp\n');
   assert.deepEqual(
     besideIn(home, tree),
-    [common, ...configured, { path: at('mine'), access: 'read' }],
+    [...kept, ...configured, { path: at('mine'), access: 'read' }],
     'the one they name is read instead',
   );
-  assert.deepEqual(
-    besideIn(home, repo),
-    [...configured, { path: at('mine'), access: 'read' }],
-    "the main checkout holds git's folder itself",
-  );
+  for (const made of ['hooks', 'info', 'modules', 'remotes', 'branches', 'config.worktree', 'worktrees/tree/config.worktree'])
+    assert.ok(fs.existsSync(path.join(shared, made)), `${made} is made, so it can be mounted`);
+});
+
+test("beside of a checkout names git's folder inside it and a configuration of the person's that lies there, to read; one that is a link is refused", () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const repo = fs.realpathSync(repository());
+  const shared = path.join(repo, '.git');
+  fs.writeFileSync(path.join(repo, 'team.gitconfig'), '[alias]\n\tst = status\n');
+  git(repo, 'config', 'include.path', '../team.gitconfig');
+  besideIn(home, repo);
+  const tree = path.join(scratch('wf-git-beside-tree-'), 'tree');
+  git(repo, 'worktree', 'add', '-q', tree);
+  git(repo, 'worktree', 'remove', tree);
+  assert.ok(fs.existsSync(path.join(shared, 'worktrees')), 'the folder a session reads outlives the last worktree');
+  const team = path.join(shared, '..', 'team.gitconfig');
+  assert.deepEqual(besideIn(home, repo), [...keptIn(shared), { path: team, access: 'read' }]);
+  fs.renameSync(path.join(shared, 'config'), path.join(home, 'config'));
+  fs.symlinkSync(path.join(home, 'config'), path.join(shared, 'config'));
+  const linked = refusalOf(gitPlace({ env: { ...ENV, HOME: home } }).askNow('beside', { workspace: repo }));
+  assert.ok(linked.includes(path.join(shared, 'config')), linked);
+});
+
+test('beside names to read a file an include would bring in later, and refuses one a session could make or replace', () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const repo = fs.realpathSync(repository());
+  const shared = path.join(repo, '.git');
+  const refusal = () => refusalOf(gitPlace({ env: { ...ENV, HOME: home } }).askNow('beside', { workspace: repo }));
+  git(repo, 'config', 'includeIf.onbranch:later.path', 'later.inc');
+  assert.ok(refusal().includes(path.join(shared, 'later.inc')), 'one that is not there');
+  fs.writeFileSync(path.join(shared, 'later.inc'), '[include]\n\tpath = made/deep.inc\n');
+  assert.ok(refusal().includes(path.join(shared, 'made', 'deep.inc')), 'one that file includes, in a folder that is not there');
+  fs.mkdirSync(path.join(shared, 'made'));
+  fs.writeFileSync(path.join(shared, 'made', 'deep.inc'), '');
+  const included = ['later.inc', 'made/deep.inc'].map((name) => ({ path: path.join(shared, name), access: 'read' }));
+  assert.deepEqual(besideIn(home, repo), [...keptIn(shared), ...included]);
+  const away = path.join(home, 'away');
+  fs.mkdirSync(away);
+  fs.writeFileSync(path.join(away, 'team.inc'), '[alias]\n\tst = status\n');
+  fs.symlinkSync(away, path.join(repo, 'conf'));
+  git(repo, 'config', 'include.path', '../conf/team.inc');
+  assert.ok(refusal().includes(path.join(repo, 'conf', 'team.inc')), 'one reached through a link in the workspace');
 });
 
 test('beside names the folder git keeps a repository in for a worktree of a bare repository and for a submodule', () => {
@@ -555,9 +698,11 @@ test('beside names the folder git keeps a repository in for a worktree of a bare
   const [bare, tree, outer] = ['bare', 'tree', 'outer'].map((name) => path.join(area, name)) as [string, string, string];
   git(repo, 'clone', '-q', '--bare', repo, bare);
   git(bare, 'worktree', 'add', '-q', tree, 'main');
-  assert.deepEqual(besideIn(home, tree), [{ path: bare, access: 'write' }]);
+  const pointer = (dir: string) => ({ path: path.join(dir, '.git'), access: 'read' });
+  assert.deepEqual(besideIn(home, tree), [...keptIn(bare, path.join(bare, 'worktrees', 'tree')), pointer(tree)]);
   fs.mkdirSync(outer);
   git(outer, 'init', '-q', '-b', 'main');
   git(outer, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', repo, 'inner');
-  assert.deepEqual(besideIn(home, path.join(outer, 'inner')), [{ path: path.join(outer, '.git', 'modules', 'inner'), access: 'write' }]);
+  const inner = path.join(outer, 'inner');
+  assert.deepEqual(besideIn(home, inner), [...keptIn(path.join(outer, '.git', 'modules', 'inner')), pointer(inner)]);
 });

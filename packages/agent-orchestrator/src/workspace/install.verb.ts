@@ -121,8 +121,7 @@ type Wanted = { readonly because: string; readonly args: readonly string[]; read
 /** File the install of `folder` as the task `id`: whether it was filed, false where the pass may not or the place did not answer. */
 const fileInstall = Effect.fnUntraced(function* (f: Installing, name: string, folder: string, id: string, wanted: Wanted) {
   if (!(yield* f.mayFile)) return false;
-  const own = isRepositoryRun(f.run) && folder === f.run.repo;
-  const beside = own ? [] : yield* besideHeard(f, { name }, folder);
+  const beside = yield* besideHeard(f, { name }, folder);
   if (!beside) return false;
   const { cache } = wanted;
   fs.mkdirSync(cache, { recursive: true });

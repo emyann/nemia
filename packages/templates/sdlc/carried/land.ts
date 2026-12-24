@@ -82,7 +82,7 @@ import {
   type Queued,
 } from './landing.ts';
 import { conditionDue } from './ci-write.ts';
-import { Refusal, Unread, base, git, pushTo, run, seconds, walled } from './exec.ts';
+import { ENTERS_NONE, Refusal, Unread, base, git, pushTo, run, seconds, walled } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { type Checkout, landWrite, localWrite, turnWrite } from './land-write.ts';
@@ -788,7 +788,7 @@ function checkoutOf(repo: string, onto: string, named: readonly Branch[]) {
   }
   const on = here('symbolic-ref', '--short', 'HEAD').out.trim();
   if (on !== onto) return { checkout: 'busy' as Checkout, why: `it is on \`${on || 'no branch'}\`, not on the base branch \`${onto}\`` };
-  const dirty = here('status', '--porcelain', '--untracked-files=no').out.trim();
+  const dirty = here('status', '--porcelain', '--untracked-files=no', ENTERS_NONE).out.trim();
   if (dirty) return { checkout: 'busy' as Checkout, why: `it has uncommitted changes:\n${dirty}` };
   return { checkout: 'ready' as Checkout, why: '' };
 }
@@ -832,7 +832,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
       `\`git merge\` of ${named.map((it) => it.branch).join(', ')} did not start in ${repo}: ${staged.err}\nNothing is merged.\n${retryLine(id)}`,
       'Unstarted',
     );
-  const conflicts = run('git', ['diff', '--name-only', '--diff-filter=U'], repo).out.trim();
+  const conflicts = run('git', ['diff', '--name-only', '--diff-filter=U', ENTERS_NONE], repo).out.trim();
   if (conflicts || staged.status !== 0) {
     taken(repo);
     if (conflicts)

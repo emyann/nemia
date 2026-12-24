@@ -348,7 +348,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   (`nemia get runs` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the setting
   `landingCheckMemory`, which sdlc no longer has, and keep `landingRefresh`, `landingDerives` and `landingInstall` (the program reads them). The
   `localCheck` the program is handed holds no single quote.
-- **Upgrade the daemon before a factory goes to sdlc 20.8.0, github-landing 2.6.0 or local-landing 2.3.0.** From these the landing programs have
+- **Upgrade the daemon before a factory goes to sdlc 20.9.0, github-landing 2.6.0 or local-landing 2.3.0.** From these the landing programs have
   `landingInstall`, `landingRefresh` and `localCheck` run by `nemia exec`, which an older daemon lacks. No setting changes its name. The three
   commands now run inside the wall: they write the worktree and a cache of the run's own and reach the network, but have no `gh`, git or npm
   sign-in and an empty home, so a command that read `~/.npmrc` or pushed something must stop. Try one on a run first: `nemia exec <run> '<command>'`.

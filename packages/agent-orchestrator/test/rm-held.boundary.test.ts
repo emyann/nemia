@@ -1,8 +1,7 @@
 /**
- * `nemia delete runs` over what git alone holds: a worktree a person locked, a hand-off a pre-commit hook refuses with the
- * work left staged in
- * git's index, and a worktree on no branch. The test place models no lock, no hook, no index and no checkout on no branch, so these
- * keep the git place; the rest of `nemia delete runs` is walked in store.test.ts.
+ * `nemia delete runs` over what git alone holds: a worktree a person locked, a hand-off git cannot sign with the work left
+ * staged in git's index, and a worktree on no branch. The test place models no lock, no signature, no index and no checkout on no
+ * branch, so these keep the git place; the rest of `nemia delete runs` is walked in store.test.ts.
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
@@ -284,33 +283,21 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
   );
 });
 
-test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-commit hook refusing a failed step's code — holds the run in the hook's own words with a safe way on, not git's --force; the work stays, staged. A hook that speaks on stdout alone is heard too, and once a person has committed it, `nemia delete runs` again forgets the run", async () => {
+test("REFUSED at shipped defaults: a hand-off git will not commit — a signature that fails over a failed step's code — holds the run in git's own words; the work stays, staged. Once a person has committed it, `nemia delete runs` again forgets the run", async () => {
   const repo = aRepo();
   const b = board();
   const p = await aParent(repo, b, { signed: true });
   fs.writeFileSync(path.join(p.wt, 'flag.ts'), 'export const flag: any = 1;\n');
-  const hook = path.join(repo, '.git', 'hooks', 'pre-commit');
-  fs.writeFileSync(
-    hook,
-    '#!/bin/sh\necho "lint: flag.ts:1 unexpected any" >&2\necho "husky - pre-commit script failed (code 1)" >&2\nexit 1\n',
-    { mode: 0o755 },
-  );
+  gitIn(repo, 'config', 'commit.gpgsign', 'true');
+  gitIn(repo, 'config', 'gpg.program', 'false');
 
   const held = await runWith(b.e, forgetRun(p.run.id));
   assert.deepEqual(refusedWith(held), ['Conflict', 'InUse', p.run.id, []]);
+  assert.ok(held.left[0].uncommitted?.includes('failed to sign'), held.left[0].uncommitted);
   assert.equal(gitIn(p.wt, 'status', '--porcelain'), 'A  flag.ts', 'the work is where it was, staged');
   assert.ok(worktreesOf(repo).includes(p.wt) && runText(ROOT, p.run.id) !== undefined);
 
-  fs.writeFileSync(hook, '#!/bin/sh\necho "secret scan: a token in flag.ts"\nexit 1\n', { mode: 0o755 });
-  assert.equal(
-    (await runWith(b.e, forgetRun(p.run.id))).left[0].uncommitted,
-    'secret scan: a token in flag.ts',
-    'a hook that speaks on stdout alone: git hands it on as its own stderr',
-  );
-  fs.writeFileSync(hook, '#!/bin/sh\nexit 3\n', { mode: 0o755 });
-  assert.equal((await runWith(b.e, forgetRun(p.run.id))).left[0].uncommitted, 'it exited 1', "one that says nothing: git's exit status");
-
-  fs.rmSync(hook);
+  gitIn(repo, 'config', 'commit.gpgsign', 'false');
   gitIn(p.wt, 'commit', '-q', '-m', 'the flag, committed by a person');
   const forgot = await runWith(b.e, forgetRun(p.run.id));
   assert.deepEqual([forgot.kind, forgot.handedOff], ['forgotten', []]);

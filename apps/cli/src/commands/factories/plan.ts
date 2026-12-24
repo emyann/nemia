@@ -206,12 +206,12 @@ export function planLines(plan: FactoryUpgradePlan) {
  * each command that mends it.
  * @param plan The upgrade's plan as the api answers it.
  */
-export const unwalledLines = ({ name, to, unwalled }: Pick<FactoryUpgradePlan, 'name' | 'to' | 'unwalled'>) =>
-  unwalled === undefined
+export const unwalledLines = (plan: Pick<FactoryUpgradePlan, 'name' | 'to' | 'unwalled'>) =>
+  plan.unwalled === undefined
     ? []
     : [
-        `no wall: ${name} at ${to} counts on a wall around each session, and this machine cannot make one: ${unwalled.message}`,
-        ...unwalled.fixes.map(({ message, command }) => `  to ${message}: ${command}`),
+        `no wall: ${plan.name} at ${plan.to} counts on a wall around each session, and this machine cannot make one: ${plan.unwalled.message}`,
+        ...plan.unwalled.fixes.map(({ message, command }) => `  to ${message}: ${command}`),
       ];
 
 /** `names` as a list a person reads, or `none`. */

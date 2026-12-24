@@ -59,7 +59,7 @@ function Opens({ artifact, step, className, children }: { artifact: Served; step
  * `name`, which names the link, so the picture itself says nothing twice: an empty `alt`), every other file it serves
  * as a chip with its name (and its size, with `size`, or where it is no text), each opening its viewer's sheet where `step` names the
  * step it is of (`?view=`), else in a new tab. One the CLI's `prune --artifacts` removed is its path, muted, and when it went, as the
- * run's `pruned` row gives the same moment (`when`); any other path the api does not serve is the path, as the closeout gave it. `none`
+ * run's `torn down` row gives the same moment (`when`); any other path the api does not serve is the path, as the closeout gave it. `none`
  * is said where there are none.
  */
 export function Artifacts({

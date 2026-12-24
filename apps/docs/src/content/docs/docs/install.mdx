@@ -216,7 +216,8 @@ sudo apt-get install bubblewrap
 ```
 
 Use `dnf` or `pacman` where that is your package manager. Ubuntu 23.10 and later also restrict user namespaces, which bubblewrap needs.
-`nemia doctor` shows the exact commands for your machine. Until the wall works, no session starts, and each run says what it waits on.
+`nemia doctor` shows the exact commands for your machine. If it shows two ways to allow them, prefer the first: it opens them to
+bubblewrap alone, the second to every program. Until the wall works, no session starts, and each run says what it waits on.
 
 If you can't install it, you can let sessions run without a wall. Every session on this server can then read and write everything your
 user can.

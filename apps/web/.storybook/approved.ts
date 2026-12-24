@@ -58,6 +58,7 @@ export const LIGHT_CANARIES: readonly string[] = [
   'run-runowes--due',
   'run-runowes--kept-unsaved',
   'run-runowes--late-duty',
+  'run-runowes--late-failed',
   'run-runowes--no-program',
   'run-runowes--owes-nothing',
   'run-runowes--asking',

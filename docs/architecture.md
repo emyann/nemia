@@ -706,8 +706,10 @@ factory controller reads a template through the door on every pass (`renderedAt`
 (`BuiltinTemplates`, found by path) before the door, which reads whole paths alone, and the orchestrator imports nothing of that
 workspace (`test/contract.test.ts`). A setting is one kind of thing, declared where it is read: a workflow's page (`settings:` in its `WORKFLOW.md`) declares what its files read, and a template's manifest
 (`spec.settings`) declares what the template's own files outside the workflows read. The factory holds one value for each name (`spec.settings`),
-the same for every run, whether it was made from a template or not, and a run keeps the values it started with. A workflow's files are
-written with the values when the workflow loads (`stepFilled`, `src/folder/folder.ts`), never by a render: a render copies a workflow byte for byte, and
+the same for every run, whether it was made from a template or not, and a run keeps the values it started with. A
+factory made from a template may hold a setting any workflow it offers declares, a builtin's among them: a render keeps the value and an
+upgrade carries it, and where the template declares the same name, its declaration is the one read (`settingRendered`, proved by
+`contracts/setting-render.contract.ts`). A workflow's files are written with the values when the workflow loads (`stepFilled`, `src/folder/folder.ts`), never by a render: a render copies a workflow byte for byte, and
 writes each `${{ settings.<name> }}` of the template's own text (a document's strings, an agent's instructions, `NEMIA.md`, `RULES.md`) with its value
 (`src/factory/applied/settings.ts`), copying a carried file (a script, a skill's files, a schema) byte for byte. `${{ case(settings.<boolean>, '<a>', '<b>') }}`
 is written as `<a>` or `<b>` by the boolean, and a line holding `${{ if settings.<boolean> }}`, `${{ else }}` or `${{ end }}` alone chooses the

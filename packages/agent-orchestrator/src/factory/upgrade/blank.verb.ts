@@ -17,6 +17,7 @@ import { acceptedAtOf, startsJudged, startsWanted } from './suggested.ts';
 import type { AcceptAsked } from '../../../contracts/accepted-triggers.contract.ts';
 import { trustedMoves } from '../applied/from-catalog.verb.ts';
 import { renderedAt } from '../applied/applied.verb.ts';
+import { offeredSettings } from '../settings/declared.verb.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../applied/applied.store.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
 import { workedOn, type Factory, type FactoryTemplate } from '../factory.ts';
@@ -99,7 +100,10 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
   const about = { kind: 'Factory', name } as const;
   const addOns = yield* addOnsWanted([], { factory: name, attach, detach: [], renames, verb, notDone });
   const wanted = startsWanted({ held: [], accept: asked.accept, decline: asked.decline });
-  const render = yield* renderedAt({ source: BLANK, accepts: wanted }, sets, factory.settings ?? {}, addOns);
+  const render = yield* renderedAt(
+    { source: BLANK, accepts: wanted },
+    { sets, held: factory.settings ?? {}, addOns, offered: yield* offeredSettings(factory, home) },
+  );
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({ message: `${verb}: ${name} cannot take it:\n${render.problems.join('\n')}\n${notDone}`, details: about }),

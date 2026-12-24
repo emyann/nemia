@@ -50,7 +50,7 @@ export type WallFound = {
 /** The system's folders a Linux session reads: its programs, libraries, configuration and the resolver's own folder. */
 const LINUX_READS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/etc', '/opt', '/nix', '/snap', '/sys', '/run/systemd/resolve'];
 
-/** One thing to do so the machine can wall: what it does, and the command to type. */
+/** One thing to do so the machine can wall: what it does, and the command to type, whose lines are typed whole where it has several. */
 export type WallFix = { readonly message: string; readonly command: string };
 
 /**
@@ -68,14 +68,35 @@ const INSTALL: readonly WallFix[] = [
   { message: 'install bubblewrap on Arch', command: 'sudo pacman -S bubblewrap' },
 ];
 
-/** The commands that lift Ubuntu 23.10+'s AppArmor restriction on unprivileged user namespaces, which bubblewrap needs. */
+/**
+ * AppArmor's profile that lets bubblewrap make user namespaces, written and loaded by one command. The heredoc goes to `sudo tee`, since a
+ * redirect would be opened by the person's own shell, and its last line stands alone, with nothing after it.
+ */
+const BWRAP_PROFILE = `sudo tee /etc/apparmor.d/bwrap <<'EOF' && sudo apparmor_parser -r /etc/apparmor.d/bwrap
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF`;
+
+/**
+ * The commands that let bubblewrap make a user namespace under Ubuntu 23.10+'s AppArmor restriction, the narrow one first: a profile for
+ * bubblewrap alone, then the switch that lifts the restriction for every program.
+ */
 const APPARMOR: readonly WallFix[] = [
   {
-    message: "lift AppArmor's restriction on user namespaces, which bubblewrap needs (Ubuntu 23.10 and later)",
+    message: 'let bubblewrap alone make user namespaces, by an AppArmor profile (Ubuntu 23.10 and later)',
+    command: BWRAP_PROFILE,
+  },
+  {
+    message: 'let every program of this machine make them instead, not bubblewrap alone, until it restarts',
     command: 'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0',
   },
   {
-    message: 'keep it lifted across restarts',
+    message: 'keep that for every program across restarts',
     command: 'echo kernel.apparmor_restrict_unprivileged_userns=0 | sudo tee /etc/sysctl.d/60-userns.conf',
   },
 ];
@@ -86,8 +107,9 @@ const BWRAP_PROBE = ['--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '-
 /** The command a person runs to see why bubblewrap does not answer. */
 const BY_HAND: WallFix = { message: 'run bubblewrap by hand and read what it says', command: `bwrap ${BWRAP_PROBE.join(' ')}` };
 
-/** Each fix as a sentence: what it does, and its command. */
-const fixWords = (fixes: readonly WallFix[]) => fixes.map((f) => `To ${f.message}: \`${f.command}\`.`).join(' ');
+/** Each fix as a sentence: what it does, and its command, which stands on lines of its own where it has several. */
+const fixWords = (fixes: readonly WallFix[]) =>
+  fixes.map((f) => (f.command.includes('\n') ? `To ${f.message}:\n${f.command}\n` : `To ${f.message}: \`${f.command}\`.`)).join(' ');
 
 /** Why bubblewrap makes no wall here, and what mends it. */
 const bwrapMissing = (program: Exclude<WallFound['program'], 'missing' | 'silent'>, apparmor: string | undefined) => {

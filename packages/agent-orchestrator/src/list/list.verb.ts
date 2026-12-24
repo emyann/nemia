@@ -46,6 +46,7 @@ import { engineWord, killedMemoryOf, parkedOf } from '../views/views-words.ts';
 import { readRun, type RunRead } from '../tick/told.verb.ts';
 import { dutyWords } from '../duty/index.ts';
 import { dutyLateMs } from '../duty/duty.verb.ts';
+import { conditionWaitWords } from '../condition/awaited.ts';
 import { writerOfIn, type ProgramStanding } from '../program/program.ts';
 import { programsOfRuns } from '../program/program.verb.ts';
 import { readPause } from '../pause/pause.store.ts';
@@ -157,6 +158,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     deniedOf: deniedOf(views),
     ...(how.releases === undefined ? {} : { ranOnOf: ranOnOf(views, how.releases) }),
     writerOf: how.programs && writerOfIn(how.programs),
+    waitWordsOf: conditionWaitWords,
     dutyWordsOf: (duty) => dutyWords(duty, { run: run.id, ended: false, now, lateMs, programs: how.programs }),
     now,
     parkedOf: (taskId) => parkedOf(views.get(taskId)),

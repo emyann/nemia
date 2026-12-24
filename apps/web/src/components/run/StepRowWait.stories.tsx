@@ -5,7 +5,11 @@ import { runOf } from '../../../.storybook/fixtures/steps';
 import { waitingStep, type WaitState } from '../../../.storybook/fixtures/waits';
 
 /** A step of a run's page whose check waits on a condition: its line under the row, a story a state, each narrow and wide. */
-const meta: Meta<typeof StepRow> = { title: 'Run/StepRowWait', component: StepRow };
+const meta: Meta<typeof StepRow> = {
+  title: 'Run/StepRowWait',
+  component: StepRow,
+  args: { run: runOf(waitingStep('running')), step: 'design' },
+};
 export default meta;
 type Story = StoryObj<typeof StepRow>;
 

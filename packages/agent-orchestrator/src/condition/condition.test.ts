@@ -6,11 +6,11 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { conditionWaitWords } from './awaited.ts';
 import {
   conditionAsk,
   conditionDueAt,
   byHandOffers,
-  conditionWaitWords,
   overdueConditions,
   personConditions,
   LINK_FORM,

@@ -66,7 +66,7 @@ export const EveryStateNarrow: Story = {
   play: ({ canvasElement }) => oneRow(canvasElement),
 };
 
-/** Its writer down, not started, absent, or silent past the hour: why, and the command, which a press copies. */
+/** Its writer down, not started, absent, or silent past the hour; why, and the command, which a press copies. */
 export const ByHand: Story = {
   render: column(720, BY_HAND),
   play: async ({ canvasElement, userEvent }) => {

@@ -285,7 +285,6 @@ export type ConditionByHand = typeof ConditionByHand.Type;
 /**
  * Why a condition is offered to be written by hand, in a few words: `<program> is down`. Shared by the command line and the board, so both
  * say it alike.
- * @param byHand The offer: why it is made, and the program that writes the condition.
  */
 export const byHandWords = ({ reason, program }: Pick<ConditionByHand, 'reason' | 'program'>) =>
   ({

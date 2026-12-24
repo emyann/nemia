@@ -249,9 +249,12 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is three more for the duties a factory's programs hold in that setup: `duty/index.ts`, `duty/duty.ts` and `duty/duties.ts`, pure,
  * importing nothing but types and touching no disk.
+ *
+ * It is one more for `feed/denied-once.ts`, a refused call as the feed's one-shot: pure, importing nothing but types and
+ * `feed/reason.ts`, which it loads already, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 358, effect: 15 },
+  'agent-orchestrator/run': { all: 359, effect: 15 },
   'agent-orchestrator/workflow': { all: 285, effect: 15 },
 };
 

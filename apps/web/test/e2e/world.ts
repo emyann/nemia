@@ -484,6 +484,32 @@ export function storedCard(name: string) {
   return JSON.parse(inApi('return JSON.stringify(t.cardText(root, input));', name)) as string | null;
 }
 
+/**
+ * The run `id` of the seeded store given the teardown duties `names`, each asked now and held by no program, as a sweep asks them of an
+ * ended run whose program was removed since: what a person may skip with no clock to wait for.
+ * @param id The run's id, whose record is there.
+ * @param names The duties' conditions.
+ */
+export function storeDutiesAsked(id: string, names: readonly string[]) {
+  inApi(
+    "t.plantDuties(root, input.id, input.names.map((name) => ({ name, phase: 'teardown', program: 'removed-since' }))); await t.runDoorAt(root, (door) => door.duties.ask(t.RunId.read(input.id), 'teardown', new Map()));",
+    { id, names },
+  );
+}
+
+/**
+ * Where each duty of the run `id` of the seeded store stands, its mark by its name.
+ * @param id The run's id.
+ */
+export function storedDuties(id: string) {
+  return JSON.parse(
+    inApi(
+      'const duties = await t.runDoorAt(root, (door) => door.duties.of(t.RunId.read(input))); return JSON.stringify(Object.fromEntries(duties.map((duty) => [duty.name, duty.mark])));',
+      id,
+    ),
+  ) as Record<string, string>;
+}
+
 /** The names of the cards the seeded store holds, sorted, as the Card door lists them. */
 export function storedCardNames() {
   return JSON.parse(inApi('return JSON.stringify(t.cardNames(root));')) as string[];

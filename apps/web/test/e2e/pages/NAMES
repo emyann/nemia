@@ -35,6 +35,7 @@ write-skill
 agent-try
 lift
 prune
+skip-duty
 unreadable
 debug-path
 debug-polled

@@ -30,6 +30,7 @@ const QUOTA: Quota = {
   subscription: 'max',
   windows: [{ key: 'five_hour', label: '5-hour', usedPercentage: 12, resetsAt: '2026-11-18T14:00:00.000Z', reset: false, marked: false }],
   last: null,
+  stale: false,
   keepMs: 300_000,
   markAt: 80,
   said: null,

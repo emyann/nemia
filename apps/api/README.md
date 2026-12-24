@@ -45,6 +45,10 @@ of stderr is quoted) and `unknown` (an answer this board does not read — `get_
 Code, and a new version may change it). Under the sentence, the last good reading stays in sight, dimmed and
 dated (`as of 11:20, 25 min ago`), for up to six hours; past that it goes.
 
+**An old reading says so.** A reading taken more than an hour ago (`QUOTA_OLD_MS`) while a run's session ran since is `stale: true` in the
+answer, whatever stopped it being renewed: the machine bar shows its age beside the figure (`week 22% · old 10h 22m`), the gauges and
+`nemia daemon --include quota` say `old`. On a machine whose sessions rest, a reading of any age is still the last word, and is not old.
+
 **`unanswered`: the usage service gave nothing.** Claude Code signed in to a subscription answers
 `rate_limits_available: true` with `rate_limits: null` when Anthropic's usage service did not give it the windows:
 2.1.278's `--debug` log then says `Usage fetch returned a fieldless or non-object body (in-band error)`. The service

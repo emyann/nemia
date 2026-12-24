@@ -834,6 +834,7 @@ const PINNED: Record<string, string[]> = {
     'filesDir',
     'customOf',
     'statsRecorded',
+    'sessionRanSince',
     'statsRun',
     'taskPhasesRead',
     'tickRun',

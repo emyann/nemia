@@ -144,8 +144,12 @@ const workflowHires = Effect.fn('workflowHires')(function* (f: HiringFactory, ho
 /** The folders beside the workflows that hold none: the agents and the skills they share. */
 const NO_WORKFLOW: readonly string[] = ['agents', 'skills'];
 
-/** The workflows `f` offers, each by its name to its folder: its tree's first, then its repository's, then the store's, each once. */
-const offered = Effect.fn('offered')(function* (f: HiringFactory, home: string) {
+/**
+ * The workflows `f` offers, each by its name to its folder: its tree's first, then its repository's, then the store's, each once.
+ * @param f The factory, by its workflows, its tree and its first repository.
+ * @param home The store's root folder.
+ */
+export const offered = Effect.fn('offered')(function* (f: HiringFactory, home: string) {
   const door = yield* WorkflowDoor;
   const holders = [...(f.tree === undefined ? [] : [f.tree]), ...(f.repo === undefined ? [] : [f.repo]), home].map((at) =>
     path.join(at, 'workflows'),

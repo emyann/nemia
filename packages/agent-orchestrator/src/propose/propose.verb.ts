@@ -4,7 +4,8 @@
  * as that kind's spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects'
  * `WorkflowWriteSpec`, each step its keys and note or its whole file, `AgentSpec` with the result schema its `output` carries,
  * `SkillSpec` with the folder's other text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's attached
- * workflows, rules and instruction), never the person's settings nor an agent's custom instructions; each at the version it was
+ * workflows, rules, instruction and the settings its workflows and template declare, judged by `settingsAsked`), never what of a Factory is
+ * the person's nor an agent's custom instructions; each at the version it was
  * read at, still the one served — then its changes, what each does to access (`accessOf`, `accessChange`) and whether the whole
  * widens it, written as a proposal that waits, named by the machinery and proposed by the caller, never by the body.
  */
@@ -19,6 +20,7 @@ import {
   RoleSpec,
   McpServerSpec,
   ProposalCreate,
+  proposedOf,
   type ProposalUndo,
   RESOURCE_PLURALS,
   SkillSpec,
@@ -33,7 +35,9 @@ import {
 import { AlreadyExists, Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
-import { accessChange, accessOf, widenedLines } from './access.ts';
+import { accessChange, accessOf, accessTogether, widenedLines } from './access.ts';
+import type { AccessPair } from './settings-access.ts';
+import { settingsAsked, type SettingsSent } from './settings.verb.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
@@ -42,11 +46,15 @@ import { proposerOf, type ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/index.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
 
-/** What a proposal of the Factory may change: its attached workflows, its rules and its instruction. */
+/**
+ * What a proposal of the Factory may change: its attached workflows, its rules, its instruction and its settings, by name: each one named
+ * set, or taken off where null so its default is read again, and each left out kept.
+ */
 const FactoryProposed = Schema.Struct({
   workflows: Schema.optionalKey(Schema.Array(Schema.String)),
   rules: Schema.optionalKey(Schema.String),
   instruction: Schema.optionalKey(Schema.String),
+  settings: Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])))),
 });
 
 /** Each kind's spec as a proposal carries it. */
@@ -69,7 +77,7 @@ const SPECS = {
  */
 const JUDGED_AGAINST: ReadonlySet<ProposedObject['kind']> = new Set(['Agent', 'Skill', 'Hire', 'Factory']);
 
-/** The person's own settings of a Factory, each with what the person types to change it: no proposal carries one. */
+/** What of a Factory's spec is the person's, each with what the person types to change it: no proposal carries one. */
 const PERSONS_SETTINGS: Readonly<Record<string, string>> = {
   volumes: 'nemia apply -f volume.yaml -n <factory> and nemia delete volumes/<name> -n <factory>',
   harnessSettings: 'nemia edit factories/<factory>',
@@ -89,17 +97,17 @@ export const verbOf = (object: ProposedObject) => object.verb ?? (object.metadat
 const labelOf = (object: ProposedObject) => `${object.kind} ${object.metadata.name}`;
 
 /**
- * Why a Factory or an Agent `object` carries what is the person's, or undefined where it carries none: settings, custom instructions. An
- * Agent's result schema (`output`) is not one: it grants no access, and is written beside the agent with it.
+ * Why a Factory or an Agent `object` carries what is the person's, or undefined where it carries none: a key of `PERSONS_SETTINGS`,
+ * custom instructions. An Agent's result schema (`output`) is not one: it grants no access, and is written beside the agent with it.
  */
 function personsRefusal(object: ProposedObject, label: string, verb: ChangeVerb) {
   const spec = typeof object.spec === 'object' && object.spec !== null ? (object.spec as Record<string, unknown>) : undefined;
   if (object.kind === 'Factory') {
     const setting = spec === undefined ? undefined : Object.keys(spec).find((key) => PERSONS_SETTINGS[key] !== undefined);
     if (setting !== undefined)
-      return `${label}: ${setting} is the person's setting, and no proposal carries it: the person changes it with ${PERSONS_SETTINGS[setting]}.`;
+      return `${label}: ${setting} is the person's, and no proposal carries it: the person changes it with ${PERSONS_SETTINGS[setting]}.`;
     if (verb !== 'update')
-      return `${label}: a proposal changes a factory's wiring, rules and instruction, never makes or removes the factory: say verb update.`;
+      return `${label}: a proposal changes a factory's wiring, rules, instruction and settings, never makes or removes the factory: say verb update.`;
   }
   if (object.kind === 'Agent' && spec !== undefined && 'custom' in spec)
     return `${label}: an agent's custom instructions are the person's, and no proposal carries them: the person writes them with nemia agents custom ${object.metadata.name} --file <path>.`;
@@ -147,8 +155,18 @@ function agentSpecRefusal(object: ProposedObject, label: string) {
 }
 
 /**
+ * Why a Factory's spec carries a key no proposal of one reads, or undefined where it carries none: the schema's decode would drop it, and
+ * the proposal apply with it left out, unsaid.
+ */
+function factorySpecRefusal(object: ProposedObject, label: string) {
+  const unread = Object.keys(recordOf(object.spec) ?? {}).filter((key) => !Object.hasOwn(FactoryProposed.fields, key));
+  if (unread.length === 0) return undefined;
+  return `${label}: its spec carries ${unread.map((key) => `\`${key}\``).join(', ')}, which no proposal changes: those a proposal of a Factory takes are ${Object.keys(FactoryProposed.fields).join(', ')}. The person changes any other with nemia edit factories/${object.metadata.name}.`;
+}
+
+/**
  * Why `object`'s spec is not its kind's, or undefined where it is: the kind's schema, an Agent's key it does not read
- * (`agentSpecRefusal`), a Skill's file at a path out of its folder or given
+ * (`agentSpecRefusal`), a Factory's no proposal reads (`factorySpecRefusal`), a Skill's file at a path out of its folder or given
  * twice (`skillFilesRefusal`), a Workflow's unread key or description (`workflowSpecRefusal`), and a Hire named after its step.
  */
 function specRefusal(object: ProposedObject, label: string) {
@@ -156,6 +174,7 @@ function specRefusal(object: ProposedObject, label: string) {
   if (broken !== null) return `${label}: its spec ${broken}: write it as nemia explain ${RESOURCE_PLURALS[object.kind]}.spec says.`;
   if (object.kind === 'Workflow') return workflowSpecRefusal(object, label);
   if (object.kind === 'Agent') return agentSpecRefusal(object, label);
+  if (object.kind === 'Factory') return factorySpecRefusal(object, label);
   if (object.kind === 'Skill') {
     const files = skillFilesRefusal((object.spec as SkillSpec).files);
     return files === undefined ? undefined : `${label}: ${files}`;
@@ -168,7 +187,7 @@ function specRefusal(object: ProposedObject, label: string) {
 }
 
 /**
- * Why `object` is no object a proposal of `factory` carries, or undefined where it is one: another namespace, a setting of the person's,
+ * Why `object` is no object a proposal of `factory` carries, or undefined where it is one: another namespace, what is the person's,
  * a verb that does not go with what it carries, a spec its kind does not read. Pure.
  * @param object The object proposed.
  * @param factory The factory the proposal is in.
@@ -229,8 +248,21 @@ const proposalNameOf = (proposer: string) => {
 };
 
 /**
- * The change `object` makes, read against what is there now: its resource, name, verb and access. Refused: a creation where something is
- * there already (`Conflict`), a change or removal of nothing (`NotFound`), and one read at a version no longer served (`Conflict`).
+ * The access a Factory `object`'s settings change, each step and file apart, judged as they are asked (`settingsAsked`); none for no
+ * settings.
+ */
+const settingsAccess = (place: ProposalPlace, factory: string, object: ProposedObject) => {
+  const asked = object.kind === 'Factory' ? recordOf(object.spec)?.settings : undefined;
+  return asked === undefined
+    ? Effect.succeed<readonly AccessPair[]>([])
+    : Effect.map(settingsAsked(place.home, factory, asked as SettingsSent), (judged) => judged.access);
+};
+
+/**
+ * The change `object` makes, read against what is there now: its resource, name, verb and access, a Factory's settings judged and
+ * compared step by step beside the rest of it (`settingsAccess`). Refused: settings the factory does not take (`Invalid`); a creation
+ * where something is there already (`Conflict`), a change or removal of nothing (`NotFound`), and one read at a version no longer served
+ * (`Conflict`).
  */
 const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject, judged: boolean) =>
   Effect.gen(function* () {
@@ -266,12 +298,13 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
     const merged = verb === 'delete' ? undefined : mergedSpec(object, now.spec);
     const after =
       verb === 'delete' ? null : accessOf(object.kind, object.metadata.name, yield* folderShaped(place, factory, object, merged, judged));
-    const widened = widenedLines(before, after);
+    const settings = yield* settingsAccess(place, factory, object);
+    const widened = [...new Set([...widenedLines(before, after), ...settings.flatMap((pair) => widenedLines(pair.before, pair.after))])];
     const change: ProposalChange = {
       resource: RESOURCE_PLURALS[object.kind],
       name: object.metadata.name,
       verb,
-      access: accessChange(before, after),
+      access: accessTogether([accessChange(before, after), ...settings.map((pair) => accessChange(pair.before, pair.after))]),
       ...(widened.length > 0 && { widenedBy: widened }),
     };
     return change;
@@ -311,8 +344,8 @@ const workflowAsWritten = (spec: Readonly<Record<string, unknown>>, now: Readonl
 };
 
 /**
- * The spec an object will hold once written: a Factory's parts it names over what it holds; a Workflow's page parts as its apply
- * writes them (`workflowAsWritten`); any other kind's spec whole.
+ * The spec an object will hold once written: a Factory's parts it names over what it holds, its settings name by name (`proposedOf`); a
+ * Workflow's page parts as its apply writes them (`workflowAsWritten`); any other kind's spec whole.
  * @param object The object proposed.
  * @param now The spec the object holds now; undefined where nothing is there.
  */
@@ -321,7 +354,7 @@ export const mergedSpec = (object: ProposedObject, now: unknown) => {
   const was = recordOf(now);
   if (spec === undefined) return object.spec;
   if (object.kind === 'Workflow') return workflowAsWritten(spec, was);
-  return object.kind === 'Factory' && was !== undefined ? { ...was, ...spec } : object.spec;
+  return object.kind === 'Factory' ? proposedOf(object.kind, now, object.spec) : object.spec;
 };
 
 /** A spec read for a proposal, refused (`Invalid`) where it is no proposal's: the body as `ProposalCreate` decodes it. */

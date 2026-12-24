@@ -94,3 +94,26 @@ const widenedBySpec = spec<(before: Access, after: Access | null) => readonly st
 
 /** `widenedBy`'s type, which `src/propose/access.ts` takes. */
 export type WidenedByOf = Implementation<typeof widenedBySpec>;
+
+/** Whether one of `changes` is `change`. */
+const holds = (changes: readonly AccessChange[], change: AccessChange) => changes.some((one) => one === change);
+
+const accessTogetherSpec = spec<(changes: readonly AccessChange[]) => AccessChange>({
+  ensures: {
+    oneWidensAll: {
+      description: 'Changes made together widen access exactly where one of them widens it, whatever the others take away',
+      condition: ({ input: [changes], output }) => (output === 'widens') === holds(changes, 'widens'),
+    },
+    narrowsWithNoneWidening: {
+      description: 'Changes made together narrow access exactly where one of them narrows it and none widens it',
+      condition: ({ input: [changes], output }) => (output === 'narrows') === (!holds(changes, 'widens') && holds(changes, 'narrows')),
+    },
+  },
+});
+
+/**
+ * `accessTogether`'s type, which `src/propose/access.ts` takes: what several changes made by one object of a proposal do to access, a
+ * Factory's settings among them, each step or program they reach judged by itself (`accessChange`), so a mode raised in one step is
+ * never hidden by a further one in another.
+ */
+export type AccessTogetherOf = Implementation<typeof accessTogetherSpec>;

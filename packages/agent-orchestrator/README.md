@@ -4120,9 +4120,13 @@ it reads.
 ### Proposals: a factory's definitions changed by one action, `nemia propose`
 
 A factory's definitions and wiring — its tree's Workflows, Agents and Skills, its Hires and McpServers, and the Factory's attached
-workflows, rules and instruction — change through a Proposal (its store and machine `src/proposal/`, made in `src/propose/`,
+workflows, rules, instruction and settings — change through a Proposal (its store and machine `src/proposal/`, made in `src/propose/`,
 approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/`): the very objects apply takes, each at the
-`resourceVersion` it was read at, never the person's settings. Any agent of a factory proposes in its own (`mayPropose`); a user
+`resourceVersion` it was read at, never what is the person's (volumes, harness settings, cost lines, revisions, template). A Factory's
+`settings` are named one by one: each named is set, `null` takes its value off, each left out is kept. They are judged as proposed and
+again as applied (`settingsAsked`, `src/propose/settings.verb.ts`): a setting nothing declares, a value of another type and one that stops
+a workflow from loading are refused, and the steps, agents, programs and hires are filled with the old settings and the new to say what
+the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
 approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
 that no one grants what they do not hold; or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:

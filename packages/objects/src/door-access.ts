@@ -23,6 +23,7 @@ export {
   objectLines,
   proposedOf,
   setChange,
+  settingsMerged,
   type FieldChange,
   type FieldLine,
   type FieldLineKind,

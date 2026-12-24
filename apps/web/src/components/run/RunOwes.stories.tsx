@@ -45,8 +45,11 @@ type Story = StoryObj<typeof meta>;
 
 /** The boxes of the story, one a width, each checked to hold its rows with nothing past its edge. */
 const boxesOf = async (canvas: HTMLElement) => {
-  const boxes = [...canvas.querySelectorAll<HTMLElement>('[data-run-owes]')];
-  await expect(boxes).toHaveLength(WIDTHS.length);
+  const boxes = await waitFor(async () => {
+    const drawn = [...canvas.querySelectorAll<HTMLElement>('[data-run-owes]')];
+    await expect(drawn).toHaveLength(WIDTHS.length);
+    return drawn;
+  });
   for (const box of boxes) await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   return boxes;
 };

@@ -521,7 +521,10 @@ load where the runtime reads no quantity off it and on a step with no `check:` (
 request alone, admitted by it, and run under the engine's default limit beside it, as a LimitRange's default limit lands on a container
 that names a request alone. One of several `checks:` asks its own `memoryRequest:` where it names one, in place of `checkMemory:`, so a script
 of a second is not counted at what the test suite beside it needs, and the task of a condition written asks none, `'0'`, whatever the step says, so a verdict never waits for room. A check that only waits on another service asks little, and is admitted while sessions that ask more wait.
-Absent, the check asks the daemon's `WF_CHECK_MEMORY_REQUEST` (a Kubernetes quantity, refused above `WF_MEMORY_LIMIT`; `nemia service install --size auto` writes 3 GiB), else its `WF_MEMORY_REQUEST`. Every check is filed at `CHECK_PRIORITY`, above every session's filing and below a person's turn, so a check that waits for memory goes before a newer session and holds its memory against it, and its step's note says `check waits for memory`. What each session of the step asks is its `memoryRequest: 1Gi`, a container's `resources.requests.memory`, apart from its
+Absent, the check asks the daemon's `WF_CHECK_MEMORY_REQUEST` (a Kubernetes quantity, refused above `WF_MEMORY_LIMIT`), which is small
+where unset: `256Mi`, or `WF_MEMORY_LIMIT` where that is lower, never what a session asks. So a heavy check (a build, a typecheck, a test
+suite) names its own amount. A setting may give any of these amounts (`${{ settings.<name> }}`): one left blank on a check names none, and
+one that is no quantity is refused as the workflow loads, by the setting's name (`stepFilled`). Every check is filed at `CHECK_PRIORITY`, above every session's filing and below a person's turn, so a check that waits for memory goes before a newer session and holds its memory against it, and its step's note says `check waits for memory`. What each session of the step asks is its `memoryRequest: 1Gi`, a container's `resources.requests.memory`, apart from its
 limit: refused at load where the runtime reads no quantity off it, above the step's own `memory:`, and on a remote agent
 (`memoryRequestOf`); each session is filed with it beside its limit, admitted by it, and given the engine's default limit where the step
 names no `memory:`. Absent, a session asks the daemon's `WF_MEMORY_REQUEST`, else its limit. A step whose sessions run no test, build or
@@ -560,11 +563,13 @@ for (`nemia retry`, `--round` among it: a `Retry` or a `Round` `by: 'ask'`) and 
 `ASKED_PRIORITY` (`status.ts`), above every filing of the work and below Nemia's own session; the run's own tries, a loop's `again`, a
 merge's round and every check keep their momentum. The engine keeps room for that priority (`keptRoom`, `storeAdmission`): `WF_KEPT_TURNS`
 places per pool beyond `WF_MAX_CONCURRENT` (1 when unset, 0 for none), and as many of a session's default ask of the machine's memory
-(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into. Nothing running is stopped for it. A queued step or
+(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check may start in that memory, never in a
+kept place (`memoryLentTo`): it ends and gives it back, where a session or a program would hold it. Nothing running is stopped for it. A queued step or
 upgrade says why it waits, served as closed words (`queuedFor`: memory, a slot, or, for a step alone, the store paused) and said in `nemia get runs`'s note:
 `waits for memory: needs 2Gi, 1.5Gi free, 2.5Gi kept for a person's turn (WF_KEPT_TURNS)`, or `waits for the store to resume: paused
 (nemia resume)`.
-`nemia service install --size auto` writes a request that fits the machine, for the sessions and for a check; `nemia doctor` says when the
+`nemia service install --size auto` writes a request for the sessions that fits the machine with 3 GiB of room for one heavy check beside
+them, and leaves `WF_CHECK_MEMORY_REQUEST` at its default; `nemia doctor` says when the
 settings a daemon runs under cannot fit it (`memory-fit`: every session at once and one check beside them). Admission bounds what starts, not what grows, so on systemd `--size auto` also writes
 `<name>-sessions.slice` beside the unit, its `MemoryMax=` at what the machine allocates (its memory less the floor), and points
 `WF_CGROUP_PARENT` at it: sessions that grow together toward their limits are killed inside that slice, never the daemon or the

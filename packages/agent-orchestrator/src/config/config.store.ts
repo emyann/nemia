@@ -125,7 +125,10 @@ const memory = quantity('WF_MEMORY_LIMIT');
 /** `WF_MEMORY_REQUEST`: a quantity; undefined, each session asking its limit, unset or blank. */
 const request = quantity('WF_MEMORY_REQUEST');
 
-/** `WF_CHECK_MEMORY_REQUEST`: a quantity; undefined, each check asking what a session does, unset or blank. */
+/** What a check asks of the machine where nothing names an amount: above the highest peak measured of a check that only reads a folder. */
+const CHECK_REQUEST = '256Mi';
+
+/** `WF_CHECK_MEMORY_REQUEST`: a quantity; undefined, the small default (`CHECK_REQUEST`), unset or blank. */
 const checkRequest = quantity('WF_CHECK_MEMORY_REQUEST');
 
 /** `WF_MEMORY_RESERVED`: a quantity; undefined, the default floor, unset or blank. */
@@ -338,11 +341,14 @@ export const memoryRequest = (env: Env) => {
   return value;
 };
 
+/** Whether the quantity `asked` is more than the quantity `held`; not where the runtime reads no bytes off either. */
+const isAbove = (asked: string, held: string) => (memoryBytesOf(asked) ?? 0) > (memoryBytesOf(held) ?? Infinity);
+
 /**
- * `WF_CHECK_MEMORY_REQUEST`, the memory every check the daemon files asks of the machine when its step names no `checkMemory:`, which the
- * runtime admits it by: a Kubernetes quantity, as written, or undefined — a check asks what a session does (`WF_MEMORY_REQUEST`) — when
- * unset, empty or blank. Refused in the runtime's words when it is anything else, and when it is above `WF_MEMORY_LIMIT`, since no task may
- * ask more than it may hold.
+ * `WF_CHECK_MEMORY_REQUEST`, the memory every check the daemon files asks of the machine when neither it nor its step names an amount
+ * (`memoryRequest:`, `checkMemory:`), which the runtime admits it by: a Kubernetes quantity, as written; or, unset, empty or blank, the
+ * small default (`CHECK_REQUEST`), or `WF_MEMORY_LIMIT` where that is lower. A heavy check names its own. Refused in the runtime's words
+ * when it is anything else, and when it is above `WF_MEMORY_LIMIT`, since no task may ask more than it may hold.
  * @param env The environment the variable is read from, as `process.env` holds it; its `WF_MEMORY_LIMIT` is read too.
  */
 export const checkMemoryRequest = (env: Env) => {
@@ -351,15 +357,13 @@ export const checkMemoryRequest = (env: Env) => {
     'WF_CHECK_MEMORY_REQUEST',
     env,
     (said) =>
-      `WF_CHECK_MEMORY_REQUEST=${said} is not a check's memory request: ${memoryQuantityRefusal(said.trim()) ?? ''} It is what each check asks of the machine, which the daemon admits it by, when its step names no \`checkMemory:\`, a Kubernetes quantity: WF_CHECK_MEMORY_REQUEST=3072Mi — or unset, for a check to ask what a session does.`,
+      `WF_CHECK_MEMORY_REQUEST=${said} is not a check's memory request: ${memoryQuantityRefusal(said.trim()) ?? ''} It is what each check asks of the machine, which the daemon admits it by, when neither it nor its step names an amount, a Kubernetes quantity: WF_CHECK_MEMORY_REQUEST=512Mi — or unset, for ${CHECK_REQUEST}.`,
   );
   const limit = memoryLimit(env);
-  if (value === undefined || limit === undefined) return value;
-  const asked = memoryBytesOf(value);
-  const held = memoryBytesOf(limit);
-  if (asked !== undefined && held !== undefined && asked > held)
+  if (value === undefined) return limit !== undefined && isAbove(CHECK_REQUEST, limit) ? limit : CHECK_REQUEST;
+  if (limit !== undefined && isAbove(value, limit))
     throw new Invalid({
-      message: `WF_CHECK_MEMORY_REQUEST=${value} is above WF_MEMORY_LIMIT=${limit}: a check cannot ask more than it may hold. Lower WF_CHECK_MEMORY_REQUEST to WF_MEMORY_LIMIT or under (WF_CHECK_MEMORY_REQUEST=3072Mi), or raise WF_MEMORY_LIMIT.`,
+      message: `WF_CHECK_MEMORY_REQUEST=${value} is above WF_MEMORY_LIMIT=${limit}: a check cannot ask more than it may hold. Lower WF_CHECK_MEMORY_REQUEST to WF_MEMORY_LIMIT or under (WF_CHECK_MEMORY_REQUEST=${limit}), or raise WF_MEMORY_LIMIT.`,
       details: { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_CHECK_MEMORY_REQUEST' }] },
     });
   return value;
@@ -531,7 +535,7 @@ export type Settings = {
   readonly metricsHourDays: number | undefined;
   readonly memoryLimit: string | undefined;
   readonly memoryRequest: string | undefined;
-  readonly checkMemoryRequest: string | undefined;
+  readonly checkMemoryRequest: string;
   readonly memoryReserved: string | undefined;
   readonly cgroupParent: string | undefined;
   readonly defaultFactoryStarts: boolean;

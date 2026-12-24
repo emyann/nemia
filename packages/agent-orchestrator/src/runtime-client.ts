@@ -228,14 +228,19 @@ export const unreadableJournal = (err: unknown) => {
 export const MACHINE_HARNESS = 'machine';
 
 /**
+ * The harness a step's checks are filed on, and the pool they count in, which the memory kept for a person's turn is lent to (`keptOf`).
+ */
+export const CHECK_HARNESS = 'check';
+
+/**
  * The engine's harnesses: each a step runs on (`STEP_HARNESSES`, the runtime's that run a brief), as the runtime configures it by default
- * (`DEFAULT_HARNESSES`), then the run's `check`: the runtime's command harness, under the name checks have always run under, so the
- * runtime keeps their streams in `runs/check/` and a check filed before it reads the same. It runs a step's `check:` command as the
- * task's `config` gives it (`checkArgv`, `src/check/check.ts`). Then the runtime's command harness under its own name, `command`, on
- * which a command node (`fileCommand`) and a script condition (`fileScripts`) are filed; the same harness as `program`, on which a
- * factory's programs are filed, in a pool the engine gives no ceiling (`ceilingOf`), so programs never wait behind each other or behind
- * scripts and checks; and as `machine` (`MACHINE_HARNESS`), on which a need's fix (`startFix`) and a server's upgrade (`startUpgrade`) are
- * filed.
+ * (`DEFAULT_HARNESSES`), then the run's `check` (`CHECK_HARNESS`): the runtime's command harness, under the name checks have always run
+ * under, so the runtime keeps their streams in `runs/check/` and a check filed before it reads the same. It runs a step's `check:`
+ * command as the task's `config` gives it (`checkArgv`, `src/check/check.ts`). Then the runtime's command harness under its own name,
+ * `command`, on which a command node (`fileCommand`) and a script condition (`fileScripts`) are filed; the same harness as `program`, on
+ * which a factory's programs are filed, in a pool the engine gives no ceiling (`ceilingOf`), so programs never wait behind each other or
+ * behind scripts and checks; and as `machine` (`MACHINE_HARNESS`), on which a need's fix (`startFix`) and a server's upgrade
+ * (`startUpgrade`) are filed.
  *
  * `program` and `machine` are `privileged`: they run on the host where the engine walls the rest. A program is the factory's own and may
  * hold a sign-in no session is given, and a fix or an upgrade changes the machine from the store's folder, which a wall refuses. No step,
@@ -249,7 +254,7 @@ export const MACHINE_HARNESS = 'machine';
  * harness is a pool of its own, so a fix or a script condition never waits behind a run's checks, nor a check behind them.
  */
 export const HARNESSES: Readonly<Record<string, HarnessConfig>> & {
-  readonly check: typeof commandHarness & { readonly name: string };
+  readonly [CHECK_HARNESS]: typeof commandHarness & { readonly name: string };
   readonly command: typeof commandHarness;
   readonly program: typeof commandHarness & { readonly name: string; readonly privileged: true };
   readonly [MACHINE_HARNESS]: typeof commandHarness & { readonly name: string; readonly privileged: true };
@@ -260,7 +265,7 @@ export const HARNESSES: Readonly<Record<string, HarnessConfig>> & {
       return config === undefined ? [] : [[name, config]];
     }),
   ),
-  check: { ...commandHarness, name: 'check' },
+  [CHECK_HARNESS]: { ...commandHarness, name: CHECK_HARNESS },
   command: commandHarness,
   [PROGRAM_HARNESS]: { ...commandHarness, name: PROGRAM_HARNESS, privileged: true },
   [MACHINE_HARNESS]: { ...commandHarness, name: MACHINE_HARNESS, privileged: true },
@@ -511,8 +516,9 @@ export const storeAdmission = (root: string, config: Settings, totalBytes: () =>
 /**
  * The room the engine keeps for a person's turn, the turns at `ASKED_PRIORITY` or above: `WF_KEPT_TURNS` places in each pool beyond the
  * ceiling, and as many of a session's default ask of the machine's memory (`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), or places alone
- * where neither is set. None where `WF_KEPT_TURNS` is 0, or where a variable it reads is refused, as `ceilingOf` gives no ceiling: the tick
- * refuses its pass on the same read.
+ * where neither is set. That memory is lent to the checks (`CHECK_HARNESS`), which end and give it back; never to a session, nor to a
+ * program, whose task never ends. None where `WF_KEPT_TURNS` is 0, or where a variable it reads is refused, as `ceilingOf` gives no
+ * ceiling: the tick refuses its pass on the same read.
  */
 const keptOf = (config: Settings) => {
   try {
@@ -521,7 +527,11 @@ const keptOf = (config: Settings) => {
     const ask = config.memoryRequest ?? config.memoryLimit;
     const bytes = ask === undefined ? undefined : memoryBytesOf(ask);
     return {
-      keptRoom: { priority: ASKED_PRIORITY, sessions, ...(bytes === undefined ? {} : { memory: String(sessions * bytes) }) },
+      keptRoom: {
+        priority: ASKED_PRIORITY,
+        sessions,
+        ...(bytes === undefined ? {} : { memory: String(sessions * bytes), memoryLentTo: [CHECK_HARNESS] }),
+      },
     };
   } catch (err) {
     if (isRefusal(err)) return {};

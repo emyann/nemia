@@ -640,7 +640,8 @@ export const RAISED_AFTER_MS = 30 * 60_000;
  * The priority every check of a step is filed at, a command check and a condition check: above every session's filing (`MOMENTUM` and
  * below) and below a person's turn (`ASKED_PRIORITY`). A check that waits for memory then goes before a newer session and holds its
  * memory against every session behind it (the runtime's admission holds a waiter's need against lower priorities), so a run's check, which
- * the step's work has waited for, is never starved by sessions that take the room one after another.
+ * the step's work has waited for, is never starved by sessions that take the room one after another. A check may start in the memory kept
+ * for a person's turn, never in its place (`keptOf`, `src/runtime-client.ts`).
  */
 export const CHECK_PRIORITY = 2;
 
@@ -655,8 +656,8 @@ export const PROGRAM_PRIORITY = 10;
  * The priority of a turn a person is waiting on: the next turn after they answered a step, a try or a round they asked for (a `Retry` or
  * a `Round` `by: 'ask'`), and an upgrade they started. Above every filing of the work and its programs (`PROGRAM_PRIORITY` and below),
  * below Nemia's own session, so it goes before every waiting task but hers; and the threshold of the room the engine keeps for such turns
- * (`keptRoom`, `WF_KEPT_TURNS`), which nothing below it takes. Nothing running is stopped for it, and it is read at admission and nowhere
- * else.
+ * (`keptRoom`, `WF_KEPT_TURNS`), whose places nothing below it takes, and whose memory only a check does. Nothing running is stopped for
+ * it, and it is read at admission and nowhere else.
  */
 export const ASKED_PRIORITY = 1000;
 

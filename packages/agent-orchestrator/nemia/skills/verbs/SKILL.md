@@ -733,9 +733,9 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                in flight of its sessions, stops that pid and starts the service
                                (checks and jobs run on, as nemia service restart --help says).
                                --size auto: the sessions at once and each one's memory limit and
-                               request, and what a check asks, read off this machine
-                               (WF_MAX_CONCURRENT, WF_MEMORY_LIMIT, WF_MEMORY_REQUEST,
-                               WF_CHECK_MEMORY_REQUEST; no memory one on macOS), each but one --env
+                               request, read off this machine with room for a heavy check
+                               (WF_MAX_CONCURRENT, WF_MEMORY_LIMIT, WF_MEMORY_REQUEST;
+                               no memory one on macOS), each but one --env
                                gives; the floor kept, WF_MEMORY_RESERVED, is its default (an eighth
                                of the machine, 1 GiB at least). On systemd it also writes
                                <name>-sessions.slice, its MemoryMax at the machine less that floor,

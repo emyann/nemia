@@ -1,12 +1,13 @@
 /**
- * How much work a machine takes (`sizedFor`): the sessions at once, the memory limit and the request of each, the request of a check, and
- * the floor kept for the daemon and the machine, read off its memory and CPUs when `nemia service install --size auto` writes its unit
- * (`WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`, `WF_CHECK_MEMORY_REQUEST`; the floor, `WF_MEMORY_RESERVED`, is its
- * default and not written). Each session asks its share of the memory (`MIB_PER_SESSION`), a check asks its own (`MIB_PER_CHECK`),
- * the requests of all the sessions and one check beside them fit the machine less the floor (`reservedFor`), one CPU is left to the
- * daemon and the machine, and each is held under half the machine. And whether the settings a daemon runs under fit its machine
- * (`memoryFit`), and whether the slice its sessions run under holds them to what the machine allocates (`ceilingFit`), each of which
- * `nemia doctor` says. Pure: the verbs read the machine (`os.totalmem()`, `os.availableParallelism()`).
+ * How much work a machine takes (`sizedFor`): the sessions at once, the memory limit and the request of each, the room left for a heavy
+ * check, and the floor kept for the daemon and the machine, read off its memory and CPUs when `nemia service install --size auto` writes
+ * its unit (`WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`; the floor, `WF_MEMORY_RESERVED`, and what a check that names
+ * nothing asks, `WF_CHECK_MEMORY_REQUEST`, are their defaults and not written). Each session asks its share of the memory
+ * (`MIB_PER_SESSION`), a heavy check has its own room (`MIB_PER_CHECK`), the requests of all the sessions and one such check fit the
+ * machine less the floor (`reservedFor`), one CPU is left to the daemon and the machine, and each is held under half the machine. And
+ * whether the settings a daemon runs under fit its machine (`memoryFit`), and whether the slice its sessions run under holds them to
+ * what the machine allocates (`ceilingFit`), each of which `nemia doctor` says. Pure: the verbs read the machine (`os.totalmem()`,
+ * `os.availableParallelism()`).
  */
 import type { CeilingFitOf, Machine, MemoryFit, MemoryFitOf, SizedFor } from '../../contracts/sizing.contract.ts';
 
@@ -15,7 +16,7 @@ export type { Machine as MachineSize, MemoryFit };
 /** The machine's memory each session asks on average, in MiB: the contract's own number, which a law reads. */
 const MIB_PER_SESSION = 2560;
 
-/** The machine's memory each check asks, in MiB: the contract's own number, which a law reads. */
+/** The machine's memory a heavy check asks, in MiB: the contract's own number, which a law reads. */
 const MIB_PER_CHECK = 3072;
 
 /**
@@ -25,7 +26,7 @@ const MIB_PER_CHECK = 3072;
 export const reservedFor = (memoryMiB: number) => Math.max(1024, Math.floor(memoryMiB / 8));
 
 /**
- * The sessions at once, the limit and the request of each, the request of a check and the floor kept, in MiB, on a machine of
+ * The sessions at once, the limit and the request of each, the room for a heavy check and the floor kept, in MiB, on a machine of
  * `memoryMiB` and `cpus`.
  * @param machine The machine's memory, in MiB, and its CPUs.
  */
@@ -46,11 +47,12 @@ export const sizedFor: SizedFor = (machine) => {
 
 /**
  * Whether `configured` fits its machine: each session counted at its request, else its limit, as Kubernetes defaults a request, and
- * none where it has neither (`uncounted`); the sessions at once and a check beside them (at the checks' own request, else a session's
- * ask; with one session at once, the session alone) over what the machine allocates (its memory less the floor), with how many
- * sessions would fit beside the check — fewer than are
+ * none where it has neither (`uncounted`); the sessions at once and a check beside them (at the
+ * checks' default request; with one session at once, the session alone) over what the machine allocates (its memory less the floor),
+ * with how many sessions would fit beside the check — fewer than are
  * set; or, where they fit, one session's limit over it. `asked * 1` is `asked`: tsverify divides no value read off `number | null`,
- * even narrowed, and reads the product as a number.
+ * even narrowed, and reads the product as a number; the check's `* 1` is the same shape, without which the solver runs out of time on
+ * how many sessions fit.
  * @param configured The sessions at once, the limit and the request of each, the request of a check and the machine's memory and floor,
  *   in bytes; a limit or a request null where none is set.
  */
@@ -58,7 +60,7 @@ export const memoryFit: MemoryFitOf = (configured) => {
   const asked = configured.requestBytes ?? configured.limitBytes;
   if (asked === null) return { verdict: 'uncounted' };
   const per = asked * 1;
-  const check = (configured.checkRequestBytes ?? asked) * 1;
+  const check = configured.checkRequestBytes * 1;
   const room = configured.totalBytes - configured.reservedBytes;
   const beside = configured.maxConcurrent === 1 ? room : room - check;
   if (beside < 0) return { verdict: 'over', perSessionBytes: per, perCheckBytes: check, sessionsFit: 0, allocatableBytes: room };

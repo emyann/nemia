@@ -83,19 +83,21 @@ describe("`storeAdmission`: the room kept for a person's turn, WF_KEPT_TURNS pla
     root = scratch('wf-kept-');
   });
   const keptOf = (env: Record<string, string>) => storeAdmission(root, settingsOf(env), () => 16 * GI).keptRoom;
-  test('unset: one turn, and its memory the default request', () =>
+  test('unset: one turn, and its memory the default request, lent to the checks', () =>
     assert.deepEqual(keptOf({ WF_MEMORY_LIMIT: '8Gi', WF_MEMORY_REQUEST: '2560Mi' }), {
       priority: ASKED_PRIORITY,
       sessions: 1,
       memory: String(2560 * 2 ** 20),
+      memoryLentTo: ['check'],
     }));
   test('two turns, no request: twice the limit', () =>
     assert.deepEqual(keptOf({ WF_KEPT_TURNS: '2', WF_MEMORY_LIMIT: '4Gi' }), {
       priority: ASKED_PRIORITY,
       sessions: 2,
       memory: String(8 * GI),
+      memoryLentTo: ['check'],
     }));
-  test('no ask set: places alone', () => assert.deepEqual(keptOf({}), { priority: ASKED_PRIORITY, sessions: 1 }));
+  test('no ask set: places alone, lent to none', () => assert.deepEqual(keptOf({}), { priority: ASKED_PRIORITY, sessions: 1 }));
   test('0, or refused: none kept', () => {
     assert.equal(keptOf({ WF_KEPT_TURNS: '0' }), undefined);
     assert.equal(keptOf({ WF_KEPT_TURNS: 'x' }), undefined);

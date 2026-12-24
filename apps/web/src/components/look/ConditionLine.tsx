@@ -135,7 +135,7 @@ export function ConditionLine({
         <Disclosure>
           <div className="flex min-w-0 items-start gap-1">
             {head}
-            <DisclosureTrigger className="-my-0.5 min-h-7 w-auto shrink-0 gap-0 rounded-shape-extra-small px-0.5 py-0">
+            <DisclosureTrigger className="-my-0.5 min-h-7 w-auto shrink-0 gap-0 px-0.5 py-0">
               <span className="sr-only">What {line.name} says</span>
             </DisclosureTrigger>
           </div>

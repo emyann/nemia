@@ -108,17 +108,17 @@
     },
     {
       "term": "Label values",
-      "meaning": "the values each label key a factory names takes on its cards and runs (`labelValues`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.labelValues`, `key=value` words apart by whitespace, often a parameter's value (`labelValuesOf`, in `packages/agent-orchestrator/src/label-spelling/label-spelling.ts`). A filing, an apply, a label and a start that give such a key another value are refused `Invalid` before anything is written, naming the values it takes (`labelValuesRefused`, proved by `packages/agent-orchestrator/contracts/label-values.contract.ts`); a key it names not is free, and a value already standing is never judged by a later write. Served on the factory's `spec.labelValues`.",
+      "meaning": "the values each label key a factory names takes on its cards and runs (`labelValues`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.labelValues`, `key=value` words apart by whitespace, often a setting's value (`labelValuesOf`, in `packages/agent-orchestrator/src/label-spelling/label-spelling.ts`). A filing, an apply, a label and a start that give such a key another value are refused `Invalid` before anything is written, naming the values it takes (`labelValuesRefused`, proved by `packages/agent-orchestrator/contracts/label-values.contract.ts`); a key it names not is free, and a value already standing is never judged by a later write. Served on the factory's `spec.labelValues`.",
       "type": "LabelValueRule"
     },
     {
       "term": "Required labels",
-      "meaning": "the label keys every card of a factory carries (`requiredLabels`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.requiredLabels`, keys apart by whitespace, often a parameter's value (`requiredLabelsOf`, in `packages/agent-orchestrator/src/label-spelling/label-spelling.ts`); a key no label can take is refused where the list is set. A card that lacks one is filed, written and labelled all the same and answers a warning, `status.labelsMissing` on the Card and `labelsMissing` on a label edit, each key with the values the factory takes for it (`labelsMissing`, proved by `packages/agent-orchestrator/contracts/label-required.contract.ts`), worked out on every read and never written on the card. Served on the factory's `spec.requiredLabels`.",
+      "meaning": "the label keys every card of a factory carries (`requiredLabels`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.requiredLabels`, keys apart by whitespace, often a setting's value (`requiredLabelsOf`, in `packages/agent-orchestrator/src/label-spelling/label-spelling.ts`); a key no label can take is refused where the list is set. A card that lacks one is filed, written and labelled all the same and answers a warning, `status.labelsMissing` on the Card and `labelsMissing` on a label edit, each key with the values the factory takes for it (`labelsMissing`, proved by `packages/agent-orchestrator/contracts/label-required.contract.ts`), worked out on every read and never written on the card. Served on the factory's `spec.requiredLabels`.",
       "type": "LabelMissing"
     },
     {
       "term": "Radius",
-      "meaning": "the files a branch changes that a factory's team wants shown at `nemia decide`, three lists of globs (`radius`: `agentFacing`, `checkAffecting`, `lessons`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.radius`, each list whitespace-apart words, often a parameter's value (`renderedSettings`, in `packages/agent-orchestrator/src/factory/applied/render.ts`). A factory that sets none flags nothing: the core names no file. Served on the factory's `spec.radius`; `?sensitive=` overrides `checkAffecting` for one call.",
+      "meaning": "the files a branch changes that a factory's team wants shown at `nemia decide`, three lists of globs (`radius`: `agentFacing`, `checkAffecting`, `lessons`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.radius`, each list whitespace-apart words, often a setting's value (`renderedSettings`, in `packages/agent-orchestrator/src/factory/applied/render.ts`). A factory that sets none flags nothing: the core names no file. Served on the factory's `spec.radius`; `?sensitive=` overrides `checkAffecting` for one call.",
       "type": "Factory"
     },
     {
@@ -405,18 +405,30 @@
       "type": "RepositoryMadeRead"
     },
     {
-      "term": "Followed parameter",
-      "meaning": "a template's boolean parameter declared with `whenOrigin: <host>`: a templated factory's first writable volume sets it, true where that volume was cloned from the host and false otherwise, and no later volume touches it, it is the person's by then (`originParams`, proved by `packages/agent-orchestrator/contracts/origin-params.contract.ts`, in `packages/agent-orchestrator/src/factory/volume/origin-params.ts`). The Factory's `commands.follow` says the line that sets it true.",
-      "type": "OriginParams"
+      "term": "Followed setting",
+      "meaning": "a template's boolean setting declared with `whenOrigin: <host>`: a templated factory's first writable volume sets it, true where that volume was cloned from the host and false otherwise, and no later volume touches it, it is the person's by then (`originParams`, proved by `packages/agent-orchestrator/contracts/origin-params.contract.ts`, in `packages/agent-orchestrator/src/factory/volume/origin-params.ts`). The Factory's `commands.follow` says the line that sets it true.",
+      "type": "OriginParams",
+      "retired": [
+        {
+          "spelling": "Followed parameter",
+          "card": "board: The welcome says settings"
+        }
+      ]
     },
     {
-      "term": "Asked parameter",
-      "meaning": "a template's parameter declared with `ask: true`: the template asks it of a person applying it, so the board's welcome draws its field open, where every other parameter no volume sets is folded under More parameters; never a followed parameter, which the volume sets (`TemplateSetting`, `packages/agent-orchestrator/src/template/layout.ts`, served as `objects`' `TemplateParameter`, `packages/objects/src/template.ts`, refused with `whenOrigin` by `packages/agent-orchestrator/src/template/check.ts`, drawn by `apps/web/src/lib/templateParameters.ts`).",
-      "type": "TemplateSetting"
+      "term": "Asked setting",
+      "meaning": "a template's setting declared with `ask: true`: the template asks it of a person applying it, so the board's welcome draws its field open, where every other setting no volume sets is folded under More settings; never a followed setting, which the volume sets (`TemplateSetting`, `packages/agent-orchestrator/src/template/layout.ts`, served as `objects`' `TemplateSetting`, `packages/objects/src/template.ts`, refused with `whenOrigin` by `packages/agent-orchestrator/src/template/check.ts`, drawn by `apps/web/src/lib/templateSettings.ts`).",
+      "type": "TemplateSetting",
+      "retired": [
+        {
+          "spelling": "Asked parameter",
+          "card": "board: The welcome says settings"
+        }
+      ]
     },
     {
       "term": "Setting group",
-      "meaning": "an optional heading a setting's declaration names, `group: <heading>`, in the manifest's `spec.settings` or on a workflow's page, where every place that declares one setting names the same group and a blank one is refused (`SettingDeclaration`, `packages/agent-orchestrator/src/setting/setting.ts`, checked by `packages/agent-orchestrator/src/template/check.ts`, served as `TemplateParameter.group`, `packages/objects/src/template.ts`). A template's settings are read under its groups in the order it first names them, the settings of no group after them; a template that names none reads as a flat list.",
+      "meaning": "an optional heading a setting's declaration names, `group: <heading>`, in the manifest's `spec.settings` or on a workflow's page, where every place that declares one setting names the same group and a blank one is refused (`SettingDeclaration`, `packages/agent-orchestrator/src/setting/setting.ts`, checked by `packages/agent-orchestrator/src/template/check.ts`, served as `TemplateSetting.group`, `packages/objects/src/template.ts`). A template's settings are read under its groups in the order it first names them, the settings of no group after them; a template that names none reads as a flat list.",
       "type": "SettingDeclaration"
     },
     {

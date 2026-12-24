@@ -368,10 +368,10 @@ export const fileUpgrade = async (name: string, ask: FactoryUpgradeWrite) => {
 export const createFactory = (name: string) => factories.create({ name });
 
 /**
- * Make the factory `name` from the builtin template `template`, with no volume, each parameter `sets` gives and every other at its
+ * Make the factory `name` from the builtin template `template`, with no volume, each setting `sets` gives and every other at its
  * default: what the filing answered. `sets` is sent only where it holds a word, so a make that gives none sends the template alone.
  * Rejects with a `WriteRefusal` in the package's words: a name it does not take, a factory of that name already filed, a template it
- * cannot read, a parameter's value it refuses.
+ * cannot read, a setting's value it refuses.
  * @param name The factory's name.
  * @param template The builtin template's name.
  * @param sets The template's settings as `--set` words, `<key>=<value>`.

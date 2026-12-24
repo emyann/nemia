@@ -68,7 +68,7 @@ export const settingsOf = (template: Template, factory: Factory) => ({
   factory: factory.name,
   resourceVersion: 'factory-1',
   savesApproved: true,
-  settings: Object.entries(template.spec.parameters).map(([name, { type, description, group, default: fallback }]) =>
+  settings: Object.entries(template.spec.settings).map(([name, { type, description, group, default: fallback }]) =>
     setting(name, { type, description, group: group ?? null, default: fallback ?? null, value: factory.template?.settings[name] ?? null }),
   ),
   unread: [],

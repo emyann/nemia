@@ -584,7 +584,7 @@ export const FactoryCommands = Schema.Struct({
   follow: Schema.optionalKey(
     Schema.Struct({
       host: Schema.String.annotate({ description: 'The host the factory follows, as its template declares it (whenOrigin).' }),
-      parameter: Schema.String.annotate({
+      setting: Schema.String.annotate({
         description: "The template's boolean setting, or the add-on it starts with, that follows the host.",
       }),
       line: Schema.String.annotate({

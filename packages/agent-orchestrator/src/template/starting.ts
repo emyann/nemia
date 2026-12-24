@@ -4,7 +4,7 @@
  * refuses an entry against the builtin add-on of its name (`startingRefusal`), typed by `contracts/starting-add-on.contract.ts`.
  * What the add-ons break once assembled with the template is `assembledTree`'s (`starting.verb.ts`).
  */
-import type { TemplateParameterType } from 'objects';
+import type { SettingType } from 'objects';
 import type {
   ShippedAddOn,
   StartingAddOn,
@@ -100,7 +100,7 @@ export function startingAddOnsIn(folder: ReadFolder) {
           return read === undefined ? [] : [{ key, value: read }];
         })
       : [];
-    const settings = values.map(({ key, value }) => ({ key, kind: typeof value as TemplateParameterType }));
+    const settings = values.map(({ key, value }) => ({ key, kind: typeof value as SettingType }));
     return [
       {
         at,

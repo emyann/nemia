@@ -55,7 +55,7 @@ export const templateAgentsQuery = (name: string) =>
   });
 
 /**
- * The template the factory `name` applied: its description, parameters, hires and the names of what it brings.
+ * The template the factory `name` applied: its description, settings, hires and the names of what it brings.
  * @param name The factory's name.
  */
 export const appliedTemplateQuery = (name: string) =>

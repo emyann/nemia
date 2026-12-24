@@ -32,7 +32,7 @@ export function unrenderedRefusal(asked: UnrenderedAsked, read: Unrendered) {
   const about = { kind: 'Factory', name: factory.name } as const;
   if (read.addOns === undefined) {
     const { length } = read.problems;
-    const hint = read.settingRefused ? '; give a parameter the version requires with --set <key>=<value>' : '';
+    const hint = read.settingRefused ? '; give a setting the version requires with --set <key>=<value>' : '';
     return new Invalid({
       message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${length} problem${length === 1 ? '' : 's'}${hint}:\n${read.problems.join('\n')}\n${notDone}`,
       details: read.settingRefused ? { ...about, causes: [{ reason: 'FieldValueInvalid', field: 'settings' }] } : about,

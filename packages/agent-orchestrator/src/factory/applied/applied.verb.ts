@@ -161,7 +161,10 @@ export const renderedAt = Effect.fn('renderedAt')(function* (template: TemplateA
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
   if (!addOns.length && template.from === undefined) return acceptedInto(rendered, template.accepts) satisfies RenderedAt | Unrendered;
   const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
-  if (problems.length) return { problems, version: rendered.version, name: rendered.name } satisfies RenderedAt | Unrendered;
+  if (problems.length) {
+    const { version, name, declared, offered } = rendered;
+    return { problems, version, name, settings: { declared, offered } } satisfies RenderedAt | Unrendered;
+  }
   const { source, from } = template;
   const lock = lockText(
     { name: rendered.name, source, version: rendered.version, digest: read.digest, ...(from === undefined ? {} : { from }) },
@@ -202,15 +205,12 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
   const declared = declaredSettings(read.folder, read.text);
   const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given, offered);
   const { settings: params, refusals } = resolveSettings(declared, sets, offered);
+  const unrendered = { version: spec.version, name: read.name, settings: { declared, offered } };
   if (refusals.length)
-    return { problems: refusals, version: spec.version, name: read.name, settingRefused: true } satisfies RenderedAt | Unrendered as
-      | RenderedAt
-      | Unrendered;
+    return { problems: refusals, ...unrendered, settingRefused: true } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const rendered = renderFactory(read, params, BUILTIN_WORKFLOW_NAMES);
   if (rendered.refusals.length)
-    return { problems: rendered.refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as
-      | RenderedAt
-      | Unrendered;
+    return { problems: rendered.refusals, ...unrendered } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const entries: Entry[] = [
     ...rendered.files.map((file) => ({ path: file.path, bytes: Buffer.from(file.text) })),
     ...rendered.copies.map((copy) => {
@@ -346,7 +346,7 @@ function appliedOf(factory: Factory & { template: FactoryTemplate }, base: strin
       'Applied',
       false,
       'ParamsChanged',
-      `The settings in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the parameters, nemia factory upgrade ${factory.name} --to <version> --dry-run --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the parameters.`,
+      `The settings in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the settings, nemia factory upgrade ${factory.name} --to <version> --dry-run --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the settings.`,
     ) satisfies Condition;
   return condition(
     'Applied',

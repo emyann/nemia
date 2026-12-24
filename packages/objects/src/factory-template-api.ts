@@ -29,7 +29,7 @@ export class FactoryTemplateGroup extends HttpApiGroup.make('factoryTemplate').a
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Reads the template a factory applied, at the version it applied, even where the template Nemia ships now is at another: its description, its parameters with their defaults, its hires, and the names of its workflows, agents, skills, programs, triggers, access files and MCP servers. Answers the Template.',
+    'Reads the template a factory applied, at the version it applied, even where the template Nemia ships now is at another: its description, its settings with their defaults, its hires, and the names of its workflows, agents, skills, programs, triggers, access files and MCP servers. Answers the Template.',
   ),
   HttpApiEndpoint.get('workflows', '/api/factories/:name/template/workflows', {
     params: factoryParams,

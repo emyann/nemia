@@ -217,7 +217,7 @@ export function RootView({ applied, factory, refused }: { applied: Applied | nul
       {refused !== null && <ReadTrouble what="the template" error={refused} />}
       {template !== undefined && (
         <>
-          <Counts template={template} settings={Object.keys(template.spec.parameters).length} />
+          <Counts template={template} settings={Object.keys(template.spec.settings).length} />
           <YoursSection factory={factory} template={template} />
         </>
       )}

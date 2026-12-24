@@ -276,7 +276,7 @@ export function assembledTree(
     const kind = isAddOn(read.folder) ? [] : [{ file: 'nemia.yaml', message: 'is no add-on: its kind is AddOn.' }];
     return { ...read, problems: [...kind, ...read.problems], ...(addOn.source !== undefined && { source: addOn.source }) };
   });
-  const under = (name: string, problem: Problem) => ({ ...problem, file: `${name}/${problem.file}` });
+  const under = (name: string, problem: Problem) => ({ ...problem, addOn: name, file: `${name}/${problem.file}` });
   const alone = [...checked.problems, ...own.flatMap((addOn) => addOn.problems.map((problem) => under(addOn.name, problem)))];
   if (alone.length) return { ...checked, problems: alone } satisfies CheckedTemplate;
   const texts = new Map(template.files.map((file) => [file.path, file]));

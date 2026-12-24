@@ -635,6 +635,18 @@ export const TemplateGiven = Schema.Union([
 export type TemplateGiven = typeof TemplateGiven.Type;
 
 /**
+ * An add-on an upgrade must also move (a Status's `details.addOns`): the version the factory has it at, the one its place holds now, and
+ * the `given` that, sent back in the upgrade's `addOns`, moves it.
+ */
+export const AddOnToMove = Schema.Struct({
+  name: Schema.String.annotate({ description: "The add-on's name." }),
+  from: Schema.String.annotate({ description: 'The version the factory has it at.' }),
+  to: Schema.String.annotate({ description: 'The version its place holds now.' }),
+  given: TemplateGiven.annotate({ description: "What to send back, as it is, in the upgrade's addOns to move it." }),
+}).annotate({ description: 'An add-on an upgrade must also move, from which version to which.' });
+export type AddOnToMove = typeof AddOnToMove.Type;
+
+/**
  * A factory filed (`POST /api/factories`): its name, its volumes, none or several, each a folder of the machine the api runs on by its
  * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia apply -f volume.yaml -n
  * <factory>` spells it, and, with

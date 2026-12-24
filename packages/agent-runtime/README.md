@@ -1170,7 +1170,7 @@ container's `stdin` and `tty`: whether anything may attach to the workload, decl
 
 | harness | `claude.remoteControl` |
 |---|---|
-| `claude`, any session | the Agent SDK's `enableRemoteControl` asked on the session's `system`/`init` message (`bridgeDue`, `src/harness/claude/session-bridge.ts`): a job's bridge closes with its process (`keepSessionOnExit: false`), and its process writes the facts beside its run, which each look reads into the sighting; a long-lived session's is kept past a process and re-attached on resume (`reattachSessionId`) |
+| `claude`, any session | the Agent SDK's `enableRemoteControl` asked on the session's `system`/`init` message (`bridgeDue`, `src/harness/claude/session-bridge.ts`): a job's bridge closes with its process (`keepSessionOnExit: false`), and its process writes the facts in its run's own folder, which each look reads into the sighting; a long-lived session's is kept past a process and re-attached on resume (`reattachSessionId`) |
 | `codex`, and any other `HarnessSpec` — agent-orchestrator's `check` | refused at `file()`, naming the harness and the one to file on |
 | a `RunnerOps` brought as its own | asked only its own `refuses`: handed `claude.remoteControl` on the spawn, to honour or not |
 
@@ -2335,7 +2335,7 @@ of pure code sits beside it.
 | `src/core/engine/index.ts` | the face of `core/engine/`: the engine's verbs, journal, memo and tally, as the face takes them |
 | `src/harness/seam.ts` | the compute seam — `spawn`/`observe`/`stop`/`logs`, and the optional `find`, `release`, `transcript`, `say`, `forget` and `kept` — the `Runner` service, the free harness `testOps`, and `composite`: dispatch by harness, merge what they all see |
 | `src/harness/origin-kinds.ts` | where a transcript event came from, a list and its word (`ORIGIN_KINDS`, `TranscriptOriginKind`), read by the seam and its contract |
-| `src/harness/forget.ts` | what every harness's `forget` and `kept` share (`forgetFiles`, `keptOf`): the files it keeps of a session, removed or, dry, listed, what it leaves that is not its own, and the same files named for a measure |
+| `src/harness/forget.ts` | what every harness's `forget` and `kept` share (`forgetFiles`, `keptOf`): the files it keeps of a session, removed whole whatever modes the session left (`removeWhole`) or, dry, listed, what it leaves that is not its own, and the same files named for a measure |
 | `src/harness/error.ts` | `RunnerError`, the one error a harness fails with, beneath the seam and every runner, whichever verb it was asked |
 | `src/harness/args.ts` | a task's harness arguments, `HarnessArgs`: the adapter's configuration, carried as one `config`, and the checks every harness shares of it (`argsRefusalOf`), asked through every `Runner` |
 | `src/harness/reach.ts` | what a harness's fence words reach, `fenceReach`: each word's rank, the one a task naming none runs in, the held and unasking modes, the word of the mode a model may drop, the words that refuse what no allow rule reaches and the tools that need none; and `unruledIn`, the first character of a path its permission rules cannot carry |

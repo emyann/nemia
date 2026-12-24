@@ -12,6 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { removeWhole } from '../forget.ts';
 
 /** The end of a run's own folder, after the run's name. */
 const OWN_END = '.own';
@@ -33,7 +34,7 @@ export const ownFolderOf = (run: string) => `${run}${OWN_END}`;
  */
 export const ownFolderMade = (run: string, answer: string) => {
   const own = ownFolderOf(run);
-  for (const at of [own, ...[answer, ...FORMER_FILES].map((file) => `${run}.${file}`)]) fs.rmSync(at, { recursive: true, force: true });
+  for (const at of [own, ...[answer, ...FORMER_FILES].map((file) => `${run}.${file}`)]) removeWhole(at);
   fs.mkdirSync(own);
   return own;
 };

@@ -56,6 +56,7 @@ import {
 } from '../src/harness/detached/detached.ts';
 import { claudeResultOutput, claudeStreamKept, claudeStreamOutput, deniedCommandOf } from '../src/harness/detached/output.ts';
 import { carriedOf } from '../src/harness/detached/carried.ts';
+import { ownFolderMade } from '../src/harness/detached/own-folder.ts';
 import { claudeTranscriptSpent } from '../src/harness/claude/transcript.ts';
 import { H4SJ_IMPLEMENT, H4SJ_IMPLEMENT_TRY2, UV7V_IMPLEMENT } from './session-results.ts';
 import { codex, trustedProjects } from '../src/harness/codex/codex.ts';
@@ -84,6 +85,7 @@ import {
   VERSIONED_STREAM,
 } from './reader-streams.ts';
 import { IMAGE } from '../src/harness/image.ts';
+import { diskBytesOf } from '../src/core/engine/kept.ts';
 import { ioCounts } from '../src/core/engine/tally.ts';
 import { monoNow } from '../src/core/engine/now.ts';
 import { builtEngine } from './engine.ts';
@@ -1563,8 +1565,8 @@ const namedDir = (trust: boolean) => {
   return { dir, home };
 };
 
-/** Where a spec names a file beside its run: what `prepare` is handed, which Codex names none by. */
-const beside = (end: string) => `/runs/codex/ae_t_1.${end}`;
+/** Where a spec names a file of its run's own folder: what `prepare` is handed, which Codex names none by. */
+const own = (file: string) => `/runs/codex/ae_t_1.own/${file}`;
 
 describe('codex.prepare: the trust a run is given is the trust you gave in Codex, from the directory the task names alone', () => {
   test('trusted projects are read the way Codex writes them, and only those', () => {
@@ -1583,21 +1585,21 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
   test('a worktree of a repository you trust in Codex, which the task names, is trusted for the run, repository included', () => {
     const { repo, wt, home } = repoWithWorktree(true);
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own),
     );
     assert.deepEqual(io.trustedDirs, [repo, wt]);
   });
   test('a repository you never trusted gets no trust from the engine', () => {
     const { repo, wt, home } = repoWithWorktree(false);
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own),
     );
     assert.equal(io.trustedDirs, undefined, "trusting it would also load whatever Codex settings it ships: not the engine's call");
   });
   test('a worktree of a repository you trust in Codex gets no trust unless the task names the directory, and no git is spawned', () => {
     const { wt, home } = repoWithWorktree(true);
     const before = ioCounts().spawned;
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt }, beside));
+    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt }, own));
     assert.equal(io.trustedDirs, undefined);
     assert.equal(ioCounts().spawned, before, 'the repository behind the cwd is never asked of git');
   });
@@ -1605,14 +1607,14 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const { dir, home } = namedDir(true);
     const cwd = scratch('ae-trust-cwd-');
     const before = ioCounts().spawned;
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, beside));
+    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own));
     assert.deepEqual(io.trustedDirs, [dir, cwd]);
     assert.equal(ioCounts().spawned, before, 'no git is spawned for a directory the task names');
   });
   test('a directory the task names, which you never trusted, gets no trust from the engine', () => {
     const { dir, home } = namedDir(false);
     const cwd = scratch('ae-trust-cwd-');
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, beside));
+    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own));
     assert.equal(io.trustedDirs, undefined);
   });
   test('a directory the task names decides alone: a worktree of a trusted repository is not trusted from an untrusted one, and no git is asked', () => {
@@ -1620,7 +1622,7 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const untrusted = scratch('ae-trust-from-');
     const before = ioCounts().spawned;
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: untrusted } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: untrusted } } }, own),
     );
     assert.equal(io.trustedDirs, undefined, 'the repository behind the cwd is not asked for');
     assert.equal(ioCounts().spawned, before);
@@ -1629,11 +1631,11 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const { dir, home } = namedDir(true);
     const cwd = scratch('ae-trust-cwd-');
     const slashed = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: `${dir}/` } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: `${dir}/` } } }, own),
     );
     assert.deepEqual(slashed.trustedDirs, [dir, cwd]);
     const itself = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: dir, config: { codex: { trustFrom: dir } } }, beside),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: dir, config: { codex: { trustFrom: dir } } }, own),
     );
     assert.deepEqual(itself.trustedDirs, [dir]);
   });
@@ -2074,11 +2076,29 @@ describe("a run's own folder, which its session writes", () => {
     assert.equal((await inside.seen())?.closeout, undefined);
   });
 
+  test('a forget and a re-spawn remove one whose session took its own modes away, and a measure of it answers', async () => {
+    for (const mode of [0o500, 0o400, 0o000]) {
+      const closed = (run: string) => {
+        fs.mkdirSync(`${run}.own/deep/deeper`, { recursive: true });
+        fs.writeFileSync(`${run}.own/deep/deeper/file`, 'its own');
+        for (const dir of ['/deep/deeper', '/deep', '']) fs.chmodSync(`${run}.own${dir}`, mode);
+      };
+      const { run, ops } = jobIn('done');
+      closed(run);
+      assert.ok(diskBytesOf(`${run}.own`) !== undefined, 'measured by what of it reads');
+      await Effect.runPromise(ops.forget!({ name: 'ae/f1/1' }, { dry: false }));
+      assert.deepEqual(fs.readdirSync(path.dirname(run)), [], mode.toString(8));
+      closed(run);
+      assert.deepEqual(fs.readdirSync(ownFolderMade(run, 'closeout.json')), [], mode.toString(8));
+    }
+  });
+
   test('a forget takes it with all in it, a link removed and what it leads to kept', async () => {
     const { run, ops } = jobIn('done');
     const kept = path.join(root(), 'kept');
     fs.mkdirSync(kept);
     fs.writeFileSync(path.join(kept, 'file'), 'kept');
+    fs.chmodSync(kept, 0o500);
     fs.mkdirSync(`${run}.own/deep`, { recursive: true });
     fs.writeFileSync(`${run}.own/deep/file`, 'its own');
     fs.symlinkSync(kept, `${run}.own/link`);
@@ -2090,6 +2110,8 @@ describe("a run's own folder, which its session writes", () => {
     );
     assert.deepEqual(fs.readdirSync(path.dirname(run)), []);
     assert.equal(fs.readFileSync(path.join(kept, 'file'), 'utf8'), 'kept');
+    assert.equal(fs.statSync(kept).mode & 0o777, 0o500, 'its modes as they were');
+    fs.chmodSync(kept, 0o700);
   });
 });
 

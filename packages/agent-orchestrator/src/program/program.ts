@@ -109,8 +109,8 @@ export const programDownMessage = (id: string, stopRequested: boolean) =>
 /**
  * Where a factory's program runs, read off its task: Pending where the engine holds none filed, Down where the runtime settled it (its
  * `message` says what to type, or that the daemon files it again), Waiting where its turn is not admitted and started yet (its
- * `message` says why, `since` the filing), and Running otherwise, its restarts the attempts after the first and `since` the start of the latest. Proved by
- * `contracts/program-status.contract.ts`.
+ * `message` says why, `since` the filing), and Running otherwise, its restarts the attempts after the first and `since` the start of
+ * the latest. Proved by `contracts/program-status.contract.ts`.
  * @param held The program's task as the engine holds it, or undefined where it holds none.
  * @param id The task's id, which the message of a Down program names.
  */

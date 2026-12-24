@@ -497,17 +497,18 @@ function isRunWorktree(home: string, runId: string, repo: string, worktree: stri
 
 /**
  * What the run's log says of a worktree's `node_modules` brought to its lockfile before a filing: that it was provisioned again and where
- * its lockfile parted from it, or that it had none; in each, the seconds it took, then the checkout's own install and the tree's notes; the
- * tree's notes alone where nothing was due. Pure.
+ * its lockfile parted from it, or that it had none, which goes unsaid of one just cut; in each, the seconds it took, then the checkout's
+ * own install and the tree's notes; the tree's notes alone where nothing was due. Pure.
  * @param repo The repository's checkout folder, said in the notes.
  * @param tree What was done to the tree (`again`), and what it turned out to be.
+ * @param cut Whether the worktree was cut on this pass's way to the filing, so that having no tree is no news.
  */
-export function provisionedNotes(repo: string, tree: { readonly again?: Reinstalled; readonly deps?: Provisioned }) {
+export function provisionedNotes(repo: string, tree: { readonly again?: Reinstalled; readonly deps?: Provisioned }, cut = false) {
   const { again, deps } = tree;
   if (again === undefined) return deps === undefined ? [] : depsNotes(deps);
   const seconds = (again.ms / 1000).toFixed(1);
   const first =
-    again.deps.tree === 'failed' || again.deps.tree === 'absent'
+    again.deps.tree === 'failed' || again.deps.tree === 'absent' || (cut && again.act === 'provision')
       ? []
       : again.act === 'reprovision'
         ? [

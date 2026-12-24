@@ -279,7 +279,7 @@ export const treeFor = Effect.fn('treeFor')(function* (f: Installing, name: stri
   if (had && (had.tree.state === 'waiting' || had.tree.again || REACH[had.ask] >= REACH[ask])) return had.tree;
   const tree = yield* withinEffect('act', treeRead(f, run, name, worktree, ask));
   f.trees.set(worktree, { ask, tree });
-  if (tree.state === 'ready') f.notes.push(...provisionedNotes(run.repo, tree).map((note) => `${name}: ${note}`));
+  if (tree.state === 'ready') f.notes.push(...provisionedNotes(run.repo, tree, ask === 'cut').map((note) => `${name}: ${note}`));
   return tree;
 });
 

@@ -5,6 +5,7 @@
  */
 import type { ExecEnded } from 'objects';
 import type { ExecReaches, ExecRefused } from '../../contracts/exec-refusal.contract.ts';
+import { attemptVerdict } from '../check/index.ts';
 import type { AttemptReason } from '../timeline/index.ts';
 
 /** Whether `p` lies inside the folder `folder`. */
@@ -54,8 +55,8 @@ const ENDS = {
  * @param attempt The task's last attempt, undefined where it had none.
  */
 export const execEnd = (attempt: { readonly exitCode?: number | null; readonly reason?: AttemptReason | null } | undefined) => {
-  const { exitCode = null, reason = null } = attempt ?? { reason: 'operator' as const };
-  const cut = reason === 'deadline' || reason === 'operator';
-  if (typeof exitCode === 'number' && !cut) return { reason: 'Exited', exitCode } satisfies ExecEnded;
+  const verdict = attemptVerdict(attempt);
+  if (verdict !== 'unfinished') return { reason: 'Exited', exitCode: verdict } satisfies ExecEnded;
+  const reason = attempt === undefined ? 'operator' : (attempt.reason ?? null);
   return { reason: reason === null ? 'Lost' : ENDS[reason], exitCode: null } satisfies ExecEnded;
 };

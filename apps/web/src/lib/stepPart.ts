@@ -273,9 +273,9 @@ function factsOf(step: StepView, unchecked: Unchecked | undefined) {
 }
 
 /**
- * The spend: at work, what its session has spent so far as its harness last said it, against its budget on the look's limit bar where it has
- * one, or not measured yet where its harness said nothing; to come, its budget; else the bar of its spend against its budget, or
- * its spend alone where it has none, or not measured where nothing was.
+ * The spend: at work, what its session has spent so far as its harness last said it, against its budget on the look's limit bar where it
+ * has one, or not measured yet where its harness said nothing; to come, its budget; else the bar of its spend against its budget, or its
+ * spend alone where it has none, or not measured where nothing was.
  */
 function spendOf(step: StepView, kind: StepKind) {
   const { spent, budget } = step;

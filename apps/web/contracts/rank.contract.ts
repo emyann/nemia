@@ -50,7 +50,7 @@ const highestOfSpec = spec<(scale: readonly ScaleWord[], from: number) => number
       condition: ({ input: [scale], output }) => scale.every((one) => one.rank <= output),
     },
     oneOfThem: {
-      description: 'The highest rank is a word\'s own, or the one it was counted from',
+      description: "The highest rank is a word's own, or the one it was counted from",
       condition: ({ input: [scale, from], output }) => output === from || scale.some((one) => one.rank === output),
     },
     notUnderTheStart: {

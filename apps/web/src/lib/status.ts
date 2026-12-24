@@ -253,11 +253,11 @@ const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
  * (`waitsAtGate`), the only filled accent; `yours` for a session asking, and ringed for work to try again, not a question (`unsigned`,
  * `denied`, `failed-check`). `alive` for a session at work. `failure` for a failure that no person's word mends and nothing else. The
  * rest is at rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip`
- * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and, dotted, one the engine does not know, grey
- * ringed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
- * the store's pause parked between two calls, and for a session or a check queued for room on the machine (`queued`). Both say
- * `queued` but are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step to
- * come, a hairline; a `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
+ * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and, dotted, one the engine does not know,
+ * grey ringed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
+ * the store's pause parked between two calls, and for a session or a check queued for room on the machine (`queued`). Both say `queued` but
+ * are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step to come, a hairline; a
+ * `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
  */
 export const stateDrawn: Record<StepState, Drawn> = {
   working: { hue: 'alive', form: 'container' },

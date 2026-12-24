@@ -14,12 +14,26 @@ const SIZES = {
  * @param props.of How many levels its scale has.
  * @param props.size How large the pips are.
  */
-export function Level({ level, of, size = 'small', className }: { level: number; of: number; size?: keyof typeof SIZES; className?: string }) {
+export function Level({
+  level,
+  of,
+  size = 'small',
+  className,
+}: {
+  level: number;
+  of: number;
+  size?: keyof typeof SIZES;
+  className?: string;
+}) {
   const { box, pip } = SIZES[size];
   return (
     <span role="img" aria-label={`${level} of ${of}`} data-level={level} className={cn(box, className)}>
       {Array.from({ length: of }, (_, i) => (
-        <span key={i} data-pip={i < level ? 'filled' : 'empty'} className={cn(pip, i < level ? 'bg-current' : 'border border-current/60')} />
+        <span
+          key={i}
+          data-pip={i < level ? 'filled' : 'empty'}
+          className={cn(pip, i < level ? 'bg-current' : 'border border-current/60')}
+        />
       ))}
     </span>
   );

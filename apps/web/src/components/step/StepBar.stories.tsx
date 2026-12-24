@@ -7,6 +7,7 @@ import type { StepTranscript } from 'objects';
 import { StepBar, StepPanel } from './StepBar';
 import { transcriptPath } from '@/lib/api/steps';
 import { CODES, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
+import { scales } from '../../../.storybook/scales';
 import { streamsOf } from '../../../.storybook/streams';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
@@ -41,6 +42,7 @@ function talkingClient() {
     ...defaulted(options),
     ...(options.queryKey?.[0] === 'transcript' ? {} : { queryFn: stillOut }),
   });
+  for (const [key, value] of scales) client.setQueryData(key, value);
   return client;
 }
 

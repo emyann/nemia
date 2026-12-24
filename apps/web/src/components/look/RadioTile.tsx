@@ -46,7 +46,10 @@ type RadioTileProps = Omit<ComponentProps<typeof Radio>, 'children' | 'className
   TileWords & {
     /** Whether this tile is the choice still out, drawn with the look's wait after its title. */
     pending?: boolean;
-    /** Its place among choices that are ranked (`rankOn`): three levels lead with pips, two with nothing, and its edge is as firm as its rank. */
+    /**
+     * Its place among choices that are ranked (`rankOn`): three levels lead with pips, two with nothing, and its edge is as firm as its
+     * rank.
+     */
     rank?: TileRank;
   };
 

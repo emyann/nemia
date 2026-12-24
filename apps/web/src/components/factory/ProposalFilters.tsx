@@ -94,12 +94,7 @@ export function ProposalFilters({
                       <Body size="medium" component="span" className="flex items-center gap-2">
                         <Mark group={group} choice={one} />
                         <span className="min-w-0 flex-1 truncate">{wordOf(group, one.value)}</span>
-                        <Body
-                          size="small"
-                          component="span"
-                          data-filter-count
-                          className="font-mono text-on-surface-variant"
-                        >
+                        <Body size="small" component="span" data-filter-count className="font-mono text-on-surface-variant">
                           {one.count}
                         </Body>
                       </Body>

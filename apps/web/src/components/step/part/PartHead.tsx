@@ -127,7 +127,10 @@ function Time({ time }: { time: CardTime }) {
   );
 }
 
-/** Facts in a grid of a label and a value: the session's five, its effort and its permission with their level, and whole, its check and gate. */
+/**
+ * Facts in a grid of a label and a value: the session's five, its effort and its permission with their level, and whole, its check and
+ * gate.
+ */
 function Facts({ facts }: { facts: readonly HeadFact[] }) {
   return (
     <dl data-step-facts className="m-0 grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">

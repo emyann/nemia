@@ -6,8 +6,9 @@ import { rankOn } from '@/lib/rank';
 const MEANING = 'Your trust label. Installs work the same.';
 
 /**
- * A catalog's trust label (official, trusted or unreviewed), drawn by its rank, the most trusted the most ink: the one writer of these words, drawn on the catalogs, on a catalog's
- * page and beside every skill installed from one. It carries no meaning colour, since trust is none of the four meanings.
+ * A catalog's trust label (official, trusted or unreviewed), drawn by its rank, the most trusted the most ink: the one writer of these
+ * words, drawn on the catalogs, on a catalog's page and beside every skill installed from one. It carries no meaning colour, since trust is
+ * none of the four meanings.
  * @param props.trust The label.
  * @param props.meaning What the label means, on hover; the person's own word where left out.
  */

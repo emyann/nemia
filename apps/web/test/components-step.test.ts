@@ -1122,11 +1122,9 @@ test("a closeout's file `wf prune --artifacts` removed is its path and when it w
 test("the spec says what a step runs with: the workflow's word where it sets one, the engine's marked `default` where it does not, and a dash for a step not filed", () => {
   const rowsOf = (spec: StepSpec, filed: StepFiled | null) =>
     Object.fromEntries(
-      [
-        ...withClient(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(
-          /<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g,
-        ),
-      ].map((m) => [m[1], textsOf(m[2]).join(' ')]),
+      [...withClient(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(/<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g)].map(
+        (m) => [m[1], textsOf(m[2]).join(' ')],
+      ),
     );
   const ranWith = (rows: Record<string, string>) => [rows.model, rows.effort, rows['permission mode'], rows.tools, rows.deadline];
   const unset: StepSpec = {
@@ -1272,11 +1270,7 @@ test("the spec says what a step runs with: the workflow's word where it sets one
     false,
     'no count of attempts: the runtime makes one per start, and a step that says a count is refused',
   );
-  assert.doesNotMatch(
-    withClient(createElement(Facts, { rows: specRows(set, asSet) })),
-    /data-mark/,
-    "the workflow's words, unmarked",
-  );
+  assert.doesNotMatch(withClient(createElement(Facts, { rows: specRows(set, asSet) })), /data-mark/, "the workflow's words, unmarked");
   assert.equal(
     rowsOf(set, { ...asSet, model: 'sonnet' }).model,
     'sonnet · this try',
@@ -1359,11 +1353,9 @@ test("a step's memory row says what its session asks, its limit and its peak, th
 test('a step on a remote A2A agent says the agent and its address, and no model, effort, context, fence or tools the run never chose', () => {
   const rowsOf = (spec: StepSpec, filed: StepFiled | null) =>
     Object.fromEntries(
-      [
-        ...withClient(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(
-          /<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g,
-        ),
-      ].map((m) => [m[1], textsOf(m[2]).join(' ')]),
+      [...withClient(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(/<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g)].map(
+        (m) => [m[1], textsOf(m[2]).join(' ')],
+      ),
     );
   const spec: StepSpec = {
     harness: 'a2a:reviewer',

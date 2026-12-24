@@ -105,8 +105,9 @@ export function Facts({ rows }: { rows: Array<[label: string, value: ReactNode]>
  * `place` only where it says `folder` (`placeRows`): a detail from an api that does not carry the key has none. `loop` and `rounds`, the
  * edge back and how many rounds it may run, are rows beside `after` on a looping step only. A codex step's fence is its sandbox, which the
  * engine's task files as its permission mode: the same row, under Codex's name (`fenceLabel`). A step filed bridged has a `reach` row: its
- * session's web link, or why it is not up. The effort and the fence are drawn with their level (`RankWord`). A step filed with a memory request or limit, or whose session's peak was measured, has a
- * `memory` row (`memoryWords`): what it asks, its limit and the peak it reached, said apart where it peaked above what it asks.
+ * session's web link, or why it is not up. The effort and the fence are drawn with their level (`RankWord`). A step filed with a memory
+ * request or limit, or whose session's peak was measured, has a `memory` row (`memoryWords`): what it asks, its limit and the peak it
+ * reached, said apart where it peaked above what it asks.
  *
  * @param spec the step's spec as the api gives it
  * @param filed what the step was filed with, none for a step not filed

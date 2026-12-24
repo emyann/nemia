@@ -53,7 +53,13 @@ function CatalogForm({
         onChange={(next) => setTrust(CATALOG_TRUSTS.find((one) => one === next) ?? trust)}
       >
         {CATALOG_TRUSTS.map((one) => (
-          <RadioTile key={one} value={one} rank={rankOn('trust', one)} title={CATALOG_TRUST_TILES[one].title} description={CATALOG_TRUST_TILES[one].line} />
+          <RadioTile
+            key={one}
+            value={one}
+            rank={rankOn('trust', one)}
+            title={CATALOG_TRUST_TILES[one].title}
+            description={CATALOG_TRUST_TILES[one].line}
+          />
         ))}
       </RadioTileGroup>
       {error && <Refusal error={error} not="Not added" />}

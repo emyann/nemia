@@ -95,7 +95,8 @@ export const Focused: Story = {
 
 /**
  * Where each has about 14rem, all side by side, as tall as the tallest, no rail; each tick stands outside the tile, cut by nothing. Its
- * choices being ranked, each leads with pips in place of its number, which its name leaves out, and at rest its edge is as firm as its rank.
+ * choices being ranked, each leads with pips in place of its number, which its name leaves out, and at rest its edge is as firm as its
+ * rank.
  */
 export const InARow: StoryObj<typeof Setting> = {
   args: { width: 796 },

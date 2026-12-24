@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import type { WorkflowListing } from '@/lib/api/workflows';
 import { BUILD, NIGHTLY, QUICK, TRIGGERS } from '../../../.storybook/fixtures/workflows';
+import { scaled } from '../../../.storybook/scales';
 import { startsOf } from '@/lib/triggers';
 import { WorkflowAside, WorkflowSteps } from './WorkflowSteps';
 
@@ -14,7 +15,7 @@ const column = (width: number, children: ReactNode) => (
 );
 
 /** A workflow's steps table and its aside, one story a width and a workflow. */
-const meta: Meta<typeof WorkflowSteps> = { title: 'Pages/Workflow/Steps', component: WorkflowSteps, args: {} };
+const meta: Meta<typeof WorkflowSteps> = { title: 'Pages/Workflow/Steps', component: WorkflowSteps, decorators: [scaled], args: {} };
 export default meta;
 
 type Story = StoryObj<typeof WorkflowSteps>;

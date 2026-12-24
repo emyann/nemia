@@ -6,6 +6,7 @@ import { agentsQuery } from '@/lib/api/agents';
 import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { scales } from '../../../.storybook/scales';
 import { linesOf, NO_TIME, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, PLAN, tryOf } from '../../../.storybook/fixtures/steps';
 import type { StepTry } from '@/lib/api/tries';
@@ -86,6 +87,7 @@ const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTr
             [stepToldQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, null] as const,
           ]),
         [agentsQuery.queryKey, []],
+        ...scales,
       ])}
     >
       <div style={{ height: 720 }}>

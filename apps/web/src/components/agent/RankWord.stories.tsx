@@ -3,10 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Body } from '@/components/ui/ds';
-import { keyFormQuery } from '@/lib/api/builder';
-import { modelsQuery } from '@/lib/api/models';
 import { RankWord } from './RankWord';
-import { keyForm, models } from '../../../.storybook/fixtures/reviewer';
+import { scales } from '../../../.storybook/scales';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 
 /** Whether what the api serves of the scales is read, and the words drawn. */
@@ -24,16 +22,7 @@ const meta: Meta<Args> = {
     ],
   },
   render: ({ read, words }) => (
-    <QueryClientProvider
-      client={seeded(
-        read
-          ? [
-              [keyFormQuery.queryKey, keyForm],
-              [modelsQuery.queryKey, models],
-            ]
-          : [],
-      )}
-    >
+    <QueryClientProvider client={seeded(read ? scales : [])}>
       <div className="flex w-80 flex-col gap-2 p-4">
         {words.map((one) => (
           <Body key={one.word} size="medium" component="span" className="font-mono">

@@ -85,7 +85,8 @@ const DIAGONAL = 'polygon(0 0, 100% 100%, calc(100% - 1.41px) 100%, 0 1.41px)';
 
 /**
  * The tile's layers under its words: its focus ring, its ground, its state, its edge, and on the chosen one the rail and the three ticks.
- * At rest the edge is as firm as the tile's rank, where it has one. It is a border, not a clipped fill over the words' ground, which axe would read as the ground.
+ * At rest the edge is as firm as the tile's rank, where it has one. It is a border, not a clipped fill over the words' ground, which axe
+ * would read as the ground.
  */
 function TileFrame({ chosen, disabled, rank }: { chosen: boolean; disabled: boolean; rank?: TileRank }) {
   const shape = { clipPath: cutShape(chosen ? CUT : 0, 'top-right') };

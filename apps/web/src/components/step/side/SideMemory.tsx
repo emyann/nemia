@@ -36,7 +36,9 @@ export function SideMemory({ step }: { step: Holding }) {
           </Body>
         )}
       </div>
-      {memory.limit !== null && <LimitBar value={memory.value} limit={Math.round(memory.limit)} label={label} said={said} near={memory.near} />}
+      {memory.limit !== null && (
+        <LimitBar value={memory.value} limit={Math.round(memory.limit)} label={label} said={said} near={memory.near} />
+      )}
       {memory.near && (
         <Body size="small" className={ink.failure}>
           {NEAR_SAID}

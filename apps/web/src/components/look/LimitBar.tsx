@@ -38,7 +38,7 @@ export function LimitBar({
       valueLabel={said}
       data-limit-bar={over ? 'over' : near ? 'near' : 'within'}
       className="relative block h-3.5 w-full min-w-0"
-      render={(props) => <div {...props} role="meter" />}
+      render={(props) => <div {...props} role="meter" aria-valuenow={props['aria-valuenow']} />}
     >
       <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 bg-surface-container-highest">
         <span

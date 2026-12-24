@@ -4,6 +4,7 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import { StepSide } from './StepSide';
 import { CODES, PLAN, measured, runOf, stepOf, tryOf } from '../../../../.storybook/fixtures/steps';
 import { caps, design, implement, intake, specOf, twoSteps } from '../../../../.storybook/fixtures/side';
+import { Scaled } from '../../../../.storybook/scales';
 import { Unread } from '../../../../.storybook/unread';
 
 /** A step's side panel, as the step bar draws it: the head line, what it said, takes, signs off, caps, tries and links. */
@@ -15,9 +16,11 @@ function Panel({ run, step, width = 420 }: { run: RunDetail; step: string; width
   const own = run.steps.find((s) => s.name === step);
   return (
     <Unread>
-      <div className="bg-background p-4" style={{ width }}>
-        {own && <StepSide run={run} step={own} onTold={() => undefined} onTalk={() => undefined} />}
-      </div>
+      <Scaled>
+        <div className="bg-background p-4" style={{ width }}>
+          {own && <StepSide run={run} step={own} onTold={() => undefined} onTalk={() => undefined} />}
+        </div>
+      </Scaled>
     </Unread>
   );
 }

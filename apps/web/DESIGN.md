@@ -234,7 +234,9 @@ edge, a control's.
   rung.
 - **`on-surface-variant`** is only what stands beside text: a label, a
   unit, a caption, a time, an identifier, a hint. At 4.5:1 or more. A
-  sentence is never set in it to make it quieter.
+  sentence is never set in it to make it quieter. One word takes it besides:
+  the lowest of a rank, inside its dashed tag (*A rank*), never without the
+  dashes.
 
 Emphasis is made by contrast, weight and place, never by a hue: no word is
 coloured to be noticed. There is no third ink: what is disabled is
@@ -410,6 +412,49 @@ series (its grey line, a reach, the parts of a split bar after the first) is
 beside them, never by a hue, and no `--chart-n` variable is written. A figure a
 chart draws is always said in text beside it, and a move said there takes the
 for-and-against tint by what it means (*For and against*), never the series. Nothing in a chart moves.
+
+### A rank
+
+A value that is one of an ordered few (how trusted, how much effort, how wide
+an access) is a rank. It is drawn by fill and tone, never by a hue: data never
+takes a colour. More ink is more of what the scale names, never safer or better:
+Enforce, a folder worked on and the widest mode are the most ink.
+
+**Two to four levels are a tag**, `RankTag`, on one ladder of four rungs:
+
+| Rung | Drawn | Taken by |
+| :--- | :--- | :--- |
+| Filled | the ink-filled tag | the highest |
+| Tonal | the resting fill of a control | the one under it, of three or four |
+| Outlined | an `outline` line, no ground | the third of four |
+| Dashed | a dashed `outline` line, no ground, its word in `on-surface-variant` | the lowest |
+
+Three levels leave out the outlined rung, two take the ends, and no two levels
+of a scale share a rung. Trust, the access mode and a folder's access are such
+scales, each written once with its direction (`src/lib/rank.ts`).
+
+**A longer scale, or one whose length varies, is pips** beside its word, `Level`:
+one a level, flat, those up to its own filled, in the ink of the word. An effort
+and a permission mode are such scales, read from what the harness and the model
+serve; a word its scale does not list, or whose scale is not read, stands alone
+with no pip.
+
+**A ranked tile** says its rank too (*Choices*).
+
+**Dashed is the lowest rung, dotted is unknown.** A dotted tag is what the board
+cannot read, name or judge yet; it is no rung. This is said of tags alone: a
+dashed box that takes a file, and the lines of a graph, are neither. The chip of
+what a step hands on or takes wears the line of its arc on the graph, dashed from
+the loop and dotted when not handed on yet: that is not a rank.
+
+### An amount against its limit
+
+What is spent or held against a cap is one bar, `LimitBar`: a neutral track, an
+ink fill, and a tick at the limit, at four fifths of the track, so there is room
+to pass it. The fill turns to the failure hue once it is over the limit, or near
+it where the page has a rule that says near; at the limit exactly it is ink. Its
+figures stand in words beside it. The kit's `Meter` ends at its limit, so the
+board does not use it, and `RuleBar` is a chart's.
 
 ### The names the board writes
 
@@ -598,7 +643,14 @@ answered by, on the board and at the terminal, which it does. It is outlined,
 and turned over to ink once chosen; where several may be chosen a check takes
 its place. The pick of whoever asks wears `recommended`, mono and quiet, after
 its name. A question's two ways out are no answers it offers, so they are two
-small radios under its tiles, with no letter.
+small radios under its tiles, with no letter. A tile's line is read, so it is
+`on-surface`; only a disabled tile's is quieter.
+
+Where the choice is a rank (*A rank*), the tile says which level it is. Of three
+or more, pips stand in the index's place; of two, nothing does, since the names
+say it. At rest the edge is as firm as the rank: `outline` for the highest,
+`outline-variant` between, dashed for the lowest. The chosen tile's edge is the
+ink border, whatever its rank.
 
 **Side by side or stacked.** All the tiles of a choice stand in one row, or
 all in one column. They go side by side once each has about 14rem of its own

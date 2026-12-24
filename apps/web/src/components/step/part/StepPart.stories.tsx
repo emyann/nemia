@@ -7,6 +7,7 @@ import type { StepCloseout } from '@/lib/api/tries';
 import { StepPart } from './StepPart';
 import { CODES, NOW, PLAN, measured, runOf, spendingSoFar, stepOf, toldInLayers, tryOf } from '../../../../.storybook/fixtures/steps';
 import { skippedHeadings } from '../../../../.storybook/play';
+import { Scaled } from '../../../../.storybook/scales';
 import { Unread } from '../../../../.storybook/unread';
 
 /**
@@ -60,13 +61,15 @@ function Sizes({ run, whole = true }: { run: RunDetail; whole?: boolean }) {
   const at = (size: PartSize) => <StepPart view={run} step="design" size={size} now={NOW} />;
   return (
     <Unread>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-        <div style={ROW}>
-          {at('S')}
-          {at('M')}
+      <Scaled>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
+          <div style={ROW}>
+            {at('S')}
+            {at('M')}
+          </div>
+          {whole && <div style={WHOLE}>{at('L')}</div>}
         </div>
-        {whole && <div style={WHOLE}>{at('L')}</div>}
-      </div>
+      </Scaled>
     </Unread>
   );
 }
@@ -234,9 +237,11 @@ export const Checked: StoryObj<{ step: string }> = {
   args: { step: 'design' },
   render: ({ step }) => (
     <Unread>
-      <div style={WHOLE}>
-        <StepPart view={RUNS.checked} step={step} size="L" now={NOW} />
-      </div>
+      <Scaled>
+        <div style={WHOLE}>
+          <StepPart view={RUNS.checked} step={step} size="L" now={NOW} />
+        </div>
+      </Scaled>
     </Unread>
   ),
   play: async ({ canvasElement }) => {
@@ -257,9 +262,11 @@ export const Told: StoryObj<{ step: string }> = {
   args: { step: 'design' },
   render: ({ step }) => (
     <Unread>
-      <div style={WHOLE}>
-        <StepPart view={RUNS.told} step={step} size="L" now={NOW} />
-      </div>
+      <Scaled>
+        <div style={WHOLE}>
+          <StepPart view={RUNS.told} step={step} size="L" now={NOW} />
+        </div>
+      </Scaled>
     </Unread>
   ),
   play: async ({ canvasElement }) => {
@@ -320,9 +327,11 @@ export const Skills: StoryObj<{ step: string }> = {
     });
     return (
       <Unread>
-        <div style={WHOLE}>
-          <StepPart view={run} step={step} size="L" now={NOW} />
-        </div>
+        <Scaled>
+          <div style={WHOLE}>
+            <StepPart view={run} step={step} size="L" now={NOW} />
+          </div>
+        </Scaled>
       </Unread>
     );
   },

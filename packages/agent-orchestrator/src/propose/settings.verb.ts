@@ -1,9 +1,9 @@
 /**
  * A proposal's change of a factory's settings, judged against the factory as it is (`settingsAsked`), where it is proposed and again
- * before it is written: each name one the factory declares, its value of the declared type (`settingChange`); the template rendered with
- * the settings as they will be, as the factory controller renders it; and every workflow the factory offers that loads with the settings
- * it holds loading with them too. Answers the settings the factory will hold and what the change does to access, read from the files
- * filled both ways (`settingsPairs`). Writes nothing.
+ * before it is written: each name one its template or a workflow it offers declares, its value of the declared type (`settingChange`);
+ * the template rendered with the settings as they will be, as the factory controller renders it; and every workflow the factory offers
+ * that loads with the settings it holds loading with them too. Answers the settings the factory will hold and what the change does to
+ * access, read from the files filled both ways (`settingsPairs`). Writes nothing.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,11 +15,11 @@ import { programsOf } from '../factory/applied/applied.store.ts';
 import { renderedAt, renderedOrNot, setsOf, type RenderedAt } from '../factory/applied/applied.verb.ts';
 import { filedFactory } from '../factory/door/factories.store.ts';
 import { workedOn, type Factory } from '../factory/factory.ts';
-import { declarationsOf, offeredDirs, type Declarations } from '../factory/settings/declared.verb.ts';
+import { declarationsOf, offeredDirs, offeredSettings, type Declarations } from '../factory/settings/declared.verb.ts';
 import { stepFiles, stepFilled } from '../folder/folder.ts';
 import { workflowDirAt, workflowNeedsRead, workflowSettings } from '../folder/folder.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { settingChange, type SettingsHeld } from '../setting/setting.ts';
+import { settingChange, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
 import { WorkflowError } from '../step/step.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { factoryDraftIn } from '../workflows/workflows.verb.ts';
@@ -67,9 +67,9 @@ const eachJudged = (name: string, { declared, undeclared }: Declarations, asked:
   return Effect.void;
 };
 
-/** The template of `factory` rendered with `settings`, as the controller renders it, or why it does not. */
-const renderWith = (template: NonNullable<Factory['template']>, settings: SettingsHeld) =>
-  renderedOrNot(renderedAt(template, setsOf(settings), undefined, template.addOns));
+/** The template `template` rendered with `settings`, as the controller renders it over what is `offered` beside it, or why it does not. */
+const renderWith = (template: NonNullable<Factory['template']>, settings: SettingsHeld, offered: SettingsDeclared) =>
+  renderedOrNot(renderedAt(template, { sets: setsOf(settings), addOns: template.addOns, offered }));
 
 /**
  * The step files of the workflow `workflow` in `dir`, each filled with `settings`, by `<workflow>/<step>`; one that does not fill left
@@ -115,12 +115,13 @@ export const settingsAsked = Effect.fn('settingsAsked')(
     const repo = workedOn(factory)[0];
     const dirs = yield* offeredDirs(factory, home);
 
-    const now = template === undefined ? undefined : yield* renderWith(template, held);
+    const offered = yield* offeredSettings(factory, home);
+    const now = template === undefined ? undefined : yield* renderWith(template, held, offered);
     const render = now === undefined || 'problems' in now || now.version !== template?.version ? undefined : now;
     yield* eachJudged(name, declarationsOf(factory, render, dirs), asked);
     const settings: SettingsHeld = settingsMerged(held, asked);
 
-    const then = template === undefined || render === undefined ? undefined : yield* renderWith(template, settings);
+    const then = template === undefined || render === undefined ? undefined : yield* renderWith(template, settings, offered);
     if (then !== undefined && 'problems' in then)
       return yield* Effect.fail(
         refused(name, `its template does not render with the settings asked, so give others:\n${then.problems.join('\n')}`, only),

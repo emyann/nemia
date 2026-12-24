@@ -11,7 +11,7 @@ import type { Version } from './api/version.ts';
 import { daemonSentence, daemonWords } from './daemon.ts';
 import { openRows } from './factory.ts';
 import type { FeedStatus } from './feedStatus.ts';
-import { lastWords, quotaTitle, type WindowWords, windowWords } from './quota.ts';
+import { lastWords, oldWords, quotaTitle, type WindowWords, windowWords } from './quota.ts';
 import { stepState } from './status.ts';
 import { troubleLine } from './api/read.ts';
 
@@ -154,19 +154,21 @@ const windowsText = (windows: readonly WindowWords[]) => windows.map((w) => `${w
 
 /**
  * The quota in short: each window's label and percentage — `marked` when one is used past the mark and not reset since — and the hover's
- * sentence (`quotaTitle`). A state with nothing to show now gives the last good reading, `stale` and marked as the gauges mark it, or the
- * api's word for its state when there is none, the api's sentence first in the title. A read that failed is the word `unread`.
+ * sentence (`quotaTitle`). A state with nothing to show now gives the last good reading, marked as the gauges mark it, or the api's word
+ * for its state when there is none, the api's sentence first in the title. `old` is the age of a reading the api says is old
+ * (`oldWords`), null for any other. A read that failed is the word `unread`.
  * @param quota The quota as the api answers it, or undefined while nothing is read.
  * @param error Why the read failed, or null where it did not.
  * @param now The instant the windows and the last reading are read against.
  */
 export function quotaShort(quota: Quota | undefined, error: Error | null, now: Date) {
-  if (error) return { text: 'unread', marked: false, stale: false, title: troubleLine('the quota', error) };
-  if (!quota) return { text: 'reading', marked: false, stale: false, title: 'Reading quota…' };
+  if (error) return { text: 'unread', marked: false, old: null, title: troubleLine('the quota', error) };
+  if (!quota) return { text: 'reading', marked: false, old: null, title: 'Reading quota…' };
   const title = quotaTitle(quota, now);
+  const old = oldWords(quota, now);
   if (quota.state === 'fresh') {
     const windows = quota.windows.map((w) => windowWords(w, now));
-    return { text: windowsText(windows), marked: windows.some((w) => w.marked), stale: false, title };
+    return { text: windowsText(windows), marked: windows.some((w) => w.marked), old, title };
   }
   const said = quota.said ? `${quota.said} ${title}` : title;
   const last = lastWords(quota, now);
@@ -174,11 +176,11 @@ export function quotaShort(quota: Quota | undefined, error: Error | null, now: D
     return {
       text: windowsText(last.windows),
       marked: last.windows.some((w) => w.marked),
-      stale: true,
+      old,
       title: `${said} Last read ${last.asOf}.`,
     };
   }
-  return { text: quota.state.replace('-', ' '), marked: false, stale: false, title: said };
+  return { text: quota.state.replace('-', ' '), marked: false, old, title: said };
 }
 
 /**

@@ -112,6 +112,7 @@ export const quota = (extra: Partial<Quota> = {}) =>
     subscription: 'max',
     windows: [window(), window({ key: 'seven_day', label: 'week', resetsAt: null, marked: false })],
     last: null,
+    stale: false,
     keepMs: 300_000,
     markAt: 80,
     said: null,

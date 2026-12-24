@@ -6,4 +6,4 @@ export { ceilingsOf, metricsOf } from './ceilings.ts';
 export { readDaemon } from './daemon.ts';
 export { feedOpened } from './feed.ts';
 export { modelsOf } from './models.ts';
-export { QuotaAsker } from './quota.ts';
+export { pastBound, QUOTA_OLD_MS, QuotaAsker } from './quota.ts';

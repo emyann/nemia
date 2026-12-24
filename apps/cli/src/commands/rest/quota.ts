@@ -21,20 +21,21 @@ const windowLine = (w: QuotaWindow, markAt: number) => {
 };
 
 /**
- * The quota's lines: fresh, when it was read and a line a window; else the api's sentence, then the last reading's windows under
- * the time it was asked, where the api keeps one.
+ * The quota's lines: fresh, when it was read, or heard by a session, and a line a window; else the api's sentence, then the last
+ * reading's windows under the time it was asked, where the api keeps one. A reading the api says is old (`stale`) is said so by its time.
  * @param read The quota the api answers.
  */
 export const quotaLines = (read: Quota) => {
+  const old = read.stale ? ', old: sessions ran since' : '';
   if (read.state === 'fresh')
     return [
-      `the quota${read.subscription === null ? '' : ` of ${read.subscription}`}, read at ${read.askedAt ?? 'an unknown time'}:`,
+      `the quota${read.subscription === null ? '' : ` of ${read.subscription}`}, ${read.heard ? `heard from a session at ${read.heard.at}` : `read at ${read.askedAt ?? 'an unknown time'}`}${old}:`,
       ...read.windows.map((w) => windowLine(w, read.markAt)),
     ];
   return [
     read.said ?? read.state,
     ...(read.last === null
       ? []
-      : [`the last reading, at ${read.last.askedAt}:`, ...read.last.windows.map((w) => windowLine(w, read.markAt))]),
+      : [`the last reading, at ${read.last.askedAt}${old}:`, ...read.last.windows.map((w) => windowLine(w, read.markAt))]),
   ];
 };

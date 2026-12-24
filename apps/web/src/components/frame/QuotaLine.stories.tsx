@@ -4,8 +4,9 @@ import type { Quota, QuotaWindow } from '@/lib/api/quota';
 import { QuotaLine } from './QuotaLine';
 
 /**
- * The quota over a factory's page: an ask's answer, the windows a token's sessions heard with a turn, and a token none of whose sessions
- * has reported one yet. Times are counted back from when the story is drawn, since the line says how long ago against the clock.
+ * The quota over a factory's page: an ask's answer, the windows a token's sessions heard with a turn, the same once old, and
+ * a token none of whose sessions has reported one yet. Times are counted back from when the story is drawn, since the line says how
+ * long ago against the clock.
  */
 const meta: Meta = { title: 'Frame/QuotaLine' };
 export default meta;
@@ -37,6 +38,7 @@ const ASKED: Quota = {
     win({ usedPercentage: 86, marked: true }),
   ],
   last: null,
+  stale: false,
   keepMs: 600_000,
   markAt: 80,
   said: null,
@@ -44,6 +46,9 @@ const ASKED: Quota = {
 
 /** The measured event: the week at 40%, told a session's turn seven minutes ago. */
 const HEARD: Quota = { ...ASKED, subscription: null, windows: [win({})], heard: { at: ago(7), ageMs: 420_000 } };
+
+/** The same reading ten hours on, sessions having run since. */
+const OLD: Quota = { ...HEARD, heard: { at: ago(622), ageMs: 622 * 60_000 }, stale: true };
 
 const NONE_YET: Quota = {
   ...ASKED,
@@ -66,6 +71,16 @@ export const HeardByASession: StoryObj = {
   render: () => (
     <div style={WIDE}>
       <QuotaLine quota={HEARD} error={null} />
+    </div>
+  ),
+};
+
+/** A reading the api says is old: the word before its age. */
+export const Old: StoryObj<{ quota: Quota }> = {
+  args: { quota: OLD },
+  render: ({ quota }) => (
+    <div style={WIDE}>
+      <QuotaLine quota={quota} error={null} />
     </div>
   ),
 };

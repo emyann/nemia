@@ -26,6 +26,8 @@ import {
   decidingCheckTask,
 } from '../check/index.ts';
 import { checkLine, stepChecks, type StepSpec } from '../step/step.ts';
+import { deniedApart, type RefusedCalls } from '../keys/index.ts';
+import type { UncheckedReason } from 'objects';
 import { attemptIn, scriptCloseouts } from '../script/script.store.ts';
 import { checkTasksOf, honoursAsks, runTasks, stepTasks, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { holdsTheRun } from '../phase/phase.ts';
@@ -320,8 +322,9 @@ export const bridgeOf = (views: ReadonlyMap<string, TaskView>) => (taskId: strin
 };
 
 /**
- * What a task's sessions were denied, off views already read: every call the harness refused on an attempt, a running one's so far, as
- * a permission rule names it (`denialText`: `Skill(look)`, `Bash(pytest)`), each text once, in the order first denied. Empty for a task
+ * What a task's sessions were refused, off views already read: every call the harness refused on an attempt, a running one's so far, as
+ * a permission rule names it (`denialText`: `Skill(look)`, `Bash(pytest)`), each text once, in the order first refused: the judged ones
+ * (`denied`) apart from those nobody judged (`unchecked`, each with why it was first; `deniedApart`). Both empty for a task
  * whose attempts were denied nothing, and as well for one nobody read or whose harness could not say (the runtime's `Attempt.denials`
  * absent): `deniedCallsOf` in stats/discipline.ts tells the two apart, a measured none and no measure. Costs no observation of its own:
  * the denials are on the engine's journal.
@@ -336,7 +339,16 @@ export const bridgeOf = (views: ReadonlyMap<string, TaskView>) => (taskId: strin
  */
 export const deniedOf = (views: ReadonlyMap<string, TaskView>) => (taskId: string) => {
   const state = views.get(taskId)?.state;
-  return [...new Set((state ? currentTurn(state) : []).flatMap((a) => (a.denials ?? []).map(denialText)))];
+  const { denied, unchecked } = deniedApart((state ? currentTurn(state) : []).flatMap((a) => a.denials ?? []));
+  const reasons = new Map<string, UncheckedReason>();
+  for (const d of unchecked) {
+    const call = denialText(d);
+    if (d.unchecked !== undefined && !reasons.has(call)) reasons.set(call, d.unchecked);
+  }
+  return {
+    denied: [...new Set(denied.map(denialText))],
+    unchecked: [...reasons].map(([call, reason]) => ({ call, reason })),
+  } satisfies RefusedCalls;
 };
 
 /**
@@ -364,7 +376,7 @@ export const ranOnOf = (views: ReadonlyMap<string, TaskView>, releases: string) 
 export const spendReader = (views: ReadonlyMap<string, TaskView>) =>
   ((taskId) => {
     const spent = taskSpend(views.get(taskId));
-    return spent && { ...spent, denied: deniedOf(views)(taskId) };
+    return spent && { ...spent, ...deniedOf(views)(taskId) };
   }) satisfies SpendOf;
 
 /**

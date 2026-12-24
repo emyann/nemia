@@ -48,7 +48,7 @@ import { checkFailureAction, checksPhase } from '../check/index.ts';
 import { retriesSpent, signoffDue, type EarlierTry, type Retry, type RetryAsk, type RetryMode } from './retry-ask.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import type { Decision, Offer } from '../decide/decide.ts';
-import { allowRuleOf, disallowedBy, type DeniedAt } from '../keys/index.ts';
+import { allowRuleOf, disallowedBy, refusedCallsOf, type DeniedAt, type RefusedCalls } from '../keys/index.ts';
 import { heldLater } from '../round/round.ts';
 import { answersOr } from '../question/index.ts';
 import type { MostSpent, RaiseVerdictOf } from '../../contracts/raise.contract.ts';
@@ -745,11 +745,8 @@ export function retryOffers(
         stepMeaningOf(status).budget === 'over' ? `over budget (${own && stepMeaningOf(own).checkFailed ? 'check refused' : own})` : status;
       offer(...raiseWords(command, word, raise, `${spent}${recheck}`));
     } else if (stepMeaningOf(status).deniedACall) {
-      offer(
-        `${command} --fresh`,
-        `${deniedOffer(deniedOn(record, spendOf), step, { cwd: record?.workspace, runId: run.id })} A new session, told to do without it`,
-        `  (or continue its session: ${command})`,
-      );
+      const before = deniedWhy(deniedOn(record, spendOf), step, { cwd: record?.workspace, runId: run.id });
+      offer(`${command} --fresh`, before, `  (or continue its session: ${command})`);
     } else {
       offer(...plainOffer(step, command, { status, modes, spent }, verdictOf(step.name), record?.taskId));
     }
@@ -888,8 +885,8 @@ function recheckFirst(
  */
 export const retryLines = (...args: Parameters<typeof retryOffers>) => retryOffers(...args).map((o) => o.said);
 
-/** What the current task of a step's record was denied (`TaskSpend.denied`): none for a record with no task, or a task with no denial. */
-const deniedOn = (record: StepRecord | undefined, spendOf: SpendOf) => (record?.taskId ? spendOf(record.taskId) : undefined)?.denied ?? [];
+/** What the current task of a step's record was refused (`TaskSpend`): none for a record with no task, or a task refused nothing. */
+const deniedOn = (record: StepRecord | undefined, spendOf: SpendOf) => refusedCallsOf(record?.taskId ? spendOf(record.taskId) : undefined);
 
 /**
  * The longest one rule `deniedOffer` prints: a rule clipped with `…` is not one a person can copy into `allowedTools:`, so a path goes
@@ -903,13 +900,20 @@ const RULE_CAP = 240;
  * file written, by any tool, `Edit(…)`, and a path in the step's own directory written from it (`at`), since the next run's is another. A
  * call the step's own `disallowedTools:` may have denied (`disallowedBy`) is offered no rule: a deny beats every allow, so the rule would
  * allow nothing, and the offer says which of its rules is at work instead. Each rule one line (`oneLine`), since the harness's words are
- * free text; at most `DENIED_SHOWN`, then how many more, as `deniedWords` names the calls themselves. Pure.
- * @param denied The calls the harness denied the step's try.
+ * free text; at most `DENIED_SHOWN`, then how many more, as `deniedWords` names the calls themselves. A call nobody judged is offered no
+ * rule either: none would have let it run, and a new try may. Pure.
+ * @param refused The calls the harness refused the step's try, the judged apart from those nobody judged.
  * @param step The step's deny rules, none where absent.
  * @param at The step's working folder and the run's id, which a path written from it is read against: none where absent.
  */
-export function deniedOffer(denied: readonly string[], step: Pick<StepSpec, 'disallowedTools'> = {}, at: DeniedAt = {}) {
-  const calls = [...new Set(denied)];
+export function deniedOffer(refused: RefusedCalls, step: Pick<StepSpec, 'disallowedTools'> = {}, at: DeniedAt = {}) {
+  const lead = (n: number) => `denied — its harness denied its try ${n === 1 ? 'a call' : 'calls'}, and denials: fail passes none on.`;
+  const unjudged = [...new Set(refused.unchecked.map((u) => u.call))];
+  const notChecked = unjudged.length
+    ? ` ${shownList(unjudged)} ${unjudged.length === 1 ? 'was' : 'were'} not checked: the safety check gave no verdict, so no rule helps, and a new try may pass.`
+    : '';
+  const calls = [...new Set(refused.denied)];
+  if (!calls.length) return `${lead(unjudged.length)}${notChecked}`;
   const fenced = calls.flatMap((call) => {
     const rule = disallowedBy(call, step.disallowedTools ?? [], at);
     return rule ? [{ call, rule }] : [];
@@ -921,8 +925,12 @@ export function deniedOffer(denied: readonly string[], step: Pick<StepSpec, 'dis
   const own = fenced.length
     ? ` ${shownList(fenced.map((f) => f.call))} may be its own disallowedTools: at work (${shownList([...new Set(fenced.map((f) => f.rule))])}), which beats any allowedTools:, so no rule is offered for ${fenced.length === 1 ? 'it' : 'them'}.`
     : '';
-  return `denied — its harness denied its try ${calls.length === 1 ? 'a call' : 'calls'}, and denials: fail passes none on.${add}${own} This run's allowedTools: is frozen at nemia start, so a try of it is denied the same again.`;
+  return `${lead(calls.length + unjudged.length)}${add}${own} This run's allowedTools: is frozen at nemia start, so a try of it is denied ${unjudged.length ? shownList(calls) : 'the same'} again.${notChecked}`;
 }
+
+/** What is said before a denied step's new session (`deniedOffer`): told to do without the calls judged, where there are any. */
+const deniedWhy = (...[refused, step, at]: Parameters<typeof deniedOffer>) =>
+  `${deniedOffer(refused, step, at)} A new session${refused.denied.length ? ', told to do without it' : ''}`;
 
 /** Rules or calls as `deniedOffer` names them: each one line, the first `DENIED_SHOWN`, then how many more. Pure. */
 function shownList(words: readonly string[]) {

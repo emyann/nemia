@@ -1,7 +1,7 @@
 /**
  * The lines `ae` prints for a person: a task, an attempt, a journal entry, a usage, and the limits a task was filed with.
  */
-import { denialText, type Attempt, type Event, type State, type TaskView, type Usage } from '../index.ts';
+import { denialText, type Attempt, type Denial, type Event, type State, type TaskView, type Usage } from '../index.ts';
 
 /**
  * The sessions a pass left running, by harness, as `ae tick` and `ae up` print them: `claude:2 codex:1`, or empty where none runs.
@@ -106,15 +106,24 @@ const ranLine = (a: Attempt) =>
  */
 const noStatement = (closedOut: boolean | undefined) => (closedOut === false ? ' (no statement)' : '');
 
+/** The calls a session was refused: those judged as `denied`, then those nobody judged as `not checked`; nothing where it has none. */
+const refusedLine = (denials: readonly Denial[]) => {
+  const said = (word: string, some: readonly Denial[]) => (some.length ? `  ${word}: ${some.map(denialText).join(', ')}` : '');
+  const judged = denials.filter((d) => d.unchecked === undefined);
+  const unjudged = denials.filter((d) => d.unchecked !== undefined);
+  return said('denied', judged) + said('not checked', unjudged);
+};
+
 /**
  * One attempt, for `ae show`: how it ended, when it ran, how its process exited if it has one, what it consumed. A session
  * its harness ended at its spend cap says so as `failed (budget)`, the limit beside the end; what the harness denied the
- * session is said as the rules a person would write to allow it: the calls it went on without, a running attempt's so far.
+ * session is said as the rules a person would write to allow it: the calls it went on without, a running attempt's so far. A call
+ * nobody judged is said apart (`not checked`), since no rule would have let it run.
  * @param a The attempt, as the task's record holds it.
  */
 export const attemptLine = (a: Attempt) => {
   const when = ranLine(a);
-  const denied = a.denials?.length ? `  denied: ${a.denials.map(denialText).join(', ')}` : '';
+  const denied = refusedLine(a.denials ?? []);
   if (a.ended === null) return `attempt ${a.n}  running ${when}${denied}`;
   if (a.reason === 'unstartable')
     return `attempt ${a.n}  ${a.ended} (unstartable)  ${when}  ${a.error === undefined ? '' : firstLine(a.error)}`.trimEnd();
@@ -169,7 +178,7 @@ const EXTRAS: { [K in Event['kind']]?: (event: Extract<Event, { kind: K }>) => s
   measured: (e) => `  attempt ${e.attempt}: ${costLine(e.usage)}`,
   exited: (e) => `  attempt ${e.attempt}: exit ${e.exitCode}`,
   counted: (e) => `  attempt ${e.attempt}: ${runningLine(e.usage)}`,
-  denied: (e) => `  attempt ${e.attempt}: ${denialText(e)}`,
+  denied: (e) => `  attempt ${e.attempt}: ${e.unchecked === undefined ? '' : 'not checked: '}${denialText(e)}`,
   image: (e) => `  attempt ${e.attempt}: ${[e.image, e.harnessVersion, e.ranIn && `in ${e.ranIn}`].filter(Boolean).join(', ')}`,
   ended: (e) =>
     `  ${e.observed}${e.limit ? ` (${e.limit})` : e.reason === 'harness' ? noStatement(e.closedOut) : ` (${e.reason})`}${e.error ? `: ${firstLine(e.error).slice(0, 160)}` : ''}`,

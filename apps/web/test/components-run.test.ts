@@ -527,7 +527,9 @@ test("runAsksOf: a line per ask, each of its kind and step — the result to dec
   assert.deepEqual(kinds(needing('needs-human', { waitingFor: WAIT, lastLine: LOGIN }, { waitingOnYou: [] })), [['harness', 'review']]);
   assert.deepEqual(kinds(needing('succeeded · BLOCKED', { needs: 'Which?' }, { waitingOnYou: ['review'] })), [['needs', 'review']]);
   assert.deepEqual(
-    kinds(needing('denied', { denied: { words: 'denied Bash(pytest)', calls: ['Bash(pytest)'] } }, { waitingOnYou: ['review'] })),
+    kinds(
+      needing('denied', { denied: { words: 'denied Bash(pytest)', calls: ['Bash(pytest)'], unchecked: [] } }, { waitingOnYou: ['review'] }),
+    ),
     [['denied', 'review']],
   );
   assert.deepEqual(kinds(needing('waiting', { waitingFor: { words: 'a slot', advice: 'wait' } }, { waitingOnYou: [] })), [

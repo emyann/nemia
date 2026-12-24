@@ -762,7 +762,7 @@
     {
       "files": ["packages/agent-orchestrator/src/status/status.ts"],
       "rules": {
-        "complexity": ["error", { "max": 24 }],
+        "complexity": ["error", { "max": 22 }],
         "sonarjs/cognitive-complexity": ["error", 17]
       }
     },

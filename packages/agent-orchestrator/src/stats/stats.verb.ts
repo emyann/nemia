@@ -33,13 +33,13 @@ import { pluginOf, skillTurnCost } from '../agents/agents.ts';
 import { homeSkillApplies, runHomeAt } from '../frozen/frozen.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
-import { bareSkillOf } from '../keys/index.ts';
+import { bareSkillOf, deniedApart } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
 import { dayOf, factsOf, keysOf, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
 import { statsViewOf } from './views.ts';
 import { frozenOf, type RunFrozen } from './marks.ts';
-import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
+import { deniedCallsOf, filesTouchedOf, refusedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
 import { metadataLabels, type Labels } from '../labels/labels.ts';
 import { selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -154,9 +154,9 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
       return phaseOfView(view) === 'unknown' ? undefined : taskSpend(view);
     },
     closeoutOf: closeoutReader(views, run, steps),
-    deniedOf: (taskId) => deniedCallsOf(everyTry.get(taskId))?.map(denialText) ?? null,
+    refusedOf: (taskId) => refusedOf(everyTry.get(taskId), denialText),
     deniedCommandsOf: (taskId) =>
-      (deniedCallsOf(everyTry.get(taskId)) ?? []).flatMap((d) =>
+      deniedApart(deniedCallsOf(everyTry.get(taskId)) ?? []).denied.flatMap((d) =>
         d.command === undefined ? [] : [{ call: denialText(d), command: d.command }],
       ),
     offeredOf: (taskId, given) => skillsOfferedOf(everyTry.get(taskId), given),

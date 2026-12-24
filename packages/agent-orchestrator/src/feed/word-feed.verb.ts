@@ -185,8 +185,8 @@ function faultsOf(run: Run, r: RunRead) {
 
 /**
  * Every call the sessions of `run`'s steps have been denied, as the pass read their views: the step, the try its task was filed for
- * (`taskTryOf`, from 1) and the call in the runtime's words (`denialText`), in the order the runtime journalled them — each attempt of
- * the step's task in order, ended or not, and each denial of it.
+ * (`taskTryOf`, from 1), the call in the runtime's words (`denialText`) and why nobody judged it, in the order the runtime journalled
+ * them — each attempt of the step's task in order, ended or not, and each denial of it.
  *
  * It is the whole of what the step's task was denied, not what is new: the feed's own lines say which have been written already
  * (`denialLines`), so the pass carries nothing between passes and a restarted daemon writes a denial neither again nor never. An earlier
@@ -199,7 +199,13 @@ function denialsOf(run: Run, r: RunRead) {
     const view = r.views.get(run.steps[step.name]?.taskId ?? '');
     const tried = taskTryOf(run, step.name);
     for (const attempt of view?.state.attempts ?? [])
-      for (const denial of attempt.denials ?? []) out.push({ step: step.name, try: tried, call: denialText(denial) });
+      for (const denial of attempt.denials ?? [])
+        out.push({
+          step: step.name,
+          try: tried,
+          call: denialText(denial),
+          ...(denial.unchecked === undefined ? {} : { unchecked: denial.unchecked }),
+        });
   }
   return out;
 }

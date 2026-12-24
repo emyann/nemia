@@ -41,7 +41,7 @@ export type {
 } from './feed.ts';
 export { feedCursorRead, feedCursorText } from './cursor.ts';
 export type { FeedCursorRead } from './cursor.ts';
-export { codesOf, DENIED, LINE_SOURCES, messageOf, reasonOf, REASON_CODES, sourceOf, typeOf, waitsOf } from './reason.ts';
+export { codesOf, DENIED, LINE_SOURCES, messageOf, NOT_CHECKED, reasonOf, REASON_CODES, sourceOf, typeOf, waitsOf } from './reason.ts';
 export type { Codes } from './reason.ts';
 export {
   codedStep,

@@ -15,7 +15,7 @@ import { outcomeOf } from '@/lib/outcome';
 import { ranOnWords } from '@/lib/ranOn';
 import { runsNoSession, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
-import { loadedSkillWord } from '@/lib/words';
+import { loadedSkillWord, UNCHECKED_WORDS } from '@/lib/words';
 import type { StepPartModel } from '@/lib/stepPart';
 import { gateWord } from '../../gate/Gate';
 import { AsItCame, attemptsWord, CheckVerdictWords, tryLabel } from '../Closeout';
@@ -93,6 +93,30 @@ const deniedRow = (calls: readonly string[], cause: UntrustedPlace | undefined) 
   </span>
 );
 
+/** The calls a step's try was refused with nobody judging them, a line each, with why: `Bash(make) · the check gave no answer`. */
+const notCheckedRow = (unchecked: NonNullable<StepView['denied']>['unchecked']) => (
+  <Body size="small" component="div">
+    <ul data-not-checked className="flex min-w-0 flex-col gap-1">
+      {unchecked.map(({ call, reason }) => (
+        <li key={call} data-unchecked={reason}>
+          <span className="font-mono">{call}</span>
+          <span className="text-on-surface-variant"> · {UNCHECKED_WORDS[reason]}</span>
+        </li>
+      ))}
+    </ul>
+  </Body>
+);
+
+/**
+ * What the step's harness refused its try, a row a kind: the calls judged, with the untrusted place that likely caused it (`cause`), then
+ * those nobody judged. No row for a kind with no call.
+ */
+const refusedRows = ({ denied }: StepView, cause: UntrustedPlace | undefined) =>
+  [
+    ...(denied?.calls.length ? [['denied', deniedRow(denied.calls, cause)] as const] : []),
+    ...(denied?.unchecked.length ? [['not checked', notCheckedRow(denied.unchecked)] as const] : []),
+  ].map(([label, row]) => [label, row] satisfies [string, ReactNode]);
+
 /**
  * The place the run `run` works on that a harness does not trust, read off the factories' answer only where a step of it was denied a
  * call (`asked`): nothing while that is read, and nothing where every place is trusted.
@@ -133,7 +157,7 @@ const unfiledWords = (step: StepView, live: boolean) => {
  * cost, what its sessions read, what every try cost together, where it worked, its task and its gate.
  */
 function StepFacts({ run, step }: { run: RunDetail; step: StepView }) {
-  const cause = useDeniedCause(run, Boolean(step.denied));
+  const cause = useDeniedCause(run, Boolean(step.denied?.calls.length));
   if (step.taskId === null)
     return (
       <>
@@ -166,7 +190,7 @@ function StepFacts({ run, step }: { run: RunDetail; step: StepView }) {
     run.place === 'folder' ? ['folder', pathRow(step.workspace)] : ['branch', code(step.branch)],
     ['task', code(step.taskId)],
     ...(step.gate ? ([['gate', gateWord(step.gate)]] satisfies Array<[string, string]>) : []),
-    ...(step.denied ? ([['denied', deniedRow(step.denied.calls, cause)]] satisfies Array<[string, ReactNode]>) : []),
+    ...refusedRows(step, cause),
     ...unreadRows(step.sessionUnread),
   ];
   return <Facts rows={rows} />;

@@ -27,6 +27,17 @@ export const declarationOf = (harness: string | undefined) => {
 };
 
 /**
+ * Whether a task on harness `harness` runs an agent's session, which costs something: false only for one the runtime declares runs no
+ * brief (`runsBrief`), the `command` a command node and a script condition are filed on. A name with no declaration, a remote agent's,
+ * runs one. Pure.
+ * @param harness The name of the harness the task was filed on, or undefined for the default one.
+ */
+export const runsSession = (harness: string | undefined) => {
+  const declaration = declarationOf(harness);
+  return declaration === undefined || declaration.runsBrief === true;
+};
+
+/**
  * How harness `harness` matches its permission rules, and the tool sets measured on it: `undefined` where it declares none. Pure.
  * @param harness The harness's name, or undefined for the default one.
  */

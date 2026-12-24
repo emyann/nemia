@@ -1903,7 +1903,7 @@ file again, `review (held: its round would file implement again, which has cost 
 says both: `implement: over budget (failed), $3.40 of $3. Raise its cap above $3.40 …`.
 
 Beside each step's word, `wf get runs` puts what its tries have cost once the engine measured it — `verified ✓  $3.01`,
-and `≥$3.01` where an ended attempt has no cost on it — and on the run's line, the run's total. A word that already
+and `≥$3.01` where an ended session has no cost on it, which a command node, running none, never is — and on the run's line, the run's total. A word that already
 shows the step's own spend, `over budget $4.20 of $3`, has nothing beside it. A looping step held on another step's
 budget, `over budget — implement $4.25 of $3`, has its own cost beside it.
 

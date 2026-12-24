@@ -195,6 +195,16 @@ describe("`runTokens`: the tokens a run's sessions used, every try's, each sessi
     assert.equal(tokens.split, '1.5M in · 16k out; 1 session measured nothing');
     assert.equal(runTokens(run({ c: { taskId: 'c' }, d: { taskId: 'd' } }), views), null);
   });
+  test("a command node's task ran no session: it is in neither count, and the total is exact", () => {
+    const r = run({ a: { taskId: 'a' }, b: { taskId: 'b' } });
+    const command = task([attempt(at(10), at(10, 1))]);
+    const views = new Map([
+      ['a', task([attempt(at(10), at(10, 5), { usage: used(1_000_000, 10_000) })])],
+      ['b', { ...command, state: { ...command.state, harness: 'command' } }],
+    ]);
+    const tokens = runTokens(r, views)!;
+    assert.deepEqual([tokens.measured, tokens.unmeasured, tokens.said], [1, 0, '1.01M tokens']);
+  });
   test('the attempt in flight counts what it has used so far, off the view', () => {
     const r = run({ a: { taskId: 'a' } });
     const live = task([attempt(at(10), null)], null, { usage: used(2_000_000, 1_000) });

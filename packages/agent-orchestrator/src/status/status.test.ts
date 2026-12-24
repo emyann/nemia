@@ -59,6 +59,19 @@ describe('taskSpend: what a task cost is the dollars on its attempts that are ov
       budgetEnded: false,
     });
   });
+  describe('beside a priced session, a task whose ended attempt has no cost: unmeasured, unless its harness runs no session', () => {
+    const priced = view('succeeded', attempt(clock(5), 'harness', 1.25));
+    const unpriced = view('succeeded', attempt(clock(9), 'harness'));
+    test.each([
+      { harness: 'command', unmeasured: 0 },
+      { harness: 'claude', unmeasured: 1 },
+      { harness: 'codex', unmeasured: 1 },
+      { harness: 'a-remote-agent', unmeasured: 1 },
+    ])('on $harness: $unmeasured unmeasured', ({ harness, unmeasured }) => {
+      const beside = { state: { ...unpriced.state, harness } } satisfies TaskClock;
+      assert.deepEqual(addSpend([taskSpend(priced), taskSpend(beside)]), { usd: 1.25, measured: 1, unmeasured });
+    });
+  });
   test('an attempt at work adds what its harness said it has spent so far as `live`, never into the measured dollars', () => {
     const spent = { usd: 16.26, at: clock(10) };
     assert.deepEqual(taskSpend({ ...view(null, attempt(null, null)), spent }), {

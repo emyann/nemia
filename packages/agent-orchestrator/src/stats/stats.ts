@@ -22,7 +22,7 @@ import { conditionOf, hasChecks, routesTo, type StepSpec } from '../step/step.ts
 import { isWaitNode, waitFiled } from '../wait-node/index.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { Consumed } from '../usage/usage.ts';
-import { askedAgain } from '../status/status.ts';
+import { addSpend, askedAgain, sessionTasks, type SpendOf } from '../status/status.ts';
 import { answeredRoute } from '../route/routed/index.ts';
 import { nodeFate } from '../route/index.ts';
 import {
@@ -314,13 +314,14 @@ export type RunFact = RunKeys & {
 export type Facts = { tries: TryFact[]; runs: RunFact[]; frozen: RunFrozen[] };
 
 /**
- * A run's timeline and record, and what `factsOf` reads beyond them: whether a task succeeded, each check's verdict, each step's
- * closeout, every call a session's task was refused, one per call, worded as a permission rule (`Bash(git push)`), and every skill it
- * loaded, one per load, null where an end of it does not say (`skillsLoadedOf`), and every file it touched, null where an end does not
- * say (`filesTouchedOf`); the rules each skill a step froze declares, by skill, and the paths each declares (`applies:`), by skill, of the
- * step's own skills (`appliesOf`) and of the run's frozen home (`homeApplies`);
- * the closeout a task's current turn made, undefined where it made none that reads; when a task ended, null while it has not or where no
- * view says (`endedOf`); and the deadline in seconds a task was filed with, null where it was filed with none.
+ * A run's timeline and record, and what `factsOf` reads beyond them: whether a task succeeded, each check's verdict, what each task's
+ * sessions cost (`taskSpend`), undefined for a task the engine has no record of, each step's closeout, every call a session's task was
+ * refused, one per call, worded as a permission rule (`Bash(git push)`), and every skill it loaded, one per load, null where an end of it
+ * does not say (`skillsLoadedOf`), and every file it touched, null where an end does not say (`filesTouchedOf`); the rules each skill a
+ * step froze declares, by skill, and the paths each declares (`applies:`), by skill, of the step's own skills (`appliesOf`) and of the
+ * run's frozen home (`homeApplies`); the closeout a task's current turn made, undefined where it made none that reads; when a task ended,
+ * null while it has not or where no view says (`endedOf`); and the deadline in seconds a task was filed with, null where it was filed with
+ * none.
  */
 export type RunRead = {
   run: Run;
@@ -328,6 +329,7 @@ export type RunRead = {
   timeline: Timeline;
   succeeded: (taskId: string) => boolean;
   verdictOf: (checkTaskId: string) => CheckEnding | null;
+  spendOf: SpendOf;
   closeoutOf: (step: string) => Closeout | undefined;
   deniedOf: (taskId: string) => string[] | null;
   deniedCommandsOf: (taskId: string) => Array<{ call: string; command: string }> | null;
@@ -469,13 +471,11 @@ const roundsOf = (r: RunRead) =>
     .map((s) => r.timeline.rounds.filter((round) => round.loop === s.name).length)
     .filter((n) => n > 0);
 
-/** Every session's cost together, null unless each session of the run was measured. */
-function runCostOf(t: Timeline) {
-  const sessions = Object.values(t.steps)
-    .flat()
-    .filter((one) => one.session);
-  const costs = sessions.map((one) => one.used?.costUsd);
-  return sessions.length && costs.every((c) => typeof c === 'number') ? knownSum(costs) : null;
+/** Every session's cost together, null unless each session of the run was measured (`Spend`) and each task's view was read. */
+function runCostOf(r: RunRead) {
+  const spends = Object.values(r.run.steps).flatMap(sessionTasks).map(r.spendOf);
+  const { usd, measured, unmeasured } = addSpend(spends);
+  return measured > 0 && unmeasured === 0 && spends.every((s) => s !== undefined) ? usd : null;
 }
 
 /**
@@ -559,7 +559,7 @@ function runFactOf(r: RunRead) {
       agents: [...new Set(r.steps.map((s) => s.agent?.name ?? null))],
       rounds: roundsOf(r),
       merged: r.merged,
-      costUsd: runCostOf(r.timeline),
+      costUsd: runCostOf(r),
       wallMs: r.timeline.run.wallMs,
     },
   ];

@@ -58,6 +58,8 @@ export type TaskClock = {
   phase?: string;
   state: {
     brief: string;
+    /** The harness it was filed on, by name; absent for the default one. */
+    harness?: string;
     /** The folder the session started in, which the files its attempts touched are relative to. */
     cwd?: string;
     filedAt?: string;

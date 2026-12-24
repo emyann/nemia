@@ -50,13 +50,19 @@ const nodeFiled = async (lines = '') => {
   stage.place().world.repository(repo, {});
   const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir, isolate: false }));
   await tick(run.id);
-  stage.board().end(`${run.id}-implement`, 'succeeded', { closeout: SIGNED });
+  stage.board().end(`${run.id}-implement`, 'succeeded', {
+    closeout: SIGNED,
+    usage: { costUsd: 1.25, inputTokens: 1000, outputTokens: 100 },
+  });
   await tick(run.id);
   assert.ok(stage.board().tasks.has(`${run.id}-file-notes`), 'the node is filed once its parent signed off');
   return run.id;
 };
 
-/** What the run page reads of the node `file-notes` of the run `id`: its current try, and its status as the run object serves it. */
+/**
+ * What the run page reads of the node `file-notes` of the run `id`: its current try, and its status as the run object serves it, with the
+ * run's cost and tokens.
+ */
 const pageOf = async (id: string) => {
   const e = stage.board().e;
   const object = await stage.runWith(
@@ -65,7 +71,8 @@ const pageOf = async (id: string) => {
   );
   assert.ok(!('unjudged' in object), 'the run is judged');
   const tried = await stage.runWith(e, Effect.provideService(stepTry(id, 'file-notes'), StoreRoot, ROOT));
-  return { tried, status: object.status.steps.find((step) => step.name === 'file-notes') };
+  const { cost, tokens, steps } = object.status;
+  return { tried, cost, tokens, status: steps.find((step) => step.name === 'file-notes') };
 };
 
 /** One pass of the tick over the run `id`, read through the store as the daemon reads it. */
@@ -93,6 +100,11 @@ describe('a command node that exits 0 ends its run', () => {
   s.test("the run page reads the line its answer gave as the try's summary", async () => {
     const { tried, status } = await pageOf(id);
     assert.deepEqual([tried.closeout?.outcome, tried.closeout?.summary, status?.lastLine], ['done', 'Filed 2 notes', null]);
+  });
+  s.test("the run's cost and tokens are its one session's, exact: the node ran none", async () => {
+    const { cost, tokens } = await pageOf(id);
+    assert.deepEqual(cost, { usd: 1.25, measured: 1, unmeasured: 0, said: '$1.25' });
+    assert.deepEqual([tokens?.measured, tokens?.unmeasured], [1, 0]);
   });
 });
 

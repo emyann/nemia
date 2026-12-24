@@ -18,6 +18,7 @@ import { denialText, over, unreadableJournal, type Engine, type TaskView } from 
 import type { Run } from '../record/record.ts';
 import { checkEndingOfView } from '../check/index.ts';
 import { GIVEN_FOLDER, type StepSpec } from '../step/step.ts';
+import { taskSpend } from '../status/status.ts';
 import { timeline } from '../timeline/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -148,6 +149,10 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
     timeline: timeline(run, everyTry, steps),
     succeeded: (taskId) => phaseOfView(everyTry.get(taskId)) === 'succeeded',
     verdictOf: (taskId) => checkEndingOfView(everyTry.get(taskId)),
+    spendOf: (taskId) => {
+      const view = everyTry.get(taskId);
+      return phaseOfView(view) === 'unknown' ? undefined : taskSpend(view);
+    },
     closeoutOf: closeoutReader(views, run, steps),
     deniedOf: (taskId) => deniedCallsOf(everyTry.get(taskId))?.map(denialText) ?? null,
     deniedCommandsOf: (taskId) =>

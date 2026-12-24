@@ -1,31 +1,16 @@
 /**
  * A closeout's questions read-only, with no control in them: each question a section of its own, its number, title and body, whether
- * it takes one answer or several, and each option a tile with its label and what it means, the agent's recommendation tagged. It asks
- * the api nothing, so a field's widget and a closeout's view draw it; answering is `Questions.tsx`'s, which draws the same heads.
+ * it takes one answer or several, and each option a tile with its letter, its label and what it means, the agent's recommendation said. It
+ * asks the api nothing, so a field's widget and a closeout's view draw it; answering is `Questions.tsx`'s, which draws the same heads.
  */
+import { optionLetter } from 'objects';
 import type { Question } from '../../lib/api/tries.ts';
 import { recommendedOf } from '../../lib/question-draft/questionDraft.ts';
 import { SERIES } from '../../lib/words';
 import type { Frozen } from '../../lib/frozen';
 import { Markdown } from '../markdown/Markdown';
-import { Body, Label, Tag, Title } from '@/components/ui/ds';
-import { CutTag } from '@/components/look';
-
-/** An option's title: its label, tagged where the agent recommends it. */
-export function OptionTitle({ label, recommended }: { label: string; recommended: boolean }) {
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <span>{label}</span>
-      {recommended && (
-        <CutTag>
-          <Tag data-recommended variant="tonal" color="secondary" className="uppercase">
-            {SERIES.recommended}
-          </Tag>
-        </CutTag>
-      )}
-    </span>
-  );
-}
+import { Body, Label, Title } from '@/components/ui/ds';
+import { StillTile } from '@/components/look';
 
 /** A question's head: its number as an eyebrow, its title, its body, and whether it takes one answer or several. */
 export function QuestionHead({ q, n }: { q: Frozen<Question>; n: number }) {
@@ -45,20 +30,15 @@ export function QuestionHead({ q, n }: { q: Frozen<Question>; n: number }) {
   );
 }
 
-/** One question read-only: its head, and each option as a tile with no control in it, the recommended ones tagged. */
+/** One question read-only: its head, and each option as a tile with no control in it, the recommended ones saying so. */
 function QuestionRead({ q, n }: { q: Frozen<Question>; n: number }) {
   return (
     <li data-question={q.title} className="space-y-2">
       <QuestionHead q={q} n={n} />
       <ul className="flex flex-col gap-2">
-        {q.options.map((o) => (
-          <li key={o.label} data-option={o.label} className="border border-outline-variant px-4 py-2">
-            <Title size="small" component="span" className="block text-on-surface">
-              <OptionTitle label={o.label} recommended={recommendedOf(q).includes(o.label)} />
-            </Title>
-            <Body component="span" className="text-on-surface-variant">
-              {o.meaning}
-            </Body>
+        {q.options.map((o, i) => (
+          <li key={o.label} data-option={o.label}>
+            <StillTile title={o.label} description={o.meaning} letter={optionLetter(i)} recommended={recommendedOf(q).includes(o.label)} />
           </li>
         ))}
       </ul>

@@ -97,7 +97,7 @@ async function makesFromTemplate(page: Page) {
   const ways = await step.locator('[data-factory-way]').evaluateAll((tiles) => tiles.map((t) => t.getAttribute('data-factory-way')));
   if (JSON.stringify(ways) !== JSON.stringify(['nemia', 'form']))
     throw new Refused(`the step offers Talk to Nemia and Use a form, in that order — it offers ${JSON.stringify(ways)}`);
-  await expectVisible(step.locator('[data-factory-way="nemia"]').getByText('Recommended'), 'Talk to Nemia is marked Recommended');
+  await expectVisible(step.locator('[data-factory-way="nemia"]').getByText('recommended'), 'Talk to Nemia is marked recommended');
   await settled(page);
   await photograph(page, path.join(OUT, `welcome-factory-choose-${await themeOf(page)}.png`));
   await step.locator('[data-factory-way="form"]').click();

@@ -1,16 +1,13 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, Reading, Rereading, TextLink } from '@/components/look';
-import { Body, Label, Segment, SegmentedButton, Skeleton } from '@/components/ui/ds';
+import { Choice, ChoiceGroup, CutFrame, Reading, Rereading, TextLink } from '@/components/look';
+import { Body, Label, Skeleton } from '@/components/ui/ds';
 import { RANGE_WORDS, STATS_RANGES, type StatsRange } from '@/lib/stats';
 
-/** A range button: its words on one line. */
-const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
-
-/** The range a press chose, or none for a week. */
-const pressed = (keys: Iterable<unknown> | 'all') => {
-  const days = keys === 'all' ? undefined : STATS_RANGES.find((one) => String(one) === String([...keys][0]));
+/** The range the choice `id` names, or none for a week. */
+const rangeOf = (id: string) => {
+  const days = STATS_RANGES.find((one) => String(one) === id);
   return days === 7 ? undefined : days;
 };
 
@@ -24,25 +21,24 @@ const pressed = (keys: Iterable<unknown> | 'all') => {
 export function RangeButtons({ range, className }: { range: StatsRange; className?: string }) {
   const navigate = useNavigate();
   return (
-    <SegmentedButton
+    <ChoiceGroup
       aria-label="Range"
-      className={className ?? 'w-auto self-start'}
-      disallowEmptySelection
-      selectedKeys={[String(range)]}
-      onSelectionChange={(keys) =>
+      className={className ?? 'self-start'}
+      value={String(range)}
+      onChange={(id) =>
         void navigate({
           to: '.',
-          search: (search: Record<string, unknown>) => ({ ...search, range: pressed(keys) }),
+          search: (search: Record<string, unknown>) => ({ ...search, range: rangeOf(id) }),
           resetScroll: false,
         })
       }
     >
       {STATS_RANGES.map((days) => (
-        <Segment key={days} id={String(days)} classNames={SEGMENT} className="flex-none basis-auto">
+        <Choice key={days} id={String(days)}>
           {RANGE_WORDS[days].label}
-        </Segment>
+        </Choice>
       ))}
-    </SegmentedButton>
+    </ChoiceGroup>
   );
 }
 

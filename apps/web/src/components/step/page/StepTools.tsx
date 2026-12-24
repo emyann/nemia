@@ -1,7 +1,7 @@
 import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
-import { Body, Label, Segment, SegmentedButton } from '@/components/ui/ds';
-import { CutTextField, FENCE_EDGE } from '@/components/look';
+import { Body, Label } from '@/components/ui/ds';
+import { Choice, ChoiceGroup, CutTextField, FENCE_EDGE } from '@/components/look';
 import type { RuleVerdict, WorkflowStepPage } from 'objects';
 import { ruleGroupsOf, ruleShown } from '@/lib/ruleGroups';
 import { cn } from '@/lib/utils';
@@ -98,7 +98,7 @@ export function RuleSections({
 }
 
 /**
- * The step's own fence rules, with a text filter and an All, Allowed, Denied switch over them (the kit's segmented button).
+ * The step's own fence rules, with a text filter and an All, Allowed, Denied switch over them (a quick choice).
  * @param props.rules The step's own rules.
  */
 export function StepTools({ rules }: { rules: readonly FenceRule[] }) {
@@ -117,22 +117,13 @@ export function StepTools({ rules }: { rules: readonly FenceRule[] }) {
           onChange={setText}
           className="min-w-0 flex-1"
         />
-        <SegmentedButton
-          aria-label="Show"
-          disallowEmptySelection
-          selectedKeys={[shown]}
-          onSelectionChange={(keys) => {
-            const next = SWITCH.find(([key]) => keys.has(key));
-            if (next) setShown(next[0]);
-          }}
-          className="@3xl:w-80"
-        >
+        <ChoiceGroup aria-label="Show" value={shown} onChange={setShown}>
           {SWITCH.map(([key, word]) => (
-            <Segment key={key} id={key}>
+            <Choice key={key} id={key}>
               {word} {counts[key]}
-            </Segment>
+            </Choice>
           ))}
-        </SegmentedButton>
+        </ChoiceGroup>
       </div>
       <RuleSections rules={rules} shown={shown} text={text} />
     </Pane>

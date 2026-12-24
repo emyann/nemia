@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { FactorySettings, Template } from 'objects';
 import { useQuery } from '@tanstack/react-query';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Moving, MovingGroup, Reading, ReadingLines } from '@/components/look';
-import { Body, Segment, SegmentedButton, Title } from '@/components/ui/ds';
+import { Choice, ChoiceGroup, Moving, MovingGroup, Reading, ReadingLines } from '@/components/look';
+import { Body, Title } from '@/components/ui/ds';
 import type { Factory } from '@/lib/api/factories';
 import { factorySettingsQuery } from '@/lib/api/settings';
 import { settingsShown, type SettingsShow } from '@/lib/template-inspector/templateInspector';
@@ -90,24 +90,22 @@ export function SettingsView({ template, factory }: { template: Template; factor
         </PressLine>
       )}
       {list.changed > 0 && (
-        <SegmentedButton
+        <ChoiceGroup
           aria-label="Which settings"
-          className="w-auto flex-none self-start"
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[asked]}
-          onSelectionChange={(keys) => {
+          className="self-start"
+          value={asked}
+          onChange={(to) => {
             setSaved(null);
-            setShow([...keys][0] === 'all' ? 'all' : 'changed');
+            setShow(to);
           }}
         >
-          <Segment id="changed" className="flex-none" data-show="changed">
+          <Choice id="changed" data-show="changed">
             Changed {list.changed}
-          </Segment>
-          <Segment id="all" className="flex-none" data-show="all">
+          </Choice>
+          <Choice id="all" data-show="all">
             All {list.total}
-          </Segment>
-        </SegmentedButton>
+          </Choice>
+        </ChoiceGroup>
       )}
       <MovingGroup view={asked}>
         {list.groups.map((g) => (

@@ -5,12 +5,16 @@ import { photograph, themeOf } from '../board.ts';
 import { expectVisible, idle, Refused, settled } from '../checks.ts';
 import { worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, dropStoredFactory, store, storeFactory, storeReconciled } from '../world.ts';
+import { OUT, dropStoredFactory, store, storeFactory, storeReconciled, storeStatus } from '../world.ts';
 
 /** The factory the page adds the add-on to and takes it from, made from the builtin template, and takes back at its end. */
 const EXTENDED = 'extended';
 /** The factory made with no template, whose Add the api refuses. */
 const HAND_MADE = 'handmade';
+/** The factory whose other add-on is at an older version than Nemia ships, which an Add must move too. */
+const BEHIND = 'behind-add-on';
+/** That other add-on, and the version it is held at, below every version Nemia ships. */
+const HELD = { name: 'local-landing', version: '1.0.0' };
 /** The add-on: one that goes into sdlc. */
 const ADD_ON = 'security-review';
 
@@ -51,11 +55,80 @@ async function refusedFor(page: Page, there: Page) {
   if ((await sheet.locator('[data-upgrade-press]').count()) !== 0) throw new Refused('a refused dry run offers no press');
 }
 
+/** An add-on as a factory's record pins it. */
+type Pinned = { name: string; version: string };
+
+/** The add-ons the api says the factory `BEHIND` has, asked from the board `there`. */
+const addOnsHeld = (there: Page) =>
+  there.evaluate(async (name) => {
+    const read = await fetch(`/api/factories/${name}`);
+    return ((await read.json()) as { spec: { template?: { addOns?: Pinned[] } } }).spec.template?.addOns ?? [];
+  }, BEHIND);
+
+/**
+ * Plants the factory `BEHIND` at `version` of sdlc with `HELD`: the api attaches the version Nemia ships and a pass applies it, then its
+ * record and its status are written again as if that had been the older one.
+ */
+async function plantBehind(there: Page, version: string, volumes: unknown) {
+  const written = (addOns?: readonly Pinned[]) =>
+    storeFactory(BEHIND, `${JSON.stringify({ volumes, template: { source: 'sdlc', version, addOns } }, null, 2)}\n`);
+  written();
+  storeReconciled();
+  const upgrade = new URL(`/api/factories/${BEHIND}/upgrade`, there.url()).href;
+  const ask = { addOns: [{ name: HELD.name }] };
+  const plan = await there.request.post(`${upgrade}?dryRun=All`, { data: ask });
+  if (!plan.ok()) throw new Refused(`${HELD.name} is attached — the api answered ${plan.status()} ${await plan.text()}`);
+  const { next } = (await plan.json()) as { next: { digest: string } };
+  const filed = await there.request.post(upgrade, { data: { ...ask, plan: next.digest } });
+  if (!filed.ok()) throw new Refused(`${HELD.name} is attached — the api answered ${filed.status()} ${await filed.text()}`);
+  storeReconciled();
+  const addOns = (await addOnsHeld(there)).map((one) => ({ ...one, version: HELD.version }));
+  written(addOns);
+  const message = `The base holds sdlc at ${version}; the tree is yours to change.`;
+  storeStatus(BEHIND, {
+    version,
+    template: 'sdlc',
+    digest: 'sha256:e2e',
+    params: {},
+    addOns,
+    observedGeneration: 1,
+    conditions: [{ type: 'Applied', status: 'True', reason: 'Rendered', message }],
+  });
+}
+
+/** Add on the factory `BEHIND`: the sheet names the add-on that must move, previews with it, and files the add and the move together. */
+async function movedWith(page: Page, there: Page) {
+  await there.goto(new URL(`/add-ons/${ADD_ON}`, page.url()).href, { waitUntil: 'load' });
+  await idle(there);
+  await rowOf(there, BEHIND, 'add').getByRole('button', { name: 'Add', exact: true }).click();
+  const sheet = there.locator('[data-add-on-sheet]');
+  await expectVisible(sheet.locator(`[data-upgrade-move="${HELD.name}"]`), 'the sheet names the add-on that must move too');
+  if ((await sheet.locator('[data-upgrade-press]').count()) !== 0) throw new Refused('nothing is filed before the move was previewed');
+  await sheet.locator('[data-upgrade-moves-press]').click();
+  const said = sheet.locator('[data-plan-section="addons"]');
+  await expectVisible(said.or(sheet.locator('[data-refused]')), 'Preview with it is answered');
+  if ((await said.count()) === 0) throw new Refused(`Preview with it draws a plan — ${await sheet.locator('[data-refused]').innerText()}`);
+  const lines = await said.innerText();
+  for (const line of [`Attach ${ADD_ON}`, `Move ${HELD.name} ${HELD.version}`])
+    if (!lines.includes(line)) throw new Refused(`the plan says "${line}", it says "${lines}"`);
+  const filed = there.waitForResponse(
+    (r) => r.request().method() === 'POST' && !r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
+  );
+  await sheet.locator('[data-upgrade-press]').click();
+  const answer = await filed;
+  if (answer.status() !== 200) throw new Refused(`Add files both — the api answered ${answer.status()} ${await answer.text()}`);
+  const held = await addOnsHeld(there);
+  if (!held.some((one) => one.name === ADD_ON)) throw new Refused(`the factory's record has ${ADD_ON}`);
+  if (!held.some((one) => one.name === HELD.name && one.version !== HELD.version)) throw new Refused(`and ${HELD.name} moved`);
+  await idle(there);
+}
+
 export default {
   /**
    * An add-on's page lists every factory with its press. Add on a factory made from sdlc opens the sheet, which asks the api's real dry
    * run and draws what it attaches; its press files the plan's digest, and the row turns to Remove with the version it holds. Remove does
    * the same the other way and the row is back to Add. On a hand-made factory the api refuses, and the sheet shows its words, no press.
+   * On a factory whose other add-on is behind, the sheet names it, previews with it, and files the add and the move together.
    */
   name: 'add-on-factories',
   route: '/',
@@ -83,11 +156,14 @@ export default {
       await idle(page);
       refused = await page.context().newPage();
       await refusedFor(page, refused);
+      await plantBehind(refused, version, volumes);
+      await movedWith(page, refused);
     } finally {
       await refused?.close();
       dropStoredFactory(EXTENDED);
       dropStoredFactory(HAND_MADE);
-      for (const name of [EXTENDED, HAND_MADE]) fs.rmSync(path.join(store!, 'factories', name), { recursive: true, force: true });
+      dropStoredFactory(BEHIND);
+      for (const name of [EXTENDED, HAND_MADE, BEHIND]) fs.rmSync(path.join(store!, 'factories', name), { recursive: true, force: true });
     }
   },
 } satisfies PageSpec;

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CatalogItem, CatalogShape, FactoryUpgradePlan } from 'objects';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AddOnToMove, CatalogItem, CatalogShape, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
-import { CutSelect, CutTextField, Pending, PendingLine } from '@/components/look';
+import { CutSelect, CutTextField, Moving, MovingGroup, Pending, PendingLine } from '@/components/look';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from '@/components/ui/ds';
-import { APPLY_EVERY_MS, factoriesQuery, factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
+import { focusRing } from '@/components/ui/ds/utils';
+import { AddOnsToMove, APPLY_EVERY_MS, factoriesQuery, factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { factoryIn, rereadCatalogs } from '@/lib/catalogsReread';
 import { cronWords } from '@/lib/triggers';
 import { catalogAddAsk } from '@/lib/catalogAdd';
-import { PlanOffer } from '../factory/template/UpgradePreview';
+import { withMoves } from '@/lib/withMoves';
+import { addOnLine, AddOnsOffer, PlanOffer } from '../factory/template/UpgradePreview';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
 const AT_THE_RIGHT = 'ml-auto min-w-0';
@@ -25,12 +27,12 @@ function Section({ name, title, tone, children }: { name: string; title: string;
   );
 }
 
-/** A list of lines, each broken wherever it must so none runs past the column. */
+/** A list of lines, each wrapped at its words, and inside a word only where it is longer than the column. */
 function Lines({ lines, mono = false }: { lines: readonly string[]; mono?: boolean }) {
   return (
     <ul className="flex flex-col gap-1">
       {lines.map((line) => (
-        <Body size="medium" component="li" key={line} className={mono ? 'font-mono break-all' : 'break-words'}>
+        <Body size="medium" component="li" key={line} className={mono ? 'font-mono wrap-anywhere' : 'break-words'}>
           {line}
         </Body>
       ))}
@@ -38,9 +40,9 @@ function Lines({ lines, mono = false }: { lines: readonly string[]; mono?: boole
   );
 }
 
-/** What a plan brings, as lines: the add-ons it attaches and what they install beyond them. */
+/** What a plan brings, as lines: the add-ons it attaches, those it moves with their versions, and what they install beyond them. */
 const bringsOf = (plan: FactoryUpgradePlan) => [
-  ...(plan.addOns ?? []).map((move) => `Attach ${move.name}`),
+  ...(plan.addOns ?? []).map((move) => (move.from === undefined ? `Attach ${move.name}` : addOnLine(move))),
   ...(plan.installs?.steps ?? []),
   ...(plan.installs?.reads ?? []),
   ...(plan.installs?.servers ?? []),
@@ -93,39 +95,50 @@ function Relies({ plan }: { plan: FactoryUpgradePlan }) {
   );
 }
 
+/** No add-on to move: what a factory just picked is asked with. */
+const NO_MOVES: readonly AddOnToMove[] = [];
+
+/**
+ * The dry run of `ask` on `factory` with the add-ons `moves` moved too, read each time it is asked; none until a factory is picked.
+ * While a new ask is out, the last plan asked with the same moves stays. The window left and come back to asks nothing again: a refused
+ * read asked again loses its refusal, and the add-ons to move would go and come back; the api holds a filing to its plan's digest.
+ */
+const planQuery = (factory: string, ask: FactoryUpgradeWrite | null, moves: readonly AddOnToMove[]) => ({
+  queryKey: ['upgrade-plan', factory, moves, ask] as const,
+  queryFn: () => previewUpgrade(factory, withMoves(ask ?? {}, moves)),
+  enabled: factory !== '' && ask !== null,
+  retry: false,
+  gcTime: 0,
+  staleTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+});
+
 /**
  * What the person chose, and the dry run of it: the factory (none until one is picked), the name, the starts ticked and the plan the api
  * answers for them. A start ticked stays ticked across a rename: the starts accepted are the ticked ones the dry run of the name given,
- * accepting none, offers, so a rename first asks with none, then with the renamed start once that dry run names it.
+ * accepting none, offers, so a rename first asks with none, then with the renamed start once that dry run names it. The factory's other
+ * add-ons are moved too only once the person asked to preview with them, and for that factory alone.
  */
 function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem, 'kind' | 'name'>) {
   const names = useQuery(factoryNamesQuery).data;
-  const [factory, setPicked] = useState('');
+  const [factory, setFactory] = useState('');
+  const [moves, setMoves] = useState(NO_MOVES);
   const [draft, setDraft] = useState(item.name);
   const [given, setGiven] = useState(item.name);
   const [ticked, setTicked] = useState<readonly string[]>([]);
   const ownWorkflow = item.kind === 'workflow';
   const keyOf = (start: Suggested) => startKey(start, ownWorkflow);
   const bare = catalogAddAsk(shape, catalog, item, { name: given, accepted: [] });
-  const offered = useQuery({
-    queryKey: ['upgrade-plan', factory, bare],
-    queryFn: () => previewUpgrade(factory, bare ?? {}),
-    enabled: factory !== '' && bare !== null,
-    retry: false,
-    gcTime: 0,
-    staleTime: 0,
-  }).data;
+  const offered = useQuery(planQuery(factory, bare, moves)).data;
   const accepted = (offered?.suggests ?? []).filter((start) => ticked.includes(keyOf(start))).map((start) => start.name);
   const ask = catalogAddAsk(shape, catalog, item, { name: given, accepted });
   const preview = useQuery({
-    queryKey: ['upgrade-plan', factory, ask],
-    queryFn: () => previewUpgrade(factory, ask ?? {}),
-    enabled: factory !== '' && ask !== null,
-    retry: false,
-    gcTime: 0,
-    staleTime: 0,
-    placeholderData: keepPreviousData,
+    ...planQuery(factory, ask, moves),
+    placeholderData: (last: FactoryUpgradePlan | undefined, asked) => (asked?.queryKey[2] === moves ? last : undefined),
   });
+  const toMove = preview.error instanceof AddOnsToMove ? preview.error.addOns : null;
+  const moving = moves.length > 0 && preview.isPending;
   const tick = (start: Suggested, checked: boolean) => {
     const key = keyOf(start);
     setTicked(checked ? [...ticked, key] : ticked.filter((one) => one !== key));
@@ -133,7 +146,10 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
   return {
     names,
     factory,
-    setPicked,
+    setPicked: (name: string) => {
+      setFactory(name);
+      setMoves(NO_MOVES);
+    },
     draft,
     setDraft,
     commit: () => {
@@ -143,8 +159,13 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
     edited: draft.trim() !== given,
     isTicked: (start: Suggested) => ticked.includes(keyOf(start)),
     tick,
-    ask,
+    ask: ask === null ? null : withMoves(ask, moves),
     preview,
+    toMove: moving ? moves : toMove,
+    moving,
+    previewWithThem: () => {
+      if (toMove !== null) setMoves([...moves, ...toMove]);
+    },
   };
 }
 
@@ -207,20 +228,42 @@ function PlanSections({
   );
 }
 
+/**
+ * The focus of a press that goes once what it asked has come: `line` holds what takes it, and `pressed` says the press was made.
+ * @param pending Whether what the press asked is still out.
+ */
+function useFocusAfter(pending: boolean) {
+  const line = useRef<HTMLDivElement>(null);
+  const awaited = useRef(false);
+  useEffect(() => {
+    if (pending || !awaited.current) return;
+    awaited.current = false;
+    line.current?.focus();
+  }, [pending]);
+  return {
+    line,
+    pressed: () => {
+      awaited.current = true;
+    },
+  };
+}
+
 /** What the sheet adds: one item of a catalog of a shape. */
 type Added = { shape: CatalogShape; catalog: string; item: Pick<CatalogItem, 'kind' | 'name'> };
 
 /**
  * The form that previews and files the add: the factory to add it to, the name its workflow takes, each suggested start as a checkbox,
  * what it brings, what it relies on and what runs on the machine, all read from the api's dry run. A change of factory, of name or of
- * start asks a new dry run, and Add files only the plan of the ask shown.
+ * start asks a new dry run, and Add files only the plan of the ask shown. Where the factory's other add-ons must move too, they are
+ * named, and one press previews the add with them; the plan then takes the focus of the press that went.
  * @param props.onFiled Told the factory the add was filed to, once the factories are read again.
  * @param props.onClose Closes the sheet.
  */
 function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: (factory: string) => void; onClose: () => void }) {
   const queryClient = useQueryClient();
   const flow = useAddFlow(shape, catalog, item);
-  const { factory, ask, preview } = flow;
+  const { factory, ask, preview, toMove, moving } = flow;
+  const { line, pressed } = useFocusAfter(moving);
   const filed = useMutation({
     mutationFn: (plan: FactoryUpgradePlan) => fileUpgrade(factory, { ...ask, plan: plan.next.digest }),
     onSuccess: async () => {
@@ -230,7 +273,7 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
     },
     onError: () => queryClient.invalidateQueries({ queryKey: ['upgrade-plan'] }),
   });
-  const plan = preview.data;
+  const plan = toMove === null ? preview.data : undefined;
   const current = plan !== undefined && !preview.isPlaceholderData && !preview.isFetching && !flow.edited;
   return (
     <>
@@ -253,18 +296,38 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
           className="min-w-0"
         />
       )}
-      {preview.isFetching && (
+      {preview.isFetching && !moving && (
         <div data-add-on-reading>
           <PendingLine at="now">Reading what it changes</PendingLine>
         </div>
       )}
-      {preview.isError && <Refusal error={preview.error} not="Not previewed" />}
-      {filed.isError && <Refusal error={filed.error} not="Not filed" />}
-      {plan !== undefined && (
-        <div className="flex min-w-0 flex-col gap-4" data-upgrade-plan>
-          <PlanSections plan={plan} isTicked={flow.isTicked} tick={flow.tick} />
+      {preview.isError && toMove === null && (
+        <div ref={line} tabIndex={-1} className={focusRing()}>
+          <Refusal error={preview.error} not="Not previewed" />
         </div>
       )}
+      {filed.isError && <Refusal error={filed.error} not="Not filed" />}
+      <MovingGroup>
+        {toMove !== null && (
+          <Moving key="moves" moved="card" className="min-w-0">
+            <AddOnsOffer
+              addOns={toMove}
+              pending={moving}
+              press={() => {
+                pressed();
+                flow.previewWithThem();
+              }}
+            />
+          </Moving>
+        )}
+        {plan !== undefined && (
+          <Moving key="plan" moved="card" className="min-w-0">
+            <div ref={line} tabIndex={-1} className={focusRing({ className: 'flex min-w-0 flex-col gap-4' })} data-upgrade-plan>
+              <PlanSections plan={plan} isTicked={flow.isTicked} tick={flow.tick} />
+            </div>
+          </Moving>
+        )}
+      </MovingGroup>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {current ? <PlanOffer plan={plan} press={() => filed.mutate(plan)} pending={filed.isPending} label="Add" /> : <span />}
         <Button variant="outlined" onPress={onClose}>
@@ -324,7 +387,8 @@ function Adding({ factory, item, onClose }: { factory: string; item: string; onC
 
 /**
  * The sheet that adds one catalog item to a factory: the form that previews and files it (`AddForm`), then the wait until it is applied
- * (`Adding`). The board decides nothing: a refusal shows the api's words. Nothing moves but the kit's sheet.
+ * (`Adding`). The board decides nothing: a refusal shows the api's words. The add-ons to move and the plan each rise in once, and fade as
+ * they go; under reduced motion each is drawn at once.
  * @param props.shape The catalog's shape.
  * @param props.catalog The catalog's name.
  * @param props.item The item to add.

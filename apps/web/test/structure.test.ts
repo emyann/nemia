@@ -511,8 +511,9 @@ test('REFUSED: a waiting card whose figure reads the sum of the run’s waits on
   assert.equal(waitedBreaks(card.replace(/presentWait\([^)]*\)/, 'null')).length, 1);
 });
 
-/** An import from the kit that names its segmented button or a cell of it. */
-const SEGMENTED = /import\s*\{[^}]*\bSegment(?:edButton)?\b[^}]*\}\s*from\s*['"]@\/components\/ui\/ds/;
+/** An import from the kit that names its segmented button or a cell of it, or any import of that part's own file, its default among them. */
+const SEGMENTED =
+  /import\s*\{[^}]*\bSegment(?:edButton)?\b[^}]*\}\s*from\s*['"]@\/components\/ui\/ds|['"][^'"]*\/ds\/components\/SegmentedButton(?:\.tsx)?['"]/;
 
 /** Each file outside the kit that imports the kit's segmented button: a choice is the look's `ChoiceGroup`, or its tiles. */
 const segmentedBreaks = (texts: ReadonlyMap<string, string>) =>
@@ -528,6 +529,7 @@ test('REFUSED: a segmented button imported from the kit; one named in a JSDoc, a
   const planted = (text: string) => segmentedBreaks(new Map([['src/components/x.tsx', text]])).length;
   assert.equal(planted("import { SegmentedButton } from '@/components/ui/ds';\n"), 1);
   assert.equal(planted("import { Segment } from '@/components/ui/ds/components/SegmentedButton';\n"), 1);
+  assert.equal(planted("import SegmentedButton from '@/components/ui/ds/components/SegmentedButton';\n"), 1);
   assert.equal(planted("/** Not a SegmentedButton. */\nimport { type Segment } from '@/lib/outline';\n"), 0);
 });
 

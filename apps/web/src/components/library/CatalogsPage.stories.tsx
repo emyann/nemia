@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { Catalog } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -9,6 +9,7 @@ import { seeded } from '../../../.storybook/fixtures/proposals';
 import { MARKETPLACE, PACKAGES, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
 import { CatalogsPage } from './CatalogsPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
+import { holding } from '../../../.storybook/held';
 
 /**
  * The Library's Catalogs, its read seeded; one story a state: none yet, one of each shape, an add the api refuses, and one removed or read
@@ -177,17 +178,46 @@ const listOf = (items: Catalog[]) =>
 /** The catalogs the api holds, for the story that removes them. */
 let left: Catalog[] = [];
 
-/** Each catalog removed from its card: it goes without a reload, the focus on the list, and the last leaves the empty form. */
+/** What that story's page reads the catalogs from, which its play redraws the list through. */
+let held: QueryClient;
+
+/** The removal that story holds. */
+const removal = holding();
+
+/** What has the focus the moment `asked` starts to fold or goes, before the browser draws another frame. */
+const focusAsItFolds = (asked: HTMLElement) =>
+  new Promise<Element | null>((resolve) => {
+    const watch = new MutationObserver(() => {
+      if (asked.isConnected && asked.closest('[data-exiting]') === null) return;
+      watch.disconnect();
+      resolve(document.activeElement);
+    });
+    watch.observe(document.body, { attributes: true, childList: true, subtree: true });
+  });
+
+/**
+ * Each catalog removed from its card: it goes without a reload, the focus on the list as the question starts to fold, a frame waited for
+ * by nothing; the last one's card goes before its removal is answered, and leaves the empty form, the focus on the list all the same.
+ */
 export const RemovedGoes: Story = {
   tags: ['network'],
-  decorators: seededWith([MARKETPLACE, SKILL_REPOSITORY]),
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={held}>
+        <Story />
+      </QueryClientProvider>
+    ),
+  ],
   beforeEach: () => {
-    left = [MARKETPLACE, SKILL_REPOSITORY];
+    left = [MARKETPLACE, SKILL_REPOSITORY, PACKAGES];
+    held = seeded([[catalogsQuery.queryKey, left]]);
+    return removal.beforeEach();
   },
   parameters: {
     msw: [
       http.get('/api/catalogs', () => listOf(left)),
-      http.delete('/api/catalogs/:name', ({ params }) => {
+      http.delete('/api/catalogs/:name', async ({ params }) => {
+        if (params.name === PACKAGES.metadata.name) await removal.wait();
         const gone = left.find((one) => one.metadata.name === params.name);
         left = left.filter((one) => one !== gone);
         return HttpResponse.json(gone);
@@ -196,13 +226,27 @@ export const RemovedGoes: Story = {
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    for (const name of ['acme-market', 'my-skills']) {
+    const list = page.getByRole('region', { name: 'Catalogs' });
+    const removed = async (name: string) => {
       await userEvent.click(page.getByRole('button', { name: `Remove ${name}` }));
       const asked = await within(document.body).findByRole('dialog', { name: `Remove ${name}?` });
+      const folds = focusAsItFolds(asked);
       await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
-      await waitFor(() => expect(canvasElement.querySelector(`[data-catalog="${name}"]`)).toBeNull());
-      await waitFor(() => expect(page.getByRole('region', { name: 'Catalogs' })).toHaveFocus());
+      return folds;
+    };
+    const gone = (name: string) => waitFor(() => expect(canvasElement.querySelector(`[data-catalog="${name}"]`)).toBeNull());
+    for (const name of ['acme-market', 'my-skills']) {
+      await expect(await removed(name)).toBe(list);
+      await gone(name);
+      await expect(list).toHaveFocus();
     }
+    const last = removed('nemia-packages');
+    await removal.reached();
+    held.setQueryData(catalogsQuery.queryKey, []);
+    await gone('nemia-packages');
+    await last;
+    removal.letGo();
+    await waitFor(() => expect(list).toHaveFocus());
     await waitFor(() => expect(canvasElement.querySelector('[data-catalogs-none]')).not.toBeNull());
   },
 };

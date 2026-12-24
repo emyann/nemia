@@ -7,8 +7,7 @@ import type { StatusCause } from 'objects';
 import type { Args } from '../../command/command.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { givenOf } from '../../template/door/templates.ts';
-import type { Unrendered } from '../applied/applied.verb.ts';
-import { movesListed, movesOffered, type AddOnFault } from '../applied/pins.ts';
+import { movesListed, movesOffered, type AddOnFault, type Unrendered } from '../applied/pins.ts';
 import type { Factory } from '../factory.ts';
 import { askedWords, previewWords, textOf } from './words-given.ts';
 

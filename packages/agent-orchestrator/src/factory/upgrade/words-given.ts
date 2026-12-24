@@ -4,7 +4,7 @@
  */
 import type { Args } from '../../command/command.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
-import { shellArg } from '../../adopt/adopt.store.ts';
+import { shellArg } from '../../command/shell-arg.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 
 /**

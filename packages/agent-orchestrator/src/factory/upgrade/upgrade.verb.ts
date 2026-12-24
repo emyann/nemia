@@ -61,7 +61,6 @@ import {
   upgradeMerge,
   type RenderedAt,
   type UpgradeMerge,
-  type Unrendered,
 } from '../applied/applied.verb.ts';
 import {
   appliedDir,
@@ -95,8 +94,9 @@ import {
   type TreeMerge,
   type ResolutionOwner,
 } from './index.ts';
+import type { Unrendered } from '../applied/pins.ts';
 import type { Status } from '../applied/applied.store.ts';
-import { shellArg } from '../../adopt/adopt.store.ts';
+import { shellArg } from '../../command/shell-arg.ts';
 import { planDigest } from '../../adopt/adopt.store.ts';
 
 /** A factory made from a template. */

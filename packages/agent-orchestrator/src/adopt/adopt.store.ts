@@ -20,12 +20,6 @@ import type { Adoption, AdoptedCard } from './adopt.ts';
 /** A template rendered with a factory's settings, as `renderedAt` answers it: its version, its settings, and its files. */
 type RenderedAt = { version: string; params: Readonly<Record<string, string | number | boolean>>; entries: readonly Entry[] };
 
-/**
- * An argument of a command line, quoted for a shell where it holds anything but plain characters.
- * @param arg The argument as it is, unquoted.
- */
-export const shellArg = (arg: string) => (/^[\w./:=@+-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`);
-
 /** What a takeover of a factory reads besides its judgement's input: its store rules' file, where they say words. */
 type AdoptionRead = { adoption: Adoption; rules: string | null };
 

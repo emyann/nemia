@@ -37,14 +37,15 @@ import type {
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
-import { movesListed, movesOffered, type AddOnsUnready } from './pins.ts';
+import { movesListed, movesOffered, type Unrendered } from './pins.ts';
 import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
 import { catalogPackage, catalogTrust, templateRead, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
-import { addPlanDigest, shellArg } from '../../adopt/adopt.store.ts';
+import { addPlanDigest } from '../../adopt/adopt.store.ts';
+import { shellArg } from '../../command/shell-arg.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { declaredSettings, removedOutputLines, type FactorySpec } from '../../template/index.ts';
@@ -128,12 +129,6 @@ export type RenderedAt = {
  * @param params The factory's settings, by name.
  */
 export const setsOf = (params: Settings) => Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
-
-/**
- * What a render answers where it does not render: every problem a line, with the template's name and version where they were read, the
- * add-ons at fault where they are why, and whether a setting was refused.
- */
-export type Unrendered = { problems: string[]; version?: string; name?: string; addOns?: AddOnsUnready; settingRefused?: true };
 
 /**
  * The template `template`: at its `source`, a folder or an archive by its whole path or the name of a builtin template

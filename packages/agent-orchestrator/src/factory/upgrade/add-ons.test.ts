@@ -160,10 +160,10 @@ const refusalOf = (...argv: string[]) =>
 /** The causes of a refusal, each its code and its field. */
 const causesOf = (err: Refused) => (err.details?.causes ?? []).map((cause) => `${cause.reason} ${cause.field}`);
 
-/** The words of the one line of a refusal's message that previews an upgrade, as a person types them after `nemia`. */
-const lineIn = (err: Refused) => {
-  const lines = [...err.message.matchAll(/nemia (factory upgrade [^-\s].* --dry-run)/g)].map(([, words]) => words ?? '');
-  assert.equal(lines.length, 1, err.message);
+/** The words of the one line in `message`, a condition's, that previews an upgrade, as a person types them after `nemia`. */
+const lineIn = (message: string) => {
+  const lines = [...message.matchAll(/nemia (factory upgrade [^-\s].* --dry-run)/g)].map(([, words]) => words ?? '');
+  assert.equal(lines.length, 1, message);
   return lines[0]?.split(' ').slice(1) ?? [];
 };
 
@@ -177,19 +177,20 @@ async function holding(name: string) {
 }
 
 describe('an upgrade to a version while the add-ons have other versions than the factory has', () => {
-  test('is refused naming each move as data, and the one line it prints previews and files them all', async () => {
+  test('is refused naming each move as data, and the one line its condition says previews them all', async () => {
     const { template, dirs } = await holding('behind');
     released(template, { version: '0.2.0' });
     for (const dir of dirs) released(dir, { version: '1.1.0' });
     const before = factoryText(ROOT, 'behind');
     const tree = inTree('behind', STEP);
-    assert.equal((await pass('behind')).conditions[0]?.reason, 'VersionDrift');
+    const [drift] = (await pass('behind')).conditions;
+    assert.equal(drift?.reason, 'VersionDrift');
     assert.equal(inTree('behind', STEP), tree);
     const err = await refusalOf('upgrade', 'behind', '--to', '0.2.0', '--dry-run');
     const at = (name: string, dir: string) => ({ name, from: '1.0.0', to: '1.1.0', given: { path: dir } });
     assert.deepEqual([err._tag, causesOf(err)], ['Invalid', ['AddOnMoved addOns[audit]', 'AddOnMoved addOns[lint]']]);
     assert.deepEqual(err.details?.addOns, [at('audit', dirs[0]), at('lint', dirs[1])]);
-    const line = lineIn(err);
+    const line = lineIn(drift?.message ?? '');
     assert.equal(line.includes('--set'), false, 'no setting is at fault');
     const plan = (await factory(...line)) as Plan;
     const moves = ['audit', 'lint'].map((name) => ({ name, from: '1.0.0', to: '1.1.0' }));
@@ -228,8 +229,7 @@ describe('an upgrade to a version while the add-ons have other versions than the
     const { template, dirs } = await holding('unfit');
     released(template, { version: '0.2.0' });
     released(dirs[0], { version: '1.1.0', needs: { template: { name: 'team', version: '>=0.3' } } });
-    const first = await refusalOf('upgrade', 'unfit', '--to', '0.2.0', '--dry-run');
-    const err = await refusalOf(...lineIn(first));
+    const err = await refusalOf('upgrade', 'unfit', '--to', '0.2.0', '--add-on', dirs[0], '--dry-run');
     assert.deepEqual([causesOf(err), err.details?.addOns], [['FieldValueInvalid addOns[audit]'], undefined]);
     const without = (await factory('upgrade', 'unfit', '--to', '0.2.0', '--detach', 'audit', '--dry-run')) as Plan;
     assert.deepEqual(without.addOns, [{ name: 'audit', from: '1.0.0' }], 'the fix it names goes without it');

@@ -24,7 +24,8 @@ import { treeDir } from '../factory/applied/applied.store.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import { adopted, adoptPlan, adoptRefusal, templatedAdoptRefusal, type AdoptPlan } from './adopt.ts';
 import type { AdoptRefusal } from '../../contracts/adopt.contract.ts';
-import { adoptionAt, planDigest, shellArg, stageAdoption } from './adopt.store.ts';
+import { adoptionAt, planDigest, stageAdoption } from './adopt.store.ts';
+import { shellArg } from '../command/shell-arg.ts';
 
 /** The cause each kind of `adoptRefusal`'s answer is refused as: what the takeover would strand is told from what it would leave behind. */
 const ADOPT_CAUSES = {

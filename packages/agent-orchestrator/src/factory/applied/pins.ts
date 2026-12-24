@@ -22,6 +22,12 @@ export type AddOnFault =
 export type AddOnsUnready = { next: Exclude<AddOnsNext, 'Assemble'>; faults: readonly AddOnFault[] };
 
 /**
+ * What a render answers where it does not render: every problem a line, with the template's name and version where they were read, the
+ * add-ons at fault where they are why, and whether a setting was refused.
+ */
+export type Unrendered = { problems: string[]; version?: string; name?: string; addOns?: AddOnsUnready; settingRefused?: true };
+
+/**
  * How a pinned add-on stands now that its place is read.
  * @param pin The add-on as the factory pinned it.
  * @param now What its place holds now; null where it is gone or holds no add-on that passes its check.

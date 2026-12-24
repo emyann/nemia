@@ -78,9 +78,7 @@ describe('rootedDoor: a door given no store root', () => {
   });
 
   test('it holds no fiber of the program that built it', async () => {
-    const built = await Effect.runPromise(
-      Effect.withFiber((fiber) => Effect.sync(() => ({ door: doored(), fiber: new WeakRef(fiber) }))),
-    );
+    const built = await Effect.runPromise(Effect.withFiber((fiber) => Effect.sync(() => ({ door: doored(), fiber: new WeakRef(fiber) }))));
     await new Promise((resolve) => setImmediate(resolve));
     collect();
     assert.ok(built.fiber.deref() === undefined, 'the fiber is collected');

@@ -37,7 +37,8 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * then the run's inputs folder at `t.inputs`, read-only, given only for a run given inputs or cards, then the folders of each run it is
  * handed at `t.runs`, read-only (`handedRunMounts`), then the run's copy of its workflow folder
  * at `t.workflowFiles` and of its carried files at `t.carriedFiles`, each read-only (`workflowMounts`), then what the system that runs its
- * session alone is given (`backendMounts`): its own files directory, writable, and what its workspace needs besides itself (`t.beside`);
+ * session alone is given (`backendMounts`): its own files directory, writable, the home it starts in, read-only, and what its workspace
+ * needs besides itself (`t.beside`);
  * the MCP servers its sessions load, its factory's record first and the checkout's `.mcp.json` for the rest (`serversOf`), the step's files
  * directory and the run's copies of its workflow folder and its carried files, the run's labels and the try's session token in its
  * session's environment (`stepFilesEnv`) and named as the secret its token is (`secretEnv`), over the variables the step passes through
@@ -122,7 +123,7 @@ export const filedConfig = <Own extends object>(
     tools: step.tools,
     ...fenceRules(step, placed.rule, placed.denies),
     budgetUsd: t.budgetUsd,
-    ...mountsOf([...told, ...backendMounts(step, told, t)]),
+    ...mountsOf([...told, ...backendMounts(step, told, { ...t, beside: [...placed.home, ...(t.beside ?? [])] })]),
     ...serversOf(step, t.servers),
     ...placed.servedFrom,
     ...folderOf(step, t.harnessFolderFor),
@@ -140,7 +141,9 @@ export const filedConfig = <Own extends object>(
 /**
  * What a step's filing takes of where its session starts (`startOf`): how each of its rules is read (`rule`), what it is denied for its
  * start, its mounts with the workspace first where it starts in the home, the folder its project servers are read from, its environment's
- * part, and its own arguments' (`inHomeOwn`). As before homes were for a session in its workspace, but a `${{ workspace }}` put in.
+ * part, its own arguments' (`inHomeOwn`), and the home it starts in (`home`), which every run of the same home shares and the next session
+ * reads its instructions from: the system that runs the session gives it to read alone, where it would let a session write the folder it
+ * starts in. As before homes were for a session in its workspace, but a `${{ workspace }}` put in.
  */
 const placedOf = (
   step: StepSpec,
@@ -160,6 +163,7 @@ const placedOf = (
       servedFrom: {},
       env: {},
       own: (own) => ({ own: withOffer(own, step, offer), env: {} }),
+      home: [],
     } satisfies {
       rule: (r: string) => string;
       denies: readonly string[];
@@ -167,6 +171,7 @@ const placedOf = (
       servedFrom: { projectMcpFrom?: string };
       env: Record<string, string>;
       own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
+      home: readonly Beside[];
     } as {
       rule: (r: string) => string;
       denies: readonly string[];
@@ -174,6 +179,7 @@ const placedOf = (
       servedFrom: { projectMcpFrom?: string };
       env: Record<string, string>;
       own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
+      home: readonly Beside[];
     };
   const mounts = [worked, ...others.filter((m) => m.path !== worked.path && m.path !== start.cwd)];
   const reads = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS);
@@ -189,6 +195,7 @@ const placedOf = (
       const loads = memory?.load === true && reads !== undefined && given.skipped;
       return { own: given.own, env: loads ? { [reads.memoryEnv]: '1' } : {} };
     },
+    home: [{ path: start.cwd, access: 'read' }],
   } satisfies {
     rule: (r: string) => string;
     denies: readonly string[];
@@ -196,6 +203,7 @@ const placedOf = (
     servedFrom: { projectMcpFrom?: string };
     env: Record<string, string>;
     own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
+    home: readonly Beside[];
   } as {
     rule: (r: string) => string;
     denies: readonly string[];
@@ -203,6 +211,7 @@ const placedOf = (
     servedFrom: { projectMcpFrom?: string };
     env: Record<string, string>;
     own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
+    home: readonly Beside[];
   };
 };
 
@@ -486,8 +495,8 @@ const stepFilesOf = (step: Pick<StepSpec, 'name'>, runArtifacts: string) => path
 /**
  * What the system that runs a step's session is given and its harness is told nothing of (`backendOnly`), which only a machine that walls
  * its sessions reads: the step's own files directory (`stepFilesOf`), writable in every mode, where `told` does not name it already, and
- * what its workspace needs besides itself (`besideMounts`). In neither the step's brief nor the folders its memory files and skills are
- * read from. None on a remote agent, whose process no system of ours runs.
+ * the home it starts in with what its workspace needs besides itself (`t.beside`, `besideMounts`). In neither the step's brief nor the
+ * folders its memory files and skills are read from. None on a remote agent, whose process no system of ours runs.
  */
 const backendMounts = (
   step: StepSpec,

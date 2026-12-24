@@ -8,8 +8,8 @@
  * (`bin/ae-claude-job.ts`), and a holder, on every look, whether an attached session's call has (`attached.ts`): nothing is carried
  * between two reads but the file.
  *
- * The hold file is the job's word on what it was doing, written whole as it changes (`replaceFile`), and read by the
- * runner's look beside its run: a call in flight (`calling`), a drain read standing (`draining`), a call waiting at its hook
+ * The hold file is the job's word on what it was doing, written whole as it changes (`replaceFile`) in its run's own
+ * folder, and read there by the runner's look: a call in flight (`calling`), a drain read standing (`draining`), a call waiting at its hook
  * (`heldBack`), and its end under the drain (`parked`, with the call it cut). Both files are decoded by their schema, and one that does
  * not decode is read as absent.
  */

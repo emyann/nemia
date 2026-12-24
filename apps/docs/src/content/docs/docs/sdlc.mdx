@@ -61,7 +61,7 @@ Two add-ons Nemia ships go into sdlc 17, each attached by name ([attach an add-o
 - **approve-candidates** inserts a step after review in build and quick, done by Grace. A candidate is a file an implement step draws
   beside a file your checks compare against, such as a picture or a snapshot, never over it. Review names the candidates it
   approves, and the step runs your approveCommand setting on exactly those, then commits the result before the landing, which, with github-landing, pushes that commit so CI judges it. Its default,
-  `true`, approves nothing.
+  `true`, approves nothing. The step asks for 384Mi of memory. If your command uses more, set approveCommandMemoryRequest.
 - **security-review** inserts a step before review in build and quick, with an agent of its own, security-reviewer, that reads each
   change for what it opens to an attacker. Review weighs each risk it hands on.
 

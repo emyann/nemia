@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AddOnToMove, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
 import { CutFrame, CutPress, Moving, MovingGroup, PendingButton } from '@/components/look';
+import { WallFixes } from '@/components/setup/WallRow';
 import { Body, Title } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 import { AddOnsToMove, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
@@ -92,8 +93,9 @@ function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
 }
 
 /**
- * An upgrade plan drawn whole: the add-ons it moves, what it would break, what it installs, the settings it drops, its conflicts and
- * the files that merge cleanly. Each section is marked `data-plan-section`; a section with nothing to say is not drawn.
+ * An upgrade plan drawn whole: the wall this machine lacks where the version counts on one, the add-ons it moves, what it would break,
+ * what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section is marked `data-plan-section`; a
+ * section with nothing to say is not drawn.
  * @param props.plan What the api's dry run answered.
  * @param props.versions Holds the line of its versions, for the caller that gives it the focus; none where nobody does.
  */
@@ -114,6 +116,14 @@ export function UpgradePlanView({ plan, versions }: { plan: FactoryUpgradePlan; 
           <Body size="medium" component="p">
             It goes onto the blank template, keeping its workflows.
           </Body>
+        </Part>
+      )}
+      {plan.unwalled !== undefined && (
+        <Part name="unwalled" title="No wall" tone="yours">
+          <Body size="medium" component="p" className="break-words">
+            This version counts on a wall. {plan.unwalled.message}
+          </Body>
+          <WallFixes fixes={plan.unwalled.fixes} />
         </Part>
       )}
       {plan.addOns !== undefined && plan.addOns.length > 0 && (

@@ -274,7 +274,9 @@ Wall the machine first, then upgrade the factory:
 2. If they run without one, install the wall it names ([install Nemia](/docs/install/)), then run `nemia bare` again.
 3. Only when it says sessions run behind a wall, upgrade the factory.
 
-Without a wall, nothing keeps a session from your store and your tokens once the factory is on 20.0.0. Nemia doesn't check this for you.
+Without a wall, nothing keeps a session from your store and your tokens once the factory is on version 20. From
+20.7.0, an upgrade from an older major warns you when the machine can't make a wall, and lists the commands that install it. It only warns:
+the upgrade goes on if you file it.
 
 In version 20.0.0, the agents no longer carry the deny rules the wall replaces: the `nemia` commands that change the machine, your
 store's credential and definitions, the `nemia` client's config, and the browser tool `browser_run_code_unsafe`. They still refuse a push, `gh`, killing processes by name, starting

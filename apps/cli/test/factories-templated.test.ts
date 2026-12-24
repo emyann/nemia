@@ -200,6 +200,23 @@ test('an upgrade whose merge would leave a workflow that does not load says so i
   assert.equal(lines[at + 1], '  workflows/dev: notes waits on review, which no step is', 'the refusal under it');
 });
 
+test('a plan that warns of a machine with no wall says what it lacks and each command that installs one, and another says nothing', async () => {
+  const { planLines } = await import('../src/commands/factories/plan.ts');
+  const plan = {
+    kind: 'upgrade',
+    name: 'team',
+    from: '1.0.0',
+    to: '2.0.0',
+    merge: { base: 'common', merged: [], conflicts: [] },
+    next: { line: 'nemia factory upgrade team --to 2.0.0', digest: 'd', dropped: [] },
+  } as const;
+  const unwalled = { message: 'no wall here', fixes: [{ message: 'install the wall', command: 'install-the-wall' }] };
+  const lines = planLines({ ...plan, unwalled });
+  const at = lines.findIndex((line) => line.startsWith('no wall: ') && line.includes('no wall here'));
+  assert.ok(at >= 0 && lines[at + 1]?.includes('install-the-wall'), lines.join('\n'));
+  assert.ok(!planLines(plan).some((line) => line.startsWith('no wall: ')));
+});
+
 test('a plan only a person files says so, in the add and the upgrade preview, and a plan with no such rule does not', async () => {
   const { planLines, addPlanLines } = await import('../src/commands/factories/plan.ts');
   const upgrade = {

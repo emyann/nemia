@@ -32,6 +32,7 @@ import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverv
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
 import { Event } from './event.ts';
+import { WallFixes } from './wall.ts';
 
 export {
   Ceilings,
@@ -251,12 +252,7 @@ export type BareAllowed = typeof BareAllowed.Type;
 export const Wall = Schema.Struct({
   state: Schema.Literals(WALL_STATES).annotate({ description: 'Whether this machine runs each session inside a wall, or cannot.' }),
   message: Schema.String.annotate({ description: 'What the machine lacks to make a wall, or that it makes one.' }),
-  fixes: Schema.Array(
-    Schema.Struct({
-      message: Schema.String.annotate({ description: 'What the command does.' }),
-      command: Schema.String.annotate({ description: 'The command a person types on the machine.' }),
-    }).annotate({ description: 'One command that mends the machine.' }),
-  ).annotate({ description: 'The commands that let the machine make a wall; empty where it does, or where none would.' }),
+  fixes: WallFixes.annotate({ description: 'The commands that let the machine make a wall; empty where it does, or where none would.' }),
   bare: OrNull(BareAllowed, "The person's word that sessions may run with no wall; null where none stands."),
 }).annotate({
   identifier: 'Wall',

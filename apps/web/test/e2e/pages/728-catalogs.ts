@@ -37,7 +37,7 @@ export default {
     git('commit', '-q', '-m', 'first');
     try {
       await page.getByRole('textbox', { name: 'Source' }).fill(repo);
-      await page.getByRole('radio', { name: 'unreviewed' }).check({ force: true });
+      await page.getByRole('radio', { name: /^Unreviewed/ }).check({ force: true });
       await page.locator('[data-add-catalog-press]').click();
       const card = page.locator(`[data-catalog="${CATALOG}"]`);
       await expectVisible(card, 'the added catalog has its card');

@@ -162,7 +162,7 @@ export function StatsAcross({ range: asked }: { range: StatsRange }) {
   return (
     <div data-stats-across className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-        <RangeButtons range={asked} className="w-auto" />
+        <RangeButtons range={asked} />
       </div>
       {read.isError && data === undefined ? (
         <ReadTrouble what="the stats of every factory" error={read.error} />

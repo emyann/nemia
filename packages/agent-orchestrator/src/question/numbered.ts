@@ -10,7 +10,9 @@ import type { StepSpec } from '../step/step.ts';
 import { askedQuestions, recommendedOf, type Answer, type Asked, type Question } from './question.ts';
 
 /**
- * The letter of the option at `index` from 0: `a` to `z`, then `aa`, `ab`…
+ * The letter of the option at `index` from 0: `a` to `z`, then `aa`, `ab`… The board and the cli letter options by `objects`'
+ * `optionLetter`, the same function, which `numbered.test.ts` holds this one equal to: a value of `objects` would load all of effect
+ * into the pure entries this file is reached from (`test/refusal.test.ts`).
  * @param index The option's place among its question's options, from 0.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give

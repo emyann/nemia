@@ -10,7 +10,7 @@ const TITLES: Record<FactoryWay, string> = { nemia: 'Talk to Nemia', form: 'Use 
 /** What a story of the tiles draws: the way chosen at first, none for none, and what is told of each choice. */
 type Args = { chosen: FactoryWay | null; onChange: (way: FactoryWay) => void };
 
-/** The two ways to make a first factory, one tile each, Talk to Nemia first and marked Recommended. */
+/** The two ways to make a first factory, one tile each, Talk to Nemia first and marked recommended. */
 const meta: Meta<Args> = {
   title: 'Pages/Factory ways',
   args: { chosen: null, onChange: fn() },
@@ -33,7 +33,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** None chosen: two tiles in order, Talk to Nemia first and Recommended, each with its title; the arrow keys move the choice. */
+/** None chosen: two tiles in order, Talk to Nemia first and recommended, each with its title; the arrow keys move the choice. */
 export const NoneChosen: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const radios = within(canvasElement).getAllByRole('radio');
@@ -41,8 +41,8 @@ export const NoneChosen: Story = {
     await expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([false, false]);
     const tiles = [...canvasElement.querySelectorAll<HTMLElement>('[data-factory-way]')];
     await expect(tiles.map((t) => t.dataset.factoryWay)).toEqual(['nemia', 'form']);
-    await expect(within(tiles[0]).getByText('Recommended')).toBeVisible();
-    await expect(within(tiles[1]).queryByText('Recommended')).toBeNull();
+    await expect(within(tiles[0]).getByText('recommended')).toBeVisible();
+    await expect(within(tiles[1]).queryByText('recommended')).toBeNull();
     for (const tile of tiles) await expect(within(tile).getByText(TITLES[tile.dataset.factoryWay as FactoryWay])).toBeVisible();
     await userEvent.tab();
     await expect(radios[0]).toHaveFocus();

@@ -22,7 +22,7 @@ const drawn = (factory: string | null, factories: readonly Factory[]) => (
 
 /**
  * The bar on a run's start, one story a state: in no factory yet, the factories to pick; on a factory's one repository, its workflows
- * as the kit's radios; and on two, the workflow picked in the kit's select first, whose axe check waits as the card's start says.
+ * as radio tiles; and on two, the workflow picked in the kit's select first, whose axe check waits as the card's start says.
  */
 const meta: Meta<{ factory: string | null; factories: readonly Factory[] }> = {
   title: 'Factory/FactoryStart',
@@ -36,7 +36,7 @@ type Story = StoryObj<typeof meta>;
 /** On its one repository: each workflow a radio tile, none picked, the one whose step no agent fills disabled, saying why. */
 export const OneRepository: Story = {
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-workflow][data-slot="radio"]').length).toBe(2);
+    await expect(canvasElement.querySelectorAll('[data-workflow] input[type="radio"]').length).toBe(2);
     await expect(canvasElement.querySelector('[data-workflow="repo:quick"] [data-why-not]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-workflow="repo:quick"] input')).toBeDisabled();
     await expect(canvasElement.querySelector('form[aria-label^="Start a run of"]')).toBeNull();

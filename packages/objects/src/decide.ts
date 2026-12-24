@@ -228,6 +228,14 @@ export const RunSlot = Schema.Struct({
 }).annotate({ identifier: 'RunSlot', description: 'The runs in flight a run is held at by the cap on them, and the cap.' });
 export type RunSlot = typeof RunSlot.Type;
 
+/**
+ * The letter an option is answered by, as `nemia decide` prints it and the board draws it: `a` to `z`, then `aa`, `ab`…
+ * @param index The option's place among its question's options, from 0.
+ */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+export const optionLetter = (index: number): string =>
+  index < 26 ? String.fromCharCode(97 + index) : `${optionLetter(Math.floor(index / 26) - 1)}${optionLetter(index % 26)}`;
+
 /** One option of a question a step asks: the letter `nemia decide` prints it by, its label, which an answer chooses, and what it means. */
 export const DecisionOption = Schema.Struct({
   letter: Schema.String.annotate({ description: 'The letter nemia decide prints the option by.' }),

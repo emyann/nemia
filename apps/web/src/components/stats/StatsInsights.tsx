@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { CircleX, Hourglass, Shield } from 'lucide-react';
 import type { StatsInsight } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
-import { CutTag, TextLink } from '@/components/look';
-import { Body, Button, Label, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Choice, ChoiceGroup, CutTag, TextLink } from '@/components/look';
+import { Body, Button, Label } from '@/components/ui/ds';
 import { accessQuestionOf, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 
 /** The kinds the filter offers: all of them, then each kind of insight. */
@@ -20,9 +20,6 @@ const ICONS = { access: Shield, speed: Hourglass, quality: CircleX } as const sa
 
 /** The word of each kind, on its tag. */
 const KIND_WORDS = { access: 'Access', speed: 'Speed', quality: 'Quality' } as const satisfies Record<StatsInsight['kind'], string>;
-
-/** A filter button: its word on one line. */
-const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
 
 /**
  * What an insight offers to do about it: a link where the page can follow it, and where it is about access a button that asks Nemia
@@ -93,19 +90,13 @@ export function StatsInsights({
         <Label size="medium" component="h2" className="m-0 uppercase">
           Insights
         </Label>
-        <SegmentedButton
-          aria-label="Insights"
-          className="w-auto shrink-0"
-          disallowEmptySelection
-          selectedKeys={[filter]}
-          onSelectionChange={(keys) => setFilter(FILTERS.find((one) => keys.has(one)) ?? 'all')}
-        >
+        <ChoiceGroup aria-label="Insights" value={filter} onChange={setFilter}>
           {FILTERS.map((one) => (
-            <Segment key={one} id={one} classNames={SEGMENT} className="flex-none basis-auto">
+            <Choice key={one} id={one}>
               {FILTER_WORDS[one]}
-            </Segment>
+            </Choice>
           ))}
-        </SegmentedButton>
+        </ChoiceGroup>
       </div>
       {shown.length === 0 ? (
         <Body size="medium" className="m-0 text-on-surface-variant">

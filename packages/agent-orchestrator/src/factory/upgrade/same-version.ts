@@ -6,10 +6,9 @@
 import type { ChoicesApply, SameVersionChange } from '../../../contracts/same-version.contract.ts';
 
 /**
- * Where the base is already the render wanted, the settings alone (`params`) where one moved, which a workflow reads as it loads, else
- * nothing (`applied`); the settings alone too where the base is still the template rendered with the settings it was recorded with;
- * else a template changed under its version (`content`).
- * @param seen The digests of the base, the render recorded and the render wanted, and whether a setting asked differs from the one held.
+ * Where the base is already the render wanted, the settings alone (`params`) where one asked differs from the one held (`moved`), which
+ * a workflow reads as it loads, else nothing (`applied`); the settings alone too where the base is still the template rendered with the
+ * settings it was recorded with; else a template changed under its version (`content`).
  */
 export const sameVersionChange: SameVersionChange = ({ base, recorded, wanted, moved }) => {
   if (wanted === base) return moved ? 'params' : 'applied';

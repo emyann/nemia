@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { Clock, Zap } from 'lucide-react';
 import { AgentLink, RouteLink } from '../agent/AgentParts';
-import { MarkOutline, TextLink } from '@/components/look';
+import { Glyph, MarkOutline, TextLink } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
@@ -290,7 +289,7 @@ export function WorkflowAside({
           <Part title="Trigger">
             {triggers.map((one) => (
               <p key={one.words} className="flex items-center gap-1.5">
-                <Zap size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
+                <Glyph name="trigger" size={14} className="text-on-surface-variant" />
                 <span className="min-w-0 break-words">{one.words}</span>
               </p>
             ))}
@@ -300,7 +299,7 @@ export function WorkflowAside({
           <Part title="Schedule">
             {schedules.map((one) => (
               <p key={one.words} className="flex items-center gap-1.5">
-                <Clock size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
+                <Glyph name="schedule" size={14} className="text-on-surface-variant" />
                 <span className="min-w-0 break-words">{one.words}</span>
               </p>
             ))}

@@ -476,6 +476,36 @@ test('the texts read back are kept within a bound by the bytes V8 holds them in'
   assert.equal(await reads('w1'), 1, 'two texts of 6,000 bytes held do not fit in 10,000, though each is about 3,000 in UTF-8');
 });
 
+test('a store given no bound keeps at most 16 MiB of texts read back', async () => {
+  const ops = Journal.filesOps(root());
+  const got = { reads: 0 };
+  const layer = Journal.layer({
+    ...ops,
+    bodies: { ...ops.bodies, get: (ref: Parameters<typeof ops.bodies.get>[0]) => (got.reads++, ops.bodies.get(ref)) },
+  });
+  const ids = ['m1', 'm2', 'm3', 'm4', 'm5'];
+  await run(
+    layer,
+    Effect.forEach(
+      ids,
+      (id) => {
+        const text = id.repeat(2 * 1024 * 1024);
+        return append(id, filed(text, { closeoutSchema: undefined }), [text]);
+      },
+      { discard: true },
+    ),
+  );
+  const reads = async (id: string) => {
+    const before = got.reads;
+    await run(layer, read(id));
+    return got.reads - before;
+  };
+
+  for (const id of ids) assert.equal(await reads(id), 1);
+  assert.equal(await reads('m5'), 0, 'the last read is kept');
+  assert.equal(await reads('m1'), 1, 'five texts of 4 MiB do not fit');
+});
+
 test('the texts read back are kept within a bound, least-recently-used', async () => {
   const dir = root();
   const ops = Journal.filesOps(dir);

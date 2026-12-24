@@ -4,8 +4,8 @@
  * admission counts it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`), and it starts
  * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
  * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
- * for memory (`PROGRAM_PRIORITY`). A boundary test: the engine's stand-in has no pass
- * that admits.
+ * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program stopped on request runs again under its own id
+ * once declared again, by a daemon started since. A boundary test: the engine's stand-in has no pass that admits, and files an id twice.
  */
 import { secretsStandIn } from '../../test/promised.ts';
 import fs from 'node:fs';
@@ -14,10 +14,11 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { Engine as RuntimeEngine, type Sighting } from 'agent-runtime';
+import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
 import { settingsOf, type Env } from '../config/config.store.ts';
-import { engineOf, EngineService, storeAdmission, storeLimits } from '../runtime-client.ts';
+import { engineOf, EngineService, HARNESSES, storeAdmission, storeLimits } from '../runtime-client.ts';
 import { tokenDoorAt } from '../token/token.store.ts';
 import { asyncOps, type AsyncRunner } from '../../test/promised.ts';
 import type { FactoryListing } from '../factory/factory.ts';
@@ -217,4 +218,55 @@ test('a program filed behind a step on a retry and a check that wait for memory 
   const { views } = await Effect.runPromise(e.tick());
   assert.equal(views.find((v) => v.id.startsWith('program-'))?.admission, 'admitted', 'the 2Gi free now is not held from the program');
   for (const id of ahead) assert.equal(views.find((v) => v.id === id)?.waits?.for, 'memory');
+});
+
+test('a program stopped on request, then declared again to a daemon started since, runs again under its own id', WAITED, async (t) => {
+  const root = fs.realpathSync(scratch('wf-programs-again-'));
+  const env: Env = {
+    ...process.env,
+    WF_ROOT: root,
+    WF_MAX_CONCURRENT: '3',
+    WF_MEMORY_LIMIT: undefined,
+    WF_MEMORY_REQUEST: '256Mi',
+    WF_MEMORY_RESERVED: '1Gi',
+    WF_KEPT_TURNS: '0',
+  };
+  const daemon = () =>
+    engineOf(
+      RuntimeEngine.layer({
+        secrets: secretsStandIn,
+        root: path.join(root, 'engine'),
+        harnesses: { program: HARNESSES.program },
+        defaultHarness: 'program',
+        ...storeAdmission(root, settingsOf(env), () => 4 * GI),
+        machine: () => ({ totalBytes: 4 * GI, availableBytes: 4 * GI }),
+      }),
+    );
+  const mill = { ...listed('mill'), tree: root, programs: { 'ci-writer': { run: 'exec sleep 600', writes: ['ci'] } } } as FactoryListing;
+  const [id] = declaredPrograms([mill], root).map((d) => d.id);
+  assert.ok(id);
+  const phased = (e: ReturnType<typeof daemon>, phase: string) =>
+    until(
+      t,
+      async () => {
+        await Effect.runPromise(e.tick());
+        const view = await Effect.runPromise(e.view(id));
+        return view.phase === phase && view;
+      },
+      () => `${id} ${phase}`,
+      { everyMs: 100 },
+    );
+  const before = daemon();
+  await beatOn(root, before, [mill]);
+  const first = await phased(before, 'working');
+  await beatOn(root, before, []);
+  await phased(before, 'stopped');
+  await beatOn(root, before, []);
+  const after = daemon();
+  await beatOn(root, after, [mill]);
+  const again = await phased(after, 'working');
+  assert.notEqual(again.state.filedAt, first.state.filedAt, 'a task filed anew');
+  assert.deepEqual([again.state.stopRequested, again.state.attempts.length], [false, 1]);
+  await beatOn(root, after, []);
+  await phased(after, 'stopped');
 });

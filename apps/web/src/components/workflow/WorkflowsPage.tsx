@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Clock, Zap } from 'lucide-react';
 import { RouteLink } from '../agent/AgentParts';
 import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { FactoryTags } from '../factory/FactoryTag';
@@ -199,11 +198,7 @@ function CardFoot({
       )}
       {starts.map((one) => (
         <p key={`${one.kind}:${one.words}`} data-card-start={one.kind} className="flex min-w-0 items-center gap-1.5">
-          {one.kind === 'cards' ? (
-            <Zap size={14} aria-hidden="true" className="shrink-0" />
-          ) : (
-            <Clock size={14} aria-hidden="true" className="shrink-0" />
-          )}
+          <Glyph name={one.kind === 'cards' ? 'trigger' : 'schedule'} size={14} />
           <span className="truncate" title={one.words}>
             {one.words}
           </span>

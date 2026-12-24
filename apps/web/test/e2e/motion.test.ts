@@ -253,30 +253,41 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
-test("a table's row that leaves fades in place, on the Inbox's list too; under reduced motion it is gone at once", WAITED, async () => {
-  for (const [id, press, watch, count] of [
-    ['look-moving--table-rows', 'Remove one', '[data-moving]', 3],
-    ['store-inboxcard--list', '[data-lose-card]', 'tr[data-card]', 4],
-  ] as const) {
-    await opened(id, false, async (page) => {
-      const left = await pressed(page, press, watch, 'table', 40);
-      const fading = left.filter((frame) => frame.leaving === 1);
-      assert.ok(
-        fading.some((frame) => frame.count === count && (frame.opacity.at(-1) ?? 1) < 1 && (frame.opacity.at(-1) ?? 0) > 0),
-        `${id}: the row that leaves fades: ${left.map((frame) => frame.opacity.at(-1))}`,
-      );
-      assert.ok(
-        fading.every((frame) => frame.opacity.slice(0, -1).every((opacity) => opacity === 1)),
-        `${id}: and it alone does`,
-      );
-      assert.deepEqual([left.at(-1)?.count, left.at(-1)?.leaving], [count - 1, 0], `${id}: it is gone by the last frame`);
-    });
-    await opened(id, true, async (page) => {
-      const left = await pressed(page, press, watch, 'table', 20);
-      assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === count - 1, `${id}: gone at once`);
-    });
-  }
-});
+/** How often each table is opened: a row drawn as two Motion elements loses its fade in about one press of seven, never in each. */
+const OPENED = 6;
+
+test(
+  "REFUSED: a table's row that leaves goes without its fade, on the Inbox's list too; under reduced motion it is gone at once",
+  WAITED,
+  async () => {
+    for (const [id, press, watch, count] of [
+      ['look-moving--table-rows', 'Remove one', '[data-moving]', 3],
+      ['store-inboxcard--list', '[data-lose-card]', 'tr[data-card]', 4],
+    ] as const) {
+      for (let time = 0; time < OPENED; time += 1)
+        await opened(id, false, async (page) => {
+          for (let held = count; held > 1; held -= 1) {
+            const left = await pressed(page, press, watch, 'table', 30);
+            const fading = left.filter((frame) => frame.leaving === 1);
+            const shown = fading.map((frame) => frame.opacity.at(-1) ?? 1);
+            assert.ok(
+              fading.every((frame) => frame.count === held) && shown.some((opacity) => opacity < 1 && opacity > 0),
+              `${id}: the row that leaves fades, or is drawn by a second Motion element (give the kit's Row a plain tr by render): ${shown}`,
+            );
+            assert.ok(
+              fading.every((frame) => frame.opacity.slice(0, -1).every((opacity) => opacity === 1)),
+              `${id}: and it alone does`,
+            );
+            assert.deepEqual([left.at(-1)?.count, left.at(-1)?.leaving], [held - 1, 0], `${id}: it is gone by the last frame`);
+          }
+        });
+      await opened(id, true, async (page) => {
+        const left = await pressed(page, press, watch, 'table', 20);
+        assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === count - 1, `${id}: gone at once`);
+      });
+    }
+  },
+);
 
 /**
  * How each row `watch` names is moved from its place, in each of the `count` frames painted after the button called `press` is pressed:

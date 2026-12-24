@@ -691,6 +691,8 @@ e2e page*.
   kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is flat in `DESIGN.md`'s reference block, and
   `test/motion.test.ts` refuses any curve of the theme that overshoots.
+- A kit `Row` given to `Moving` takes `render` with a plain `tr` (`InboxRow`): the kit's own row is a Motion element too, and two on one
+  element cut the leaving row's fade short in about one press of seven.
 - The kit's rows are put at their old place and let go within one frame: a test that reads what a person sees reads after the paint
   (`painted`, `test/e2e/motion.test.ts`), not in `requestAnimationFrame`.
 - Draw with `m` under `LazyMotion` (`MotionRoot`), never `motion.*`: the lean parts are about 5 kB and the features (`domMax`) load after the first page. A part that is not wrapped in `MotionRoot` draws still.

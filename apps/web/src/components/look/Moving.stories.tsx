@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
@@ -126,7 +126,15 @@ export const TableRows: StoryObj<{ count: number }> = {
           <TableBody>
             <MovingGroup>
               {names(shown).map((name) => (
-                <Moving key={name} as={Row} moved="row" folds={false} id={name} data-moving>
+                <Moving
+                  key={name}
+                  as={Row}
+                  render={(row) => <tr {...(row as JSX.IntrinsicElements['tr'])} />}
+                  moved="row"
+                  folds={false}
+                  id={name}
+                  data-moving
+                >
                   <Cell>Row {name}</Cell>
                 </Moving>
               ))}

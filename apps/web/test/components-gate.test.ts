@@ -113,10 +113,12 @@ test("the agent-facing files are the kit's outlined Tag in its hairline and the 
     chips.every((chip) => chip.variant === 'outlined'),
     "each is the kit's outlined Tag",
   );
-  assert.ok(holds(chips[0].cls, 'border-outline-variant text-on-surface-variant'), 'a note: the hairline, at rest');
+  const hairline =
+    'border-[color:var(--tag-outline,var(--md-sys-color-outline-variant))] text-[color:var(--tag-on-outline,var(--md-sys-color-on-surface-variant))]';
+  assert.ok(holds(chips[0].cls, hairline), 'a note: the hairline, at rest');
   for (const chip of chips.slice(1)) {
     assert.ok(holds(chip.cls, 'border-yours text-yours'), 'what a person weighs: yours, drawn light');
-    assert.doesNotMatch(chip.cls, /\bborder-outline-variant\b|\btext-on-surface-variant\b/, "yours takes the hairline's place");
+    assert.doesNotMatch(chip.cls, /outline-variant|on-surface-variant/, "yours takes the hairline's place");
     assert.doesNotMatch(chip.cls, /\bbg-/, 'an outline, not a fill');
   }
 

@@ -1,4 +1,4 @@
-import { createContext, use, useState } from 'react';
+import { createContext, use, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
@@ -218,7 +218,8 @@ const WHERE_SHOWN = 'hidden @5xl/page:table-cell';
  * A card of the Inbox as a row of the list: its title linked to its page, its name with the control that copies it, its labels, the
  * tag naming the label keys its factory requires that it lacks, and what it reads under it; its state's tag, or nothing; its factory
  * and workflow; when it was filed; and its actions. The factory folds under the title below the page column's 1024-pixel step, and the
- * filing time below the frame grid's 768-pixel step. The row opens the card's page on a press or Enter, through the board's router; a
+ * filing time below the frame grid's 768-pixel step. Its element is a plain `tr` (`render`), since the kit's moves its rows itself and
+ * would cut short the fade `Moving` gives one that leaves. The row opens the card's page on a press or Enter, through the board's router; a
  * control inside it does its own thing.
  */
 function InboxRow({ entry }: { entry: InboxEntry }) {
@@ -228,6 +229,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
   return (
     <Moving
       as={Row}
+      render={(row) => <tr {...(row as JSX.IntrinsicElements['tr'])} />}
       moved="row"
       folds={false}
       id={entry.file}

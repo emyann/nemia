@@ -9,7 +9,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit, Layer, Schema } from 'effect';
 import { Event, EventList } from 'objects';
-import { FeedDoor, feedDoorOver, feedRows } from '../feed/feed.store.ts';
+import { FeedDoor, feedDoorOver, feedRows, parseLine } from '../feed/feed.store.ts';
 import { feedDoorMemory } from '../feed/memory.store.ts';
 import { memoryKeyspace } from '../keyspace/keyspace.store.ts';
 import { feedCursorText } from '../feed/index.ts';
@@ -305,4 +305,12 @@ test('a default page of a feed of 1,000 lines reads no more lines than the page 
   );
   assert.equal(kept.metadata.remainingItemCount, 0);
   assert.equal(kept.metadata.continue, undefined);
+});
+
+test('a line written before users is served with its actor in the words of today, and one naming an actor of no kind known without it', () => {
+  const served = (actor: unknown) =>
+    parseLine(JSON.stringify({ ...v1, actor })).map((line) => Schema.decodeUnknownSync(Event)(eventOf(line, 1)).actor);
+  assert.deepEqual(served({ kind: 'person', token: 'laptop' }), [{ kind: 'user', user: 'owner', token: 'laptop' }]);
+  assert.deepEqual(served({ kind: 'agent', agent: 'operator', run: 'r-1' }), [{ kind: 'agent', agent: 'operator', run: 'r-1' }]);
+  assert.deepEqual(served({ kind: 'robot' }), [undefined]);
 });

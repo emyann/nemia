@@ -165,6 +165,7 @@ const object = () =>
       onDisk: { worktrees: true, files: false },
       setup: [],
       teardown: null,
+      owes: [],
       holdUntil: [],
       read: null,
       waitingOnYou: [],

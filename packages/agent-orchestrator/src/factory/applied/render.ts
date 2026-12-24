@@ -16,9 +16,10 @@ import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory.ts';
 import { FACTORY_RULES_FILE, factoryRulesRefusal } from '../rules/rules.ts';
 import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../../step/step.ts';
-import { isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
+import { dutiesOf, dutiesRefused, isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
 import { expressionsIn, settingsWritten, type SettingsDeclared } from '../../setting/setting.ts';
 import { substitute, type Settings } from './settings.ts';
+import type { ProgramDuty } from 'objects';
 
 /** What a template's own files are filled with: the settings its manifest declares, and the values of every setting. */
 type Fill = { declared: SettingsDeclared; held: Settings };
@@ -51,7 +52,7 @@ export type Wiring = {
   triggers?: Record<string, { selector: string; target: { kind: 'Workflow'; name: string }; since: string }>;
   labelValues?: Readonly<Record<string, readonly string[]>>;
   requiredLabels?: readonly string[];
-  programs?: Record<string, { run: string; writes: string[] }>;
+  programs?: Record<string, { run: string; writes: string[]; duties?: ProgramDuty[] }>;
   radius?: { agentFacing: string[]; checkAffecting: string[]; lessons: string[] };
   firstWorkflow?: string;
 };
@@ -82,17 +83,21 @@ function renderedTriggers(triggers: unknown, written: unknown) {
 
 /**
  * The programs a template carries (`programs/<name>/program.yaml`) as a tree's wiring holds them, their settings rendered: each by its
- * folder's name, its `run:` line and the conditions it writes. A program whose `run:` renders empty is refused by name, never kept to run
- * nothing.
+ * folder's name, its `run:` line, the conditions it writes and the duties it takes, where it takes any. A program whose `run:` renders
+ * empty, or a duty of which names nothing once rendered (`dutiesRefused`), is refused by name, never kept to run nothing.
  * @param read The template as read, its documents' settings substituted.
  * @param names The programs' names.
  */
 function renderedPrograms(read: TemplateRead, names: readonly string[]) {
   const out: NonNullable<Wiring['programs']> = {};
   const refused: string[] = [];
-  for (const name of names) {
-    const file = `programs/${name}/program.yaml`;
-    const spec = (read.folder.documents.get(file) as { spec?: Spec } | null)?.spec ?? {};
+  const fileOf = (name: string) => `programs/${name}/program.yaml`;
+  const specs = names.map((name) => ({ name, spec: (read.folder.documents.get(fileOf(name)) as { spec?: Spec } | null)?.spec ?? {} }));
+  const duties = dutiesRefused(specs.map(({ name, spec }) => ({ name, writes: spec.writes, duties: spec.duties })));
+  refused.push(...duties.map(({ name, message }) => `${fileOf(name)}, as rendered: ${message}`));
+  for (const { name, spec } of specs) {
+    const file = fileOf(name);
+    if (duties.some((d) => d.name === name)) continue;
     const run = typeof spec.run === 'string' ? spec.run.trim() : '';
     if (!run) {
       refused.push(
@@ -100,7 +105,12 @@ function renderedPrograms(read: TemplateRead, names: readonly string[]) {
       );
       continue;
     }
-    out[name] = { run, writes: Array.isArray(spec.writes) ? spec.writes.map(String) : [] };
+    const taken = dutiesOf({ name, writes: spec.writes, duties: spec.duties });
+    out[name] = {
+      run,
+      writes: Array.isArray(spec.writes) ? spec.writes.map(String) : [],
+      ...(taken.length ? { duties: taken } : {}),
+    };
   }
   return { wiring: Object.keys(out).length ? { programs: out } : {}, refused };
 }

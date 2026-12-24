@@ -8,15 +8,16 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { holdOf } from '../wait-point/wait-point.ts';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
+import { dutyLateMs } from '../duty/duty.verb.ts';
 import type { Engine } from '../runtime-client.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import { doneWith } from '../views/views-words.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { runTasks, type Run } from '../record/record.ts';
-import { stepChecks, type StepSpec } from '../step/step.ts';
-import { programsStanding } from '../program/program.verb.ts';
-import { writerOfIn, type ProgramStanding } from '../program/program.ts';
+import type { StepSpec } from '../step/step.ts';
+import { namesPrograms, programsStanding } from '../program/program.verb.ts';
+import type { ProgramStanding } from '../program/program.ts';
 import {
   judgedSteps,
   stepsJudged,
@@ -101,7 +102,7 @@ const unjudgedSteps = (run: Run, names: readonly string[], views: Views, unreada
  */
 type Listed = { readonly views: Views; readonly tasksOf: ReadonlyMap<string, readonly string[]>; readonly unreadable: Unreadable };
 
-/** The programs' standing, read once for the runs of one listing that a step waits on a condition of (`programsStanding`). */
+/** The programs' standing, read once for the runs of one listing that names one (`namesPrograms`, `programsStanding`). */
 export type ProgramsHeld = { current?: ReadonlyMap<string, readonly ProgramStanding[]> };
 
 /** One run judged off `listed`, or why it is not (`JudgedOrWhy`): what `judgementsOf` does for each run and `judgementOfRead` for one. */
@@ -118,9 +119,9 @@ const judgedOne = Effect.fnUntraced(function* (
   const folder = run.stepsFiles === undefined ? (yield* workflowsOf(run, home)).steps : null;
   const held = yield* stepsJudged(run, folder);
   const names = stepNames(run, held);
-  const waits = judgedSteps(run, held).some((s) => stepChecks(s).some((c) => c.condition !== undefined));
+  const waits = namesPrograms(run, judgedSteps(run, held), { now: yield* Clock.currentTimeMillis, lateMs: yield* dutyLateMs });
   if (waits && programs.current === undefined) programs.current = yield* programsStanding(e, home);
-  const writerOf = waits ? writerOfIn(programs.current?.get(run.factory ?? 'default') ?? []) : undefined;
+  const standing = waits ? (programs.current?.get(run.factory ?? 'default') ?? []) : undefined;
   const asked: GitAsked = { branches: [], failed: false };
   const views = judgedViews(run, tasksOf, listed);
   const reader = seenBy(e, views);
@@ -129,7 +130,7 @@ const judgedOne = Effect.fnUntraced(function* (
       reader,
       git,
       standings: (status, steps) => standingsOf(run, steps, status, git, asked),
-      writerOf,
+      programs: standing,
       ...(store ? { store } : {}),
       ...(parents ? { parents } : {}),
     }),

@@ -22,7 +22,7 @@ export type { RunPart } from '../../contracts/run-write.contract.ts';
  */
 export const runWriteMoves: RunWriteMoves = (part) => {
   if (part === 'status' || part === 'teardown') return { stamp: false, opens: false, activity: false };
-  return { stamp: true, opens: true, activity: part !== 'pruned' && part !== 'labels' };
+  return { stamp: true, opens: true, activity: part !== 'pruned' && part !== 'duty' && part !== 'labels' };
 };
 
 /** A column's value as a write sets it. */

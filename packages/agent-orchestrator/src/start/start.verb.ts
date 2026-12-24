@@ -7,6 +7,7 @@
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+import { frozenDuties } from '../duty/index.ts';
 import { configRefusal, readRemote, tried } from '../runtime-client.ts';
 import { remoteAgentsFile } from '../harness/a2a.store.ts';
 import { type StepSpec } from '../step/step.ts';
@@ -551,6 +552,12 @@ const frozenSkills = ({ skillsOff, skillsGiven }: ReturnType<typeof skillsOfRun>
   ...(Object.keys(skillsGiven).length ? { skillsGiven } : {}),
 });
 
+/** The duties the factory's programs take in the run, as its record is made with them: none where they take none. */
+const dutiesFrozen = (factory: Factory | undefined) => {
+  const duties = frozenDuties(factory?.programs ?? {});
+  return duties.length > 0 ? { duties } : {};
+};
+
 /**
  * What `opts` tells the run, with `inputs` by name, `factory` the one it is started in, `mounts`
  * the folders it gives each local step, `volumes` the factory's volumes, and `harnessSettings` its harness settings, and the cost line
@@ -588,6 +595,7 @@ function toldOf(
     ...(gates.length ? { gates: [...gates] } : {}),
     ...frozenModels(opts.models),
     ...(factory ? { factory: factory.name, settings: factory.settings ?? {} } : {}),
+    ...dutiesFrozen(factory),
     ...(mounts.length ? { mounts } : {}),
     ...(volumes.length ? { volumes } : {}),
     ...(harnessSettings ? { harnessSettings } : {}),

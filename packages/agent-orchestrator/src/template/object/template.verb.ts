@@ -17,6 +17,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Context, Effect, Result, Schema } from 'effect';
 import { API_VERSION, type Program, type Template, TemplateSpec, type TemplateStatus } from 'objects';
+import type { Program as FactoryProgram } from '../../factory/factory.ts';
+import { programSpecOf } from '../../program/program.ts';
 import { digestOf, entriesIn, stageFolder, treeWiringOf, type Entry } from '../../factory/applied/applied.store.ts';
 import { renderedAt } from '../../factory/applied/applied.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -38,7 +40,7 @@ export type TemplateTreeRendered = {
   dir: string;
   workflows: string[];
   hires: Record<string, string>;
-  programs: Readonly<Record<string, { readonly run: string; readonly writes: readonly string[] }>>;
+  programs: Readonly<Record<string, FactoryProgram>>;
 };
 
 /** The user the folder of renders belongs to, by uid: this process's; none where the platform has no uid, and nothing is checked. */
@@ -312,7 +314,7 @@ export const programObjectsOf = (tree: Pick<TemplateTreeRendered, 'source' | 'di
           apiVersion: API_VERSION,
           kind: 'Program',
           metadata: { name, creationTimestamp: bornAt(tree.source), resourceVersion: tree.digest },
-          spec: { run: spec.run, writes: [...spec.writes] },
+          spec: programSpecOf(spec),
         }) satisfies Program,
     );
 

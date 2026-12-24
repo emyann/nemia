@@ -1,11 +1,26 @@
 /**
- * The Program: a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each
- * factory made from it. Its `spec` is what the document says: the line it runs and the conditions it writes. A template's programs are
- * served as `Program` objects, in no namespace, beside its workflows, agents and skills. Plain Schemas of JSON.
+ * The Program: a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory
+ * made from it. Its `spec` is what the document says: the line it runs, the conditions it writes and the duties it takes in a run's setup
+ * or teardown. A template's programs are served as `Program` objects, in no namespace, beside its workflows, agents and skills. Plain
+ * Schemas of JSON.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { PROGRAM_PHASES } from './words.ts';
+import { DUTY_PHASES, PROGRAM_PHASES } from './words.ts';
+
+/** What a program takes on for every run of its factory. */
+export const ProgramDuty = Schema.Struct({
+  condition: Schema.String.annotate({
+    description: 'The condition the program writes on the run to answer it, one of its writes:, and the name the duty has.',
+  }),
+  phase: Schema.Literals(DUTY_PHASES).annotate({
+    description: 'When it is asked: setup, before the run files its first step; teardown, once the ended run gives back its worktree.',
+  }),
+  optional: Schema.Boolean.annotate({
+    description: 'Whether a run starts without waiting for it; always false in teardown.',
+  }),
+});
+export type ProgramDuty = typeof ProgramDuty.Type;
 
 /** What a program's document says. */
 const ProgramSpec = Schema.Struct({
@@ -15,7 +30,10 @@ const ProgramSpec = Schema.Struct({
   writes: Schema.Array(Schema.String).annotate({
     description: 'The conditions the program writes, by name, each one a check of a step may wait on (`condition:`).',
   }),
-}).annotate({ description: 'The program as its document says it: the line it runs and the conditions it writes.' });
+  duties: Schema.Array(ProgramDuty).annotate({
+    description: "What the program takes on in a run's setup or teardown; empty where it takes nothing.",
+  }),
+}).annotate({ description: 'The program as its document says it: the line it runs, the conditions it writes and the duties it takes.' });
 
 /** Where a factory's program runs now: its phase, how many times the runtime started it again, and since when the phase has held. */
 const ProgramStatus = Schema.Struct({

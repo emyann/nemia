@@ -1,6 +1,7 @@
 /** What an ended run gives back, as the run serves it: where its teardown stands and the shape of one duty of it. */
 import { Schema } from 'effect';
-import { DUTY_STATES, TEARDOWN_DUTY_REASONS, TEARDOWN_REASONS, TEARDOWN_STATES } from './words.ts';
+import { DutyAsked } from './run-duty.ts';
+import { DUTY_REASONS, DUTY_STATES, TEARDOWN_REASONS, TEARDOWN_STATES } from './words.ts';
 
 /**
  * One thing an ended run gives back: its name, who sees to it, whether the teardown needs it, and where it stands. It names nothing of
@@ -13,13 +14,19 @@ export const TeardownDuty = Schema.Struct({
   state: Schema.Literals(DUTY_STATES).annotate({
     description: 'Where it stands: pending, still to be done; done; or failed, and tried again by itself.',
   }),
-  reason: Schema.NullOr(Schema.Literals(TEARDOWN_DUTY_REASONS)).annotate({
+  reason: Schema.NullOr(Schema.Literals(DUTY_REASONS)).annotate({
     description:
-      'Why it is not done: NotAsked, the teardown is not owed yet; Asked, it is owed and not answered; Failed, doing it failed. Null once done.',
+      'Why it is not done: NotAsked, the teardown is not owed yet; Asked, it is owed and not answered; Failed, doing it failed; HolderGone, no program of the factory declares it any more. Null once done.',
   }),
   message: Schema.NullOr(Schema.String).annotate({
-    description: 'What a person reads of a failure, and what to do; null where none stands.',
+    description: 'What a person reads of it, and what to do; null where there is nothing to say.',
   }),
+  asked: Schema.optionalKey(
+    DutyAsked.annotate({
+      description:
+        "When a program's duty was asked, which asking it is and whether it is late; absent on Nemia's own and on one not asked.",
+    }),
+  ),
 });
 export type TeardownDuty = typeof TeardownDuty.Type;
 
@@ -31,7 +38,7 @@ export const RunTeardown = Schema.Struct({
   }),
   reason: Schema.NullOr(Schema.Literals(TEARDOWN_REASONS)).annotate({
     description:
-      'Why it is not done: NotDue, its delay runs; NotSettled, something of the run is still to settle; Held, a person holds the run; KeepWorktrees, the server keeps every worktree; Locked, a person locked it; InUse, a process works in it; Unread, it could not be read; Unsaved, it holds work no branch has; RemoveFailed, removing it failed. Null once done.',
+      'Why it is not done: NotDue, its delay runs; NotSettled, something of the run is still to settle; Held, a person holds the run; KeepWorktrees, the server keeps every worktree; Locked, a person locked it; InUse, a process works in it; Unread, it could not be read; Unsaved, it holds work no branch has; RemoveFailed, removing it failed; DutyAsked, its worktree is ready to go and waits for a duty that was asked; DutyOwed, nothing is left on disk and a duty is still not done. Null once done.',
   }),
   at: Schema.NullOr(Schema.String).annotate({
     description: 'Since when it stands so, an ISO 8601 time; null until the daemon has looked at the ended run.',
@@ -40,7 +47,7 @@ export const RunTeardown = Schema.Struct({
     description: 'What a person reads of it, and what to do; null where there is nothing to say.',
   }),
   duties: Schema.Array(TeardownDuty).annotate({
-    description: 'What the run gives back, each as it stands; empty for a run that made no worktree.',
+    description: 'What the run gives back, each as it stands; empty for a run that made no worktree and owes no program anything.',
   }),
 });
 export type RunTeardown = typeof RunTeardown.Type;

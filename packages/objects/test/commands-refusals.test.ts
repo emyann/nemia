@@ -339,6 +339,13 @@ test('REFUSED: nemia condition --reason of a form that is no CamelCase code, giv
   names(refusedBy('condition', [...line, '--reason', 'A', '--reason', 'B']), '--reason');
 });
 
+test('nemia condition with two words is a duty of the run, taken as three are; REFUSED: --unblock there, which speaks of a step', () => {
+  for (const status of ['True', 'False', 'Unknown'])
+    assert.equal(refusedBy('condition', ['r-1', 'preview-gone', '--status', status]), null);
+  assert.equal(refusedBy('condition', ['r-1', 'preview-gone', '--status', 'True', '--try', '2', '--reason', 'Skipped']), null);
+  names(refusedBy('condition', ['r-1', 'preview-gone', '--status', 'False', '--unblock', 'person']), '--unblock', '<step>');
+});
+
 test('REFUSED: nemia condition --unblock with a word that is none of the three, and beside a status that is not False', () => {
   const line = ['r-1', 'implement', 'ci'];
   names(refusedBy('condition', [...line, '--status', 'False', '--unblock', 'later']), '--unblock', 'recheck', 'retry', 'person');

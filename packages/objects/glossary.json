@@ -134,7 +134,7 @@
     },
     {
       "term": "fieldSelector",
-      "meaning": "a list of runs asked for the runs in one state: `?fieldSelector=status.state=<state>` (or `==`), or `status.state!=<state>`; or for the finished runs of one outcome, `status.outcome=<outcome>` (or `==`), or every other run, `status.outcome!=<outcome>`; one term, as Kubernetes spells a field selector. A list asked by it carries the frame's parts on each run's status and its `counts` and `asOf` on its metadata (`RunListMeta`, `packages/objects/src/run.ts`); anything else is refused, a 422 (`packages/objects/src/run-api.ts`)."
+      "meaning": "a list of runs asked for the runs in one state: `?fieldSelector=status.state=<state>` (or `==`), or `status.state!=<state>`; or for the finished runs of one outcome, `status.outcome=<outcome>` (or `==`), or every other run, `status.outcome!=<outcome>`; or for the runs that owe a duty, `status.owes=<duty>` (or `==`), or every other, `status.owes!=<duty>`; one term, as Kubernetes spells a field selector. A list asked by it carries the frame's parts on each run's status and its `counts` and `asOf` on its metadata (`RunListMeta`, `packages/objects/src/run.ts`); anything else is refused, a 422 (`packages/objects/src/run-api.ts`)."
     },
     {
       "term": "Run state",
@@ -175,17 +175,26 @@
     },
     {
       "term": "Teardown reason",
-      "meaning": "why an ended run's teardown is not done: its delay runs (`NotDue`), something is still to settle (`NotSettled`), it is held (`Held`), the server keeps every worktree (`KeepWorktrees`), its worktree is locked (`Locked`), a process works in it (`InUse`), it did not read (`Unread`), its work is not saved (`Unsaved`), or the removal failed (`RemoveFailed`) (`TEARDOWN_REASONS`, `packages/objects/src/words.ts`).",
+      "meaning": "why an ended run's teardown is not done: its delay runs (`NotDue`), something is still to settle (`NotSettled`), it is held (`Held`), the server keeps every worktree (`KeepWorktrees`), its worktree is locked (`Locked`), a process works in it (`InUse`), it did not read (`Unread`), its work is not saved (`Unsaved`), the removal failed (`RemoveFailed`), it waits for a duty that was asked (`DutyAsked`), or nothing is left on disk and a duty is not done (`DutyOwed`) (`TEARDOWN_REASONS`, `packages/objects/src/words.ts`).",
       "type": "TeardownReason"
     },
     {
-      "term": "Teardown duty reason",
-      "meaning": "why a duty of a run's teardown is not done: it is not asked yet (`NotAsked`), asked and not done (`Asked`), or its last attempt failed (`Failed`) (`TEARDOWN_DUTY_REASONS`, `packages/objects/src/words.ts`).",
-      "type": "TeardownDutyReason"
+      "term": "Duty reason",
+      "meaning": "why a duty asked of its holder is not done: it is not asked yet (`NotAsked`), asked and not done (`Asked`), it failed (`Failed`), or no program of the factory declares it any more (`HolderGone`) (`DUTY_REASONS`, `packages/objects/src/words.ts`).",
+      "type": "DutyReason"
+    },
+    {
+      "term": "Duty phase",
+      "meaning": "the phase of a run a program takes a duty in: `setup`, before the run files its first step, or `teardown`, once the ended run gives back its worktree (`DUTY_PHASES`, `packages/objects/src/words.ts`).",
+      "type": "DutyPhase",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "which of a run's two phases a duty is of, declared and never moved"
+      }
     },
     {
       "term": "Setup reason",
-      "meaning": "why a duty of a run's setup is not done: never made yet (`NotMade`), made once and removed since (`Removed`), what it is made from is gone (`SourceGone`), or making it failed (`MakeFailed`) (`SETUP_REASONS`, `packages/objects/src/words.ts`).",
+      "meaning": "why a duty of a run's setup is not done: never made yet (`NotMade`), made once and removed since (`Removed`), what it is made from is gone (`SourceGone`), making it failed (`MakeFailed`), or, of a program's, one of `DUTY_REASONS` (`SETUP_REASONS`, `packages/objects/src/words.ts`).",
       "type": "SetupReason"
     },
     {

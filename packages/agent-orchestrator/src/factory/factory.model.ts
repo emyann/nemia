@@ -4,7 +4,7 @@
  * through it, so a stored name stays readable (decision Q22).
  */
 import { Schema } from 'effect';
-import { DEFAULT_NAMESPACE } from 'objects';
+import { DEFAULT_NAMESPACE, ProgramDuty } from 'objects';
 import { brandedId, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { StepName, WorkflowName } from '../record/record.model.ts';
@@ -119,7 +119,16 @@ export const Factory = Schema.Struct({
   triggers: Schema.optional(Schema.Record(Schema.String, CardTrigger)),
   labelValues: Schema.optional(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   requiredLabels: Schema.optional(Schema.Array(Schema.String)),
-  programs: Schema.optional(Schema.Record(Schema.String, Schema.Struct({ run: Schema.String, writes: Schema.Array(Schema.String) }))),
+  programs: Schema.optional(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        run: Schema.String,
+        writes: Schema.Array(Schema.String),
+        duties: Schema.optionalKey(Schema.Array(ProgramDuty)),
+      }),
+    ),
+  ),
   radius: Schema.optional(
     Schema.Struct({
       agentFacing: Schema.Array(Schema.String),

@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import type { ProgramsDueOf } from '../../contracts/programs-due.contract.ts';
 import type { Program as ProgramObject } from 'objects';
 import type { ProgramHeld, ProgramStatusOf } from '../../contracts/program-status.contract.ts';
+import type { Program } from '../factory/factory.ts';
 
 /**
  * What every program's task asks of the machine's memory, a container's `resources`: a request near what a program's node process holds
@@ -129,6 +130,17 @@ export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id
     message: programDownMessage(id),
   } satisfies ProgramStatus;
 };
+
+/**
+ * What a program's object says as its spec, of a program as its factory or its template declares it. Pure.
+ * @param program The line it runs, the conditions it writes and the duties it takes.
+ */
+export const programSpecOf = (program: Program) =>
+  ({
+    run: program.run,
+    writes: [...program.writes],
+    duties: (program.duties ?? []).map((duty) => ({ ...duty })),
+  }) satisfies ProgramObject['spec'];
 
 /** A factory's program as a waiting step reads it: its name, the conditions it writes and the phase of its task. */
 export type ProgramStanding = {

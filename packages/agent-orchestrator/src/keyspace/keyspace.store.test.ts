@@ -286,9 +286,9 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
-/** `db` with no factory ledger and no column of a run's teardown, as a release before `0016_run_teardown` left it. */
+/** `db` with no factory ledger, no column of a run's teardown and no table of its duties, as before `0016_run_teardown`. */
 const beforeTeardown = (db: DatabaseSync) => {
-  for (const table of ['factory_ledgers', 'factory_ledger_files', 'factory_ledger_writes']) db.exec(`DROP TABLE ${table}`);
+  for (const table of ['factory_ledgers', 'factory_ledger_files', 'factory_ledger_writes', 'run_duties']) db.exec(`DROP TABLE ${table}`);
   db.exec('DROP INDEX runs_teardown_index');
   for (const column of ['active_ms', 'teardown_due', 'teardown']) db.exec(`ALTER TABLE runs DROP COLUMN ${column}`);
 };
@@ -336,10 +336,26 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 17);
+    assert.equal(KEYSPACE_SCHEMA, 18);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+
+  test('a file of the release before runs had duties gains their table, empty, and keeps its rows', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    const ks = await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(putCatalog(ks, 'a', 'a'));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    exec(file, 'DROP TABLE run_duties');
+    exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id = 18');
+    const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(raw(file, 'SELECT run, name FROM run_duties'), []);
+    assert.deepEqual(raw(file, 'SELECT namespace, name, revision, doc FROM catalogs'), rows);
   });
 
   test('REFUSED: a file whose migrations stop below the floor is Invalid, naming the release to open it with, its bytes unchanged', async () => {

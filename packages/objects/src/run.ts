@@ -774,6 +774,10 @@ export const RunStatus = Schema.Struct({
   teardown: Schema.NullOr(RunTeardown).annotate({
     description: 'What the ended run still has to give back, and why it has not; null while the run has not ended.',
   }),
+  owes: Strings.annotate({
+    description:
+      "The duties a program was asked and has not done, by name: a setup's until the run ends, and a teardown's until it is done. What ?fieldSelector=status.owes= selects by.",
+  }),
   holdUntil: Strings.annotate({ description: 'The runs the hold on this run waits for; empty where it names none or nobody holds it.' }),
   read: Schema.NullOr(
     Schema.Struct({

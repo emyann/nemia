@@ -11,7 +11,9 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Layer, ManagedRuntime } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { StoreRoot } from '../src/config/root.store.ts';
+import { testEngine } from 'agent-runtime/testing';
+import { EngineService, engineOf } from '../src/runtime-client.ts';
+import { configGiven } from './config-given.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { kindHead, kindReplay } from '../src/list-watch/kind-watch.verb.ts';
 import { runList, runsWaiting } from '../src/run-list/run-list.verb.ts';
@@ -21,7 +23,9 @@ import { plantRun } from '../testing.ts';
 import { steeredClock } from './steered.ts';
 
 const home = scratch('nemia-list-reads-');
-const runtime = ManagedRuntime.make(Layer.mergeAll(StoreRoot.layer(home), steeredClock().layer));
+const runtime = ManagedRuntime.make(
+  Layer.mergeAll(configGiven(home), steeredClock().layer, EngineService.layer(engineOf(testEngine().layer))),
+);
 
 /** The status of run `name`, in `state`, of the factory `factory`. */
 const doc = (name: string, state: string, factory: string) => {

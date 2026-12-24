@@ -1,6 +1,6 @@
 /**
  * What a walled session may do to an entry of the folders git keeps a repository in: the names git obeys are read, every other is written
- * (`contracts/git-access.contract.ts`). `beside` names each of `OBEYED` to the filing.
+ * (`contracts/git-access.contract.ts`). `beside` names each of `NAMED` to the filing.
  */
 import type { GitAccessOf, GitEntry } from '../../contracts/git-access.contract.ts';
 

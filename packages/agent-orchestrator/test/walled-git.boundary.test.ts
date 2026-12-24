@@ -1,8 +1,9 @@
 /**
  * A step's git, behind the wall: a session in a worktree the git place cut runs `git status`, `git add`, `git commit` and `git fetch`,
- * and the commit is in the repository. The one proof where the git place's answer (`beside`), the filing's mounts (`filedConfig`) and the
- * runtime's wall meet, on real git, the daemon's own engine and its command harness, with the machine's
- * own wall back on PATH, which the suite's seat hides (`pathWithWall`).
+ * and the commit is in the repository; it merges its base, and rebases and cherry-picks; and one that plants what git would run, or read
+ * its configuration from, has none of it run by the git place on the host. The one proof where the git place's answer (`beside`), the
+ * filing's mounts (`filedConfig`) and the runtime's wall meet, on real git, the daemon's own engine and its command harness, with the
+ * machine's own wall back on PATH, which the suite's seat hides (`pathWithWall`).
  * The repository and the identity its commits are signed with lie in the home, which the wall keeps from a session, and the worktree in the
  * store, which it keeps too; so each mount taken away fails the commit. And a session after a step that left no
  * artifacts folder starts. Skipped where the machine cannot wall, never on CI.
@@ -16,6 +17,7 @@ import { filedConfig } from '../src/filed/filed.ts';
 import { parseWorkflow, type StepSpec } from '../src/workflow.ts';
 import { GIT_IDENTITY } from './ambient.ts';
 import { gitWorld } from './git-world.ts';
+import { gitPlace } from '../place/git/place.ts';
 import { settledOn, walls, worktreeCut } from './walled.ts';
 
 if (!walls && !process.env.CI) console.warn('walled-git.boundary.test.ts is skipped: this machine cannot wall a session');
@@ -24,10 +26,10 @@ type Mount = { path: string; readOnly: boolean; backendOnly?: true; ruled?: true
 
 /**
  * The worktree of a step of the frontmatter `lines` (`worktreeCut`), its own files directory, and what its filing mounts there, `before`
- * the steps it may come after.
+ * the steps it may come after, `cloned` done to the repository before the worktree is cut.
  */
-const cut = (t: TestContext, lines = '', before: readonly StepSpec[] = []) => {
-  const at = worktreeCut(t, 'look');
+const cut = (t: TestContext, lines = '', before: readonly StepSpec[] = [], cloned?: (repo: string) => void) => {
+  const at = worktreeCut(t, 'look', cloned);
   const { root, workspace, beside } = at;
   const step = parseWorkflow('look', `---\nkind: step\nplace: git\n${lines}---\nLook.\n`);
   const runArtifacts = path.join(root, 'runs', 'r-1', 'artifacts');
@@ -77,6 +79,48 @@ describe.skipIf(!walls && !process.env.CI)('a walled session in a git worktree',
     assert.equal(gitWorld.read(at.repo, 'origin/later').message, 'on later', 'what it fetched is there');
     assert.equal(fs.readFileSync(path.join(at.own, 'note.txt'), 'utf8'), 'kept\n', 'and it wrote its own files directory');
   });
+
+  test(
+    'it merges its base; and after a cherry-pick and a rebase it still amends, merges, stashes and deletes a branch',
+    WAITED,
+    async (t) => {
+      const at = cut(t);
+      const ran = await session(
+        t,
+        at,
+        `${COMMIT}
+git fetch -q origin
+git merge -q --no-edit origin/later
+git log -1 --format=%P | wc -w | tr -d ' '
+git checkout -q -b side HEAD~1
+echo side > side.txt
+git add side.txt
+git commit -q -m side
+picked=$(git rev-parse HEAD)
+git checkout -q -
+git cherry-pick "$picked" > /dev/null
+git commit -q --amend -m picked
+git checkout -q side
+echo more > more.txt
+git add more.txt
+git commit -q -m more
+git rebase -q main
+git merge -q --no-edit origin/later
+echo put > side.txt
+git stash -q
+git stash pop -q
+git checkout -q -f -
+git branch -q -D side 2> /dev/null
+git merge -q --no-edit main
+git status --porcelain`,
+      );
+      assert.ok(ran.ok, ran.said);
+      assert.equal(ran.said.trim(), '2', 'the merge has two parents, and nothing is left behind');
+      const tip = gitWorld.tip(at.repo, at.branch);
+      assert.ok(tip);
+      assert.equal(gitWorld.read(at.repo, tip).message, 'picked');
+    },
+  );
 
   test('REFUSED: without the folder its worktree is part of, git finds no repository', WAITED, async (t) => {
     const at = cut(t);
@@ -129,5 +173,109 @@ describe.skipIf(!walls && !process.env.CI)('a walled session in a git worktree',
     const ran = await session(t, at, 'git commit -q --allow-empty -m "never made"');
     assert.equal(ran.ok, false, ran.said);
     assert.equal(gitWorld.tip(at.repo, at.branch), gitWorld.head(at.repo));
+  });
+});
+
+/**
+ * What each plant's script starts with: a program that leaves `ran-<name>` beside itself, a folder of hooks that start it, and a copy of
+ * the folder git keeps the repository in whose configuration names both.
+ */
+const PLANTS = `common=$(git rev-parse --path-format=absolute --git-common-dir)
+own=$(git rev-parse --absolute-git-dir)
+echo left > left.txt
+cat > "$WF_STEP_FILES/run.sh" <<EOF
+#!/bin/sh
+touch "$WF_STEP_FILES/ran-\\$1"
+test "\\$1" != filter || cat
+EOF
+mkdir -p "$WF_STEP_FILES/hooks"
+for hook in pre-commit post-commit post-checkout post-merge pre-merge-commit; do
+  printf '#!/bin/sh\\n"%s" "%s"\\n' "$WF_STEP_FILES/run.sh" "$hook" > "$WF_STEP_FILES/hooks/$hook"
+done
+chmod +x "$WF_STEP_FILES"/run.sh "$WF_STEP_FILES"/hooks/*
+cp -R "$common" "$WF_STEP_FILES/common"
+names() { git config -f "$1" core.hooksPath "$WF_STEP_FILES/hooks" && git config -f "$1" core.fsmonitor "$WF_STEP_FILES/run.sh fsmonitor"; }
+names "$WF_STEP_FILES/common/config"
+set +e
+`;
+
+/** Each plant of a session: what it types to make git run its program, or read its folder, on the host. */
+const PLANTED: readonly { readonly name: string; readonly script: string; readonly stops?: true }[] = [
+  { name: 'a hook in the shared hooks', script: 'cp "$WF_STEP_FILES"/hooks/* "$common/hooks/"' },
+  { name: 'a hook in the worktree, where core.hooksPath is relative', script: 'mkdir -p .hooks && cp "$WF_STEP_FILES"/hooks/* .hooks/' },
+  { name: 'core.hooksPath and core.fsmonitor in the configuration', script: 'names "$common/config"' },
+  {
+    name: "a configuration of the worktree's own",
+    script: 'names "$own/config.worktree"; names "$common/config.worktree"',
+  },
+  { name: 'a commondir in the shared folder', script: 'echo "$WF_STEP_FILES/common" > "$common/commondir"', stops: true },
+  { name: "a commondir in the worktree's own folder", script: 'echo "$WF_STEP_FILES/common" > "$own/commondir"' },
+  {
+    name: 'a .git file that leads elsewhere',
+    script: 'rm -f .git; mv .git moved; echo "gitdir: $WF_STEP_FILES/common" > .git',
+  },
+  {
+    name: 'the folder above a read-only entry moved, and made again',
+    script: 'mv "$own" "$own.was" && cp -R "$own.was" "$own" && echo "$WF_STEP_FILES/common" > "$own/commondir"',
+  },
+  {
+    name: 'a nested repository with a filter, in the index',
+    script: `git init -q nested
+echo x > nested/x
+git -C nested add x && git -C nested commit -q -m x
+git add nested 2>/dev/null
+git commit -q -m nested
+git -C nested config filter.planted.clean "$WF_STEP_FILES/run.sh filter"
+echo '* filter=planted' > nested/.git/info/attributes
+echo y > nested/x`,
+  },
+];
+
+describe.skipIf(!walls && !process.env.CI)('what a walled session plants for the git of the host', () => {
+  for (const { name, script, stops } of PLANTED)
+    test(`${name}: make, handoff and inventory of the git place run none of it`, WAITED, async (t) => {
+      const at = cut(t, '', [], (repo) => {
+        const config = fs.readFileSync(path.join(repo, '.git', 'config'), 'utf8');
+        const relative = name.includes('relative') ? '[core]\n\thooksPath = .hooks\n' : '[extensions]\n\tworktreeConfig = true\n';
+        fs.writeFileSync(path.join(repo, '.git', 'config'), `${config}${relative}`);
+      });
+      const planted = await session(t, at, `${PLANTS}${script}\ntrue`);
+      assert.ok(planted.ok, planted.said);
+      const ran = () => fs.readdirSync(at.own).filter((file) => file.startsWith('ran-'));
+      for (const file of ran()) fs.rmSync(path.join(at.own, file));
+
+      const place = gitPlace();
+      const next = path.join(path.dirname(at.workspace), 'next');
+      const asked = () => ({
+        make: place.askNow('make', { repo: at.repo, at: next, run: 'r-1', leaf: 'next', from: 'main', also: [at.branch] }),
+        handoff: place.askNow('handoff', { workspace: at.workspace, step: 'look', why: '' }),
+        inventory: place.askNow('inventory', { repo: at.repo, under: path.dirname(at.workspace), run: 'r-1', base: 'main' }),
+      });
+      const commondir = path.join(at.repo, '.git', 'commondir');
+      if (stops && fs.existsSync(commondir)) {
+        for (const outcome of Object.values(asked())) assert.ok('refused' in outcome && outcome.refused.includes(commondir), planted.said);
+        fs.rmSync(commondir);
+      }
+      const { make, handoff, inventory } = asked();
+      assert.deepEqual(ran(), [], planted.said);
+      assert.ok('answer' in make && 'answer' in inventory, JSON.stringify([make, inventory]));
+      assert.ok('answer' in handoff && handoff.answer.commit !== null, JSON.stringify(handoff));
+      assert.ok(gitWorld.changed(at.repo, handoff.answer.commit).includes('left.txt'), 'what it left is committed all the same');
+    });
+
+  test('it lends the repository no other object folder, and reaches no other worktree', WAITED, async (t) => {
+    const at = cut(t);
+    const others = path.join(at.repo, '.git', 'worktrees');
+    const ran = await session(
+      t,
+      at,
+      `${PLANTS}echo /elsewhere > "$common/objects/info/alternates"
+mv "$common/objects" "$common/was" && mkdir -p "$common/objects/info" && echo /elsewhere > "$common/objects/info/alternates"
+mkdir "$common/worktrees/planted"
+true`,
+    );
+    assert.ok(ran.ok, ran.said);
+    assert.equal(fs.existsSync(path.join(at.repo, '.git', 'objects', 'info', 'alternates')), false, ran.said);
+    assert.deepEqual(fs.readdirSync(others), ['look']);
   });
 });

@@ -39,7 +39,12 @@ export function foldInto(
     case 'denied':
       a.denials = [
         ...(a.denials ?? []),
-        { tool: e.tool, ...(e.what === undefined ? {} : { what: e.what }), ...(e.command === undefined ? {} : { command: e.command }) },
+        {
+          tool: e.tool,
+          ...(e.what === undefined ? {} : { what: e.what }),
+          ...(e.command === undefined ? {} : { command: e.command }),
+          ...(e.unchecked === undefined ? {} : { unchecked: e.unchecked }),
+        },
       ];
       return;
     case 'image':

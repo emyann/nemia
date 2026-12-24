@@ -823,8 +823,8 @@ folder, fetch a page and run a command it was not allowed, ended on its own in e
 was denied and the session carried on. Each denial is a `permission_denied` line as it happens and an entry of
 `permission_denials` on the result, so a job killed before its result still says what it was denied. The job is given
 `--permission-prompts none` all the same, so a later default cannot make it wait. The attempt carries them as `denials`
-(`{ tool, what, command? }`: a file tool's path, a command's first word, a skill's name; `command` is a Bash call's text with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters, while the capture still holds a denied call's input whole), `ae show` prints them as
-`denied: Write(/elsewhere/x.txt), Bash(curl), WebFetch`,
+(`{ tool, what, command? }`: a file tool's path, a command's first word, a skill's name; `command` is a Bash call's text with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters, while the capture still holds a denied call's input whole; and `unchecked`, why nobody judged the call, where auto mode's safety check did not: `NoCheckInSession`, `NoVerdict`, `NobodyToAsk`, or `Unknown` for a word of a newer SDK, read off the result alone), `ae show` prints them as
+`denied: Write(/elsewhere/x.txt), Bash(curl), WebFetch`, those nobody judged apart as `not checked: Bash(npm)`,
 and `decide` never reads them. A job's denials are journalled while its attempt runs: each a `denied` entry, written once
 off the sighting of the working job, before its end (M14, 2.1.289: the line reached the capture about 4 s in, the result about
 50 s in); `ae feed` prints it and `ae show` names a running attempt's denials so far. The end's list stands in their place.
@@ -1198,7 +1198,8 @@ An **attached** session has no command line of the runtime's making, so each of 
 `systemPrompt` — the file's text, read when the session is spawned, appended to the `claude_code` preset or in place of it, from the
 task's own `cwd` where the path is relative, as Claude Code resolved the flag's path from inside the child and as `pluginDir` is
 resolved —
-`pluginDir` as `plugins`, and `settings` as `settings`. Giving both prompt files is refused: the SDK has the one
+`pluginDir` as `plugins`, and `settings` as `settings`, each key of a settings object as given, `autoMode` (the lines auto mode's
+classifier reads) among them. Giving both prompt files is refused: the SDK has the one
 option, and what Claude Code does given both is unmeasured. What
 stays raw, on `extraArgs`: `--no-chrome` and `--worktree`, which `sdk.d.ts` has no option for, and whatever else a task writes
 here — a flag only Claude Code has, which is what this bag is for. The context window, which is `contextTokens` and not a

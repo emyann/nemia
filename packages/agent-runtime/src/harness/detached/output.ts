@@ -20,7 +20,9 @@ import {
   type PrintedLine,
   type Printed,
 } from '../claude/stream.ts';
+import { uncheckedAfter } from '../claude/unchecked.ts';
 import type { InitKept, InitRead } from '../../../contracts/capture.contract.ts';
+import type { RefusalNamed, UncheckedReason } from '../../../contracts/unchecked.contract.ts';
 import type { HarnessOutput } from './detached.ts';
 import type { PartialMark } from './follow.ts';
 
@@ -32,7 +34,20 @@ const decoded = (output: string, kinds: readonly PrintedKind[]) => {
 };
 
 /** A denied call as a result's `permission_denials` or a `permission_denied` event names it. */
-type DeniedEntry = { tool_name: string; tool_use_id?: string; tool_input?: unknown };
+type DeniedEntry = { tool_name: string; tool_use_id?: string; tool_input?: unknown; auto_mode_unchecked?: string };
+
+/** Why nobody judged a refused call, by the call's id: one a result says was judged, or that no result names, has no entry. */
+type UncheckedCalls = Map<string, UncheckedReason>;
+
+/** What `unchecked` holds of the calls `entries` name, once a line `by` a result or an event names them (`uncheckedAfter`). */
+const nameRefused = (unchecked: UncheckedCalls, by: RefusalNamed['by'], entries: readonly DeniedEntry[]) => {
+  for (const { tool_use_id: id, auto_mode_unchecked: word } of entries) {
+    if (!id) continue;
+    const reason = uncheckedAfter(unchecked.get(id), by === 'event' ? { by } : { by, word });
+    if (reason === undefined) unchecked.delete(id);
+    else unchecked.set(id, reason);
+  }
+};
 
 /**
  * What a Claude Code session's `result` line says, read alone — the reading of the result a job's stream ends with
@@ -64,7 +79,7 @@ type DeniedEntry = { tool_name: string; tool_use_id?: string; tool_input?: unkno
  * What it was denied is its `permission_denials`, one `{tool_name, tool_use_id, tool_input}` for each tool call Claude
  * Code refused without asking — in every permission mode: under `-p` nothing waits on a prompt, and the session carries
  * on past the refusal. A `--resume`'s result names only what the resume was denied, though its cost is its session's.
- * Read as `denialOf` words it, one per call, in the order given.
+ * Read as `denialOf` words it, one per call, in the order given, with why nobody judged it where the result says so (`uncheckedAfter`).
  *
  * Throws an `Error` naming the line, its field and the fix when a `result` line does not decode (`printedLinesOf`).
  * Exported only for the tests that import it.
@@ -72,7 +87,9 @@ type DeniedEntry = { tool_name: string; tool_use_id?: string; tool_input?: unkno
  */
 export const claudeResultOutput = (output: string) => {
   const results = decoded(output, ['result']).flatMap((l) => (l.kind === 'result' ? [l.line] : []));
-  return readClaude(results.at(-1), [], new Map()) satisfies HarnessOutput as HarnessOutput;
+  const unchecked: UncheckedCalls = new Map();
+  for (const result of results) nameRefused(unchecked, 'result', result.permission_denials ?? []);
+  return readClaude(results.at(-1), { events: [], inputs: new Map(), unchecked }) satisfies HarnessOutput as HarnessOutput;
 };
 
 /** A result's token counts, in their classes, when it gives every class and its input sums to more than 0; else none. */
@@ -110,8 +127,8 @@ export const sessionTokensOf = (modelUsage: Printed<'result'>['modelUsage']) => 
  * ahead of the result's own. Everything else is the result's alone, and a stream with no result says only what it denied. A result
  * says its denials even when there are none (`[]`): it lists every call refused.
  */
-const readClaude = (result: Printed<'result'> | undefined, denied: readonly DeniedEntry[], inputs: ReadonlyMap<string, unknown>) => {
-  const denials = deniedCalls([...denied, ...(result?.permission_denials ?? [])], inputs);
+const readClaude = (result: Printed<'result'> | undefined, stream: Pick<StreamFacts, 'events' | 'inputs' | 'unchecked'>) => {
+  const denials = deniedCalls([...stream.events, ...(result?.permission_denials ?? [])], stream);
   if (!result) return denials.length ? { denials } : {};
   const { total_cost_usd: costUsd, duration_api_ms: apiMs } = result;
   const own = tokensOf(result.usage);
@@ -195,19 +212,21 @@ const denialOf = (tool: string, input: unknown) => {
  * Denied calls, each once by its `tool_use_id`, in the order first given: `{tool_name, tool_use_id, tool_input?}` as a
  * result's `permission_denials` and a `permission_denied` event write them. An entry with no input takes the one its
  * call was made with (`inputs`, by id), or else the one a later entry for the same call gives: a call named again keeps
- * the place of its first naming. An entry with no id is a call of its own.
+ * the place of its first naming. Each says why nobody judged it, where the results of the stream said so of its id (`unchecked`). An
+ * entry with no id is a call of its own, judged or not by its own word.
  */
-const deniedCalls = (entries: readonly DeniedEntry[], inputs: ReadonlyMap<string, unknown>) => {
-  const seen = new Map<string, { denial: Denial; input: unknown }>();
+const deniedCalls = (entries: readonly DeniedEntry[], { inputs, unchecked }: Pick<StreamFacts, 'inputs' | 'unchecked'>) => {
+  const seen = new Map<string, { denial: Denial; input: unknown; reason: UncheckedReason | undefined }>();
   let unnamed = 0;
-  for (const { tool_name: tool, tool_use_id: id, tool_input: given } of entries) {
+  for (const { tool_name: tool, tool_use_id: id, tool_input: given, auto_mode_unchecked: word } of entries) {
     const key = id || `(no id ${++unnamed})`;
     const input = given ?? inputs.get(key);
     const first = seen.get(key);
+    const reason = id ? unchecked.get(id) : uncheckedAfter(undefined, { by: 'result', word });
     if (!first || (first.input === undefined && input !== undefined))
-      seen.set(key, { denial: denialOf(first?.denial.tool ?? tool, input), input });
+      seen.set(key, { denial: denialOf(first?.denial.tool ?? tool, input), input, reason });
   }
-  return [...seen.values()].map((d) => d.denial);
+  return [...seen.values()].map(({ denial, reason }) => (reason === undefined ? denial : { ...denial, unchecked: reason }));
 };
 
 /**
@@ -225,7 +244,7 @@ const isCall = (block: Exclude<Printed<'assistant'>['message']['content'], strin
  * What a stream says, gathered from its decoded lines in one pass: its last result; its `permission_denied` events, in order; the
  * input each call was made with, by id; whether an `init` line started it, the first folder one names, the first model one
  * names, and the last version and mode one names; its `Skill` calls and its file tools' calls, each once by id, first called
- * first; and the ids of the calls an event or a result says were denied.
+ * first; the ids of the calls an event or a result says were denied; and why nobody judged each a result says so of.
  */
 type StreamFacts = {
   result?: Printed<'result'>;
@@ -248,7 +267,20 @@ type StreamFacts = {
   skills: Map<string, unknown>;
   files: Map<string, [string, unknown]>;
   denied: Set<string>;
+  unchecked: UncheckedCalls;
 };
+
+/** What is known of a stream before its first line. */
+const noFacts = () =>
+  ({
+    events: [],
+    inputs: new Map(),
+    started: false,
+    skills: new Map(),
+    files: new Map(),
+    denied: new Set(),
+    unchecked: new Map(),
+  }) satisfies StreamFacts as StreamFacts;
 
 /** What `facts` learn from the calls an assistant's line makes. */
 const gatherCalls = (facts: StreamFacts, line: Printed<'assistant'>) => {
@@ -264,10 +296,13 @@ const gatherCalls = (facts: StreamFacts, line: Printed<'assistant'>) => {
 const gather = (facts: StreamFacts, printed: PrintedLine) => {
   if (printed.kind === 'result') {
     facts.result = printed.line;
-    for (const { tool_use_id: id } of printed.line.permission_denials ?? []) if (id) facts.denied.add(id);
+    const refused = printed.line.permission_denials ?? [];
+    for (const { tool_use_id: id } of refused) if (id) facts.denied.add(id);
+    nameRefused(facts.unchecked, 'result', refused);
   } else if (printed.kind === 'system permission_denied') {
     facts.events.push(printed.line);
     if (printed.line.tool_use_id) facts.denied.add(printed.line.tool_use_id);
+    nameRefused(facts.unchecked, 'event', [printed.line]);
   } else if (printed.kind === 'system init') {
     facts.started = true;
     facts.cwd ??= printed.line.cwd;
@@ -286,7 +321,8 @@ const gather = (facts: StreamFacts, printed: PrintedLine) => {
  * What it was denied is read off the stream as well as the result, so a session killed before its result still says
  * it: each `{"type":"system","subtype":"permission_denied","tool_name","tool_use_id",…}` event, which names no input —
  * the input is the one the assistant's `tool_use` block of the same id was called with. Joined with the result's
- * `permission_denials`, one per call, in the order the stream first named each.
+ * `permission_denials`, one per call, in the order the stream first named each. Whether each was judged is a result's to say alone,
+ * the last that names the call (`uncheckedAfter`): an event does not, so a session killed before its result reads as judged.
  *
  * The skills it loaded are read off the stream alone (`loadedSkills`), and said only by a stream with its `init` line; the files
  * it read or wrote (`touchedFiles`), only by one whose `init` line names its folder; the model it really started on, only by one
@@ -302,13 +338,13 @@ const gather = (facts: StreamFacts, printed: PrintedLine) => {
  * @param output The job's stream capture, one JSON object a line, stderr beside it.
  */
 export const claudeStreamOutput = (output: string) => {
-  const facts: StreamFacts = { events: [], inputs: new Map(), started: false, skills: new Map(), files: new Map(), denied: new Set() };
+  const facts = noFacts();
   for (const printed of decoded(output, STREAM_KINDS)) gather(facts, printed);
   const skills = facts.started ? loadedSkills(facts) : undefined;
   const files = facts.cwd === undefined ? undefined : touchedFiles(facts.cwd, facts);
   return {
     ...(facts.started ? { denials: [] } : {}),
-    ...readClaude(facts.result, facts.events, facts.inputs),
+    ...readClaude(facts.result, facts),
     ...(skills ? { skills } : {}),
     ...(files ? { files } : {}),
     ...(facts.model ? { ranOn: facts.model } : {}),
@@ -387,7 +423,7 @@ const assistantKept = (line: Printed<'assistant'>, denied: ReadonlySet<string>) 
  * @param output The job's stream capture, one JSON object a line, stderr beside it.
  */
 export const claudeStreamKept = (output: string) => {
-  const facts: StreamFacts = { events: [], inputs: new Map(), started: false, skills: new Map(), files: new Map(), denied: new Set() };
+  const facts = noFacts();
   for (const printed of decoded(output, STREAM_KINDS)) gather(facts, printed);
   let read: InitRead | undefined;
   return output

@@ -12,6 +12,7 @@ import { erDiagram, type ErModel } from './er.ts';
 import {
   AdmissionWaitSchema,
   FORMER_REASONS,
+  UNCHECKED_REASONS,
   HarnessArgsSchema,
   MemoryUseSchema,
   ParkedSchema,
@@ -113,7 +114,14 @@ export const Attempt = Schema.Struct({
   terminationMessage: Schema.optional(Schema.String),
   memory: Schema.optional(MemoryUseSchema),
   denials: Schema.optional(
-    Schema.Array(Schema.Struct({ tool: Schema.String, what: Schema.optional(Schema.String), command: Schema.optional(Schema.String) })),
+    Schema.Array(
+      Schema.Struct({
+        tool: Schema.String,
+        what: Schema.optional(Schema.String),
+        command: Schema.optional(Schema.String),
+        unchecked: Schema.optional(Schema.Literals(UNCHECKED_REASONS)),
+      }),
+    ),
   ),
   skills: Schema.optional(Strings),
   files: Schema.optional(Strings),

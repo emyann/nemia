@@ -11,15 +11,16 @@ import {
   dropRun,
   keepSteps,
   plantFactory,
+  plantCard,
   plantMarker,
   plantRun,
   dropCard,
 } from 'agent-orchestrator/testing';
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { TABLE_ACCEPT, type Card, type CardList, type CardResent, type RunResent, type Table } from 'objects';
+import { CARD_NAME_MOST, TABLE_ACCEPT, type Card, type CardList, type CardResent, type RunResent, type Table } from 'objects';
 import { app } from '../app.ts';
 
 const inbox = path.join(root, 'inbox');
@@ -78,6 +79,25 @@ test("/api/cards lists every card, /api/namespaces/default/cards those of no fac
   assert.equal(object.metadata.namespace, 'a');
   assert.equal((await app.request('/api/namespaces/b/cards/f-a')).status, 404);
   assert.equal((await app.request('/api/namespaces/default/cards/no-such-card')).status, 404);
+});
+
+describe('a card is read, labelled and removed by its name, however long the name is', () => {
+  const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
+  for (const length of [111, CARD_NAME_MOST])
+    test(`${length} characters`, async (t) => {
+      const name = 'n'.repeat(length);
+      const at = `/api/namespaces/default/cards/${name}`;
+      plantCard(root, name, 'A long name.\n');
+      t.onTestFinished(() => void dropCard(root, name));
+      const read = await app.request(at);
+      assert.equal(read.status, 200);
+      assert.equal(((await read.json()) as Card).metadata.name, name);
+      const labelled = await app.request(`${at}/labels`, { method: 'POST', headers, body: JSON.stringify({ labels: ['team=core'] }) });
+      assert.equal(labelled.status, 200, await labelled.clone().text());
+      const removed = await app.request(at, { method: 'DELETE', headers, body: '{}' });
+      assert.equal(removed.status, 200);
+      assert.equal(cardText(root, name), null);
+    });
 });
 
 test('?orderBy= sorts a page, ?search= keeps the cards whose title or name hold its words, and each is in the list a client is answered', async () => {

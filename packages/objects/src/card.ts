@@ -9,9 +9,15 @@
  * every object of this package is.
  */
 import { Schema, Struct } from 'effect';
-import { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, describedNumber, listOf } from './meta.ts';
+import { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, PATH_NAME_MOST, describedNumber, listOf } from './meta.ts';
 import { CardLabelMissing } from './labels.ts';
 import { startExtras } from './run-actions.ts';
+
+/**
+ * The most characters a card's name may be: what a path of the api carries (`PATH_NAME_MOST`) less the `.md` of its file, since a step
+ * that reads the inbox is handed each card as `<name>.md`.
+ */
+export const CARD_NAME_MOST = PATH_NAME_MOST - '.md'.length;
 
 /**
  * Where a card is in its life, closed: its own word until it starts — `filed`, `queued`, `refused` (queued, and the tick's start of it

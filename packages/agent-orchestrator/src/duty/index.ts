@@ -16,4 +16,4 @@ export {
   type DutyHolders,
   type DutyTold,
 } from './duties.ts';
-export { RunDuty, type DutyAnswer } from './duty.model.ts';
+export type { DutyAnswer, RunDuty } from './duty.model.ts';

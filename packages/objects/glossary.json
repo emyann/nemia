@@ -186,7 +186,11 @@
     {
       "term": "Duty phase",
       "meaning": "the phase of a run a program takes a duty in: `setup`, before the run files its first step, or `teardown`, once the ended run gives back its worktree (`DUTY_PHASES`, `packages/objects/src/words.ts`).",
-      "type": "DutyPhase"
+      "type": "DutyPhase",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "which of a run's two phases a duty is of, declared and never moved"
+      }
     },
     {
       "term": "Setup reason",

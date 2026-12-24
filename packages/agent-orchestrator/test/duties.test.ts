@@ -49,7 +49,8 @@ afterEach(() => void vi.useRealTimers());
 
 /** The date moved `ms` on from now, by hand: no wait. */
 const later = (ms: number) => {
-  const at = Date.now() + ms;
+  const at = new Date();
+  at.setTime(at.getTime() + ms);
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(at);
 };
@@ -138,7 +139,7 @@ const dutyOf = async (id: string, name: string) => {
 /** The runs the list answers for `fieldSelector`, each with what it owes and where its teardown stands. */
 const listed = async (fieldSelector: string) => (await stage.runWith(engine(), runList({ fieldSelector }))).items;
 
-const PERSON = { kind: 'user', name: 'ada' } as const;
+const PERSON = { kind: 'user', name: 'someone' } as const;
 const programOf = (agent: string) => ({ kind: 'agent', agent, holds: 'program', factory: 'mill', run: null, step: null }) as const;
 
 /** The duty `name` of run `id` answered, by the program `preview` unless `by` says another. */

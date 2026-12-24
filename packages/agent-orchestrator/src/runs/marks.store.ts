@@ -26,7 +26,7 @@ import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
-type Shape = DoorOf<RunStore, RunId>;
+export type Shape = DoorOf<RunStore, RunId>;
 
 /**
  * The run a key of the registry is of: its id, the third segment of `/registry/<table>/<id>`; undefined for a key that names none.

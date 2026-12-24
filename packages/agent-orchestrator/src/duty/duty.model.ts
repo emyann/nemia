@@ -1,16 +1,15 @@
 /** A duty of a run as its row keeps it (`run_duties`): the Schema its reads decode through, and the types the pure code takes. */
 import { Actor, ConditionReason, DUTY_PHASES, WRITTEN_CONDITION_STATUSES } from 'objects';
 import { Schema } from 'effect';
-import type { DutyMark } from '../../contracts/run-duty.contract.ts';
 
 /** The marks of a duty's machine, as the row holds one. */
-export const DUTY_MARKS = ['idle', 'asked', 'failed', 'done'] as const satisfies readonly DutyMark[];
+export const DUTY_MARKS = ['idle', 'asked', 'failed', 'done'] as const;
 
 /** The last answer to a duty: its status and words, when, and who gave it. */
 const DutyAnswer = Schema.Struct({
   status: Schema.Literals(WRITTEN_CONDITION_STATUSES),
   message: Schema.String,
-  reason: Schema.optionalKey(ConditionReason),
+  reason: Schema.optionalKey(Schema.toType(ConditionReason)),
   at: Schema.String,
   /** The program that answered, null where a person did. */
   by: Schema.NullOr(Schema.String),

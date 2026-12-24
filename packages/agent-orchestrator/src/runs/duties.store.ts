@@ -6,12 +6,10 @@
  */
 import { Clock, Effect, Schema } from 'effect';
 import type { DutyPhase } from 'objects';
-import type { DoorOf } from '../door/door.store.ts';
-import { dutyMove, heldNow, isOwed, RunDuty, type DutyAnswer, type DutyHolders } from '../duty/index.ts';
+import { dutyMove, heldNow, isOwed, type DutyAnswer, type DutyHolders } from '../duty/index.ts';
+import { RunDuty } from '../duty/duty.model.ts';
 import type { KeyTxn } from '../keyspace/keyspace.store.ts';
-import type { RunStore } from '../record/record.ts';
-import type { RunId } from '../record/record.model.ts';
-import type { Marking } from './marks.store.ts';
+import type { Marking, Shape } from './marks.store.ts';
 import { runPutIfThere, standsAt, type RowReads } from './rows.store.ts';
 
 /** A duty's row as the JSON a `RunDuty` decodes from, the last answer's JSON within it. */
@@ -112,12 +110,9 @@ const answered = (duty: RunDuty, answer: DutyAnswer) => {
  */
 export const setupReopenedIn = (tx: KeyTxn, id: string) => movedIn(tx, id, (duty) => (duty.phase === 'setup' ? reopened(duty) : duty));
 
-/**
- * The Run door's duties.
- * @param marking Where to write inside one transaction, and where to read.
- */
+/** The Run door's duties, over where to write inside one transaction and where to read. */
 export function dutyMethods({ inside, held }: Marking) {
-  const duties: DoorOf<RunStore, RunId>['duties'] = {
+  const duties: Shape['duties'] = {
     of: (id) => Effect.flatMap(held, (ks) => (ks === undefined ? Effect.succeed([] as readonly RunDuty[]) : dutiesOf(ks, id))),
     ask: (id, phase: DutyPhase, holders: DutyHolders, stamp?: string) =>
       inside((tx) =>

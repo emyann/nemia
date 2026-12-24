@@ -212,7 +212,6 @@ const writtenIn = (args: Args) => {
 
 /**
  * What `nemia condition <runId> <duty>` prints of a duty answered: where it stands, for which asking, and what comes of it.
- * @param written The answer of the api.
  * @param runId The run's id.
  */
 export const dutyLines = ({ duty }: RunDutyWritten, runId: string) => [

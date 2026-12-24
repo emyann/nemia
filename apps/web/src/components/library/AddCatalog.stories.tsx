@@ -17,7 +17,7 @@ const meta: Meta<typeof AddCatalog> = {
   component: AddCatalog,
   args: {},
   render: () => (
-    <div className="flex h-[calc(100svh-3rem)] flex-col">
+    <div className="-m-6 flex h-svh flex-col p-6">
       <FloatingColumn>
         <div className="max-w-md flex-1">
           <CatalogCard catalog={MARKETPLACE} />

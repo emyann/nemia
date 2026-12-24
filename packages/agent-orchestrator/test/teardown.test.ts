@@ -22,6 +22,7 @@ import { clockAt, steeredClock } from './steered.ts';
 import type { PlaceOutcome, PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, CONDITION, decideRun, OWNER, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';
+import { LIST_PAGE } from 'objects';
 import { tickRun } from '../src/tick/tick.verb.ts';
 import { workingSetOf } from '../src/tick/working-set.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
@@ -209,9 +210,9 @@ async function sweep(at: number = Date.now(), instead: Instead = {}, beforeMark?
   return { ...done, logged, asked, verbs: asked.map((a) => a.verb) };
 }
 
-/** The run `id`'s status as the list of runs serves it. */
+/** The run `id`'s status as the list of runs serves it, on its longest page: the stories make more runs than the default page holds. */
 const statusOf = async (id: string) => {
-  const list = await stage.runWith(engine(), runList({}));
+  const list = await stage.runWith(engine(), runList({ limit: LIST_PAGE.most }));
   const run = list.items.find((r) => r.metadata.name === id);
   assert.ok(run, `${id} is listed`);
   return run.status;

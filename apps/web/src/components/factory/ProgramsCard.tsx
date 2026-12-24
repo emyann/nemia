@@ -10,10 +10,7 @@ import { MeaningTag, Reading, ReadingLines } from '@/components/look';
 import { Body, Card, CardContent, Title } from '@/components/ui/ds';
 import { factoryProgramsQuery } from '@/lib/api/factories';
 import { instantWords } from '@/lib/instant';
-import type { Hue } from '@/lib/meaning';
-
-/** The hue each state is drawn in: Running as alive, Down as failure, the others at rest. */
-const HUE: Record<NonNullable<Program['status']>['phase'], Hue> = { Pending: 'grey', Waiting: 'grey', Running: 'alive', Down: 'failure' };
+import { PROGRAM_HUE } from '@/lib/words';
 
 /** One program: its name, what it writes and since when, and its state. */
 function ProgramLine({ program: p, now }: { program: Program; now: Date }) {
@@ -29,7 +26,7 @@ function ProgramLine({ program: p, now }: { program: Program; now: Date }) {
           {p.status?.since !== undefined && <> · since {instantWords(new Date(p.status.since), now)}</>}
         </Body>
       </div>
-      <MeaningTag hue={HUE[phase]} data-program-phase={phase}>
+      <MeaningTag hue={PROGRAM_HUE[phase]} data-program-phase={phase}>
         {phase}
       </MeaningTag>
     </li>

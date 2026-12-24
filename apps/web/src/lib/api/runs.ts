@@ -287,6 +287,23 @@ export const putHold = (namespace: string, id: string, until: readonly string[],
   runs.hold(namespace, id, { until, ...(why.trim() ? { why } : {}) }, 'The run may be held. Check its page first.');
 
 /**
+ * Skip a duty of a run's setup or teardown, as the CLI's `condition <run> <duty> --status True` does: it counts as done, and its program is
+ * asked for it no more. Rejects with the api's refusal in full, or its own about the request.
+ * @param namespace The run's namespace: its factory's, `default` for a run of none.
+ * @param id The run's id.
+ * @param duty The duty's name.
+ * @param asking Which asking of the duty is skipped, as the run serves it.
+ */
+export const skipDuty = (namespace: string, id: string, duty: string, asking: number) =>
+  runs.duty(
+    namespace,
+    id,
+    duty,
+    { status: 'True', try: asking, message: 'A person skipped it.' },
+    "The duty may be skipped. Check the run's page first.",
+  );
+
+/**
  * What a prune gives back beyond the run's worktrees, as the CLI's `prune` takes it: `--artifacts`, its files; `--unmerged`, a run nobody
  * merged.
  */

@@ -19,6 +19,7 @@ const foundIn = Schema.decodeUnknownOption(
       reason: Schema.NullOr(Schema.Literals(TEARDOWN_REASONS)),
       at: Schema.String,
       message: Schema.NullOr(Schema.String),
+      dueAt: Schema.optionalKey(Schema.String),
       failures: Schema.optionalKey(Schema.Finite),
       bytes: Schema.optionalKey(Schema.Finite),
     }),

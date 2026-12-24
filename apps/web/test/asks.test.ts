@@ -53,7 +53,12 @@ const step = (name: string, word: Word, over: Partial<Step> = {}) =>
   }) as Step;
 
 /** A run of these steps, waiting on `waitingOnYou`. */
-const run = (steps: Step[], waitingOnYou: string[], cancelledAt: string | null = null) => ({ steps, waitingOnYou, cancelledAt });
+const run = (steps: Step[], waitingOnYou: string[], cancelledAt: string | null = null) => ({
+  steps,
+  waitingOnYou,
+  cancelledAt,
+  pruned: null,
+});
 
 describe('needOf: what a step needs from a person — its question, its blocked session, its approval', () => {
   test("a step's need is its question while it waits on you, or that the harness blocked its session, with what that harness waits for and what it said last where the api read it — none once asked, and none on a run called off", () => {
@@ -313,6 +318,18 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       'the need stays for as long as the harness keeps the session blocked: no tick has stopped it yet',
     );
   });
+  test('a torn-down run, whose steps the api names none of as waiting on you, is offered its failed check again by the state of its step', () => {
+    const pruned = { at: '2026-09-30T06:00:00.000Z', worktrees: [], artifacts: null, said: 'pruned' };
+    const offered = offersOf({
+      ...run([step('implement', 'failed ✗ check (exit 1)'), step('review', 'waiting')], []),
+      pruned,
+    });
+    assert.deepEqual(
+      offered.map((o) => [o.step, o.case]),
+      [['implement', 'try-again']],
+    );
+  });
+
   test('REFUSED: no Continue for a session still at work, which the harness did not block, nor for one it blocked on a run called off', () => {
     assert.deepEqual(offersOf(run([step('working', 'running (working)')], [])), []);
     assert.deepEqual(offersOf(run([step('working', 'running (working)')], ['working'])), []);

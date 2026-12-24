@@ -591,7 +591,8 @@ export const storeLimits = (config: Settings) => {
  */
 export const storeWall = (root: string, env: Env) => {
   let installed = import.meta.dirname;
-  while (!fs.existsSync(path.join(installed, 'node_modules')) && path.dirname(installed) !== installed) installed = path.dirname(installed);
+  while (!fs.existsSync(path.join(installed, 'node_modules', 'effect')) && path.dirname(installed) !== installed)
+    installed = path.dirname(installed);
   return {
     reads: [path.join(root, 'daemon.json'), installed],
     denied: [root, path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'nemia')],

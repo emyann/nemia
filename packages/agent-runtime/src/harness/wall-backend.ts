@@ -244,6 +244,15 @@ const exists = (p: string) => fs.existsSync(p);
 /** `p`, and the folder above it where it is a `bin`: a program's own tree (`<p>/lib`, `<p>/share`) lies beside its `bin`. */
 const withTree = (p: string) => (path.basename(p) === 'bin' ? [p, path.dirname(p)] : [p]);
 
+/**
+ * The file `/etc/resolv.conf` links to, where no folder of `LINUX_READS` holds it (WSL keeps it in `/mnt/wsl`): without it a session finds
+ * no host by its name. None where a folder holds it, so a file the host renames into that folder is still seen.
+ */
+const resolverOf = () => {
+  const file = realOf('/etc/resolv.conf');
+  return LINUX_READS.some((folder) => holds(folder, file)) ? [] : [file];
+};
+
 /** The folders a session reads to run its programs: each `PATH` entry and the program's own, as the disk has them. */
 const programsOf = (env: NodeJS.ProcessEnv) => {
   const entries = (env.PATH ?? '').split(path.delimiter).filter((e) => path.isAbsolute(e));
@@ -272,10 +281,13 @@ const aboveIn = (paths: readonly string[], denied: readonly string[]) => {
   return [...new Set(above)];
 };
 
-/** The nearest folder above this file that holds `node_modules`: what the runtime's own bins import. */
+/**
+ * The nearest folder above this file whose `node_modules` holds `effect`, which the runtime's own bins import: a workspace's own
+ * `node_modules` may hold a tool's cache and nothing else, its packages being installed above it.
+ */
 const installRoot = () => {
   let dir = import.meta.dirname;
-  while (!exists(path.join(dir, 'node_modules')) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  while (!exists(path.join(dir, 'node_modules', 'effect')) && path.dirname(dir) !== dir) dir = path.dirname(dir);
   return dir;
 };
 
@@ -291,7 +303,7 @@ const machineOf = (r: SpawnRequest, own: readonly string[], told: readonly strin
   return {
     writes: [...own, ...tmp].filter(exists).map(realOf),
     reads: [
-      ...(darwin ? [] : LINUX_READS),
+      ...(darwin ? [] : [...LINUX_READS, ...resolverOf()]),
       ...programsOf(process.env),
       installRoot(),
       ...tokens,

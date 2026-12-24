@@ -134,6 +134,12 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.notEqual(walled(dirs, `cat ${named}`).status, 0, 'unmounted, the home keeps it');
   });
 
+  test.skipIf(!fs.existsSync('/etc/resolv.conf'))('it reads the file that names its name servers, wherever the machine keeps it', (t) => {
+    const read = walled(planted(t), 'cat /etc/resolv.conf');
+    assert.equal(read.status, 0, read.said);
+    assert.equal(read.out, fs.readFileSync('/etc/resolv.conf', 'utf8'));
+  });
+
   test('it reads a file and a folder of the home its harness was told to read, and writes neither', (t) => {
     const dirs = planted(t);
     const agent = inHome(t, '.ae-wall-agent-');

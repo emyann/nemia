@@ -46,7 +46,8 @@ import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
 import { addOnMoves, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
-import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
+import { askedWords, attachGiven, previewWords, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
+import { unrenderedRefusal } from './unrendered.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
 import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
 import {
@@ -196,7 +197,7 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
 /**
  * The template `at` rendered with `factory`'s settings: as its file holds them where `sets` is not given, as the controller
  * renders it; else those the template declares overlaid by `sets`, the others dropped (`overlaid`). Refused where it is at another
- * version than `to`, or does not render.
+ * version than `to`, or does not render, in the words of the upgrade `args` ask.
  */
 const renderTo = Effect.fn('renderTo')(function* (
   verb: string,
@@ -204,14 +205,13 @@ const renderTo = Effect.fn('renderTo')(function* (
   at: TemplateAt,
   to: string,
   notDone: string,
-  sets: readonly string[] | undefined,
+  args: Args,
   addOns: readonly FactoryAddOn[],
 ) {
+  const sets = setsGiven(args);
   const params = factory.settings ?? {};
-  const read = yield* renderedOrNot(
-    sets === undefined ? renderedAt(at, setsOf(params), undefined, addOns) : renderedAt(at, sets, params, addOns),
-  );
-  return yield* judgedTo(verb, factory, at, to, notDone, read);
+  const read = yield* renderedOrNot(renderedAt(at, sets, params, addOns));
+  return yield* judgedTo(verb, factory, at, to, notDone, args, read);
 });
 
 /** The render `read` of the template `at`, refused where it is at another version than `to`, or does not render (`renderTo`). */
@@ -221,6 +221,7 @@ const judgedTo = Effect.fn('judgedTo')(function* (
   at: TemplateAt,
   to: string,
   notDone: string,
+  args: Args,
   read: RenderedAt | Unrendered,
 ) {
   const { source } = at;
@@ -235,13 +236,7 @@ const judgedTo = Effect.fn('judgedTo')(function* (
         details: { kind: 'Factory', name: factory.name },
       }),
     );
-  if ('problems' in read)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}; give a parameter the version requires with --set <key>=<value>:\n${read.problems.join('\n')}\n${notDone}`,
-        details: { kind: 'Factory', name: factory.name },
-      }),
-    );
+  if ('problems' in read) return yield* Effect.fail(unrenderedRefusal({ factory, to, source, args, verb, notDone }, read));
   return read;
 });
 
@@ -313,7 +308,7 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
     : [];
   const attached = [...picked, ...addOns.filter((one) => !picked.some((other) => other.name === one.name))];
 
-  const render = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
+  const render = yield* renderTo(verb, factory, at, to, notDone, args, attached).pipe(
     Effect.mapError((error) =>
       error instanceof Invalid && declared.picks.length
         ? new Invalid({
@@ -518,7 +513,7 @@ const planRequired = (asked: Asked, args: Args) =>
 
 /** The line that previews the upgrade `asked` as `args` give it. */
 const previewLine = (asked: Asked, args: Args) =>
-  `nemia factory upgrade ${[asked.factory.name, '--to', asked.to, ...askedWords(args, asked.source), '--dry-run'].map(shellArg).join(' ')}`;
+  previewWords(asked.factory.name, { to: asked.to, words: askedWords(args, asked.source), moves: [] });
 
 /**
  * The upgrade `asked`, held to the plan a person previewed: refused where it changes the factory's settings and no `--plan` is given
@@ -843,7 +838,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
         details: { kind: 'Factory', name: factory.name },
       }),
     );
-  const render = yield* judgedTo(verb, factory, factory.template, to, notDone, read);
+  const render = yield* judgedTo(verb, factory, factory.template, to, notDone, args, read);
   const switched = switchOf(status, render);
   const same = yield* sameVersionOf(factory.template, status, base, render, switched, factory.template.addOns ?? [], false);
   if (to === from && switched === undefined && same !== 'params')

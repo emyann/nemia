@@ -450,6 +450,7 @@ export const FACTORY_CONDITION_REASONS = [
   'NoUpgrade',
   'TemplateInvalid',
   'VersionDrift',
+  'AddOnDrift',
   'Rendered',
   'ParamsChanged',
   'ContentChanged',
@@ -1184,6 +1185,7 @@ export const CAUSE_CODES = [
   'NoUser',
   'PersonOnly',
   'LinkLeaves',
+  'AddOnMoved',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

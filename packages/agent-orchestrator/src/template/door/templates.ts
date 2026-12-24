@@ -4,6 +4,7 @@
  * (`templates.model.ts`) take them.
  */
 import path from 'node:path';
+import type { TemplateGiven } from 'objects';
 import { SKILL_NAME } from '../../keys/index.ts';
 
 /**
@@ -33,8 +34,11 @@ export const treePathRefusal = (at: string) =>
     ? `${at} is no path in a template's folder: write parts joined by /, none empty, . or .., never absolute.`
     : null;
 
-/** A problem of a template: its file, the line and column it stands on where it is in a document, and the words. */
-export type Problem = { file: string; line?: number; col?: number; message: string };
+/**
+ * A problem of a template: its file, the line and column it stands on where it is in a document, the words, and the add-on it is about,
+ * where it is one's.
+ */
+export type Problem = { file: string; line?: number; col?: number; message: string; addOn?: string };
 
 /**
  * A `--template` as a person gives it, as a factory records it: a template's name (`templateNameRefusal` takes it) is a builtin template,
@@ -69,6 +73,16 @@ export const catalogNamed = (given: string) => {
     block?: BlockKind;
   };
 };
+
+/**
+ * A recorded source as a request gives it: a builtin's name, or a catalog's package or block, by its name, anything else by its path on
+ * the machine that recorded it.
+ * @param source The source as recorded.
+ */
+export const givenOf = (source: string) =>
+  (templateNameRefusal(source) === null || catalogNamed(source) !== undefined
+    ? { name: source }
+    : { path: source }) satisfies TemplateGiven as TemplateGiven;
 
 /**
  * The name a recorded source fixes with no read of it: a builtin template's is the name it is recorded by; a folder's or an archive's is

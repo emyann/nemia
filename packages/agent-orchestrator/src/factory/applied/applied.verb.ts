@@ -37,10 +37,12 @@ import type {
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
+import { movesListed, movesOffered, type AddOnsUnready } from './pins.ts';
 import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
 import { catalogPackage, catalogTrust, templateRead, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
+import { previewWords } from '../upgrade/words-given.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest, shellArg } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
@@ -127,8 +129,11 @@ export type RenderedAt = {
  */
 export const setsOf = (params: Settings) => Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
 
-/** What a render answers where it does not render: every problem a line, with the template's name and version where they were read. */
-export type Unrendered = { problems: string[]; version?: string; name?: string };
+/**
+ * What a render answers where it does not render: every problem a line, with the template's name and version where they were read, the
+ * add-ons at fault where they are why, and whether a setting was refused.
+ */
+export type Unrendered = { problems: string[]; version?: string; name?: string; addOns?: AddOnsUnready; settingRefused?: true };
 
 /**
  * The template `template`: at its `source`, a folder or an archive by its whole path or the name of a builtin template
@@ -195,7 +200,9 @@ function renderOpened(read: OpenTemplate, digest: string, given: readonly string
   const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given);
   const { settings: params, refusals } = resolveSettings(declared, sets);
   if (refusals.length)
-    return { problems: refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
+    return { problems: refusals, version: spec.version, name: read.name, settingRefused: true } satisfies RenderedAt | Unrendered as
+      | RenderedAt
+      | Unrendered;
   const rendered = renderFactory(read, params, BUILTIN_WORKFLOW_NAMES);
   if (rendered.refusals.length)
     return { problems: rendered.refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as
@@ -276,15 +283,26 @@ const templateNow = Effect.fn('templateNow')(function* (factory: Factory & { tem
 /**
  * The render `read` as `factory`, applied at `version`, takes it: rendered, or the `Applied` condition that says why it is not. A template
  * at another version is said first, even where it does not render with the factory's settings as they are: a version that dropped or
- * added a setting is one to upgrade to, which settles the settings, and not a template to mend.
+ * added a setting is one to upgrade to, which settles the settings, and not a template to mend; add-ons that moved with it are named. At
+ * the version wanted, add-ons that only have to move are `AddOnDrift`: nothing is broken, and an upgrade moves them.
  */
 function conditionOf(factory: Factory & { template: FactoryTemplate }, version: string, fix: string, read: RenderedAt | Unrendered) {
+  const moves = 'problems' in read ? movesOffered(read.addOns) : [];
+  const next = (to: string | undefined) =>
+    `Its runs go on as they are. Preview the upgrade in the factory's settings, or with ${previewWords(factory.name, { to, words: [], moves })}`;
   if (read.version !== undefined && read.version !== version)
     return condition(
       'Applied',
       false,
       'VersionDrift',
-      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}: its base and tree are left as they are. Put the template back at ${version}, or upgrade to ${read.version}: nemia factory upgrade ${factory.name} --to ${read.version} --dry-run, then nemia factory upgrade ${factory.name} --to ${read.version}.`,
+      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}${moves.length ? `, and its add-ons have other versions: ${movesListed(moves)}` : ''}. ${next(read.version)}; or put the template back at ${version}.`,
+    ) satisfies RenderedAt | Condition as RenderedAt | Condition;
+  if (moves.length)
+    return condition(
+      'Applied',
+      false,
+      'AddOnDrift',
+      `${factory.name}'s add-ons have other versions: ${movesListed(moves)}. ${next(undefined)}.`,
     ) satisfies RenderedAt | Condition as RenderedAt | Condition;
   if ('problems' in read) {
     const more = read.problems.length > 1 ? ` (and ${read.problems.length - 1} more: ${fix})` : '';

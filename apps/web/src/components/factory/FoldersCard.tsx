@@ -50,7 +50,7 @@ const hostOf = (v: FactoryVolume) => {
 };
 
 /**
- * One folder: its glyph, name, role, host, its two switches (wrapping under the name where the page is narrow) and its menu. The switch
+ * One folder: its glyph, name, role, host, its two switches (under the name and its menu where the page is narrow) and its menu. The switch
  * `asked` waits and shows what was asked, its menu's button waits while it is taken back (`removing`), and the rest are off while any
  * change is out (`held`).
  */
@@ -86,7 +86,7 @@ function FolderRow({
           {v.readOnly ? 'Read only' : 'Worked on'}
         </Tag>
       </div>
-      <div data-volume-switches className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div data-volume-switches className="flex flex-wrap items-center gap-x-4 gap-y-3 @max-2xl/page:order-last @max-2xl/page:basis-full">
         {SWITCHES.map((sw) => (
           <TooltipTrigger key={sw.key}>
             <PendingSwitch
@@ -102,21 +102,21 @@ function FolderRow({
             <Tooltip>{sw.means}</Tooltip>
           </TooltipTrigger>
         ))}
-        <Menu
-          placement="bottom end"
-          triggerButton={
-            <PendingIconButton
-              pending={removing}
-              variant="standard"
-              size="xsmall"
-              icon={Ellipsis}
-              aria-label={`Actions on ${nameOf(v)}`}
-              data-volume-menu={v.path}
-            />
-          }
-          items={[{ id: 'remove', label: 'Remove', onAction: onRemove, isDisabled: held }]}
-        />
       </div>
+      <Menu
+        placement="bottom end"
+        triggerButton={
+          <PendingIconButton
+            pending={removing}
+            variant="standard"
+            size="xsmall"
+            icon={Ellipsis}
+            aria-label={`Actions on ${nameOf(v)}`}
+            data-volume-menu={v.path}
+          />
+        }
+        items={[{ id: 'remove', label: 'Remove', onAction: onRemove, isDisabled: held }]}
+      />
     </div>
   );
 }

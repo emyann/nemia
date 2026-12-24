@@ -925,3 +925,59 @@ test('a choice made opens its cut in 200 ms, its ground turning over; under redu
     await opened(id, true, async (page) => assert.deepEqual(await moved(page), [], `${id} is drawn at once`));
   }
 });
+
+/**
+ * What a press on the switch named `name` moves, read until every move it started has ended: the time and the curve of each transition
+ * of a cut, how many of the ticks', and the plate's cut at rest, by the shape its line is clipped to.
+ */
+const turned = (page: Page, name: string) =>
+  page.evaluate(async (name) => {
+    const held = [...document.querySelectorAll<HTMLElement>('[data-slot="switch"]')].find((one) => one.textContent?.startsWith(name))!;
+    const ran: { what: string; time: string; curve: string }[] = [];
+    const heard = (event: TransitionEvent) => {
+      const { transitionProperty, transitionDuration, transitionTimingFunction } = getComputedStyle(
+        event.target as Element,
+        event.pseudoElement,
+      );
+      const at = transitionProperty.split(', ').indexOf(event.propertyName);
+      const curves = transitionTimingFunction.split(/, (?![^(]*\))/);
+      ran.push({ what: event.propertyName, time: transitionDuration.split(', ')[at] ?? '', curve: curves[at] ?? '' });
+    };
+    held.addEventListener('transitionrun', heard);
+    held.click();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(held.getAnimations({ subtree: true }).map((one) => one.finished));
+    await new Promise(requestAnimationFrame);
+    held.removeEventListener('transitionrun', heard);
+    const plate = held.dataset.labelPosition === 'start' ? held.querySelector('[data-slot="switch-track"]')! : held;
+    return {
+      cuts: ran.filter(({ what }) => what === 'clip-path').map(({ time, curve }) => `${time} ${curve}`),
+      ticks: ran.filter(({ what }) => what === 'scale').length,
+      moved: ran.length,
+      shape: getComputedStyle(plate, '::before').clipPath,
+    };
+  }, name);
+
+test("a switch's cut opens once a press and closes once, in 300 ms; under reduced motion it is drawn at once", WAITED, async () => {
+  const curve = '0.3s cubic-bezier(0.34, 1.45, 0.5, 1)';
+  for (const [name, layers, cut] of [
+    ['Skills', 2, 10],
+    ['Allow bare', 1, 9],
+  ] as const) {
+    const open = (shape: string) => shape.includes(`100% ${cut}px`);
+    await opened('look-pendingswitch--turns', false, async (page) => {
+      const on = await turned(page, name);
+      assert.deepEqual([on.cuts, on.ticks], [Array(layers).fill(curve), 1], `${name}: each layer of the plate opens once, its ticks too`);
+      assert.ok(open(on.shape), `${name}, on, is cut: ${on.shape}`);
+      const off = await turned(page, name);
+      assert.deepEqual([off.cuts, off.ticks], [Array(layers).fill(curve), 1], `${name}: and closes once`);
+      assert.ok(!open(off.shape), `${name}, off, is square: ${off.shape}`);
+    });
+    await opened('look-pendingswitch--turns', true, async (page) => {
+      const on = await turned(page, name);
+      assert.equal(on.moved, 0, `${name}: nothing moves`);
+      assert.ok(open(on.shape), `${name} is cut at once: ${on.shape}`);
+    });
+  }
+});

@@ -44,6 +44,8 @@ export const LIGHT_CANARIES: readonly string[] = [
   'look-graphmark--alone-m',
   'look-graphmark--states',
   'look-graphmark--at-work-m',
+  'look-pendingswitch--inside',
+  'look-pendingswitch--outside',
   'pages-workflows--in-a-factory',
   'pages-workflow--shaped',
   'run-gate--cards',

@@ -1010,7 +1010,7 @@ export const APPROVED_BY = ['person', 'rule'] as const;
 /** One of `APPROVED_BY`. */
 export type ApprovedBy = (typeof APPROVED_BY)[number];
 
-/** The kinds a proposal carries: a factory's definitions and wiring, never the person's settings. */
+/** The kinds a proposal carries: a factory's definitions and wiring, never what is the person's (its volumes, its template). */
 export const PROPOSABLE_KINDS = [
   'Workflow',
   'Agent',

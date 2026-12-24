@@ -227,7 +227,7 @@ const UPGRADE_SPEC: Spec = {
       ? `nemia factory upgrade does not take ${arg}. It takes the factory, --to <x.y.z>, --template <name|folder|archive|name@catalog>, --add-on <name|folder|archive> and --detach <name> once per add-on, --block <kind>/<name>@<catalog> and --rename <block>=<name> once per block, --accept <name> and --decline <name> once per suggested start, --set <key>=<value> once per setting, --plan <digest>, --downgrade and --dry-run.`
       : `nemia factory upgrade upgrades one factory, and ${arg} is a second: nemia factory upgrade <name> --to <x.y.z>.`,
   missing:
-    'nemia factory upgrade takes the factory to upgrade: nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--dry-run].',
+    'nemia factory upgrade takes the factory to upgrade: nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--dry-run], or --set <key>=<value> in place of --to to change a setting alone.',
 };
 
 /**
@@ -238,14 +238,14 @@ export const FACTORY_UPGRADE_WORDS = {
   name: 'factory upgrade',
   served: [{ endpoint: 'factories.upgrade' }],
   usage:
-    '<name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--add-on <name|folder|archive> ...] [--block <kind>/<name>@<catalog> ...] [--rename <block>=<name> ...] [--accept <name> ...] [--decline <name> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]',
+    '<name> [--to <x.y.z>] [--template <name|folder|archive|name@catalog>] [--add-on <name|folder|archive> ...] [--block <kind>/<name>@<catalog> ...] [--rename <block>=<name> ...] [--accept <name> ...] [--decline <name> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]',
   help: [
     'upgrade a templated factory: its file wants --to, and the daemon merges',
     "the template's change into its tree once each conflict is resolved;",
-    'with --to the version applied and --set, a change of its settings',
-    'alone, filed with the --plan --dry-run printed for it; --add-on',
-    'attaches an add-on, or moves it to the version read, and --detach',
-    'takes one off, held to a --plan too, with no --to needed; --rename',
+    'with --set and no --to, a change of its settings alone, at the',
+    'version applied; --add-on attaches an add-on, or moves it to the',
+    'version read, and --detach takes one off, with no --to either; each',
+    'is filed with the --plan --dry-run printed for it; --rename',
     'gives a workflow block another name, --accept and --decline take up',
     'or leave out a start a workflow suggests; a factory',
     'made from no template takes add-ons the same way; --dry-run',

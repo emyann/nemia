@@ -8,8 +8,10 @@ import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { splitFrontmatter } from '../step/step.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { gateReachOf } from '../role/index.ts';
+import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { tried } from '../runtime-client.ts';
+import { accessIn } from '../template/template.store.ts';
 import { gateDrafted } from '../workflow/index.ts';
 
 /** A step as a write of a workflow gives it: its keys flat, or as a Workflow's `keys`, or the whole text of its file. */
@@ -27,8 +29,9 @@ const gateOf = ({ name, gate, keys, file }: WrittenStep) => {
 };
 
 /**
- * Refuse (`Invalid`) the write of the workflow `workflow` into `factory` where a step's gate names a role that no Role of the factory, no
- * ClusterRole and none of `beside` names in a rule that answers gates. A rule that names no role answers every gate and names none.
+ * Refuse (`Invalid`) the write of the workflow `workflow` into `factory` where a step's gate names a role that no Role of the factory (its
+ * store's, or its tree's, which the next pass writes), no ClusterRole and none of `beside` names in a rule that answers gates. A rule that
+ * names no role answers every gate and names none.
  * @param factory The factory the workflow is written into.
  * @param workflow The workflow's name.
  * @param steps The workflow's steps as the write gives them.
@@ -48,8 +51,11 @@ export const gateRolesJudged = Effect.fnUntraced(function* (
   );
   if (named.length === 0) return;
   const door = yield* RoleDoor;
+  const tree = (yield* factoryOrNone(factory))?.tree;
+  const access = tree === undefined ? undefined : yield* tried(() => accessIn(tree));
+  const carried = (access?.documents ?? []).flatMap(({ kind, spec }) => (kind === 'Role' ? [spec as RoleSpec] : []));
   const written = [...(yield* door.roles.list(factory)), ...(yield* door.clusterRoles.list(null))].map(({ spec }) => spec);
-  const known = new Set([...written, ...beside].flatMap(({ rules }) => gateReachOf(rules).roles));
+  const known = new Set([...written, ...carried, ...beside].flatMap(({ rules }) => gateReachOf(rules).roles));
   const lost = named.find(({ role }) => !known.has(role));
   if (lost === undefined) return;
   return yield* Effect.fail(

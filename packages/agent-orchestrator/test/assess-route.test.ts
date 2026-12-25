@@ -50,7 +50,7 @@ type Pass = {
   approvals?: Run['approvals'];
 };
 
-const NAMES = ['sign', 'plan', 'triage', 'build-web', 'build-backend', 'log', 'notes'];
+const NAMES = ['sign', 'plan', 'triage', 'build-web', 'build-backend', 'log', 'notes', 'report'];
 
 const passOf = ({ filed = {}, surface = 'web', steps = TRIAGE, records = {}, approvals }: Pass) => {
   const names = NAMES.filter((n) => steps.some((s) => s.name === n));
@@ -256,6 +256,30 @@ describe('a gate that names a role holds whatever a route says, until its approv
     assert.deepEqual(passOf({ filed: { plan: 'succeeded', sign: 'succeeded' }, steps }).a.ready, []);
     assert.deepEqual(approved(steps, 'sign', { plan: 'succeeded', sign: 'succeeded' }), ['build-backend', 'log']);
   });
+
+  const script = { kind: 'script', script: 'route.sh' } as const;
+  const signed = { plan: 'succeeded', sign: 'succeeded' } as const;
+  const own = { gate: true, gateRole: 'signer' } as const;
+  for (const [where, gate, filed, records, more] of [
+    ['before a table, by its own answer', 'sign', signed, {}, {}],
+    ["before a table, by a person's route", 'sign', signed, person, {}],
+    ['on the table itself, by its own answer', 'triage', { plan: 'succeeded' }, {}, own],
+    ["on the table itself, by a person's route", 'triage', { plan: 'succeeded' }, person, own],
+    ["on a filed condition, by a person's route", 'triage', { plan: 'succeeded', triage: 'succeeded' }, person, { ...own, route: script }],
+  ] as const)
+    test(`a route skips nothing while the gate waits, so a join behind the branch not taken stays: ${where}`, () => {
+      const steps: StepSpec[] = [
+        ...TRIAGE.flatMap((s) => {
+          if (s.name !== 'triage') return [s];
+          const sign = { ...step('sign'), after: ['plan'], gate: true as const, gateRole: 'signer' };
+          return gate === 'sign' ? [sign, { ...s, after: ['plan', 'sign'] }] : [{ ...s, ...more }];
+        }),
+        { ...step('report'), after: ['plan', 'build-web'] },
+      ];
+      const held = passOf({ filed, surface: 'backend', steps, records });
+      assert.deepEqual([held.words['build-web'], held.a.ready], ['pending', []]);
+      assert.deepEqual(approved(steps, gate, filed), ['build-backend', 'log', 'report']);
+    });
 });
 
 test("a table's copied route yields to its producer tried again, until a node after it is filed", () => {

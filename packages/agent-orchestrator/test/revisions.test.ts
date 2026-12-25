@@ -37,7 +37,7 @@ import type { StoreRoot as Root } from '../src/config/root.store.ts';
 import type { Kept, Resolved } from '../src/revisions/pin.verb.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { digestOf, followedSteps, kindsDrift, stepsDrift, type Pin } from '../src/revisions/revisions.ts';
+import { digestOf, followedSteps, gatesKept, kindsDrift, stepsDrift, type Pin } from '../src/revisions/revisions.ts';
 import { advanceRun, approveRun, driftNow, startRun, retryRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory } from '../testing.ts';
 import { frozenDir } from '../src/record/places.store.ts';
@@ -412,16 +412,29 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       const t = team();
       const file = fs.readFileSync(t.stepFile, 'utf8');
       fs.writeFileSync(t.stepFile, file.replace('kind: step\n', 'kind: step\ngate: { role: signer }\n'));
+      const later = path.join(t.dir, 'ship.md');
+      const ship = `---\nkind: step\nplace: git\nafter: build\nagent: ${t.agent}\n---\nShip it.\n`;
+      fs.writeFileSync(later, ship.replace('kind: step\n', 'kind: step\ngate: { role: signer }\n'));
       const run = await started(t.dir, aRepo());
       const b = board();
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       b.settle(`${run.id}-build`, 'succeeded', { closeout: SIGNED });
       fs.writeFileSync(t.stepFile, file);
+      fs.writeFileSync(later, ship);
       await runPlaced(refreshRun(run.id));
       const passed = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       assert.equal(passed.status, 'awaiting approval', 'the run still waits at the gate');
       await assert.rejects(runWith(b.e, approveRun(run.id, 'build')), (err: { _tag?: string }) => err._tag === 'Forbidden');
+      assert.equal(
+        stepsOfRecord(ROOT, run.id).find((s) => s.name === 'ship')?.gateRole,
+        'signer',
+        'and a step not filed yet keeps its own',
+      );
       await runWith(b.e, approveRun(run.id, 'build', undefined, [], OWNER));
+      await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+      b.settle(`${run.id}-ship`, 'succeeded', { closeout: SIGNED });
+      assert.equal((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).status, 'awaiting approval');
+      await runWith(b.e, approveRun(run.id, 'ship', undefined, [], OWNER));
       assert.equal((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).status, 'succeeded');
     },
   );
@@ -1093,6 +1106,26 @@ describe('a run that follows a factory change keeps what it already did: its gat
       );
     },
   );
+});
+
+test('gatesKept keeps the role of a table condition, which is never filed, and leaves a gate that names none to the new content', () => {
+  const table = {
+    name: 'pick',
+    kind: 'condition' as const,
+    body: '',
+    after: ['plan'],
+    routes: { yes: ['ship'], no: [] },
+    route: { kind: 'table', from: 'scope.go', table: { yes: 'yes', no: 'no' } },
+  } satisfies StepSpec;
+  const plain = { ...table, name: 'other' };
+  const kept = gatesKept(
+    [
+      { ...table, gate: true, gateRole: 'signer' },
+      { ...plain, gate: true },
+    ],
+    [table, plain],
+  );
+  assert.deepEqual(kept, [{ ...table, gate: true, gateRole: 'signer' }, plain]);
 });
 
 test("followedSteps hands back the frozen step itself where a step takes nothing or the folder lacks it, and the folder's content with the frozen links where it takes", () => {

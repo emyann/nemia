@@ -23,7 +23,7 @@ import { isWaitNode, waitFiled } from '../wait-node/index.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { Consumed } from '../usage/usage.ts';
 import { addSpend, askedAgain, sessionTasks, type SpendOf } from '../status/status.ts';
-import { answeredRoute } from '../route/routed/index.ts';
+import { routeTaken } from '../route/routed/index.ts';
 import { nodeFate } from '../route/index.ts';
 import {
   checksMsOf,
@@ -495,14 +495,8 @@ function skippedNode(r: RunRead, step: StepSpec): boolean {
     return doneStep(r, parent) ? ('verified' as const) : ('pending' as const);
   };
   const condition = conditionOf(step, r.steps);
-  const said = condition ? answeredRoute(condition, r.run, r.closeoutOf, wordOf, r.steps) : undefined;
-  return (
-    nodeFate(
-      condition ? routesTo(condition, step.name) : undefined,
-      said?.kind === 'route' ? said.route : undefined,
-      step.after.map(wordOf),
-    ) === 'skipped'
-  );
+  const taken = condition ? routeTaken(condition, r.run, r.closeoutOf, wordOf, r.steps) : undefined;
+  return nodeFate(condition ? routesTo(condition, step.name) : undefined, taken, step.after.map(wordOf)) === 'skipped';
 }
 
 /**

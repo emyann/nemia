@@ -34,6 +34,7 @@ import { FactoryDoor } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { Effect, Fiber, PubSub } from 'effect';
 import { StoreWrites } from '../../pace/pace.store.ts';
+import { gateRolesJudged } from '../../workflows/gate-roles.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { engineOf } from '../../runtime-client.ts';
@@ -716,6 +717,15 @@ describe("the controller keeps the access a template ships equal to the factory'
       subjects: [{ kind: 'Agent', name: 'reviewer' }],
     });
     planted(tree, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE, signs] });
+    const gated = (role: string) =>
+      Effect.runPromise(
+        Effect.result(Effect.provideService(gateRolesJudged('signed', 'dev', [{ name: 'plan', gate: { role } }]), StoreRoot, ROOT)),
+      );
+    assert.deepEqual(
+      [(await gated('signer'))._tag, (await gated('nobody'))._tag],
+      ['Success', 'Failure'],
+      'a role of the tree not applied yet counts',
+    );
     const access = accessOf(await reconciled(templated('signed')));
     assert.deepEqual([access?.status, access?.reason], ['False', 'AccessHandsAGate']);
     for (const named of ['signers', 'reader']) assert.ok(access?.message?.includes(named), named);

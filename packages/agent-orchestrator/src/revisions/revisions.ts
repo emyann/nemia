@@ -8,7 +8,6 @@
  */
 import { createHash } from 'node:crypto';
 import type { RevisionKind } from 'objects';
-import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { FollowedSteps, TakenOnFollow } from '../../contracts/followed-steps.contract.ts';
 
@@ -122,17 +121,16 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
   });
 
 /**
- * The steps of `next` with the gate of each step already filed as the run froze it, where that gate names a role: an edit of the workflow
- * takes no waiting run past an answer that is the role's to give. A step not filed yet, and a gate that names no role, take the new
- * content.
- * @param run The run, whose record says which steps are filed.
+ * The steps of `next`, for a run that has started, with each gate that names a role as the run froze it: an edit of the workflow takes no
+ * run past an answer that is the role's to give, whether its step was filed, is a condition nobody files, or is still to come. A gate that
+ * names no role takes the new content.
  * @param frozen The steps the run froze.
  * @param next The steps the run would hold next.
  */
-export const gatesKept = (run: Pick<Run, 'steps'>, frozen: readonly StepSpec[], next: readonly StepSpec[]) =>
+export const gatesKept = (frozen: readonly StepSpec[], next: readonly StepSpec[]) =>
   next.map((step) => {
     const gateRole = frozen.find((was) => was.name === step.name)?.gateRole;
-    return gateRole !== undefined && run.steps[step.name]?.taskId ? { ...step, gate: true as const, gateRole } : step;
+    return gateRole !== undefined ? { ...step, gate: true as const, gateRole } : step;
   });
 
 /**

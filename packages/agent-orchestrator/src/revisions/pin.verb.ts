@@ -363,7 +363,7 @@ const refreshedNow = Effect.fn('refreshedNow')(function* (run: Run, taken: reado
 const refreshedSteps = (run: Run, read: PassRevisions, taken: readonly string[]) =>
   Effect.flatMap(folderNow(run, read), (found) =>
     found
-      ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => gatesKept(run, frozen, followedSteps(frozen, found, taken)))
+      ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => gatesKept(frozen, followedSteps(frozen, found, taken)))
       : Effect.succeed(undefined),
   );
 

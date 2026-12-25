@@ -3193,7 +3193,7 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   back (and its `--off`) are refused `Forbidden` to a caller who does not hold `signer`, naming who does. It is held by a binding to a Role
   or ClusterRole with a rule of `create` on `gates/answer` whose `resourceNames` hold `signer`; the owner always holds it, and `admin`
   does not. The bindings are read as the answer comes, so handing the role on or taking it back holds for a run that already waits. A
-  `nemia route` starts nothing past such a gate, and `nemia refresh` leaves it on a step already filed. A workflow written into a factory
+  `nemia route` starts and skips nothing past such a gate, and a run that has started keeps its role through `nemia refresh`. A workflow written into a factory
   is refused where its gate names a role no role answers for. A gate added by `--gate` or by a card names none.
 - **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of
   that role answers (below); `gate: false` and any other word are refused, with the fix. At start, `wf start --gate <step>`, once per step, for this run. On an inbox card, `gate: <step>`, one step, for

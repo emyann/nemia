@@ -82,8 +82,8 @@ export function answeredRoute(
  * The words of a run's routing, laid over where each step stands (`standing`): what no one step's own work says, since it turns on another
  * node's answer. In the steps' order, each read off the words before it. Pure, and carries nothing between passes.
  *
- * - A node never filed is `skipped` when its condition answered a route its `when:` does not take, or one in the condition's `ends:`, or
- *   when every node it waits on is skipped (`nodeFate`).
+ * - A node never filed is `skipped` when its condition took a route (`routeTaken`) its `when:` does not take, or one in the condition's
+ *   `ends:`, or when every node it waits on is skipped (`nodeFate`).
  * - A workflow node that filed its card (`StepRecord.sent`) is `sent`.
  * - A table condition, never filed, is `unverified` once its table answers a route, `unsigned` when it answers none, and `awaiting
  *   approval` in between where it is gated and the try it is on is not approved, as a gated step is. A judge condition reads as a step,
@@ -129,6 +129,29 @@ const behindRoleGate = (step: StepSpec, steps: readonly StepSpec[], run: Run, wo
       downstreamOf(steps, s.name).has(step.name) &&
       s !== step,
   );
+
+/**
+ * The route a condition's answer (`answeredRoute`) sends the run down on this pass: what starts the nodes on it and skips those off it.
+ * Undefined where the condition has answered none, and while a gate that names a role holds it, its own or one before it: until a holder
+ * approves, its answer starts nothing and skips nothing, since a join behind a branch skipped would start past the gate.
+ * @param condition The condition read: its routes and its eval.
+ * @param run The run whose record holds a route kept for the try, and the approvals given.
+ * @param closeoutOf How each step signed off, or undefined where it has not.
+ * @param wordOf The word each step reads on this pass.
+ * @param steps The workflow's steps.
+ */
+export function routeTaken(
+  condition: StepSpec,
+  run: Run,
+  closeoutOf: (step: string) => Closeout | undefined,
+  wordOf: (step: string) => StepStatus,
+  steps: readonly StepSpec[],
+) {
+  const answer = answeredRoute(condition, run, closeoutOf, wordOf, steps);
+  if (answer?.kind !== 'route') return undefined;
+  const skipped = stepMeaningOf(wordOf(condition.name)).follows === 'passes';
+  return !skipped && (roleGateOpen(condition, run) || behindRoleGate(condition, steps, run, wordOf)) ? undefined : answer.route;
+}
 
 /** One node's routing word, off the words of the nodes before it, or `undefined` where its own standing says it. */
 function routedWord(
@@ -209,9 +232,6 @@ function offRoute(
 ) {
   const parents = step.after.map(wordOf);
   const condition = conditionOf(step, steps);
-  const answered = condition ? answeredRoute(condition, run, closeoutOf, wordOf, steps) : undefined;
-  return (
-    nodeFate(condition ? routesTo(condition, step.name) : undefined, answered?.kind === 'route' ? answered.route : undefined, parents) ===
-    'skipped'
-  );
+  const taken = condition ? routeTaken(condition, run, closeoutOf, wordOf, steps) : undefined;
+  return nodeFate(condition ? routesTo(condition, step.name) : undefined, taken, parents) === 'skipped';
 }

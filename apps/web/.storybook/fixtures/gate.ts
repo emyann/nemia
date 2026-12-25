@@ -291,15 +291,33 @@ export const NAMED_VIEW = {
   },
 };
 
-/** A closeout with the gate view `view`, filled as the api serves it; `empty`, the lists it gave nothing in. */
-export const viewedCloseout = (empty: readonly (keyof typeof PLANNED)[] = [], view: Parameters<typeof gateViewOf>[0] = PLANNED_VIEW) => {
+/** The first view with the files the step handed on, last. */
+export const FILES_VIEW = {
+  root: 'root',
+  elements: {
+    ...PLANNED_VIEW.elements,
+    root: { type: 'Stack', props: {}, children: [...PLANNED_VIEW.elements.root.children, 'handed'] },
+    handed: { type: 'Files', props: { title: 'Files to look at' }, children: [] },
+  },
+};
+
+/**
+ * A closeout with the gate view `view`, filled as the api serves it; `empty`, the lists it gave nothing in; `artifacts`, the files it
+ * named.
+ */
+export const viewedCloseout = (
+  empty: readonly (keyof typeof PLANNED)[] = [],
+  view: Parameters<typeof gateViewOf>[0] = PLANNED_VIEW,
+  artifacts: StepCloseout['artifacts'] = [],
+) => {
   const output = { ...PLANNED, ...Object.fromEntries(empty.map((name) => [name, []])) } satisfies Record<string, unknown>;
   const picked = defaultViewOf(
     Object.entries(PLANNED_SCHEMA).map(([name, schema]) => ({ name, schema, shape: null, value: output[name as 'risks'] })),
     [],
   ).elements;
   const fields = Object.keys(PLANNED_SCHEMA).map((name) => ({ name, node: picked[`field:${name}`] ?? null }));
-  return { ...SPEC, output, schema: PLANNED_SCHEMA, gateView: gateViewOf(view, fields, output) } as unknown as StepCloseout;
+  const gateView = gateViewOf(view, fields, output, artifacts.length > 0);
+  return { ...SPEC, output, artifacts, schema: PLANNED_SCHEMA, gateView } as unknown as StepCloseout;
 };
 
 /** What a story's gate asks: each is none unless it is given, and its step's closeout is the plain one. */

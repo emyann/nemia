@@ -198,7 +198,9 @@ function GateOfTry({ run, step, place, onClose, now }: GateProps) {
             setTouched(true);
           }}
         />
-        {shows.has('hands-on') && part.gave !== 'none' && <GateHandsOn step={step} gave={part.gave} next={nextOf(run, step.name)} />}
+        {shows.has('hands-on') && part.gave !== 'none' && (
+          <GateHandsOn run={run.id} step={step} gave={part.gave} next={nextOf(run, step.name)} />
+        )}
         {budgets && <GateBudgetTable budgets={budgets} amounts={amounts} onAmounts={setAmounts} />}
         {shows.has('answer') && <GateAnswer step={step} />}
         <GateWaits waits={waits} />

@@ -594,7 +594,10 @@ chip for each file that cannot be shown.
 
 The same frame stands in the step's panel, at its gate right after the head, and
 in the viewer's sheet, opened wide by the icon button at the end of the line
-under it. A gate whose author wrote it a view shows what the view places instead.
+under it. It stands too wherever a closeout's view or a gate's places the files,
+under the title the view gives, as wide as the reader's sheet or the gate. A
+gate whose author wrote it a view shows what the view places: no frame where it
+places no files.
 
 - **Nothing is drawn over a picture**: no scan line, glow, tint or state layer.
   A pair's line and its two tags are the only things that lie on one.

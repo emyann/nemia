@@ -455,6 +455,15 @@ describe("closeoutIn: a step's gate view", () => {
     assert.deepEqual(Object.keys(served?.gateView?.elements ?? {}).sort(), ['field:report', 'root']);
     assert.equal(gateOf({ root: root('group'), group, figure }, { cost: 3 })?.gateView, undefined);
   });
+  test("a view of the step's files alone is served where the closeout names one, and absent where it names none", () => {
+    const view = {
+      root: root('risks', 'files'),
+      risks: count('risks'),
+      files: { type: 'Files', props: { title: 'To look at' }, children: [] },
+    };
+    assert.deepEqual(gateOf(view, { artifacts: [{ path: 'shot.png' }] })?.gateView?.elements, { root: root('files'), files: view.files });
+    assert.equal(gateOf(view, {})?.gateView, undefined);
+  });
   test('a step that wrote none, as every run frozen before is, serves none', () =>
     assert.equal(read({ outcome: 'done', summary: 's', artifacts: [] })?.gateView, undefined));
   test('a read that names no field, or not every one, leaves it out', () => {

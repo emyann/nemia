@@ -963,7 +963,7 @@ test("build's design, read with Seldon, declares its asks and its cards by their
   for (const field of ['asks', 'cards']) assert.ok(output?.schema.required.includes(field), `${field} is required`);
   const spec = output?.gateView?.spec;
   const root = spec?.elements[spec.root] as { children?: string[] } | undefined;
-  assert.deepEqual(root?.children, ['approach', 'files', 'steps', 'tests', 'risks', 'field:parts']);
+  assert.deepEqual(root?.children, ['approach', 'files', 'steps', 'tests', 'risks', 'field:parts', 'handed']);
 });
 
 test("REFUSED: Seldon's gate view with a field misspelt, which names no field of his schema", () => {

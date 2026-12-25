@@ -380,9 +380,9 @@ nemia factory upgrade myapp --to 20.4.0 --dry-run
 
 Then run the command the preview prints. Runs already started keep the amounts they began with.
 
-## Upgrading to 20.11.0
+## Upgrading to 20.12.0
 
-In version 20.11.0, a landing merges only a commit whose files you accepted, wherever a step before it asks about files.
+In version 20.12.0, a landing merges only a commit whose files you accepted, wherever a step before it asks about files.
 github-landing moves to 2.7.0 and local-landing to 2.4.0, and each needs it.
 
 Nemia no longer ships approve-candidates. accept-files replaces it: a run changes a file in place, and you accept it before it lands.
@@ -390,7 +390,7 @@ There are no candidates. A factory that has approve-candidates keeps it, and its
 Name your landing first, github-landing here:
 
 ```bash
-nemia factory upgrade myapp --to 20.11.0 --detach approve-candidates \
+nemia factory upgrade myapp --to 20.12.0 --detach approve-candidates \
   --add-on github-landing --add-on accept-files --set "acceptPaths=assets/**" --dry-run
 ```
 
@@ -403,7 +403,7 @@ Then run the command the preview prints. It lists approveCommand and approveComm
 A factory without approve-candidates upgrades as usual:
 
 ```bash
-nemia factory upgrade myapp --to 20.11.0 --dry-run
+nemia factory upgrade myapp --to 20.12.0 --dry-run
 ```
 
 ## Moving onto it from another template

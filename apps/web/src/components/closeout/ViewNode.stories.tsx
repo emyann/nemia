@@ -3,7 +3,9 @@ import { expect } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Label } from '@/components/ui/ds';
 import type { View } from '@/lib/viewParts';
+import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';
 import { shapedRun } from '../../../.storybook/fixtures/viewParts';
+import { compared } from '../../../.storybook/filesFrame';
 import { Unread } from '../../../.storybook/unread';
 import { ViewNode, type Made } from './ViewNode';
 
@@ -13,14 +15,15 @@ const CLOSEOUT = RUN.step.closeout!;
 /** The default view of the reviewing step's closeout, which holds a node of every part a field is drawn by. */
 const BY_FIELD = CLOSEOUT.view as unknown as View;
 
-/** That view with the two parts only an author places, a count and the first few of a list: a node of every part. */
+/** That view with the parts only an author places, a count, the first few of a list and the step's files: a node of every part. */
 const VIEW = {
   root: 'root',
   elements: {
     ...BY_FIELD.elements,
-    root: { type: 'Stack', props: {}, children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'count', 'first'] },
+    root: { type: 'Stack', props: {}, children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'count', 'first', 'files'] },
     count: { type: 'Count', props: { items: { $state: '/output/evidence' }, one: 'run', many: 'runs' }, children: [] },
     first: { type: 'First', props: { title: 'Evidence', items: { $state: '/output/evidence' }, most: 2 }, children: [] },
+    files: { type: 'Files', props: { title: 'Files to look at' }, children: [] },
   },
 } as unknown as View;
 
@@ -32,6 +35,7 @@ const MADE = {
   budgets: RUN.step.gate?.budgets ?? null,
   changes: RUN.step.gate?.changes ?? null,
   asks: RUN.step.stepAsks ?? null,
+  files: { run: HANDED_BY.run, named: CHANGES },
   output: CLOSEOUT.output,
   headed: false,
   drawn: 'part',
@@ -63,8 +67,9 @@ type Story = StoryObj<{ view: View }>;
 /** The catalog, drawn: every part under its name, the changes as the gate judged them with each definition's diff. */
 export const Catalog: Story = {
   play: async ({ canvasElement }) => {
+    await compared(canvasElement);
     const parts = [...canvasElement.querySelectorAll('[data-view-part]')].map((part) => part.getAttribute('data-view-part'));
-    await expect(new Set(parts).size).toBe(17);
+    await expect(new Set(parts).size).toBe(18);
     await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-change-object]').length).toBe(2);
   },

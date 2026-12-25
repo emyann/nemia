@@ -262,7 +262,7 @@ function cutOne(seat: Seat, template: string, records: { base: Records; head: Re
 
 /**
  * `cut`, run from a worktree of the repository with a merge of the base in progress: each template's version and record cut against the
- * base, written and added, a line per template returned. Refused with what to do, having written nothing.
+ * base, written and added, a line per template returned. A template the merged tree holds no more is recorded no more. Refused with what to do, having written nothing.
  */
 export function cut(cwd: string) {
   const top = git(cwd, 'rev-parse', '--show-toplevel');
@@ -291,7 +291,7 @@ export function cut(cwd: string) {
     head: recordsOf(shown(root, 'HEAD', `${ws}/${RELEASED}`), `the branch's ${ws}/${RELEASED}`),
   };
   const cuts = templates.map((t) => cutOne(seat, t, records));
-  const record: Records = { ...records.base };
+  const record: Records = Object.fromEntries(Object.entries(records.base).filter(([template]) => templates.includes(template)));
   const added = [`${ws}/${RELEASED}`];
   for (const { template, manifest, record: r } of cuts) {
     if (r !== undefined) record[template] = r;

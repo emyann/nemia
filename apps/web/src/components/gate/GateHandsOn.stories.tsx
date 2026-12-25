@@ -14,7 +14,12 @@ const HandsOn = ({ named, width, closeout }: { named: boolean; width: number; cl
   if (gave === 'none') return null;
   return (
     <div style={{ width, maxWidth: '100%' }}>
-      <GateHandsOn step={run.steps[0]} gave={named ? gave : { ...gave, thing: null, consumers: [] }} next={['build', 'check']} />
+      <GateHandsOn
+        run={run.id}
+        step={run.steps[0]}
+        gave={named ? gave : { ...gave, thing: null, consumers: [] }}
+        next={['build', 'check']}
+      />
     </div>
   );
 };

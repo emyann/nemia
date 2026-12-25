@@ -60,3 +60,10 @@ test('a count and the first few read their list beside the words they were given
     assert.equal(partPropsOf(first, { risks }), null);
   }
 });
+
+test("the step's files take a title written or bound, and read as null where the bound title is no text", () => {
+  const titled = (title: string | { $state: string }) => ({ type: 'Files' as const, props: { title } });
+  assert.deepEqual(partPropsOf(titled('To look at'), {}), { title: 'To look at' });
+  assert.deepEqual(partPropsOf(titled({ $state: '/output/name' }), { name: 'Shots' }), { title: 'Shots' });
+  assert.equal(partPropsOf(titled({ $state: '/output/name' }), { name: 3 }), null);
+});

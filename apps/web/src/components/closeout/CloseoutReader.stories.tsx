@@ -9,6 +9,7 @@ import { CHANGES, EVERY_KIND, HANDED_BY, HANDED_TEXTS } from '../../../.storyboo
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { shapedRun } from '../../../.storybook/fixtures/viewParts';
 import { compared, holds } from '../../../.storybook/filesFrame';
+import { atRest } from '../../../.storybook/play';
 import { Unread } from '../../../.storybook/unread';
 import { ON_RUN, RUN, RUN_READS, STEP } from '../../../.storybook/viewer';
 import { barValue } from '@/lib/bar';
@@ -411,23 +412,29 @@ function ReaderOverRun() {
   );
 }
 
-/** Open wide, from the reader: the viewer opens over it, and Escape closes the viewer alone, the reader still standing. */
+/**
+ * Open wide, from the reader: the viewer opens over it, and Escape closes the viewer alone, the focus back on the press in the reader,
+ * which opens it again.
+ */
 export const FilesOpenWide: Story = {
   parameters: { at: ON_RUN },
   render: () => <ReaderOverRun />,
   play: async ({ userEvent: user }) => {
     const reader = await opened();
     await compared(reader);
-    await user.click(within(reader).getByRole('link', { name: 'Open wide' }));
-    const viewer = await screen.findByRole('dialog', { name: STEP.name });
-    await compared(viewer);
-    await expect(viewer.contains(reader)).toBe(false);
+    const press = within(reader).getByRole('link', { name: 'Open wide' });
+    const opensWide = async () => {
+      await user.click(press);
+      const viewer = await screen.findByRole('dialog', { name: STEP.name });
+      await compared(viewer);
+      await expect(viewer.contains(reader)).toBe(false);
+    };
+    await opensWide();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: STEP.name })).toBeNull());
-    await expect(reader.isConnected, 'the reader still stands').toBe(true);
-    await expect(screen.getByRole('dialog')).toBe(reader);
-    await expect(reader.querySelector('[data-files-frame]')).toBeVisible();
-    await user.click(within(reader).getByText(REPORT));
-    await waitFor(() => expect(screen.queryByRole('tooltip'), 'the way back to the press said its name').toBeNull());
+    await expect(screen.getByRole('dialog'), 'the reader still stands').toBe(reader);
+    await waitFor(() => expect(press).toHaveFocus());
+    await opensWide();
+    atRest();
   },
 };

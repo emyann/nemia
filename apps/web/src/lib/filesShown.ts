@@ -1,0 +1,147 @@
+/**
+ * What the look's files frame is handed of a step's files, in the step's panel, at its gate and in the viewer's sheet: how each file is
+ * shown (`fileShown`, proved by `contracts/files-shown.contract.ts`), their order, which one an address names, a pair's name and the
+ * line that counts them. Which picture is the before of which is the api's answer (`before`, `beforeOf`), never read from a name here.
+ * Pure.
+ */
+import type { FileShownOf, FilesPlace } from '../../contracts/files-shown.contract.ts';
+import type { StepArtifact } from './api/tries.ts';
+import { fileKey } from './stepPart.ts';
+import { extensionOf, viewerOf } from './viewers.ts';
+
+/** A file the api serves: its name, its link and its kind. */
+export type ServedFile = Extract<StepArtifact, { url: string }>;
+
+/** A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read. */
+export type FramedFile = {
+  readonly id: string;
+  readonly name: string;
+  readonly says: string | null;
+} & (
+  | { readonly kind: 'picture'; readonly src: string }
+  | { readonly kind: 'pair'; readonly before: string; readonly after: string }
+  | { readonly kind: 'text'; readonly src: string }
+);
+
+/**
+ * How a file is shown: in the frame as a pair, a picture or a text, as a chip, as a line, or in the pair of its after.
+ * @param file What is known of the file.
+ * @param place Where the step's files are drawn.
+ */
+export const fileShown: FileShownOf = (file, place) => {
+  if (!file.served) return 'line';
+  if (file.hasBefore) return 'pair';
+  if (file.isBefore) return 'in-its-pair';
+  if (file.viewer === 'picture') return 'picture';
+  if (file.viewer === 'none') return 'chip';
+  return file.viewer === 'json' && place === 'panel' ? 'chip' : 'text';
+};
+
+/** The viewer that draws a file: by the kind the api serves it as and its name's extension; none for one it does not serve. */
+const viewerOfFile = (file: StepArtifact) => viewerOf({ kind: 'url' in file ? file.kind : null, extension: extensionOf(fileKey(file)) });
+
+/** Where the api serves the before of a picture, or null where it serves none. */
+const beforeOfFile = (file: StepArtifact) =>
+  viewerOfFile(file) === 'picture' && file.before !== undefined && 'url' in file.before ? file.before : null;
+
+/** The file whose pair shows `file`, its before, or undefined where none of `files` does. */
+const afterOf = (files: readonly StepArtifact[], file: StepArtifact) =>
+  file.beforeOf === undefined || beforeOfFile(file) !== null || viewerOfFile(file) !== 'picture'
+    ? undefined
+    : files.find((other) => fileKey(other) === file.beforeOf && beforeOfFile(other) !== null);
+
+/** A name without its extension and without `-<word>` at its end, or null where it does not end so or nothing is left. */
+function stemOf(name: string, word: 'before' | 'after') {
+  const extension = extensionOf(name);
+  const bare = extension === '' ? name : name.slice(0, -(extension.length + 1));
+  if (!bare.endsWith(`-${word}`)) return null;
+  const stem = bare.slice(0, -(word.length + 1));
+  return stem === '' || stem.endsWith('/') ? null : stem;
+}
+
+/**
+ * What a pair is called: `x` for `x-after` with `x-before` in the same folder, and the after's own name for any other.
+ * @param after The after's path.
+ * @param before The before's path.
+ */
+export function pairNameOf(after: string, before: string) {
+  const stem = stemOf(after, 'after');
+  return stem !== null && stem === stemOf(before, 'before') ? stem : after;
+}
+
+/** The files in the frame by their order: the pictures, a pair as one, then the texts, then JSON. */
+const RANK = { picture: 0, text: 1, json: 2 } as const;
+
+/** Where a file stands in that order. */
+const rankOf = (file: ServedFile) => {
+  const viewer = viewerOfFile(file);
+  return viewer === 'picture' || viewer === 'json' ? RANK[viewer] : RANK.text;
+};
+
+/** A served file as the frame takes it. */
+function framedOf(file: ServedFile) {
+  const said = { id: fileKey(file), name: file.name, says: file.says ?? null };
+  const before = beforeOfFile(file);
+  if (before)
+    return { ...said, kind: 'pair', name: pairNameOf(file.name, before.path), before: before.url, after: file.url } satisfies FramedFile;
+  return { ...said, kind: file.kind === 'image' ? 'picture' : 'text', src: file.url } satisfies FramedFile;
+}
+
+/**
+ * A step's files as they are drawn: those in the frame, pictures first and then texts, each kind in the order given; the served ones the
+ * frame cannot show there, each a chip; and those the api does not serve, each a line.
+ * @param files The files, in the closeout's order.
+ * @param place Where they are drawn: a panel leaves JSON to a chip, the viewer reads it last.
+ */
+export function filesShown(files: readonly StepArtifact[], place: FilesPlace) {
+  const framed: ServedFile[] = [];
+  const chips: ServedFile[] = [];
+  const lines: StepArtifact[] = [];
+  for (const file of files) {
+    const shown = fileShown(
+      {
+        served: 'url' in file,
+        viewer: viewerOfFile(file),
+        hasBefore: beforeOfFile(file) !== null,
+        isBefore: afterOf(files, file) !== undefined,
+      },
+      place,
+    );
+    if (shown === 'in-its-pair') continue;
+    if (!('url' in file)) lines.push(file);
+    else if (shown === 'chip') chips.push(file);
+    else framed.push(file);
+  }
+  return { framed: framed.sort((a, b) => rankOf(a) - rankOf(b)).map(framedOf) as readonly FramedFile[], chips, lines };
+}
+
+/**
+ * The file an address's path names: a pair's after for the path of either of its two; none for a path no file has, nor for a file
+ * outside every folder of its step, which nothing addresses.
+ * @param files The step's files.
+ * @param path The path, from the step's folder.
+ */
+export function fileNamed(files: readonly StepArtifact[], path: string) {
+  const file = files.find((one) => fileKey(one) === path && (one.relativePath !== undefined || 'name' in one));
+  return file && (afterOf(files, file) ?? file);
+}
+
+/** `count` of a thing, in words. */
+const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/**
+ * The line that counts the files in the frame: `4 changes · 8 pictures · 1 text`, a change being a pair; null for one file alone.
+ * @param framed The files in the frame.
+ */
+export function countsSaid(framed: readonly FramedFile[]) {
+  if (framed.length < 2) return null;
+  const of = (kind: FramedFile['kind']) => framed.filter((file) => file.kind === kind).length;
+  const pairs = of('pair');
+  const pictures = pairs * 2 + of('picture');
+  const texts = of('text');
+  return [
+    ...(pairs > 0 ? [counted(pairs, 'change')] : []),
+    ...(pictures > 0 ? [counted(pictures, 'picture')] : []),
+    ...(texts > 0 ? [counted(texts, 'text')] : []),
+  ].join(' · ');
+}

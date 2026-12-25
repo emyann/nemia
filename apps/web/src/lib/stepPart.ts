@@ -604,33 +604,32 @@ export const fileKey = (file: StepArtifact) => file.relativePath ?? ('name' in f
 const namedAs = (named: StepArtifact, listed: StepArtifact) =>
   named.relativePath !== undefined && named.relativePath === listed.relativePath;
 
+/** What its step said of a file its closeout named, and the pair it is in, which the folder's own listing does not carry. */
+const saidOfFile = ({ says, before, beforeOf }: StepArtifact) => ({
+  ...(says === undefined ? {} : { says }),
+  ...(before === undefined ? {} : { before }),
+  ...(beforeOf === undefined ? {} : { beforeOf }),
+});
+
 /**
- * Every file of a step, each once: those its closeout named, served where a folder lists its copy, then those its artifacts folder and
- * its folder hold that it did not name, each once across the two.
+ * Every file of a step, each once: those its closeout named, by the first entry of one named twice, which is the one that carries its
+ * pair; then those its artifacts folder and its folder hold that it did not name, each once across the two. The api serves a named file
+ * itself, but for a folder run's own folder: a file named there by its absolute path is served by the folder's listing alone, which is
+ * matched here and keeps what the closeout said of it.
  * @param step The step, as the run's view has it.
  */
 export function stepFilesOf(step: StepView) {
   const listed = [...(step.artifactsFolder?.files ?? []), ...step.files];
   const closeout = step.closeout?.artifacts ?? [];
-  const named = [...new Map(closeout.map((n) => [fileKey(n), n])).values()].map(
-    (n) => ('url' in n ? undefined : listed.find((l) => 'url' in l && namedAs(n, l))) ?? n,
-  );
+  const named = closeout
+    .filter((n, i) => closeout.findIndex((other) => fileKey(other) === fileKey(n)) === i)
+    .map((n) => {
+      const held = 'url' in n ? undefined : listed.find((l) => 'url' in l && namedAs(n, l));
+      return held ? { ...held, ...saidOfFile(n) } : n;
+    });
   const unnamed = new Map<string, StepArtifact>();
   for (const l of listed) if (!closeout.some((n) => namedAs(n, l)) && !unnamed.has(fileKey(l))) unnamed.set(fileKey(l), l);
   return { named, unnamed: [...unnamed.values()] };
-}
-
-/**
- * Every file of a step the viewer's sheet steps through, each once: those its shown try named, then those its folders hold
- * (`stepFilesOf`), but a file outside every folder of its step, which has neither a path from a folder nor a name and is addressed by
- * nothing.
- * @param step The step, as the run's view has it.
- */
-export function viewedFilesOf(step: StepView) {
-  const { named, unnamed } = stepFilesOf(step);
-  return [...named, ...unnamed].filter(
-    (file) => file.relativePath !== undefined || 'name' in file,
-  ) satisfies StepArtifact[] as StepArtifact[];
 }
 
 /** How many files the step's artifacts folder and its folder hold that its closeout did not name, each counted once. */

@@ -1,5 +1,5 @@
 /**
- * Whether the run installs the dependencies of a repository's own checkout before it hardlinks a worktree's `node_modules` from it
+ * Whether the run installs the dependencies of a repository's own checkout before it copies a worktree's `node_modules` from it
  * (agent-orchestrator, `checkoutInstall` in src/workspace/workspace.ts; applied by `checkoutDue` in
  * src/workspace/worktree.store.ts, which reads the disk this never touches).
  *

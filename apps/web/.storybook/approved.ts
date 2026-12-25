@@ -1,12 +1,12 @@
 /**
  * The board's approved pictures: each story's picture in the dark theme, Nemia's default, `test/approved/<story id>.png`, and each
  * light canary's in the light theme besides, `test/approved/light/<story id>.png`, committed in git. A change that moves a story's
- * look draws its new picture as a candidate beside the approved one, `test/candidates/<picture>.png`, by
- * `npm run stories -- --candidates` in the pinned place (`test/e2e/stories/pinned.ts`); an approval,
- * `test/e2e/stories/approve.ts`, moves the candidates a review named over the approved pictures (`approvalOf`, proved by
- * `contracts/approve-candidates.contract.ts`). The stories project compares every story against its picture (`compare.ts`), and
- * `test/approved.test.ts` refuses the folder while it owes a picture or holds a stray one (`unapprovedOf`, proved by
- * `contracts/approved-pictures.contract.ts`).
+ * look redraws its approved picture where it stands, by `npm run stories -- --update <file>`, or draws the new one as a candidate beside
+ * it, `test/candidates/<picture>.png`, by `npm run stories -- --candidates`, both in the pinned place alone
+ * (`test/e2e/stories/pinned.ts`); an approval, `test/e2e/stories/approve.ts`, moves the candidates a review named over the approved
+ * pictures (`approvalOf`, proved by `contracts/approve-candidates.contract.ts`). The stories project compares every story against its
+ * picture (`compare.ts`), and `test/approved.test.ts` refuses the folder while it owes a picture or holds a stray one (`unapprovedOf`,
+ * proved by `contracts/approved-pictures.contract.ts`).
  *
  * Light is held by the design system rather than a picture of every story: the palette guard (`test/palette.test.ts`), the theme's
  * contrast pairs in both schemes (`test/theme-contrast.test.ts`) and the rendered contrast measure (`test/e2e/contrast.ts`). The canaries

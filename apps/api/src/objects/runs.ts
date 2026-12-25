@@ -4,10 +4,10 @@
  * app's informer (`runObject`), its revision and its wall time and clock off its row (`runRowOf`);
  * what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), where its
  * time went (`runTimelineOf`), its record (`recordOf`,
- * raw); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a run started (`create`,
- * `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`, `RunApprove`, …) and handed with
- * the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`, `REFRESH`, `HOLD`, `ASSIGN`,
- * `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
+ * raw), a file of its repository at its base (`baseFileOf`); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a
+ * run started (`create`, `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`,
+ * `RunApprove`, …) and handed with the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`,
+ * `REFRESH`, `HOLD`, `ASSIGN`, `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
  *
  * A run's namespace is its factory, `default` for one that names none (`runNamespace`): a run read or acted on under another is
  * `NotFound`, a 404, as one the store does not list is, and so is a step the run does not have; one a task of which does not read is
@@ -76,7 +76,7 @@ import { cardIn } from './cards.ts';
 import { workflowPageOf } from '../step/step.ts';
 import { findRun, noSuchRun, taskOfStep } from '../store.ts';
 import { forgottenOf } from './forgotten.ts';
-import { runStart } from '../runs/start.ts';
+import { baseFileOf, runStart } from '../runs/index.ts';
 import { answered, answeredIn, type ApiError, locatedAt, refusedAs, ServedNow } from './refused.ts';
 import { wantsTable } from './table.ts';
 import { decisionHandler } from '../decide/decide.ts';
@@ -519,5 +519,6 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
     .handle('record', ({ params: { name }, query: { include } }) => recordRead(name, include))
+    .handle('baseFile', ({ params: { name, file } }) => baseFileOf(name, file))
     .handle('decision', ({ params: { runId }, query }) => decisionHandler(runId, query.sensitive, query.diffs)),
 );

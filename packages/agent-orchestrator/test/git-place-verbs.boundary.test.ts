@@ -155,6 +155,8 @@ const UNREAD: readonly { name: string; verb: PlaceVerb; request: object; field: 
     field: 'given',
   },
   { name: 'handoff with no step', verb: 'handoff', request: { workspace: '/', why: '' }, field: 'step' },
+  { name: 'read whose paths is no list', verb: 'read', request: { repo: '/', at: ['main'], paths: 'a.png', most: null }, field: 'paths' },
+  { name: 'read whose most is no whole number', verb: 'read', request: { repo: '/', at: [], paths: [], most: 1.5 }, field: 'most' },
   {
     name: 'report whose diffOf is no list',
     verb: 'report',

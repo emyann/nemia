@@ -1,8 +1,7 @@
 /**
  * What `npm run dev` watches: the sources alone. `node --watch` watches every module the process loads, the dependencies under
- * `node_modules` included, and a run's worktree hardlinks this checkout's packages file by file, so making or freeing one changes the
- * link count — and so the ctime — of every file there, which Linux reports as a change and the viewer restarts for. The `dev` script
- * names a `--watch-path` for each source root instead.
+ * `node_modules` included, which are not sources: an install there would restart the viewer once for each file it touches. The `dev`
+ * script names a `--watch-path` for each source root instead.
  *
  * The test walks the imports the api's process loads from `src/main.ts`, through this repository's workspace packages by their
  * `exports`, and refuses a file of ours outside every watched path, a watched path that is not there, and one under `node_modules`.

@@ -25,7 +25,6 @@ import {
   transcriptCursorRead,
   type TranscriptAsked,
   type TaskView,
-  typeOf,
 } from 'agent-orchestrator';
 import { filesPrunedWords } from 'agent-orchestrator/run';
 import {
@@ -50,6 +49,7 @@ import {
   type PageBounds,
 } from 'objects';
 import { partsOf } from '../objects/included.ts';
+import { servedFile } from '../objects/served-file.ts';
 import { keysIn, partialOf } from '../objects/keys.ts';
 import { pathToTurn, tryOfStep } from './path.ts';
 import type { Followings, Relayed, TranscriptEvent } from './following.ts';
@@ -116,21 +116,6 @@ const stepOf = async (s: Served, id: string, step: string) => {
   if ('error' in found) throw new NotFound({ message: found.error, details: found.details });
   return found;
 };
-
-/**
- * The file `name` a step wrote, as the `Api`'s `StepFile` serves it: never cached, never sniffed, and — an agent's text on the board's
- * origin — never run.
- */
-const servedFile = (name: string, file: Buffer) =>
-  HttpApiSchema.withHeaders({
-    body: new Uint8Array(file),
-    headers: {
-      'content-type': typeOf(name).type,
-      'cache-control': 'no-store' as const,
-      'x-content-type-options': 'nosniff' as const,
-      'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-    },
-  });
 
 /** A request's reads of the engine: the engine, and the request's services a program of the package's runs over. */
 type Reader = Pick<Served, 'e' | 'inRequest'>;
@@ -499,7 +484,7 @@ const checkOutputOf = (
 const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FILE_FROM)[number] | undefined) =>
   answered(async (s) => {
     const { run } = await stepOf(s, runId, step);
-    const refused = refusedPath(name);
+    const refused = refusedPath(name, 'step');
     if (refused)
       throw new BadRequest({
         message: refused,

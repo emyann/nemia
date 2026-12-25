@@ -6,7 +6,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
 import {
-  StepFile,
+  ServedFile,
   StepPath as StepPathAnswer,
   StepStreamEvent,
   StepTranscript as StepTranscriptAnswer,
@@ -178,7 +178,7 @@ export const stepFileQuery = (url: string) =>
       if (runId === undefined || step === undefined || file === undefined)
         throw new UnreadAnswer(url, `${url} is not a step file's address. ${BUILT_APART}`);
       const params = { runId: decodeURIComponent(runId), step: decodeURIComponent(step), file: decodeURIComponent(file) };
-      const served = await call((c) => c.steps.file({ params, query: folder === undefined ? {} : { from: 'folder' } }), read(StepFile));
+      const served = await call((c) => c.steps.file({ params, query: folder === undefined ? {} : { from: 'folder' } }), read(ServedFile));
       return new TextDecoder().decode(served.body);
     },
     staleTime: 0,

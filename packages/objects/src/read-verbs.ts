@@ -108,6 +108,8 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
     "a harness's account sign-in is the board's alone, kept from the MCP port and the command table so that no agent is handed a sign-in or a code",
   'factories.commandsAll':
     "every factory's command lines at once, for the board's Home: `nemia factory commands <factory>` reads one factory's, which is the same lines",
+  'runs.baseFile':
+    "a file of a run's repository at its base, for a page to set beside what the run made of it: a session or a person with the repository reads it there, at the base `nemia record` names",
   'folders.list': "no kind, the person's alone, as its endpoint says: the board's folder picker",
   'nemia.chat': "Nemia's chat with the person, which her own session is the other side of",
   'skills.files': SKILL_FILES,

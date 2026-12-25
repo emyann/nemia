@@ -44,7 +44,8 @@ export const LOOK_RUNS: readonly LookRun[] = [
     said: 'every story in Chromium, its render, its play function, axe and its approved picture, in the pinned place (npm run stories)',
     again:
       'run them again from apps/web, npm run stories -- <file>.stories.tsx; a story whose picture differs leaves its reference, actual ' +
-      'and diff in .vitest/attachments/approved, and npm run stories -- --candidates <file>.stories.tsx draws a change you meant as candidates a review approves',
+      'and diff in .vitest/attachments/approved; for a change you meant, npm run stories -- --update <file>.stories.tsx redraws the approved ' +
+      'picture in place, and npm run stories -- --candidates <file>.stories.tsx draws a candidate beside it, which a review approves',
   },
 ];
 

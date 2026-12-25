@@ -4,9 +4,12 @@ import { cn } from '@/components/ui/ds/utils';
 import { rungOf, type Rung, type RungScale } from '@/lib/rank';
 import { CutTag } from './CutTag';
 
-/** How each rung is drawn: the kit tag's neutral variant, the ink its word takes, and the edge of its cut. */
+/**
+ * How each rung is drawn: the kit tag's neutral variant, the ink it takes in place of the variant's, and the edge of its cut. The filled
+ * rung is the look's own ink, as a chosen tile's index is: the kit's neutral filled tag is a mid grey.
+ */
 const RUNGS: Record<Rung, { variant: 'filled' | 'tonal' | 'outlined'; ink: string; edge: false | 'solid' | 'dashed' }> = {
-  filled: { variant: 'filled', ink: '', edge: false },
+  filled: { variant: 'filled', ink: 'bg-on-surface text-surface', edge: false },
   tonal: { variant: 'tonal', ink: '', edge: false },
   outlined: { variant: 'outlined', ink: 'text-on-surface', edge: 'solid' },
   dashed: { variant: 'outlined', ink: '', edge: 'dashed' },

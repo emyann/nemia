@@ -113,7 +113,8 @@ export const InARow: StoryObj<typeof Setting> = {
     await expect(tiles.map((tile) => tile.querySelectorAll('[data-tile-rank] [data-pip="filled"]').length)).toEqual([3, 2, 1]);
     await expect(canvasElement.querySelector('[data-tile-index]'), 'no number beside a rank').toBeNull();
     await expect(canvas.getAllByRole('radio').map(edgeOf)).toEqual(['solid', 'solid', 'dashed']);
-    await expect(canvas.getAllByRole('radio')[0]).toHaveAccessibleName(/^Official/);
+    for (const [i, name] of [/^Official\s?, 3 of 3/, /^Trusted\s?, 2 of 3/, /^Unreviewed\s?, 1 of 3/].entries())
+      await expect(canvas.getAllByRole('radio')[i], 'its name says its title, then its level').toHaveAccessibleName(name);
     await expect(chosen.querySelector('[data-tile-rail]')).not.toBeVisible();
     const box = chosen.getBoundingClientRect();
     const ticks = [...chosen.querySelectorAll('[data-tile-tick]')].map((tick) => tick.getBoundingClientRect());

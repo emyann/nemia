@@ -434,7 +434,7 @@ Enforce, a folder worked on and the widest mode are the most ink.
 
 | Rung | Drawn | Taken by |
 | :--- | :--- | :--- |
-| Filled | the ink-filled tag | the highest |
+| Filled | `on-surface` as the ground, its word in `surface` | the highest |
 | Tonal | the resting fill of a control | the one under it, of three or four |
 | Outlined | an `outline` line, no ground | the third of four |
 | Dashed | a dashed `outline` line, no ground, its word in `on-surface-variant` | the lowest |
@@ -444,7 +444,8 @@ of a scale share a rung. Trust, the access mode and a folder's access are such
 scales, each written once with its direction (`src/lib/rank.ts`).
 
 **A longer scale, or one whose length varies, is pips** beside its word, `Level`:
-one a level, flat, those up to its own filled, in the ink of the word. An effort
+one a level, flat, equal and each cut at its top right, those up to its own
+filled, in the ink of the word. An effort
 and a permission mode are such scales, read from what the harness and the model
 serve; a word its scale does not list, or whose scale is not read, stands alone
 with no pip.

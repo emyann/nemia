@@ -34,27 +34,36 @@ const meta: Meta<Args> = {
 };
 export default meta;
 
-/** Each scale's levels as the pips drawn filled and in all, and as a screen reader hears them. */
-const holds = async (canvas: HTMLElement, scales: readonly number[]) => {
+/** How wide and how tall a pip of each size is, in pixels. */
+const PIP: Record<Args['size'], [number, number]> = { small: [4, 9], medium: [6, 12], large: [8, 16] };
+
+/**
+ * Each scale's levels as the pips drawn filled and in all, and as a screen reader hears them; each pip as large as its size says, and cut,
+ * an empty one too.
+ */
+const holds = async (canvas: HTMLElement, { scales, size }: Args) => {
   const levels = [...canvas.querySelectorAll('[data-level]')];
   await expect(
     levels.map((one) => [one.querySelectorAll('[data-pip="filled"]').length, one.children.length, one.getAttribute('aria-label')]),
   ).toEqual(scales.flatMap((of) => Array.from({ length: of }, (_, i) => [i + 1, of, `${i + 1} of ${of}`])));
+  const pips = [...canvas.querySelectorAll<HTMLElement>('[data-pip]')];
+  await expect([...new Set(pips.map((pip) => `${pip.offsetWidth}x${pip.offsetHeight}`))]).toEqual([PIP[size].join('x')]);
+  await expect(pips.every((pip) => getComputedStyle(pip).clipPath.startsWith('polygon'))).toBe(true);
 };
 
 /** Small, before a word in a line. */
 export const Small: StoryObj<Args> = {
   args: { size: 'small' },
-  play: ({ canvasElement, args }) => holds(canvasElement, args.scales),
+  play: ({ canvasElement, args }) => holds(canvasElement, args),
 };
 
 /** Medium, as a ranked tile leads with it. */
 export const Medium: StoryObj<Args> = {
   args: { size: 'medium' },
-  play: ({ canvasElement, args }) => holds(canvasElement, args.scales),
+  play: ({ canvasElement, args }) => holds(canvasElement, args),
 };
 
-/** Large, across its column, on a sticker's own ground, whose ink it takes. */
+/** Large, as the agent's plate wears it, on a sticker's own ground, whose ink it takes. */
 export const LargeOnASticker: StoryObj<Args> = {
   args: { size: 'large', scales: [6] },
   render: (args) => (
@@ -64,5 +73,5 @@ export const LargeOnASticker: StoryObj<Args> = {
       </Sticker>
     </div>
   ),
-  play: ({ canvasElement, args }) => holds(canvasElement, args.scales),
+  play: ({ canvasElement, args }) => holds(canvasElement, args),
 };

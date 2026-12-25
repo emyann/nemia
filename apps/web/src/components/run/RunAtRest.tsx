@@ -14,6 +14,7 @@ import { standsOf } from '@/lib/runResult';
 import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
 import { stepPartOf } from '@/lib/stepPart';
+import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
 import { readShown } from '@/lib/readShown';
 import { cn } from '@/lib/utils';
@@ -239,7 +240,7 @@ export function RunAtRest({ run }: { run: RunDetail }) {
               <li key={s.name} data-spent={s.name} className="min-w-0 space-y-1">
                 <Body size="small" component="div" className="flex min-w-0 flex-wrap justify-between gap-x-3">
                   <span className="font-mono">{s.name}</span>
-                  <span className="text-on-surface-variant">{s.budget?.of ?? s.budget?.said}</span>
+                  <span className={s.budget?.over ? ink.failure : 'text-on-surface-variant'}>{s.budget?.of ?? s.budget?.said}</span>
                 </Body>
                 <LimitBar
                   value={millionthsOf(s.spent?.usd ?? 0)}

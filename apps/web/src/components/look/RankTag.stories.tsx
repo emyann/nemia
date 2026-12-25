@@ -41,8 +41,9 @@ export const OfFour: StoryObj<Scale> = {
       ['outlined', 'solid', false, 'Some, 2 of 4'],
       ['dashed', 'dashed', false, 'Least, 1 of 4'],
     ]);
-    const [filled, tonal] = [...canvasElement.querySelectorAll('[data-rung]')].map((tag) => getComputedStyle(tag).backgroundColor);
-    await expect(filled, 'two rungs never share a ground').not.toBe(tonal);
+    const [filled, tonal, outlined] = [...canvasElement.querySelectorAll('[data-rung]')].map((tag) => getComputedStyle(tag));
+    await expect(filled.backgroundColor, 'two rungs never share a ground').not.toBe(tonal.backgroundColor);
+    await expect(filled.backgroundColor, "the filled rung is the look's ink, as the outlined rung's word is").toBe(outlined.color);
   },
 };
 

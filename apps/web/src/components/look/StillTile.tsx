@@ -181,7 +181,10 @@ function TileIndex({ letter, chosen, disabled, checks }: { letter?: string; chos
   );
 }
 
-/** What a tile opens with: its index, or in its place the pips of a rank of three, and nothing for a rank of two, which its edge says. */
+/**
+ * What a tile opens with: its index, or in its place the pips of a rank of three, and nothing for a rank of two, which its edge says. The
+ * pips are hidden from a screen reader, which hears the level after the title, so the tile's name still begins with it.
+ */
 function TileLead({ rank, ...index }: { rank?: TileRank } & Parameters<typeof TileIndex>[0]) {
   if (!rank)
     return (
@@ -227,7 +230,10 @@ export function TileFace({
             component="span"
             className={cn('inline-flex min-w-0 flex-wrap items-center gap-x-2.5', disabled ? 'text-on-surface-variant' : 'text-on-surface')}
           >
-            <span className="min-w-0 break-words">{title}</span>
+            <span className="min-w-0 break-words">
+              {title}
+              {rank?.of === 3 && <span className="sr-only">{`, ${rank.level} of ${rank.of}`}</span>}
+            </span>
             {recommended && (
               <>
                 {' '}

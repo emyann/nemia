@@ -6,7 +6,7 @@
  * session, and passes once `turn`, `ci`, `landed` and `base-ci` are each written True for its try (`landed` alone with no remote).
  *
  * - **`turn`**, the landing's one slot (`land-write.ts`, `turnWrite`): first, where the tip of the run's result branch is past
- *   the head of its pull request (a commit made since the last push, as the approve-candidates add-on's), the tip is pushed,
+ *   the head of its pull request (a commit made since the last push, by a step after it or by a person), the tip is pushed,
  *   never forced, whoever holds the slot, and the turn waits, Unknown, until GitHub shows it; then only one run at a time holds
  *   it True with `landed` undecided, the oldest run first (`status.startedAt`, then name); every other waits, Unknown, naming
  *   the run it is behind. Where the pull request's head lacks the base, whether or not the factory names a refresh
@@ -19,13 +19,19 @@
  *   whose pull request GitHub does not say conflicts: it takes no slot and is not brought up to the base.
  * - **`landed`** on GitHub (`landWrite`): where the base has a merge queue (read from GitHub each pass, `mergeQueue`), the
  *   run's own green pull request is added to it (`enqueuePullRequest`, at its head, once for the try), and `landed` waits, Unknown, with
- *   the entry's place as its reason (`Queued`, `Testing`, `Merging`) until GitHub merges it; an entry GitHub removes unmerged is False,
+ *   the entry's place as its reason (`Queued`, `Testing`, `Merging`) until GitHub merges it. Before that the base is read again: where
+ *   it changed an accepted file too, or a derived path the branch changes, it is merged into the head first, and a run that changes a
+ *   derived path and gave the slot up for its files waits, `Behind`, until it is free; an entry GitHub removes unmerged is False,
  *   `Ejected`, with GitHub's words, and is never queued again but by a retry. The merge commit and its message are the queue's own.
  *   Where the base has no queue, the run's own pull request is merged with a merge commit at its head, `gh pr merge --merge
  *   --match-head-commit`, its title and description the message, then the repository's checkout fast-forwarded where it is clean on the
- *   base and behind. Only a pull request that is the run's own, mergeable, green at its head, holding the base after a fetch and leaving
- *   no result branch out is merged; under `--parallel true`, one that changes no derived path and does not conflict is merged whether it
- *   holds the base or not, as GitHub tested it merged with the base when ci ran, and `base-ci` judges main after it. A base that moved
+ *   base and behind. Nothing is merged, queued or brought up while a gate before the land step that asks a yes for files
+ *   (`gate.files`, `accepted.ts`) has not read the very head that would land or has a file there still to be accepted: `landed` waits,
+ *   Unknown, `AwaitingFiles`, and holds no slot. An accepted file the base changed too counts as a derived path: the run takes the
+ *   slot and the base is merged into the head first, so the gate reads what the merge made of it. Only a pull request that is
+ *   the run's own, mergeable, green at its head, holding the base after a fetch and leaving no result branch out is merged; under
+ *   `--parallel true`, one that changes no derived path and does not conflict is merged whether it holds the base or not, as GitHub
+ *   tested it merged with the base when ci ran, and `base-ci` judges main after it. A base that moved
  *   after the turn is merged into the head again, as at the turn, and pushed; `landed`
  *   then waits, Unknown, while GitHub has not shown the push or `ci` is still to come at the head, waits, Unknown with the reason
  *   `CiRed`, on a red `ci`
@@ -33,8 +39,9 @@
  *   what a person answers.
  * - **`landed`** with no remote (`localWrite`), where no `turn` is written: the repository's own checkout, clean on the base, takes every
  *   result branch of the run in one `git merge --no-ff --no-commit`; the local check (`--local-check`) judges the merged tree and the
- *   merge is committed, or taken back and False written. The message: the subject is the first line of the run's brief, the body one line
- *   per commit of the result.
+ *   merge is committed, or taken back and False written. A gate's files are waited on as on GitHub, and an accepted file the base
+ *   changed too is sent back to the work, to merge the base, before anything is staged. The message: the subject is the
+ *   first line of the run's brief, the body one line per commit of the result.
  * - **`ci`** and `base-ci` are `ci-watch.ts`'s.
  *
  * Each write gives its state as its reason, one of the words its program.yaml declares for the condition (`land-states.ts`), and what it
@@ -65,8 +72,11 @@ import {
   type Branch,
   type Pr,
   MERGEABLE,
+  aboutOf,
   ciAt,
   derivesOf,
+  placeOf,
+  standsIn,
   gh,
   leftOut,
   mergeOf,
@@ -74,9 +84,10 @@ import {
   pastHeadOf,
   ownWhy,
   parsed,
+  pullOf,
   pushedPast,
   queueOf,
-  standing,
+  short,
   tips,
   withCommits,
   type Queued,
@@ -85,6 +96,7 @@ import { conditionDue } from './ci-write.ts';
 import { ENTERS_NONE, Refusal, Unread, base, git, pushTo, run, seconds, walled } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
+import { type Gate, type GatedRun, acceptedAt, acceptedHere, awaitingFiles, blendedWith, filesSaid, gatesBefore } from './accepted.ts';
 import { type Checkout, landWrite, localWrite, turnWrite } from './land-write.ts';
 import { Unmerged, lacksBase, refresh } from './refresh.ts';
 import { SENT_BACK, forwarded, sentBack } from './send-back.ts';
@@ -106,7 +118,7 @@ type ServedCheck = {
 };
 
 /** A step of a served run, as far as the program reads one. */
-type ServedStep = {
+type ServedStep = GatedRun['status']['steps'][number] & {
   name: string;
   status: string;
   workspace: string | null;
@@ -119,7 +131,7 @@ type ServedStep = {
 /** A served run, as far as the program reads one. */
 type ServedRun = {
   metadata: { name: string };
-  spec: { repo: string | null; branch: string | null; brief: string };
+  spec: GatedRun['spec'] & { repo: string | null; branch: string | null; brief: string };
   status: { startedAt: string | null; steps: ServedStep[] };
 };
 
@@ -167,9 +179,6 @@ const CHECK_SECONDS = 1800;
 /** The folder the program was started in, which every pass begins in: a run's worktree it read in may be gone by the next. */
 const HOME = process.cwd();
 
-/** The first twelve characters of a commit. */
-const short = (sha: string) => sha.slice(0, 12);
-
 /** The line a person types to have the land step try again, which a False ends with. */
 const retryLine = (id: string) => `Then: nemia retry ${id} land --recheck`;
 
@@ -198,17 +207,28 @@ const sentBackIn = (served: ServedCheck) => served.condition?.status === 'Unknow
 /** The run's land step: the step that waits on `landed`. */
 const landStepOf = (r: ServedRun) => r.status.steps.find((s) => waitOn(s, 'landed') !== undefined)?.name ?? 'land';
 
-/** Whether the run holds the landing's slot: a land step checking, `turn` True for its try and `landed` not decided. */
+/**
+ * The reasons a `landed` written Unknown frees the slot with: the work is on its way back, a person is asked for files, or a run that
+ * gave the slot up so waits to take it again. No other run waits behind any of them.
+ */
+const FREES_SLOT: readonly string[] = [SENT_BACK, 'AwaitingFiles', 'Behind'] satisfies LandedState[];
+
+/** Whether the step's turn was given with the slot, not beside it: what a run whose `landed` freed the slot takes again. */
+const takesSlot = (step: ServedStep) => {
+  const turn = waitOn(step, 'turn')?.condition;
+  return turn?.status === 'True' && turn.reason !== 'Parallel';
+};
+
+/** Whether the run holds the landing's slot: a land step checking, `turn` True for its try and `landed` neither decided nor freeing it. */
 const holds = (r: ServedRun) =>
   r.status.steps.some((s) => {
-    const [turn, landed] = [waitOn(s, 'turn'), waitOn(s, 'landed')];
+    const landed = waitOn(s, 'landed');
     return (
       s.status === 'checking' &&
-      turn?.condition?.status === 'True' &&
-      turn.condition.reason !== 'Parallel' &&
+      takesSlot(s) &&
       landed !== undefined &&
       !decidedIn(landed) &&
-      !sentBackIn(landed)
+      !(landed.condition?.status === 'Unknown' && FREES_SLOT.includes(landed.condition.reason ?? ''))
     );
   });
 
@@ -251,57 +271,6 @@ function at(dir: string | undefined) {
   process.chdir(dir);
 }
 
-/**
- * How the run's pull requests stand as `Pull` says, with the one open pull request and the merge commit where there is one; where they
- * stand as none the program lands, the state that says which, and the merged pull request it is `about` where there is one alone.
- */
-function pullOf(id: string) {
-  const { merged, open } = standing(id);
-  if (merged.length > 1 || open.length > 1 || (merged.length === 1 && open.length === 1))
-    return {
-      pull: 'other' as const,
-      reason: 'SeveralPullRequests' as const,
-      why: `the run has ${merged.length} merged and ${open.length} open pull requests, and a run lands one`,
-    };
-  if (merged.length === 1) {
-    const oid = merged[0].mergeCommit?.oid;
-    if (!oid)
-      return {
-        pull: 'other' as const,
-        reason: 'Missing' as const,
-        about: merged[0],
-        why: `#${merged[0].number} is merged but names no merge commit: read ${merged[0].url}`,
-      };
-    run('git', ['fetch', 'origin']);
-    const parents = run('git', ['rev-list', '--parents', '-n', '1', oid]);
-    if (parents.status !== 0)
-      throw new Unread(`${short(oid)}, the merge commit of #${merged[0].number}, is not in this repository after a fetch`);
-    if (parents.out.trim().split(' ').length - 1 < 2)
-      return {
-        pull: 'other' as const,
-        reason: 'Squashed' as const,
-        about: merged[0],
-        why: `#${merged[0].number} landed as ${short(oid)}, which is not a merge commit: it was squashed or rebased`,
-      };
-    return { pull: 'merged' as const, pr: merged[0], oid };
-  }
-  if (open.length === 1) {
-    const conflicts = (open[0].mergeable ?? '').toUpperCase() === 'CONFLICTING';
-    return { pull: conflicts ? ('conflicting' as const) : ('open' as const), pr: open[0] };
-  }
-  return { pull: 'none' as const };
-}
-
-/**
- * What a condition written on GitHub is about: the run's one pull request, opened at its own page, or nothing where it has none or
- * several.
- * @param found How the run's pull requests stand.
- */
-function aboutOf(found: ReturnType<typeof pullOf>) {
-  const pr = 'pr' in found ? found.pr : 'about' in found ? found.about : undefined;
-  return pr ? { subject: `#${pr.number}`, link: pr.url } : {};
-}
-
 /** `commits` of the run's result branches the base lacks, one line each, as the merge's body: its subjects as git holds them. */
 const subjectsOf = (named: readonly Branch[], onto: string) =>
   named
@@ -335,12 +304,13 @@ function readGithub(served: ServedRun, given: Given, holder: string | undefined)
     given,
     repo: served.spec.repo,
     step: landStepOf(served),
+    gates: gatesBefore(served, landStepOf(served)),
   };
 }
 
 /**
  * What the program reads of the run's pull request for `turn` beyond `readGithub`: whether the base has a merge queue, whether the
- * run's branch changes a path the factory derives (asked only where it has one), and whether a head that takes the slot lacks the base.
+ * run lands alone (`landsAlone`, asked only where it has one), and whether a head that takes the slot lacks the base.
  * Under `landingParallel` a run that derives nothing takes no slot, as under a merge queue, but a conflicting head still takes it, so its
  * refresh refuses the conflict to a person rather than leave it waiting on a merge GitHub cannot make.
  * @param r What the pass read of the run's pull request.
@@ -350,30 +320,80 @@ function turnFacts(r: ReturnType<typeof readGithub>, given: Given) {
   const open = r.pr !== undefined && (r.found.pull === 'open' || r.found.pull === 'conflicting');
   const merging = open ? queueOf(r.pr!.number).queue !== 'none' : false;
   const queue = merging || (given.parallel && open && r.found.pull !== 'conflicting');
-  const derives = queue && derivesNamed(r, given);
+  const derives = queue && landsAlone(r, given);
   const lacks = (!queue || derives) && r.ours && r.pr !== undefined && lacksBase(r.onto, r.pr.headRefOid, retryLine(r.id));
   return { queue, merging, derives, lacks };
 }
 
 /**
- * Whether the run's head lands as it is, never brought up to the base: a base with a merge queue tests it there, a run that lands side by
- * side was tested merged with the base, and any other head holds the base after a fetch.
+ * Whether the run's head lands as it is, never brought up to the base: a base with a merge queue tests it there, but for what the merge
+ * could blend (`blendsOnQueue`), a run that lands side by side was tested merged with the base, and any other head holds the base after a
+ * fetch.
  * @param r What the pass read of the run's pull request, its own open one.
  * @param given What the program was started with.
  * @param queued The base has a merge queue.
  */
 function landsAsIs(r: ReturnType<typeof readGithub>, given: Given, queued: boolean) {
-  return queued || besideOthers(r, given) || !lacksBase(r.onto, r.pr!.headRefOid, retryLine(r.id));
+  if (queued) return !blendsOnQueue(r, given);
+  return besideOthers(r, given) || !lacksBase(r.onto, r.pr!.headRefOid, retryLine(r.id));
 }
+
+/** A head that is not the landing's to move: none to judge, or one already in the base's merge queue. */
+const AS_IS = { current: true, behind: false };
+
+/**
+ * Whether the head may land as it is, and whether the run first waits for the slot another holds, which on a base with a merge queue
+ * only a run that changes a derived path does.
+ * @param r What the pass read of the run's pull request, its own open one.
+ * @param given What the program was started with.
+ * @param q What was read of the base's merge queue.
+ */
+function beforeLanding(r: ReturnType<typeof readGithub>, given: Given, q: Queued) {
+  if (q.entry !== null) return AS_IS;
+  const queued = q.queue !== 'none';
+  return { current: landsAsIs(r, given, queued), behind: queued && r.held && derivesNamed(r, given) };
+}
+
+/** Whether the program queued the pull request on this try: `landed` is served with a code it writes only once it did. */
+const queuedIn = (landed: ServedCheck) => landed.condition?.status === 'Unknown' && QUEUED_REASONS.includes(landed.condition.reason ?? '');
+
+/**
+ * Whether the merge the base's queue would make of the head is one nothing judges: the base changed an accepted file too, or both changed
+ * a path the factory derives. Read on each pass, since the base moves between the turn and the queue.
+ * @param r What the pass read of the run's pull request.
+ * @param given What the program was started with.
+ */
+const blendsOnQueue = (r: ReturnType<typeof readGithub>, given: Given) =>
+  blendedOn(r).length > 0 || (derivesNamed(r, given) && derivesOf(r.onto, r.pr!.headRefOid, given.derives, 'base'));
 
 /**
  * Whether the run lands side by side (`landingParallel`): its pull request open, not conflicting, and its branch changing no derived
- * path, so it is merged as GitHub tested it merged with the base, behind the base or not.
+ * path nor an accepted file the base changed too, so it is merged as GitHub tested it merged with the base, behind the base or not.
  * @param r What the pass read of the run's pull request.
  * @param given What the program was started with.
  */
 function besideOthers(r: ReturnType<typeof readGithub>, given: Given) {
-  return given.parallel && r.found.pull === 'open' && !derivesNamed(r, given);
+  return given.parallel && r.found.pull === 'open' && !landsAlone(r, given);
+}
+
+/**
+ * Whether the run lands alone, brought up to the base first: its branch changes a path the factory derives, or a file accepted at one of
+ * its gates that the base changed too, whose merge the gate then reads.
+ * @param r What the pass read of the run's pull request.
+ * @param given What the program was started with.
+ */
+const landsAlone = (r: ReturnType<typeof readGithub>, given: Given) => derivesNamed(r, given) || blendedOn(r).length > 0;
+
+/**
+ * The accepted files the base changed too, as the remote has the base now, after a fetch; none where no gate of the run asks about files.
+ * @param r What the pass read of the run's pull request.
+ */
+function blendedOn(r: ReturnType<typeof readGithub>) {
+  if (r.gates.length === 0 || !r.pr) return [];
+  const fetched = run('git', ['fetch', 'origin']);
+  if (fetched.status !== 0)
+    throw new Unread(`\`git fetch origin\` failed, so the base the files are read against is unknown: ${fetched.err}`);
+  return blendedWith(r.gates, `origin/${r.onto}`, r.pr.headRefOid);
 }
 
 /**
@@ -607,46 +627,32 @@ function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: R
   };
 }
 
-/** The code of a place in the merge queue, from the state GitHub gives the entry; `Queued` where GitHub shows no entry yet. */
-const placeOf = (entry: Queued['entry']) => {
-  if (!entry) return 'Queued' as const;
-  if (entry.state === 'AWAITING_CHECKS') return 'Testing' as const;
-  if (entry.state === 'UNMERGEABLE') return 'Unmergeable' as const;
-  if (entry.state === 'QUEUED') return 'Queued' as const;
-  return 'Merging' as const;
-};
-
-/** Where a pull request stands in the merge queue, in words: its place, and the time GitHub estimates where it gives one. */
-function standsIn(pr: Pr, onto: string, entry: Queued['entry']) {
-  if (!entry) return `#${pr.number} is queued to merge into \`${onto}\`: GitHub shows no entry yet`;
-  const eta = entry.estimatedTimeToMerge ? `, about ${Math.max(1, Math.round(entry.estimatedTimeToMerge / 60))} min to merge` : '';
-  const doing = {
-    QUEUED: 'waits behind the pull requests ahead of it',
-    AWAITING_CHECKS: 'is in a merge group whose checks are running',
-    MERGEABLE: 'passed the merge group and is merging',
-    LOCKED: 'is locked while the merge completes',
-    UNMERGEABLE: 'cannot be merged now, and GitHub may remove it',
-  }[entry.state];
-  return `#${pr.number} is at position ${entry.position} of the merge queue of \`${onto}\` and ${doing}${eta}: ${pr.url}`;
-}
-
-/** What `landed` waits on, in words and with its code, at the run's own head. */
-function whyWait(
-  r: ReturnType<typeof readGithub>,
-  pushing: boolean,
-  ci: { ci: string; words: string },
-  mergeable: string,
-  q: Queued,
-  queued: boolean,
-) {
+/**
+ * What `landed` waits on, in words and with its code, at the run's own head: a push, the queue, a person's yes for a file, the slot, ci, a
+ * gate that has not read the head yet, then GitHub.
+ */
+function whyWait({ r, pushing, ci, mergeable, q, enqueued, accepted, current, behind }: ReturnType<typeof readLanded>) {
   const pr = r.pr!;
   if (pushing)
     return {
       reason: 'AwaitingPush' as const,
       message: `GitHub still shows #${pr.number} at ${short(pr.headRefOid)}, and \`${pr.headRefName}\` is pushed past it: waiting for GitHub to show the push`,
     };
-  if (queued) return { reason: placeOf(q.entry), message: standsIn(pr, r.onto, q.entry) };
+  if (q.entry !== null || (enqueued && !q.removed)) return { reason: placeOf(q.entry), message: standsIn(pr, r.onto, q.entry) };
+  const { owed, ...files } = awaitingFiles(
+    r.id,
+    r.gates,
+    r.named.filter((it) => it.branch === pr.headRefName),
+  );
+  if (!accepted && owed) return files;
+  if (behind)
+    return {
+      reason: 'Behind' as const,
+      message: `waiting behind ${r.holder}, which is landing: #${pr.number} changes a derived file, gave the slot up while it waited for files, and takes it again before it is queued`,
+    };
+  if (!accepted && !current) return files;
   if (ci.ci === 'pending') return { reason: 'AwaitingCi' as const, message: `${ci.words}: waiting for ci on the head that lands` };
+  if (!accepted) return files;
   return {
     reason: 'AwaitingMergeable' as const,
     message: `GitHub has not yet said whether #${pr.number} can be merged (\`${mergeable || 'unknown'}\`): waiting for it to compute the merge`,
@@ -662,13 +668,15 @@ function queueOfOpen(r: ReturnType<typeof readGithub>) {
 /**
  * What the program reads of the run's pull request for `landed`: what `landWrite` asks, and the words that say why it waits or refused.
  * Whether the head holds the base is read after a fetch, and ci at the head only where it does: a head the base moved past is brought up
- * before ci is asked of it, unless the base has a merge queue, which tests the head on the base itself.
+ * before ci is asked of it, unless the base has a merge queue, which tests the head on the base itself. What that merge could blend, and
+ * whether another run holds the slot a derived path needs, are read until the pull request is queued.
  * @param served The served run.
  * @param given What the program was started with.
  * @param waiting The `landed` check as served, whose reason says whether the program queued the pull request on this try.
+ * @param holder Another run that holds the landing's slot, where one does.
  */
-function readLanded(served: ServedRun, given: Given, waiting: ServedCheck) {
-  const r = readGithub(served, given, undefined);
+function readLanded(served: ServedRun, given: Given, waiting: ServedCheck, holder: string | undefined) {
+  const r = readGithub(served, given, holder);
   const pr = r.pr;
   const merged = r.found.pull === 'merged';
   const head = ('oid' in r.found ? r.found.oid : pr?.headRefOid) ?? '';
@@ -677,10 +685,10 @@ function readLanded(served: ServedRun, given: Given, waiting: ServedCheck) {
   const pushing = pr !== undefined && !merged && !r.ours && pushedPast(pr, r.named);
   const judge = pr !== undefined && !merged && r.ours && left.length === 0;
   const q = queueOfOpen(r);
-  const enqueued = waiting.condition?.status === 'Unknown' && QUEUED_REASONS.includes(waiting.condition.reason ?? '');
-  const current = !judge || landsAsIs(r, given, q.queue !== 'none');
+  const enqueued = queuedIn(waiting);
+  const { current, behind } = judge && !enqueued ? beforeLanding(r, given, q) : AS_IS;
   const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge' };
-  return { r, head, left, mergeable, pushing, ci, current, q, enqueued };
+  return { r, head, left, mergeable, pushing, ci, current, behind, q, enqueued, accepted: acceptedAt(r.gates, head) };
 }
 
 /**
@@ -720,15 +728,15 @@ function queuedOn(pr: Pr, q: Queued, onto: string, id: string) {
 }
 
 /** What the program does for `landed` on GitHub, and the condition it writes, about the run's pull request. */
-function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean) {
-  const read = readLanded(served, given, waiting);
+function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, holder: string | undefined, due: boolean) {
+  const read = readLanded(served, given, waiting, holder);
   const said = landedMade(served, waiting, given, due, read);
   return said && ({ ...said, ...aboutOf(read.r.found) } satisfies Written<'github', 'landed'>);
 }
 
 /** What the program does for `landed` on GitHub once the pull request is read, and what it says of it. */
 function landedMade(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean, read: ReturnType<typeof readLanded>) {
-  const { r, head, left, mergeable, pushing, ci, current, q, enqueued } = read;
+  const { r, head, left, mergeable, pushing, ci, current, behind, q, enqueued, accepted } = read;
   const act = landWrite({
     due,
     decided: decidedIn(waiting),
@@ -740,9 +748,11 @@ function landedMade(served: ServedRun, waiting: ServedCheck, given: Given, due: 
     current,
     leftOut: left.length > 0,
     queue: q.queue,
+    behind,
     entry: q.entry !== null,
     enqueued,
     removed: q.removed !== null,
+    accepted,
   });
   if (act === 'nothing') return undefined;
   if (act === 'pass')
@@ -751,8 +761,7 @@ function landedMade(served: ServedRun, waiting: ServedCheck, given: Given, due: 
       reason: 'Merged' as const,
       message: `#${r.pr?.number} is merged as ${short(head)}, a merge commit holding every result branch. ${forwarded(served.spec.repo, r.onto)}`,
     };
-  if (act === 'wait')
-    return { status: 'Unknown' as const, ...whyWait(r, pushing, ci, mergeable, q, q.entry !== null || (enqueued && !q.removed)) };
+  if (act === 'wait') return { status: 'Unknown' as const, ...whyWait(read) };
   if (act === 'refresh') {
     const pr = r.pr!;
     return broughtUp(
@@ -875,6 +884,37 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
   };
 }
 
+/** The wait of a landing in the checkout on a gate that has yet to accept what it would merge. */
+function awaitingHere(id: string, gates: readonly Gate[], named: readonly Branch[]) {
+  const { owed: _, ...files } = awaitingFiles(id, gates, named);
+  return { status: 'Unknown' as const, ...files };
+}
+
+/**
+ * The work sent back to merge its base, nothing staged, for accepted files the base changed too: git would merge each into a content the
+ * gate never read.
+ * @param served The served run.
+ * @param onto The base branch.
+ * @param blended The files.
+ */
+function blendedBack(served: ServedRun, onto: string, blended: readonly string[]) {
+  const id = served.metadata.name;
+  const what = `\`${onto}\` changed ${blended.length === 1 ? 'an accepted file' : 'accepted files'} too: ${filesSaid(blended)}`;
+  return sentBack(
+    id,
+    landStepOf(served),
+    {
+      cause: 'conflict',
+      conflicts: blended,
+      said: `${what}.\nMerge \`${onto}\`, keep both meanings in each file named, and change nothing else: a person accepts what the merge makes of it.`,
+    },
+    {
+      message: `${what}. Merged as they stand, they would land with a content nobody accepted, so nothing is merged.\n${retryLine(id)}`,
+      reason: 'Conflicting',
+    },
+  );
+}
+
 /** What the program does for `landed` with no remote, and the condition it writes. */
 function landedHere(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean) {
   const id = served.metadata.name;
@@ -888,7 +928,10 @@ function landedHere(served: ServedRun, waiting: ServedCheck, given: Given, due: 
     );
   const on = leftOut(named, onto).length === 0;
   const { checkout, why } = checkoutOf(repo, onto, named);
-  const act = localWrite({ due, decided: decidedIn(waiting), onBase: on, checkout });
+  const gates = gatesBefore(served, landStepOf(served));
+  const accepted = acceptedHere(gates, named);
+  const blended = on ? [] : [...new Set(named.flatMap((it) => blendedWith(gates, onto, it.tip)))];
+  const act = localWrite({ due, decided: decidedIn(waiting), onBase: on, checkout, accepted, blended: blended.length > 0 });
   if (act === 'nothing') return undefined;
   if (act === 'abort') {
     run('git', ['merge', '--abort'], repo);
@@ -905,6 +948,8 @@ function landedHere(served: ServedRun, waiting: ServedCheck, given: Given, due: 
       message: `every commit of \`wf/${id}/\` is on \`${onto}\` in ${repo}, by its patch, at ${short(run('git', ['rev-parse', onto], repo).out.trim())}`,
     };
   }
+  if (act === 'wait' && checkout === 'ready') return awaitingHere(id, gates, named);
+  if (act === 'sendBack') return blendedBack(served, onto, blended);
   if (act === 'wait')
     return {
       status: 'Unknown' as const,
@@ -919,7 +964,7 @@ function actOn(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', giv
   const waiting = waitOn(step, name);
   if (!waiting) return undefined;
   if (name === 'turn') return turnOf(served, waiting, given, holder, true);
-  if (given.github) return landedOn(served, waiting, given, true);
+  if (given.github) return landedOn(served, waiting, given, holder, true);
   return landedHere(served, waiting, given, true) satisfies Written<'local', 'landed'> | undefined;
 }
 
@@ -948,7 +993,8 @@ function settle(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', gi
     if (!written) return;
     write(id, step, waitOn(step, name)!, name, written);
     if (name === 'turn' && written.status === 'True' && written.reason !== 'Parallel') holders.add(id);
-    if (name === 'landed' && (written.status !== 'Unknown' || written.reason === SENT_BACK)) holders.delete(id);
+    if (name === 'landed' && (written.status !== 'Unknown' || FREES_SLOT.includes(written.reason))) holders.delete(id);
+    else if (name === 'landed' && takesSlot(step)) holders.add(id);
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
     process.stderr.write(`nemia land: ${id} ${step.name} ${name}: ${err.message}\n`);

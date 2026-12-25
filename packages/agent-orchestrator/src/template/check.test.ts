@@ -441,6 +441,11 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(step('retries: x'), design, ['retries'], 'retries');
     assertRefused(step('gate: maybe'), design, ['gate'], 'gate');
     assertRefused(step('gate: { role: signer }'), design, ['gate'], 'signer');
+    const FILLED = '${{ settings.check }}';
+    const files = (gate: string) => step(`gate: { ${gate} files: { paths: "${FILLED}", changes: "modified ${FILLED}" } }`);
+    assert.deepEqual(files(''), []);
+    assertRefused(files('role: signer,'), design, ['gate'], 'signer');
+    assertRefused(step('gate: { files: { paths: "${{ settings.check }}", changes: renamed } }'), design, ['gate'], 'renamed');
     assertRefused(step('route: vote'), design, ['route'], 'route');
     assertRefused(step('checkFailurePolicy: nope'), design, ['checkFailurePolicy'], 'checkFailurePolicy');
     assertRefused(step('checks: [ { run: x } ]'), design, ['checks'], 'name');

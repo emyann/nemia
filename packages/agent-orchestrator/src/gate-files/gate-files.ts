@@ -189,7 +189,7 @@ export const declinedWords = (gate: string, message: string | undefined, decline
 
 /**
  * The files a gate asks about, as the Run object and `nemia decide` serve them: each still owed a yes or accepted by the approval that
- * stands, or why they are not read. Undefined for a gate that asks about no file.
+ * stands, those accepted earlier in the run (`kept`), or why they are not read. Undefined for a gate that asks about no file.
  * @param run The run's record.
  * @param step The gated step.
  * @param approval The approval of the try the step is on, undefined where none stands.
@@ -204,6 +204,7 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
     base: read?.base ?? null,
     head: read?.head ?? null,
     items: (read?.owed ?? []).map((f) => ({ ...f, accepted: yes.some((a) => a.path === f.path && a.content === f.content) })),
+    ...(record?.filesAccepted?.length ? { kept: record.filesAccepted } : {}),
     message:
       read !== undefined
         ? null

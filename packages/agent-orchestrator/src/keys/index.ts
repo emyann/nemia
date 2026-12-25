@@ -14,6 +14,7 @@ export {
   DENIALS,
   denialsOf,
   dollarsOf,
+  gateDraftOf,
   gateOf,
   harnessOf,
   outputOf,

@@ -26,6 +26,6 @@ export default {
     await expectVisible(page.locator(`[data-add-on-page="${ADD_ON}"] [data-add-on-place]`).first(), 'the step it inserts');
     await page.goto(new URL('/add-ons', page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    for (const name of [ADD_ON, 'approve-candidates']) await expectVisible(page.locator(`[data-add-on="${name}"]`), `${name} listed`);
+    for (const name of [ADD_ON, 'accept-files']) await expectVisible(page.locator(`[data-add-on="${name}"]`), `${name} listed`);
   },
 } satisfies PageSpec;

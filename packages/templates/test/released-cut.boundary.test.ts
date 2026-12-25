@@ -243,6 +243,20 @@ test("a minor its own starting add-on needs lands over the last minor's base, wh
   assert.deepEqual(apart(at.ws), [], 'the record is sound on the merged tree');
 });
 
+test('a template the branch took away is recorded no more', () => {
+  const at = world();
+  ok(at.root, 'checkout', '-q', '-b', 'b');
+  ok(at.root, 'rm', '-rq', `${WS}/add-ons/security-review`);
+  ok(at.root, 'commit', '-q', '-m', 'an add-on goes');
+  ok(at.root, 'checkout', '-q', 'main');
+  elsewhere(at.root, 'the base moved');
+  ok(at.root, 'checkout', '-q', 'b');
+  assert.equal(mergeBase(at.root), 0);
+  const ran = cut(at.root);
+  assert.equal(ran.code, 0, ran.err);
+  assert.deepEqual(Object.keys(record(at.ws)).sort(), templatesIn(at.ws));
+});
+
 test('a base that moved and touched no template keeps its record byte for byte', () => {
   const at = world();
   ok(at.root, 'checkout', '-q', '-b', 'b');

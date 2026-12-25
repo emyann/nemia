@@ -1,0 +1,13 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: file-approver
+  description: "Accept or decline the files a run changed under acceptPaths, before it lands. The owner always may; bind a user to it to let them."
+spec:
+  rules:
+    - resources: [gates/answer]
+      resourceNames: [file-approver]
+      verbs: [create]
+    - resources: [runs/approve, runs/retry]
+      resourceNames: []
+      verbs: [create]

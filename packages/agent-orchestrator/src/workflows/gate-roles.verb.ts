@@ -46,7 +46,9 @@ export const gateRolesJudged = Effect.fnUntraced(function* (
   const named = yield* tried(() =>
     steps.flatMap((step) => {
       const read = gateDrafted(step.name, gateOf(step));
-      return typeof read === 'object' && read.role !== undefined ? [{ step: step.name, role: read.role }] : [];
+      return typeof read === 'object' && read.role !== undefined && !read.role.includes('${{')
+        ? [{ step: step.name, role: read.role }]
+        : [];
     }),
   );
   if (named.length === 0) return;

@@ -743,7 +743,7 @@ export const GateChanges = Schema.Array(
 
 /**
  * The files a gate asks a yes for (`gateFilesServed`, gate-files.ts), read from the run's branch against its base: each still to be
- * accepted, or accepted by the approval that stands. A file accepted before, at the content it has, is not listed.
+ * accepted, or accepted by the approval that stands. A file accepted before, at the content it has, is not listed, and is in `kept`.
  */
 export const GateFiles = Schema.Struct({
   base: NullString.annotate({ description: 'The commit of the base branch the files are compared with; null while they are not read.' }),
@@ -761,6 +761,17 @@ export const GateFiles = Schema.Struct({
       accepted: Schema.Boolean.annotate({ description: 'Whether the approval that stands accepted the file at this content.' }),
     }),
   ).annotate({ description: 'The files the gate lists; empty where none is still to be accepted.' }),
+  kept: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        path: Schema.String.annotate({ description: "The file's path from the root of the repository." }),
+        content: NullString.annotate({ description: "What names the file's content as it was accepted; null for a removed file." }),
+      }),
+    ).annotate({
+      description:
+        'The files accepted earlier in the run, each at the content it had then, which the gate asks about no more at that content; absent where there is none.',
+    }),
+  ),
   message: NullString.annotate({ description: 'Why the files are not read yet, the gate holding until they are; null once they are.' }),
 });
 export type GateFiles = typeof GateFiles.Type;

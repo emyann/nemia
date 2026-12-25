@@ -1,10 +1,9 @@
 /**
  * The add-ons this workspace ships, as a factory made from sdlc gets them: each passes `nemia template lint` alone and in sdlc, and both
  * attached by `nemia factory upgrade --add-on`, one after the other, give build and quick the security review before the review and the
- * approve-candidates step after it, each handed what it consumes and filled by its agent, with the landing after them and the factory's
- * own command in the approval's, the landing being the one a factory starts with. Detached, the tree is a plain factory's, file for
- * file. What sdlc is by itself is `sdlc.test.ts`, and what
- * the approval does in a repository `approve.boundary.test.ts`.
+ * accept-files step after it, its gate asking about the factory's own paths, with the landing after them, the one a factory starts with.
+ * The role that gate names comes with the add-on and is bound to nobody. Detached, the tree is a plain factory's, file for file. What
+ * sdlc is by itself is `sdlc.test.ts`, and what the gate holds in a run `accept-files.boundary.test.ts`.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -21,8 +20,10 @@ const COPY = copyOf(SDLC);
 const OTHERS = NAMES.filter((name) => !name.endsWith('-landing'));
 const ATTACHED = OTHERS.map((name) => copyOf(path.join(ADD_ONS, name)));
 const attach = ATTACHED.map((dir) => ['--add-on', dir]);
-const SETS = ['approveCommand=node x/approve.ts', 'approveCommandMemoryRequest=300Mi', 'lightMemoryRequest=768Mi'];
+const SETS = ['acceptPaths=docs/** *.lock', 'acceptAdded=true'];
 const SET = SETS.flatMap((one) => ['--set', one]);
+/** What the gate asks about under those settings. */
+const GATED = { paths: ['docs/**', '*.lock'], changes: ['modified', 'removed', 'added'] };
 const TREES = await rendered([
   { name: 'plain', template: COPY },
   { name: 'both', template: COPY, upgrades: attach.map((words, i) => (i === 0 ? [...words, ...SET] : words)) },
@@ -52,49 +53,46 @@ test('each add-on passes the lint alone, and in sdlc where a landing is not left
   for (const name of NAMES)
     for (const words of [[], ['--template', SDLC]]) {
       const linted = nemia(env, 'template', 'lint', path.join(ADD_ONS, name), ...words);
-      if (name === 'approve-candidates' && words.length) {
-        assert.notEqual(linted.code, 0, 'the approval goes before the landing, and sdlc alone has none');
+      if (name === 'accept-files' && words.length) {
+        assert.notEqual(linted.code, 0, 'the gate goes before the landing, and sdlc alone has none');
         assert.match(linted.err, /no step land/);
       } else assert.equal(linted.code, 0, `${name} ${words.join(' ')}: ${linted.err}`);
     }
 });
 
-test('attached together, build and quick are read for security before the review and have their candidates approved after it, then land', () => {
+test('attached together, build and quick are read for security before the review and wait for their files to be accepted after it, then land', () => {
   for (const workflow of ['build', 'quick']) {
     const steps = loaded('both', workflow);
     const step = (name: string) => steps.find((one) => one.name === name) ?? assert.fail(`${workflow} has ${name}`);
     const after = (name: string) => step(name).after;
     assert.deepEqual(
-      [after('security-review'), after('approve-candidates'), after('land')],
-      [['implement'], ['review'], ['approve-candidates']],
+      [after('security-review'), after('accept-files'), after('land')],
+      [['implement'], ['review'], ['accept-files']],
       workflow,
     );
     assert.ok(after('review').includes('security-review'), `${workflow}: the review waits for the risks`);
     const handed = inputGraphOf(steps).edges.filter((edge) => edge.kind === 'consumes');
     const hands = (from: string, to: string) => handed.find((edge) => edge.from === from && edge.to === to)?.thing;
-    assert.deepEqual(
-      [hands('implement', 'security-review'), hands('security-review', 'review'), hands('review', 'approve-candidates')],
-      ['change', 'risks', 'findings'],
-      workflow,
-    );
+    assert.deepEqual([hands('implement', 'security-review'), hands('security-review', 'review')], ['change', 'risks'], workflow);
     const agentOf = (name: string) => {
       const { agent } = step(name);
       return typeof agent === 'object' ? agent.name : agent;
     };
-    assert.deepEqual([agentOf('security-review'), agentOf('approve-candidates')], ['security-reviewer', 'grace'], workflow);
-    assert.match(step('approve-candidates').run ?? '', /approve\.ts" --command "node x\/approve\.ts"/);
+    assert.equal(agentOf('security-review'), 'security-reviewer', workflow);
+    const { gate, gateRole, gateFiles } = step('accept-files');
+    assert.deepEqual([gate, gateRole, gateFiles], [true, 'file-approver', GATED], workflow);
     const review = fs.readFileSync(path.join(factoryOf('both').tree, 'workflows', workflow, 'review.md'), 'utf8');
-    for (const said of ['**Risks:', '**Candidates:']) assert.ok(review.includes(said), `${workflow}: the review is told ${said}`);
+    for (const said of ['**Risks:', '**Files a person accepts:'])
+      assert.ok(review.includes(said), `${workflow}: the review is told ${said}`);
   }
 });
 
-test("the approval asks its own setting's memory, and attaching it changes no other step's ask", () => {
-  for (const workflow of ['build', 'quick']) {
-    const asks = (name: string) => new Map(loaded(name, workflow).map((step) => [step.name, step.memoryRequest]));
-    const [plain, both] = [asks('plain'), asks('both')];
-    assert.equal(both.get('approve-candidates'), '300Mi', `${workflow}: approveCommandMemoryRequest, not lightMemoryRequest`);
-    for (const [step, asked] of plain) assert.equal(both.get(step), asked, `${workflow}/${step}`);
-  }
+test('the role the gate names comes with the add-on and is bound to nobody', () => {
+  const { tree } = factoryOf('both');
+  const held = filesUnder(tree).filter((file) => /^(cluster)?roles?(binding)?s?\//.test(file));
+  assert.ok(held.includes('roles/file-approver/role.yaml'));
+  const naming = held.filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').includes('file-approver'));
+  assert.deepEqual(naming, ['roles/file-approver/role.yaml'], 'no binding hands it to anyone');
 });
 
 test("detached again, the tree is a plain factory's, file for file", () => {

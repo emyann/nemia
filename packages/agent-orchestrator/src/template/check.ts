@@ -15,7 +15,7 @@ import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES, readKeys, refuseFenceBlock, typ
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { isReadme, isWorkflowPage, splitFrontmatter, type HarnessPassed } from '../step/step.ts';
 import { pageSuggestions, workflowPageParts } from '../folder/folder.ts';
-import { budgetOf, countOf, gateOf, givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
+import { budgetOf, countOf, gateDraftOf, givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { routeOf } from '../route/index.ts';
 import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
 import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.ts';
@@ -508,7 +508,8 @@ function stepRefusals(folder: ReadFolder, held: Held) {
 
 /**
  * The values of a step file's keys that hold no expression, read by the loader's own readers: a budget, a count, a gate, a route, a
- * failure policy and the checks, each refused at its key where the loader would refuse it when a run loads the workflow.
+ * failure policy and the checks, each refused at its key where the loader would refuse it when a run loads the workflow. A gate written
+ * as a map is read whatever expressions its role, paths or changes hold (`gateDraftOf`).
  * @param step The step as read.
  */
 function valueRefusals(step: ReadStep) {
@@ -519,7 +520,6 @@ function valueRefusals(step: ReadStep) {
   };
   const readers: Array<[string, (value: string) => unknown]> = [
     ['budget', (v) => budgetOf(step.name, v)],
-    ['gate', (v) => gateOf(step.name, v)],
     ['route', (v) => routeOf(step.name, v)],
     ['checkFailurePolicy', (v) => checkFailurePolicyOf(step.name, v)],
     ['rounds', (v) => countOf(step.name, 'rounds', v)],
@@ -527,11 +527,12 @@ function valueRefusals(step: ReadStep) {
     ['deadlineSeconds', (v) => countOf(step.name, 'deadlineSeconds', v)],
     ['checks', (v) => checksOf(step.name, held('check'), v)],
   ];
-  return readers.flatMap(([key, read]) => {
-    const value = held(key);
+  const gate = keys.gate?.startsWith('{') ? keys.gate : held('gate');
+  const read = readers.map(([key, by]) => [key, by, held(key)] as const);
+  return [...read, ['gate', (v: string) => gateDraftOf(step.name, v), gate] as const].flatMap(([key, by, value]) => {
     if (value === undefined) return [];
     try {
-      read(value);
+      by(value);
       return [];
     } catch (err) {
       return [{ file: step.file, at: [key], message: err instanceof Error ? err.message : String(err) }] satisfies Refusal[];

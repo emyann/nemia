@@ -94,10 +94,29 @@ const waiting = (name: string, served?: Served) => ({
   },
 });
 
-/** One served run: its review step in `workspace` on its result branch, and its land step checking on `land`. */
+/** The files a gate asks about, as the api serves them on its step: the head it read, those it lists, and those accepted before. */
+export type Files = {
+  head: string | null;
+  items: { path: string; accepted: boolean }[];
+  kept?: { path: string }[];
+};
+
+/**
+ * One served run: its review step in `workspace` on its result branch, and its land step checking on `land`, a step whose gate asks about
+ * `files` between the two where a test gives them.
+ */
 export function served(
   id: string,
-  over: { repo: string; workspace: string | null; startedAt: string; brief?: string; github?: boolean; land?: Land; base?: string },
+  over: {
+    repo: string;
+    workspace: string | null;
+    startedAt: string;
+    brief?: string;
+    github?: boolean;
+    land?: Land;
+    base?: string;
+    files?: Files;
+  },
 ) {
   const land = over.land ?? {};
   const github = over.github ?? true;
@@ -106,7 +125,16 @@ export function served(
     : [waiting('landed', land.landed)];
   return {
     metadata: { name: id },
-    spec: { repo: over.repo, branch: over.base ?? 'main', brief: over.brief ?? 'Add the thing\n\nWith its reasons.' },
+    spec: {
+      repo: over.repo,
+      branch: over.base ?? 'main',
+      brief: over.brief ?? 'Add the thing\n\nWith its reasons.',
+      steps: [
+        { name: 'review', after: [] },
+        ...(over.files ? [{ name: 'publish', after: ['review'] }] : []),
+        { name: 'land', after: [over.files ? 'publish' : 'review'] },
+      ],
+    },
     status: {
       startedAt: over.startedAt,
       steps: [
@@ -119,6 +147,20 @@ export function served(
           check: null,
           checks: [],
         },
+        ...(over.files
+          ? [
+              {
+                name: 'publish',
+                status: 'succeeded',
+                workspace: null,
+                branch: null,
+                current: { try: 1 },
+                check: null,
+                checks: [],
+                gate: { files: over.files },
+              },
+            ]
+          : []),
         { name: 'land', status: 'checking', workspace: null, branch: null, current: { try: 1 }, check: null, checks },
       ],
     },
@@ -311,6 +353,13 @@ export function commit(repo: string, files: Record<string, string>, subject: str
 /** The file the factory's command derives, both sides of a fixture changing it apart. */
 export const DERIVED = 'derived.json';
 
+/** A text file of nine lines, which a branch and the base can each change with nothing to resolve. */
+export const DOC = 'doc.md';
+
+/** The nine lines of `DOC`, those `changed` numbers written as it says. */
+export const docWith = (changed: Record<number, string>) =>
+  Array.from({ length: 9 }, (_, i) => `${changed[i + 1] ?? `line ${i + 1}`}\n`).join('');
+
 /** The result branch of the run `id`. */
 export const resultOf = (id: string) => `wf/${id}/run`;
 
@@ -340,6 +389,7 @@ export function world(moved: Moved, ids: string[] = ['r-1']) {
       'a.ts': 'export const a = 1;\n',
       [DERIVED]: '{ "v": 0 }\n',
       'other.txt': 'zero\n',
+      [DOC]: docWith({}),
       '.github/workflows/ci.yml': 'name: ci\n',
       '.gitignore': 'deps/\n',
     },

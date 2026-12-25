@@ -183,8 +183,7 @@ export const judging = Effect.fn('prune.judging')(function* (
 });
 
 /**
- * What removing a ready run's worktrees frees, each (`freedBytes`, the run's worktrees as one set: a worktree's `node_modules` is main's
- * files hardlinked, which cost its directories alone while main still holds them, and the blocks of any main has since replaced), and
+ * What removing a ready run's worktrees frees, each (`freedBytes`, the run's worktrees as one set, each with its own packages), and
  * its files directory, alone.
  */
 export const sized = Effect.fn('prune.sized')(function* (ready: Ready) {

@@ -805,13 +805,6 @@
       }
     },
     {
-      "files": ["packages/agent-orchestrator/src/workspace/worktree.store.ts"],
-      "rules": {
-        "complexity": ["error", { "max": 21 }],
-        "sonarjs/cognitive-complexity": ["error", 25]
-      }
-    },
-    {
       "files": ["packages/agent-runtime/src/a2a/client.ts"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 96, "skipBlankLines": true, "skipComments": true }]

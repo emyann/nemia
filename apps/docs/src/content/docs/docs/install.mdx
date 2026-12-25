@@ -306,8 +306,9 @@ git's own message and the setup to do, and no factory is created.
 
 The daemon installs the clone's npm dependencies the first time a run creates a worktree from it, and again whenever its
 `package-lock.json` is newer than its `node_modules`, using `npm install --no-save`. You never run `npm ci` by hand, and each
-worktree hard-links the clone's packages instead of installing its own. This adds about a minute to the first worktree after each
-lockfile change, and takes one `node_modules` on disk. A failed install is retried at the next worktree, and meanwhile the step is
+worktree gets its own copy of the clone's packages, so what a step changes there reaches no other run. This adds about a minute to the
+first worktree after each lockfile change. Each worktree in use takes the disk of one `node_modules`, or almost none on a filesystem
+that clones files, such as APFS or Btrfs. A failed install is retried at the next worktree, and meanwhile the step is
 told to run `npm ci`. If a repository's install needs an environment variable (for an install script), set it in the daemon's
 environment. An install runs inside the wall, as a step's checks do: it writes only the folder it installs and a cache of its own, and
 doesn't see your home, so an `~/.npmrc` isn't read. Put a private registry's settings in the repository, or list the file in

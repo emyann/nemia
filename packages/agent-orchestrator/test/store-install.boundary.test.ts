@@ -1,6 +1,6 @@
 /**
  * What a step's worktree is given when it is cut, on git and npm for real: what `.worktreeinclude` lists from the main checkout, a
- * `node_modules` of its own by hard links or by `npm ci`, the lines `nemia start` and `nemia start <folder>` refuse, a worktree a
+ * `node_modules` of its own by a copy or by `npm ci`, the lines `nemia start` and `nemia start <folder>` refuse, a worktree a
  * dying pass left, read by its `.git`, a cancel that lands while a worktree is cut, and a tree installed again from the lockfile its
  * branch moved to before a check or a try is filed in it. An install is a task of the engine, which this file's board runs as it is
  * filed, on npm for real and with no wall (`walled-install.boundary.test.ts` has the wall), so the pass after it reads its end. The
@@ -11,7 +11,7 @@
  */
 import { runIds, runRecord, runText } from '../testing.ts';
 import { refusedFor } from './assessed.ts';
-import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
+import { beforeAll, describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -253,7 +253,7 @@ const pastInstalls = async (e: import('agent-runtime').EngineShape, id: string, 
 /** `nemia start` as a person types it: worktrees, the default. */
 const isolated = async (repo: string) => await runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder() }));
 
-test("a step's worktree gets what .worktreeinclude lists from the main checkout — a file, a directory — and a node_modules of its own, never a copy", async () => {
+test("a step's worktree gets what .worktreeinclude lists from the main checkout — a file, a directory — and a node_modules of its own, provisioned and never taken as listed", async () => {
   const repo = aNodeRepo(
     ['# what a worktree needs', '/.env.local', 'config/local/', 'node_modules', 'missing.txt', 'escape', 'notes.txt', ''].join('\n'),
   );
@@ -292,13 +292,13 @@ test("a step's worktree gets what .worktreeinclude lists from the main checkout 
 
   assert.ok(
     fs.lstatSync(path.join(wt, 'node_modules')).isDirectory(),
-    "`node_modules` was listed, and is not a copy: a directory of the worktree's own",
+    "`node_modules` was listed, and is provisioned: a directory of the worktree's own",
   );
   assert.ok(fs.lstatSync(path.join(wt, 'node_modules/third')).isDirectory());
   assert.equal(
-    fs.statSync(path.join(wt, 'node_modules/third/index.js')).ino,
-    fs.statSync(path.join(repo, 'node_modules/third/index.js')).ino,
-    "main's packages are hardlinked into it",
+    fs.readFileSync(path.join(wt, 'node_modules/third/index.js'), 'utf8'),
+    "module.exports = 'third';\n",
+    "with main's packages",
   );
   assert.equal(
     fs.realpathSync(path.join(wt, 'node_modules/x')),
@@ -316,22 +316,7 @@ test("a step's worktree gets what .worktreeinclude lists from the main checkout 
   assert.ok(escaped.endsWith('outside the repository'), escaped);
   assert.ok(ignored.startsWith('implement: .worktreeinclude: refused "notes.txt"'), ignored);
   assert.ok(ignored.includes('is not gitignored'), ignored);
-  assert.doesNotMatch(tasks.get(`${run.id}-implement`)!.spec.brief, /npm ci/, 'links cost nothing, and the brief says nothing of them');
-});
-
-test("a worktree whose main packages could only be linked — its store on another filesystem — says so in the run's notes: a fenced step's reads under them are denied", async () => {
-  const run = await isolated(aNodeRepo());
-  // oxlint-disable-next-line landmines-testing/no-test-doubles -- EXDEV, which one scratch disk cannot give
-  vi.spyOn(fs, 'linkSync').mockImplementation(() => {
-    throw Object.assign(new Error("EXDEV: cross-device link not permitted, link 'a' -> 'b'"), { code: 'EXDEV', syscall: 'link' });
-  });
-  const { e } = board();
-  const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
-  const wt = runRecord(ROOT, run.id).steps.implement.workspace!;
-  assert.ok(fs.lstatSync(path.join(wt, 'node_modules/third')).isSymbolicLink());
-  assert.deepEqual(pass.notes, [
-    "implement: node_modules: main's packages linked, not hardlinked — EXDEV: cross-device link not permitted, link 'a' -> 'b'; a fenced step's reads under it leave its worktree and are denied",
-  ]);
+  assert.doesNotMatch(tasks.get(`${run.id}-implement`)!.spec.brief, /npm ci/, 'the brief says nothing of a tree that was copied');
 });
 
 test('nemia start refuses a .worktreeinclude line outside the repository, by name, before a run is written', async () => {
@@ -546,12 +531,12 @@ const failingNpm = (t: TestContext) => {
   return { calls };
 };
 
-/** Whether a worktree's `node_modules` was made from its checkout's tree — hardlinked, its workspace package its own — and not by npm. */
-const linkedFromCheckout = (wt: string, pkg = 'x') =>
+/** Whether a worktree's `node_modules` was made from its checkout's tree — copied, its workspace package its own — and not by npm. */
+const copiedFromCheckout = (wt: string, pkg = 'x') =>
   !fs.existsSync(path.join(wt, 'node_modules/.package-lock.json')) &&
   fs.realpathSync(path.join(wt, 'node_modules', pkg)) === fs.realpathSync(path.join(wt, 'packages', pkg));
 
-describe('a clone nobody installed is installed at its first cut, its worktree hardlinked from it; a later cut installs nothing; a lockfile the clone follows to is installed into it, not into each worktree', () => {
+describe('a clone nobody installed is installed at its first cut, its worktree given a copy of it; a later cut installs nothing; a lockfile the clone follows to is installed into it, not into each worktree', () => {
   let clone!: string;
   let first!: import('../src/start/start.verb.ts').StartedRun;
   let e!: import('agent-runtime').EngineShape;
@@ -566,7 +551,7 @@ describe('a clone nobody installed is installed at its first cut, its worktree h
     assert.deepEqual(pass.filed, ['implement']);
     assert.ok(fs.lstatSync(path.join(clone, 'node_modules')).isDirectory(), 'the clone has a node_modules of its own now');
     wt = runRecord(ROOT, first.id).steps.implement.workspace!;
-    assert.ok(linkedFromCheckout(wt), "the worktree's is the clone's, hardlinked: no npm ci of its own");
+    assert.ok(copiedFromCheckout(wt), "the worktree's is a copy of the clone's: no npm ci of its own");
     assert.equal(pass.notes.length, 1, String(pass.notes));
     assert.ok(pass.notes[0].startsWith(`implement: node_modules: ${clone} installed`), pass.notes[0]);
     assert.doesNotMatch(tasks.get(`${first.id}-implement`)!.spec.brief, /npm ci/, 'the step is told nothing to do');
@@ -578,9 +563,9 @@ describe('a clone nobody installed is installed at its first cut, its worktree h
     const later = await runWith(e, advanceRun(runRecord(ROOT, again.id)));
     assert.ok(!fs.existsSync(calls), 'npm was not run');
     assert.deepEqual(later.notes, []);
-    assert.ok(linkedFromCheckout(runRecord(ROOT, again.id).steps.implement.workspace!));
+    assert.ok(copiedFromCheckout(runRecord(ROOT, again.id).steps.implement.workspace!));
   });
-  test('a lockfile the clone moved to is installed into the clone, and the worktree hardlinked from it', async () => {
+  test('a lockfile the clone moved to is installed into the clone, and the worktree given a copy of it', async () => {
     fs.mkdirSync(path.join(clone, 'packages/y'), { recursive: true });
     fs.writeFileSync(path.join(clone, 'packages/y/package.json'), JSON.stringify({ name: 'y', version: '1.0.0' }));
     fs.writeFileSync(path.join(clone, 'packages/y/index.js'), "module.exports = 'y';\n");
@@ -592,8 +577,30 @@ describe('a clone nobody installed is installed at its first cut, its worktree h
     assert.equal(cut.notes.length, 1, String(cut.notes));
     assert.ok(cut.notes[0].includes('node_modules/y'), cut.notes[0]);
     assert.ok(fs.existsSync(path.join(clone, 'node_modules/y')), "the clone's tree has y");
-    assert.ok(linkedFromCheckout(runRecord(ROOT, moved.id).steps.implement.workspace!, 'y'), 'and the worktree no npm ci of its own');
+    assert.ok(copiedFromCheckout(runRecord(ROOT, moved.id).steps.implement.workspace!, 'y'), 'and the worktree no npm ci of its own');
   });
+});
+
+test("what a session changes in a package file of its run's worktree is seen by no other run's worktree and not by the clone", async () => {
+  const clone = aClone();
+  const { e } = board();
+  await pastInstalls(e, (await isolated(clone)).id);
+  const packageFile = 'node_modules/third/index.js';
+  const original = "module.exports = 'third';\n";
+  fs.mkdirSync(path.join(clone, 'node_modules/third'));
+  fs.writeFileSync(path.join(clone, packageFile), original);
+  const cut = async () => {
+    const { id } = await isolated(clone);
+    await pastInstalls(e, id);
+    return runRecord(ROOT, id).steps.implement.workspace!;
+  };
+  const [first, second] = [await cut(), await cut()];
+
+  fs.writeFileSync(path.join(first, packageFile), 'changed by a session\n');
+  assert.deepEqual(
+    [clone, second, first].map((root) => fs.readFileSync(path.join(root, packageFile), 'utf8')),
+    [original, original, 'changed by a session\n'],
+  );
 });
 
 test("a clone whose install fails gives its step failed with npm's words and tells it to run npm ci, and the next cut tries again", async (t) => {
@@ -683,7 +690,7 @@ describe('a worktree whose branch moved to another lockfile is installed from it
     ({ e, tasks, settle } = board());
     await runWith(e, advanceRun(runRecord(ROOT, run.id)));
     wt = runRecord(ROOT, run.id).steps.implement.workspace!;
-    assert.ok(linkedFromCheckout(wt), 'cut on lockfile A: hardlinked from the checkout');
+    assert.ok(copiedFromCheckout(wt), 'cut on lockfile A: copied from the checkout');
   });
   test('the check is filed once the tree is installed from lockfile B', async () => {
     lockfileGains(wt, 'y');

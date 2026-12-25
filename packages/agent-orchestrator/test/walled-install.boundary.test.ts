@@ -151,7 +151,7 @@ describe.skipIf(!walls && !process.env.CI)("a branch's own code behind the wall"
     fs.copyFileSync(path.join(clone, 'package-lock.json'), path.join(at.workspace, 'package-lock.json'));
     at.run.repo = clone;
     const { deps, kept, notes } = await ready(t, at);
-    assert.deepEqual([deps?.tree, kept?.kept], ['hardlinked', 'installed'], notes.join('\n'));
+    assert.deepEqual([deps?.tree, kept?.kept], ['copied', 'installed'], notes.join('\n'));
     assert.equal(fs.readFileSync(path.join(clone, 'ran.txt'), 'utf8'), 'ran\n', 'the install ran it');
     assert.deepEqual(configured(clone), [], 'nor what git outside the wall obeys');
     assert.deepEqual(escaped(at.root), []);

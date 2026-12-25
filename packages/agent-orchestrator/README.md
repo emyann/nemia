@@ -1592,15 +1592,18 @@ filed, it fills in the rest:
   are links whose real path is the main checkout, so through that link a branch's app imported main's
   packages: the branch was tested against code it did not contain. Now the worktree gets a directory in
   which each workspace package (`packages/*`, `apps/*`) links to the worktree's own copy. Every
-  third-party package is main's, hardlinked: directories of the worktree's own, each file one inode with
-  main's, no install and no data copied (about half a second here). Hardlinked and not linked, because
-  every path then lies inside the worktree: Claude Code allows a path through a symlink only when the
-  link and its target both match, so a `dontAsk` step was denied reads under a linked tree. Where the
-  store is on another filesystem and a hardlink fails, the packages are linked as before and the run's
-  notes say so. `.bin` and each `@scope` are directories of the worktree's own, so installing into the
+  third-party package is main's, copied: directories and files of the worktree's own, so what a session
+  writes in a package is seen by no other worktree and not by main, and a step that runs `npm install`
+  there changes that tree alone. Copied and not linked, because every path then lies inside the worktree:
+  Claude Code allows a path through a symlink only when the link and its target both match, so a `dontAsk`
+  step was denied reads under a linked tree. Where the filesystem clones copy-on-write (Btrfs, XFS, APFS) a
+  file takes disk only once it is written; elsewhere, and where the store is on another filesystem, its
+  bytes are copied: here, on ext4, 117,935 files and 1.8 GB a worktree in 5 to 15 s, off the daemon's event
+  loop, and given back when the run ends or rests an hour. A package that cannot be copied, on a full disk
+  for one, is said in the run's notes, and the step is told to run `npm ci`. `.bin` and each `@scope` are directories of the worktree's own, so installing into the
   worktree never writes main's tree; `.bin` holds npm's relative links, so a workspace package's bin
   runs the worktree's file. A package npm nests in a workspace's own `node_modules`, because that
-  workspace needs its own copy (`apps/web/node_modules/@rolldown/plugin-babel` here), is hardlinked the
+  workspace needs its own copy (`apps/web/node_modules/@rolldown/plugin-babel` here), is copied the
   same way into a `node_modules` of that workspace's folder in the worktree. npm's and tools' dot files
   (`.package-lock.json`, `.vite-temp`, `.vite`) are left out. `src/workspace/workspace.ts` decides from names, and `provisionDeps` in `src/workspace/worktree.store.ts`
   does the work.
@@ -1615,20 +1618,19 @@ filed, it fills in the rest:
   empties `node_modules` first, under any check or session running in the clone; `--no-save` writes no
   `package.json` or lockfile, so the clone's working tree stays clean for `follow`. It is read from disk
   at each cut, so the cut after the clone follows a lockfile change installs it once (about a minute, which
-  every step cut from that clone waits for), and every worktree after is hardlinked rather than paying an `npm ci` each; the clone holds
-  one tree on disk. A failed install is said in the run's notes and tried again at the next cut; where
+  every step cut from that clone waits for), and every worktree after is given a copy rather than paying an `npm ci` each. A failed install is said in the run's notes and tried again at the next cut; where
   the clone then has no tree, the step is told npm's words and to run `npm ci`. A repository whose
   install reads an environment variable (a `postinstall` that needs one) needs it in the daemon's
   environment, and one that signs in to a private registry needs the sign-in in the repository or its `.worktreeinclude`. A person's checkout is never installed: a checkout with no `node_modules` gives its
   worktrees none, as before.
 - **An install of its own, when the lockfile asks for more.** For each package the worktree's
   `package-lock.json` names, the run looks at what is on disk at that path in the main checkout's
-  `node_modules`, because that is the tree the links point at. Main's own `package-lock.json` can be
+  `node_modules`, because that is the tree that is copied. Main's own `package-lock.json` can be
   ahead of it: a lockfile merged in with no `npm install` since. npm's record of the tree,
   `node_modules/.package-lock.json`, can be too, because `npm install --package-lock-only` rewrites it.
   The trees part when main lacks a package, has another version, or links it elsewhere — at the root or
   nested in a workspace's own `node_modules` — or when a package path climbs out of the repository: a
-  parent step added a dependency, or main moved on. Links would then be the wrong tree, so the run files `npm ci --no-audit --no-fund` in
+  parent step added a dependency, or main moved on. A copy would then be the wrong tree, so the run files `npm ci --no-audit --no-fund` in
   the worktree instead, as a task (below). That takes about a minute, and the step's brief says so under *Where to look*,
   so the step knows why it started late. An optional package main does not have
   is not a difference: it is another machine's platform build. If `npm ci` fails, the step is told what
@@ -1648,11 +1650,9 @@ filed, it fills in the rest:
   old install, not the work. So before the run files a step that inherits a worktree, a try, a round or
   a check in one of its own worktrees, it reads that worktree's `node_modules` against its lockfile
   again, from the disk and never from what the cut left, by the comparison above made against the
-  worktree's own tree (`worktreeParts`, which reads through a link that leaves the worktree, so a
-  linked tree is judged by what its links give). Where they part, the run clears the tree (the root's
-  `node_modules` and each workspace folder's own, unlinked, so main's hardlinked files keep their
-  content) and provisions it again as a cut does: hardlinked from a current checkout in under a second,
-  or `npm ci`, filed as above, which that step waits for and no other run does
+  worktree's own tree (`worktreeParts`). Where they part, the run clears the tree (the root's
+  `node_modules` and each workspace folder's own) and provisions it again as a cut does: copied from a
+  current checkout, or by `npm ci`, filed as above, which that step waits for and no other run does
   (`treeFor`, decided by `worktreeDeps`, proved by `contracts/worktree-deps.contract.ts`).
   Only a worktree under the store's `worktrees/<run>/` is written; the checkout, a worktree whose
   `node_modules` is one link, and one with no lockfile never are. A try that answers a session held open
@@ -1668,10 +1668,10 @@ filed, it fills in the rest:
   Nothing already in the worktree is overwritten. A path the main checkout does not have is skipped and
   named in the run's log line, never an error. A path outside the repository (`../x`, a drive path, or
   one that leads out through a link) is refused by name: by `wf start`, and again at the cut.
-  **`node_modules` is never copied**, listed or not: it is provisioned as above, because a copy costs
-  minutes per step.
+  **A listed `node_modules` is passed over**: it is provisioned as above, since a copy as it stands would
+  resolve workspace packages to main's.
 
-All of it is idempotent. A tree npm installed is left alone while its lockfile names it, a linked tree
+All of it is idempotent. A tree npm installed is left alone while its lockfile names it, a copied tree
 gains only what it lacks, and nothing already there is replaced: a tree whose lockfile moved past it is
 cleared whole first, before a filing, never patched. A pass that dies after cutting a worktree leaves the
 worktree, and an install it filed, for the next pass to take up. Before, `git worktree
@@ -4779,7 +4779,7 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   `disk.free` describes. A runtime that keeps no record of a session answers none, and no `sessions` entry is made, never one at
   zero; a record whose run was removed is named by no task and leaves the part, though it stays on the disk. An ask that fails leaves
   `engine` whole and `sessions` unread, with no bytes. A file hardlinked from
-  outside the store, as a worktree's packages are, counts nothing; a name that does not read is counted unread and is in no byte,
+  outside the store counts nothing, and a worktree's packages, its own, count whole; a name that does not read is counted unread and is in no byte,
   never a zero. Each part is said by kind too (`DISK_KINDS`), its kinds adding up to it, in the walk itself (`kindAt`, `kindIn`): under
   `runs`, a step's handed `pictures` (by their image type) and other `handed` files, the frozen `agents` and `inputs`, the `records`,
   a person's `marks` and `runs-other`; under `worktrees`, the `checkout` and its `dependencies` (under a `node_modules`); under
@@ -4986,8 +4986,8 @@ is said not counted, and why.
 
 **It lists before it removes.** Without `--yes` it prints each run it would prune, each worktree with the
 space removing it frees, and the total, then `nothing removed`. The space is read by a walk in Node
-(`freedBytes`): a file hardlinked from the main checkout's `node_modules` counts nothing while main still
-holds it, a link is never followed, and a file two worktrees share between them counts for neither run's
+(`freedBytes`): a worktree's packages are its own and count whole, a file hardlinked from elsewhere counts
+nothing while its other name holds it, a link is never followed, and a file two worktrees share between them counts for neither run's
 own prune, so the number is a floor. At a terminal it asks, and removes on a `y`; anywhere
 else it removes only with `--yes`. With no run named it reads every run in the store: the runs not over
 are summed up on one line, a run with nothing to prune is not said, and the rest are listed.
@@ -5019,7 +5019,7 @@ below. Beside it, in the same loop:
   the pass found it at rest or not and whether its row is closed or still open. It stays apart from the teardown: it reaches runs that have
   not ended, and takes no worktree. Each of its worktrees' `node_modules` goes (`DEPS_IDLE`, an hour at one
   stamp, proved by `contracts/deps-idle.contract.ts`; 4 runs a sweep, `DEPS_A_SWEEP`); the checkout, the branches and everything a person reads to
-  decide the run stay. The next step, try, round or approval installs them again before it runs, from the main checkout's hardlinks or by
+  decide the run stay. The next step, try, round or approval installs them again before it runs, by a copy of the main checkout's or by
   `npm ci`, and the run's log says how long that took. A process working in a worktree keeps its run's dependencies, and
   `WF_KEEP_WORKTREES=1` keeps all of them. Someone who opens such a worktree by hand runs `npm ci` there.
 - **Nothing a finished run started runs on.** It stays apart from the teardown, which comes days later. The runtime ends a session's scope with the session; behind it,

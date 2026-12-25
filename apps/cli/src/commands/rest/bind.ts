@@ -15,6 +15,10 @@ const subjectSaid = (subject: RoleSubject) => {
   return `${subject.kind.toLowerCase()} ${subject.kind === 'Step' ? `${subject.workflow}.` : ''}${subject.name}`;
 };
 
+/** The commands that read every binding that may give a user a role in `namespace`. */
+const othersRead = (namespace: string) =>
+  `read each with nemia get rolebindings -n ${namespace} -o yaml and nemia get clusterrolebindings -o yaml`;
+
 /**
  * What a first binding of `role` names: the factory's Role of that name, else the ClusterRole; a Role where there is neither, which the
  * api refuses, naming it.
@@ -63,7 +67,7 @@ export async function bind(args: Args) {
     );
   if (act.kind === 'unheld')
     throw new Refused(
-      `the RoleBinding ${role} of ${namespace} does not name ${user}, so nothing was written: another binding may hold them, read each with nemia get rolebindings -n ${namespace} -o yaml`,
+      `the RoleBinding ${role} of ${namespace} does not name ${user}, so nothing was written: another binding may give them ${role}: ${othersRead(namespace)}`,
     );
   if (act.kind === 'held') {
     said([`${user} holds ${role} in ${namespace} already: nothing was written`]);
@@ -71,8 +75,14 @@ export async function bind(args: Args) {
   }
   const written = await asked(BIND_WORDS.name, (c) => c.rolebindings.put({ params, payload: act.spec, query: {} }));
   const names = written.spec.subjects.map(subjectSaid);
-  said([
-    `${role} in ${namespace} ${way === 'on' ? `handed to ${user}` : `taken back from ${user}`}; its binding names ${names.length === 0 ? 'nobody' : names.join(', ')}`,
-  ]);
+  const now = names.length === 0 ? 'nobody' : names.join(', ');
+  said(
+    way === 'on'
+      ? [`${role} in ${namespace} handed to ${user}; its binding names ${now}`]
+      : [
+          `${user} taken off the RoleBinding ${role} of ${namespace}, which now names ${now}`,
+          `another binding may still give ${user} ${role}: ${othersRead(namespace)}`,
+        ],
+  );
   return 0;
 }

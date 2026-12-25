@@ -236,7 +236,8 @@ test('`nemia bind` hands a role to a user and takes it back by the binding named
   const before = await version();
   await typed(['bind', 'signer', 'kim', '--factory', 'forge']);
   assert.equal(await version(), before, 'typed again, it writes nothing');
-  await typed(['bind', 'signer', 'sam', '--factory', 'forge', '--off']);
+  const off = await typed(['bind', 'signer', 'sam', '--factory', 'forge', '--off']);
+  assert.match(off.out, /nemia get rolebindings -n forge/, 'taken off this binding alone, it says how to read the others');
   assert.deepEqual(await bound(), naming('kim'));
   assert.match((await typed(['bind', 'signer', 'sam', '--factory', 'forge', '--off'], 2)).err, /nemia get rolebindings/);
   assert.match((await typed(['bind', 'signer', 'sam'], 2)).err, /--factory/);

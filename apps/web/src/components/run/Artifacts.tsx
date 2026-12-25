@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { FileText, Maximize2 } from 'lucide-react';
+import { Maximize2 } from 'lucide-react';
 import type { StepArtifact, StepValue } from '../../lib/api/tries.ts';
 import { countsSaid, filesShown, type ServedFile } from '../../lib/filesShown';
 import { fileKey } from '../../lib/stepPart';
@@ -124,11 +124,6 @@ function Unserved({ files }: { files: readonly StepArtifact[] }) {
   );
 }
 
-/** The glyph of a file, at the size the kit's chip hands its icon. */
-function FileGlyph({ size, className }: { size?: number; className?: string }) {
-  return <FileText aria-hidden="true" size={size} className={className} />;
-}
-
 /**
  * The files of a step its closeout did not name: each a chip with its name and its size that opens the viewer's sheet at it, and a line
  * for each the api does not serve. A name longer than the room is cut, whole in its title.
@@ -153,7 +148,6 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
             >
               <KitChip
                 {...linked(viewer(fileKey(file)))}
-                icon={FileGlyph}
                 className="max-w-full"
                 classNames={{ label: 'truncate font-mono tracking-normal normal-case' }}
               >

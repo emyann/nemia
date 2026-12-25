@@ -27,6 +27,7 @@ export type FramedFile = {
  * How a file is shown: in the frame as a pair, a picture or a text, as a chip, as a line, or in the pair of its after.
  * @param file What is known of the file.
  * @param place Where the step's files are drawn.
+ * @public tsverify proves it through this export.
  */
 export const fileShown: FileShownOf = (file, place) => {
   if (!file.served) return 'line';

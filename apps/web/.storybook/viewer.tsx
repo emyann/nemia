@@ -38,12 +38,12 @@ export const ON_RUN = `/?bar=${barValue({ kind: 'run', run: RUN.metadata.name })
  */
 export const openOn = (path: string) => `${ON_RUN}&view=${STEP.name}/${path}`;
 
-/** The step's files in its panel, and the sheet over them. */
+/** The step's files in its panel, and the sheet over them, the page as tall as the window so a story's picture holds the whole sheet. */
 export function ViewerPage() {
   const [client] = useState(() => seeded([...RUN_READS, ...HANDED_TEXTS]));
   return (
     <QueryClientProvider client={client}>
-      <div style={{ width: 480, maxWidth: '100%', padding: 16 }}>
+      <div style={{ width: 480, maxWidth: '100%', minHeight: 'calc(100dvh - 3rem)', padding: 16 }}>
         <Artifacts artifacts={EVERY_KIND} run={RUN.metadata.name} step={STEP.name} />
       </div>
       <ViewerSheet />

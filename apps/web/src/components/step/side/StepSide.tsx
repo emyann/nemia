@@ -27,7 +27,8 @@ const set = (value: string | null | undefined, on?: HeadFact['on']) =>
   value == null || value === 'none' || value === 'default' ? [] : [{ said: value, on }];
 
 /**
- * The panel of the step `step` of `run`.
+ * The panel of the step `step` of `run`. It reaches 6 px into its place on either side, the room the files frame's ticks and its
+ * strip's focus ring stand in.
  * @param props.run The run the step is of.
  * @param props.step The step, read.
  * @param props.onTold What "What it was told" does.
@@ -49,7 +50,7 @@ export function StepSide({ run, step, onTold, onTalk }: { run: RunDetail; step: 
   const shown = step.tries.find((t) => t.try === step.shown);
   const checks = shown?.checks ?? (shown?.check ? [shown.check] : []);
   return (
-    <section data-step-side={step.name} aria-label={step.name} className="flex min-w-0 flex-col gap-5 text-on-surface">
+    <section data-step-side={step.name} aria-label={step.name} className="-mx-1.5 flex min-w-0 flex-col gap-5 px-1.5 text-on-surface">
       <div className="flex min-w-0 flex-col gap-2">
         {line.length > 0 && (
           <Body size="medium" colorRole="on-surface-variant" data-side-line className="break-words">

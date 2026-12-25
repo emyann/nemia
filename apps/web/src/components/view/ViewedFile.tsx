@@ -11,7 +11,7 @@ import { useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey, stepFilesOf } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
 import { viewOpened } from '@/lib/viewAddress';
-import { Body, Label } from '@/components/ui/ds';
+import { Body } from '@/components/ui/ds';
 import { FilesFrame } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Markdown } from '../markdown/Markdown';
@@ -76,9 +76,9 @@ function Framed({ step, files, shown }: { step: string; files: readonly FramedFi
 /** A key as it is written on its cap. */
 function Key({ children }: { children: ReactNode }) {
   return (
-    <Label size="medium" component="span" className="border border-outline-variant px-1.5 py-0.5 font-mono text-on-surface">
+    <Body size="small" component="span" className="border border-outline-variant px-1.5 py-0.5 font-mono text-on-surface">
       {children}
-    </Label>
+    </Body>
   );
 }
 

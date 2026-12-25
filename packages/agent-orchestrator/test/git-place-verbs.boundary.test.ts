@@ -465,6 +465,38 @@ test('trial answers each pair in the order asked, clean, conflicted or not known
   assert.equal(untouched(dir), before, 'no ref, HEAD, index or checkout moved');
 });
 
+/** The files `branch` changed against main in `dir`, each as its change, its path and its content. */
+const changedIn = (dir: string, branch: string) =>
+  answerOf(run('changed', { repo: dir, onto: 'main', branch })).files.map(({ path: at, change, content }) => `${change} ${at} ${content}`);
+
+test('changed gives a link and a file made executable a content of their own: the mode as well as the object', () => {
+  const dir = repository();
+  const id = git(dir, 'rev-parse', 'main:f');
+  git(dir, 'switch', '-q', '-c', 'work');
+  fs.chmodSync(path.join(dir, 'f'), 0o755);
+  fs.rmSync(path.join(dir, 'g'));
+  fs.symlinkSync('f', path.join(dir, 'g'));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'modes');
+  assert.deepEqual(changedIn(dir, 'work'), [`modified f 100755:${id}`, `modified g 120000:${git(dir, 'rev-parse', 'work:g')}`]);
+});
+
+test('changed leaves out what a merge of the remote base brought in, where the local base is behind it', () => {
+  const dir = repository();
+  const origin = scratch('wf-git-origin-');
+  git(origin, 'clone', '-q', '--bare', dir, '.');
+  git(dir, 'remote', 'add', 'origin', origin);
+  git(dir, 'fetch', '-q', 'origin');
+  git(dir, 'branch', '-q', '--set-upstream-to=origin/main', 'main');
+  branched(dir, 'ahead', 'f', 'theirs\n');
+  git(dir, 'push', '-q', 'origin', 'ahead:main');
+  git(dir, 'fetch', '-q', 'origin');
+  branched(dir, 'work', 'g', 'ours\n');
+  git(dir, 'switch', '-q', 'work');
+  git(dir, 'merge', '-q', '--no-edit', 'origin/main');
+  assert.deepEqual(changedIn(dir, 'work'), [`modified g 100644:${git(dir, 'rev-parse', 'work:g')}`]);
+});
+
 test("export writes the tag's tree, not the working tree, into an empty repository of its own, and answers the tag's commit", () => {
   const dir = repository();
   git(dir, 'tag', 'v1');

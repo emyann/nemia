@@ -274,7 +274,8 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
 
 /**
  * `nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]...
- * [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"]`, or `nemia approve <runId> <step> --off`, an approval taken back.
+ * [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"]`,
+ * or `nemia approve <runId> <step> --off`, an approval taken back.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function approve(args: Args) {

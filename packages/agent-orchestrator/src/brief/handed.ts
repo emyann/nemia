@@ -177,7 +177,7 @@ export function joinSection(joined: JoinedParts) {
     '',
     ...joined.parts.map((p) => `- ${p.part} (${p.run}): ${ENDED_WORDS[p.ended]}`),
     '',
-    'What each run concluded follows. Read the changes themselves where the work landed.',
+    'What each run concluded follows. Read the changes themselves where the work was merged.',
   ].join('\n');
 }
 

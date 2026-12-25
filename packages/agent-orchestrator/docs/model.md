@@ -179,6 +179,7 @@ erDiagram
     object conditions "optional"
     object route "optional"
     unknown sent "optional"
+    object join "optional"
     object refused "optional"
     list pinned "optional"
     string workspace "optional"

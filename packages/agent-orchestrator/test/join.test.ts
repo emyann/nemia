@@ -18,6 +18,7 @@ import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startRun,
 import { artifactsDir } from '../src/record/record.store.ts';
 import { cardState } from '../src/inbox/inbox.ts';
 import { hold } from '../src/wait/wait.verb.ts';
+import { WorkflowError } from '../src/workflow.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { runStatusesHeld } from '../src/run-status/run-status.store.ts';
 import { reconciled } from '../src/tick/reconcile.verb.ts';
@@ -405,14 +406,32 @@ describe('REFUSED at load: a join written as something it is not', () => {
   test('the same folder with its join as it should be loads', () => {
     assert.equal(load({ 'gather.md': '---\nkind: join\nafter: ship\n---\n' })().find((s) => s.name === 'gather')?.kind, 'join');
   });
-  for (const [why, texts] of [
-    ['a body, which nothing would read', { 'gather.md': '---\nkind: join\nafter: ship\n---\nwait for them\n' }],
-    ['a key a join does not take', { 'gather.md': '---\nkind: join\nafter: ship\ncheck: npm test\n---\n' }],
-    ['a place, since it cuts no workspace', { 'gather.md': '---\nkind: join\nplace: git\nafter: ship\n---\n' }],
-    ['no after:, so no split to wait for', { 'gather.md': '---\nkind: join\n---\n' }],
-    ['a node that is no split', { 'gather.md': '---\nkind: join\nafter: plan\n---\n' }],
+  const refused = (texts: Readonly<Record<string, string>>) => {
+    try {
+      load(texts)();
+    } catch (e) {
+      assert.ok(e instanceof WorkflowError, String(e));
+      return e.causes.map(({ reason, field }) => [reason, field]);
+    }
+    return assert.fail('it loads');
+  };
+  for (const [why, [reason, key], texts] of [
+    [
+      'a body, which nothing would read',
+      ['FieldValueInvalid', 'kind'],
+      { 'gather.md': '---\nkind: join\nafter: ship\n---\nwait for them\n' },
+    ],
+    ['a key a join does not take', ['FieldValueInvalid', 'check'], { 'gather.md': '---\nkind: join\nafter: ship\ncheck: npm test\n---\n' }],
+    [
+      'a place, since it cuts no workspace',
+      ['FieldValueInvalid', 'place'],
+      { 'gather.md': '---\nkind: join\nplace: git\nafter: ship\n---\n' },
+    ],
+    ['no after:, so no split to wait for', ['FieldValueRequired', 'after'], { 'gather.md': '---\nkind: join\n---\n' }],
+    ['a node that is no split', ['FieldValueInvalid', 'after'], { 'gather.md': '---\nkind: join\nafter: plan\n---\n' }],
     [
       'inside a loop, whose rounds would join again',
+      ['FieldValueInvalid', 'kind'],
       {
         'gather.md': '---\nkind: join\nafter: ship\n---\n',
         'judge.md': '---\nkind: step\nplace: git\nafter: gather\noutput: judge.schema.json\nloop: plan\nrounds: 2\n---\njudge it\n',
@@ -424,6 +443,6 @@ describe('REFUSED at load: a join written as something it is not', () => {
         }),
       },
     ],
-  ] satisfies Array<[string, Record<string, string>]>)
-    test(why, () => assert.throws(load(texts), (e: Error) => e.message.includes('gather')));
+  ] satisfies Array<[string, [string, string], Record<string, string>]>)
+    test(why, () => assert.deepEqual(refused(texts), [[reason, `steps[gather].${key}`]]));
 });

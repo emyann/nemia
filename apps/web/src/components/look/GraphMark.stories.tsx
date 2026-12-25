@@ -456,7 +456,10 @@ export const AlphabetNarrow: Story = {
   ),
   play: async ({ canvasElement }) => {
     const join = canvasElement.querySelector('[data-node][data-kind="join"]')!;
-    join.scrollIntoView({ inline: 'end' });
+    const scrolls = [...canvasElement.querySelectorAll('*')].find(
+      (el) => el.scrollWidth > el.clientWidth && el.contains(join) && el.clientWidth > 0,
+    );
+    if (scrolls) scrolls.scrollLeft = scrolls.scrollWidth;
     const column = canvasElement.querySelector('[data-column]')!.getBoundingClientRect();
     await expect(join.getBoundingClientRect().right, 'the join is reached').toBeLessThanOrEqual(column.right);
     await expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(window.innerWidth);

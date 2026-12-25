@@ -35,7 +35,7 @@ import type { Assessment } from '../tick/assess.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { holdWord } from '../wait/wait.ts';
 import { SLOT_WAIT } from '../cap/cap.ts';
-import { runCodes, type AnswerVia, type WaitOn } from '../phase/phase.ts';
+import { runCodes, stepAtWork, type AnswerVia, type WaitOn } from '../phase/phase.ts';
 import { openJoins } from '../joined/index.ts';
 import { takeoverLine, type DaemonStanding } from '../daemon/daemon.ts';
 import {
@@ -1404,7 +1404,7 @@ export function feedWords(
         : waitingWords.length
           ? { note: `waiting on you: ${waitingWords.join(', ')}` }
           : {}),
-      ...said(runCodes(status, holding, l.steps, openJoins(run).length > 0 && !l.steps.some((s) => s.phase === 'running'))),
+      ...said(runCodes(status, holding, l.steps, openJoins(run).length > 0 && !stepAtWork(l.steps))),
     },
     steps: l.steps.map((s) => {
       const labels = labelled.step?.(s.name);

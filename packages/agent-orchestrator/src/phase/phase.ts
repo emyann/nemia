@@ -317,6 +317,20 @@ const stoppedOn = (step: CodedStep) =>
     ? { reason: 'AwaitingAnswer', via: step.via }
     : { reason: step.reason as Exclude<RunReason, 'Waiting' | 'AwaitingAnswer'> }) satisfies QualifiedRun;
 
+/** What a run still going waits on: a hold, or its parts at a join; null where it waits on neither. */
+const goingWaits = (holding: readonly unknown[] | null, onParts: boolean) =>
+  (holding !== null
+    ? { reason: 'Waiting', on: holding.length ? 'run' : 'hold' }
+    : onParts
+      ? { reason: 'Waiting', on: 'parts' }
+      : null) satisfies QualifiedRun | null;
+
+/**
+ * Whether any of a run's steps is at work, by its phase.
+ * @param steps The run's steps, with their codes.
+ */
+export const stepAtWork = (steps: readonly CodedStep[]) => steps.some((s) => s.phase === 'running');
+
 /**
  * A run's codes. A running run a person holds (`holding`, the runs the hold waits for, null when nobody holds it) is `Waiting` on `run`
  * while the hold names a run, and on `hold` while it names none, so a person alone lifts it. A `waiting` run carries the reason (and
@@ -336,14 +350,7 @@ const stoppedOn = (step: CodedStep) =>
  */
 export function runCodes(status: RunStatus, holding: readonly unknown[] | null, steps: readonly CodedStep[] = [], onParts = false) {
   const stop = status === 'waiting' ? steps.find((s) => s.phase === 'waiting' && s.reason !== 'AwaitingApproval') : undefined;
-  const q: QualifiedRun =
-    status === 'running' && holding !== null
-      ? { reason: 'Waiting', on: holding.length ? 'run' : 'hold' }
-      : status === 'running' && onParts
-        ? { reason: 'Waiting', on: 'parts' }
-        : stop
-          ? stoppedOn(stop)
-          : RUN_REASON_OF[status];
+  const q: QualifiedRun = (status === 'running' ? goingWaits(holding, onParts) : null) ?? (stop ? stoppedOn(stop) : RUN_REASON_OF[status]);
   return { ...q, phase: RUN_PHASE_OF[q.reason] };
 }
 

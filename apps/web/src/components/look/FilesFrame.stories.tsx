@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Copy } from 'lucide-react';
 import { useState } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body, IconButton } from '@/components/ui/ds';
+import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
 import { Markdown } from '../markdown/Markdown';
 import type { FrameFile } from './FileStrip';
 import { FilesFrame, type FileRead, type OtherFile } from './FilesFrame';
@@ -36,8 +38,8 @@ const DIFF = { id: 'diff', kind: 'text', name: 'inbox.diff', says: null } satisf
 const LOG = { id: 'log', kind: 'text', name: 'check.log', says: null } satisfies FrameFile;
 
 const OTHERS: OtherFile[] = [
-  { name: 'trace.zip', size: '2.1 MB', href: '#trace' },
-  { name: 'report.pdf', size: '48 KB', href: '#report' },
+  { name: 'trace.zip', size: '2.1 MB', href: '#trace', opens: 'tab' },
+  { name: 'report.json', size: '48 KB', href: '/?view=build%2Freport.json', opens: 'here' },
 ];
 
 /** What each text of the stories holds. */
@@ -88,26 +90,8 @@ export default meta;
 
 type Story = StoryObj<typeof FilesFrame>;
 
-/** The line under the frame. */
-const lineOf = (canvasElement: HTMLElement) => canvasElement.querySelector<HTMLElement>('[data-file-line]')!;
-
-/** Waits until the pair shown is compared. */
-const compared = (canvasElement: HTMLElement) =>
-  waitFor(() => expect(canvasElement.querySelector('[data-pair-state="compared"]')).not.toBeNull());
-
 /** Takes the focus off what holds it, so the picture is of the part at rest. */
 const atRest = () => document.activeElement instanceof HTMLElement && document.activeElement.blur();
-
-/** Refuses what stands past the frame's own sides, but its ticks and what the strip scrolls. */
-const holds = async (canvasElement: HTMLElement) => {
-  const place = canvasElement.querySelector('[data-place]')!.getBoundingClientRect();
-  const past = [...canvasElement.querySelectorAll('[data-files-frame] *')].filter((one) => {
-    if (one.closest('[data-slot="carousel-layer"], [data-slot="carousel-frame"], [aria-hidden="true"]')) return false;
-    const box = one.getBoundingClientRect();
-    return box.width > 0 && (box.right > place.right + 6.5 || box.left < place.left - 6.5);
-  });
-  await expect(past).toEqual([]);
-};
 
 /** What a caller says at the left of the modes. */
 const HEAD = (
@@ -152,8 +136,40 @@ export const Pair: Story = {
   },
 };
 
-/** The same, opened wide. */
-export const OpenedWide: Story = { render: at(1030), play: async ({ canvasElement }) => compared(canvasElement) };
+/**
+ * Opened wide, in a dialog: the dialog's focus is taken, so an arrow changes the file with no press first; a text is drawn to its last
+ * line, a log from its first; and the caller's control stands at the end of the line.
+ */
+export const OpenedWide: Story = {
+  args: {
+    files: [PAIR, GROWN, NOTE, LOG],
+    whole: true,
+    takesFocus: true,
+    action: <IconButton size="small" variant="standard" icon={Copy} aria-label="Copy its address" />,
+  },
+  render: (args) => (
+    <div role="dialog" aria-label="Files of a step" tabIndex={-1} className="outline-hidden">
+      <Kept {...args} width={1030} />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await compared(canvasElement);
+    canvas.getByRole('dialog').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/04 catalogs-page-open'));
+    await expect(canvas.getByRole('button', { name: 'Copy its address' })).toBeVisible();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('03/04 notes.md 214 lines'));
+    await expect(canvas.queryByText(/lines below/)).toBeNull();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent(/^04\/04 check\.log 1,208 lines$/));
+    await expect(canvasElement.querySelector('[data-viewer="log"]')!.textContent).toMatch(/^ok 0001/);
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    await compared(canvasElement);
+    atRest();
+  },
+};
 
 /** Every kind of file, gone through by the right arrow to the last, where it stays. */
 export const EveryKind: Story = {
@@ -179,6 +195,9 @@ export const EveryKind: Story = {
     await waitFor(() => expect(line).toHaveTextContent('01/06'));
     atRest();
     await expect(canvas.getByRole('link', { name: 'trace.zip · 2.1 MB' })).toHaveAttribute('target', '_blank');
+    const here = canvas.getByRole('link', { name: 'report.json · 48 KB' });
+    await expect(here).toHaveAttribute('href', '/?view=build%2Freport.json');
+    await expect(here).not.toHaveAttribute('target');
   },
 };
 
@@ -246,7 +265,7 @@ export const Narrow: Story = {
     const canvas = within(canvasElement);
     const top = () => canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect().top;
     await compared(canvasElement);
-    await holds(canvasElement);
+    await holds(canvasElement.querySelector('[data-place]')!);
     const onPair = top();
     await userEvent.click(canvas.getByRole('button', { name: 'inbox-empty.png' }));
     await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/05 inbox-empty.png 1440 × 900'));
@@ -269,7 +288,7 @@ export const VeryWide: Story = {
   ),
   play: async ({ canvasElement }) => {
     await compared(canvasElement);
-    await holds(canvasElement);
+    await holds(canvasElement.querySelector('[data-place]')!);
     const frame = canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect();
     await expect(frame.height).toBeLessThanOrEqual(innerHeight * 0.7 + 1);
   },

@@ -179,8 +179,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                on the port: token_ls
   nemia auth whoami
                                the user you are, as the api knows you: your name and groups
-                               each tool's words: tools.md#auth_whoami
-                               on the port: auth_whoami
+                               CLI only: auth_can-i says it too, in status.userInfo, given an empty list of calls
   nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]
                                the writes the api recorded, newest first: who made each, when, the
                                endpoint, what it was aimed at, how it was answered and its take-back
@@ -310,6 +309,15 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                inbox_files answers a link to the one whose id it is given, never its bytes
                                each tool's words: tools.md#inbox_files
                                on the port: inbox_files
+  nemia auth can-i <verb> <resource>[/<sub-resource>] [<name>] [-n <factory> | -A] [--json]
+                               whether you may do a call, why, and where you may not, the roles that
+                               would allow it. Said in the words of a role rule, as create runs/approve
+                               or get cards; -n names the factory (default without it), -A asks for
+                               every factory. A gate that names a role: create gates/answer <role>.
+                               Exits 0 for yes and 1 for no. The call itself can still refuse for its
+                               own reasons
+                               each tool's words: tools.md#auth_can-i
+                               on the port: auth_can-i
   nemia channel [-l <selector>]... [-n <namespace>] [--cursor-file <path>]
                                push the feed's events into an open session as they happen (nemia channel --help)
                                CLI only: it opens a session or an editor on the person's machine

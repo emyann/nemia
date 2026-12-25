@@ -41,6 +41,7 @@ import {
   QUOTA_STATES,
   READS,
   RUN_STATES,
+  type SelfSubjectAccessReview,
   Status,
 } from 'objects';
 import { ANSWER_BOUND, ANSWER_PART_KEY, PART_NOTE_ROOM, answerDigestOf, partTokenOf } from './bound.ts';
@@ -899,10 +900,18 @@ test('the audit is listed to a caller its roles grant it and answered; REFUSED: 
   }
 });
 
-test('auth_whoami answers the user the caller is', async () => {
+test('auth_can-i answers who the caller is and the roles that would allow a call refused; auth_whoami is no tool', async () => {
   const client = await connected(app, 'legacy', agentToken);
-  const { structuredContent } = await client.callTool({ name: 'auth_whoami', arguments: {} });
-  assert.equal((structuredContent as { status?: { userInfo?: { username?: string } } }).status?.userInfo?.username, 'operator');
+  const names = (await client.listTools()).tools.map((t) => t.name);
+  assert.deepEqual([names.includes('auth_can-i'), names.includes('auth_whoami')], [true, false]);
+  const resourceAttributes = [{ verb: 'create', resource: 'runs', subresource: 'approve', namespace: 'default' }];
+  const result = await client.callTool({ name: 'auth_can-i', arguments: { spec: { resourceAttributes } } });
+  const { status } = result.structuredContent as SelfSubjectAccessReview;
+  assert.equal(status.userInfo.username, 'operator');
+  assert.deepEqual(
+    status.decisions.map(({ allowed, roles }) => [allowed, roles.map((role) => role.name)]),
+    [[false, ['admin']]],
+  );
   await client.close();
 });
 

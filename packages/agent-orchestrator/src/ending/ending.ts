@@ -8,6 +8,7 @@ import { terminalSteps } from '../workflow/index.ts';
 import type { Run, StepStatus } from '../record/record.ts';
 import { hasGate, type BranchStanding } from '../status/status.ts';
 import type { Assessment } from '../tick/assess.ts';
+import { isJoin } from '../joined/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 
 /**
@@ -81,22 +82,24 @@ export const toDecideWords = (run: Pick<Run, 'id' | 'branch'>, t: ToDecide) =>
 
 /**
  * Why a run cannot be gated at these steps, in words that name the fix — or null. Pure, and asked at start before anything is written: a
- * step given twice, and a step the workflow does not have, naming the steps it has. `said` is how a refusal names what gave the gate:
- * `--gate <step>` by default, a card's `gate:` for a card's.
+ * step given twice, a step the workflow does not have, naming the steps it has, and a join, which signs nothing off. `said` is how a
+ * refusal names what gave the gate: `--gate <step>` by default, a card's `gate:` for a card's.
  * @param gates The steps the run is to be gated at, as given.
  * @param steps The workflow's steps.
  * @param said Names, for a refusal, what gave the gate at a step; `--gate <step>` by default.
  */
 export function gateRefusal(
   gates: readonly string[],
-  steps: readonly Pick<StepSpec, 'name'>[],
+  steps: readonly (Pick<StepSpec, 'name'> & Partial<Pick<StepSpec, 'kind'>>)[],
   said: (step: string) => string = (step) => `--gate ${step}`,
 ) {
   const seen = new Set<string>();
   for (const step of gates) {
     if (seen.has(step)) return `${said(step)} is given twice, and a run is gated at a step once. Give each step one --gate.`;
     seen.add(step);
-    if (!steps.some((s) => s.name === step)) {
+    const node = steps.find((s) => s.name === step);
+    if (isJoin(node)) return `${said(step)}: ${step} is a join, which signs nothing off to approve. Gate the step after it instead.`;
+    if (!node) {
       return `${said(step)}: the workflow has no step ${JSON.stringify(step)}, so nothing would ever wait at it. Its steps are: ${steps.map((s) => s.name).join(', ')} — gate one of them by its name.`;
     }
   }

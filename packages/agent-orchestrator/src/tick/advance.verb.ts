@@ -40,6 +40,8 @@ import { restBlockers, type RestFacts } from '../rest/index.ts';
 import { conditionDueAt } from '../condition/condition.ts';
 import { stepChecks } from '../step/step.ts';
 import { everyTryOf, passParents, type Parents } from '../views/views.verb.ts';
+import { openJoins } from '../joined/index.ts';
+import { readJoins } from '../joined/joined.verb.ts';
 import { doneWith, waitsForWord } from '../views/views-words.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
@@ -109,6 +111,12 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
   return (yield* advancePass(e, run, slot)).advanced;
 });
 
+/** What a pass reads of other runs for this one: the runs its asks name (`readAsks`), and the parts its joins wait for (`readJoins`). */
+const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunRead, parents: Parents) {
+  const asksJudged = yield* readAsks(run, reads, parents).pipe(over(e));
+  return { asksJudged, joins: yield* readJoins(e, run, reads.steps, parents) };
+});
+
 /**
  * `advanceRun`, over the engine `e`, and whether the run is at rest once the pass is done (`atRest`): `blockers` names each clause that
  * holds it out (`restBlockers`), and a run with none carries `rest`, the branches whose tips the next pass would read (`tipBranches`),
@@ -151,6 +159,8 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
  *   does not have (`readFiles`), so the step reads `unsigned` before any check of it is filed.
  * - judges by the store the waits each step that just signed off asks and the cards it lists, once a task, and keeps that it did and why
  *   each refused one is (`readAsks`), so the step reads `unsigned` before any check of it is filed.
+ * - reads where the parts each open join waits for stand, and keeps what it saw where it differs (`readJoins`): a join whose parts are
+ *   all over keeps what they concluded, then is marked passed, and what waits on it is filed on this same pass.
  * - marks each task whose settle it hands the metrics as counted (`settlesCounted`, `settledOnce`), on the pass that first reads it
  *   settled.
  * - hands the metrics the run's timeline on the first pass that reads it over with nothing in flight, and marks it (`runTimed`,
@@ -204,7 +214,7 @@ export const advancePass = Effect.fn('advancePass')(
     const handed = yield* withinEffect('act', handOffAll(run, reads, place));
     const lacking = readFiles(home, run, reads);
     const parents = pass?.parents ?? passParents();
-    const asksJudged = yield* readAsks(run, reads, parents).pipe(over(e));
+    const { asksJudged, joins } = yield* readOthers(e, run, reads, parents);
     const heads = headsOf(run, handed.marked ? undefined : pass?.standing, place);
     const lift = yield* liftHold(e, run, parents);
     const { assessed } = passAssessment(reads, yield* standingOf(pass), heads);
@@ -226,7 +236,7 @@ export const advancePass = Effect.fn('advancePass')(
     );
     const { followed, pinned, ...due } = yield* followedDue(ran, took, assessed, admission, revisions);
 
-    const notes: string[] = [...took.notes, ...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes];
+    const notes: string[] = [...took.notes, ...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes, ...joins.notes];
     notes.push(...lift.notes, ...closeNotes, ...followed.notes);
     const f: Filing = {
       e: { ...e, file: (spec) => e.file(inParts(spec)) },
@@ -250,7 +260,7 @@ export const advancePass = Effect.fn('advancePass')(
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
     const wrote =
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
-      [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, marked.length, timed].some(Boolean) ||
+      [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, joins.wrote, marked.length, timed].some(Boolean) ||
       Boolean(settled.marks.settlesCounted) ||
       [ran.setup, ran.installs].some((now, i) => now !== before[i]);
     yield* pinsWritten(ran, pinned, wrote, {
@@ -649,6 +659,7 @@ function answerOf(
     inFlight,
     held: Boolean(held),
     openWait: pass.openWait,
+    openJoin: openJoins(run).length > 0,
     settled: [...views.values()].every((v) => doneWith(v, runOver(status))),
     acted: pass.acted,
     handOffDue: handOffOwed(steps, run, phaseOf),

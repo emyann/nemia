@@ -106,6 +106,18 @@ describe('route web: the backend branch is skipped, the join files after what ra
   });
 });
 
+test('a step after a join is cut from all the work before its split, and one after a workflow node no join follows from none of it', () => {
+  const plan = step('plan');
+  const web = step('web', ['plan']);
+  const ship: StepSpec = { ...step('ship', ['plan', 'web']), kind: 'workflow', workflow: 'deliver' };
+  const gather: StepSpec = { ...step('gather', ['ship']), kind: 'join' };
+  const judge = step('judge', ['gather']);
+  const notes = step('notes', ['ship']);
+  const r = run({ plan: 't-plan', web: 't-web', ship: null, gather: null, judge: null, notes: null });
+  assert.deepEqual(ranShape(r, [plan, web, ship, gather, judge], judge).step.after, ['plan', 'web']);
+  assert.deepEqual(ranShape(r, [plan, web, ship, notes], notes).step.after, []);
+});
+
 test('a step after a condition is cut from the condition’s first parent, and a join after one parent that ran forks from it', () => {
   const r = run({ plan: 't-plan', triage: null, 'build-web': 't-web', 'build-backend': null, log: null, notes: null });
   const web = TRIAGE.find((s) => s.name === 'build-web');

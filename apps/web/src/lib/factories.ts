@@ -64,8 +64,8 @@ export const factoriesShown = <T extends FactoryPlace>(factories: readonly T[], 
 };
 
 /** Whether a factory holds a run, by the counts of its light answer: the default factory is shown only while it does (`factoriesShown`). */
-export const holdsRuns = ({ counts }: { counts: { waiting: number; inFlight: number; finished: number } }) =>
-  counts.waiting + counts.inFlight + counts.finished > 0;
+export const holdsRuns = ({ counts }: { counts: { waiting: number; inFlight: number; onParts: number; finished: number } }) =>
+  counts.waiting + counts.inFlight + counts.onParts + counts.finished > 0;
 
 /** Why a factory gives a workflow no repository, closed: none to work on, several and none named, a name none has, a name two share. */
 type WorkflowRepoRefusal = 'none' | 'unwired' | 'unknown' | 'shared';

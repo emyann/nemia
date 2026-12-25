@@ -41,11 +41,18 @@ const judgedByAnExit = (step: StepSpec) => !!step.check || (step.checks?.length 
  */
 const waits = (step: StepSpec) => step.waitsFor !== undefined;
 
+/** Whether a step is a join: it files nothing, and stands on the runs its split started, as its record says they were last read. */
+const joins = (step: StepSpec) => step.kind === 'join' && !waits(step);
+
+/** The words a join alone reads, once it has read its parts. */
+const joinsWord = (status: StepStatus) => status === 'joining' || status === 'part stopped' || status === 'joined';
+
 /**
  * Whether anything of a step is filed for the try it is on: its task, or, for a wait node, which files no task, its checks laid on its
- * record.
+ * record, or, for a join, which files nothing, its parts read on its record.
  */
-const filed = (step: StepSpec, run: Run) => !!run.steps[step.name]?.taskId || (waits(step) && !!run.steps[step.name]?.check);
+const filed = (step: StepSpec, run: Run) =>
+  joins(step) ? run.steps[step.name]?.join !== undefined : !!run.steps[step.name]?.taskId || (waits(step) && !!run.steps[step.name]?.check);
 
 /**
  * The words a try takes a step on from, its way on another session of it: unsigned, failed, stopped, blocked, denied, its check refused,
@@ -246,8 +253,13 @@ const ownStatusSpec = spec<
     },
     pendingExactlyUnfiled: {
       description:
-        'A step is pending exactly while nothing of it is filed: no task, and for a wait node, which files none, no checks laid on its record',
+        'A step is pending exactly while nothing of it is filed: no task, for a wait node, which files none, no checks laid on its record, and for a join no parts read on it',
       condition: ({ input: [step, run], output }) => (output === 'pending') === !filed(step, run),
+    },
+    aJoinReadsOnlyAJoinsWords: {
+      description:
+        'A join, and nothing else, is joining, joined or stopped on a part: it runs no session, no command and no check, so past pending it reads one of those alone',
+      condition: ({ input: [step], output }) => (joins(step) ? output === 'pending' || joinsWord(output) : !joinsWord(output)),
     },
     aWaitStandsOnlyOnItsConditions: {
       description:

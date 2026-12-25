@@ -38,7 +38,7 @@ budget: 16
 Review the changes on this branch. Be specific about correctness, not style.
 ```
 
-Every file starts with `kind`, which says what the file is: `step` (a session with an agent), `condition` (picks a route), `workflow` (starts a run of another workflow), `card` (acts on cards), `command` (runs a shell line) or `wait` (waits on conditions). A file with no `kind` is refused. Each kind takes its own keys, and any other key is refused by name, before anything is spent (`packages/agent-orchestrator/src/workflow/step-file.ts`). The main keys of a `step`, the kind that runs a session:
+Every file starts with `kind`, which says what the file is: `step` (a session with an agent), `condition` (picks a route), `workflow` (starts a run of another workflow), `card` (acts on cards), `command` (runs a shell line), `wait` (waits on conditions) or `join` (waits for the runs a workflow node started). A file with no `kind` is refused. Each kind takes its own keys, and any other key is refused by name, before anything is spent (`packages/agent-orchestrator/src/workflow/step-file.ts`). The main keys of a `step`, the kind that runs a session:
 
 - `kind` is the first line of every file, as above.
 - `produces` names the handoff the step makes: what its `output` schema describes. One step produces each handoff.
@@ -71,7 +71,7 @@ A key that takes a list, such as `consumes`, accepts both `plan, design` and `[p
 
 ### The kinds and their keys
 
-Every kind takes `after` and `place`; the rest depend on the kind.
+Every kind but `join` takes `after` and `place`; the rest depend on the kind.
 
 - `step`: the session keys (`agent`, `harness`, `model`, `budget`, `tools` and the like), `check`, `checks`, `retries`, `gate`, `output`, `loop` and `rounds`.
 - `condition`: `routes` and `route`, the session keys a judge needs, `gate` and `output`.
@@ -79,6 +79,7 @@ Every kind takes `after` and `place`; the rest depend on the kind.
 - `card`: `card` and `relabel`, and `forEach`.
 - `command`: `run`, `agent` (the caller it acts as), `retries`, `gate` and `output`.
 - `wait`: `waitsFor`.
+- `join`: `after` alone, which names one workflow node with a `forEach`. It takes no `place`.
 
 A condition's `route` says how it answers, and its `routes` says where each answer goes, in the same file:
 

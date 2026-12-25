@@ -11,6 +11,7 @@
  * `**` and its slash cross none as well, so the root's `package.json` is in the list — and a trailing
  * `/` takes everything below.
  */
+import { isJoin } from '../joined/index.ts';
 import { conditionOf, producerOf, type StepSpec } from '../step/step.ts';
 import { consumedOf, terminalSteps } from '../workflow/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
@@ -55,17 +56,47 @@ export function resultBranchesOf(run: Run, steps: readonly StepSpec[]) {
   return [...branches];
 }
 
+/** Whether a step signs off: a session's, or a condition a session answered. A command, and a node that files no task, says nothing. */
+const signsOff = (run: Run, s: StepSpec) =>
+  s.kind === 'step' || (Boolean(run.steps[s.name]?.taskId) && s.kind !== 'command' && s.run === undefined);
+
+/**
+ * The steps whose closeouts say what a run concluded: each step of its result (`resultSteps`), or, for one that signs nothing off (a wait,
+ * a join, a card, a command), the nearest steps before it that do. A step never filed is named only where none of them was: beside one
+ * that signed off it is on a route the run did not take. Pure.
+ * @param run The run.
+ * @param steps Its steps.
+ */
+export function accountSteps(run: Run, steps: readonly StepSpec[]) {
+  const found = new Set<StepSpec>();
+  const seen = new Set<StepSpec>();
+  const left = resultSteps(steps, run);
+  for (let step = left.shift(); step; step = left.shift()) {
+    if (seen.has(step)) continue;
+    seen.add(step);
+    const { after } = step;
+    if (signsOff(run, step)) found.add(step);
+    else left.unshift(...steps.filter((s) => after.includes(s.name)));
+  }
+  const filed = [...found].filter((s) => run.steps[s.name]?.taskId);
+  return filed.length ? filed : [...found];
+}
+
+/** Whether a join waits for the runs `split` starts, so the run goes on after them. */
+const joinedAfter = (steps: readonly StepSpec[], split: StepSpec) => steps.some((s) => isJoin(s) && s.after.includes(split.name));
+
 /**
  * The result of a run that routed on to another workflow: for each workflow node that started its run or filed its card
  * (`StepRecord.sent`), what its condition read — the producers of what it consumes, or the steps it waits on where it consumes
  * none. What the routed run is
- * handed. Empty for any other run.
+ * handed. Empty for any other run, and for one whose split a join follows: that run goes on, and its last steps are its result.
  * @param steps The run's steps.
  * @param run The run, whose step records say which workflow node filed its card.
  */
 function routedResult(steps: readonly StepSpec[], run: Run) {
   const read = steps.flatMap((s) => {
-    const condition = (s.kind === 'workflow' || s.kind === 'card') && run.steps[s.name]?.sent ? conditionOf(s, steps) : undefined;
+    const routedOn = (s.kind === 'workflow' || s.kind === 'card') && run.steps[s.name]?.sent && !joinedAfter(steps, s);
+    const condition = routedOn ? conditionOf(s, steps) : undefined;
     const read = condition ? consumedOf(condition).flatMap((thing) => producerOf(steps, thing)?.name ?? []) : [];
     const names = condition ? (read.length ? read : condition.after) : [];
     return steps.filter((x) => names.includes(x.name));

@@ -54,6 +54,7 @@ import { filesGoneWords } from '../forget/prune/prune.ts';
 import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
 import type { Paused } from '../pause/pause.ts';
 import type { ConditionByHand, QueuedFor } from 'objects';
+import { joinWords } from '../joined/index.ts';
 import { waitFiled } from '../wait-node/index.ts';
 import { answerCut, answerCutWords } from '../command-node/index.ts';
 import type { ScheduleListed } from '../factory/schedule/schedule.ts';
@@ -566,7 +567,7 @@ function listedSteps(
   const atGates = new Set<string>();
   const priced = new Set<string>();
   const rows = steps.map((step) => {
-    const row: Listing['steps'][number] = setupRow(run, assessed, step.name, dutyWordsOf) ?? lineOf(step);
+    const row: Listing['steps'][number] = idleRow(run, assessed, step.name, dutyWordsOf, stoodOf(step), waitingOnYou) ?? lineOf(step);
     const spent = stepSpend(run, step.name, spendOf);
     const cost = spendKnown(spent) && !priced.has(step.name) ? { cost: spentWord(spent) } : {};
     const retry = due.find((r) => r.step === step.name);
@@ -655,6 +656,27 @@ function budgetStatus(step: StepSpec, status: StepStatus, read: { run: Run; step
 
 /** What was spent as a listing says it: nothing where it is not known. */
 const costOf = (spent: ReturnType<typeof runSpend>) => (spendKnown(spent) ? { cost: spentWord(spent) } : {});
+
+/**
+ * The row of a join a pass has read, in its words, the join put among the steps `waitingOnYou` where it asks about a part: undefined for
+ * any other.
+ */
+const joinRow = (run: Pick<Run, 'id' | 'steps'>, name: string, stands: StepStatus, waitingOnYou: string[]) => {
+  const record = run.steps[name];
+  if (record?.join === undefined) return undefined;
+  if (holdsTheRun(stands)) waitingOnYou.push(name);
+  return { name, message: joinWords(record.join.parts, run.id), ...coded(REASON_OF[stands]), branch: record.branch ?? null };
+};
+
+/** The row of a step that files nothing of its own: one its run's setup holds, or a join; undefined for any other. */
+const idleRow = (
+  run: Pick<Run, 'id' | 'steps'>,
+  assessed: Assessment,
+  name: string,
+  dutyWordsOf: ListingInput['dutyWordsOf'],
+  stood: Stood,
+  waitingOnYou: string[],
+) => setupRow(run, assessed, name, dutyWordsOf) ?? joinRow(run, name, stood.status, waitingOnYou);
 
 /** The row of a step its run's setup holds, `waiting on setup: <why>` (`waitingOnSetup`): undefined for any other. */
 const setupRow = (run: Pick<Run, 'steps'>, assessed: Assessment, name: string, dutyWordsOf: ListingInput['dutyWordsOf']) => {
@@ -971,15 +993,16 @@ const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step
 /**
  * What `nemia get runs` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name —
  * and for a step at its gate, what is asked of them, `approve plan`, with what it asks besides (`GateAsking.words`): `approve plan · 1
- * wait, 2 to file`. Pure.
+ * wait, 2 to file`; and for a join that asks about a part, its row, which names the part and both ways on. Pure.
  * @param l The run's rows of steps, each by its name and reason, and the names of the steps a person has to act on.
  */
 export const onYouWords = (l: {
-  steps: ReadonlyArray<Pick<Listing['steps'][number], 'name' | 'reason' | 'asking'>>;
+  steps: ReadonlyArray<Pick<Listing['steps'][number], 'name' | 'reason' | 'asking'> & { readonly message?: string }>;
   waitingOnYou: readonly string[];
 }) =>
   l.waitingOnYou.map((name) => {
     const row = l.steps.find((s) => s.name === name);
+    if (row?.reason === 'AwaitingPart' && row.message !== undefined) return `${name}: ${row.message}`;
     if (row?.reason !== 'AwaitingApproval') return name;
     return `approve ${name}${row.asking?.words ? ` · ${row.asking.words}` : ''}`;
   });

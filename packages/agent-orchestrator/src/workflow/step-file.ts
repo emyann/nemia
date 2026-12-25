@@ -529,6 +529,7 @@ const KIND_NEEDS: Readonly<Partial<Record<NodeKind, readonly NodeKey[]>>> = {
   workflow: ['workflow'],
   command: ['run'],
   wait: ['waitsFor'],
+  join: ['after'],
 };
 
 /**
@@ -564,17 +565,17 @@ function kindRefusal(name: string, kind: NodeKind | undefined, keys: readonly st
     });
 }
 
-/** A step's `place:` as its file says it, which a wait node need not: it works in no place of its own (`placeRequired`). */
+/** A step's `place:` as its file says it, which a wait node and a join need not: each works in no place of its own (`placeRequired`). */
 function placedOrWaits(name: string, meta: Partial<Record<NodeKey, string>>) {
-  if (meta.kind !== 'wait') placeRequired(name, meta.place);
+  if (meta.kind !== 'wait' && meta.kind !== 'join') placeRequired(name, meta.place);
 }
 
 /**
- * A step with no agent has something to say. A wait node and a command node run no session, so they have nothing: what a command node
- * lacks here is its agent, which the folder's read refuses in those words (`validateCommands`).
+ * A step with no agent has something to say. A wait node, a join and a command node run no session, so they have nothing: what a command
+ * node lacks here is its agent, which the folder's read refuses in those words (`validateCommands`).
  */
 function bodiedOrSessionless(name: string, own: string, meta: Partial<Record<NodeKey, string>>) {
-  if (!own && meta.kind !== 'wait' && meta.kind !== 'command')
+  if (!own && meta.kind !== 'wait' && meta.kind !== 'join' && meta.kind !== 'command')
     throw new WorkflowError([
       { reason: 'FieldValueRequired', message: `${name}: the body is empty — a step with nothing to say is not a step` },
     ]);

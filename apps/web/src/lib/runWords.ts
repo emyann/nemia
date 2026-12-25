@@ -9,7 +9,7 @@ import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
 import { actorWords, askingWords, type CheckUnblock, type WaitOn } from 'objects';
-import { cardsSaid } from './cardWords.ts';
+import { sentSaid } from './sentWords.ts';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
@@ -87,10 +87,12 @@ type Wait = Waited & { kind: WaitKind; unblock: CheckUnblock | null };
 
 /**
  * The kind of wait a step is on its row: its state's (`waitKindOf`), but `unfinished` where its check did not finish (its verdict's
- * `unfinished`), which refused nothing, and `condition` where it waits on one past its hour, which asks no question to answer.
+ * `unfinished`), which refused nothing, and `condition` where it waits on one past its hour, which asks no question to answer, and `after`
+ * for a join that asks about a stopped part, which is another run's to try again or release.
  */
 function kindOn(row: WaitingRow, step: CodedStep) {
   if (step.reason === 'AwaitingCondition' && waitKindOf[stateOn(row, step)] !== null) return 'condition';
+  if (step.reason === 'AwaitingPart') return 'after';
   const kind = waitKindOf[stateOn(row, step)];
   return kind === 'check' && step.verdict?.result === 'unfinished' ? 'unfinished' : kind;
 }
@@ -396,7 +398,7 @@ export const railSaid = (
   held: boolean,
 ) =>
   railStates(steps, cancelled, held)
-    .map((step, i) => `${step.name} ${cardsSaid(steps[i]?.sent) ?? stateWordsOf(step.state, step.on, held).rail}`)
+    .map((step, i) => `${step.name} ${sentSaid(steps[i]?.sent) ?? stateWordsOf(step.state, step.on, held).rail}`)
     .join(', ');
 
 /**
@@ -409,7 +411,7 @@ export const railSaid = (
  * @param sent What the step sent; undefined for one that sent nothing.
  */
 export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean, sent?: RunView['steps'][number]['sent']) =>
-  `${name}, ${cardsSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
+  `${name}, ${sentSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
 
 /**
  * The parts of a date as a person reads it in `timeZone`, theirs by default: its year, its month in three letters and its day; each

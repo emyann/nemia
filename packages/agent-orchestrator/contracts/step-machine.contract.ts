@@ -7,7 +7,8 @@
  *
  * The laws say what a step's words mean, not the table: a step in flight is never unfiled, nothing is verified before it ran,
  * and a step judged by a check never reads as one with none. A route not taken skips only what was never filed, and a workflow node that
- * filed its card stays `sent`.
+ * filed its card stays `sent`. A join that passed stays `joined`, whatever becomes of its parts' runs later, and it is no work of its own:
+ * it is never filed, checked or tried, so it moves among its own words alone.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StepStatus } from '../src/record/record.ts';
@@ -23,6 +24,12 @@ export type StepWord = StepStatus;
 
 /** The words only a step judged by a check reads: `verified` needs a passed check, and `checking` and `failed (check)` one filed. */
 const CHECKED: ReadonlySet<StepWord> = new Set<StepWord>(['checking', 'verified', 'failed (check)']);
+
+/** Whether `word` is one of `words`: over plain strings, so a law may name a word the status does not carry yet. */
+const is = (word: string, words: readonly string[]) => words.includes(word);
+
+/** The words a join alone reads. */
+const JOIN: readonly string[] = ['joining', 'part stopped', 'joined'];
 
 const stepMoveSpec = spec<(from: StepWord, to: StepWord) => StepTransition>({
   /**
@@ -77,6 +84,15 @@ const stepMoveSpec = spec<(from: StepWord, to: StepWord) => StepTransition>({
       description:
         'A workflow node that sent its card never moves again: a card filed is never taken back, and no round crosses a condition',
       condition: ({ input: [from, to], output }) => from !== 'sent' || from === to || output.kind === 'refused',
+    },
+    aPassedJoinStaysPassed: {
+      description: 'A join that passed never moves again: a part retried, called off or forgotten later does not undo it',
+      condition: ({ input: [from, to], output }) => !is(from, ['joined']) || from === to || output.kind === 'refused',
+    },
+    aJoinMovesAmongItsOwnWords: {
+      description: 'A join is entered only from pending, and is left for no word but its own: it files, checks and tries nothing',
+      condition: ({ input: [from, to], output }) =>
+        from === to || is(from, JOIN) === is(to, JOIN) || (from === 'pending' && is(to, JOIN)) || output.kind === 'refused',
     },
     anEdgeNamesItsEvent: {
       description: 'A move the machine draws says what made it',

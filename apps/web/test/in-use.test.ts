@@ -93,7 +93,7 @@ test('openAfter: a run is followed as it moves from waiting to in flight, and on
   const frame = (part: 'waiting' | 'inFlight', inUse: ReturnType<typeof read>) =>
     ({
       asOf: at(0),
-      counts: { waiting: 0, inFlight: 0, finished: 0 },
+      counts: { waiting: 0, inFlight: 0, onParts: 0, finished: 0 },
       waiting: [],
       inFlight: [],
       [part]: [

@@ -37,8 +37,11 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
 type Judged = ReturnType<typeof judgedFields>;
 
-/** The status's judged fields are the list row's, by type, both ways: no field of either spelled apart. */
-const judgedSame: Same<Pick<RunStatus, keyof Judged>, Judged> = true;
+/**
+ * The status's judged fields are the list row's, by type, both ways: no field of either spelled apart. `joining`, which a status written
+ * before runs had joins lacks, is compared as every status is written now.
+ */
+const judgedSame: Same<Pick<RunStatus, Exclude<keyof Judged, 'joining'>> & Required<Pick<RunStatus, 'joining'>>, Judged> = true;
 const graphSame: Same<RunStatus['graph'], ObjectGraph> = true;
 /** A round's or the run's totals, with what it cost; a try's span, with what its sessions used, as the timeline judges them. */
 type CostedTotal = TimelineTotal & { cost: Spent | null };

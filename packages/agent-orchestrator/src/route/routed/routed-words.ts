@@ -8,6 +8,7 @@ import type { Closeout } from '../../closeout/index.ts';
 import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.ts';
 import { conditionOf, producerOf, routesTo, routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
+import { isJoin } from '../../joined/index.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
 import { downstreamOf } from '../../workspace/index.ts';
@@ -84,7 +85,7 @@ export function answeredRoute(
  *
  * - A node never filed is `skipped` when its condition took a route (`routeTaken`) its `when:` does not take, or one in the condition's
  *   `ends:`, or when every node it waits on is skipped (`nodeFate`).
- * - A workflow node that filed its card (`StepRecord.sent`) is `sent`.
+ * - A workflow node that filed its card (`StepRecord.sent`) is `sent`, and a join after one reads as its own record says.
  * - A table condition, never filed, is `unverified` once its table answers a route, `unsigned` when it answers none, and `awaiting
  *   approval` in between where it is gated and the try it is on is not approved, as a gated step is. A judge condition reads as a step,
  *   and so does a script condition, but that a clean exit with no route it declares is `unsigned`; and a filed condition a person
@@ -164,6 +165,7 @@ function routedWord(
   const record = run.steps[step.name];
   if (record?.sent) return step.kind === 'workflow' || step.kind === 'card' ? 'sent' : undefined;
   if (record?.taskId) return filedWord(step, run, closeoutOf, wordOf);
+  if (isJoin(step) && step.after.some((split) => run.steps[split]?.sent !== undefined)) return undefined;
   if (offRoute(step, steps, run, closeoutOf, wordOf)) return 'skipped';
   if (step.route?.kind !== 'table' || stepMeaningOf(wordOf(step.name)).atWork !== 'unfiled') return undefined;
   const answer = answeredRoute(step, run, closeoutOf, wordOf, steps);

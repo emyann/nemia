@@ -21,6 +21,7 @@ describe('holdsTheRun', () => {
       'budget exhausted',
       'denied',
       'failed (check)',
+      'part stopped',
     ]);
   });
 });

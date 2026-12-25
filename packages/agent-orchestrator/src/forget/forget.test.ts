@@ -22,6 +22,7 @@ import {
   askOffLine,
 } from './forget.ts';
 import type { RepositoryRun, Run, RoundAsk, TaskPhase } from '../run.ts';
+import type { JoinRecord } from '../record/record.ts';
 import type { Held } from '../place/place.ts';
 import type { Closeout } from '../closeout/closeout.ts';
 import type { EarlierTry, RetryAsk, RetryMode } from '../retry/retry-ask.ts';
@@ -240,6 +241,20 @@ describe('`forgetRefusal`: which runs `nemia delete runs` forgets, and what hold
       forgetRefusal(STEPS, parent, DONE, [started, child('c-2', CANCELLED), child('c-3', { after: ['r-9'] })], signedDone, asked),
       null,
     );
+  });
+  test('REFUSED: a part an open join waits for names the run that joins it; once it passed, or was called off, none', () => {
+    const part = run({ implement: 't1', review: 't2' });
+    const join: JoinRecord = {
+      split: 'ship',
+      since: '2026-09-13T10:00:00.000Z',
+      parts: [{ part: 'one', run: 'r-1', standing: { kind: 'released', by: 'succeeded' }, state: 'finished' }],
+    };
+    const joins = (more: Partial<JoinRecord> = {}, rest: Partial<RepositoryRun> = {}) =>
+      run({}, { id: 'p-1', steps: { gather: { taskId: null, join: { ...join, ...more } } }, ...rest });
+    const refusal = (parent: Run) => forgetRefusal(STEPS, part, DONE, [parent], signedDone, asked);
+    inOrder(refusal(joins()), 'p-1 joins it', 'nemia release r-1', 'nemia cancel p-1');
+    assert.equal(refusal(joins({ passedAt: '2026-09-13T11:00:00.000Z' })), null);
+    assert.equal(refusal(joins({}, CANCELLED)), null);
   });
   test('every reason at once; a record whose folder no longer reads is judged on its tasks, its asks and its children', () => {
     const both = forgetRefusal(STEPS, run({ implement: 't1', review: null }), phases({ t1: 'running' }), [

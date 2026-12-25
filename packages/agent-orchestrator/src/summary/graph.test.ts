@@ -219,7 +219,7 @@ test('a condition: a route edge per route that starts a node in place of the aft
   assert.deepEqual(graphOf(triage()), {
     roots: ['plan'],
     edges: [
-      { from: 'plan', to: 'triage', kind: 'after' },
+      { from: 'plan', to: 'triage', kind: 'after', field: 'surface' },
       { from: 'triage', to: 'build-backend', kind: 'route', route: 'backend' },
       { from: 'triage', to: 'build-web', kind: 'route', route: 'web' },
       { from: 'triage', to: 'handoff', kind: 'route', route: 'web' },
@@ -234,6 +234,47 @@ test('a condition: a route edge per route that starts a node in place of the aft
       { name: 'handoff', kind: 'workflow', workflow: 'dev' },
       { name: 'notes', kind: 'step' },
     ],
+  });
+});
+
+describe('a lane says the field its node reads, and on a run how many items the list holds', () => {
+  const cutting = [
+    { name: 'outline', kind: 'step' as const, after: [], produces: 'spec' },
+    { name: 'shelve', kind: 'card' as const, after: ['outline'], forEach: 'spec.cards' },
+    {
+      name: 'sort',
+      kind: 'condition' as const,
+      after: ['outline'],
+      route: { kind: 'table', from: 'spec.size' },
+      routes: { cut: ['split'], whole: ['draft'] },
+    },
+    { name: 'split', kind: 'workflow' as const, after: ['sort'], workflow: 'chapter', forEach: 'spec.parts' },
+    { name: 'draft', kind: 'step' as const, after: ['sort'], consumes: ['spec'] },
+  ];
+  const lanes = (graph: { edges: ReturnType<typeof inputGraphOf>['edges'] }) =>
+    graph.edges.flatMap((e) => (e.kind === 'after' || e.kind === 'route' ? [[`${e.from} ${e.to}`, e.field, e.count]] : []));
+  test('a workflow says each field on the lane that brings it, through a condition too, and no count', () => {
+    assert.deepEqual(lanes(graphOf(cutting)), [
+      ['outline shelve', 'cards', undefined],
+      ['outline sort', 'size', undefined],
+      ['sort split', 'parts', undefined],
+      ['sort draft', undefined, undefined],
+    ]);
+  });
+  test('a run says the count of each list, none included, and asks for no other field', () => {
+    const held: Record<string, number> = { 'outline.cards': 0, 'outline.parts': 5 };
+    const asked: string[] = [];
+    const graph = runInputGraph(cutting, [], (maker, field) => {
+      asked.push(`${maker}.${field}`);
+      return held[`${maker}.${field}`];
+    });
+    assert.deepEqual(lanes(graph), [
+      ['outline shelve', 'cards', 0],
+      ['outline sort', 'size', undefined],
+      ['sort split', 'parts', 5],
+      ['sort draft', undefined, undefined],
+    ]);
+    assert.deepEqual(asked, ['outline.cards', 'outline.parts']);
   });
 });
 

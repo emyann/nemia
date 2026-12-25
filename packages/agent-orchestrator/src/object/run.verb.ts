@@ -13,7 +13,7 @@ import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { CardAct, ProposalAct } from 'objects';
+import type { CardAct, PartStandingWord, ProposalAct } from 'objects';
 import type { StepCost } from '../costs/index.ts';
 import { budgetsAwait } from '../gate-budgets/gate-budgets.ts';
 import { costsRead } from '../stats/rows.store.ts';
@@ -54,7 +54,8 @@ import { type LastSaid, lastLineOf } from '../resource/checks.verb.ts';
 import { readOf, totalOf, usedOf } from '../resource/index.ts';
 import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold } from './run.model.ts';
 import { runNamespace } from '../run-list/index.ts';
-import { firstSentence, prunedWords } from '../record/record.ts';
+import { firstSentence, prunedWords, type JoinPart } from '../record/record.ts';
+import { joinWords, partsJoined } from '../joined/index.ts';
 import { owedBy, type DutyTold } from '../duty/index.ts';
 import { dutyTelling } from '../duty/duty.verb.ts';
 import { setupOf } from '../setup/index.ts';
@@ -285,6 +286,22 @@ const asksOf = (judged: RunReading['judged'], name: string) => {
   return asks ? { asks } : {};
 };
 
+/** Where a part stands for its join, in the served word. */
+const partStandingOf = ({ standing }: JoinPart) => {
+  const over: PartStandingWord = standing.kind === 'released' && standing.by === 'hand' ? 'released' : 'succeeded';
+  const open: PartStandingWord = standing.kind === 'yours' ? standing.why : 'waiting';
+  return standing.kind === 'released' ? over : open;
+};
+
+/** A join as the Run serves it (`RunStepStatus.join`), off what its record last saw; nothing for a step that has none. */
+const joinOf = (run: Run, name: string) => {
+  const join = run.steps[name]?.join;
+  if (join === undefined) return {};
+  const { done, released, of } = partsJoined(join.parts);
+  const parts = join.parts.map((p) => ({ part: p.part, run: p.run, standing: partStandingOf(p), state: p.state, needs: p.needs ?? null }));
+  return { join: { split: join.split, done, released, of, words: joinWords(join.parts, run.id), parts, passedAt: join.passedAt ?? null } };
+};
+
 /**
  * What a step sent, as the Run serves it (`RunStepStatus.sent`): the run its workflow node started, the runs it started for each part, or
  * the card a card node sent back, or what a card node did to each card of its list.
@@ -352,6 +369,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     ...stepSaid(judged, name),
     status: stepWord(at, name),
     ...sentOf(run.steps[name]?.sent),
+    ...joinOf(run, name),
     current: latest ? tryShort(latest) : null,
     filed: filedIn(filedOf(run.steps[name], views, yield* StoreRoot)),
     taskId,
@@ -425,11 +443,11 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
  * The run as one object, `nemia/v1`'s `Run`: its name, when it was made and its whole map of labels (`metadataLabels`: its `workflow`,
  * its `factory` but the default, and a person's labels); the record it was started
  * with (`spec`); and what the package judges of it now (`status`) — the runs list's judged fields (`judgedFields`), the graph with its
- * `consumes` edges (`runInputGraph`), its time as a whole and each step, and the rest the board shows (`restOf`). Off one read of the run
- * (`runReading`) — never a sub-resource's verb per step, each of which reads the run again — or, when its steps do not read
- * or a task it reads does not, why it is not judged, in the words the list says it with (`{ unjudged }`). Unless `listed`, one more
- * observation for each blocked session's last line (`lastLineOf`), and the kinds it is behind the files on (`driftNow`) through the
- * doors, over `inRequest`'s services where given. A program over the engine, the place and the store's root.
+ * `consumes` edges and its lists' counts (`runInputGraph`), its time as a whole and each step, and the rest the board
+ * shows (`restOf`). Off one read of the run (`runReading`) — never a sub-resource's verb per step, each of which reads the run again —
+ * or, when its steps do not read or a task it reads does not, why it is not judged, in the words the list says it with (`{ unjudged }`).
+ * Unless `listed`, one more observation for each blocked session's last line (`lastLineOf`), and the kinds it is behind the files on
+ * (`driftNow`) through the doors, over `inRequest`'s services where given. A program over the engine, the place and the store's root.
  */
 export const runObject = Effect.fn('runObject')(function* (run: Run, { memo, inRequest, listed = false }: RunReads) {
   const at = yield* runReading(run);
@@ -477,6 +495,15 @@ export const runMetadataOf = (run: Run) => {
 };
 
 /**
+ * How many items a list a step signed off with holds, off the closeouts its views hold: undefined where the field is no list, or the
+ * step's current try has not signed off.
+ */
+const listCountOf = (closeoutOf: ReturnType<typeof raiseReads>['closeoutOf']) => (maker: string, field: string) => {
+  const list = closeoutOf(maker)?.output?.[field];
+  return Array.isArray(list) ? list.length : undefined;
+};
+
+/**
  * The run's object before its disk parts (`withDiskParts`), built off its reading in hand (`RunReading`): what the RunList builds a run of
  * its page with, having judged and read the page in one batch, and keeps beside its judgement. Its `resourceVersion` is the digest of
  * what it holds (`runVersion`), which `withDiskParts` digests again with the parts it lays.
@@ -499,7 +526,7 @@ export const runObjectCore = Effect.fnUntraced(function* (
   const spec = specOf(run, at);
   const status: RunStatus = {
     ...judgedFields(run, at.judged, at.views),
-    graph: runInputGraph(at.steps, at.names),
+    graph: runInputGraph(at.steps, at.names, listCountOf(raiseReads(run, at.views, at.steps).closeoutOf)),
     steps,
     ...restOf(run, at, kinds),
   };

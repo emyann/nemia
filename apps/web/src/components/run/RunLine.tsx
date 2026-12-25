@@ -12,7 +12,7 @@ import { resultOf, resultStepsOf, runEndOf, runSucceeded } from '@/lib/runResult
 import type { RunDetail, StepView } from '@/lib/runView';
 import { ENDED, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
-import { cardsWords } from '@/lib/cardWords';
+import { cardsWords } from '@/lib/sentWords';
 import { TextLink } from '../look';
 import { Body } from '@/components/ui/ds';
 

@@ -1,8 +1,8 @@
 /**
  * A workflow node with `forEach:` starts one run for each part of a list a step signed off with, in order, each named by `startedBy`
  * with its part and started after the runs of the parts it needs, with no card filed; the node reads `sent: { runs }` once every part has
- * its run, and no pass — a second one, or one after a crash part-way — starts a part twice. A list that is empty or refused starts
- * nothing and is written as `refused`. Each story one test on the stage (`story.ts`).
+ * its run, and no pass — a second one, or one after a crash part-way — starts a part twice. A list of none starts
+ * none and ends the run, and one refused starts nothing and is written as `refused`. Each story one test on the stage (`story.ts`).
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
@@ -141,7 +141,7 @@ describe('a pass after a crash between two starts adopts the run a part claimed 
   });
 });
 
-describe('a list that is empty starts nothing and is written as refused', () => {
+describe('a list of none starts nothing, and the run ends well', () => {
   let id!: string;
   beforeAll(async () => {
     const t = teardowns();
@@ -149,12 +149,13 @@ describe('a list that is empty starts nothing and is written as refused', () => 
     return t.end;
   });
   const s = story(test);
-  s.test('the node reads refused, no sent, and no run stands', async () => {
+  s.test('the node reads sent with no run, none is refused, and the next pass reads the run succeeded', async () => {
     await pass(id);
     const node = runRecord(ROOT, id).steps.ship;
-    assert.equal(node?.sent, undefined);
-    assert.ok(node?.refused?.message);
+    assert.deepEqual(node?.sent, { runs: [] });
+    assert.equal(node.refused, undefined);
     assert.equal(startedBy(id).length, 0);
+    assert.equal((await pass(id)).status, 'succeeded');
   });
 });
 

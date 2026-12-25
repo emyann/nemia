@@ -43,9 +43,11 @@ export const runOf = (args: Args) => textArg(args, 'runId') ?? '';
 export const cancelLines = ({ id, plan }: RunCancelled) => {
   if (plan.kind === 'finished') return [`${id}  already ${plan.status} — nothing to stop`];
   const head = plan.kind === 'already-cancelled' ? `${id}  already cancelled at ${plan.at}` : `${id}  cancelled`;
+  const parts = plan.kind === 'cancel' ? (plan.parts ?? []) : [];
+  const going = parts.length ? [`   its parts keep running: ${parts.join(', ')}  (call one off: nemia cancel ${parts[0]})`] : [];
   if (plan.stop.length)
-    return [head, `   asked to stop: ${plan.stop.map((s) => s.name).join(', ')}  (the engine stops it on its next tick)`];
-  return plan.kind === 'cancel' ? [head, `   nothing was in flight — no further steps will be filed`] : [head];
+    return [head, `   asked to stop: ${plan.stop.map((s) => s.name).join(', ')}  (the engine stops it on its next tick)`, ...going];
+  return plan.kind === 'cancel' ? [head, `   nothing was in flight — no further steps will be filed`, ...going] : [head];
 };
 
 /**

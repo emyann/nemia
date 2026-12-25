@@ -9,6 +9,7 @@ import path from 'node:path';
 import { AGENTS_FOLDER, CARRIED_FOLDER, SKILLS_FOLDER, type StepSpec } from '../step/step.ts';
 import { stepNameRefusal } from '../folder/folder.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
+import { isJoin } from '../joined/index.ts';
 import type { Mount } from '../record/record.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { SettingsAsRead } from '../harness-settings/harness-settings.ts';
@@ -515,9 +516,13 @@ export function fillsOf(hires: Hires, workflow: string) {
   );
 }
 
-/** Whether a step runs an agent: every step but a condition a table or a script answers, and a workflow node, which starts a run. */
+/** Whether a step runs an agent: every step but a condition a table or a script answers, a workflow node (it starts a run) and a join. */
 const runsAnAgent = (s: Pick<StepSpec, 'routes' | 'route' | 'workflow' | 'waitsFor'> & Partial<Pick<StepSpec, 'kind'>>) =>
-  s.waitsFor === undefined && s.workflow === undefined && s.kind !== 'card' && (s.routes === undefined || s.route?.kind === 'judge');
+  s.waitsFor === undefined &&
+  s.workflow === undefined &&
+  s.kind !== 'card' &&
+  !isJoin(s) &&
+  (s.routes === undefined || s.route?.kind === 'judge');
 
 /**
  * Why a run of `workflow` in the factory `factory` cannot start, or undefined: every step that is left with no agent — its file names none,

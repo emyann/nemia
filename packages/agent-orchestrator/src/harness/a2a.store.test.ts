@@ -425,12 +425,11 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
 test("a remote step after a run (`--after`) is told that run's work stays here and is summarised below, never that it is in its workspace", () => {
   const steps = parseFolder([['ask', '---\nkind: step\nplace: git\nharness: a2a:reviewer\n---\nReview it.\n']]);
   const run = { id: 'r-1', brief: 'a review', steps: {}, workflowDir: '/store/workflows/w' } as never;
-  const built = parseFolder([['build', '---\nkind: step\nplace: git\n---\nBuild.\n']])[0];
   const parents = [
     {
       run: 'r-0',
       asked: 'build the tides page',
-      steps: [{ step: built, said: { outcome: 'done', summary: 'Built it.', artifacts: [], needs: null } }],
+      steps: [{ name: 'build', summary: 'Built it.', output: {} }],
     },
     { run: 'r-00', unreadable: 'its record is gone' },
   ] as never;

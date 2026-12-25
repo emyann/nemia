@@ -10,7 +10,7 @@ import { stepAnchor } from '@/lib/asks';
 import { instantWords } from '@/lib/instant';
 import { factNodeOf, factOf, spendShown } from '@/lib/runOverview';
 import type { RunDetail, StepView } from '@/lib/runView';
-import { cardsWords } from '@/lib/cardWords';
+import { cardsWords } from '@/lib/sentWords';
 import { headOf } from '@/lib/stepPart';
 import { useBar } from '@/lib/useBar';
 import { useNow } from '@/lib/useNow';

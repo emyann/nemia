@@ -80,10 +80,13 @@ const lastEndOf = (tries: readonly TimelineTry[]) =>
 
 /**
  * The waits still open on a person: each step of `waiting`, from the end of its last try, or, for one whose last try has no end — a step
- * held at its gate before it is filed — from the latest end of the steps it comes after; none where neither is known.
+ * held at its gate before it is filed — from the latest end of the steps it comes after; none where neither is known. A join, which has no
+ * try, waits from when it last turned to a person (`JoinRecord.since`).
  */
-const openWaits = (tl: Timeline, steps: readonly StepSpec[], waiting: readonly string[]) =>
+const openWaits = (run: Run, tl: Timeline, steps: readonly StepSpec[], waiting: readonly string[]) =>
   waiting.flatMap((name) => {
+    const join = run.steps[name]?.join;
+    if (join !== undefined) return spanOf(join.since, null);
     const own = tl.steps[name]?.at(-1);
     const after = steps.find((s) => s.name === name)?.after ?? [];
     return spanOf((own && tryEndOf(own)) ?? lastEndOf(after.flatMap((before) => tl.steps[before] ?? [])), null);
@@ -135,7 +138,7 @@ export function clockReadingOf(
   const sessionRan = ranOf([...sessionIds], views);
   const waited = conditionWaitsOf(run, tl, steps, (id) => views.get(id)?.state.settled === 'succeeded');
   const checkRan = [...ranOf(checkIds, views), ...waited.map(({ from, to }) => ({ from, to }) satisfies Ran)];
-  const personWaits = [...gateWaits(run, tl, steps), ...answerWaits(tl), ...openWaits(tl, steps, waiting)];
+  const personWaits = [...gateWaits(run, tl, steps), ...answerWaits(tl), ...openWaits(run, tl, steps, waiting)];
   const slotSpans = slotWaits(run, tl);
   const sessions = clipped(sessionRan, wall);
   const checks = [...sessions, ...clipped(checkRan, wall)];
@@ -201,6 +204,6 @@ export function waitingSinceOf(
   waiting: readonly string[],
   held: string | null,
 ) {
-  const starts = [...openWaits(timeline(run, views, steps), steps, waiting), ...spanOf(held, null)].map((wait) => wait.from);
+  const starts = [...openWaits(run, timeline(run, views, steps), steps, waiting), ...spanOf(held, null)].map((wait) => wait.from);
   return starts.length ? new Date(Math.min(...starts)).toISOString() : null;
 }

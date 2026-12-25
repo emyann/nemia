@@ -24,6 +24,7 @@ const RESTING: RestFacts = {
   inFlight: false,
   held: false,
   openWait: false,
+  openJoin: false,
 };
 
 const PRUNED = { at: '2026-09-25T10:00:00.000Z', worktrees: [] };
@@ -71,6 +72,7 @@ const CLAUSES: Array<[string, Partial<RestFacts>, string[]]> = [
   ['REFUSED: a round due', { due: { ...RESTING.due, round: [{ step: 'review', target: 'work', round: 2, by: 'again' }] } }, ['due.round']],
   ['REFUSED: notes are said on every pass', { notes: ['work: an ask that cannot be read'] }, ['notes']],
   ['REFUSED: a hand-off git refused is tried on every pass', { handOffDue: ['work'] }, ['handOffDue']],
+  ['REFUSED: a join moves with its parts, which are other runs', { openJoin: true }, ['join']],
   ['REFUSED: a run waited on moves with that run', { waiting: [{ run: 'other' }] }, ['waiting']],
   ['REFUSED: in flight', { inFlight: true }, ['inFlight']],
   ['REFUSED: held by the cap: a slot moves with another run', { held: true }, ['held']],

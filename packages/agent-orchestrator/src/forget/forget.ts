@@ -11,6 +11,7 @@ import type { Closeout } from '../closeout/index.ts';
 import type { Verdict } from '../check/index.ts';
 import { modeWord, spentAsks, type CheckKillOf, type Retry, type RetryAsk } from '../retry/index.ts';
 import { standing, type Round, type RoundAsk, type SpendOf } from '../status/status.ts';
+import { joinedRuns } from '../joined/index.ts';
 import { gated, heldOn, holdWord } from '../wait/wait.ts';
 import { assess, type Assessment } from '../tick/assess.ts';
 import { spentRoundAsks } from '../round/round.ts';
@@ -103,6 +104,8 @@ export const askOffLine = (id: string, ask: AskName) =>
  *   files what waits on it. Approve it, or call the run off first.
  * - **a run another run waits on, and has not started on** (`gated`): forgotten, it would read `waiting on <id> (no such run)` for ever.
  *   And a run another is held until (`Run.hold`), whose hold would wait on no such run the same way.
+ * - **a part an open join of another run waits for** (`joinedRuns`), whose conclusions the join has yet to hand on; not once that join
+ *   passed, nor where its run was called off.
  *
  * A held run is read as it will stand once its hold lifts: what a pass files then, and the gates a person answers
  * then, hold it too. A cancelled run never succeeds, so for a run held until it does, the fix named is lifting that hold.
@@ -199,6 +202,7 @@ type Facts = Forgetting & {
   due: string[];
   unheard: AskName[];
   stranded: string[];
+  joiners: string[];
   holders: string[];
   lifts: string;
 };
@@ -240,6 +244,10 @@ function factsOf(f: Forgetting, others: readonly Run[]) {
     unheard: run.cancelledAt ? [] : unheardOf(f, judged?.a),
     stranded: others
       .filter((o) => o.id !== id && o.after?.includes(id) && gated(o))
+      .map((o) => o.id)
+      .sort(),
+    joiners: others
+      .filter((o) => o.id !== id && joinedRuns(o).includes(id))
       .map((o) => o.id)
       .sort(),
     holders: others
@@ -386,6 +394,13 @@ function strandedHeld(c: Facts) {
   return `${andList(stranded)} ${one ? 'waits' : 'wait'} on it and ${one ? 'has' : 'have'} not started: forgotten, ${one ? 'it' : 'each'} would read waiting on ${id} (no such run) for ever`;
 }
 
+/** The runs whose open join waits for this one, a part of their split: the join has yet to read how it ended and what it said. */
+function joinersHeld(c: Facts) {
+  const { joiners } = c;
+  if (!joiners.length) return undefined;
+  return `${andList(joiners)} ${joiners.length === 1 ? 'joins' : 'join'} it and ${joiners.length === 1 ? 'has' : 'have'} not gone on: forgotten, what it concluded could not be handed on`;
+}
+
 /** The runs held until this one succeeds. */
 function holdersHeld(c: Facts) {
   const { holders } = c;
@@ -395,7 +410,15 @@ function holdersHeld(c: Facts) {
 }
 
 /** Why the run is held, each reason in the order a person is told it. */
-const HELD = [liveHeld, waitsHeld, gatesHeld, dueHeld, unheardHeld, strandedHeld, holdersHeld];
+const HELD = [liveHeld, waitsHeld, gatesHeld, dueHeld, unheardHeld, strandedHeld, joinersHeld, holdersHeld];
+
+/** Let each join go on without the part, or call its run off. */
+function joinersFix(c: Facts) {
+  const { joiners, id } = c;
+  if (!joiners.length) return undefined;
+  const off = joiners.map((s) => `nemia cancel ${s}`).join(', ');
+  return `Let ${joiners.length === 1 ? 'the join' : 'each join'} go on first, once ${id} has succeeded or been released (nemia release ${id}), or call ${joiners.length === 1 ? 'it' : 'them'} off: ${off}`;
+}
 
 /** Wait for a cancelled run's tasks to settle — or cancel, which files nothing more, when anything is in flight or would be filed. */
 function cancelFix(c: Facts) {
@@ -436,7 +459,7 @@ function holdersFix(c: Facts) {
 }
 
 /** What to do about each reason, in the order a person is told it. */
-const FIXES = [cancelFix, unheardFix, strandedFix, holdersFix];
+const FIXES = [cancelFix, unheardFix, strandedFix, joinersFix, holdersFix];
 
 /**
  * Why `nemia <verb>` touches nothing of the run `id`: its place did not read what the run left in `repo` — it refused, in its words, or

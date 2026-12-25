@@ -94,7 +94,7 @@ const namesOf = (list: RunList) => list.items.map((item) => item.metadata.name);
 test('the runs not finished by name, and the finished newest first, each with the frame and the counts of the whole namespace', async () => {
   const open = await read<RunList>('/api/runs?fieldSelector=status.state!%3Dfinished');
   assert.deepEqual(namesOf(open), ['l-asks', 'l-moves']);
-  assert.deepEqual(open.metadata.counts, { waiting: 1, inFlight: 1, finished: 5 });
+  assert.deepEqual(open.metadata.counts, { waiting: 1, inFlight: 1, onParts: 0, finished: 5 });
   assert.deepEqual(
     open.items.map((item) => item.status.state),
     ['waiting', 'inFlight'],
@@ -116,7 +116,7 @@ test('the runs not finished by name, and the finished newest first, each with th
 test('the finished runs of one outcome, newest first, with the frame and the counts of the whole namespace', async () => {
   const succeeded = await read<RunList>('/api/runs?fieldSelector=status.outcome%3Dsucceeded');
   assert.deepEqual(namesOf(succeeded), ['l-first', 'l-fifth', 'l-fourth', 'l-third', 'l-second']);
-  assert.deepEqual(succeeded.metadata.counts, { waiting: 1, inFlight: 1, finished: 5 });
+  assert.deepEqual(succeeded.metadata.counts, { waiting: 1, inFlight: 1, onParts: 0, finished: 5 });
   assert.deepEqual(namesOf(await read<RunList>('/api/runs?fieldSelector=status.outcome%3Dundecided')), []);
   assert.deepEqual(
     namesOf(await read<RunList>('/api/runs?fieldSelector=status.outcome!%3Dsucceeded')),
@@ -138,10 +138,10 @@ test('a finished list of two a page gives a continue whose follow gives the next
 test("a namespace's list by state keeps its factory's runs, and default those whose record names none", async () => {
   const acme = await read<RunList>('/api/namespaces/acme/runs?fieldSelector=status.state!%3Dfinished');
   assert.deepEqual(namesOf(acme), ['l-asks']);
-  assert.deepEqual(acme.metadata.counts, { waiting: 1, inFlight: 0, finished: 2 });
+  assert.deepEqual(acme.metadata.counts, { waiting: 1, inFlight: 0, onParts: 0, finished: 2 });
   const plain = await read<RunList>('/api/namespaces/default/runs?fieldSelector=status.state!%3Dfinished');
   assert.deepEqual(namesOf(plain), ['l-moves']);
-  assert.deepEqual(plain.metadata.counts, { waiting: 0, inFlight: 1, finished: 2 });
+  assert.deepEqual(plain.metadata.counts, { waiting: 0, inFlight: 1, onParts: 0, finished: 2 });
 });
 
 test('the runs that owe a duty are asked by its name, each saying what it owes; one that was not asked, or has done it, is not among them', async () => {

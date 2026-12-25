@@ -1,7 +1,7 @@
 /**
  * The rules of a run's state in the list the board reads (a RunList asked by `?fieldSelector=status.state…`): what state a listed run is
- * in — it waits on a person, it is in flight, or it is finished (`kindOf`) — when a finished run finished, a run's wall time, a finished
- * run's outcome, and the factory a read keeps (`runInFactory`).
+ * in — it waits on a person, it is in flight, it waits on its parts, or it is finished (`kindOf`) — when a finished run finished, a run's
+ * wall time, a finished run's outcome, and the factory a read keeps (`runInFactory`).
  *
  * Pure: a run's summary in, as the whole list answers it, and a word or a time out. Each rule reads the fields it names
  * (`Listed`), so the list's own summary is handed as it is.
@@ -22,6 +22,7 @@ export type Listed = {
   waitingOnYou: readonly string[];
   waiting: { waitingOnYou: boolean } | null;
   holding: { waitingOnYou: boolean } | null;
+  joining: { step: string } | null;
   atWork: { endedAt: string | null } | null;
   toDecide: { kind: string } | null;
   assignee: { at: string } | null;
@@ -32,12 +33,13 @@ export type Listed = {
  * The kind of a listed run, asked in this order so each run has one: `waiting`, it waits on a person (`waitsOnYou`), though something
  * of it may still move; else `inFlight`, something of it moves, it asks something someone has in hand (`asksOfAPerson`, with an
  * assignee), a person's hold stands on it and nobody called it off, whatever its status says, or it is running and waits on nobody; else
- * `finished`.
+ * `finished`. A run nothing moves of, whose join waits on its parts, is `onParts`: at work on nothing, and not over.
  * @param run The listed run.
  */
 export const kindOf: KindOf = (run) => {
   if (waitsOnYou(run)) return 'waiting';
   if (run.moving || asksOfAPerson(run) || (run.holding !== null && !run.cancelledAt)) return 'inFlight';
+  if (run.joining !== null && !run.cancelledAt) return 'onParts';
   return run.status === 'running' && !run.waiting?.waitingOnYou && !run.holding?.waitingOnYou ? 'inFlight' : 'finished';
 };
 

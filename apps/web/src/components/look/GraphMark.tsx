@@ -668,7 +668,7 @@ const loopLabelAt = (path: string) => {
  */
 const laneRoom = (layout: Facts['layout'], to: { x: number }) => {
   const upright = ` H${to.x - GEOMETRY.m.px / 2 + 6} V`;
-  return layout.lines.some((line) => line.kind === 'loop' && line.path.includes(upright)) ? 58 : 68;
+  return layout.lines.some((line) => line.kind === 'loop' && line.path.includes(upright)) ? 58 : 72;
 };
 
 /**
@@ -686,7 +686,7 @@ function LaneLabel({ facts, point, size }: { facts: Facts; point: Facts['layout'
       title={label.title}
       aria-hidden="true"
       className={cn('absolute flex -translate-x-full items-center gap-1', label.untaken ? 'text-outline' : 'text-on-surface-variant')}
-      style={{ left: point.x - GEOMETRY[size].h - 6, top: point.y - 17, height: 13, maxWidth: laneRoom(facts.layout, point) }}
+      style={{ left: point.x - GEOMETRY[size].h - 6, top: point.y - 15, maxWidth: laneRoom(facts.layout, point) }}
     >
       <Body size="small" component="span" data-lane-word className="min-w-0 truncate font-mono leading-none">
         {label.word}

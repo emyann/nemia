@@ -118,6 +118,16 @@ describe('the tested law of graphColumn', () => {
 });
 
 describe('the tested laws of markLayout', () => {
+  test('at xs a node that ends the graph keeps room for a count of two figures, and a plain step none', () => {
+    const roomAfter = (graph: { nodes: MarkNode[]; edges: MarkEdge[] }) => {
+      const { points, width } = markLayout(graph.nodes, graph.edges, 'xs');
+      return width - Math.max(...points.map((point) => point.x));
+    };
+    const plain = { ...SPLIT, nodes: nodes(['outline', 'step'], ['chapters', 'step']) };
+    assert.ok(roomAfter(SPLIT) >= 10.2 * GEOMETRY.xs.k + 3 + 2 * 7.2);
+    assert.ok(roomAfter(plain) < roomAfter(SPLIT));
+  });
+
   test('hold of every graph the board draws, at each size, with and without its edges', () => {
     for (const graph of GRAPHS)
       for (const size of SIZES)

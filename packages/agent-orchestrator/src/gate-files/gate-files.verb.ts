@@ -4,7 +4,7 @@
  */
 import { Effect } from 'effect';
 import type { FileAt } from '../../contracts/gate-files.contract.ts';
-import { matches } from '../branches/branches.ts';
+import { matches } from '../branches/index.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { unansweredWords } from '../place/place.ts';
 import { isRepositoryRun, type Run, type StepRecord } from '../record/record.ts';
@@ -12,6 +12,7 @@ import { ownStatus } from '../status/status.ts';
 import { satisfiesAfter } from '../step-meaning/step-meaning.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { RunRead } from '../tick/told.verb.ts';
+import { approvalsOf, dropApprovals } from '../wait-point/wait-point.ts';
 import { approvalOutrun, approvalsKept, filesOwed, filesReadOf, gateBranchOf } from './gate-files.ts';
 
 /** What a gate asks about, as one word the record keeps: a workflow refreshed to other paths or changes is read again. */
@@ -46,10 +47,10 @@ const branchRead = Effect.fnUntraced(function* (run: Run, branch: string | undef
 
 /** The approvals of a run that no longer cover the files their gate lists, taken off it: the files they accepted stay on their steps. */
 function outrunDropped(run: Run) {
-  const spent = (run.approvals ?? []).filter((approval) => approvalOutrun(run, approval));
+  const spent = approvalsOf(run).filter((approval) => approvalOutrun(run, approval));
   if (spent.length === 0) return false;
   run.steps = { ...approvalsKept(run, spent) };
-  run.approvals = (run.approvals ?? []).filter((approval) => !spent.includes(approval));
+  dropApprovals(run, (approval) => spent.includes(approval));
   return true;
 }
 
@@ -77,7 +78,7 @@ export const readGateFiles = Effect.fnUntraced(function* (run: Run, r: RunRead, 
       notes.push(`${step.name}: ${message}`);
       wrote ||= had !== undefined || record.gateFilesUnread?.taskId !== taskId || record.gateFilesUnread.message !== message;
       run.steps[step.name] = unreadRecord(record, taskId, message);
-      run.approvals = (run.approvals ?? []).filter((a) => a.step !== step.name);
+      dropApprovals(run, (approval) => approval.step === step.name);
       continue;
     }
     const changed = read.files.map((f) => ({ ...f, named: matches(f.path, files.paths) }));

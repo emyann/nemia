@@ -439,7 +439,7 @@ const stepKeyFields = {
   gate: Schema.optionalKey(
     Schema.NullOr(NodeGate).annotate({
       description:
-        "The step's closeout waits for an approval before anything after it is filed: true, from whoever may approve a run's step; or a map: role, from who holds that role alone; files, only while a file the branch changed is still to be accepted.",
+        "The step's closeout waits for an approval before anything after it is filed: true, from whoever may approve a run's step; or a map: role, from who holds that role alone; files, only while a file the branch changed is still owed a yes.",
     }),
   ),
   produces: Schema.optionalKey(

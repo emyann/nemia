@@ -106,6 +106,18 @@
             {
               "path": "packages/agent-orchestrator/src/trust/trust.ts",
               "why": "the word's own sense: a person accepts a prompt of trust"
+            },
+            {
+              "path": "packages/agent-orchestrator/contracts/gate-files.contract.ts",
+              "why": "the answer to one file a gate lists, `accept` beside `decline`: not the former verb"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/gate-files/gate-files.ts",
+              "why": "the answer to one file a gate lists, `accept` beside `decline`: not the former verb"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/gate-files/answers.verb.ts",
+              "why": "`--accept-file` and `--decline-file` answer one file a gate lists: not the former verb"
             }
           ]
         }

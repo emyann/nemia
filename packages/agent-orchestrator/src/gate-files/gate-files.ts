@@ -17,13 +17,22 @@ import { tryOf, type Approval, type Run, type StepRecord } from '../record/recor
 import type { StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/index.ts';
 
-/** The files of a branch still owed a yes: each it changed that the gate names and asks about, at no content accepted. */
+/**
+ * The files of a branch still owed a yes: each it changed that the gate names and asks about, at no content accepted.
+ * @param changed The files the branch changed, each with whether the gate names its path.
+ * @param changes The changes the gate asks about.
+ * @param accepted The files accepted so far, each at its content.
+ */
 export const filesOwed: FilesOwed = (changed, changes, accepted) =>
   changed
     .filter((c) => c.named && changes.includes(c.change) && !accepted.some((a) => a.path === c.path && a.content === c.content))
     .map((c) => ({ path: c.path, content: c.content, change: c.change }));
 
-/** Why the answers given at a gate are refused, and the file it is about: null where they are taken. */
+/**
+ * Why the answers given at a gate are refused, and the file it is about: null where they are taken.
+ * @param listed The files the gate lists.
+ * @param answers The answers given, each to a path.
+ */
 export const fileAnswersRefused: FileAnswersRefusedOf = (listed, answers) => {
   const refused = (reason: FileAnswersRefused['reason'], at: { readonly path: string }) => ({ reason, path: at.path });
   const unlisted = answers.find((a) => !listed.some((f) => f.path === a.path));
@@ -39,14 +48,22 @@ export const fileAnswersRefused: FileAnswersRefusedOf = (listed, answers) => {
   return unanswered === undefined ? null : refused('Unanswered', unanswered);
 };
 
-/** What answers taken come to: each listed file declined where one declines it, accepted else. */
+/**
+ * What answers taken come to: each listed file declined where one declines it, accepted else.
+ * @param listed The files the gate lists.
+ * @param answers The answers given, each to a path.
+ */
 export const filesAnswered: FilesAnsweredOf = (listed, answers) => {
   const declines = (path: string) => answers.some((a) => a.path === path && a.answer === 'decline');
   const at = (f: FileAt) => ({ path: f.path, content: f.content });
   return { accepted: listed.filter((f) => !declines(f.path)).map(at), declined: listed.filter((f) => declines(f.path)).map(at) };
 };
 
-/** Whether an approval covers what its gate lists now: each file owed was accepted at the content it has now. */
+/**
+ * Whether an approval covers what its gate lists now: each file owed was accepted at the content it has now.
+ * @param owed The files the gate lists.
+ * @param accepted The files the approval accepted.
+ */
 export const approvalCovers: ApprovalCovers = (owed, accepted) =>
   owed.every((o) => accepted.some((a) => a.path === o.path && a.content === o.content));
 

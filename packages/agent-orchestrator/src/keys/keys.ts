@@ -12,7 +12,7 @@ import { looseAt } from '../closeout/index.ts';
 import { expandShapes, SHAPE_KEY } from '../question/index.ts';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import { bareSkillOf, GIVEN_SKILL_FORMS, givenSkillOf, ONE_BARE_NAME, sameBareIn } from './given-skill.ts';
-import { GATE_FILE_CHANGES, type PlaceKind } from 'objects';
+import type { PlaceKind } from 'objects';
 import type { GateFiles } from '../../contracts/gate-files.contract.ts';
 import { isObject } from 'effect/Predicate';
 
@@ -336,6 +336,12 @@ function gateMap(gate: string) {
     return undefined;
   }
 }
+
+/**
+ * The changes of a file a gate may ask a yes for. `objects`' `GATE_FILE_CHANGES` word for word (`packages/objects/src/words.ts`), held
+ * equal by `wordsHeld` (`object/run.model.ts`).
+ */
+export const GATE_FILE_CHANGES = ['modified', 'removed', 'added'] as const;
 
 /** An example of a gate that asks a yes for files, as a refusal shows it. */
 const GATE_FILES_EXAMPLE = '`gate: { files: { paths: [docs/**], changes: [modified, removed] } }`';

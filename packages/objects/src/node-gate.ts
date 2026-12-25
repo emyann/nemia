@@ -5,7 +5,7 @@ import { GATE_FILE_CHANGES } from './words.ts';
 /**
  * A step's `gate:`, as written: `true`, answered by whoever may approve a run's step; or a map of one of these at least: `role`, answered
  * only by who holds the role, by a rule on `gates/answer` (`GATE_RESOURCES`) that names it; and `files`, which holds the run only while a
- * file its branch changed is still to be accepted.
+ * file its branch changed is still owed a yes.
  */
 export const NodeGate = Schema.Union([
   Schema.Literal(true),
@@ -25,7 +25,7 @@ export const NodeGate = Schema.Union([
         }),
       }).annotate({
         description:
-          "The files that need a yes each: the gate holds only while the run's branch changes one that nobody accepted at its present content.",
+          "The files that need a yes each: the gate holds only while the run's branch changes one that nobody said yes to at its present content.",
       }),
     ),
   }),

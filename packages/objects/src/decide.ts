@@ -384,7 +384,7 @@ export const Decidable = Schema.Struct({
   gateFiles: Schema.optionalKey(
     List(StepGateFiles).annotate({
       description:
-        'The files the gate of each step waiting on a person asks about, accepted or declined one by one; absent where no gate asks about files.',
+        'The files the gate of each step waiting on a person asks about, each answered yes or no; absent where no gate asks about files.',
     }),
   ),
 }).annotate({ identifier: 'Decidable' });

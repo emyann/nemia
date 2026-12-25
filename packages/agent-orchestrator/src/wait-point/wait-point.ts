@@ -93,6 +93,15 @@ export const spentApprovals = (run: Run) => (run.approvals ?? []).filter((a) => 
 export const approvalsOf = (run: Waited) => (run.approvals ?? []) satisfies readonly Approval[];
 
 /**
+ * Take approvals off the run a pass holds, as over or not to be read on it: their files are the store's to set aside. Changes `run`.
+ * @param run The run's record, as the pass holds it.
+ * @param over Whether an approval goes.
+ */
+export const dropApprovals = (run: Run, over: (approval: Approval) => boolean) => {
+  run.approvals = (run.approvals ?? []).filter((approval) => !over(approval));
+};
+
+/**
  * The hold standing on a run, where the hold's wait waits; none once it is lifted. Pure.
  * @param run The run's record.
  */

@@ -703,6 +703,36 @@ const CLOSEOUT_PRINTED: readonly {
     said: ['values:', '  pull request: https://example.test/pr/1'],
   },
   {
+    what: 'each file it handed on with its sentence under it, then its before: at the base, not found, or a file it named, said there and not again',
+    read: {
+      try: 2,
+      unreadable: null,
+      closeout: {
+        ...bare,
+        artifacts: [
+          {
+            path: 'web/card.png',
+            relativePath: 'web/card.png',
+            says: 'The title wraps.',
+            before: { path: 'web/card.png', from: 'base', url: '/b' },
+          },
+          { path: 'lone.png', relativePath: 'lone.png', before: { path: 'gone.png' } },
+          { path: '/f/x-before.png', relativePath: 'x-before.png', says: 'As it was.', beforeOf: 'x-after.png' },
+          { path: '/f/x-after.png', relativePath: 'x-after.png', before: { path: 'x-before.png', from: 'closeout', url: '/x' } },
+        ],
+      },
+    },
+    said: ['artifacts:'],
+    under: [
+      ['  web/card.png', '    The title wraps.'],
+      ['    The title wraps.', "    before: web/card.png at the run's base"],
+      ['  lone.png', '    before: gone.png (not found)'],
+      ['  /f/x-after.png', '    before: /f/x-before.png'],
+      ['    before: /f/x-before.png', '      As it was.'],
+    ],
+    lines: 11,
+  },
+  {
     what: "each reply to a finding, its answer on the finding's line and its why on the line under it",
     read: {
       try: 2,

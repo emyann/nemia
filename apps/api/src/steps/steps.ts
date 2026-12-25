@@ -17,6 +17,7 @@ import {
   STEP_FILE,
   stepPathOf,
   stepTold,
+  pairedTries,
   stepTries,
   stepTry,
   STEP_TRANSCRIPT,
@@ -641,15 +642,16 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
         const keys = keysIn(query.keys, StepRead);
         const parts = partsAsked(query.include, keys);
         const narrowed = closeoutsNarrowed(query, parts.includes('artifacts'), keys !== undefined);
+        const triesRead = async () => {
+          const tries =
+            query.try === undefined
+              ? (await s.inRequest(stepTries(runId, step))).tries
+              : [await s.inRequest(stepTry(runId, step, query.try))];
+          const files = parts.includes('artifacts') ? await s.inRequest(pairedTries(runId, step, tries)) : tries;
+          return files.map((read) => ({ ...read, closeout: narrowed(read.closeout) }));
+        };
         const read = {
-          ...(parts.includes('tries') || parts.includes('artifacts')
-            ? {
-                tries: (query.try === undefined
-                  ? (await s.inRequest(stepTries(runId, step))).tries
-                  : [await s.inRequest(stepTry(runId, step, query.try))]
-                ).map((read) => ({ ...read, closeout: narrowed(read.closeout) })),
-              }
-            : {}),
+          ...(parts.includes('tries') || parts.includes('artifacts') ? { tries: await triesRead() } : {}),
           ...(parts.includes('told') ? { told: await s.inRequest(stepTold(runId, step)) } : {}),
           ...(parts.includes('path') ? { path: await pathRead(s, runId, step, query.try) } : {}),
         };

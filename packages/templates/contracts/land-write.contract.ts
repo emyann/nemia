@@ -144,7 +144,9 @@ export type LandRead = {
   readonly ci: HeadCi;
   /**
    * The head lands as ci judged it: it holds the base branch's tip after a fetch, so GitHub's merge commit holds the head's own tree,
-   * whether or not the factory names a refresh. False where the base moved past the head after its turn.
+   * whether or not the factory names a refresh. False where the base moved past the head after its turn. On a base with a merge queue,
+   * which tests the head on the base itself, false only where that merge is one nothing can judge: the base changed a file accepted at a
+   * gate too, or both changed a path the factory derives, since the two forked.
    */
   readonly current: boolean;
   /**
@@ -154,6 +156,11 @@ export type LandRead = {
   readonly leftOut: boolean;
   /** The base branch's merge queue and how it merges. */
   readonly queue: Queue;
+  /**
+   * On a base with a merge queue, another run holds the landing's slot and this run's branch changes a path the factory derives: it gave
+   * the slot up while a person was asked for its files, and takes it again before it is brought up or queued.
+   */
+  readonly behind: boolean;
   /** The pull request is in the base's merge queue now (`mergeQueueEntry` is not null), whoever added it. */
   readonly entry: boolean;
   /**
@@ -209,14 +216,14 @@ const unserialized = (r: TurnRead) => r.queue && !r.derives;
 const queued = (r: LandRead) => r.entry || (r.enqueued && !r.removed);
 
 /**
- * The run's own whole pull request on a base with a queue, out of it, and removed after the program queued it, or its
- * ci only cancelled, conflicting, or behind a queue that does not merge.
+ * The run's own whole pull request on a base with a queue, out of it, and removed after the program queued it, or behind a queue that
+ * does not merge, or, at a head the queue may take, its ci only cancelled or conflicting.
  */
 const refusedByTheQueue = (r: LandRead) =>
   r.queue !== 'none' &&
   wholeOurs(r) &&
   !queued(r) &&
-  (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'cancelled');
+  (r.enqueued || r.queue === 'other' || (r.current && !r.behind && (r.pull === 'conflicting' || r.ci === 'cancelled')));
 
 /** The run's own whole open pull request on a base with no queue is waited on: for its files, or, holding the base, for ci or GitHub. */
 const waitsDirect = (r: LandRead) =>
@@ -224,15 +231,22 @@ const waitsDirect = (r: LandRead) =>
   wholeOurs(r) &&
   (r.current ? !notPassed(r) && (r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' || !r.accepted) : !r.accepted);
 
-/** The run's own whole open pull request on a base with a queue is waited on: in the queue, or before it, for ci, its files or GitHub. */
+/** The run's own whole pull request may still be queued on this try: its base's queue merges, and it neither stands nor stood in it. */
+const queueable = (r: LandRead) => r.queue === 'merge' && wholeOurs(r) && !r.entry && !r.enqueued;
+
+/**
+ * The run's own whole open pull request on a base with a queue is waited on: in the queue, or before it, for the slot, ci, its files or
+ * GitHub.
+ */
 const waitsQueued = (r: LandRead) =>
   r.queue !== 'none' &&
   wholeOurs(r) &&
   (queued(r) ||
-    (!r.enqueued &&
-      r.queue === 'merge' &&
-      r.pull === 'open' &&
-      (r.ci === 'pending' || (r.ci === 'green' && (r.mergeable !== 'yes' || !r.accepted)))));
+    (queueable(r) &&
+      (r.behind ||
+        (r.current
+          ? r.pull === 'open' && (r.ci === 'pending' || (r.ci === 'green' && (r.mergeable !== 'yes' || !r.accepted)))
+          : !r.accepted))));
 
 /** The run's open pull request is behind the tip of its result branch here, which `origin` does not hold yet. */
 const unpushed = (r: TurnRead) => isOpen(r) && r.ahead && !r.pushing;
@@ -311,7 +325,7 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
     },
     queuesOnlyTheRunsOwnGreenWholeHeadOnce: {
       description:
-        "The pull request is added to the base's merge queue exactly where the queue merges with a merge commit, the pull request is open, the run's own, mergeable, green at its head, leaving no result branch out and with each file a gate asks about accepted at that head, and it is not in the queue and was not queued on this try: the queue tests it on the base and the entries ahead, so it is never brought up to the base first",
+        "The pull request is added to the base's merge queue exactly where the queue merges with a merge commit, the pull request is open, the run's own, mergeable, green at its head, leaving no result branch out and with each file a gate asks about accepted at that head, and it is not in the queue and was not queued on this try, nor waits for the slot, nor holds an accepted file or a derived path the base changed too: every other head the queue tests on the base and the entries ahead, so it is never brought up to the base first",
       condition: ({ input: [r], output }) =>
         (output === 'enqueue') ===
         (live(r) &&
@@ -321,6 +335,8 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
           r.mergeable === 'yes' &&
           r.ci === 'green' &&
           r.accepted &&
+          r.current &&
+          !r.behind &&
           !r.leftOut &&
           !r.entry &&
           !r.enqueued),
@@ -330,15 +346,16 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
         'While a gate asks a yes for a file at the head that would land, or has not read that head, nothing is merged, queued or brought up to the base, whatever ci and GitHub say: what a person accepted is what lands',
       condition: ({ input: [r], output }) => r.accepted || (output !== 'merge' && output !== 'enqueue' && output !== 'refresh'),
     },
-    bringsUpAHeadTheBaseMovedPastOnlyWithNoQueue: {
+    bringsUpAHeadTheBaseMovedPast: {
       description:
-        "The head is brought up to its base again exactly where the base has no merge queue, the run's own whole pull request is open, its files are accepted where a gate asks and the base moved past it after the turn: a base that moves while the landing waits costs a CI run, never a person's retry, and a queued landing pays none",
+        "The head is brought up to its base again exactly where the run's own whole pull request is open, its files are accepted where a gate asks and either the base has no merge queue and moved past it after the turn, or the base has one, the pull request was not queued on this try, waits for no slot, and the base changed an accepted file or a derived path of its too: a base that moves while the landing waits costs a CI run, never a person's retry, and under a queue only where its merge could make what nobody accepted or derived",
       condition: ({ input: [r], output }) =>
-        (output === 'refresh') === (live(r) && r.queue === 'none' && wholeOurs(r) && !r.current && r.accepted),
+        (output === 'refresh') ===
+        (live(r) && wholeOurs(r) && !r.current && r.accepted && (r.queue === 'none' || (queueable(r) && !r.behind))),
     },
     waitsForGitHubTheQueueOrTheGate: {
       description:
-        "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request; or, with no queue, the run's own whole head holds the base and its ci is neither red nor cancelled but is still to come or GitHub has not computed it mergeable or a gate has yet to accept its files; or, with no queue, the base moved past that head and a gate has yet to accept its files; or, with a queue, the run's own whole pull request stands in it, or is not yet queued on this try and its ci is still to come, or is green and GitHub has not computed it mergeable or a gate has yet to accept its files: a head just pushed or queued, or one a person is judging, is waited on, never refused",
+        "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request; or, with no queue, the run's own whole head holds the base and its ci is neither red nor cancelled but is still to come or GitHub has not computed it mergeable or a gate has yet to accept its files; or, with no queue, the base moved past that head and a gate has yet to accept its files; or, with a queue, the run's own whole pull request stands in it, or is not yet queued on this try and waits for the slot another run holds, or must be brought up to the base and a gate has yet to accept its files, or need not and its ci is still to come, or is green and GitHub has not computed it mergeable or a gate has yet to accept its files: a head just pushed or queued, or one a person is judging, is waited on, never refused",
       condition: ({ input: [r], output }) =>
         (output === 'wait') === (live(r) && ((isOpen(r) && !r.ours && r.pushing) || waitsDirect(r) || waitsQueued(r))),
     },
@@ -350,17 +367,17 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
     },
     judgesARedHeadAgainRatherThanCallAPerson: {
       description:
-        "A red ci at the run's own whole head that would land is handed back to be judged again exactly where the program would otherwise merge or queue it on a green one: with no queue at a head that holds the base, with a queue before it was queued; it is never written False here, since a red goes back to the work",
+        "A red ci at the run's own whole head that would land is handed back to be judged again exactly where the program would otherwise merge or queue it on a green one: with no queue at a head that holds the base, with a queue at a head it may take, before it was queued; it is never written False here, since a red goes back to the work",
       condition: ({ input: [r], output }) =>
         (output === 'rejudge') ===
         (live(r) &&
           wholeOurs(r) &&
           r.ci === 'red' &&
-          ((r.queue === 'none' && r.current) || (r.queue === 'merge' && r.pull === 'open' && !queued(r) && !r.enqueued))),
+          ((r.queue === 'none' && r.current) || (queueable(r) && r.pull === 'open' && r.current && !r.behind))),
     },
     refusesOnlyWhatAPersonAnswers: {
       description:
-        "False is written exactly where the run has no pull request open nor merged, several or one merged other than by a merge commit, a pull request that is not its own and is no push GitHub has yet to show, or a result branch left out; or, with no queue, a ci only cancelled at a head that holds the base; or, with a queue, the run's own pull request out of the queue and either removed by GitHub after the program queued it on this try, or not yet queued and its ci only cancelled, conflicting, or behind a queue that does not merge with a merge commit",
+        "False is written exactly where the run has no pull request open nor merged, several or one merged other than by a merge commit, a pull request that is not its own and is no push GitHub has yet to show, or a result branch left out; or, with no queue, a ci only cancelled at a head that holds the base; or, with a queue, the run's own pull request out of the queue and either removed by GitHub after the program queued it on this try, or behind a queue that does not merge with a merge commit, or not yet queued, waiting for no slot nor for the base, and its ci only cancelled or conflicting",
       condition: ({ input: [r], output }) =>
         (output === 'refuse') ===
         (live(r) &&

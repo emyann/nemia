@@ -53,10 +53,16 @@ const landDirect = (r: LandRead) => {
   return r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' || !r.accepted ? 'wait' : 'merge';
 };
 
-/** The run's own whole open pull request on a base with a merge queue: waited on in it, judged again, refused, or added to it once. */
+/**
+ * The run's own whole open pull request on a base with a merge queue: waited on in it or for the slot, brought up where the base changed
+ * what it may not blend, judged again, refused, or added to it once.
+ */
 const landQueued = (r: LandRead) => {
   if (r.entry || (r.enqueued && !r.removed)) return 'wait';
-  if (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'cancelled') return 'refuse';
+  if (r.enqueued || r.queue === 'other') return 'refuse';
+  if (r.behind) return 'wait';
+  if (!r.current) return r.accepted ? 'refresh' : 'wait';
+  if (r.pull === 'conflicting' || r.ci === 'cancelled') return 'refuse';
   if (r.ci === 'red') return 'rejudge';
   return r.ci === 'pending' || r.mergeable !== 'yes' || !r.accepted ? 'wait' : 'enqueue';
 };

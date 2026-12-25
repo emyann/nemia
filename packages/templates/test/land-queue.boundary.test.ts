@@ -11,7 +11,23 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { gitIn, tip } from './origin.ts';
-import { BASE_RULE, type Files, type World, asked, enqueued, listed, pass, queueRead, resultOf, served, world } from './land.ts';
+import {
+  BASE_RULE,
+  commit,
+  DERIVED,
+  DOC,
+  docWith,
+  type Files,
+  type World,
+  asked,
+  enqueued,
+  listed,
+  pass,
+  queueRead,
+  resultOf,
+  served,
+  world,
+} from './land.ts';
 
 /** `gh pr view`'s answer for the checks: `ci` green at every head. */
 const GREEN = {
@@ -165,6 +181,53 @@ test('a green head with a file still to be accepted is not added to the queue, a
   const yes = land(true);
   assert.deepEqual(summary(yes), [['r-1', 'landed', 'Unknown', 'Queued']], yes.err);
   assert.deepEqual(enqueues(yes.calls), [head]);
+});
+
+test('an accepted text the base changed too, after the turn, is brought up to the base for its gate to read, and not queued', () => {
+  const w = world('held');
+  const mine = commit(w.runs['r-1'].run, { [DOC]: docWith({ 1: 'the branch' }) }, 'change the doc');
+  gitIn(w.runs['r-1'].run, 'push', '-q', 'origin', resultOf('r-1'));
+  const moved = commit(w.repo, { [DOC]: docWith({ 9: 'the base' }) }, 'change the doc on main');
+  gitIn(w.repo, 'push', '-q', 'origin', 'main');
+  const open = { when: 'pr list', out: JSON.stringify([listed('r-1', mine)]) };
+  const files = { head: mine, items: [{ path: DOC, accepted: true }] };
+  const r = pass([run(w, 'r-1', '00', TURNED, files)], [BASE_RULE, GREEN, open, queueRead(7), enqueued(7)]);
+  assert.deepEqual(summary(r), [['r-1', 'landed', 'Unknown', 'Refreshed']], r.err);
+  assert.equal(enqueues(r.calls).length, 0);
+  assert.equal(gitIn(w.bare, 'log', '-1', '--format=%P', resultOf('r-1')).trim(), `${mine} ${moved}`);
+});
+
+test('a run that changes a derived path and gave the slot up for its files takes it again, and the base in, before it is queued', () => {
+  const w = world('derived', ['r-1', 'r-2']);
+  const rules = [
+    BASE_RULE,
+    GREEN,
+    { when: 'pr list', out: pulls(w, ['r-1', 'r-2']) },
+    queueRead(7),
+    queueRead(8),
+    enqueued(7),
+    enqueued(8),
+  ];
+  const slot = { turn: { status: 'True' as const, reason: 'Slot' }, ci: { status: 'True' as const } };
+  const waited = { ...slot, landed: { status: 'Unknown' as const, reason: 'AwaitingFiles' } };
+  const first = run(w, 'r-1', '00', waited, { head: w.runs['r-1'].tip, items: [{ path: 'other.txt', accepted: true }] });
+  const config = { derives: DERIVED, refresh: `printf 'cut\\n' > ${DERIVED} && git add ${DERIVED}` };
+
+  const other = { ...slot, landed: { status: 'Unknown' as const, reason: 'Testing' } };
+  const behind = pass([first, run(w, 'r-2', '05', other)], rules, config);
+  assert.deepEqual(summary(behind)[0], ['r-1', 'landed', 'Unknown', 'Behind'], behind.err);
+  assert.equal(enqueues(behind.calls).length, 0);
+
+  const free = pass([first, run(w, 'r-2', '05')], rules, config);
+  assert.deepEqual(
+    summary(free),
+    [
+      ['r-1', 'landed', 'Unknown', 'Refreshed'],
+      ['r-2', 'turn', 'Unknown', 'Behind'],
+    ],
+    free.err,
+  );
+  assert.equal(enqueues(free.calls).length, 0);
 });
 
 test('an enqueue GitHub declines is False for a person', () => {

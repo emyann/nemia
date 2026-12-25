@@ -7,7 +7,8 @@
  * `Parallel` is the one a `turn` carries where the run takes no slot; `Queued`, `Testing`, `Merging` and `Unmergeable` are those of a
  * pull request in the base's merge queue, which the program reads back to know it queued the pull request on this try. `SentBack` is a
  * conflict with the base asked back to the implementer to merge (`send-back.ts`): the condition stays Unknown, and the program leaves it
- * alone until the try is moved behind. `AwaitingFiles` is a gate before the land step that has yet to accept a file at the head that
+ * alone until the try is moved behind. `Behind` on `landed` is a run that gave the slot up for its files and waits for it again.
+ * `AwaitingFiles` is a gate before the land step that has yet to accept a file at the head that
  * would land: the condition stays Unknown and the run holds no slot.
  */
 export const LAND_STATES = {
@@ -41,6 +42,7 @@ export const LAND_STATES = {
       'CiRed',
       'SentBack',
       'AwaitingFiles',
+      'Behind',
       'NoPullRequest',
       'NotOwn',
       'SeveralPullRequests',

@@ -372,8 +372,9 @@ export function queueOf(number: number) {
  * @param onto The base branch.
  * @param head The commit of the run's branch.
  * @param derives The paths the factory derives (`--derives`), separated by whitespace, each a glob.
+ * @param side Whose change is asked: the branch's own, or the base's since the two forked.
  */
-export function derivesOf(onto: string, head: string, derives: string) {
+export function derivesOf(onto: string, head: string, derives: string, side: 'branch' | 'base' = 'branch') {
   const paths = derives.split(/\s+/).filter(Boolean);
   if (paths.length === 0) return false;
   const fetched = run('git', ['fetch', 'origin']);
@@ -381,13 +382,44 @@ export function derivesOf(onto: string, head: string, derives: string) {
     throw new Refusal(`\`git fetch origin\` failed, so the base this landing forks from is unknown: ${fetched.err}`);
   const fork = git(`where ${head.slice(0, 12)} forked from ${onto}`, 'merge-base', `origin/${onto}`, head);
   const changed = git(
-    `what ${head.slice(0, 12)} changed since ${fork.slice(0, 12)}`,
+    `what ${side === 'branch' ? head.slice(0, 12) : onto} changed since ${fork.slice(0, 12)}`,
     'diff',
     '--name-only',
     fork,
-    head,
+    side === 'branch' ? head : `origin/${onto}`,
     '--',
     ...paths.map((it) => `:(glob)${it}`),
   );
   return changed !== '';
+}
+
+/**
+ * The code of a place in the merge queue, from the state GitHub gives the entry; `Queued` where GitHub shows no entry yet.
+ * @param entry The pull request's entry, as GitHub gives it.
+ */
+export const placeOf = (entry: Queued['entry']) => {
+  if (!entry) return 'Queued' as const;
+  if (entry.state === 'AWAITING_CHECKS') return 'Testing' as const;
+  if (entry.state === 'UNMERGEABLE') return 'Unmergeable' as const;
+  if (entry.state === 'QUEUED') return 'Queued' as const;
+  return 'Merging' as const;
+};
+
+/**
+ * Where a pull request stands in the merge queue, in words: its place, and the time GitHub estimates where it gives one.
+ * @param pr The pull request.
+ * @param onto The base branch.
+ * @param entry Its entry, as GitHub gives it.
+ */
+export function standsIn(pr: Pr, onto: string, entry: Queued['entry']) {
+  if (!entry) return `#${pr.number} is queued to merge into \`${onto}\`: GitHub shows no entry yet`;
+  const eta = entry.estimatedTimeToMerge ? `, about ${Math.max(1, Math.round(entry.estimatedTimeToMerge / 60))} min to merge` : '';
+  const doing = {
+    QUEUED: 'waits behind the pull requests ahead of it',
+    AWAITING_CHECKS: 'is in a merge group whose checks are running',
+    MERGEABLE: 'passed the merge group and is merging',
+    LOCKED: 'is locked while the merge completes',
+    UNMERGEABLE: 'cannot be merged now, and GitHub may remove it',
+  }[entry.state];
+  return `#${pr.number} is at position ${entry.position} of the merge queue of \`${onto}\` and ${doing}${eta}: ${pr.url}`;
 }

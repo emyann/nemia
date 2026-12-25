@@ -19,7 +19,9 @@
  *   whose pull request GitHub does not say conflicts: it takes no slot and is not brought up to the base.
  * - **`landed`** on GitHub (`landWrite`): where the base has a merge queue (read from GitHub each pass, `mergeQueue`), the
  *   run's own green pull request is added to it (`enqueuePullRequest`, at its head, once for the try), and `landed` waits, Unknown, with
- *   the entry's place as its reason (`Queued`, `Testing`, `Merging`) until GitHub merges it; an entry GitHub removes unmerged is False,
+ *   the entry's place as its reason (`Queued`, `Testing`, `Merging`) until GitHub merges it. Before that the base is read again: where
+ *   it changed an accepted file too, or a derived path the branch changes, it is merged into the head first, and a run that changes a
+ *   derived path and gave the slot up for its files waits, `Behind`, until it is free; an entry GitHub removes unmerged is False,
  *   `Ejected`, with GitHub's words, and is never queued again but by a retry. The merge commit and its message are the queue's own.
  *   Where the base has no queue, the run's own pull request is merged with a merge commit at its head, `gh pr merge --merge
  *   --match-head-commit`, its title and description the message, then the repository's checkout fast-forwarded where it is clean on the
@@ -73,6 +75,8 @@ import {
   aboutOf,
   ciAt,
   derivesOf,
+  placeOf,
+  standsIn,
   gh,
   leftOut,
   mergeOf,
@@ -204,19 +208,24 @@ const sentBackIn = (served: ServedCheck) => served.condition?.status === 'Unknow
 const landStepOf = (r: ServedRun) => r.status.steps.find((s) => waitOn(s, 'landed') !== undefined)?.name ?? 'land';
 
 /**
- * The reasons a `landed` written Unknown frees the slot with: the work is on its way back, or a person is asked for files, and no other
- * run waits behind either.
+ * The reasons a `landed` written Unknown frees the slot with: the work is on its way back, a person is asked for files, or a run that
+ * gave the slot up so waits to take it again. No other run waits behind any of them.
  */
-const FREES_SLOT: readonly string[] = [SENT_BACK, 'AwaitingFiles'] satisfies LandedState[];
+const FREES_SLOT: readonly string[] = [SENT_BACK, 'AwaitingFiles', 'Behind'] satisfies LandedState[];
+
+/** Whether the step's turn was given with the slot, not beside it: what a run whose `landed` freed the slot takes again. */
+const takesSlot = (step: ServedStep) => {
+  const turn = waitOn(step, 'turn')?.condition;
+  return turn?.status === 'True' && turn.reason !== 'Parallel';
+};
 
 /** Whether the run holds the landing's slot: a land step checking, `turn` True for its try and `landed` neither decided nor freeing it. */
 const holds = (r: ServedRun) =>
   r.status.steps.some((s) => {
-    const [turn, landed] = [waitOn(s, 'turn'), waitOn(s, 'landed')];
+    const landed = waitOn(s, 'landed');
     return (
       s.status === 'checking' &&
-      turn?.condition?.status === 'True' &&
-      turn.condition.reason !== 'Parallel' &&
+      takesSlot(s) &&
       landed !== undefined &&
       !decidedIn(landed) &&
       !(landed.condition?.status === 'Unknown' && FREES_SLOT.includes(landed.condition.reason ?? ''))
@@ -317,15 +326,41 @@ function turnFacts(r: ReturnType<typeof readGithub>, given: Given) {
 }
 
 /**
- * Whether the run's head lands as it is, never brought up to the base: a base with a merge queue tests it there, a run that lands side by
- * side was tested merged with the base, and any other head holds the base after a fetch.
+ * Whether the run's head lands as it is, never brought up to the base: a base with a merge queue tests it there, but for what the merge
+ * could blend (`blendsOnQueue`), a run that lands side by side was tested merged with the base, and any other head holds the base after a
+ * fetch.
  * @param r What the pass read of the run's pull request, its own open one.
  * @param given What the program was started with.
  * @param queued The base has a merge queue.
  */
 function landsAsIs(r: ReturnType<typeof readGithub>, given: Given, queued: boolean) {
-  return queued || besideOthers(r, given) || !lacksBase(r.onto, r.pr!.headRefOid, retryLine(r.id));
+  if (queued) return !blendsOnQueue(r, given);
+  return besideOthers(r, given) || !lacksBase(r.onto, r.pr!.headRefOid, retryLine(r.id));
 }
+
+/** A head that is not the landing's to move: none to judge, or one already in the base's merge queue. */
+const AS_IS = { current: true, behind: false };
+
+/**
+ * Whether the head may land as it is, and whether the run first waits for the slot another holds, which on a base with a merge queue
+ * only a run that changes a derived path does.
+ * @param r What the pass read of the run's pull request, its own open one.
+ * @param given What the program was started with.
+ * @param queued The base has a merge queue.
+ */
+const beforeLanding = (r: ReturnType<typeof readGithub>, given: Given, queued: boolean) => ({
+  current: landsAsIs(r, given, queued),
+  behind: queued && r.held && derivesNamed(r, given),
+});
+
+/**
+ * Whether the merge the base's queue would make of the head is one nothing judges: the base changed an accepted file too, or both changed
+ * a path the factory derives. Read on each pass, since the base moves between the turn and the queue.
+ * @param r What the pass read of the run's pull request.
+ * @param given What the program was started with.
+ */
+const blendsOnQueue = (r: ReturnType<typeof readGithub>, given: Given) =>
+  blendedOn(r).length > 0 || (derivesNamed(r, given) && derivesOf(r.onto, r.pr!.headRefOid, given.derives, 'base'));
 
 /**
  * Whether the run lands side by side (`landingParallel`): its pull request open, not conflicting, and its branch changing no derived
@@ -588,34 +623,11 @@ function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: R
   };
 }
 
-/** The code of a place in the merge queue, from the state GitHub gives the entry; `Queued` where GitHub shows no entry yet. */
-const placeOf = (entry: Queued['entry']) => {
-  if (!entry) return 'Queued' as const;
-  if (entry.state === 'AWAITING_CHECKS') return 'Testing' as const;
-  if (entry.state === 'UNMERGEABLE') return 'Unmergeable' as const;
-  if (entry.state === 'QUEUED') return 'Queued' as const;
-  return 'Merging' as const;
-};
-
-/** Where a pull request stands in the merge queue, in words: its place, and the time GitHub estimates where it gives one. */
-function standsIn(pr: Pr, onto: string, entry: Queued['entry']) {
-  if (!entry) return `#${pr.number} is queued to merge into \`${onto}\`: GitHub shows no entry yet`;
-  const eta = entry.estimatedTimeToMerge ? `, about ${Math.max(1, Math.round(entry.estimatedTimeToMerge / 60))} min to merge` : '';
-  const doing = {
-    QUEUED: 'waits behind the pull requests ahead of it',
-    AWAITING_CHECKS: 'is in a merge group whose checks are running',
-    MERGEABLE: 'passed the merge group and is merging',
-    LOCKED: 'is locked while the merge completes',
-    UNMERGEABLE: 'cannot be merged now, and GitHub may remove it',
-  }[entry.state];
-  return `#${pr.number} is at position ${entry.position} of the merge queue of \`${onto}\` and ${doing}${eta}: ${pr.url}`;
-}
-
 /**
- * What `landed` waits on, in words and with its code, at the run's own head: a push, the queue, a person's yes for a file, ci, a gate that
- * has not read the head yet, then GitHub.
+ * What `landed` waits on, in words and with its code, at the run's own head: a push, the queue, a person's yes for a file, the slot, ci, a
+ * gate that has not read the head yet, then GitHub.
  */
-function whyWait({ r, pushing, ci, mergeable, q, enqueued, accepted, current }: ReturnType<typeof readLanded>) {
+function whyWait({ r, pushing, ci, mergeable, q, enqueued, accepted, current, behind }: ReturnType<typeof readLanded>) {
   const pr = r.pr!;
   if (pushing)
     return {
@@ -628,7 +640,13 @@ function whyWait({ r, pushing, ci, mergeable, q, enqueued, accepted, current }: 
     r.gates,
     r.named.filter((it) => it.branch === pr.headRefName),
   );
-  if (!accepted && (owed || !current)) return files;
+  if (!accepted && owed) return files;
+  if (behind)
+    return {
+      reason: 'Behind' as const,
+      message: `waiting behind ${r.holder}, which is landing: #${pr.number} changes a derived file, gave the slot up while it waited for files, and takes it again before it is queued`,
+    };
+  if (!accepted && !current) return files;
   if (ci.ci === 'pending') return { reason: 'AwaitingCi' as const, message: `${ci.words}: waiting for ci on the head that lands` };
   if (!accepted) return files;
   return {
@@ -646,13 +664,15 @@ function queueOfOpen(r: ReturnType<typeof readGithub>) {
 /**
  * What the program reads of the run's pull request for `landed`: what `landWrite` asks, and the words that say why it waits or refused.
  * Whether the head holds the base is read after a fetch, and ci at the head only where it does: a head the base moved past is brought up
- * before ci is asked of it, unless the base has a merge queue, which tests the head on the base itself.
+ * before ci is asked of it, unless the base has a merge queue, which tests the head on the base itself. What that merge could blend, and
+ * whether another run holds the slot a derived path needs, are read until the pull request is queued.
  * @param served The served run.
  * @param given What the program was started with.
  * @param waiting The `landed` check as served, whose reason says whether the program queued the pull request on this try.
+ * @param holder Another run that holds the landing's slot, where one does.
  */
-function readLanded(served: ServedRun, given: Given, waiting: ServedCheck) {
-  const r = readGithub(served, given, undefined);
+function readLanded(served: ServedRun, given: Given, waiting: ServedCheck, holder: string | undefined) {
+  const r = readGithub(served, given, holder);
   const pr = r.pr;
   const merged = r.found.pull === 'merged';
   const head = ('oid' in r.found ? r.found.oid : pr?.headRefOid) ?? '';
@@ -662,9 +682,9 @@ function readLanded(served: ServedRun, given: Given, waiting: ServedCheck) {
   const judge = pr !== undefined && !merged && r.ours && left.length === 0;
   const q = queueOfOpen(r);
   const enqueued = waiting.condition?.status === 'Unknown' && QUEUED_REASONS.includes(waiting.condition.reason ?? '');
-  const current = !judge || landsAsIs(r, given, q.queue !== 'none');
+  const { current, behind } = judge && q.entry === null && !enqueued ? beforeLanding(r, given, q.queue !== 'none') : AS_IS;
   const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge' };
-  return { r, head, left, mergeable, pushing, ci, current, q, enqueued, accepted: acceptedAt(r.gates, head) };
+  return { r, head, left, mergeable, pushing, ci, current, behind, q, enqueued, accepted: acceptedAt(r.gates, head) };
 }
 
 /**
@@ -704,15 +724,15 @@ function queuedOn(pr: Pr, q: Queued, onto: string, id: string) {
 }
 
 /** What the program does for `landed` on GitHub, and the condition it writes, about the run's pull request. */
-function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean) {
-  const read = readLanded(served, given, waiting);
+function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, holder: string | undefined, due: boolean) {
+  const read = readLanded(served, given, waiting, holder);
   const said = landedMade(served, waiting, given, due, read);
   return said && ({ ...said, ...aboutOf(read.r.found) } satisfies Written<'github', 'landed'>);
 }
 
 /** What the program does for `landed` on GitHub once the pull request is read, and what it says of it. */
 function landedMade(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean, read: ReturnType<typeof readLanded>) {
-  const { r, head, left, mergeable, pushing, ci, current, q, enqueued, accepted } = read;
+  const { r, head, left, mergeable, pushing, ci, current, behind, q, enqueued, accepted } = read;
   const act = landWrite({
     due,
     decided: decidedIn(waiting),
@@ -724,6 +744,7 @@ function landedMade(served: ServedRun, waiting: ServedCheck, given: Given, due: 
     current,
     leftOut: left.length > 0,
     queue: q.queue,
+    behind,
     entry: q.entry !== null,
     enqueued,
     removed: q.removed !== null,
@@ -939,7 +960,7 @@ function actOn(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', giv
   const waiting = waitOn(step, name);
   if (!waiting) return undefined;
   if (name === 'turn') return turnOf(served, waiting, given, holder, true);
-  if (given.github) return landedOn(served, waiting, given, true);
+  if (given.github) return landedOn(served, waiting, given, holder, true);
   return landedHere(served, waiting, given, true) satisfies Written<'local', 'landed'> | undefined;
 }
 
@@ -969,6 +990,7 @@ function settle(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', gi
     write(id, step, waitOn(step, name)!, name, written);
     if (name === 'turn' && written.status === 'True' && written.reason !== 'Parallel') holders.add(id);
     if (name === 'landed' && (written.status !== 'Unknown' || FREES_SLOT.includes(written.reason))) holders.delete(id);
+    else if (name === 'landed' && takesSlot(step)) holders.add(id);
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
     process.stderr.write(`nemia land: ${id} ${step.name} ${name}: ${err.message}\n`);

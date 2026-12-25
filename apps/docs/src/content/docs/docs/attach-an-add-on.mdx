@@ -94,10 +94,12 @@ nemia factory upgrade myapp --detach security-review --dry-run
 nemia factory upgrade myapp --detach security-review --plan sha256:…
 ```
 
-To replace one add-on with another, name both in one upgrade. You can detach an add-on Nemia no longer ships:
+To replace one add-on with another, name both in one upgrade. You can detach an add-on Nemia no longer ships. The new one may need a
+newer template, so give `--to` as well, and name every add-on that must move with it, the landing first:
 
 ```bash
-nemia factory upgrade myapp --detach approve-candidates --add-on accept-files --set "acceptPaths=assets/**" --dry-run
+nemia factory upgrade myapp --to 20.12.0 --detach approve-candidates \
+  --add-on github-landing --add-on accept-files --set "acceptPaths=assets/**" --dry-run
 ```
 
 The template and the add-ons left are assembled again and merged with your tree. A file of the add-on that you changed is a

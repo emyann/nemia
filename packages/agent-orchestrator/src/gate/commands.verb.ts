@@ -43,6 +43,9 @@ export const ApproveInput = Schema.Struct({
 });
 export type ApproveInput = typeof ApproveInput.Type;
 
+/** Who a caller is on the record it leaves, none where no caller was handed. */
+const whoActs = (caller: ApproveInput['caller']) => caller && actorOf(caller);
+
 /** The caps an approval gives, as `<step>=<amount>`: the `--budget`s typed, then the `budgets` sent by step and dollars (`budgetArgs`). */
 const budgetsTyped = ({ budget, budgets }: ApproveInput) => [...(budget ?? []), ...budgetArgs(budgets ?? [])];
 
@@ -148,7 +151,7 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
   const door = (yield* RunDoor).runs;
   const refused = (yield* door.exists(RunId.read(runId))) ? (budgetsLoopRefusal(input) ?? loopRefusal(input)) : null;
   if (refused) return yield* Effect.fail(commandRefused(runId, refused));
-  const { acceptance, file } = yield* acceptRun(runId, step, words, caller && actorOf(caller));
+  const { acceptance, file } = yield* acceptRun(runId, step, words, whoActs(caller));
   const waited = (yield* stepsOf(yield* door.read(RunId.read(runId)))).some((s) => s.after.includes(acceptance.step));
   const { step: looping, try: tryNo, at, message } = acceptance;
   const by = acceptance.actor ? { actor: acceptance.actor } : {};
@@ -207,7 +210,7 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
       takenBack: back,
     };
   }
-  return yield* askTakenBack(run, of, step, caller && actorOf(caller));
+  return yield* askTakenBack(run, of, step, whoActs(caller));
 });
 
 /** An acceptance, or a stray at the gate's key, taken back (`takeBackAsk`), answered in an approval's shape. */
@@ -271,7 +274,7 @@ export const APPROVE: Served<
   handler: Effect.fnUntraced(function* (input: ApproveInput) {
     const home = yield* StoreRoot;
     const { answers: _answers, budgets: _budgets, declined: _declined, accepted: _accepted, caller, ...flags } = input;
-    const actor = caller && actorOf(caller);
+    const actor = whoActs(caller);
     yield* checked(approveRefusal(flags));
     const { runId, step } = input;
     if (input.off === true) return yield* takenBack(input);

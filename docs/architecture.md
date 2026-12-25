@@ -368,7 +368,7 @@ which user a token signs in. The board's Tokens page creates one too (`POST /api
 deciders, before any handler runs: the roles bound to it first (`callVerdictOf`), where a call the owner keeps (classed `ask` or
 `none`, `heldBy`) is refused unless a role grants it, at every access mode; a user other than the owner is held to its bindings alone
 (`grantAnswered`), whatever its factory's access mode, the built-in bindings judged first with no read of the store; and a session's write into a factory other than its own, which needs a role even where the factory's access mode only records
-(`by: 'outside'`). An answer to what waits on the person is granted by `admin` alone. The roles alone decide at the api; the gate rules
+(`by: 'outside'`). An answer to what waits on the person is granted by `admin` alone, but at a gate that names a role (below). The roles alone decide at the api; the gate rules
 (`nemia policy`) stay beside them, in admission. A caller the
 deciders refuse is a 403 with its reason. A session that drops its token is
 refused, never the person; and every write the api takes records its caller as an actor (`actorOf`, objects' `Actor`), served beside
@@ -400,6 +400,8 @@ is left as the installer leaves it: the link is on the opener's command line for
 machine could read it with `ps` and claim it first. Who acted stays readable (`actorWords`, objects): a write from the person's browser
 is `the person, on board-<day>`; from their terminal, `the person, on local`; from an agent's standing token, `<agent>, by its token
 <name>` (`the token <name>` where the agent is named after it); from an agent's session, `<agent>, of <run>/<step>`.
+
+**A gate that names a role is judged where it is answered.** `gate: { role: <name> }` asks one more permission of an approval, of its take-back and of a send-back: `create` on `gates/answer` with the role's name in `resourceNames`, as Kubernetes asks an approver of a certificate for `approve` on the named signer. No endpoint serves that resource, so the orchestrator's verbs judge it (`answerJudged`, `gate/answer.verb.ts`), every door alike, against the bindings as they stand then; the run freezes the role's name alone. `admin` does not grant it: the owner holds it by the built-in `system:gates`, anyone else by a binding to a role that names it. The rule against escalation then keeps a non-holder from binding itself or minting a holder's token, and beside it a write that replaces or removes a holder's binding, or the role it names, asks for the same hold (`gatesJudged`), a proposal is judged so as it is approved and again as it is written, and a factory's tree, which nobody's hold stands behind, hands no gate at all (`treeAccessOf`, `AccessHandsAGate`). A route a person gives starts nothing past such a gate, and a refresh takes no waiting step's gate away.
 
 **Roles judge access, and no caller grants more than it holds.** There is no route the person alone reaches: `admin` opens every route the
 old owner-only guard closed, and the built-in `edit` and `view` grant none of them (the access resources, `ACCESS_RESOURCES`, and

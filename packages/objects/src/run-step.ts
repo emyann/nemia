@@ -714,7 +714,8 @@ export const StepGate = Schema.Struct({
         }),
       ),
     }).annotate({
-      description: 'The role the gate names, whose holders alone may answer it; absent where it names none, and whoever may approve answers.',
+      description:
+        'The role the gate names, whose holders alone may answer it; absent where it names none, and whoever may approve answers.',
     }),
   ),
   approval: Schema.NullOr(

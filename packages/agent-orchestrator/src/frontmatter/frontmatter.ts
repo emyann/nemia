@@ -44,8 +44,8 @@ const FORMER_LINE = /^[A-Za-z_][\w.-]*[ \t]*:/;
  */
 /**
  * The step keys whose value is a map: `routes:`, where a condition's answers go, `route:`, a condition's eval,
- * `checkFailurePolicy:`, a check's failure policy, `checks:`, a list of maps, the step's named checks, and `gate:`, where it names the role that
- * answers it (`gate: true` stays the text).
+ * `checkFailurePolicy:`, a check's failure policy, `checks:`, a list of maps, the step's named checks, and `gate:`, where it names the
+ * role that answers it (`gate: true` stays the text).
  */
 export const MAP_KEYS: readonly string[] = ['routes', 'route', 'checkFailurePolicy', 'checks', 'gate'];
 

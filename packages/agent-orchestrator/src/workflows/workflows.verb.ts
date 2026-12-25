@@ -210,8 +210,7 @@ export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, Wor
         const named = path.basename(dir);
         const held = version === undefined ? undefined : yield* workflowVersion(dir, places);
         yield* definitionJudged('Workflow', where.from === 'factory' ? where.factory : undefined, named, version, 'write');
-        if (where.from === 'factory' && where.factory !== undefined)
-          yield* gateRolesJudged(where.factory, named, steps);
+        if (where.from === 'factory' && where.factory !== undefined) yield* gateRolesJudged(where.factory, named, steps);
         const written = yield* door.workflows.write(
           dir,
           {

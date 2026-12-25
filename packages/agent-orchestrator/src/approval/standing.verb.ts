@@ -36,8 +36,8 @@ const rulesOfRef = (factory: string, objects: ProposalMade['spec']['objects'], r
   });
 
 /**
- * What one proposed object asks its approver to hold in `factory`: a Role's own rules, a binding's role's rules, and with them, for a removal
- * too, the gates that name a role the object as it stands lets its holders answer (`gatesHeldBy`); nothing for any other kind;
+ * What one proposed object asks its approver to hold in `factory`: a Role's own rules, a binding's role's rules, and with them, for a
+ * removal too, the gates that name a role the object as it stands lets its holders answer (`gatesHeldBy`); nothing for any other kind;
  * `unresolved` where a binding names a role neither the proposal nor the store holds.
  * @param factory The proposal's factory.
  * @param objects The objects the proposal writes.

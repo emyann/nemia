@@ -21,8 +21,9 @@ import type { AdminAlone, BuiltinGrants, BuiltinRoleName } from '../../contracts
 export const BUILTIN_ROLE_NAMES: readonly BuiltinRoleName[] = ['view', 'edit', 'admin'];
 
 /**
- * Whether the built-in role `role` grants `verb` on `resource`: none the answer of a gate that names a role; `admin` everything else; `edit` everything but what grants or reveals access,
- * what answers what waits on a person and the writes of the machine; `view` the reads of the rest.
+ * Whether the built-in role `role` grants `verb` on `resource`: none the answer of a gate that names a role; `admin` everything else;
+ * `edit` everything but what grants or reveals access, what answers what waits on a person and the writes of the machine; `view` the reads
+ * of the rest.
  * @param role The built-in role.
  * @param resource A resource as a rule writes it: a plural, or `<plural>/<sub-resource>`.
  * @param verb One of the seven verbs.
@@ -163,9 +164,9 @@ export const OWNER_BINDING_NAME = 'system:owner';
 
 /**
  * The built-in ClusterRoleBindings: `system:owner`, which binds `admin` to the user `owner`, so the owner is granted as any user is, by a
- * binding; `system:gates`, which lets the user `owner` answer every gate that names a role; and `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
- * binds its `system:discovery` to `system:authenticated`. No built-in binding names an agent: Nemia is bound as any agent is, in each
- * factory.
+ * binding; `system:gates`, which lets the user `owner` answer every gate that names a role; and `system:discovery`, which grants the role
+ * of that name to the group of every caller, as Kubernetes binds its `system:discovery` to `system:authenticated`. No built-in binding
+ * names an agent: Nemia is bound as any agent is, in each factory.
  * @param at The time they are said to have been made.
  */
 export const builtinClusterRoleBindings = (at: string) =>

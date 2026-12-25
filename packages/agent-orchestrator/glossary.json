@@ -251,7 +251,7 @@
     },
     {
       "term": "Gate",
-      "meaning": "a property of a step: nothing after it is started until a person approves.",
+      "meaning": "a property of a step: nothing after it is started until it is approved, by whoever may approve a run's step, or, where the gate names a role, by who holds that role alone.",
       "see": {
         "label": "A gate",
         "href": "/workflows/#a-gate"
@@ -1200,8 +1200,18 @@
     },
     {
       "term": "Built-in role",
-      "meaning": "one of the three ClusterRoles Nemia ships, view, edit and admin, computed over the api's rule vocabulary and served read-only: admin everything, edit all but what grants or reveals access, view the reads of the rest (`builtinGrants`, `packages/agent-orchestrator/src/role/builtin.ts`).",
+      "meaning": "one of the three ClusterRoles Nemia ships, view, edit and admin, computed over the api's rule vocabulary and served read-only: admin everything but answering a gate that names a role, edit all but what grants or reveals access, view the reads of the rest (`builtinGrants`, `packages/agent-orchestrator/src/role/builtin.ts`).",
       "type": "BuiltinGrants"
+    },
+    {
+      "term": "Gate's role",
+      "meaning": "the role a step's gate names (`gate: { role }`): who holds it is whoever a binding gives a rule of `create` on `gates/answer` that names it, and always the owner, by the built-in `system:gates`; never a holder of admin for being one. Read as each answer comes, never frozen with the run (`gateAnswerOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
+      "type": "GateAnswerOf"
+    },
+    {
+      "term": "Gate reach",
+      "meaning": "the gates a role's rules answer: every one, or those that name one of the roles listed (`gateReachOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
+      "type": "GateReach"
     },
     {
       "term": "Call verdict",

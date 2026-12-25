@@ -28,7 +28,7 @@ const NodeGate = Schema.Union([
   Schema.Literal(true),
   Schema.Struct({
     role: Schema.String.annotate({
-      description: "The role whose holders alone answer the gate: the name a rule on gates/answer carries in its resourceNames.",
+      description: 'The role whose holders alone answer the gate: the name a rule on gates/answer carries in its resourceNames.',
     }),
   }),
 ]);

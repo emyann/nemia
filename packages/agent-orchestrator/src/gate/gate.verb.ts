@@ -181,6 +181,18 @@ const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
   return put;
 });
 
+/** The run an approval names, refused `NotFound` where the store has none by its id. */
+const runToApprove = Effect.fnUntraced(function* (id: string) {
+  if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
+    return yield* Effect.fail(
+      new NotFound({
+        details: { kind: 'Run', name: id },
+        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step>.`,
+      }),
+    );
+  return yield* (yield* RunDoor).runs.read(RunId.read(id));
+});
+
 /**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
  * record `approve-<step>-<try>`, created and never written over, beside the retry asks, with the time and the words given (`message`).
@@ -206,7 +218,8 @@ const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
  * Where the step asks waits that are open (`x-shape: asks`), the approval puts a hold on the run until they are met, in its own
  * transaction (`holdFor`), so no pass falls between the two and a crash leaves both or neither; an ask never refuses the approval.
  *
- * Who approves (`caller`, where it is known) is kept on the approval as its `actor`; an approval given in-process keeps none. At a gate that names a role the caller must hold it (`answerJudged`), `Forbidden` before anything is written.
+ * Who approves (`caller`, where it is known) is kept on the approval as its `actor`; an approval given in-process keeps none. At a gate
+ * that names a role the caller must hold it (`answerJudged`), `Forbidden` before anything is written.
  *
  * Sending back is not this verb's: `nemia retry <run> <step> --message "<objection>"` — the try it files is one this approval does not
  * name. Fails with a refusal, the verb's or one a read threw; dies of anything else (`tried`).
@@ -221,14 +234,7 @@ export const approveRun = Effect.fn('approve')(function* (
 ) {
   const { accepted, declined } = answers;
   const actor = caller && actorOf(caller);
-  if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
-    return yield* Effect.fail(
-      new NotFound({
-        details: { kind: 'Run', name: id },
-        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step>.`,
-      }),
-    );
-  const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
+  const run = yield* runToApprove(id);
   const steps = yield* stepsOf(run);
   yield* answerJudged(
     run,

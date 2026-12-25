@@ -164,16 +164,7 @@ export const retryRun = Effect.fn('retry')(function* (
       }),
     );
   }
-  const standing = retryable(
-    step,
-    run,
-    phaseOf,
-    closeoutReader(views, run, steps),
-    closeoutAsked(views),
-    steps,
-    blocked,
-    spendOf,
-  );
+  const standing = retryable(step, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, blocked, spendOf);
   if (standing.sendsBack) yield* answerJudged(run, step, caller);
   const home = yield* StoreRoot;
   const { own, servers } = yield* toldOf(run, step);
@@ -205,8 +196,9 @@ export const retryRun = Effect.fn('retry')(function* (
 });
 
 /**
- * Take back the ask of another try — `nemia retry <run> <step> --off` — before a pass files it (`takeBackAsk`). Where the ask sends the work
- * back from a gate that names a role, taking it back is an answer of that gate too, and the caller must hold the role (`answerJudged`).
+ * Take back the ask of another try — `nemia retry <run> <step> --off` — before a pass files it (`takeBackAsk`). Where the ask sends the
+ * work back from a gate that names a role, taking it back is an answer of that gate too, and the caller must hold the role
+ * (`answerJudged`).
  * @param id The run.
  * @param stepName The step whose ask is taken back, undefined where none was named.
  * @param caller Who takes it back, absent where the call came by no door that knows.

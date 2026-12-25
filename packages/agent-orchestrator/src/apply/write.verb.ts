@@ -284,8 +284,9 @@ const libraryAddWritten = (factory: string, object: ProposedObject) =>
   });
 
 /**
- * A Role or a RoleBinding of the factory written or removed through the Role door. The approval already judged who may; what the object does
- * to a gate that names a role is judged again as it is written (`accessGatesJudged`), since a role may have been given a gate meanwhile.
+ * A Role or a RoleBinding of the factory written or removed through the Role door. The approval already judged who may; what the object
+ * does to a gate that names a role is judged again as it is written (`accessGatesJudged`), since a role may have been given a gate
+ * meanwhile.
  */
 const accessWritten = (factory: string, object: ProposedObject, approver: ProposalCaller | undefined) =>
   Effect.gen(function* () {

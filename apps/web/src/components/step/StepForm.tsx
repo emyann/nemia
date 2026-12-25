@@ -170,9 +170,7 @@ function KeyInput({
   update: DraftUpdate;
 }) {
   const { key, kind, meaning } = field;
-  const inherited = step.own !== null && form.roleKeys.includes(key) && !step.own.keys.includes(key);
-  const value = inherited ? (Array.isArray(step.spec[key]) ? [] : null) : step.spec[key];
-  const given = inherited ? givenText(key, step.spec[key], step.spec.agent) : null;
+  const { value, given } = ownValueOf(step, form, key);
   const set = <K extends keyof WorkflowStepSpec>(k: K, v: WorkflowStepSpec[K]) => update((all) => setKey(all, step.name, k, v, form));
   const harness = step.spec.harness ?? form.defaultHarness;
   const unset = value === null || (Array.isArray(value) && value.length === 0);
@@ -300,7 +298,6 @@ function KeyInput({
       break;
     case 'schema':
       control = <SchemaInput form={form} label={key} step={step} schemas={schemas} update={update} given={given} />;
-      break;
   }
 
   return (
@@ -390,6 +387,13 @@ function StepSkills({
   );
 }
 
+/** What the step itself sets of `key`, and, where its agent gives it instead, what that is in words (`givenText`). */
+function ownValueOf(step: DraftStep, form: KeyForm, key: keyof WorkflowStepSpec) {
+  const held = step.spec[key];
+  if (step.own === null || !form.roleKeys.includes(key) || step.own.keys.includes(key)) return { value: held, given: null };
+  return { value: Array.isArray(held) ? [] : null, given: givenText(key, held, step.spec.agent) };
+}
+
 /** A value a step's agent gives it, as its field shows it in place of none: `opus — implementer's`, or that the agent sets none either. */
 function givenText(key: keyof WorkflowStepSpec, value: WorkflowStepSpec[keyof WorkflowStepSpec], agent: string | null) {
   if (value === null || (Array.isArray(value) && !value.length)) return `not set — nor by ${agent}`;
@@ -397,7 +401,9 @@ function givenText(key: keyof WorkflowStepSpec, value: WorkflowStepSpec[keyof Wo
     ? value.join(', ')
     : key === 'context' && typeof value === 'number'
       ? contextText(value)
-      : String(value);
+      : typeof value === 'object' && 'role' in value
+        ? `{ role: ${value.role} }`
+        : String(value);
   return `${text} — ${agent}'s`;
 }
 

@@ -98,9 +98,9 @@ const planted = (id: string) => {
 
 /**
  * A run of `design → implement`, started `--gate design`, whose design signed off asking two questions under its `open` field, one of which
- * takes several: it waits at its gate. With `checked`, its check ran beside it and passed.
+ * takes several: it waits at its gate. With `checked`, its check ran beside it and passed; with `role`, its own gate names that role.
  */
-const askingAtGate = (id: string, { checked = false } = {}) => {
+const askingAtGate = (id: string, { checked = false, role }: { checked?: boolean; role?: string } = {}) => {
   const design = parseWorkflow(
     'design',
     `---\nkind: step\nplace: git\noutput: spec.schema.json\n${checked ? 'check: npm test\n' : ''}---\nDesign it.\n`,
@@ -127,7 +127,7 @@ const askingAtGate = (id: string, { checked = false } = {}) => {
       createdAt: '2026-11-11T09:00:00.000Z',
       gates: ['design'],
       stepsFiles: keepSteps(root, [
-        { ...design, after: [] },
+        { ...design, after: [], ...(role === undefined ? {} : { gate: { role } }) },
         { name: 'implement', after: ['design'], body: 'Implement it.' },
       ]),
       steps: {
@@ -296,6 +296,26 @@ for (const era of ERAS)
     assert.ok(markerText(root, id, 'hold') !== undefined, 'the hold is written');
     await client.close();
   });
+
+test("REFUSED: approve through the port is held to the role the gate names, an admin's as any other's, and the owner's is taken", async () => {
+  const id = 'r-port-signed';
+  askingAtGate(id, { role: 'signer' });
+  const approve = async (token?: string) => {
+    const client = await connected(app, 'legacy', token);
+    const result = await client.callTool({
+      name: 'approve',
+      arguments: { namespace: 'default', name: id, step: 'design', message: 'Go.' },
+    });
+    await client.close();
+    return result;
+  };
+  const refused = await approve(userToken('port-gate-admin', 'port-gate-admin', 'admin'));
+  assert.equal(refused.isError, true);
+  assert.ok(textOf(refused).includes('signer'), textOf(refused));
+  assert.equal(askText(root, id, 'approve-design-1'), undefined);
+  const taken = await approve();
+  assert.notEqual(taken.isError, true, textOf(taken));
+});
 
 test('step carries no list of the files a try handed on, only how many, and with `keys` what they name alone', async () => {
   const id = 'r-port-narrow';

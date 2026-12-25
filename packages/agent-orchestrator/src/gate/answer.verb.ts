@@ -37,7 +37,7 @@ export const gateHoldersNow = Effect.fnUntraced(function* (run: Pick<Run, 'facto
   if (roles.length === 0) return new Map<string, readonly RoleSubject[]>();
   const factory = gateFactoryOf(run);
   const bound = yield* boundGrantsFor(factory);
-  return new Map(roles.map((role): [string, readonly RoleSubject[]] => [role, gateHoldersOf(role, factory, bound)]));
+  return new Map(roles.map((role) => [role, gateHoldersOf(role, factory, bound)] satisfies [string, readonly RoleSubject[]]));
 });
 
 /**

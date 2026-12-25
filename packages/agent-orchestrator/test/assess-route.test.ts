@@ -42,7 +42,13 @@ const TRIAGE: StepSpec[] = [
 ];
 
 /** The world of one pass: which steps are filed, the engine's phase of each task, and plan's surface. */
-type Pass = { filed?: Record<string, TaskPhase>; surface?: string; steps?: StepSpec[]; records?: Record<string, Partial<StepRecord>>; approvals?: Run['approvals'] };
+type Pass = {
+  filed?: Record<string, TaskPhase>;
+  surface?: string;
+  steps?: StepSpec[];
+  records?: Record<string, Partial<StepRecord>>;
+  approvals?: Run['approvals'];
+};
 
 const NAMES = ['sign', 'plan', 'triage', 'build-web', 'build-backend', 'log', 'notes'];
 

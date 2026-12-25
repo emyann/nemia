@@ -406,22 +406,25 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     assert.equal(back, await revisionOf('agent', t.agent), 'a run resolving the content as it was is pinned at the revision it stands at');
     assert.ok(back > edited, 'a revert is a new, higher revision, never the old number again');
   });
-  s.test('a step waiting at a gate that names a role keeps it through a refresh that edits the gate out, and only a holder answers', async () => {
-    const t = team();
-    const file = fs.readFileSync(t.stepFile, 'utf8');
-    fs.writeFileSync(t.stepFile, file.replace('kind: step\n', 'kind: step\ngate: { role: signer }\n'));
-    const run = await started(t.dir, aRepo());
-    const b = board();
-    await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-    b.settle(`${run.id}-build`, 'succeeded', { closeout: SIGNED });
-    fs.writeFileSync(t.stepFile, file);
-    await runPlaced(refreshRun(run.id));
-    const passed = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-    assert.equal(passed.status, 'awaiting approval', 'the run still waits at the gate');
-    await assert.rejects(runWith(b.e, approveRun(run.id, 'build')), (err: { _tag?: string }) => err._tag === 'Forbidden');
-    await runWith(b.e, approveRun(run.id, 'build', undefined, [], OWNER));
-    assert.equal((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).status, 'succeeded');
-  });
+  s.test(
+    'a step waiting at a gate that names a role keeps it through a refresh that edits the gate out, and only a holder answers',
+    async () => {
+      const t = team();
+      const file = fs.readFileSync(t.stepFile, 'utf8');
+      fs.writeFileSync(t.stepFile, file.replace('kind: step\n', 'kind: step\ngate: { role: signer }\n'));
+      const run = await started(t.dir, aRepo());
+      const b = board();
+      await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+      b.settle(`${run.id}-build`, 'succeeded', { closeout: SIGNED });
+      fs.writeFileSync(t.stepFile, file);
+      await runPlaced(refreshRun(run.id));
+      const passed = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+      assert.equal(passed.status, 'awaiting approval', 'the run still waits at the gate');
+      await assert.rejects(runWith(b.e, approveRun(run.id, 'build')), (err: { _tag?: string }) => err._tag === 'Forbidden');
+      await runWith(b.e, approveRun(run.id, 'build', undefined, [], OWNER));
+      assert.equal((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).status, 'succeeded');
+    },
+  );
 
   s.test('`nemia refresh` re-pins, and the next try is filed on the new revision with its prompt rendered again', async () => {
     const t = team();

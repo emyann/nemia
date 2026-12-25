@@ -5,8 +5,8 @@
  * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`), and replaces
  * or removes an object that answers gates naming a role only where it holds that role (`gatesJudged`). A
  * Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
- * `edit`, `admin`, `system:discovery`, `system:gates`) and ClusterRoleBindings (`system:owner`, `system:discovery`, `system:gates`) (`builtin.ts`) are
- * read-only: writing or removing one is `Invalid`.
+ * `edit`, `admin`, `system:discovery`, `system:gates`) and ClusterRoleBindings (`system:owner`, `system:discovery`, `system:gates`)
+ * (`builtin.ts`) are read-only: writing or removing one is `Invalid`.
  */
 import { Effect } from 'effect';
 import {
@@ -86,6 +86,15 @@ const rulesOfRef = (
     });
   });
 
+/** Refuses to replace or remove `record` where it answers gates whose role `writer` does not hold; a role that is gone answers none. */
+const gatesKept = <Spec, Obj>(serving: Serving<Spec, Obj>, writer: GrantCaller, door: RoleDoorShape, record: RoleRecord<Spec>) =>
+  Effect.gen(function* () {
+    const held = yield* serving
+      .granted(door, record.namespace, record.name, record.spec)
+      .pipe(Effect.catchTag('Invalid', () => Effect.succeed<readonly GrantedRules[]>([])));
+    yield* gatesJudged(writer, held, serving.kind, record.name);
+  });
+
 /** The four verbs of one kind. */
 function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string } }>(serving: Serving<Spec, Obj>) {
   const where = (namespace: string | null, name: string) =>
@@ -93,13 +102,6 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
       ? `/api/namespaces/${namespace}/${serving.kind.toLowerCase()}s/${name}`
       : `/api/${serving.kind.toLowerCase()}s/${name}`;
   const at = Effect.flatMap(StoreRoot, (home) => atRevisions(serving.kind, home));
-  const gatesKept = (writer: GrantCaller, door: RoleDoorShape, record: RoleRecord<Spec>) =>
-    Effect.gen(function* () {
-      const held = yield* serving
-        .granted(door, record.namespace, record.name, record.spec)
-        .pipe(Effect.catchTag('Invalid', () => Effect.succeed<readonly GrantedRules[]>([])));
-      yield* gatesJudged(writer, held, serving.kind, record.name);
-    });
   const builtinNamed = (name: string) => serving.builtinNames?.includes(name) === true;
   return {
     list: (namespace: string | null) =>
@@ -136,7 +138,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
         const writer = grantCallerOf(caller);
         yield* objectJudged(writer, yield* serving.granted(door, namespace, name, spec), serving.kind, name);
         const replaced = yield* serving.collection(door).read(namespace, name);
-        if (replaced !== undefined) yield* gatesKept(writer, door, replaced);
+        if (replaced !== undefined) yield* gatesKept(serving, writer, door, replaced);
         const record = { namespace, name, since: new Date().toISOString(), spec, origin: 'user' } as const;
         const collection = serving.collection(door);
         const kept = dryRun ? yield* collection.check(record) : yield* collection.write(record);
@@ -161,7 +163,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
               details: { kind: serving.kind, name },
             }),
           );
-        yield* gatesKept(grantCallerOf(caller), roleDoor, record);
+        yield* gatesKept(serving, grantCallerOf(caller), roleDoor, record);
         const revisions = yield* at;
         yield* door.remove(namespace, name, 'user');
         return serving.object(record, revisions);

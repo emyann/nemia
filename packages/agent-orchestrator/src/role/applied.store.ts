@@ -72,7 +72,9 @@ const handsAGate = Effect.fnUntraced(function* (factory: string, object: AccessR
   const door = yield* RoleDoor;
   if (object.kind === 'Role') {
     const was = (yield* door.roles.read(factory, object.name))?.spec.rules ?? [];
-    const bound = (yield* door.bindings.list(factory)).some(({ spec: { roleRef } }) => roleRef.kind === 'Role' && roleRef.name === object.name);
+    const bound = (yield* door.bindings.list(factory)).some(
+      ({ spec: { roleRef } }) => roleRef.kind === 'Role' && roleRef.name === object.name,
+    );
     return treeAccessOf('role', gateReachOf(was), gateReachOf((spec as RoleSpec).rules), bound) === 'HandsAGate';
   }
   const rules = (yield* rulesOfRoleRef(door, object.kind === 'RoleBinding' ? factory : null, (spec as RoleBindingSpec).roleRef)) ?? [];

@@ -70,7 +70,7 @@ export const gateHoldersOf = (role: string, factory: string, bound: readonly Bou
   ...new Map(
     bound
       .filter((grant) => handsGateOf(role, factory, grant))
-      .flatMap((grant) => grant.subjects.map((subject): [string, RoleSubject] => [subjectSaid(subject), subject])),
+      .flatMap((grant) => grant.subjects.map((subject) => [subjectSaid(subject), subject] satisfies [string, RoleSubject])),
   ).values(),
 ];
 

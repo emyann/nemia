@@ -2717,7 +2717,8 @@ The render copies these files to the same paths in the factory's tree, so an upg
 controller then keeps the Role door's records equal to the tree on each pass: it writes each object the tree ships as origin `template`
 (a ClusterRoleBinding as `<factory>-<name>`, each subject pinned to the factory), writes nothing where the store already holds it, and
 removes a record the tree ships no more. A record a person wrote under a shipped name stands, and the factory's `AccessApplied`
-condition says so (`AccessTaken`); a file of the tree that does not read, or that the Role door refuses (a folder named with a leading dot, say), leaves the pass's
+condition says so (`AccessTaken`); an object that would let someone answer a gate that names a role is left unwritten
+(`AccessHandsAGate`), a holder's to write; a file of the tree that does not read, or that the Role door refuses (a folder named with a leading dot, say), leaves the pass's
 records as they are (`AccessUnread`, naming the file). A factory removed, or filed again with no template, loses the records its template
 wrote on the next pass. A person's write or approved proposal over a template's record is refused: change its file in the tree instead.
 
@@ -3188,8 +3189,14 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   the same: the step runs, and what follows waits for the approval. A last step's gate holds after it has signed off, and approving it is the
   acceptance: the branch is still a person's to merge (`nemia decide`). A step with no gate holds nothing and waits on nobody, and `wf approve`
   of it is refused — there is nothing to approve.
-- **Where a gate is set.** On a step, `gate: true`, for every run of its workflow; `gate: false` and any other word are refused,
-  with the fix. At start, `wf start --gate <step>`, once per step, for this run. On an inbox card, `gate: <step>`, one step, for
+- **A gate that names a role.** With `gate: { role: signer }`, `nemia approve`, its `--off`, and the `nemia retry` that sends the step
+  back (and its `--off`) are refused `Forbidden` to a caller who does not hold `signer`, naming who does. It is held by a binding to a Role
+  or ClusterRole with a rule of `create` on `gates/answer` whose `resourceNames` hold `signer`; the owner always holds it, and `admin`
+  does not. The bindings are read as the answer comes, so handing the role on or taking it back holds for a run that already waits. A
+  `nemia route` starts nothing past such a gate, and `nemia refresh` leaves it on a step already filed. A workflow written into a factory
+  is refused where its gate names a role no role answers for. A gate added by `--gate` or by a card names none.
+- **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of
+  that role answers (below); `gate: false` and any other word are refused, with the fix. At start, `wf start --gate <step>`, once per step, for this run. On an inbox card, `gate: <step>`, one step, for
   the run the card starts, beside any `--gate` its start gives. The last two freeze into `gates` on the run's record, as the
   workflow does. A step named that the workflow does not have is refused at start, naming the steps it has, with nothing written —
   in the card's words for a card's gate — and so is a `--gate` given twice; `wf start <folder> --gate` is refused by name. `dev-planned` and

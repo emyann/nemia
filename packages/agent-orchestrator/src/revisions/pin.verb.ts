@@ -362,7 +362,9 @@ const refreshedNow = Effect.fn('refreshedNow')(function* (run: Run, taken: reado
 /** The steps a filed run's next filing would take (`refreshedNow`'s, `followedSteps`): undefined where the folder does not load. */
 const refreshedSteps = (run: Run, read: PassRevisions, taken: readonly string[]) =>
   Effect.flatMap(folderNow(run, read), (found) =>
-    found ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => gatesKept(run, frozen, followedSteps(frozen, found, taken))) : Effect.succeed(undefined),
+    found
+      ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => gatesKept(run, frozen, followedSteps(frozen, found, taken)))
+      : Effect.succeed(undefined),
   );
 
 /** The names of the steps a run holds, in its order: every step takes the folder's content, as a person's ask or a drift read gives it. */

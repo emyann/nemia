@@ -338,7 +338,10 @@ export const ruleVocabularyOf = (table: Readonly<Record<string, RequestAttribute
 export const GATE_RESOURCES: readonly string[] = ['gates/answer'];
 
 /** Each resource a rule may name, with its verbs: `ruleVocabularyOf` of the table, then what answers a gate, which no endpoint serves. */
-export const RULE_VOCABULARY = [...ruleVocabularyOf(), ...GATE_RESOURCES.map((resource) => ({ resource, verbs: ['create'] as ResourceVerb[] }))];
+export const RULE_VOCABULARY = [
+  ...ruleVocabularyOf(),
+  ...GATE_RESOURCES.map((resource) => ({ resource, verbs: ['create'] as ResourceVerb[] })),
+];
 
 /**
  * What answers what waits on a person, each a resource as a rule writes it: a step approved or tried again, a proposal approved or

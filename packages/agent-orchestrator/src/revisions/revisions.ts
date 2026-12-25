@@ -123,7 +123,8 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
 
 /**
  * The steps of `next` with the gate of each step already filed as the run froze it, where that gate names a role: an edit of the workflow
- * takes no waiting run past an answer that is the role's to give. A step not filed yet, and a gate that names no role, take the new content.
+ * takes no waiting run past an answer that is the role's to give. A step not filed yet, and a gate that names no role, take the new
+ * content.
  * @param run The run, whose record says which steps are filed.
  * @param frozen The steps the run froze.
  * @param next The steps the run would hold next.

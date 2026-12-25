@@ -1,6 +1,6 @@
 /**
- * The roles the gates of a factory's workflow name, each checked where the workflow is written: a role some role of the factory answers for.
- * A name nobody's role names would leave the owner alone to answer, found out at the first run that waits.
+ * The roles the gates of a factory's workflow name, each checked where the workflow is written: a role some role of the factory answers
+ * for. A name nobody's role names would leave the owner alone to answer, found out at the first run that waits.
  */
 import { Effect } from 'effect';
 import type { RoleSpec } from 'objects';

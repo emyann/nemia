@@ -28,7 +28,8 @@ export type UserToken = typeof UserToken.Type;
 export const UserStatus = Schema.Struct({
   tokens: Schema.Array(UserToken).annotate({ description: 'The standing tokens that sign the user in, by name.' }),
   roles: Schema.Array(UserRole).annotate({
-    description: 'The roles bound to the user, by the ClusterRoleBindings and RoleBindings that name it; the built-in admin for owner.',
+    description:
+      'The roles bound to the user, by the ClusterRoleBindings and RoleBindings that name it; for owner, the built-in admin and system:gates.',
   }),
 }).annotate({ description: 'The standing tokens that sign the user in and the roles bound to it.' });
 export type UserStatus = typeof UserStatus.Type;

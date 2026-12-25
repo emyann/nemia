@@ -1289,11 +1289,17 @@ test('REFUSED: an admin user approves no proposal that hands a gate its role, no
   const plain = { resources: ['runs'], resourceNames: [], verbs: ['get'] } as const;
   const kim: Caller = { kind: 'user', name: 'gated-kim' };
   await run(
-    clusterRoleBindingPut(OWNER, 'gated-kim', { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects: [{ kind: 'User', name: 'gated-kim' }] }),
+    clusterRoleBindingPut(OWNER, 'gated-kim', {
+      roleRef: { kind: 'ClusterRole', name: 'admin' },
+      subjects: [{ kind: 'User', name: 'gated-kim' }],
+    }),
   );
   await run(rolePut(OWNER, 'gated', 'signer', { rules: [signs] }));
   await run(rolePut(OWNER, 'gated', 'plain', { rules: [plain] }));
-  const to = (name: string, user: string) => ({ roleRef: { kind: 'Role' as const, name }, subjects: [{ kind: 'User' as const, name: user }] });
+  const to = (name: string, user: string) => ({
+    roleRef: { kind: 'Role' as const, name },
+    subjects: [{ kind: 'User' as const, name: user }],
+  });
   await run(roleBindingPut(OWNER, 'gated', 'signers', to('signer', 'gated-lee')));
   const made = (object: ProposedObject) =>
     run(

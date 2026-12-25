@@ -35,7 +35,8 @@ const gateAnswerOfSpec = spec<
       condition: ({ input: [role, , caller], output }) => role === null || caller !== null || output === 'refused',
     },
     exactlyWhoHoldsTheRole: {
-      description: 'A gate that names a role takes a known caller’s answer exactly where the roles bound to it now grant answering that role’s gates',
+      description:
+        'A gate that names a role takes a known caller’s answer exactly where the roles bound to it now grant answering that role’s gates',
       condition: ({ input: [role, factory, caller, bound], output }) =>
         role === null ||
         caller === null ||
@@ -112,8 +113,7 @@ export type TreeAccess = 'write' | 'HandsAGate';
 const some = (reach: GateReach) => reach.every || reach.roles.length > 0;
 
 /** Whether `next` answers a gate `was` does not. */
-const gains = (was: GateReach, next: GateReach) =>
-  !was.every && (next.every || next.roles.some((role) => !was.roles.includes(role)));
+const gains = (was: GateReach, next: GateReach) => !was.every && (next.every || next.roles.some((role) => !was.roles.includes(role)));
 
 const treeAccessOfSpec = spec<(object: 'role' | 'binding', was: GateReach, next: GateReach, bound: boolean) => TreeAccess>({
   ensures: {

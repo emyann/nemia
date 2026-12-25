@@ -1284,8 +1284,8 @@ say something to the next one writes a file, deliberately, like a person would �
 ### The closeout's envelope
 
 Every closeout is asked for in one versioned envelope, `apiVersion: "nemia/v1"`: `outcome`; `summary`, one line of at most 120
-characters; `body`, markdown or null; `artifacts`, each a file `{path}` or a value `{name, value}`, shown labelled and as a link when
-it is an http(s) address; and `needs`, only with `outcome: blocked` — a `done` closeout with a `needs` is refused and asked again,
+characters; `body`, markdown or null; `artifacts`, each a file `{path, says, before}` or a value `{name, value}`, shown labelled and as
+a link when it is an http(s) address; and `needs`, only with `outcome: blocked` — a `done` closeout with a `needs` is refused and asked again,
 once a round, as a closeout naming a file the run does not have is. A summary is never refused for its length: every reader cuts it
 to a line at a word with an ellipsis, and the whole text leads the body. A closeout given before the envelope (no `apiVersion`) is
 read as v0 and converted on read — its first line the summary, its whole summary the body, its strings file artifacts — and nothing
@@ -1295,6 +1295,32 @@ When a step signs off, the tick writes its closeout in v1's shape, its files by 
 envelope, as `closeout.json` in its files directory; the name is the run's, and a closeout that names it is refused. A later step's
 brief names each earlier step's folder and says once what `closeout.json` holds, listing a folder's files only where it holds none, as a
 folder handed before the file was written does.
+
+### Why a file is handed on, and its before
+
+A file of `artifacts` carries two words besides its `path`, each required and nullable in the strict schema, as `needs` is: `says`, one
+sentence on why it is handed on, and `before`, the path of the picture it is the after of. Both read as absent where they are null or
+empty, and in a closeout given before they were asked (`{path}`, or a bare string).
+
+The run works out the pair of each picture a closeout named (`beforeBy` and `beforesTaken`, `contracts/file-before.contract.ts`), by the
+first of these that answers:
+
+1. **What the step says**: another picture of the closeout, else a path of the repository, read at the run's base. A file that names its
+   own path means that path at the base.
+2. **The same path at the run's base**, where the picture there differs from the one the run collected.
+3. **The name**: `x-before` beside `x-after`, both named, in one folder and with one extension.
+
+One before goes to one after, no file is its own before, and none is both a before and an after: where two claim one, the first in that
+order has it. A picture the base lacks is single. A `before` that cannot be read, a path neither the closeout nor the base has, is not
+refused: the picture stays single and shows the path as the step wrote it, and nothing is guessed in its place. A picture named by an
+absolute path in the step's files directory has no path in the repository, so no before at the base but one its step names.
+
+One function reads the facts and lays the pairs, `filesPaired`, and every reader takes them from it: `before` on the after (`path`,
+`from`, which is `closeout` or `base`, and `url`; `path` alone, as the step wrote it, where it could not be read or another file has it) and `beforeOf` on a before the closeout named.
+They are the step's read of the api where its files are asked (`pairedTries`), `nemia step`, `nemia decide` and the `closeout.json`
+handed to the next step. It asks the run's place once for the sizes at the base, and once more for the bytes of the pictures whose size
+is the same there, whatever their number; the run object, the lists and the watches ask nothing for it. A place that is not heard within
+10 s leaves the pictures with no before at the base: a read asks again the next time, and `closeout.json`, written once, does not.
 
 ### Handoffs: `output:`, `produces:` and `consumes:`
 
@@ -1722,7 +1748,7 @@ Every step ends by giving a structured final answer, and that answer is how the 
 ```json
 { "outcome": "done",
   "summary": "one to three sentences, for the person who decides what lands",
-  "artifacts": ["RESPONSE.md"],
+  "artifacts": [{ "path": "RESPONSE.md", "says": "The answer to each finding.", "before": null }],
   "needs": null }
 ```
 
@@ -2899,9 +2925,12 @@ it files the step.
   own configuration (the runtime names them: `configFolderIn`, from `agent-runtime/vocabulary`) is refused
   and never collected: every later step mounts `<dir>`, and its harness would take such a file as its own,
   a skill among them.
-- **`wf decide` names each refusal** under the step's closeout, never passing one over: a path outside the
-  workspace or the directory, a path through a configuration folder, a directory, a file that is not there,
-  and a file in the workspace that was not collected. Then it lists the directory, each file by absolute path with its size.
+- **A closeout that names a file the run does not have is refused**, and `nemia decide` names each such file (*It makes a lost artifact
+  visible*, above).
+- **`nemia decide` lists the files a step that waits on you named**, and `nemia step` those of each try: each path with its sentence and
+  its before under it (*Why a file is handed on, and its before*).
+- **A file named by its path from the workspace is served as one in the directory is**, at `…/steps/:step/files/:file`, its path from the
+  directory encoded whole, once the run holds its copy; pruned, or never collected, it is read as its path alone.
 
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
 of its PNGs, hands them to a `review` that reads them with `consumes: implement`.
@@ -5401,6 +5430,7 @@ holding a concurrency slot forever.
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/base-file/base-file.ts` | what a read of a file at a run's base comes to — pure, proved by `contracts/base-file.contract.ts`: the file served, or the one reason it is not (`baseFileVerdict`) |
+| `src/file-before/file-before.ts` | which file is the before of a picture a closeout named — pure, proved by `contracts/file-before.contract.ts`: what decides it (`beforeBy`), which claims are kept, one before for one after (`beforesTaken`), and the `x-before` name of an `x-after` (`beforeNameOf`) |
 | `src/say/say.ts` | words said to a running step (`wf say`) — pure: what the engine journalled (`Said`), who said them read back off the words (`saidBy`, `saidOf`, the frame's phrases `AGENT_OPENS` and `AGENT_WRITES`), what is refused before the engine is asked (`sayRefusal`), and how `wf get runs` and `wf decide` show them (`saidLines`) |
 | `src/daemon/daemon.ts` | who ticks the store — pure: `daemon.json` read, judged against both clocks and a liveness answer (`daemonStanding`: none, unreadable, stopped, gone, stalled, ticking), the silence measured with `elapsedMs` (the runtime's, copied for the daemon's lease), how stale is stale (`staleAfterMs`), and what a refusal, a takeover and `wf get runs` say of it, and whether the store is up or down as `nemia watch` says it (`livenessLine`) |
 | `src/timeline/timeline.ts` | where a run's time went — pure: each try's session and check on the clock, the totals per round and for the run, the wait for a run slot, and the sentence of a try that shares a session |
@@ -5435,6 +5465,8 @@ holding a concurrency slot forever.
 | `src/branches/merges.verb.ts` | whether each branch ahead of a run's base still merges onto it, by the place's trial merges (`mergesOf`): what a run's decision says under each branch ahead |
 | `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read (`changesOf`), and what is at a path on a branch (`presentOn`): nothing kept between reads, and an answer the place does not give said as not known |
 | `src/base-file/base-file.verb.ts` | one file of a run's repository as it was at the run's recorded base, asked of its place (`BASE_FILE`, the place's `read`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
+| `src/file-before/file-before.store.ts` | the files of a step's closeouts with their pairs laid on them (`filesPaired`), the facts read off the step's folder and asked of the run's place |
+| `src/file-before/file-before.verb.ts` | a step's tries with the pairs of the files their closeouts named (`pairedTries`): what the api's read of a step serves where its files are asked |
 | `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have (`missingArtifacts`; off the disk alone as the step signs off, `filesLacked`; those there for the step after, `filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
 | `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `NotFound`, `Conflict` or `Invalid` |

@@ -21,6 +21,8 @@ import { changesOf, type BranchChanges } from '../branches/changes.store.ts';
 import { mergesRead } from '../branches/merges.verb.ts';
 import type { Collisions } from '../collide/collide.ts';
 import { totalOf, usedOf } from '../resource/index.ts';
+import { filesNamed } from '../resource/files.store.ts';
+import { filesPaired } from '../file-before/file-before.store.ts';
 import { askedQuestions, numberedQuestions } from '../question/index.ts';
 import { decidedOf, type Decided } from './decide.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -121,7 +123,7 @@ const answered = (read: DecisionRead | DecisionUnjudged) => read;
  * a run still running has a step waiting on you, and every branch a step worked on when no terminal step has one (`branchesToRead`), never
  * the base branch of a run that cut worktrees, each read from the run's place on this read (`changesOf`). What the place could not say is
  * an `error` on its entry, never a failed read. A folder run has no repository to ask, and a run that worked on its base branch itself no
- * standings. Beside them, the questions each step waiting on you asks now (`questionsWaiting`).
+ * standings. Beside them, the files each step waiting on you named (`filesWaiting`) and the questions it asks now (`questionsWaiting`).
  *
  * Fails with `NotFound` for a run the store does not have.
  */
@@ -159,7 +161,9 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     return asked.length ? [{ step, asks: asked }] : [];
   });
   const changes = judged.waitingOnYou.flatMap((step) => (decided.changes[step] ? [{ step, changes: decided.changes[step] }] : []));
-  const loaded = skillsDecided(yield* StoreRoot, at, decided);
+  const home = yield* StoreRoot;
+  const files = yield* filesWaiting(home, run, decided, judged.waitingOnYou);
+  const loaded = skillsDecided(home, at, decided);
   const decision: Decidable = {
     standings: read.standings,
     touched,
@@ -176,6 +180,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     commands: decided.commands,
     awaiting: d.kind === 'awaiting' ? { branches: d.branches, direct: d.direct } : null,
     collisions,
+    ...(files.length ? { files } : {}),
     ...(questions.length ? { questions } : {}),
     ...(asks.length ? { asks } : {}),
     ...(changes.length ? { changes } : {}),
@@ -218,6 +223,29 @@ function skillsDecided(home: string, at: StepsReading, decided: Decided) {
   );
   return { skills, unloaded: missed.length ? { skills: [...missed], said: unloadedSaid(missed) } : null };
 }
+
+/**
+ * The files each step of `waiting`, the steps waiting on a person, named in its current closeout, each with its sentence and its pair as
+ * the read of its step gives them (`filesPaired`). A step that named none is left out.
+ */
+const filesWaiting = Effect.fnUntraced(function* (home: string, run: Run, decided: Decided, waiting: readonly string[]) {
+  const place = yield* PlaceService;
+  const found = yield* Effect.forEach(waiting, (step) => {
+    const said = decided.closeouts[step];
+    const named = said && !('error' in said) ? [filesNamed(home, run, step, said)] : [];
+    return Effect.map(filesPaired(home, place, run, step, named), ([files = []]) => ({
+      step,
+      files: files.map(({ path: file, relativePath, says, before, beforeOf }) => ({
+        path: file,
+        ...(relativePath === undefined ? {} : { relativePath }),
+        ...(says === undefined ? {} : { says }),
+        ...(before === undefined ? {} : { before }),
+        ...(beforeOf === undefined ? {} : { beforeOf }),
+      })),
+    }));
+  });
+  return found.filter(({ files }) => files.length > 0);
+});
 
 /**
  * The questions each step of `waiting`, the steps waiting on a person, asks in its current closeout, numbered as `nemia decide` prints them

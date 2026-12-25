@@ -96,7 +96,7 @@ const reviewSaid = (extra: Record<string, unknown> = {}) =>
   ({
     outcome: 'done',
     summary: 'SUMMARY-FOR-THE-DECIDER',
-    artifacts: ['NOTES.md'],
+    artifacts: [{ path: 'NOTES.md' }],
     needs: undefined,
     output: { findings: FOUND, ...extra },
   }) satisfies Closeout;
@@ -297,7 +297,7 @@ describe('composeBrief of declared fields: `output:` and `consumes:`', () => {
     const implementSaid: Closeout = {
       outcome: 'done',
       summary: 'IMPLEMENTER-ACCOUNT',
-      artifacts: ['IMPL-NOTES.md'],
+      artifacts: [{ path: 'IMPL-NOTES.md' }],
       needs: undefined,
       output: { plan: 'IMPLEMENTER-PLAN' },
     };

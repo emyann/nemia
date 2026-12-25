@@ -11,7 +11,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { handedCloseout, type Closeout } from '../closeout/index.ts';
+import { handedCloseout, type Closeout, type HandedFile, type NamedFile } from '../closeout/index.ts';
+import type { BeforeFrom } from 'objects';
 import type { StepSpec } from '../step/step.ts';
 import { inside } from '../workspace/index.ts';
 import { artifactPlace, HANDED_CLOSEOUT, type ArtifactFile, type MissingArtifact } from './artifacts.ts';
@@ -52,10 +53,10 @@ export function missingArtifacts(
     place,
     run,
     stepName,
-    closeout.artifacts.filter((file) => artifactPlace(file, dir) === 'workspace'),
+    closeout.artifacts.map((file) => file.path).filter((file) => artifactPlace(file, dir) === 'workspace'),
   );
   const missing: MissingArtifact[] = [];
-  for (const file of closeout.artifacts) {
+  for (const { path: file } of closeout.artifacts) {
     const placed = placedWhy(file, dir);
     const why = placed === 'workspace' ? workspaceArtifact(run, stepName, file, dir, onBranch) : placed && { why: placed };
     if (why) missing.push({ path: file, ...why });
@@ -106,7 +107,7 @@ export function filesLacked(home: string, run: Run, stepName: string, closeout: 
   const dir = artifactsDir(home, run, stepName);
   const { workspace } = run.steps[stepName] ?? {};
   const lacked: LackedFile[] = [];
-  for (const file of closeout.artifacts) {
+  for (const { path: file } of closeout.artifacts) {
     const placed = placedWhy(file, dir);
     const why = placed === 'workspace' ? workspaceLacks(workspace, path.normalize(file), dir) : placed;
     if (why) lacked.push({ path: file, why });
@@ -122,24 +123,28 @@ function workspaceLacks(workspace: string | undefined, rel: string, dir: string)
   return at.kind === 'outside' ? 'escapes' : at.kind === 'directory' ? 'directory' : 'not there';
 }
 
+/** A file of a closeout as its pair is read (`filesPaired`): the before laid on it, where it has one. */
+type Paired = { readonly before?: { readonly path: string; readonly from?: BeforeFrom } };
+
 /**
  * Write step `step`'s closeout `said` into its files directory as `closeout.json` (`HANDED_CLOSEOUT`), in v1's shape
- * (`handedCloseout`), with each file it named that is there now (`filesHanded`): what the steps after it read there. The tick's alone,
- * on the pass that hands the step off, after it collected what the closeout named, so it holds the current try's closeout. A link a step
- * left at that name is taken away first, and never written through. Answers a note when the write failed; it never throws.
+ * (`handedCloseout`), with each file it named that is there now, its sentence and its before (`handedFiles`): what the steps after it read
+ * there. The tick's alone, on the pass that hands the step off, after it collected what the closeout named, so it holds the current try's
+ * closeout. A link a step left at that name is taken away first, and never written through. Answers a note when the write failed; it
+ * never throws.
  * @param home The store's root.
  * @param run The run.
  * @param step The step.
- * @param said Its closeout; undefined where it has none, and nothing is written.
+ * @param said Its closeout.
+ * @param paired The files it named, in its order, with their pairs laid on them (`filesPaired`).
  */
-export function handCloseout(home: string, run: Run, step: StepSpec, said: Closeout | undefined) {
-  if (!said) return [];
+export function handCloseout(home: string, run: Run, step: StepSpec, said: Closeout, paired: readonly Paired[]) {
   const dir = artifactsDir(home, run, step.name);
   const file = path.join(dir, HANDED_CLOSEOUT);
   try {
     if (lstatOf(file)?.isSymbolicLink()) fs.unlinkSync(file);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(handedCloseout(step, said, filesHanded(home, run, step.name, said).there), null, 2)}\n`);
+    fs.writeFileSync(file, `${JSON.stringify(handedCloseout(step, said, handedFiles(dir, said, paired)), null, 2)}\n`);
     return [];
   } catch (e) {
     return [`${step.name}: ${HANDED_CLOSEOUT} not written — ${(e as Error).message}`];
@@ -169,12 +174,37 @@ export function filesHanded(home: string, run: Pick<Run, 'id'>, stepName: string
   const there: string[] = [];
   let gone = 0;
   for (const file of closeout?.artifacts ?? []) {
-    const place = artifactPlace(file, dir);
-    const at = place === 'files' ? path.resolve(file) : place === 'workspace' ? path.join(dir, path.normalize(file)) : undefined;
-    if (at && isFileIn(at, dir)) there.push(at);
-    else gone += 1;
+    const at = handedAt(dir, file);
+    if (at === undefined) gone += 1;
+    else there.push(at);
   }
   return { there, gone };
+}
+
+/** Where a file a closeout named is in the step's files directory `dir`, by absolute path; undefined where it is not a file there. */
+function handedAt(dir: string, { path: file }: NamedFile) {
+  const place = artifactPlace(file, dir);
+  const at = place === 'files' ? path.resolve(file) : place === 'workspace' ? path.join(dir, path.normalize(file)) : undefined;
+  return at !== undefined && isFileIn(at, dir) ? at : undefined;
+}
+
+/**
+ * Each file a closeout named that is in the step's files directory `dir`, as the next step reads it: with its sentence, and the before
+ * `paired` lays on it, a closeout's file by its absolute path and one at the base by its path there.
+ */
+const handedFiles = (dir: string, said: Closeout, paired: readonly Paired[]) =>
+  said.artifacts.flatMap((file, i) => {
+    const at = handedAt(dir, file);
+    if (at === undefined) return [];
+    return [{ path: at, says: file.says ?? null, before: beforeHanded(dir, paired[i]?.before) }];
+  }) satisfies HandedFile[];
+
+/** A file's before as the next step reads it: null for none, and its path alone where it could not be read. */
+function beforeHanded(dir: string, before: Paired['before']) {
+  if (before === undefined) return null satisfies HandedFile['before'];
+  if (before.from === undefined) return { path: before.path } satisfies HandedFile['before'];
+  const at = before.from === 'closeout' ? path.join(dir, before.path) : before.path;
+  return { path: at, from: before.from } satisfies HandedFile['before'];
 }
 
 /**
@@ -268,7 +298,7 @@ export function collectArtifacts(home: string, run: Run, stepName: string, close
   if (!closeout || !workspace) return [];
   const dir = artifactsDir(home, run, stepName);
   const copied: string[] = [];
-  for (const file of closeout.artifacts) {
+  for (const { path: file } of closeout.artifacts) {
     if (artifactPlace(file, dir) !== 'workspace') continue;
     const rel = path.normalize(file);
     const at = inWorkspace(workspace, rel);

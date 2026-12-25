@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { RunHolding, RunWaiting, StepUsed } from './run.ts';
-import { GateChanges, LoadedSkill, StepAsk } from './run-step.ts';
+import { GateChanges, LoadedSkill, relativePath, saidOfFile, StepAsk } from './run-step.ts';
 import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -274,6 +274,20 @@ export const StepQuestions = Schema.Struct({
 });
 export type StepQuestions = typeof StepQuestions.Type;
 
+/** A file the closeout of a step waiting on a person named, with its sentence and its pair. */
+export const DecisionFile = Schema.Struct({
+  path: Schema.String.annotate({ description: 'The path of the file, as the closeout named it.' }),
+  relativePath,
+  ...saidOfFile,
+}).annotate({ identifier: 'DecisionFile' });
+export type DecisionFile = typeof DecisionFile.Type;
+
+/** The files the closeout of a step waiting on a person named, in its order. */
+const StepFilesAtGate = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The step waiting on a person.' }),
+  files: List(DecisionFile).annotate({ description: 'Each file its current closeout named, in its order.' }),
+}).annotate({ identifier: 'StepFilesAtGate' });
+
 /** What a step waiting at its gate asks of the person around it (`StepAsk`). */
 const StepAsksAtGate = Schema.Struct({
   step: Schema.String.annotate({ description: 'The step waiting at its gate.' }),
@@ -336,6 +350,12 @@ export const Decidable = Schema.Struct({
       'What the finished run awaits: its branches, and direct for one that worked on its base branch itself; null for a run still running with a step waiting on a person.',
   }),
   collisions: Schema.NullOr(Collisions).annotate({ description: "The collisions read at an ending's decision; null elsewhere." }),
+  files: Schema.optionalKey(
+    List(StepFilesAtGate).annotate({
+      description:
+        'The files each step waiting on a person named in its current closeout, each with why it was handed on and its before; absent where none named any.',
+    }),
+  ),
   questions: Schema.optionalKey(
     List(StepQuestions).annotate({
       description:

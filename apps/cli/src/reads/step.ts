@@ -18,20 +18,21 @@ import { Refused } from '../client.ts';
 import { answered } from '../commands/answer.ts';
 import { switchArg, textArg } from '../commands/requests.ts';
 import { asked, type ObjectsClient } from '../objects.ts';
+import { fileLines } from './file-lines.ts';
 
 /** A field's value on one line: a string as it is, anything else as JSON. */
 const valueLine = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
 /**
  * A closeout as a person reads it at the command line: its outcome and summary, the question a blocked step asks (`needs`), its body, the
- * files and values it handed on, the fields its workflow asked for (`output`), each reply to a finding with its why under it, and what it
- * left out or was refused.
+ * files it handed on, each with why and its before, the values, the fields its workflow asked for (`output`), each reply to a finding
+ * with its why under it, and what it left out or was refused.
  */
 const closeoutLines = (n: number, c: StepCloseout) => [
   `try ${n}: ${c.outcome}: ${c.summary}`,
   ...(c.needs ? [`needs: ${c.needs}`] : []),
   ...(c.body && c.body !== c.summary ? ['', c.body] : []),
-  ...(c.artifacts.length ? ['', 'artifacts:', ...c.artifacts.map((a) => `  ${a.path}`)] : []),
+  ...(c.artifacts.length ? ['', 'artifacts:', ...fileLines(c.artifacts).map((line) => `  ${line}`)] : []),
   ...(c.values.length ? ['', 'values:', ...c.values.map((v) => `  ${v.name}: ${v.value}`)] : []),
   ...(Object.keys(c.output).length ? ['', 'output:', ...Object.entries(c.output).map(([k, v]) => `  ${k}: ${valueLine(v)}`)] : []),
   ...(c.questions.length ? ['', `questions: ${c.questions.flatMap((q) => q.questions.map((x) => x.title)).join(' · ')}`] : []),

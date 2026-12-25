@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { type TaskSpec, ForgetRefused } from 'agent-runtime';
 import type { Run, TaskPhase } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
-import { isRepositoryRun } from '../src/run.ts';
+import { isRepositoryRun, parseCloseout } from '../src/run.ts';
 import { promised } from './promised.ts';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
@@ -47,12 +47,14 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CO
 const runWith = runOver(runEngine, gitPlaceLayer, ENV);
 const runPlaced = runGiven(gitPlaceLayer, ENV);
 
-/** A repository with one commit, so `nemia start` has a base to record. */
-const aRepo = () => {
+/** A repository with one commit, which holds `files`, so `nemia start` has a base to record. */
+const aRepo = (files: Record<string, string> = {}) => {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo, stdio: 'ignore' });
   git('init', '-q');
+  for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(repo, file), text);
+  git('add', '-A');
   git('commit', '-q', '--allow-empty', '-m', 'base');
   return repo;
 };
@@ -208,9 +210,9 @@ const repositoryRunOf = (run: Run) => {
   return run;
 };
 
-/** `nemia start`, for real, over a fresh repository, the steps working in the checkout itself. */
-const started = async (dir: string) =>
-  repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false })));
+/** `nemia start`, for real, over a fresh repository whose base holds `files`, the steps working in the checkout itself. */
+const started = async (dir: string, files?: Record<string, string>) =>
+  repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(files), workflowDir: dir, isolate: false })));
 
 /** A closeout that declares `artifacts`, and nothing else of note. */
 const declaring = (artifacts: string[]) => ({ outcome: 'done' as const, summary: 'did it', artifacts });
@@ -258,7 +260,7 @@ test("a file `artifacts` names from the workspace root is collected into the ste
   );
   assert.equal(fs.readFileSync(path.join(files, 'RESPONSE.md'), 'utf8'), '# response, amended\n');
   assert.equal(fs.readFileSync(path.join(files, 'trace.zip'), 'utf8'), 'zip', 'an absolute path in the directory, where it is');
-  assert.deepEqual(missingArtifacts(ROOT, builtinGitPlace, runRecord(ROOT, run.id), 'implement', declaring(named)), []);
+  assert.deepEqual(missingArtifacts(ROOT, builtinGitPlace, runRecord(ROOT, run.id), 'implement', parseCloseout(declaring(named))), []);
   assert.deepEqual(
     artifactFiles(ROOT, run, 'implement')
       .map((f) => path.relative(files, f.path))
@@ -273,6 +275,20 @@ test("a file `artifacts` names from the workspace root is collected into the ste
     "once its check is filed, the workspace is the check's: nothing more is collected",
   );
   assert.equal(fs.readFileSync(path.join(files, 'RESPONSE.md'), 'utf8'), '# response, amended\n');
+});
+
+test('a picture the step changed is handed on with its own path at the base as its before, though its size is the same, and one the step added is alone', async () => {
+  const run = await started(folder('check: npm test'), { 'card.png': 'was' });
+  const b = board();
+  await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+  for (const file of ['card.png', 'added.png']) fs.writeFileSync(path.join(run.repo, file), 'now');
+  b.settle(`${run.id}-implement`, 'succeeded', declaring(['card.png', 'added.png']));
+  await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+  const files = artifactsDir(ROOT, run, 'implement');
+  assert.deepEqual((JSON.parse(fs.readFileSync(path.join(files, 'closeout.json'), 'utf8')) as { artifacts: unknown }).artifacts, [
+    { path: path.join(files, 'card.png'), says: null, before: { path: 'card.png', from: 'base' } },
+    { path: path.join(files, 'added.png'), says: null, before: null },
+  ]);
 });
 
 test('REFUSED as findings on the screen, never silently: a path that climbs out of the workspace is never read, a link that leads out is not followed, and a directory and a file not there are not collected — the closeout that names them is not accepted, and the decision names each', async () => {
@@ -369,7 +385,7 @@ test('REFUSED at shipped defaults: a copy is never written through a link a step
     'handed off, the files are on the branch',
   );
   assert.deepEqual(
-    missingArtifacts(ROOT, builtinGitPlace, runRecord(ROOT, run.id), 'implement', declaring(named)),
+    missingArtifacts(ROOT, builtinGitPlace, runRecord(ROOT, run.id), 'implement', parseCloseout(declaring(named))),
     [
       { path: 'shots/shot.png', why: 'not collected' },
       { path: 'report.md', why: 'not collected' },
@@ -403,7 +419,13 @@ test('REFUSED before, now read as it was: a run from before collection — its s
   );
   assert.ok(fs.existsSync(path.join(run.repo, 'docs', 'RESPONSE.md')), 'the worktree is still there');
   assert.deepEqual(
-    missingArtifacts(ROOT, builtinGitPlace, runRecord(ROOT, run.id), 'implement', declaring(['docs/RESPONSE.md', '.e2e/shot.png'])),
+    missingArtifacts(
+      ROOT,
+      builtinGitPlace,
+      runRecord(ROOT, run.id),
+      'implement',
+      parseCloseout(declaring(['docs/RESPONSE.md', '.e2e/shot.png'])),
+    ),
     [{ path: '.e2e/shot.png', why: 'not collected' }],
     'RESPONSE.md is on the branch; an ignored file is on none',
   );

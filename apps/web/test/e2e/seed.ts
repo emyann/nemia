@@ -505,6 +505,8 @@ export const REGATED = {
   planEnded: 30.5,
   approved: 8.5,
   buildEnded: 3.5,
+  /** The pictures build's branch changed, where its gate asks a yes for each. */
+  files: ['board/home.png', 'board/runs.png'],
 } as const;
 
 /**
@@ -1176,16 +1178,7 @@ export const DIAMOND_RUNS = [
  */
 export function seedDiamond(repo: string, root: string, now = Date.now()) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
-  const git = (...args: string[]) =>
-    execFileSync(
-      'git',
-      ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args],
-      {
-        cwd: repo,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
+  const git = gitIn(repo);
   git('init', '-q', '-b', 'main');
   git('add', '-A');
   git('commit', '-q', '-m', 'base');
@@ -1945,21 +1938,25 @@ const palette = () =>
   png(480, 96, (x, y) => (y < 8 || y >= 88 || x % 48 < 4 ? [250, 250, 250] : PALETTE[Math.floor(x / 48)])) satisfies Buffer;
 
 /**
+ * Git run in `repo` as the seed's own author, with no signature and no hook of the machine's. What it prints.
+ * @param repo The repository's folder.
+ */
+const gitIn =
+  (repo: string) =>
+  (...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args],
+      { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+
+/**
  * FAKE's repository, at `repo`: a base on `main`, and `branch` off it with the work committed — a source file and a test
  * of 420 lines in the `apps/web` workspace, two lines in CLAUDE.md, a script changed in package.json. The base's sha.
  */
 function seedRepo(repo: string, branch: string) {
   fs.mkdirSync(repo, { recursive: true });
-  const git = (...args: string[]) =>
-    execFileSync(
-      'git',
-      ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args],
-      {
-        cwd: repo,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
+  const git = gitIn(repo);
   const pkg = (test: string) =>
     `${JSON.stringify({ name: 'nemia', private: true, workspaces: ['packages/*', 'apps/*'], scripts: { test } })}\n`;
   git('init', '-q', '-b', 'main');
@@ -2009,16 +2006,7 @@ function seedRepo(repo: string, branch: string) {
  */
 function seedDecisions(root: string, repo: string, base: string, now: number) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
-  const git = (...args: string[]) =>
-    execFileSync(
-      'git',
-      ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args],
-      {
-        cwd: repo,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
+  const git = gitIn(repo);
   const commit = (branch: string, message: string, files: ReadonlyArray<readonly [string, string]>, cut = false) => {
     git('checkout', '-q', ...(cut ? ['-b', branch, base] : [branch]));
     for (const [file, text] of files) write(path.join(repo, file), text);
@@ -2249,12 +2237,47 @@ function draftConversation(ago: (minutes: number) => string) {
 /** Events as the engine journals them: a line of JSON each. */
 export const lines = (events: object[]) => events.map((event) => `${JSON.stringify(event)}\n`).join('');
 
+/** The folder of the repository REGATED is of, where its gate asks a yes for files. */
+const regatedRepo = (root: string) => path.join(root, 'repo-regated');
+
+/**
+ * REGATED's repository, whose gate asks a yes for files: `REGATED.files` on `main` in one colour and on build's branch in another, and what
+ * a pass reads of it, as it keeps it on the step's record: the e2e's api takes none that reads files.
+ * @param root The store's root folder.
+ */
+function regatedOwed(root: string) {
+  const repo = regatedRepo(root);
+  fs.mkdirSync(repo, { recursive: true });
+  const git = gitIn(repo);
+  const drawn = (shade: number) => {
+    for (const [at, file] of REGATED.files.entries()) {
+      fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+      fs.writeFileSync(
+        path.join(repo, file),
+        png(320, 200, (x) => (x < 160 + at * 40 ? [shade, shade, shade] : [40, 40, 40])),
+      );
+    }
+    git('add', '-A');
+    git('commit', '-q', '-m', 'The pictures');
+    return git('rev-parse', 'HEAD').trim();
+  };
+  git('init', '-q', '-b', 'main');
+  const base = drawn(120);
+  git('checkout', '-q', '-b', `wf/${REGATED.id}/build`);
+  const head = drawn(220);
+  git('checkout', '-q', 'main');
+  const owed = REGATED.files.map((file) => ({ path: file, change: 'modified', content: git('rev-parse', `${head}:${file}`).trim() }));
+  const asks = { paths: ['board/**'], changes: ['modified'] };
+  const read = { taskId: `${REGATED.id}-build`, base, head, owed, asked: JSON.stringify([asks.paths, asks.changes]) };
+  return { repo, base, asks, read };
+}
+
 /**
  * Each path `writeRegated` makes in `root`, a folder or a file, whether or not all were made: its record and its approval, which are
  * records of the store's keyspace, are taken back by `dropStoredRun` (`takeBackRegated`).
  * @param root The store's root folder.
  */
-export const regatedFiles = (root: string) => [path.join(root, 'workflow-regated')] satisfies string[];
+export const regatedFiles = (root: string) => [path.join(root, 'workflow-regated'), regatedRepo(root)] satisfies string[];
 
 /** The tasks `writeRegated` writes, rows of the store's keyspace: taken back by `takeBackRegated`. */
 const REGATED_TASKS = [`${REGATED.id}-plan`, `${REGATED.id}-build`] as const;
@@ -2267,8 +2290,10 @@ const REGATED_TASKS = [`${REGATED.id}-plan`, `${REGATED.id}-build`] as const;
  * @param root The store's root folder.
  * @param now The time its times are before.
  * @param named The role build's gate names and the factory the run is of; the run of none, its gate any person's, where it is left out.
+ * @param files Whether build's gate asks a yes for each picture its branch changed, in a repository of the run's own.
  */
-export function writeRegated(root: string, now: number, named?: { role: string; factory: string }) {
+export function writeRegated(root: string, now: number, named?: { role: string; factory: string }, files = false) {
+  const asked = files ? regatedOwed(root) : undefined;
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const { id, title, planEnded, approved, buildEnded } = REGATED;
   const dir = path.join(root, 'workflow-regated');
@@ -2305,9 +2330,9 @@ export function writeRegated(root: string, now: number, named?: { role: string; 
     JSON.stringify(
       {
         id,
-        repo: '/code/hkb-v2',
-        workspace: '/code/hkb-v2',
-        baseRef: '19c9365',
+        repo: asked?.repo ?? '/code/hkb-v2',
+        workspace: asked?.repo ?? '/code/hkb-v2',
+        baseRef: asked?.base ?? '19c9365',
         branch: 'main',
         isolate: true,
         brief: `${title}\n\nA run seeded by npm run e2e, started --gate plan --gate build: plan was approved, and build awaits its own approval.`,
@@ -2320,13 +2345,18 @@ export function writeRegated(root: string, now: number, named?: { role: string; 
             body: 'Build the plan.',
             harness: 'claude',
             ...(named === undefined ? {} : { gate: true, gateRole: named.role }),
+            ...(asked === undefined ? {} : { gate: true, gateFiles: asked.asks }),
           },
           { name: 'ship', after: ['build'], body: 'Ship what was built.', harness: 'claude' },
         ]),
         gates: ['plan', 'build'],
         ...(named === undefined ? {} : { factory: named.factory }),
         createdAt: ago(planEnded + 1),
-        steps: { plan: record('plan'), build: record('build'), ship: { taskId: null } },
+        steps: {
+          plan: record('plan'),
+          build: { ...record('build'), ...(asked === undefined ? {} : { gateFiles: asked.read }) },
+          ship: { taskId: null },
+        },
       },
       null,
       2,

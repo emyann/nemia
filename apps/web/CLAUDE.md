@@ -198,12 +198,12 @@ here.
   0.1, anti-aliasing ignored, no other pixel), on a clock that stands still, in reduced motion, the pointer moved off and a read
   still out drawn at once. It compares only in the pinned place, Ubuntu 24.04 on x64 with the lockfile's Chromium
   (`test/e2e/stories/pinned.ts`, which `npm run stories` runs), as CI's `e2e-stories` job (`runs-on: ubuntu-24.04`) and the steps' server both
-  are; anywhere else it says so and compares nothing, but under CI, where it refuses. What a run does with the pictures, and why it is refused, exit 2, is `storiesRunOf`'s (`e2e/stories/storiesRun.ts`, proved by
-  `contracts/stories-run.contract.ts`). A story that differs fails, its reference, actual and diff left under `.vitest/attachments/approved/`
+  are; anywhere else it says so and compares nothing, but under CI, where it refuses. What a run does with the pictures, and
+  why it is refused, exit 2, is `storiesRunOf`'s (`e2e/stories/storiesRun.ts`, proved by `contracts/stories-run.contract.ts`). A story that differs fails, its reference, actual and diff left under `.vitest/attachments/approved/`
   (uploaded by `e2e-stories` on a failure). Two commands draw a look that moves on purpose, both in the pinned place only.
   **A run of the nemia factory uses `--candidates` today, never `--update`**, until the factory has crossed to the add-on whose gate accepts a
-  redrawn picture: before that, nothing in a run shows a person an approved picture written over, and only this sentence and the factory's
-  instructions hold a run to it. Until then `--update` is a person's.
+  redrawn picture. Before that no check refuses an approved picture written over in a run and no gate shows it: this sentence and the
+  factory's instructions hold a run to it, its review calling any change under `test/approved/` a finding. Until then `--update` is a person's.
   `npm run stories -- --update <file>.stories.tsx…` redraws the approved pictures of the story files named where they stand
   (`UPDATE_SNAPSHOT=all`, given to no other run): one that differs is written over, a missing one added, light canaries included, and one that
   matches keeps its bytes. It is refused under CI, off the pinned place, with no story file named, and while the tree holds a candidate.

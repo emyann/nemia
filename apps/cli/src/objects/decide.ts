@@ -2,8 +2,8 @@
  * `nemia decide <run>`, a verb of the client's own (the untangle intent's Q14): the run's decision read from the api
  * (`GET /api/runs/:runId/decision`, `objects`' `RunDecision`, the one read model the board reads too) and its screen printed — what it
  * waits on, or what it produced: the over-budget line, what each branch touched, the lesson, the check-affecting diffs in full, what each
- * step consumed, where each branch stands, the collisions, the questions each step waiting on you asks, numbered as `--answer` names them,
- * and the commands it leaves a person, numbered. At a terminal it then asks which
+ * step consumed, where each branch stands, the collisions, the files each step waiting on you handed on, the questions it asks, numbered as
+ * `--answer` names them, and the commands it leaves a person, numbered. At a terminal it then asks which
  * to run: a `nemia` command is run as this client runs that verb, the words a placeholder holds (`"<objection>"`) asked first; a `git`
  * command is printed and never run. Off a terminal it prints and runs nothing.
  *
@@ -15,6 +15,7 @@ import { DECIDE_WORDS, type DecideCommand, type Decidable, type DecisionQuestion
 import { Refused } from '../refused.ts';
 import { asked } from '../objects.ts';
 import { textArg } from '../commands/requests.ts';
+import { fileLines } from '../reads/file-lines.ts';
 import { typedOf } from './typed.ts';
 
 /** Where `decide` reads a person's answer, whether it asks at all, and how it runs a command it offers. */
@@ -91,6 +92,10 @@ const questionBlock = (q: DecisionQuestion) => [
   `     ${q.multiple ? 'choose one or more' : 'choose one'}, answer in your own words, or none (${q.number}=none)`,
 ];
 
+/** The files each step waiting on you named, each with why it was handed on and its before. None for a decision with none. */
+const handedLines = (d: Decidable) =>
+  (d.files ?? []).flatMap(({ step, files }) => [`${step} handed on:`, ...fileLines(files).map((line) => `  ${line}`)]);
+
 /**
  * What each step waiting on you asks, numbered as `--answer <n>=<letter>` names them back: the step, then each field it asked under and its
  * questions. None for a decision read before them.
@@ -157,6 +162,7 @@ export function decisionLines(runId: string, decision: RunDecision) {
     skillLines(d),
     standingLines(d),
     collisionLines(d),
+    handedLines(d),
     questionLines(d),
     changeLines(d, runId),
     d.commands.map(offered),

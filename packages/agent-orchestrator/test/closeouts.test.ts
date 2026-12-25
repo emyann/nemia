@@ -42,7 +42,7 @@ import {
   runWith,
 } from '../src/runner.ts';
 import { artifactsDir, inputsDir } from '../src/record/record.store.ts';
-import { SIGNOFF } from '../src/run.ts';
+import { parseCloseout, SIGNOFF } from '../src/run.ts';
 import { lackedOf } from '../src/record/record.ts';
 import { RUN_LABELS, SESSION_SECRET, SESSION_TOKEN, STEP_FILES } from '../src/filed/filed.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -64,10 +64,10 @@ const ENV: Env = {
 /** A command line as a person types it: a verb the client holds on its entry's handler, its lines said (`told`); else `main`. */
 const stage = staged({ runWith, main: told, engineOf, env: ENV });
 
-/** A repository of the stage's place with one file, so `nemia start` has a base to record. */
-const aRepo = () => {
+/** A repository of the stage's place with one file, and `more` where given, so `nemia start` has a base to record. */
+const aRepo = (more: Record<string, string> = {}) => {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
-  stage.place().world.repository(repo, { 'a.txt': 'one\n' });
+  stage.place().world.repository(repo, { 'a.txt': 'one\n', ...more });
   return repo;
 };
 
@@ -86,15 +86,15 @@ const twoSteps = (...implement: string[]) =>
     'review.md': '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n',
   });
 
-/** A run of `dir` started on a fresh repository of the stage's place. */
-const started = async (dir: string) => stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }));
+/** A run of `dir` started on `repo`, a fresh repository of the stage's place where none is given. */
+const started = async (dir: string, repo = aRepo()) => stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir }));
 
 /** One pass over the run `id` on the stage's engine: what it filed, checked and tried. */
 const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
 
 /** A run of `dir` started and passed once: its first step filed, the id of that step's task and its files directory. */
-const filed = async (dir = twoSteps('check: npm test')) => {
-  const run = await started(dir);
+const filed = async (dir = twoSteps('check: npm test'), repo = aRepo()) => {
+  const run = await started(dir, repo);
   assert.deepEqual((await pass(run.id)).filed, ['implement']);
   return { id: run.id, files: artifactsDir(ROOT, run, 'implement'), task: `${run.id}-implement` };
 };
@@ -545,8 +545,39 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
     assert.equal(handed.apiVersion, 'nemia/v1');
     assert.ok(String(handed.summary).endsWith('…') && String(handed.summary).length <= 120);
     assert.equal(handed.body, `${summary}\n\nThe rest.`);
-    assert.deepEqual(handed.artifacts, [{ path: path.join(files, 'report.md') }, { name: 'PR', value: 'https://example.com/pr/1' }]);
+    assert.deepEqual(handed.artifacts, [
+      { path: path.join(files, 'report.md'), says: null, before: null },
+      { name: 'PR', value: 'https://example.com/pr/1' },
+    ]);
     assert.deepEqual([handed.outcome, handed.needs, handed.output], ['done', null, {}]);
+  });
+  test('closeout.json gives each file its sentence and its before, in the closeout, at the base or not read; the check still reads paths alone', async () => {
+    const { id, files, task } = await filed(undefined, aRepo({ 'web/card.png': 'was' }));
+    const workspace = runRecord(ROOT, id).steps.implement.workspace!;
+    const pictures = ['web/card.png', 'x-after.png', 'x-before.png', 'lone.png'];
+    for (const file of pictures) {
+      fs.mkdirSync(path.dirname(path.join(workspace, file)), { recursive: true });
+      fs.writeFileSync(path.join(workspace, file), `now ${file}`);
+    }
+    const [card, after, before, lone] = pictures;
+    stage.board().settle(task, 'succeeded', {
+      ...signedV1('done', 'Four pictures.', null, [
+        { path: card, says: 'The title wraps.', before: null },
+        { path: after, says: null, before: null },
+        { path: before, says: null, before: null },
+        { path: lone, says: null, before: 'never.png' },
+      ]),
+    });
+    assert.deepEqual((await pass(id)).checked, ['implement']);
+    const at = (file: string) => path.join(files, file);
+    assert.deepEqual(handedIn(files).artifacts, [
+      { path: at('web/card.png'), says: 'The title wraps.', before: { path: 'web/card.png', from: 'base' } },
+      { path: at('x-after.png'), says: null, before: { path: at('x-before.png'), from: 'closeout' } },
+      { path: at('x-before.png'), says: null, before: null },
+      { path: at('lone.png'), says: null, before: { path: 'never.png' } },
+    ]);
+    const checked = taskOf(`${task}-check`).spec.config?.env?.WF_CLOSEOUT ?? '';
+    assert.deepEqual((JSON.parse(fs.readFileSync(checked, 'utf8')) as { artifacts: unknown }).artifacts, pictures);
   });
   test('a second try rewrites closeout.json with its own closeout, a v0 one converted, and the brief after names the file once', async () => {
     const { id, files, task } = await filed();
@@ -623,7 +654,7 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
     names(p.notes[2], 'implement:', 'try 2', 'sign off');
     assert.equal(fs.readFileSync(path.join(files, 'notes', 'x.md'), 'utf8'), '# notes/x.md\n', 'a file anywhere else is handed over');
     assert.ok(!fs.existsSync(path.join(files, '.claude')), 'nothing under the configuration folder reaches the files directory');
-    assert.deepEqual(missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', closeout), [
+    assert.deepEqual(missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(closeout)), [
       { path: '.claude/skills/x/SKILL.md', why: 'configuration' },
     ]);
   });
@@ -637,7 +668,7 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
     );
     const closeout = { outcome: 'done' as const, summary: 'did it', artifacts: declared };
     assert.deepEqual(
-      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', closeout),
+      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(closeout)),
       [
         { path: path.join(files, 'never-written.png'), why: 'missing' },
         { path: path.join(files, 'shots'), why: 'missing' },
@@ -671,7 +702,7 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
       (method) => vi.spyOn(fs, method as 'statSync'),
     );
     assert.deepEqual(
-      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', naming(outside)),
+      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(naming(outside))),
       outside.map((p) => ({ path: p, why: 'outside' })),
       'each exists: looking would have found it',
     );
@@ -682,7 +713,7 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
     for (const spy of spies) spy.mockRestore();
     fs.symlinkSync(secret, path.join(files, 'link.txt'));
     assert.deepEqual(
-      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', naming([path.join(files, 'link.txt')])),
+      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(naming([path.join(files, 'link.txt')]))),
       [{ path: path.join(files, 'link.txt'), why: 'missing' }],
       'a link that leads out is as outside as where it leads',
     );

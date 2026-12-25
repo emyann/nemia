@@ -6,7 +6,9 @@
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { Effect, Schema } from 'effect';
-import { Actor, APPROVE_WORDS, approveRefusal, RunApprove, type CauseCode } from 'objects';
+import { type Actor, APPROVE_WORDS, approveRefusal, RunApprove, type CauseCode } from 'objects';
+import { CallerGiven } from '../caller/caller.model.ts';
+import { actorOf } from '../caller/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { acceptWordsRefusal } from '../round/round.ts';
 import { acceptRun } from '../round/round.verb.ts';
@@ -28,7 +30,7 @@ import { budgetArgs, type StepBudget } from '../budget/budget.ts';
  * What `nemia approve` takes: the run and the step (none for a run's only loop), and the approval as the api is sent it (`objects`'
  * `RunApprove`) — its words, a person's `answers` by title and label, the caps it sets (`budgets`, by step and dollars) — with what the
  * command line types in their place: `answer`, the `--answer`s by number and letter, and `budget`, the `--budget`s as `<step>=<amount>`;
- * and who approves (`actor`, objects' `Actor`), which the api hands of its caller and the approval keeps — none from the command line.
+ * and who approves (`caller`), which the api hands and the approval keeps as its `actor` — none from the command line.
  */
 export const ApproveInput = Schema.Struct({
   runId: Schema.String,
@@ -38,9 +40,12 @@ export const ApproveInput = Schema.Struct({
   budget: Schema.optionalKey(Schema.Array(Schema.String)),
   decline: Schema.optionalKey(Schema.Array(Schema.String)),
   accept: Schema.optionalKey(Schema.Array(Schema.String)),
-  actor: Schema.optionalKey(Actor),
+  caller: Schema.optionalKey(CallerGiven),
 });
 export type ApproveInput = typeof ApproveInput.Type;
+
+/** Who a caller is on the record it leaves, none where no caller was handed. */
+const whoActs = (caller: ApproveInput['caller']) => caller && actorOf(caller);
 
 /** The caps an approval gives, as `<step>=<amount>`: the `--budget`s typed, then the `budgets` sent by step and dollars (`budgetArgs`). */
 const budgetsTyped = ({ budget, budgets }: ApproveInput) => [...(budget ?? []), ...budgetArgs(budgets ?? [])];
@@ -140,14 +145,14 @@ function budgetsLoopRefusal(input: ApproveInput) {
 
 /**
  * `nemia approve` of a loop out of rounds: its form refused first where the run is there to read (`budgetsLoopRefusal`, `loopRefusal`),
- * then the loop accepted as it stands (`acceptRun`), with who accepted it (`actor`) where the caller was handed.
+ * then the loop accepted as it stands (`acceptRun`), with who accepted it (`caller`) where it was handed.
  */
 const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
-  const { runId, step, message: words, actor } = input;
+  const { runId, step, message: words, caller } = input;
   const door = (yield* RunDoor).runs;
   const refused = (yield* door.exists(RunId.read(runId))) ? (budgetsLoopRefusal(input) ?? loopRefusal(input)) : null;
   if (refused) return yield* Effect.fail(commandRefused(runId, refused));
-  const { acceptance, file } = yield* acceptRun(runId, step, words, actor);
+  const { acceptance, file } = yield* acceptRun(runId, step, words, whoActs(caller));
   const waited = (yield* stepsOf(yield* door.read(RunId.read(runId)))).some((s) => s.after.includes(acceptance.step));
   const { step: looping, try: tryNo, at, message } = acceptance;
   const by = acceptance.actor ? { actor: acceptance.actor } : {};
@@ -171,7 +176,7 @@ const offGiven = (input: ApproveInput) => {
  * step waits at its gate again.
  */
 const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
-  const { runId, step, actor } = input;
+  const { runId, step, caller } = input;
   const given = offGiven(input);
   if (given !== null)
     return yield* Effect.fail(
@@ -193,7 +198,7 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
   const run = (yield* door.runs.exists(RunId.read(runId))) ? yield* door.runs.read(RunId.read(runId)) : undefined;
   const of = run === undefined || approvalOf(run, step) ? undefined : yield* otherAsk(run, step);
   if (run === undefined || of === undefined) {
-    const { approval, file, takenBack: back } = yield* takeBackRun(runId, step, actor);
+    const { approval, file, takenBack: back } = yield* takeBackRun(runId, step, caller);
     return {
       step,
       try: approval.try,
@@ -206,7 +211,7 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
       takenBack: back,
     };
   }
-  return yield* askTakenBack(run, of, step, actor);
+  return yield* askTakenBack(run, of, step, whoActs(caller));
 });
 
 /** An acceptance, or a stray at the gate's key, taken back (`takeBackAsk`), answered in an approval's shape. */
@@ -269,7 +274,8 @@ export const APPROVE: Served<
   input: ApproveInput,
   handler: Effect.fnUntraced(function* (input: ApproveInput) {
     const home = yield* StoreRoot;
-    const { answers: _answers, budgets: _budgets, declined: _declined, accepted: _accepted, actor, ...flags } = input;
+    const { answers: _answers, budgets: _budgets, declined: _declined, accepted: _accepted, caller, ...flags } = input;
+    const actor = whoActs(caller);
     yield* checked(approveRefusal(flags));
     const { runId, step } = input;
     if (input.off === true) return yield* takenBack(input);
@@ -289,7 +295,7 @@ export const APPROVE: Served<
         : typed.length
           ? yield* typedAnswers(runId, gated, typed, { note: words, approval: true, actor })
           : words;
-    const { approval, file, caps, above, hold } = yield* approveRun(runId, gated, message, given, actor, changes);
+    const { approval, file, caps, above, hold } = yield* approveRun(runId, gated, message, given, caller, changes);
     const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
     const ceilings = yield* stepsOf(after);
     const next: Next = !after.steps[gated]?.taskId

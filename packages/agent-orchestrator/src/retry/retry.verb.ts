@@ -5,6 +5,9 @@
  */
 import { Effect } from 'effect';
 import type { Actor } from 'objects';
+import { actorOf, type ProposalCaller } from '../caller/index.ts';
+import { answerJudged, gateRoleNamed } from '../gate/answer.verb.ts';
+import { takeBackAsk } from '../take-back/take-back.verb.ts';
 import { configRefusal, tried } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { listedModels } from '../harness/models.store.ts';
@@ -113,14 +116,14 @@ function askedAlready(id: string, stepName: string, tryNo: number, file: string,
  *
  * `stopBlocked` takes a step whose session its harness blocked, with nothing signed (`retryable`): the ask is written as any other, and
  * the tick stops that session before it files the try. `nemia retry` passes it, and so does the board's `POST …/retry`. Left out, such a
- * step is running and refused as one: a caller takes the harness's word on purpose, never by default. Who asks (`actor`, the caller
+ * step is running and refused as one: a caller takes the harness's word on purpose, never by default. Who asks (`caller`, the caller
  * where it is known) is kept on the ask. Fails with a refusal, the verb's or one a read threw; dies of anything else (`tried`).
  */
 export const retryRun = Effect.fn('retry')(function* (
   id: string,
   stepName: string,
   how: RetryHow,
-  { stopBlocked = false, actor }: { stopBlocked?: boolean; actor?: Actor | undefined } = {},
+  { stopBlocked = false, caller }: { stopBlocked?: boolean; caller?: ProposalCaller | undefined } = {},
 ) {
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
   const steps = yield* stepsOf(run);
@@ -161,6 +164,8 @@ export const retryRun = Effect.fn('retry')(function* (
       }),
     );
   }
+  const standing = retryable(step, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, blocked, spendOf);
+  if (standing.sendsBack) yield* answerJudged(run, step, caller);
   const home = yield* StoreRoot;
   const { own, servers } = yield* toldOf(run, step);
   const refusedConfig = yield* tried(() => tryRefused(run, steps, step, how, spendOf, home, own, servers));
@@ -171,7 +176,7 @@ export const retryRun = Effect.fn('retry')(function* (
         details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: `steps[${stepName}]` }] },
       }),
     );
-  const ask = askOf(run, stepName, how, actor);
+  const ask = askOf(run, stepName, how, caller && actorOf(caller));
   const mark = yield* broughtBack(run);
   const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...mark });
   const file = written.where;
@@ -186,9 +191,40 @@ export const retryRun = Effect.fn('retry')(function* (
     run,
     ask,
     file,
-    stopFirst:
-      retryable(step, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, blocked, spendOf).via === 'session',
+    stopFirst: standing.via === 'session',
   } satisfies Asked;
+});
+
+/**
+ * Take back the ask of another try — `nemia retry <run> <step> --off` — before a pass files it (`takeBackAsk`). Where the ask sends the
+ * work back from a gate that names a role, taking it back is an answer of that gate too, and the caller must hold the role
+ * (`answerJudged`).
+ * @param id The run.
+ * @param stepName The step whose ask is taken back, undefined where none was named.
+ * @param caller Who takes it back, absent where the call came by no door that knows.
+ */
+export const takeBackTry = Effect.fnUntraced(function* (id: string, stepName: string | undefined, caller?: ProposalCaller) {
+  const { runs } = yield* RunDoor;
+  if (yield* runs.exists(RunId.read(id))) {
+    const run = yield* runs.read(RunId.read(id));
+    const steps = yield* stepsOf(run);
+    const step = steps.find((s) => s.name === stepName);
+    if (step !== undefined && gateRoleNamed(step) !== null) {
+      const { views, phaseOf } = yield* taskPhasesRead(run);
+      const { sendsBack } = retryable(
+        step,
+        run,
+        phaseOf,
+        closeoutReader(views, run, steps),
+        closeoutAsked(views),
+        steps,
+        () => false,
+        spendReader(views),
+      );
+      if (sendsBack) yield* answerJudged(run, step, caller);
+    }
+  }
+  return yield* takeBackAsk(id, 'try', stepName, caller && actorOf(caller));
 });
 
 /**

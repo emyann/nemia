@@ -27,16 +27,24 @@ type Story = StoryObj<typeof meta>;
 /** The tile around a radio: the label that is pressed. */
 const tileOf = (radio: HTMLElement) => radio.closest('label')!;
 
-/** Three settings, one of them chosen, as a place `width` wide lays them out. */
+/** Three settings that are ranked, one of them chosen, as a place `width` wide lays them out. */
 const Setting = ({ width }: { width: number }) => (
   <div style={{ width, padding: 8 }}>
-    <RadioTileGroup label="Trust" defaultValue="unreviewed">
-      <RadioTile value="official" title="Official" description="The vendor's own catalog." />
-      <RadioTile value="trusted" title="Trusted" description="You read it and rely on it." />
-      <RadioTile value="unreviewed" title="Unreviewed" description="Nobody has looked at it. What it runs is filed by you alone." />
+    <RadioTileGroup label="Trust" defaultValue="trusted">
+      <RadioTile value="official" rank={{ level: 3, of: 3 }} title="Official" description="The vendor's own catalog." />
+      <RadioTile value="trusted" rank={{ level: 2, of: 3 }} title="Trusted" description="You read it and rely on it." />
+      <RadioTile
+        value="unreviewed"
+        rank={{ level: 1, of: 3 }}
+        title="Unreviewed"
+        description="Nobody has looked at it. What it runs is filed by you alone."
+      />
     </RadioTileGroup>
   </div>
 );
+
+/** The style of a tile's edge, solid or dashed. */
+const edgeOf = (radio: HTMLElement) => getComputedStyle(tileOf(radio).querySelector('[data-tile-edge]')!).borderTopStyle;
 
 /** How many different places `side` of the boxes takes: one where they stand in a line along it. */
 const places = (boxes: readonly DOMRect[], side: 'left' | 'top') => new Set(boxes.map((box) => Math.round(box[side]))).size;
@@ -85,7 +93,11 @@ export const Focused: Story = {
   },
 };
 
-/** Where each has about 14rem, all side by side, as tall as the tallest, no rail; each tick stands outside the tile, cut by nothing. */
+/**
+ * Where each has about 14rem, all side by side, as tall as the tallest, no rail; each tick stands outside the tile, cut by nothing. Its
+ * choices being ranked, each leads with pips in place of its number, which its name leaves out, and at rest its edge is as firm as its
+ * rank.
+ */
 export const InARow: StoryObj<typeof Setting> = {
   args: { width: 796 },
   render: (args) => <Setting {...args} />,
@@ -97,7 +109,12 @@ export const InARow: StoryObj<typeof Setting> = {
         'top',
       ),
     ).toBe(1);
-    const chosen = tiles[2];
+    const chosen = tiles[1];
+    await expect(tiles.map((tile) => tile.querySelectorAll('[data-tile-rank] [data-pip="filled"]').length)).toEqual([3, 2, 1]);
+    await expect(canvasElement.querySelector('[data-tile-index]'), 'no number beside a rank').toBeNull();
+    await expect(canvas.getAllByRole('radio').map(edgeOf)).toEqual(['solid', 'solid', 'dashed']);
+    for (const [i, name] of [/^Official\s?, 3 of 3/, /^Trusted\s?, 2 of 3/, /^Unreviewed\s?, 1 of 3/].entries())
+      await expect(canvas.getAllByRole('radio')[i], 'its name says its title, then its level').toHaveAccessibleName(name);
     await expect(chosen.querySelector('[data-tile-rail]')).not.toBeVisible();
     const box = chosen.getBoundingClientRect();
     const ticks = [...chosen.querySelectorAll('[data-tile-tick]')].map((tick) => tick.getBoundingClientRect());
@@ -120,12 +137,33 @@ export const TooNarrowForARow: StoryObj<typeof Setting> = {
         'left',
       ),
     ).toBe(1);
-    await expect(tiles[2].querySelector('[data-tile-rail]')).toBeVisible();
+    await expect(tiles[1].querySelector('[data-tile-rail]')).toBeVisible();
   },
 };
 
 /** In a narrow column. */
 export const Narrow: StoryObj<typeof Setting> = { ...TooNarrowForARow, args: { width: 352 } };
+
+/** Two ranked choices: neither leads with anything, the lesser one's edge is dashed, and chosen it is as full as any chosen tile's. */
+export const RankedOfTwo: Story = {
+  render: ({ width }) => (
+    <div style={{ width, padding: 8 }}>
+      <RadioTileGroup label="Access" defaultValue="rw" layout="column">
+        <RadioTile value="ro" rank={{ level: 1, of: 2 }} title="Read-only" />
+        <RadioTile value="rw" rank={{ level: 2, of: 2 }} title="Writable" />
+      </RadioTileGroup>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const [least, most] = canvas.getAllByRole('radio');
+    await expect(canvasElement.querySelector('[data-tile-index], [data-tile-rank]')).toBeNull();
+    await expect([edgeOf(least), edgeOf(most)]).toEqual(['dashed', 'solid']);
+    await userEvent.click(tileOf(least));
+    await expect(edgeOf(least), 'the chosen edge is full whatever its rank').toBe('solid');
+    await userEvent.click(tileOf(most));
+    atRest();
+  },
+};
 
 /** A gate's question: each option under the letter it is answered by, which is read, and the asker's pick saying so. */
 export const Question: Story = {

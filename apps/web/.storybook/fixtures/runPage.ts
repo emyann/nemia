@@ -6,6 +6,7 @@
 import { stepToldQuery, stepTriesQuery } from '../../src/lib/api/run';
 import { stepStamp } from '../../src/lib/lifecyclePath';
 import type { RunDetail, StepView } from '../../src/lib/runView';
+import { scales } from '../scales';
 import { seeded } from './proposals';
 import { CODES, PLAN, runOf, stepOf, tryOf, waitNode } from './steps';
 
@@ -179,6 +180,7 @@ export const CHECK_QUEUED = runOfSteps(
 export const clientFor = (run: RunDetail) =>
   seeded([
     [['agents'], []],
+    ...scales,
     ...run.steps.flatMap((step) => [
       [stepTriesQuery(run.id, step.name, stepStamp(step)).queryKey, step.tries] as const,
       [stepToldQuery(run.id, step.name, stepStamp(step)).queryKey, null] as const,

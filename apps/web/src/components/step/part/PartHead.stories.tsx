@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test';
 import { headOf } from '@/lib/stepPart';
 import { PartHead } from './PartHead';
 import { CODES, NOW, runOf, stepOf, tryOf, waitNode, waitingTry } from '../../../../.storybook/fixtures/steps';
+import { scaled } from '../../../../.storybook/scales';
 import { saysReading } from '../../../../.storybook/unread';
 
 /** A run whose one step is at work, its own answer not read yet: the head knows the step from the run's row alone. */
@@ -12,6 +13,7 @@ const AT_WORK = runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]));
 const meta: Meta<typeof PartHead> = {
   title: 'Run/PartHead',
   component: PartHead,
+  decorators: [scaled],
   args: { head: headOf({ run: AT_WORK, step: 'design', now: NOW }), size: 'M' },
   render: (args) => (
     <div style={{ width: 360 }}>

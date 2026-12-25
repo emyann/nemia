@@ -48,7 +48,7 @@ import type { SkillsFound } from '../agents/agents.ts';
 import { setAside, type Run, type Spent } from '../record/record.ts';
 import { repoAllows, type Allows } from '../trust/allows.verb.ts';
 import { definitionRevisionsNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
-import { followedSteps, kindsDrift, stepsDrift, takenOnFollow, type Drift, type KindName, type Pin } from './revisions.ts';
+import { followedSteps, gatesKept, kindsDrift, stepsDrift, takenOnFollow, type Drift, type KindName, type Pin } from './revisions.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -362,7 +362,9 @@ const refreshedNow = Effect.fn('refreshedNow')(function* (run: Run, taken: reado
 /** The steps a filed run's next filing would take (`refreshedNow`'s, `followedSteps`): undefined where the folder does not load. */
 const refreshedSteps = (run: Run, read: PassRevisions, taken: readonly string[]) =>
   Effect.flatMap(folderNow(run, read), (found) =>
-    found ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => followedSteps(frozen, found, taken)) : Effect.succeed(undefined),
+    found
+      ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => gatesKept(frozen, followedSteps(frozen, found, taken)))
+      : Effect.succeed(undefined),
   );
 
 /** The names of the steps a run holds, in its order: every step takes the folder's content, as a person's ask or a drift read gives it. */

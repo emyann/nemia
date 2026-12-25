@@ -10,17 +10,18 @@ import type { SkillPlace } from './api/skills.ts';
 import type { SkillSource } from './api/library.ts';
 import { agentOf } from './api/judged.ts';
 import { skillList } from './agents.ts';
+import { levelOf, type Level, type ScaleWord } from './rank.ts';
 import { dateParts } from './runWords.ts';
 
 /** One change the stats marked: the UTC day it was marked on (`YYYY-MM-DD`), what changed and its name. */
 export type Mark = { day: string; kind: 'step' | 'agent' | 'skill'; name: string };
 
-/** One row of the spec plate: its label, its value, a note of one short line under the value, and for the effort and the mode its pips. */
+/** One row of the spec plate: its label, its value, a note of one short line under the value, and for the effort and the mode its level. */
 export type PlateRow = {
   label: string;
   value: string;
   note: string | null;
-  pips: { total: number; filled: number } | null;
+  level: Level | null;
 };
 
 /**
@@ -34,15 +35,40 @@ const valueOf = (keys: AgentListing['keys'], key: RegExp | string | null | undef
 /** What the plate says where a key is unset. */
 const UNSET = 'Not set';
 
+/** The harness a session runs on: its own, else the one the store runs by default. */
+const harnessOf = (keyForm: KeyForm | undefined, harness: string | null | undefined) => harness ?? keyForm?.defaultHarness ?? UNSET;
+
 /**
- * The effort levels the model takes, as the harness lists them for it, else those the effort key's words allow the harness.
+ * The scale of a session's effort, least first: the levels its model takes, as its harness lists them for it (by its id or a name of
+ * it), else those the effort key's words allow the harness; empty while neither is read.
  * @param keyForm The step form's keys; undefined while they load.
- * @param listed The model as its harness lists it, if it does.
- * @param harness The harness the agent runs on.
+ * @param models The models each harness lists; undefined while they load.
+ * @param harness The harness it runs on; null or undefined for the default one.
+ * @param model Its model, as its file or its record writes it; null or undefined where none is named.
  */
-const levelsOf = (keyForm: KeyForm | undefined, listed: { efforts: readonly string[] | null } | undefined, harness: string) => {
+export const effortScaleOf = (
+  keyForm: KeyForm | undefined,
+  models: HarnessModels | undefined,
+  harness: string | null | undefined,
+  model: string | null | undefined,
+) => {
+  const on = harnessOf(keyForm, harness);
+  const listed = models?.harnesses.find((h) => h.harness === on)?.models.find((m) => m.id === model || m.aliases.some((a) => a === model));
   const field = keyForm?.keys.find((k) => k.key === 'effort');
-  return listed?.efforts ?? field?.byHarness?.[harness] ?? field?.choices ?? [];
+  const words = listed?.efforts ?? field?.byHarness?.[on] ?? field?.choices ?? [];
+  return words.map((word, i) => ({ word, rank: i + 1 })) satisfies ScaleWord[];
+};
+
+/**
+ * The scale of what a session's harness fences it to (its permission mode, or its sandbox), by the ranks the api serves; empty where it
+ * serves none, or while it is read.
+ * @param keyForm The step form's keys; undefined while they load.
+ * @param harness The harness it runs on; null or undefined for the default one.
+ */
+export const fenceScaleOf = (keyForm: KeyForm | undefined, harness: string | null | undefined) => {
+  const on = harnessOf(keyForm, harness);
+  const scale: readonly ScaleWord[] = keyForm?.harnesses.find((h) => h.harness === on)?.fence ?? [];
+  return scale;
 };
 
 /**
@@ -58,8 +84,8 @@ export function modelWords(id: string, name: string | undefined) {
 }
 
 /**
- * The plate's Mode row: the mode's word, the meaning the api serves of it, and a pip for each rank of the harness's fence, those up to
- * its own filled (two names of one mode share a rank, so a pip); no pips where the api serves no fence for the harness.
+ * The plate's Mode row: the mode's word, the meaning the api serves of it, and its level among the ranks of the harness's fence (two
+ * names of one mode share a rank); no level where it is unset, or where the api serves no fence for the harness.
  * @param keys The agent's role keys, as its file writes them.
  * @param served What the api serves of the agent's harness: the key its fence is set by and the fence's words, most guarded first;
  *   undefined where it serves nothing of it.
@@ -72,42 +98,39 @@ function modeRow(keys: AgentListing['keys'], served: KeyForm['harnesses'][number
     label: 'Mode',
     value: mode ?? UNSET,
     note: word?.meaning ?? null,
-    pips: fence.length > 0 ? { total: Math.max(...fence.map((w) => w.rank)), filled: word?.rank ?? 0 } : null,
+    level: mode === undefined ? null : levelOf(fence, mode),
   } satisfies PlateRow;
 }
 
 /**
  * The spec plate's rows: Harness, Model, Effort, Mode and Context, each value with a short line under it where the board has one.
  * The harness's note is the line the api serves of it; the model is its name with its version where the harness lists it
- * (`modelWords`), with the exact id as its note; the effort is its word with a pip for each level the model takes, those up to its own
- * filled; the mode is the value of the key the api says the harness's fence is set by, with the meaning the api serves of it, and a
- * pip for each rank of the fence, those up to its own filled (`modeRow`).
+ * (`modelWords`), with the exact id as its note; the effort is its word with its level among those the model takes; the mode is the
+ * value of the key the api says the harness's fence is set by, with the meaning the api serves of it and its level (`modeRow`).
  * @param keys The agent's role keys, as its file writes them.
  * @param keyForm The step form's keys, which say what each key means; undefined while they load.
  * @param models The models each harness lists; undefined while they load.
  */
 export function plateOf(keys: AgentListing['keys'], keyForm: KeyForm | undefined, models: HarnessModels | undefined) {
-  const harness = keys.harness ?? keyForm?.defaultHarness ?? UNSET;
+  const harness = harnessOf(keyForm, keys.harness);
   const listed = models?.harnesses.find((h) => h.harness === harness)?.models.find((m) => m.id === keys.model);
-  const levels = levelsOf(keyForm, listed, harness);
-  const filled = keys.effort === undefined ? 0 : levels.indexOf(keys.effort) + 1;
   const served = keyForm?.harnesses.find((h) => h.harness === harness);
   return [
-    { label: 'Harness', value: harness, note: served?.note ?? null, pips: null },
+    { label: 'Harness', value: harness, note: served?.note ?? null, level: null },
     {
       label: 'Model',
       value: keys.model === undefined ? UNSET : modelWords(keys.model, listed?.name),
       note: listed?.id ?? keys.model ?? null,
-      pips: null,
+      level: null,
     },
     {
       label: 'Effort',
       value: keys.effort ?? UNSET,
       note: 'How hard it thinks per turn',
-      pips: levels.length > 0 ? { total: levels.length, filled } : null,
+      level: keys.effort === undefined ? null : levelOf(effortScaleOf(keyForm, models, harness, keys.model), keys.effort),
     },
     modeRow(keys, served),
-    { label: 'Context', value: keys.context ?? UNSET, note: 'Its context window, in tokens', pips: null },
+    { label: 'Context', value: keys.context ?? UNSET, note: 'Its context window, in tokens', level: null },
   ] satisfies PlateRow[];
 }
 

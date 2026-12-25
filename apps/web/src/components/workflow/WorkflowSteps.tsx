@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AgentLink, RouteLink } from '../agent/AgentParts';
+import { RankWord } from '../agent/RankWord';
 import { Glyph, MarkOutline, TextLink } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
@@ -71,16 +72,18 @@ function AgentCell({
     );
   const agent = step.hired ?? step.spec.agent;
   if (!agent) return null;
-  const how = [step.spec.model, step.spec.effort].filter(Boolean).join(' · ');
+  const { model, effort, harness } = step.spec;
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 @3xl/page:flex-col @3xl/page:gap-x-0 @3xl/page:gap-y-0.5">
       <AgentLink from={workflow.from} name={agent} place={place} />
-      {how && (
+      {(model || effort) && (
         <Body size="small" component="span" colorRole="on-surface-variant" className="min-w-0 truncate">
           <span aria-hidden="true" className="@3xl/page:hidden">
             ·{' '}
           </span>
-          {how}
+          {model}
+          {model && effort && ' · '}
+          {effort && <RankWord scale="effort" word={effort} harness={harness} model={model} />}
         </Body>
       )}
     </span>
@@ -154,7 +157,7 @@ function StepRow({
 }) {
   const kind = node?.kind ?? 'step';
   const tags = stepTags({
-    gate: step.spec.gate ?? null,
+    gate: step.spec.gate == null ? null : true,
     routes: routeWordsOf(step.spec.routes),
     onlyOn: routesTo(workflow.graph, step.name),
     loop: step.spec.loop ?? null,
@@ -166,7 +169,7 @@ function StepRow({
   return (
     <li data-step-row={step.name} className={cn('min-w-0 space-y-1 py-3 @3xl/page:space-y-0', COLUMNS)}>
       <div className="flex min-w-0 items-start gap-2">
-        <MarkOutline kind={kind} gate={step.spec.gate === true} each={node?.forEach !== undefined} />
+        <MarkOutline kind={kind} gate={step.spec.gate != null} each={node?.forEach !== undefined} />
         <div data-step-cell className="flex min-w-0 flex-col gap-0.5 self-baseline">
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <RouteLink {...workflowLink(place, workflow.from, workflow.name, step.name)} className={NAME}>

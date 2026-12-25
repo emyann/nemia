@@ -2,10 +2,11 @@
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole (or, dry-run, check the write and write nothing)
  * and remove one, judged by the roles as any write is, and a write by
- * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`). A
+ * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`), and replaces
+ * or removes an object that answers gates naming a role only where it holds that role (`gatesJudged`). A
  * Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
- * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`) (`builtin.ts`) are
- * read-only: writing or removing one is `Invalid`.
+ * `edit`, `admin`, `system:discovery`, `system:gates`) and ClusterRoleBindings (`system:owner`, `system:discovery`, `system:gates`)
+ * (`builtin.ts`) are read-only: writing or removing one is `Invalid`.
  */
 import { Effect } from 'effect';
 import {
@@ -16,6 +17,7 @@ import {
   type Role,
   type RoleBinding,
   type RoleBindingSpec,
+  type RoleRule,
   type RoleSpec,
   type RoleStatus,
 } from 'objects';
@@ -29,6 +31,7 @@ import {
   BUILTIN_BINDING_NAMES,
   BUILTIN_ROLE_NAMES,
   DISCOVERY_NAME,
+  GATES_NAME,
   OWNER_BINDING_NAME,
   SYSTEM_ROLE_NAMES,
   builtinClusterRoleBindings,
@@ -36,7 +39,9 @@ import {
   builtinRoleBindings,
 } from './builtin.ts';
 import { credentialVerdictOf, escalationOf, userGrantsOf, type Escalation, type GrantedRules } from './escalation.ts';
-import { boundGrantsEverywhere, rulesOfRoleRef } from './grant.verb.ts';
+import { gateRulesOf } from './gate-role.ts';
+import { boundGrantsEverywhere, gatesHeldBy } from './grant.verb.ts';
+import { rulesOfRoleRef } from './role-ref.store.ts';
 import { ROLE_WHAT, RoleDoor, type RoleCollection, type RoleKind, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** When Nemia's built-in roles are said to have been made: the epoch, since they are code and no record. */
@@ -82,6 +87,15 @@ const rulesOfRef = (
     });
   });
 
+/** Refuses to replace or remove `record` where it answers gates whose role `writer` does not hold; a role that is gone answers none. */
+const gatesKept = <Spec, Obj>(serving: Serving<Spec, Obj>, writer: GrantCaller, door: RoleDoorShape, record: RoleRecord<Spec>) =>
+  Effect.gen(function* () {
+    const held = yield* serving
+      .granted(door, record.namespace, record.name, record.spec)
+      .pipe(Effect.catchTag('Invalid', () => Effect.succeed<readonly GrantedRules[]>([])));
+    yield* gatesJudged(writer, held, serving.kind, record.name);
+  });
+
 /** The four verbs of one kind. */
 function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string } }>(serving: Serving<Spec, Obj>) {
   const where = (namespace: string | null, name: string) =>
@@ -122,13 +136,16 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
             }),
           );
         const door = yield* RoleDoor;
-        yield* objectJudged(grantCallerOf(caller), yield* serving.granted(door, namespace, name, spec), serving.kind, name);
+        const writer = grantCallerOf(caller);
+        yield* objectJudged(writer, yield* serving.granted(door, namespace, name, spec), serving.kind, name);
+        const replaced = yield* serving.collection(door).read(namespace, name);
+        if (replaced !== undefined) yield* gatesKept(serving, writer, door, replaced);
         const record = { namespace, name, since: new Date().toISOString(), spec, origin: 'user' } as const;
         const collection = serving.collection(door);
         const kept = dryRun ? yield* collection.check(record) : yield* collection.write(record);
         return serving.object(kept, yield* at);
       }),
-    remove: (namespace: string | null, name: string) =>
+    remove: (caller: ProposalCaller, namespace: string | null, name: string) =>
       Effect.gen(function* () {
         if (builtinNamed(name))
           return yield* Effect.fail(
@@ -137,7 +154,8 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
               details: { kind: serving.kind, name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
             }),
           );
-        const door = serving.collection(yield* RoleDoor);
+        const roleDoor = yield* RoleDoor;
+        const door = serving.collection(roleDoor);
         const record = yield* door.read(namespace, name);
         if (record === undefined)
           return yield* Effect.fail(
@@ -146,6 +164,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
               details: { kind: serving.kind, name },
             }),
           );
+        yield* gatesKept(serving, grantCallerOf(caller), roleDoor, record);
         const revisions = yield* at;
         yield* door.remove(namespace, name, 'user');
         return serving.object(record, revisions);
@@ -238,7 +257,7 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
       (rules) => [{ scope: null, rules }] satisfies readonly GrantedRules[],
     ),
   collection: (door) => door.clusterBindings,
-  builtinNames: [DISCOVERY_NAME, OWNER_BINDING_NAME],
+  builtinNames: [DISCOVERY_NAME, OWNER_BINDING_NAME, GATES_NAME],
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'ClusterRoleBinding',
@@ -280,10 +299,11 @@ export const rolePut = (caller: ProposalCaller, factory: string, name: string, s
 
 /**
  * The role `name` of `factory` removed by `caller`: the object removed.
+ * @param caller Who asks: refused where the object answers a gate that names a role the caller does not hold.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
-export const roleRemove = (factory: string, name: string) => roles.remove(factory, name);
+export const roleRemove = (caller: ProposalCaller, factory: string, name: string) => roles.remove(caller, factory, name);
 
 /** The store-wide roles, by name, Nemia's built-in view, edit and admin among the rest. */
 export const clusterRolesList = clusterRoles.list(null);
@@ -306,9 +326,10 @@ export const clusterRolePut = (caller: ProposalCaller, name: string, spec: RoleS
 
 /**
  * The store-wide role `name` removed by `caller`; a built-in name is refused.
+ * @param caller Who asks: refused where the object answers a gate that names a role the caller does not hold.
  * @param name The object's name.
  */
-export const clusterRoleRemove = (name: string) => clusterRoles.remove(null, name);
+export const clusterRoleRemove = (caller: ProposalCaller, name: string) => clusterRoles.remove(caller, null, name);
 
 /**
  * The role bindings of `factory`.
@@ -336,10 +357,11 @@ export const roleBindingPut = (caller: ProposalCaller, factory: string, name: st
 
 /**
  * The role binding `name` of `factory` removed by `caller`.
+ * @param caller Who asks: refused where the object answers a gate that names a role the caller does not hold.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
-export const roleBindingRemove = (factory: string, name: string) => bindings.remove(factory, name);
+export const roleBindingRemove = (caller: ProposalCaller, factory: string, name: string) => bindings.remove(caller, factory, name);
 
 /** The store-wide role bindings. */
 export const clusterRoleBindingsList = clusterBindings.list(null);
@@ -362,9 +384,10 @@ export const clusterRoleBindingPut = (caller: ProposalCaller, name: string, spec
 
 /**
  * The store-wide role binding `name` removed by `caller`.
+ * @param caller Who asks: refused where the object answers a gate that names a role the caller does not hold.
  * @param name The object's name.
  */
-export const clusterRoleBindingRemove = (name: string) => clusterBindings.remove(null, name);
+export const clusterRoleBindingRemove = (caller: ProposalCaller, name: string) => clusterBindings.remove(caller, null, name);
 
 /**
  * A binding that names an agent: the factory it is in (null for a ClusterRoleBinding), its name, the role it gives and when it was made.
@@ -401,23 +424,61 @@ export const bindingsNaming = (agent: string) =>
  * @param request The permission a writer does not hold.
  */
 const wordsOf = (request: GrantRequest) =>
-  `${request.verb} on ${request.resource}${request.name === null ? '' : ` ${request.name}`} ${request.factory === null ? 'store-wide' : `in ${request.factory}`}`;
+  `${request.verb} on ${request.resource}${request.subresource === null ? '' : `/${request.subresource}`}${request.name === null ? '' : ` ${request.name}`} ${request.factory === null ? 'store-wide' : `in ${request.factory}`}`;
 
 /**
  * Fails `Forbidden` where `escalation` escalates, naming the permission and the fix.
  * @param escalation The decision.
  * @param kind The kind of the object the write is.
  * @param name The name of the object the write is.
+ * @param does What the write does with the permission: `grant` it, or `take away` what the object as it stands gives.
  */
-const refuseEscalation = (escalation: Escalation, kind: RoleKind, name: string) =>
+const refuseEscalation = (escalation: Escalation, kind: RoleKind, name: string, does: 'grant' | 'take away') =>
   escalation.decision === 'within'
     ? Effect.void
     : Effect.fail(
         new Forbidden({
           details: { kind, name, causes: [{ reason: 'Escalates' }] },
-          message: `the ${ROLE_WHAT[kind]} ${name} would grant ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
+          message: `the ${ROLE_WHAT[kind]} ${name} would ${does} ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
         }),
       );
+
+/**
+ * Refuses a write that replaces or removes an object of access which answers gates that name a role (`gateRulesOf`), where the writer does
+ * not hold that role: nobody takes a role from its holder but a holder. Any other rule is taken away as before, by whoever may write.
+ * @param writer Who writes.
+ * @param held What the object grants as it stands, by scope.
+ * @param kind The kind of the object.
+ * @param name The name of the object.
+ */
+export const gatesJudged = (writer: GrantCaller, held: readonly GrantedRules[], kind: RoleKind, name: string) =>
+  Effect.gen(function* () {
+    const gates = held.map(({ scope, rules }) => ({ scope, rules: gateRulesOf(rules) }) satisfies GrantedRules);
+    if (gates.every(({ rules }) => rules.length === 0)) return;
+    yield* refuseEscalation(escalationOf(writer, yield* boundGrantsEverywhere, gates), kind, name, 'take away');
+  });
+
+/** A caller nobody knows, whom only the group of every caller holds. */
+const NOBODY: GrantCaller = { kind: 'user', name: '' };
+
+/**
+ * Refuses the write or the removal of a Role or a RoleBinding of `factory` that would hand a gate's role to someone, or take it from its
+ * holder, where `writer` does not hold it, just before the write: what an approval judged may have changed since.
+ * @param writer Who the write is for, or null where nobody is known.
+ * @param factory The factory whose namespace holds the object.
+ * @param object The object: its kind, its name, and the rules it would grant (none for a removal).
+ */
+export const accessGatesJudged = (
+  writer: ProposalCaller | null,
+  factory: string,
+  object: { readonly kind: 'Role' | 'RoleBinding'; readonly name: string; readonly rules: readonly RoleRule[] },
+) =>
+  Effect.gen(function* () {
+    const by = writer === null ? NOBODY : grantCallerOf(writer);
+    const gates = [{ scope: factory, rules: gateRulesOf(object.rules) }];
+    if (gates.some(({ rules }) => rules.length > 0)) yield* objectJudged(by, gates, object.kind, object.name);
+    yield* gatesJudged(by, yield* gatesHeldBy(object.kind, factory, object.name), object.kind, object.name);
+  });
 
 /**
  * Refuses a write of a Role, a ClusterRole or a binding whose rules the writer does not hold at their scope.
@@ -429,7 +490,7 @@ const refuseEscalation = (escalation: Escalation, kind: RoleKind, name: string) 
 export const objectJudged = (writer: GrantCaller, granted: readonly GrantedRules[], kind: RoleKind, name: string) =>
   Effect.gen(function* () {
     const bound = yield* boundGrantsEverywhere;
-    yield* refuseEscalation(escalationOf(writer, bound, granted), kind, name);
+    yield* refuseEscalation(escalationOf(writer, bound, granted), kind, name, 'grant');
   });
 
 /**

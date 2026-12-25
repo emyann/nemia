@@ -5,6 +5,7 @@
  */
 import { Schema } from 'effect';
 import { Actor } from './token.ts';
+import { RoleSubject } from './role.ts';
 import { ChatSpeaker } from './nemia.ts';
 import {
   RUN_STATUSES,
@@ -745,6 +746,20 @@ export const GateChanges = Schema.Array(
  */
 export const StepGate = Schema.Struct({
   awaiting: Schema.Boolean.annotate({ description: 'Whether the gate waits for an approval now.' }),
+  role: Schema.optionalKey(
+    Schema.Struct({
+      name: Schema.String.annotate({ description: "The role's name, as the run froze it." }),
+      holders: Schema.optionalKey(
+        Schema.Array(RoleSubject).annotate({
+          description:
+            'Who may answer the gate now, by the bindings as this read finds them, the owner always among them; absent from an item of a list.',
+        }),
+      ),
+    }).annotate({
+      description:
+        'The role the gate names, whose holders alone may answer it; absent where it names none, and whoever may approve answers.',
+    }),
+  ),
   approval: Schema.NullOr(
     Schema.Struct({
       try: Schema.Finite.annotate({ description: 'The number of the try that was approved.' }),

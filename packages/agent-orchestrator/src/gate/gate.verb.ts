@@ -4,9 +4,11 @@
  * service (`approveRun`, over `EngineService`), run by a caller with `runWith`.
  */
 import { Effect } from 'effect';
-import type { Actor, CauseCode } from 'objects';
+import type { CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
+import { actorOf, type ProposalCaller } from '../caller/index.ts';
+import { answerJudged } from './answer.verb.ts';
 import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -179,6 +181,18 @@ const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
   return put;
 });
 
+/** The run an approval names, refused `NotFound` where the store has none by its id. */
+const runToApprove = Effect.fnUntraced(function* (id: string) {
+  if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
+    return yield* Effect.fail(
+      new NotFound({
+        details: { kind: 'Run', name: id },
+        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step>.`,
+      }),
+    );
+  return yield* (yield* RunDoor).runs.read(RunId.read(id));
+});
+
 /**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
  * record `approve-<step>-<try>`, created and never written over, beside the retry asks, with the time and the words given (`message`).
@@ -204,7 +218,8 @@ const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
  * Where the step asks waits that are open (`x-shape: asks`), the approval puts a hold on the run until they are met, in its own
  * transaction (`holdFor`), so no pass falls between the two and a crash leaves both or neither; an ask never refuses the approval.
  *
- * Who approves (`actor`, the caller where it is known) is kept on the approval; an approval given in-process keeps none.
+ * Who approves (`caller`, where it is known) is kept on the approval as its `actor`; an approval given in-process keeps none. At a gate
+ * that names a role the caller must hold it (`answerJudged`), `Forbidden` before anything is written.
  *
  * Sending back is not this verb's: `nemia retry <run> <step> --message "<objection>"` — the try it files is one this approval does not
  * name. Fails with a refusal, the verb's or one a read threw; dies of anything else (`tried`).
@@ -214,19 +229,18 @@ export const approveRun = Effect.fn('approve')(function* (
   stepName: string,
   message?: string,
   given: readonly StepBudget[] = [],
-  actor?: Actor,
+  caller?: ProposalCaller,
   answers: { readonly accepted: readonly ChangeAnswer[]; readonly declined: readonly ChangeAnswer[] } = { accepted: [], declined: [] },
 ) {
   const { accepted, declined } = answers;
-  if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
-    return yield* Effect.fail(
-      new NotFound({
-        details: { kind: 'Run', name: id },
-        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step>.`,
-      }),
-    );
-  const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
+  const actor = caller && actorOf(caller);
+  const run = yield* runToApprove(id);
   const steps = yield* stepsOf(run);
+  yield* answerJudged(
+    run,
+    steps.find((s) => s.name === stepName),
+    caller,
+  );
   const { views, phaseOf } = yield* taskPhasesRead(run);
   const door = yield* RunDoor;
   const asksNow = () => Effect.map(door.asks.read(RunId.read(id)), (read) => read.asks);
@@ -323,7 +337,7 @@ type TakenBackApproval = { run: Run; approval: Approval; file: string; takenBack
  * (`Conflict`) — a step the run does not have, one not approved, and one anything of which is filed. An approval
  * set aside between the look and the move (a pass found it spent) is refused as the look then refuses it.
  */
-export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepName: string, actor?: Actor) {
+export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepName: string, caller?: ProposalCaller) {
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
@@ -334,6 +348,12 @@ export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepN
     );
   const run = yield* door.runs.read(RunId.read(id));
   const steps = yield* stepsOf(run);
+  yield* answerJudged(
+    run,
+    steps.find((s) => s.name === stepName),
+    caller,
+  );
+  const actor = caller && actorOf(caller);
   const judged = takeBackJudged(steps, run, stepName);
   if ('refused' in judged) return yield* Effect.fail(takeBackRefused(id, stepName, judged));
   const { approval } = judged;

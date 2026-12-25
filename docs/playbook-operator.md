@@ -588,6 +588,20 @@ then says a user for each, the old `operator` one signing in the user `operator`
 The owner's own tokens (the board's, the laptop's, `local`) are not touched: each signs in `owner`, held by the built-in binding
 `system:owner`, which nothing writes or removes.
 
+## Handing on a gate's role
+
+A step whose gate names a role (`gate: { role: signer }`) is answered by who holds that role and by the owner, never by a user for holding
+`admin`. The owner, or a holder, hands it on:
+
+1. **Write the role once**, a Role of the factory with two rules: `create` on `runs/approve` and `runs/retry`, which opens the commands, and
+   `create` on `gates/answer` with `resourceNames: [signer]`, which is the answer. With the second alone the holder is refused at the api.
+2. **Bind the user:** `nemia apply -f` a RoleBinding whose `roleRef` is that Role and whose subject is `{ kind: User, name: <user> }`. A run that
+   already waits takes their next answer.
+3. **Take it back:** remove the RoleBinding. The next answer is refused, and what was approved stands.
+
+A factory's tree or a template may carry the Role, never the binding: the pass leaves such a binding unwritten and says `AccessHandsAGate` on
+the factory's `AccessApplied`.
+
 ## Filing and chaining
 
 - **One coherent slice per card,** sized to the person's cost line (about $80). Do not cut small for limits' sake: small cuts slow the

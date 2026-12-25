@@ -12,7 +12,7 @@ function TryTag({ agent }: { agent: string }) {
       colorRole="on-surface-variant"
       data-try-tag={agent}
       title={`A try of ${agent}, fenced to its folder, $1 to spend.`}
-      className="shrink-0 border border-dashed border-outline px-1.5 py-0.5 leading-none"
+      className="shrink-0 border border-dotted border-outline px-1.5 py-0.5 leading-none"
     >
       try
     </Label>

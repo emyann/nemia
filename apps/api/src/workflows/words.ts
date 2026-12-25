@@ -51,7 +51,7 @@ export type KeyKind = NodeKeyForm;
 const EITHER = ['true', 'false'] as const;
 
 /**
- * What a flag may be set to, as the parser reads it: `remote:` says either, and `gate:` only `true`, since `false` is a
+ * What a flag may be set to, as the parser reads it: `remote:` says either, and `gate:` only `true` beside a map, since `false` is a
  * step without the line.
  */
 const FLAGS: Readonly<Partial<Record<NodeKey, readonly string[]>>> = { remote: EITHER, codeMode: EITHER, tracing: EITHER, gate: ['true'] };

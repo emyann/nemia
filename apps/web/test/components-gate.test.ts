@@ -145,7 +145,7 @@ test("the agent-facing files are the kit's outlined Tag in its hairline and the 
   assert.doesNotMatch(unread, /data-bar|data-group/, 'and draws no row');
 });
 
-test('the lesson chip is sage with what was written, a grey ring when nothing was, and dashed when a branch could not be read', () => {
+test('the lesson chip is sage with what was written, a grey ring when nothing was, and dotted when a branch could not be read', () => {
   const chip = (lesson: { said: string; state: 'written' | 'nothing' | 'unknown' }) => {
     const m = /<span (?=[^>]*data-lesson="(\w+)" title="[^"]*")[^>]*class="([^"]+)"[^>]*>([^<]+)<\/span>/.exec(
       renderToStaticMarkup(createElement(LessonChip, { lesson })),
@@ -165,7 +165,7 @@ test('the lesson chip is sage with what was written, a grey ring when nothing wa
 
   const unknown = chip({ said: 'not known — wf/gone could not be read', state: 'unknown' });
   assert.equal(unknown.text, 'lesson not known — wf/gone could not be read');
-  assert.match(unknown.cls, /\bborder-dashed\b/);
+  assert.match(unknown.cls, /\bborder-dotted\b/);
   assert.doesNotMatch(unknown.cls, /\bbg-|\bring-/);
 });
 

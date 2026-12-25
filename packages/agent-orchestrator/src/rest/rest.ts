@@ -174,6 +174,7 @@ export const RUN_INPUTS = {
   owes: 'request',
   warning: 'request',
   files: 'request',
+  holders: 'request',
 } as const satisfies Record<string, Watch>;
 
 /** An input of a run's judgement, by its name in `RUN_INPUTS`. */

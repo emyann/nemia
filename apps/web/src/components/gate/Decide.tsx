@@ -26,7 +26,7 @@ import { AskedRow, Asks, QuestionsForm } from './Questions';
 import { EnoughRow } from '../step/Enough';
 import { RaiseRow } from './Raise';
 import { SendBackRow } from './SendBackRow';
-import { container, dashed, ringed } from '../../lib/meaning';
+import { container, dotted, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, Radio, RadioGroup, Tag, TextField } from '@/components/ui/ds';
 import { DiffBar, DiffCount, DiffLines, Reading, ReadingLines, Rereading, PendingButton } from '@/components/look';
@@ -563,14 +563,14 @@ export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { adde
   );
 }
 
-/** The lesson line: sage when the run wrote where the next agent reads, a grey ring when it wrote nothing, dashed when nobody can say. */
+/** The lesson line: sage when the run wrote where the next agent reads, a grey ring when it wrote nothing, dotted when nobody can say. */
 export function LessonChip({ lesson }: { lesson: Lesson }) {
   const [text, title, className] =
     lesson.state === 'written'
       ? [`lesson · ${lesson.said}`, 'The run changed a file where the next agent reads.', container.sage]
       : lesson.state === 'nothing'
         ? [lesson.said, 'Nothing learned was written where agents read.', ringed.grey]
-        : [`lesson ${lesson.said}`, 'A branch did not read.', dashed.grey];
+        : [`lesson ${lesson.said}`, 'A branch did not read.', dotted.grey];
   return (
     <p>
       <Body

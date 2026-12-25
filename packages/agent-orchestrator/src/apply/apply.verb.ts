@@ -7,7 +7,7 @@
  * what was written, and no pass applies it again. Carries nothing between calls.
  */
 import { Effect } from 'effect';
-import { RESOURCE_PLURALS, type Proposal, type ProposedObject } from 'objects';
+import { RESOURCE_PLURALS, type Proposal, type ProposedObject, type RoleSpec } from 'objects';
 import type { ApplyAction } from '../../contracts/proposal-apply.contract.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { proposalApproval } from '../approval/index.ts';
@@ -18,7 +18,7 @@ import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { asSent, currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { factsOf, standingOf } from '../approval/standing.verb.ts';
-import { objectWritten } from './write.verb.ts';
+import { objectWritten, type WriteGiven } from './write.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
 import { resolvedAgain, type ResolvedAgain } from '../factory/upgrade/index.ts';
@@ -38,22 +38,22 @@ const nowOf = (place: ProposalPlace, factory: string, objects: readonly Proposed
     })),
   );
 
+/** Who approved `proposal`, as a caller the roles judge: undefined where its record names nobody. */
+const approverOf = (factory: string, proposal: Proposal) => {
+  const by = proposal.status.approvedBy;
+  if (by?.agent !== undefined) return { kind: 'agent', agent: by.agent, factory } satisfies Caller;
+  return by?.user === undefined ? undefined : ({ kind: 'user', name: by.user } satisfies Caller);
+};
+
 /**
  * Whether an approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the user or the agent that approved
  * it, against the roles it holds now: a binding taken back takes the approval back.
  */
 const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   Effect.gen(function* () {
-    const by = proposal.status.approvedBy;
-    if (by === undefined) return true;
-    const facts = factsOf(proposal, true);
-    const caller: Caller | undefined =
-      by.agent !== undefined
-        ? { kind: 'agent', agent: by.agent, factory }
-        : by.user === undefined
-          ? undefined
-          : { kind: 'user', name: by.user };
+    const caller = approverOf(factory, proposal);
     if (caller === undefined) return true;
+    const facts = factsOf(proposal, true);
     const standing = yield* standingOf(place.home, caller, facts, proposal);
     return proposalApproval(caller, facts, standing).kind === 'approved';
   });
@@ -175,10 +175,12 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
     const spec = yield* asSent(place, factory, object.kind, object.metadata.name, now.spec, object.spec);
     before.push({ kind: object.kind, metadata: { name: object.metadata.name, resourceVersion: now.version }, spec });
   }
+  const beside = objects.flatMap(({ object }) => (object.kind === 'Role' && object.spec !== undefined ? [object.spec as RoleSpec] : []));
+  const given: WriteGiven = { against, beside, approver: approverOf(factory, proposal) };
   const revisions: string[] = [];
   const written: string[] = [];
   for (const { object } of objects) {
-    const wrote = yield* Effect.result(objectWritten(place, factory, object, against));
+    const wrote = yield* Effect.result(objectWritten(place, factory, object, given));
     if (wrote._tag === 'Failure')
       return yield* door.move(
         claimed,

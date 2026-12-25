@@ -4,7 +4,7 @@ import { type FixStart, type Readiness, type ReadinessFix, type ReadinessPiece, 
 import { CutField, CutFrame, CutPress, Reading, ReadingLines, PendingButton } from '@/components/look';
 import { Button, Skeleton } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { container, dashed, ringed } from '@/lib/meaning';
+import { container, dotted, ringed } from '@/lib/meaning';
 import { answered, AREA_WORDS, fixKeyOf, piecesByArea, shownFixes, startOf } from '@/lib/setup';
 import { CopyText } from './CopyText';
 import { HarnessSignIn } from './HarnessSignIn';
@@ -16,7 +16,7 @@ import { HarnessSignIn } from './HarnessSignIn';
 const STATE: Record<ReadinessState, { word: string; icon: LucideIcon; className: string }> = {
   missing: { word: 'Missing', icon: CircleAlert, className: ringed.yours },
   met: { word: 'In place', icon: CircleCheck, className: container.sage },
-  unknown: { word: 'Unknown', icon: CircleHelp, className: dashed.grey },
+  unknown: { word: 'Unknown', icon: CircleHelp, className: dotted.grey },
   inactive: { word: 'Not activated', icon: CircleDashed, className: container.grey },
 };
 

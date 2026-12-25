@@ -9,6 +9,7 @@ import { workflowLink } from '@/lib/factoryAddress';
 import { signsOffRows } from '@/lib/signsOff';
 import { cn } from '@/lib/utils';
 import { RouteLink } from '../agent/AgentParts';
+import { RankWord } from '../agent/RankWord';
 
 const LINK = cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
@@ -124,14 +125,28 @@ export function SignsOffWith({
   );
 }
 
-/** The model a step runs on as its page says it: model, effort and context, `from <agent>` where its file does not set the model. */
+/**
+ * The model a step runs on as its page says it: model, effort with its level, and context, `from <agent>` where its file does not set the
+ * model; null where it has none.
+ */
 const modelOf = (step: ListedStep) => {
-  const { model, effort, context } = step.spec;
+  const { model, effort, context, harness } = step.spec;
   if (!model) return null;
-  const parts = [model, effort, context === null || context === undefined ? null : `${context / 1000}k`].filter(Boolean).join(' · ');
   const agent = step.hired ?? step.spec.agent;
   const own = step.own === null || step.own.keys.includes('model');
-  return agent && !own ? `${parts} (from ${agent})` : parts;
+  return (
+    <span key="model">
+      {model}
+      {effort && (
+        <>
+          {' · '}
+          <RankWord scale="effort" word={effort} harness={harness} model={model} />
+        </>
+      )}
+      {context !== null && context !== undefined && ` · ${context / 1000}k`}
+      {agent && !own && ` (from ${agent})`}
+    </span>
+  );
 };
 
 /**

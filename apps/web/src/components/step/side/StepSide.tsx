@@ -3,14 +3,16 @@
  * does not set left out) and its spend, what it said, what it takes, what it signs off, the caps it set or proposes, its tries newest
  * first, and the links: the step's page, what it was told, and its session. Every section reads the record's own fields.
  */
+import { Fragment } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
 import type { RunDetail, StepView } from '@/lib/runView';
-import { stepPartOf } from '@/lib/stepPart';
+import { stepPartOf, type HeadFact } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { useUnchecked } from '@/lib/useUnchecked';
 import { Body, Button, Label } from '@/components/ui/ds';
+import { RankWord } from '../../agent/RankWord';
 import { PartGave } from '../part/PartGave';
 import { PartSaid } from '../part/PartSaid';
 import { CheckLine } from './CheckLine';
@@ -20,8 +22,9 @@ import { SideMemory } from './SideMemory';
 import { SideTakes } from './SideTakes';
 import { SideTries } from './SideTries';
 
-/** The words of a fact the step sets: nothing where it sets none. */
-const set = (value: string | null | undefined) => (value == null || value === 'none' || value === 'default' ? [] : [value]);
+/** The words of a fact the step sets, with the scale an effort is on: nothing where it sets none. */
+const set = (value: string | null | undefined, on?: HeadFact['on']) =>
+  value == null || value === 'none' || value === 'default' ? [] : [{ said: value, on }];
 
 /**
  * The panel of the step `step` of `run`.
@@ -36,20 +39,26 @@ export function StepSide({ run, step, onTold, onTalk }: { run: RunDetail; step: 
   const unchecked = useUnchecked();
   const part = stepPartOf(run, step.name, new Date(ticking), agents.data, unchecked);
   const { head } = part;
+  const effort = head.facts === 'none' ? undefined : head.facts.find((fact) => fact.on?.scale === 'effort');
   const line = [
     ...set(head.who === 'none' ? null : head.who.name),
     ...set(head.model),
-    ...set(step.filed?.effort ?? step.spec?.effort),
-    ...(step.tries.length > 1 ? [`${step.tries.length} tries`] : []),
-  ].join(' · ');
+    ...set(effort?.value, effort?.on),
+    ...(step.tries.length > 1 ? set(`${step.tries.length} tries`) : []),
+  ];
   const shown = step.tries.find((t) => t.try === step.shown);
   const checks = shown?.checks ?? (shown?.check ? [shown.check] : []);
   return (
     <section data-step-side={step.name} aria-label={step.name} className="flex min-w-0 flex-col gap-5 text-on-surface">
       <div className="flex min-w-0 flex-col gap-2">
-        {line && (
+        {line.length > 0 && (
           <Body size="medium" colorRole="on-surface-variant" data-side-line className="break-words">
-            {line}
+            {line.map(({ said, on }, i) => (
+              <Fragment key={`${said}-${i}`}>
+                {i > 0 && ' · '}
+                {on ? <RankWord {...on} word={said} /> : said}
+              </Fragment>
+            ))}
           </Body>
         )}
         {head.spend !== 'none' && <Spend spend={head.spend} bar={false} />}

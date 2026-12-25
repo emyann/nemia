@@ -16,6 +16,12 @@ export function dollars(usd: number | null) {
 }
 
 /**
+ * An amount in whole millionths of a dollar, the unit `limitFillOf` is proved in.
+ * @param usd The amount, in dollars.
+ */
+export const millionthsOf = (usd: number) => Math.round(usd * 1_000_000);
+
+/**
  * A budget as its author writes one: `$16` when whole, else as `dollars` says it (`$2.50`).
  * @param usd The budget, in dollars.
  */

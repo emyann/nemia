@@ -62,8 +62,6 @@ export {
   REVISIONS_POLICIES,
   RUN_OUTCOMES,
   RUN_PHASES,
-  waitsOnAPerson,
-  isAtWork,
   RUN_REASONS,
   RUN_STATES,
   TEARDOWN_REASONS,
@@ -345,3 +343,4 @@ export {
   BY_HAND_REASONS,
 } from './words.ts';
 export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, TurnFailure } from './words.ts';
+export { isAtWork, waitsOnAPerson } from './phase-reads.ts';

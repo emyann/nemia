@@ -10,16 +10,18 @@
  */
 import { isDirectory, refused } from '../git.ts';
 import { asked, commitOf, Refused, refusing, textOf } from '../objects.ts';
-import type { FileAt, GateFileChange } from '../../../contracts/gate-files.contract.ts';
-import type { PlaceRequests } from '../../../src/place/place.ts';
+import type { Changed, PlaceRequests } from '../../../src/place/place.ts';
+
+/** A file the branch changed, as the place answers it. */
+type FileChanged = Changed['files'][number];
 
 /** Git's status letter for a file of two trees compared without renames, in the place's word for it: a kind changed is a file modified. */
-const CHANGE_OF: Readonly<Record<string, GateFileChange>> = { A: 'added', D: 'removed', M: 'modified', T: 'modified' };
+const CHANGE_OF: Readonly<Record<string, FileChanged['change']>> = { A: 'added', D: 'removed', M: 'modified', T: 'modified' };
 
 /** `--raw -z` read into each file's change and content, in git's order: a record's modes, ids and letter, then its path. */
 function rawFiles(out: string) {
   const tokens = out.split('\0').filter((token) => token !== '');
-  const files: (FileAt & { readonly change: GateFileChange })[] = [];
+  const files: FileChanged[] = [];
   for (let i = 0; i < tokens.length; i += 2) {
     const [record = '', path] = [tokens[i], tokens[i + 1]];
     const [, mode, , id, letter = ''] = record.split(' ');

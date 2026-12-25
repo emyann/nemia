@@ -52,6 +52,8 @@ export type RunProps = {
   still?: string;
   noteWidth?: number;
   stacked?: boolean;
+  /** At md as a stacked row, whether its graph at S is wider than the row: it is then drawn at XS, its names in its nodes' tooltips. */
+  tight?: boolean;
   children?: ReactNode;
   className?: string;
 };
@@ -358,14 +360,14 @@ export function noteColumnWidth(runs: readonly PartRun[]) {
  * Departures from the design system: the first cell's two-part grid and its third line are hand markup, since the kit has no list row
  * with a sub-column, and the clock glyph (lucide's `Clock`, 14 px, in the ink of a meta line) is hand-placed beside kit text.
  */
-function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false, look }: RunProps & { look: Look }) {
+function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false, tight = false, look }: RunProps & { look: Look }) {
   const waiters = waitersOf(among, run.id).length;
   const navigate = useNavigate();
   const note = look.now.wait !== null || look.now.words.length > 0 || run.holding || run.assignee;
   const now = (
     <span data-now={look.now.tone} className={cn('flex items-start gap-3', stacked && 'flex-wrap')}>
       <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'shrink-0')}>
-        <GraphMark size="s" run={run} wrap={wrap} />
+        <GraphMark size={tight ? 'xs' : 's'} run={run} wrap={wrap} />
       </span>
       <span data-run-marks className="flex shrink-0 flex-col items-start gap-1.5">
         {waiters > 0 && (

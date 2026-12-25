@@ -35,7 +35,7 @@ import type {
   TemplateAt,
   Volume,
 } from '../factory.ts';
-import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
+import { problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
 import { movesListed, movesOffered, settleWords, type Unrendered } from './pins.ts';
@@ -741,7 +741,7 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   const phases = yield* phasesNamed(factory.name, readResolutions(home, factory.name)?.proposals ?? {});
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
   const settled = yield* reconciledWith(home, factory, now, named, at, recorded, phases, last);
-  const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, accessIn(factory.tree));
+  const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, factory.tree);
   const status = access === undefined ? settled : withAccess(settled, access, last, at);
   if (status !== last) yield* door.status.write(name, status);
   if (factory.tree !== undefined) addTemplateBuiltins(home, factory.name, factory.tree);

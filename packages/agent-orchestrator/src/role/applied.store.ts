@@ -8,13 +8,11 @@ import { Effect } from 'effect';
 import type { RoleBindingSpec, RoleSpec } from 'objects';
 import type { AccessKind, AccessRef, HeldAccess } from '../../contracts/access-applied.contract.ts';
 import type { Condition } from '../factory/applied/applied.store.ts';
-import { accessApplied, canonical, pinnedSpec, shippedOf, storedName, type AccessDocument } from './applied.ts';
+import { accessApplied, canonical, pinnedSpec, shippedOf, storedName } from './applied.ts';
 import { gateReachOf, treeAccessOf } from './gate-role.ts';
 import { rulesOfRoleRef } from './role-ref.store.ts';
 import { RoleDoor, type RoleDoorShape, type RoleRecord } from './role.store.ts';
-
-/** The access documents of a factory's tree as read (`accessIn`), or the first file that does not read and why. */
-type AccessRead = { readonly documents: readonly AccessDocument[] } | { readonly unread: string; readonly why: string };
+import { accessIn } from './tree-access.store.ts';
 
 /** The condition `AccessApplied` of a pass. */
 const said = (status: boolean, reason: Condition['reason'], message: string) =>
@@ -104,9 +102,10 @@ function conditionOf(carried: number, removed: number, taken: readonly { kind: A
  * `False` and `AccessUnread` naming the file of the tree that does not read, where nothing is written or removed this pass. None where the
  * tree carries none and nothing of the template's is held.
  * @param factory The factory's name.
- * @param read The access documents of the factory's tree, or the file that does not read (`accessIn`).
+ * @param tree The factory's tree folder, whose access documents the pass reads (`accessIn`).
  */
-export const accessKept = Effect.fn('accessKept')(function* (factory: string, read: AccessRead) {
+export const accessKept = Effect.fn('accessKept')(function* (factory: string, tree: string) {
+  const read = accessIn(tree);
   if ('unread' in read)
     return said(
       false,

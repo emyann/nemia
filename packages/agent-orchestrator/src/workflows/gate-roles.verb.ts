@@ -10,8 +10,8 @@ import { Invalid } from '../refusal/refusal.ts';
 import { gateReachOf } from '../role/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { RoleDoor } from '../role/role.store.ts';
+import { accessIn } from '../role/tree-access.store.ts';
 import { tried } from '../runtime-client.ts';
-import { accessIn } from '../template/template.store.ts';
 import { gateDrafted } from '../workflow/index.ts';
 
 /** A step as a write of a workflow gives it: its keys flat, or as a Workflow's `keys`, or the whole text of its file. */

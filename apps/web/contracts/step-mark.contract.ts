@@ -1,13 +1,13 @@
 /**
  * How the board draws a step on a run's graph (apps/web, src/lib/stepMark.ts): its mark (`stepMark`), from its state and whether it
  * waits on something now — a run, a run slot, a hold — rather than only its turn (`waitsNow`, the rail's rule before it), and, for a
- * card node, whether it did nothing (`sentNothing`).
+ * node that acts on a list, whether it did nothing (`sentNothing`).
  *
  * The meanings are the rail's, as its bars drew them, moved onto a node: a session or its check at work is alive; a state that waits on
  * a person is yours; a failure is failure; a step done, by its check or its own word, or a workflow node that filed its card, is done; a
  * step not started is drawn by its four corners where it waits on something now and hollow where it only waits its turn — a held step
- * among them, drawn as not started (the person's rule of 1 Nov); a node its route passed by is off, and so is a card node that ran and
- * did nothing; and the rest (paused, queued for room on the machine, called off, unknown) is at rest.
+ * among them, drawn as not started (the person's rule of 1 Nov); a node its route passed by is off, and so is a node that ran
+ * over an empty list or did nothing to its cards; and the rest (paused, queued for room on the machine, called off, unknown) is at rest.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StepState } from '../src/lib/status.ts';
@@ -36,7 +36,7 @@ const onAPerson = (s: StepState) =>
 /** The step failed, or the board could not read it as anything but a failure: no person's word makes it go on. */
 const failedState = (s: StepState) => s === 'failed' || s === 'unreadable';
 
-/** A card node ran and did nothing: its list was empty, or it skipped, or was refused or declined, every card of it. */
+/** A node ran and did nothing: its list was empty, or, a card node, it skipped, or was refused or declined, every card of it. */
 const sentNone = (s: StepState, nothing: boolean) => s === 'sent' && nothing;
 
 /** The step is done: verified by its check, done on its own word, or a node that sent something. */
@@ -75,7 +75,7 @@ const stepMarkSpec = spec<(state: StepState, waits: boolean, nothing: boolean) =
       condition: ({ input: [state, waits], output }) => (output === 'todo') === (notStarted(state) && !waits),
     },
     offExactlyWhenNothingHappened: {
-      description: 'A node is drawn off exactly when its route passed it by, or it is a card node that ran and did nothing',
+      description: 'A node is drawn off exactly when its route passed it by, or it ran and did nothing, its list empty',
       condition: ({ input: [state, , nothing], output }) => (output === 'off') === (state === 'skipped' || sentNone(state, nothing)),
     },
     restExactlyForTheRest: {

@@ -13,7 +13,7 @@ const works = (id: string, factory: string | null) => listed(summary([['build', 
 /** The drawing's runs: three wait in the first factory and one in harbour; a session is at work in the first and in tsverify. */
 export const DRAWN_RUNS: OpenRuns = {
   ...openRuns(4),
-  counts: { waiting: 4, inFlight: 2, finished: 0 },
+  counts: { waiting: 4, inFlight: 2, onParts: 0, finished: 0 },
   waiting: [waits('a-1', 'nemia'), waits('a-2', 'nemia'), waits('a-3', 'nemia'), waits('b-1', 'harbour')],
   inFlight: [works('c-1', 'nemia'), works('d-1', 'tsverify')],
 };

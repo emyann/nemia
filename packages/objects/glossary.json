@@ -430,6 +430,10 @@
       "type": "EdgeKind"
     },
     {
+      "term": "Lane field",
+      "meaning": "the field of a closeout an `after` or `route` edge hands on (`field`), the list its node acts on one item at a time or the field its table routes by, with, on a run, how many items the list holds (`count`) (`GraphEdge`, `packages/objects/src/graph.ts`)."
+    },
+    {
       "term": "Template",
       "meaning": "a factory template Nemia builds in, served as an object no namespace holds, by its name: its manifest's spec as written, and in its status where it is read from, its content's digest, the names of its documents and what stops it being read (`Template`, `packages/objects/src/template.ts`). Applying it is a Factory's action.",
       "type": "Template"

@@ -29,7 +29,7 @@ const both = summary(
 const gate = summary([['plan', 'awaiting approval']], { id: 'r-gate', factory: 'nemia', moving: false, waitingOnYou: ['plan'] });
 const moving = summary([['build', 'checking']], { id: 'r-moving', factory: 'nemia' });
 const open = {
-  counts: { waiting: 2, inFlight: 1, finished: 4 },
+  counts: { waiting: 2, inFlight: 1, onParts: 0, finished: 4 },
   waiting: [both, gate].map((row) => waitingRun(row)),
   inFlight: [listed(moving)],
 };

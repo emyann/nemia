@@ -213,7 +213,7 @@ test('a RunList asked by state carries each run state, frame part, its counts an
   const page = {
     apiVersion: API_VERSION,
     kind: 'RunList',
-    metadata: { remainingItemCount: 0, counts: { waiting: 1, inFlight: 2, finished: 3 }, asOf: '2026-11-05T10:02:00.000Z' },
+    metadata: { remainingItemCount: 0, counts: { waiting: 1, inFlight: 2, onParts: 1, finished: 3 }, asOf: '2026-11-05T10:02:00.000Z' },
     items: [framed],
     unjudged: [{ name: 'r-3', namespace: 'default', error: 'its journal does not read', state: 'inFlight' }],
   };
@@ -352,4 +352,25 @@ test('a condition a check waits on decodes with the command that writes it by ha
   assert.equal(read(check()).condition?.byHand, undefined);
   assert.deepEqual(read(check(offer)).condition?.byHand, offer);
   assert.throws(() => read(check({ ...offer, reason: 'Late' })));
+});
+
+test('a run at a join serves how far it is and each part by its run, at the step and at the run, and encodes back equal', () => {
+  const run = judged as Run;
+  const counted = { done: 1, released: 0, of: 2, words: '1 of 2 done' };
+  const parts = [
+    { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null },
+    { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan' },
+  ];
+  const [first, ...rest] = run.status.steps;
+  const joined = {
+    ...run,
+    status: {
+      ...run.status,
+      joining: { step: 'gather', ...counted, stopped: [], asking: ['r-web'] },
+      steps: [{ ...first, join: { split: 'ship', ...counted, parts, passedAt: null } }, ...rest],
+    },
+  };
+  assert.deepEqual(Schema.encodeSync(Run)(Schema.decodeUnknownSync(Run)(joined)), joined);
+  const unsaid = { ...joined.status, joining: { ...joined.status.joining, asking: 'r-web' } };
+  assert.throws(() => Schema.decodeUnknownSync(Run)({ ...joined, status: unsaid }));
 });

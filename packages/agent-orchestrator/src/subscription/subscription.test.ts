@@ -56,7 +56,7 @@ const linesOf = (
   status: { status: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'awaiting approval' | 'waiting' },
   closeout?: Closeout,
 ) => {
-  const words = feedWords(l, {}, status, () => closeout);
+  const words = feedWords(l, { steps: {} }, status, () => closeout);
   return [
     upgraded({ at: AT, run: 'r-1', ...words.run }) as RunLine,
     ...words.steps.map(({ name, ...said }) => upgraded({ at: AT, run: 'r-1', step: name, ...said }) as RunLine),

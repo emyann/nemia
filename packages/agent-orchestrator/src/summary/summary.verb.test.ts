@@ -119,6 +119,7 @@ test("a run's judged fields: the judgement's run-level words, its time at work a
     cost: null,
     waiting: null,
     holding: null,
+    joining: null,
     toDecide: null,
     assignee: null,
   } as const;

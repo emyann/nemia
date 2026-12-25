@@ -265,6 +265,7 @@ export const NODE_KIND_KEYS = {
     'gate',
   ],
   wait: ['after', 'place', 'waitsFor'],
+  join: ['after'],
 } as const satisfies { readonly [K in NodeKind]: readonly Exclude<NodeKey, 'kind'>[] };
 
 /** Each key a step has as the loader reads it, every one optional: a key added to `NODE_KEYS` without one does not typecheck. */
@@ -272,7 +273,7 @@ const stepKeyFields = {
   kind: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(NODE_KINDS)).annotate({
       description:
-        'What the node is: step runs a session, condition routes, workflow starts a run, card acts on cards, command runs a script, wait waits on conditions.',
+        'What the node is: step runs a session, condition routes, workflow starts a run, card acts on cards, command runs a script, wait waits on conditions, join waits for the runs the workflow node in its after started for each item of a list.',
     }),
   ),
   after: Schema.optionalKey(

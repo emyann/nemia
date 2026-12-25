@@ -2184,7 +2184,7 @@ its own, and everything below reads the words back off the engine's view of the 
 
 ### A step's lifecycle
 
-A step's status is one of eighteen words (`StepStatus`), worked out afresh on every pass from facts — its task's phase, its
+A step's status is one of twenty-one words (`StepStatus`), worked out afresh on every pass from facts — its task's phase, its
 closeout, its check, an approval, its spend (`ownStatus` and `standing`, `src/status/status.ts`). Nothing holds a step's state
 between passes, and no machine decides the word. What each word means to what reads it — what follows it does, whether it breaks the run, how a try takes it on — is one table, `STEP_MEANS` (`src/step-meaning/step-meaning.ts`), which every reader asks in place of a list of words of its own. A step whose task the engine has no record of reads `lost`: it breaks the run, and `nemia retry <run> <step> --fresh` takes it on. The step machine (`src/step-machine/step-machine.ts`) is the drawing of the moves
 those functions make: each word a state, each move an edge named by the fact that makes it (`STEP_EDGES`). A replay holds it to
@@ -2215,10 +2215,20 @@ stateDiagram-v2
   state "over budget" as over_budget
   state "skipped" as skipped
   state "sent" as sent
+  state "joining" as joining
+  state "part stopped" as part_stopped
+  state "joined" as joined
   pending --> running: filed
   pending --> unverified: answered by its table
   pending --> unsigned: its table answered no route
   pending --> skipped: its route not taken
+  pending --> joining: its split started its parts
+  pending --> part_stopped: a part of its split is stopped
+  pending --> joined: its split started no part
+  joining --> part_stopped: a part failed or was called off
+  part_stopped --> joining: the part mended or released
+  joining --> joined: every part over
+  part_stopped --> joined: its last part released
   pending --> sent: its card filed
   pending --> checking: filed with nothing to run: its checks laid
   skipped --> pending: a new route, before a follower is filed
@@ -2416,13 +2426,52 @@ output marked `"x-shape": "parts"` (`PARTS_SCHEMA`, `src/parts/parts.ts`), a lis
 and needing only the parts listed before it, so the list's order is a start order and no cycle can be written. Load refuses it on a node
 with no `workflow:` or with a `brief:`, on a step the node does not wait on, and on a field that does not declare the parts shape; the run
 refuses a closeout whose parts cannot be started back to its agent (`partsRefusals`), and the node reads the same refusal again before it
-starts anything, writing `refused` for a list that is empty or refused. Each part's run is briefed by its title and brief, handed the
+starts anything, writing `refused` for a list that is refused. A list of no parts is a split of none, and the node says it started no run. Each part's run is briefed by its title and brief, handed the
 parent as context, carries the parent's labels, names its parent and its part (`startedBy`, `{ run, node, part }`), and is started
 `--after` the runs of the parts it needs, so a part waits for those that it needs, and a part whose need failed or was called off waits for
 a person while the others go on. Each part has its own claim (a `run_children` row of the run, one for the part), written in the
 transaction that makes its run, so a pass that died between two starts adopts the runs that stand and starts the rest, never one twice.
-The node's `sent` is `{ runs: [{ part, run, at }] }`, written once every part has its run, and the parent ends then. No card is filed for
+The node's `sent` is `{ runs: [{ part, run, at }] }`, written once every part has its run, and the parent ends then, unless a join waits for them (below). No card is filed for
 a part, and each run keeps its own spec, approval, timing and cost.
+
+**A join** (`kind: join`) waits for the runs a split started, a split being a workflow node with a `forEach:`, and hands what each
+concluded to the steps right after it. It takes one key, `after:`, which names that one split (`joinSource`, proved by
+`contracts/join-source.contract.ts`), and load refuses it with a body, a place or any other key, and inside a loop. `wf-examples/join` is
+a whole one:
+
+```markdown
+---
+kind: join
+after: split
+---
+```
+
+Nothing is filed for a join: while its parts run, the run holds no session, no run slot and no worktree. Each pass reads the parts' runs
+afresh (`readJoins`, `src/joined/joined.verb.ts`) and writes what it saw on the join's record where it differs, and a part that ends, or
+starts or stops asking a person, wakes the run that joins it. A part counts once its own run succeeded; a part that splits its own work
+and wants it counted has a join of its own. Where the join stands is `partsJoined`, proved by `contracts/parts-joined.contract.ts`:
+
+| A part's run | The join | The run | Its row |
+| --- | --- | --- | --- |
+| is at work, or waits on a thing | `joining` | on its parts | `3 of 5 done` |
+| asks a person itself: a gate, a question, a refused check, its budget | `joining` | on its parts | names the part, its run and what it asks |
+| failed with no try left | `part stopped` | waits on you | names the part, `nemia retry` and `nemia release` |
+| was called off | `part stopped` | waits on you | names the part and `nemia release`: a run called off takes no try |
+| is missing from the store | `part stopped` | waits on you | names the part and `nemia cancel` of this run |
+| was released by a person | counts it apart | | `4 of 5 done, 1 released` |
+
+A run on its parts is a state of its own in the list (`onParts`): not among what waits on you, nor among the runs at work. Its clock
+counts that time as rest; only while a part is stopped is it the person's time, from when the join turned to them.
+
+Once every part succeeded or was released, the join passes: it writes what each part concluded into its artifacts folder
+(`parts.json`), then marks itself passed. The steps right after it are briefed from that file, on every try, under `## From join
+<step>`: each part, its run, and its last closeout, or that a person released it and how its run had ended. So a part tried again, called
+off or forgotten later undoes nothing. The changes themselves are not handed on: a step that needs them reads the main branch. The run's
+result is its last steps, where a run with no join routes on.
+
+Calling off a run at its join stops that run alone: its parts keep running, and `nemia cancel` names those still going. A part a join
+still waits for is not forgotten (`nemia delete runs`, `nemia prune`), and a hold or an ask that would make a part wait on its parent is
+refused. A join is not retried: retry the part's run, or release it.
 
 **A card follows its work from run to run** (`cardWork`, proved by `contracts/card-work.contract.ts`): the runs started from the card,
 then each run a node of one of them started, in the order they were made. The card's served `runs`, its `state` and its `phase` cover

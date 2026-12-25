@@ -102,13 +102,12 @@ export const partsRefusal: PartsRefusal = (parts) => {
 };
 
 /**
- * Why a list of parts is not started, or null where it is: a list that is empty, one that does not decode, or one `partsRefusal` refuses.
+ * Why a list of parts is not started, or null where it is: one that does not decode, or one `partsRefusal` refuses.
  * @param value The field's value as the closeout gave it.
  */
 export function partsProblem(value: unknown) {
   const parts = partsOf(value);
   if (!Array.isArray(parts)) return parts.error;
-  if (!parts.length) return 'the list is empty: a node that starts a run for each part has none to start';
   return partsRefusal(parts);
 }
 

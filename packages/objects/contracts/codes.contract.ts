@@ -43,6 +43,7 @@ const onAPerson = (reason: StepReason | RunReason) =>
   reason === 'AwaitingAnswer' ||
   reason === 'AwaitingRound' ||
   reason === 'AwaitingCondition' ||
+  reason === 'AwaitingPart' ||
   reason === 'OverBudget' ||
   reason === 'BudgetExhausted' ||
   reason === 'Unsigned' ||

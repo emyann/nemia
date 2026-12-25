@@ -21,11 +21,29 @@ const projectsOf = (folder: string | undefined) =>
 /** Whether a Claude Code session's id is one to name a file by: it is read off what the session printed, so no other names a path. */
 const isPlainId = (sessionId: string) => /^[A-Za-z0-9_-]+$/.test(sessionId);
 
+/** What is at `at` itself, no link followed: undefined where nothing is, and where a session took the modes off a folder on the way. */
+const itself = (at: string) => {
+  try {
+    return fs.lstatSync(at, { throwIfNoEntry: false });
+  } catch {
+    return undefined;
+  }
+};
+
 /**
- * Whether `dir` is a folder itself, a link to one being none.
+ * Whether `dir` is a folder itself, a link to one being none, and so is one that cannot be asked about.
  * @param dir The path asked about.
  */
-export const isFolder = (dir: string) => fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true;
+export const isFolder = (dir: string) => itself(dir)?.isDirectory() === true;
+
+/** The projects of a session's config folder `folder`: none where it, the run's own around it or its `projects` is no real folder. */
+const ownProjects = (folder: string) => {
+  const projects = path.join(folder, 'projects');
+  if (![path.dirname(folder), folder, projects].every(isFolder)) return [];
+  return listed(projects)
+    .map((d) => path.join(projects, d))
+    .filter(isFolder);
+};
 
 /**
  * The transcript of the session `sessionId` in its own config folder `folder`, which the session writes and may have replaced: each folder
@@ -34,22 +52,23 @@ export const isFolder = (dir: string) => fs.lstatSync(dir, { throwIfNoEntry: fal
  * @param sessionId The Claude Code session's id, its transcript's file name.
  */
 export const claudeOwnTranscript = (folder: string, sessionId: string) => {
-  const projects = path.join(folder, 'projects');
-  if (!isPlainId(sessionId) || ![path.dirname(folder), folder, projects].every(isFolder)) return undefined;
-  return listed(projects)
-    .filter((d) => isFolder(path.join(projects, d)))
-    .map((d) => path.join(projects, d, `${sessionId}.jsonl`))
-    .find((file) => fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() === true);
+  if (!isPlainId(sessionId)) return undefined;
+  return ownProjects(folder)
+    .map((project) => path.join(project, `${sessionId}.jsonl`))
+    .find((file) => itself(file)?.isFile() === true);
 };
 
 const transcripts = new Map<string, string>();
 
-/** Where the host keeps a Claude Code session's transcript, found once for its folder and remembered — or `undefined` while none does. */
+/**
+ * Where the host keeps a Claude Code session's transcript, or `undefined` while none does. Each folder is asked in its order, and what was
+ * found in one is remembered for that one alone: a conversation begun in the engine's folder is taken back into the harness folder.
+ */
 const keptTranscript = (sessionId: string, folder: string | undefined) => {
-  const key = JSON.stringify([...projectsOf(folder), sessionId]);
-  const known = transcripts.get(key);
-  if (known && fs.existsSync(known)) return known;
   for (const projects of projectsOf(folder)) {
+    const key = JSON.stringify([projects, sessionId]);
+    const known = transcripts.get(key);
+    if (known && fs.existsSync(known)) return known;
     for (const d of listed(projects)) {
       const f = path.join(projects, d, `${sessionId}.jsonl`);
       if (fs.existsSync(f)) {
@@ -112,14 +131,15 @@ const transcriptRecords = (sessionIds: readonly string[], folders: readonly Reco
   const asked = new Set(sessionIds);
   const found = new Map<string, string[]>();
   if (!asked.size) return found;
-  const under = folders.flatMap(({ sessionFolder, harnessFolder }) => [sessionFolder ?? [], harnessFolder ?? []].flat());
-  const all = new Set([...under.map((f) => path.join(f, 'projects')), ...projectsOf(undefined)]);
-  for (const projects of all) {
-    for (const d of listed(projects)) {
-      for (const name of listed(path.join(projects, d))) {
-        const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
-        if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(projects, d, name)]);
-      }
+  const own = folders.flatMap(({ sessionFolder }) => (sessionFolder === undefined ? [] : ownProjects(sessionFolder)));
+  const hosts = folders.flatMap(({ harnessFolder }) => (harnessFolder === undefined ? [] : [path.join(harnessFolder, 'projects')]));
+  const kept = [...new Set([...hosts, ...projectsOf(undefined)])].flatMap((projects) =>
+    listed(projects).map((d) => path.join(projects, d)),
+  );
+  for (const project of new Set([...own, ...kept])) {
+    for (const name of listed(project)) {
+      const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
+      if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(project, name)]);
     }
   }
   return found;

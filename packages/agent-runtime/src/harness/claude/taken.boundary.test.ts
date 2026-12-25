@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { claudeFolderReady, leftRecordOf, recordsTaken } from './taken.ts';
+import { claudeTranscriptFile, claudeTranscriptRecords } from './transcript.ts';
 
 afterEach(() => void vi.unstubAllEnvs());
 
@@ -109,9 +110,16 @@ describe('claudeFolderReady: a session’s own folder is made anew from the host
     plant(at(sessionFolder), 'words\nmore\n');
     claudeFolderReady(request, ID);
     assert.equal(fs.readFileSync(at(sessionFolder), 'utf8'), 'words\nmore\n');
-    fs.renameSync(sessionFolder, `${sessionFolder}.next`);
+    fs.cpSync(sessionFolder, `${sessionFolder}.next`, { recursive: true });
+    fs.renameSync(sessionFolder, `${sessionFolder}.old`);
     claudeFolderReady(request, ID);
     assert.equal(fs.readFileSync(at(sessionFolder), 'utf8'), 'words\nmore\n');
+    plant(path.join(`${sessionFolder}.old`, '.claude.json'), 'half removed');
+    plant(path.join(`${sessionFolder}.next`, '.claude.json'), 'half made');
+    fs.chmodSync(at(sessionFolder), 0);
+    claudeFolderReady(request, ID);
+    assert.equal(fs.readFileSync(at(sessionFolder), 'utf8'), 'words\nmore\n');
+    assert.deepEqual(fs.readdirSync(path.dirname(sessionFolder)), ['claude']);
   });
 });
 
@@ -138,6 +146,55 @@ describe('recordsTaken: the conversation is taken back as data, and the session�
     assert.equal(fs.readFileSync(at(sessionFolder), 'utf8'), 'forged\n');
   });
 
+  test('a conversation begun in the engine’s folder is read, and resumed again, as it was taken back', () => {
+    const { engine, harnessFolder, sessionFolder, taken } = folders();
+    const request = { name: 'ae/t/1', brief: '', cwd: '/', sessionFolder, config: { harnessFolder }, resumeFrom: ID };
+    plant(at(engine), 'one\n');
+    for (const [before, more] of [
+      ['one\n', 'two\n'],
+      ['one\ntwo\n', 'three\n'],
+    ] as const) {
+      claudeFolderReady(request);
+      assert.equal(fs.readFileSync(at(sessionFolder), 'utf8'), before);
+      fs.appendFileSync(at(sessionFolder), more);
+      taken(ID, ID);
+      assert.equal(claudeTranscriptFile(ID, { harnessFolder }), at(harnessFolder));
+    }
+    assert.equal(fs.readFileSync(at(harnessFolder), 'utf8'), 'one\ntwo\nthree\n');
+  });
+
+  test('a file named as long as a name can be, and one where the host has a folder or the other way round, are taken too', () => {
+    const { harnessFolder, sessionFolder, taken } = folders();
+    const beside = (folder: string, name: string) => path.join(at(folder).replace('.jsonl', ''), name);
+    const long = 'x'.repeat(255);
+    plant(at(harnessFolder), 'words\n');
+    plant(beside(harnessFolder, 'a/b'), 'old');
+    plant(beside(harnessFolder, 'c'), 'old');
+    plant(at(sessionFolder), 'words\nmore\n');
+    for (const name of [long, 'a', 'c/d', '.taking/e']) plant(beside(sessionFolder, name), 'new');
+    taken(ID, ID);
+    const kept = everything(harnessFolder);
+    const under = (name: string) => kept[`projects/-srv/${ID}/${name}`];
+    assert.deepEqual([long, 'a', 'c/d'].map(under), ['new', 'new', 'new']);
+    assert.deepEqual([kept[`projects/-srv/${ID}.jsonl`], fs.existsSync(sessionFolder)], ['words\nmore\n', false]);
+  });
+
+  test('a file left where the session’s folder stood, with a folder beside it, holds nothing back', () => {
+    const { sessionFolder, taken } = folders();
+    plant(at(`${sessionFolder}.next`), 'words');
+    fs.rmSync(sessionFolder, { recursive: true });
+    fs.writeFileSync(sessionFolder, '');
+    assert.doesNotThrow(() => taken());
+  });
+
+  test('REFUSED: a link in place of a project’s folder names no record of the session’s', () => {
+    const { root, sessionFolder } = folders();
+    const outside = path.join(root, 'outside');
+    plant(at(outside), 'secret');
+    fs.symlinkSync(path.join(outside, 'projects'), path.join(sessionFolder, 'projects'));
+    assert.deepEqual(claudeTranscriptRecords([ID], [{ sessionFolder }]), new Map());
+  });
+
   test('a copy alone leaves the session’s folder, and the take-back after it finds the record held', () => {
     const { harnessFolder, sessionFolder, taken } = folders();
     plant(at(sessionFolder), 'words\n');
@@ -153,7 +210,7 @@ describe('recordsTaken: the conversation is taken back as data, and the session�
     plant(at(sessionFolder), 'words\n');
     plant(at(sessionFolder).replace('.jsonl', '/a.txt'), 'beside');
     plant(beside, 'in the way');
-    plant(`${at(harnessFolder)}.taking`, 'wo');
+    plant(path.join(path.dirname(at(harnessFolder)), '.taking'), 'wo');
     assert.throws(() => taken());
     assert.deepEqual([fs.existsSync(at(harnessFolder)), fs.existsSync(at(sessionFolder))], [false, true]);
     fs.rmSync(beside);

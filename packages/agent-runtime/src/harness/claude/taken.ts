@@ -16,7 +16,7 @@ import { Effect } from 'effect';
 import type { RecordTakenOf } from '../../../contracts/record-taken.contract.ts';
 import { ownOpened } from '../../core/own-bytes.ts';
 import { RunnerError } from '../error.ts';
-import { removeWhole } from '../forget.ts';
+import { givenBack, removeWhole } from '../forget.ts';
 import type { SpawnRequest } from '../seam.ts';
 import type { RecordFolders } from '../transcript.ts';
 import { claudeFolderPrepared } from './folder.ts';
@@ -86,10 +86,13 @@ const comparedWith = (kept: string | undefined, left: string) => {
   return withOwn(kept, (ours) => withOwn(left, (theirs) => beginsWith(ours, theirs))) === true ? 'holds' : 'differs';
 };
 
+/** The name a file is written under beside its place: the host's own and short, since a session's may be as long as a name can be. */
+const TAKING = '.taking';
+
 /** The regular file `from` copied to `to`, written beside it and renamed over what is there. */
 const fileCopied = (from: string, to: string) =>
   withOwn(from, (fd) => {
-    const next = `${to}.taking`;
+    const next = path.join(path.dirname(to), TAKING);
     fs.rmSync(next, { recursive: true, force: true });
     const out = fs.openSync(next, 'wx', 0o600);
     try {
@@ -114,14 +117,30 @@ const folderAt = (to: string) => {
   fs.mkdirSync(to, { recursive: true, mode: 0o700 });
 };
 
-/** Every regular file of the folder `from` copied into `to`, folder by folder; a link and anything else passed over. */
+/** `copy` done, or passed over where the host's folder makes the path longer than one can be. */
+const unlessTooLong = (copy: () => void) => {
+  try {
+    copy();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENAMETOOLONG') throw err;
+  }
+};
+
+/**
+ * Every regular file of the folder `from` copied into `to`, folder by folder; a link and anything else passed over. Where `to` holds a
+ * folder under a file's name, or the other way round, what it holds is replaced, as a file is by its next version.
+ */
 const folderCopied = (from: string, to: string) => {
   if (!isFolder(from)) return;
   folderAt(to);
   for (const entry of unlessUnreadable(() => fs.readdirSync(from, { withFileTypes: true })) ?? []) {
     const [source, target] = [path.join(from, entry.name), path.join(to, entry.name)];
-    if (entry.isDirectory()) folderCopied(source, target);
-    else if (entry.isFile()) fileCopied(source, target);
+    if (entry.name === TAKING || (!entry.isDirectory() && !entry.isFile())) continue;
+    unlessTooLong(() => {
+      if (isFolder(target) !== entry.isDirectory()) removeWhole(target);
+      if (entry.isDirectory()) folderCopied(source, target);
+      else fileCopied(source, target);
+    });
   }
 };
 
@@ -138,10 +157,25 @@ const conversationCopied = (from: string, to: string) => {
 /** Where the transcript `file` goes under the config folder `folder`: the same project's folder. */
 const under = (folder: string, file: string) => path.join(folder, 'projects', path.basename(path.dirname(file)), path.basename(file));
 
+/** Where the folder `sessionFolder` is made anew, and where the one it replaces is put aside: beside it, each renamed whole. */
+const besideFolder = (sessionFolder: string) => ({ next: `${sessionFolder}.next`, old: `${sessionFolder}.old` });
+
+/**
+ * A replacement of `sessionFolder` cut short settled, once nothing of its session runs: the new one put in place where the old was
+ * already aside, for it is whole then, and what is left beside it removed. The modes a session took off its folders are given back first.
+ */
+const replacementSettled = (sessionFolder: string) => {
+  if (!isFolder(path.dirname(sessionFolder))) return;
+  givenBack(path.dirname(sessionFolder));
+  const { next, old } = besideFolder(sessionFolder);
+  if (isFolder(next) && fs.lstatSync(sessionFolder, { throwIfNoEntry: false }) === undefined) fs.renameSync(next, sessionFolder);
+  for (const left of [next, old]) removeWhole(left);
+};
+
 /**
  * The config folder the session of `r` runs under made ready on the host, before it starts. A walled one's own is made anew, holding the
  * trust the host's folder holds, no server and no other key, and the conversation it resumes: the one in the folder it had already, for a
- * session taken up again, else the host's. It is made beside and put in place whole, so one cut short loses no conversation. A session of
+ * session taken up again, else the host's. It is made beside, and put in place by two renames, so one cut short at any point loses no conversation. A session of
  * no wall runs under its harness folder, prepared as it is (`claudeFolderPrepared`). Throws where the folder cannot be written.
  * @param r The spawn request the session is started on.
  * @param resumed The Claude Code session it resumes; the request's own unless given.
@@ -154,15 +188,16 @@ export const claudeFolderReady = (r: SpawnRequest, resumed: string | undefined =
     if (resumed) claudeTranscriptCarried(harnessFolder, resumed);
     return;
   }
-  const next = `${sessionFolder}.next`;
-  if (isFolder(next) && !isFolder(sessionFolder)) fs.renameSync(next, sessionFolder);
-  removeWhole(next);
+  replacementSettled(sessionFolder);
+  const { next, old } = besideFolder(sessionFolder);
   fs.mkdirSync(next, { recursive: true, mode: 0o700 });
   claudeTrustGiven(claudeConfigFile(harnessFolder), claudeConfigFile(next));
   const from = resumed ? claudeTranscriptFile(resumed, { sessionFolder, harnessFolder }) : undefined;
+  if (from?.startsWith(sessionFolder + path.sep)) fs.chmodSync(from, 0o600);
   if (from !== undefined) conversationCopied(from, under(next, from));
-  removeWhole(sessionFolder);
+  if (fs.lstatSync(sessionFolder, { throwIfNoEntry: false }) !== undefined) fs.renameSync(sessionFolder, old);
   fs.renameSync(next, sessionFolder);
+  removeWhole(old);
 };
 
 /**
@@ -192,14 +227,17 @@ export const leftRecordOf = (folders: RecordFolders, id: string | undefined, res
 /**
  * The conversation of a session that has ended taken back into the host's folder, by `recordTaken`, and the session's folder removed; kept
  * where the record is left, since it is then the only copy. Answers what became of the record, undefined where the session left none.
- * Harmless when repeated. Throws where the host's folder cannot be written.
+ * Harmless when repeated. The modes the session took off its folders are given back first, but for a copy alone, whose session may still
+ * run: what it made unreadable is then no record yet. Throws where the host's folder cannot be written.
  * @param left What the session left.
  * @param copyAlone Whether the session's folder stays, for a session nobody has seen the last process of yet.
  */
 export const recordsTaken = (left: LeftRecord, copyAlone = false) => {
   const { sessionFolder, harnessFolder, id, resumed } = left;
+  if (!copyAlone) replacementSettled(sessionFolder);
   if (![path.dirname(sessionFolder), sessionFolder].every(isFolder)) return undefined;
   const found = id === undefined ? undefined : claudeOwnTranscript(sessionFolder, id);
+  if (found !== undefined && !copyAlone) fs.chmodSync(found, 0o600);
   const kept = id === undefined || found === undefined ? undefined : claudeTranscriptFile(id, { harnessFolder });
   const done = found === undefined ? undefined : recordTaken(comparedWith(kept, found), resumed);
   if (found !== undefined && done === 'take')

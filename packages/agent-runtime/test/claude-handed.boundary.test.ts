@@ -253,6 +253,20 @@ describe('the conversation of a walled job, through its runner', () => {
     fs.writeFileSync(path.join(dir, 'end'), '');
   });
 
+  for (const verb of ['release', 'forget'] as const)
+    test(`a job whose session took the modes off its folders and its transcript has it taken back at its ${verb}`, WAITED, async (t) => {
+      const { dir, harnessFolder, ops, spawn, state, release, own, recordIn } = runner(t);
+      for (const file of ['over', 'end']) fs.writeFileSync(path.join(dir, file), '');
+      await spawn('ae/t/1');
+      await until(t, async () => (await state('ae/t/1')) === 'completed', 'the job completed', { everyMs: 50 });
+      const record = recordIn(own('ae/t/1'));
+      const shut = [record, path.dirname(record), path.dirname(path.dirname(record)), own('ae/t/1'), path.dirname(own('ae/t/1'))];
+      for (const at of shut) fs.chmodSync(at, 0);
+      if (verb === 'release') await until(t, async () => Exit.isSuccess(await release('ae/t/1')), 'the job released', { everyMs: 50 });
+      else await Effect.runPromise(ops.forget({ name: 'ae/t/1' }, { dry: false }));
+      assert.deepEqual([fs.existsSync(recordIn(harnessFolder)), fs.existsSync(own('ae/t/1'))], [true, false]);
+    });
+
   test('a job started before it had a folder of its own is read to its end in the host’s, and its release leaves that be', async (t) => {
     const { root, harnessFolder, said, release, recordIn } = runner(t);
     const file = path.join(root, 'runs', 'claude', 'ae_t_1.json');

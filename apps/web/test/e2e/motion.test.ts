@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
 import { scratch } from 'test-kit/scratch';
 import { WAITED } from '../waits.ts';
-import { boxOf, caught, COMES_MS, met, same, watched } from './caught.ts';
+import { boxOf, caught, COMES_MS, met, pageSlides, same, watched } from './caught.ts';
 import { atRest } from './checks.ts';
 import { builtIds, openStory, serveBuilt, storybookFor } from './stories/built.ts';
 
@@ -707,6 +707,37 @@ test(
     }
   },
 );
+
+/** What grows in place on the Catalogs pages, by its story, its press and the window's width: the FAB, Remove on a card, and on a page. */
+const GROWS = [
+  ['store-addcatalog--grown', 'Add a catalog', 1707],
+  ['store-addcatalog--grown', 'Add a catalog', 390],
+  ['store-addcatalog--grown', 'Remove acme-market', 1707],
+  ['store-addcatalog--grown', 'Remove acme-market', 390],
+  ['pages-catalogpage--marketplace', 'Remove acme-market', 1707],
+  ['pages-catalogpage--packages-narrow', 'Remove nemia-packages', 390],
+] as const;
+
+test('REFUSED: what grows in place widens the window at a frame of its growth or its fold, wide or narrow', WAITED, async () => {
+  const past: string[] = [];
+  for (const [id, press, width] of GROWS) {
+    const page = await openStory(browser, served.at, 'dark', id);
+    try {
+      await page.setViewportSize({ width, height: 800 });
+      await page.keyboard.press('Escape');
+      await met(page, 'nothing is grown', GROWN, (timeout) => page.locator(GROWN).waitFor({ state: 'detached', timeout }));
+      const grows = await pageSlides(page, () => page.getByRole('button', { name: press }).click());
+      assert.equal(await page.locator(GROWN).count(), 1, `${press} of ${id} has grown at ${width}`);
+      const folds = await pageSlides(page, () => page.keyboard.press('Escape'));
+      assert.equal(await page.locator(GROWN).count(), 0, `${press} of ${id} has folded at ${width}`);
+      const [growing, folding] = [grows, folds].map((frames) => Math.max(...frames.map(({ over }) => over)));
+      if (growing || folding) past.push(`${press} of ${id} at ${width}: ${growing} px growing, ${folding} px folding`);
+    } finally {
+      await page.context().close();
+    }
+  }
+  assert.deepEqual(past, [], 'the window never scrolls sideways');
+});
 
 /** Every animation a stylesheet names in what `within` finds, its own layers and pseudo-elements too: which, for how long, how often. */
 const named = (page: Page, within: string) =>

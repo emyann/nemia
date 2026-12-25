@@ -84,19 +84,14 @@ implement with your words. The landing then merges only the commit whose files y
   place. Empty, the default, holds no run.
 - **acceptAdded** set to `true` asks about added files too. By default a run that only adds a file goes on.
 
-Until you name someone, only you, the owner, can answer. The `admin` role isn't enough. To let someone else answer, bind them to the
-role the add-on brings:
+Until you name someone, only you, the owner, can answer. The `admin` role isn't enough. To let someone else answer, hand them the role
+the add-on brings, and add `--off` to take it back:
 
-```yaml
-apiVersion: nemia/v1
-kind: RoleBinding
-metadata: { name: file-approvers }
-spec:
-  roleRef: { kind: Role, name: file-approver }
-  subjects: [{ kind: User, name: sam }]
+```bash
+nemia bind file-approver sam --factory myapp
 ```
 
-Apply it with `nemia apply -f file-approvers.yaml -n myapp`. The role also lets them approve and send back a step whose gate names no role.
+The role also lets them approve and send back a step whose gate names no role.
 
 When your base branch changed an accepted file too, the merge could mix the two versions. On GitHub, the run takes the base in first, and
 you're asked again if the file's content changed. In your checkout, the run goes back to implement. A path that is also in landingDerives is rebuilt

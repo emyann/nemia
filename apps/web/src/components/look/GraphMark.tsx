@@ -129,8 +129,12 @@ function markPaint(mark: StepMark) {
   return { fill: grey, stroke: grey };
 }
 
-/** An outline with no inside (two chevrons) takes its mark's hue as a stroke of two pixels, and a hollow mark's line as it is. */
-const openPaint = (mark: StepMark) => {
+/**
+ * An outline with no inside (two chevrons)takes its mark's hue as a stroke of two pixels, and a hollow mark's line as it is.
+ * A join that waits is drawn whole, in the page's ink: by its corners alone two small chevrons are no shape at all.
+ */
+const openPaint = (mark: StepMark, kind: NodeKind) => {
+  if (kind === 'join' && mark === 'waits') return { fill: 'none', stroke: INK, strokeWidth: 1.6 };
   const filled: CSSProperties = markPaint(mark);
   return { ...filled, fill: 'none', strokeWidth: filled.fill === 'none' ? 1.6 : 2 };
 };
@@ -160,7 +164,7 @@ function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
         {...base}
         strokeLinejoin="miter"
         strokeWidth={1.6}
-        style={mark === null ? { fill: 'none', stroke: 'currentColor' } : openPaint(mark)}
+        style={mark === null ? { fill: 'none', stroke: 'currentColor' } : openPaint(mark, kind)}
       />
     );
   if (kind === 'card')

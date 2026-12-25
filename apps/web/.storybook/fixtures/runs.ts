@@ -636,7 +636,8 @@ const joiningRun = (name: string, brief: string, state: JoinState) => {
       { ...step('join', phase, reason, 'joining', join.words), on, join, current: null },
       toCome('edit'),
     ],
-    status: { ...IN_FLIGHT_STATE, state: 'onParts', phase: 'pending', reason: 'Waiting', on: 'parts', graph: JOIN_GRAPH, joining: joiningOf(join) },
+    status: { ...IN_FLIGHT_STATE, state: 'onParts', phase: 'pending',
+      atWork: { ms: 1_320_000, since: null, endedAt: before(60) }, reason: 'Waiting', on: 'parts', graph: JOIN_GRAPH, joining: joiningOf(join) },
   });
 };
 
@@ -657,6 +658,7 @@ const ASKING_PART = run({
     moving: false,
     waitingOnYou: ['draft'],
     waitingOnYouWords: ['approve draft'],
+    atWork: { ms: 840_000, since: null, endedAt: before(20) },
     gates: [{ step: 'draft' }],
   },
 });

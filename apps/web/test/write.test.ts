@@ -225,7 +225,10 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
       spec: {},
       status: { state: 'filed', runs: [], inPlay: true, phase: 'notStarted', asks: [], followedBy: [], chained: false },
     };
-    answering(t, { ...card, status: { state: 'parked', runs: [], inPlay: true, phase: 'notStarted', asks: [], followedBy: [], chained: false } });
+    answering(t, {
+      ...card,
+      status: { state: 'parked', runs: [], inPlay: true, phase: 'notStarted', asks: [], followedBy: [], chained: false },
+    });
     await assert.rejects(
       queueCard({ name: 'a', factory: null }),
       unread('POST /api/namespaces/default/cards/a/queue', ['status', 'state'], { input: 'parked' }),

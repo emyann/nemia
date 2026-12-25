@@ -446,6 +446,23 @@ export const WideAtNarrow: Story = {
   },
 };
 
+/** Every kind of node in a 360 pixel column, the join last: reached inside the graph's own box, the page still. */
+export const AlphabetNarrow: Story = {
+  args: { size: 'm' },
+  render: ({ size }) => (
+    <div data-column style={{ width: 360, background: 'var(--md-sys-color-surface-container-low)', padding: 16 }}>
+      <GraphMark size={size} workflow={workflowOf('alphabet')} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const join = canvasElement.querySelector('[data-node][data-kind="join"]')!;
+    join.scrollIntoView({ inline: 'end' });
+    const column = canvasElement.querySelector('[data-column]')!.getBoundingClientRect();
+    await expect(join.getBoundingClientRect().right, 'the join is reached').toBeLessThanOrEqual(column.right);
+    await expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
 /**
  * That the dotted line from what starts the workflow meets its first node's outline: its right end within a pixel and a half of the
  * outline's left edge, the node it meets the one at the line's height furthest left.

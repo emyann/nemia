@@ -89,10 +89,11 @@ describe('withClaudeHanded: a walled session is handed copies of its own sign-in
     assert.deepEqual(fs.readdirSync(path.join(root, 'claude-login')), []);
   });
 
-  test('where macOS keeps the sign-ins in its Keychain, the request is as it was', async () => {
+  test('where macOS keeps the sign-ins in its Keychain, no copy is made', async () => {
     const { root, at, request } = machine();
-    assert.equal(await withClaudeHanded({ ...at, platform: 'darwin' }, request), request);
-    assert.deepEqual(fs.readdirSync(root), []);
+    const given = await withClaudeHanded({ ...at, platform: 'darwin' }, request);
+    assert.deepEqual([given.credentialsFolder, given.mcpTokenFiles], [undefined, undefined]);
+    assert.deepEqual(fs.readdirSync(root), ['claude-folder']);
   });
 });
 
@@ -155,13 +156,23 @@ describe('the config folder of a walled session is made ready on the host, where
     assert.deepEqual(projectsOf(harnessFolder), { '/srv/own': TRUSTED, '/srv/a': TRUSTED });
   });
 
-  test('a session to resume that ran under the engine’s own folder is carried in', async () => {
+  test('each session runs under a folder of its own, in its run’s, where Claude Code keeps no credentials file too', async () => {
     const { root, at, request } = machine();
-    const { engine } = engineTrusting({});
-    fs.mkdirSync(path.join(engine, 'projects', '-srv'), { recursive: true });
-    fs.writeFileSync(path.join(engine, 'projects', '-srv', 'sess-1.jsonl'), 'words\n');
-    await withClaudeHanded(at, { ...request, resumeFrom: 'sess-1' });
-    assert.equal(fs.readFileSync(path.join(root, 'claude-folder', 'projects', '-srv', 'sess-1.jsonl'), 'utf8'), 'words\n');
+    const long = { ...request, restartPolicy: 'Always' as const };
+    for (const platform of ['linux', 'darwin'] as const) {
+      const [job, held] = [await withClaudeHanded({ ...at, platform }, request), await withClaudeHanded({ ...at, platform }, long)];
+      assert.equal(job.sessionFolder, path.join(root, 'runs', 'claude', 'ae_t_1.own', 'claude'), platform);
+      assert.equal(held.sessionFolder, path.join(root, 'runs', 'attached', 'ae_t_1.own', 'claude'), platform);
+      assert.equal(job.config?.harnessFolder, path.join(root, 'claude-folder'), platform);
+    }
+  });
+
+  test('a session taken up is given its folder again, and never the one its kept request names', async () => {
+    const { root, at, request } = machine();
+    const host = hostBackend();
+    const walled = { ...host, declared: { ...host.declared, walls: true } };
+    const given = await claudeHandedOn(walled, at)({ ...request, sessionFolder: '/old' });
+    assert.equal(given.sessionFolder, path.join(root, 'runs', 'claude', 'ae_t_1.own', 'claude'));
   });
 
   for (const from of ['env', 'secretEnv'] as const) {
@@ -170,7 +181,7 @@ describe('the config folder of a walled session is made ready on the host, where
       plant(entry('login-1'), { [mcpKeyOf('a', A)]: entry('a-1') });
       const config = { ...request.config, [from]: { CLAUDE_CONFIG_DIR: '/x' } };
       const given = await withClaudeHanded(at, { ...request, config });
-      assert.deepEqual([given.config, given.credentialsFolder], [config, undefined]);
+      assert.deepEqual([given.config, given.credentialsFolder, given.sessionFolder], [config, undefined, undefined]);
       assert.equal(readHanded(given.mcpTokenFiles?.a ?? '')?.accessToken, 'a-1', 'its server’s token is handed as to any');
       assert.deepEqual(fs.readdirSync(root), ['claude-tokens']);
     });
@@ -288,7 +299,7 @@ describe('claudeHandedOn: the copies are for a walled session alone', () => {
   test('an unwalled spawn loses a folder its kept request named, and makes no copy', async () => {
     const { root, plant, at, request } = machine();
     plant(entry('login-1'));
-    const given = await claudeHandedOn(hostBackend(), at)({ ...request, credentialsFolder: '/old' });
+    const given = await claudeHandedOn(hostBackend(), at)({ ...request, credentialsFolder: '/old', sessionFolder: '/old' });
     assert.deepEqual(given, request);
     assert.deepEqual(fs.readdirSync(root), []);
   });

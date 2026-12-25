@@ -12,9 +12,9 @@
  * so a copy is removed and its folder never. A copy only follows Claude Code's file: what is due is refreshed by Claude Code itself, run
  * outside the wall on its own file, and copied again. Everything is worked out from what is on disk, so a restart loses nothing.
  *
- * A walled task with no harness folder runs under `<root>/claude-folder`: the engine's own config folder is the one that holds the file.
- * What a config folder takes from the engine's own (the trust of folders, the transcript of a session to resume) is taken here, on the
- * host: a job prepares its folder inside its wall, where the engine's own is not there to read.
+ * Beside them, a walled session is told the config folder of its own it runs under (`SpawnRequest.sessionFolder`), in its run's own folder,
+ * and the host's folder it is made ready from and taken back into (`taken.ts`): the task's harness folder, `<root>/claude-folder` where it
+ * names none, given here the trust the engine's own file gives.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,16 +23,18 @@ import type { HandedStepOf } from '../../../contracts/claude-handed.contract.ts'
 import { replaceFile } from '../../core/replace.ts';
 import { setsFolderVariable, type HarnessArgs } from '../args.ts';
 import type { Backend } from '../backend.ts';
+import { runPathOf } from '../detached/detached.ts';
 import type { HandedToken } from '../mcp-handed.ts';
 import { claudeExecutableOf, SIGN_IN_FOLDER } from '../mcp-sign-in.ts';
 import { claudeMcpStatus } from '../mcp-state.ts';
 import { REFRESH_MARGIN_MS, tokenFileOf } from '../mcp-token.ts';
 import { everyMcpServer } from '../mcp.ts';
 import type { RemoteMcpServer, SpawnRequest } from '../seam.ts';
-import { claudeCredentialsHome, claudeFolderPrepared, forgetHeldNeedsAuth } from './folder.ts';
+import { ownFolderOf } from '../detached/own-folder.ts';
+import { filesOf } from './attached-file.ts';
+import { claudeCredentialsHome, forgetHeldNeedsAuth } from './folder.ts';
 import { claudeQuota, TOKEN_VARIABLE } from './quota.ts';
-import { claudeTranscriptCarried } from './transcript.ts';
-import { claudeConfigFile, claudeTrustFollowed } from './trust.ts';
+import { claudeConfigFile, claudeSeeded, claudeTrustFollowed } from './trust.ts';
 import { claudeKeepsFile, claudeStored, CREDENTIALS_FILE, mcpKeyOf, type StoredToken } from './store.ts';
 
 /**
@@ -50,8 +52,8 @@ export const handedStepOf: HandedStepOf = (kept, handed, now, marginMs) => {
 };
 
 /**
- * The folders under the engine's root: the login's copy, the servers' copies, the config folder of a walled task that names none, and the
- * one a refresh runs under outside the wall, which no session is granted, so none can plant what that Claude Code reads.
+ * The folders under the engine's root: the login's copy, the servers' copies, the host's config folder for a walled task that names none,
+ * and the one a refresh runs under outside the wall, which no session is granted, so none can plant what that Claude Code reads.
  */
 const LOGIN_FOLDER = 'claude-login';
 const TOKENS_FOLDER = 'claude-tokens';
@@ -299,19 +301,22 @@ const serverHandings = (at: ClaudeHandedAt, cwd: string, config: HarnessArgs | u
     return [{ name, server, key, copy, ask: (stop: AbortSignal) => (at.asks ?? ASKS).server(at, name, server, stop) }];
   });
 
+/** The session's config folder, by its name in its run's own folder. */
+const SESSION_FOLDER = 'claude';
+
 /**
- * The config folder a walled session runs under, made ready on the host: the task's own, given the trust the engine's file gives; else the
- * runtime's, whose trust is the engine's and no more, known by its path since a kept request names it at a take-up; none where the task's
- * `env` names one. The session to resume is carried into it.
+ * The host's config folder and the session's own a walled session is started on: neither where the task's `env` names one. The host's is
+ * the task's, given the trust the engine's file gives; else the runtime's, whose trust is the engine's and no more, known by its path since
+ * a kept request names it at a take-up. The session's is in its run's own folder: a held session's, which is long-lived, or a job's.
  */
-const configFolderFor = (root: string, { config, resumeFrom }: SpawnRequest) => {
-  if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return undefined;
+const foldersFor = (root: string, { name, config, restartPolicy }: SpawnRequest) => {
+  if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return {};
   const ours = path.join(root, CONFIG_FOLDER);
-  const folder = config?.harnessFolder ?? ours;
-  if (folder === ours) claudeTrustFollowed(claudeConfigFile(folderMade(ours)));
-  else claudeFolderPrepared(folder, []);
-  if (resumeFrom) claudeTranscriptCarried(folder, resumeFrom);
-  return folder;
+  const harnessFolder = config?.harnessFolder ?? ours;
+  if (harnessFolder === ours) claudeTrustFollowed(claudeConfigFile(folderMade(ours)));
+  else claudeSeeded(claudeConfigFile(harnessFolder));
+  const own = restartPolicy === 'Always' ? filesOf(root, name).own : ownFolderOf(runPathOf({ name: 'claude' }, root, name));
+  return { config: { ...config, harnessFolder }, sessionFolder: path.join(own, SESSION_FOLDER) };
 };
 
 /** Whether the task's own `env` says where its sessions sign in from, so that no login is handed to them. */
@@ -319,18 +324,18 @@ const signsInElsewhere = (config: HarnessArgs | undefined) =>
   setsFolderVariable(config, 'CLAUDE_CONFIG_DIR') || setsFolderVariable(config, 'CLAUDE_SECURESTORAGE_CONFIG_DIR');
 
 /**
- * `r` as a walled session is started on it: the folder its login is read from, a config folder of the runtime's where its task names none,
- * and the token file of each of its servers a person signed in to by the browser, what is due refreshed first. A token the runtime holds
- * itself (`tokened`) wins, and so does a folder the task's `env` names. Where Claude Code keeps no file (macOS), `r` as it was. Its filed
- * `config` is not changed. Rejects where a copy cannot be written, which starts nothing.
+ * `r` as a walled session is started on it: the config folder of its own, the host's it is made ready from, the folder its login is read
+ * from, and the token file of each of its servers a person signed in to by the browser, what is due refreshed first. A token the runtime
+ * holds itself (`tokened`) wins, and so does a folder the task's `env` names. Where Claude Code keeps no file (macOS), its two folders
+ * alone. Its filed `config` is not changed. Rejects where a copy cannot be written, which starts nothing.
  * @param at Where the copies are made and how Claude Code is asked.
  * @param r What a harness is asked to start.
  */
 export const withClaudeHanded = async (at: ClaudeHandedAt, r: SpawnRequest) => {
-  if (!claudeKeepsFile(at.platform)) return r;
+  const folders = foldersFor(at.root, r);
+  if (!claudeKeepsFile(at.platform)) return { ...r, ...folders } satisfies SpawnRequest;
   const stored = claudeStored();
   const credentialsFolder = signsInElsewhere(r.config) ? undefined : folderMade(at.root, LOGIN_FOLDER);
-  const harnessFolder = configFolderFor(at.root, r);
   const servers = serverHandings(at, r.cwd, r.config).filter(
     ({ name, key }) => !Object.hasOwn(r.mcpTokenFiles ?? {}, name) && stored.server(key) !== undefined,
   );
@@ -340,7 +345,7 @@ export const withClaudeHanded = async (at: ClaudeHandedAt, r: SpawnRequest) => {
   const files = servers.flatMap(({ name, copy }) => (fs.existsSync(copy.file) ? [[name, copy.file] as const] : []));
   return {
     ...r,
-    ...(harnessFolder === undefined ? {} : { config: { ...r.config, harnessFolder } }),
+    ...folders,
     ...(credentialsFolder === undefined ? {} : { credentialsFolder }),
     ...(files.length === 0 ? {} : { mcpTokenFiles: { ...r.mcpTokenFiles, ...Object.fromEntries(files) } }),
   } satisfies SpawnRequest;
@@ -348,13 +353,13 @@ export const withClaudeHanded = async (at: ClaudeHandedAt, r: SpawnRequest) => {
 
 /**
  * What each Claude Code spawn passes through, a take-up included: `withClaudeHanded` where the backend walls the session now, and
- * otherwise the request as it is, less a folder a request kept in a run file names from when it was written. An unwalled session reads
- * Claude Code's own file.
+ * otherwise the request as it is, less the two folders a request kept in a run file names from when it was written, which are worked out
+ * again. An unwalled session reads Claude Code's own file.
  * @param backend Where the session runs, asked at each spawn; absent, the host's, which has no wall.
  * @param at Where the copies are made and how Claude Code is asked.
  */
 export const claudeHandedOn = (backend: Backend | undefined, at: ClaudeHandedAt) => (r: SpawnRequest) => {
-  const { credentialsFolder: _, ...rest } = r;
+  const { credentialsFolder: _, sessionFolder: __, ...rest } = r;
   return backend?.declared.walls === true ? withClaudeHanded(at, rest) : Promise.resolve<SpawnRequest>(rest);
 };
 

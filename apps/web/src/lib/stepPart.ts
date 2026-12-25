@@ -19,6 +19,7 @@ import { fieldReadOf, widgetOf, type FieldWidget } from 'objects';
 import { meaningOf } from './meaning.ts';
 import { durationWords } from './duration.ts';
 import { whenWords } from './runWords.ts';
+import { cardsSaid } from './cardWords.ts';
 import { stateDrawn, stepState, waitsOnPerson, type StepState } from './status.ts';
 import { stateWordsOf } from './words.ts';
 import { stepQueuedSaid } from './queued.ts';
@@ -414,8 +415,8 @@ const modelOf = (row: HeadInput['run']['steps'][number] | undefined, own: StepVi
   own?.filed?.model ?? own?.spec?.model ?? row?.spec?.model ?? 'none';
 
 /**
- * The head of the step `step` of `run`: what the run's row knows at once (its state, its agent or the conditions it waits on, its
- * model), and once the run's own answer
+ * The head of the step `step` of `run`: what the run's row knows at once (its state, or what a card
+ * node did to its cards, its agent or the conditions it waits on, its model), and once the run's own answer
  * is read, its tries, time, facts, spend, check, gate and note — each `none` until then, or where it does not apply, as a wait node's
  * spend, which runs no session.
  */
@@ -425,7 +426,7 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
   const state = stepState(codes, run.cancelledAt !== null, run.holding != null);
   const own = detail?.steps.find((s) => s.name === step);
   const kind = kindOf(codes.phase, state, own !== undefined && (own.taskId !== null || (own.current?.try ?? 0) > 1));
-  const word = stateWordsOf(state, codes.on, run.holding != null).rail;
+  const word = cardsSaid(row?.sent) ?? stateWordsOf(state, codes.on, run.holding != null).rail;
   const names = waitNamesOf(row, own);
   const isWait = names.length > 0;
   return {

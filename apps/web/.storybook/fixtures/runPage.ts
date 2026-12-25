@@ -44,7 +44,7 @@ const capped = (step: StepView, spent: number, cap: number) => ({
 });
 
 /** The run `r-1` of `steps`, whose graph is the steps in a line, `nodes` naming the kind of any that is no plain step. */
-const runOfSteps = (steps: readonly StepView[], nodes: Record<string, { kind: 'workflow'; workflow: string }>, over: Partial<RunDetail>) => {
+const runOfSteps = (steps: readonly StepView[], nodes: Record<string, { kind: 'workflow'; workflow: string } | { kind: 'card' }>, over: Partial<RunDetail>) => {
   const base = runOf(steps[0]);
   return {
     ...base,
@@ -97,7 +97,7 @@ export const HANDS_ON = runOfSteps(
       sent: { cards: [{ card: 'c-1', act: 'create' as const }, { card: 'c-2', act: 'create' as const }], at: '2026-10-12T17:30:00.000Z' },
     },
   ],
-  { 'to-build': { kind: 'workflow', workflow: 'build' }, 'file-cards': { kind: 'workflow', workflow: 'cards' } },
+  { 'to-build': { kind: 'workflow', workflow: 'build' }, 'file-cards': { kind: 'card' } },
   { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } },
 );
 

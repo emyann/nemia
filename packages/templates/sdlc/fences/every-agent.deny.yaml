@@ -2,7 +2,7 @@
 # whatever else of the home it is not given, so a rule stays here only where the wall does not hold what it refuses, and says why beside it.
 # Every agent runs in auto mode: the harness's classifier judges each call, and no
 # allow list bounds it, so this list is short and holds only what reaches past the step — another session, another run, the base branch, the
-# harness's own settings. A rule here stops a call whose harm another run or a person would meet; what an agent should not do in its own
+# workspace's own harness settings. A rule here stops a call whose harm another run or a person would meet; what an agent should not do in its own
 # workspace is said in its instructions, never added here. A deny matches a command as typed: one the shell rejoins passes it.
 #
 # Messages, schedules and triggers that reach past the step's own session.
@@ -28,11 +28,9 @@
 - Bash(claude *--bg*)
 - Bash(claude *--background*)
 - Bash(claude *remote-control*)
-# A harness's settings, whose allows would widen this fence for every later session. The wall lets a session write its workspace and the
-# harness's own folder, where its sign-in is kept, and the person's own sessions read these files outside it.
+# The workspace's own harness settings, which git ignores and whose allows would widen this fence for every later session there. The wall
+# lets a session write its workspace, so it does not hold them. The harness's config folder needs no rule: each session has its own.
 - Edit(//**/.claude/settings.local.json)
-- Edit(~/.claude/settings.json)
-- Edit(~/.claude.json)
 # GitHub's merge, its approval, its writes of files behind the run's branch, and its run trigger: the landing program merges, a person
 # or the review step judges, the run's scripts push, and the ci-watch program re-runs.
 - mcp__github__merge_pull_request

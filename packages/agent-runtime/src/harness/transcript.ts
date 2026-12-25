@@ -6,7 +6,18 @@
 import { Option, Schema } from 'effect';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { promisify } from 'node:util';
+import { ownOpened } from '../core/own-bytes.ts';
 import type { TranscriptCursor, TranscriptEvent } from './seam.ts';
+
+/**
+ * The folders a run's harness keeps its record of the session in, as its run file names them, in the order they are looked in: the
+ * session's own (`SpawnRequest.sessionFolder`), the session's word throughout, then the host's (`config.harnessFolder`). Each absent where
+ * the run had none.
+ */
+export type RecordFolders = { readonly sessionFolder?: string | undefined; readonly harnessFolder?: string | undefined };
+
+const readAt = promisify(fs.read);
 
 /** A line's text decoded as JSON, or none where it is not. */
 const jsonOf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -55,7 +66,10 @@ export const isoTime = (t: unknown) => {
  * never splits one. A cursor is taken only while the file still holds, just before its offset, the bytes it
  * was given at — so a file that shrank, or was replaced, is read again from the start, rather than from
  * the middle of something else or as nothing for ever. A line that is not JSON is passed over. No file
- * is no events and a cursor at the start. A cursor no read gave is refused: it is somebody's bug.
+ * is no events and a cursor at the start. What is there and is no regular file refuses the read, never read as nothing said: a session may
+ * write the folder, so no link is followed and no FIFO waited on (`ownOpened`). It is opened before anything is waited for,
+ * so a file its caller has just found is the one read, though the host takes it back meanwhile. A cursor no read gave is
+ * refused: it is somebody's bug.
  * @param file The transcript's path, or undefined (or empty) where there is none, which reads no events.
  * @param after The cursor the last read gave, or undefined to read from the start.
  * @param eventsOf Reads one parsed line as events, given the line, the byte offset it starts at and the file.
@@ -71,20 +85,18 @@ export const readTranscript = async (
     );
   }
   if (!file) return noTranscript();
-  let handle: fs.promises.FileHandle;
-  try {
-    handle = await fs.promises.open(file, 'r');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return noTranscript();
-    throw e;
+  const fd = ownOpened(file);
+  if (fd === undefined) {
+    if (fs.lstatSync(file, { throwIfNoEntry: false }) === undefined) return noTranscript();
+    throw new Error(`the transcript ${file} is no regular file, so it cannot be read: move aside what is there, then read again.`);
   }
   try {
-    const { size } = await handle.stat();
+    const { size } = fs.fstatSync(fd);
     const bytes = async (from: number, to: number) => {
       const buf = Buffer.alloc(Math.max(0, to - from));
       let got = 0;
       while (got < buf.length) {
-        const { bytesRead } = await handle.read(buf, got, buf.length - got, from + got);
+        const { bytesRead } = await readAt(fd, buf, got, buf.length - got, from + got);
         if (bytesRead === 0) break;
         got += bytesRead;
       }
@@ -104,6 +116,6 @@ export const readTranscript = async (
     const offset = from + read;
     return { events, cursor: offset === 0 ? START : cursorOf(offset, await tailBefore(offset)) };
   } finally {
-    await handle.close();
+    fs.closeSync(fd);
   }
 };

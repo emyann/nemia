@@ -2086,7 +2086,7 @@ describe("a run's own folder, which its session writes", () => {
       const { run, ops } = jobIn('done');
       closed(run);
       assert.ok(diskBytesOf(`${run}.own`) !== undefined, 'measured by what of it reads');
-      await Effect.runPromise(ops.forget!({ name: 'ae/f1/1' }, { dry: false }));
+      await Effect.runPromise(ops.forget({ name: 'ae/f1/1' }, { dry: false }));
       assert.deepEqual(fs.readdirSync(path.dirname(run)), [], mode.toString(8));
       closed(run);
       assert.deepEqual(fs.readdirSync(ownFolderMade(run, 'closeout.json')), [], mode.toString(8));
@@ -2103,7 +2103,7 @@ describe("a run's own folder, which its session writes", () => {
     fs.writeFileSync(`${run}.own/deep/file`, 'its own');
     fs.symlinkSync(kept, `${run}.own/link`);
     fs.symlinkSync(path.join(kept, 'gone'), `${run}.dangling`);
-    const forgotten = await Effect.runPromise(ops.forget!({ name: 'ae/f1/1' }, { dry: false }));
+    const forgotten = await Effect.runPromise(ops.forget({ name: 'ae/f1/1' }, { dry: false }));
     assert.deepEqual(
       [...forgotten.files].sort(),
       ['.dangling', '.json', '.own'].map((end) => `${run}${end}`),

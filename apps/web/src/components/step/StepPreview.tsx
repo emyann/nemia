@@ -38,7 +38,8 @@ function Glanced({ run, step, asOf }: { run: RailRun; step: string; asOf: Date }
  */
 function Bar({ run, step, asOf, children }: { run: RailRun; step: RailStep; asOf: Date; children: ReactNode }) {
   const bar = useBar();
-  const said = barSaid(step.name, step.state, step.on, run.holding != null);
+  const sent = run.steps.find((one) => one.name === step.name)?.sent;
+  const said = barSaid(step.name, step.state, step.on, run.holding != null, sent);
   return (
     <TooltipTrigger delay={300}>
       <Pressable

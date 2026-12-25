@@ -1,6 +1,6 @@
 /**
- * Which steps an ask that waits is laid on (`asksLaid`). Whether it waits is proved (contracts/pending-ask.contract.ts); the rows it is read
- * from are the api's story (apps/api/src/asks/pending.test.ts).
+ * Which steps an ask that waits is laid on (`asksLaid`). Whether it waits is proved (contracts/pending-ask.contract.ts); the rows it is
+ * read from are the api's story (apps/api/src/asks/pending.test.ts).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

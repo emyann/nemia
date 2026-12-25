@@ -7,21 +7,24 @@ import { stepAnchor } from './asks.ts';
 import { namespaceOf } from './factories.ts';
 import { byAge, titleOf } from './factory.ts';
 import { joinSaid } from './joinSays.ts';
+import { sentOf, type Sent } from './sent.ts';
 
 /**
  * A run the waiting bar lists: its id, its title (`titleOf`), the factory it is in (`namespaceOf`), what it waits for in the package's
- * words, and the step waiting at its gate, null for a run that waits on a person for anything else.
+ * words, the step waiting at its gate, null for a run that waits on a person for anything else, and whether all it waited for is
+ * answered and sent, the run not having picked it up yet.
  */
-export type BellRow = { run: string; title: string; factory: string; waitsFor: string[]; gate: string | null };
+export type BellRow = { run: string; title: string; factory: string; waitsFor: string[]; gate: string | null; sent: boolean };
 
 /**
  * What `run` waits for, in the package's words: each step as the api asks it (`waitingOnYouWords`), a join by its count and its
  * parts that need the person, since the api's line of it names commands, else each by name; the run it waits on
- * that never lands without a person (`waiting.word`); and the hold only a person lifts (`holding.word`).
+ * that never lands without a person (`waiting.word`); and the hold only a person lifts (`holding.word`). Not a step whose answer is `sent`.
  */
-function waitsForOf(run: RunView) {
+function waitsForOf(run: RunView, sent: readonly Sent[]) {
   const asked = run.waitingOnYouWords.length ? run.waitingOnYouWords : run.waitingOnYou;
-  const steps = asked.map((words, i) => {
+  const steps = asked.flatMap((words, i) => {
+    if (sent.some(({ step }) => step === run.waitingOnYou[i])) return [];
     const join = run.steps.find((step) => step.name === run.waitingOnYou[i])?.join;
     return join ? joinSaid(join) : words;
   });
@@ -39,14 +42,19 @@ export const bellRows = (waiting: readonly RunRow[]) =>
     ...waiting
       .filter((run) => !judged(run))
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map((run) => ({ run: run.id, title: run.id, factory: namespaceOf(run.factory), waitsFor: [], gate: null })),
-    ...byAge(waiting.filter(judged)).map((run) => ({
-      run: run.id,
-      title: titleOf(run),
-      factory: namespaceOf(run.factory),
-      waitsFor: waitsForOf(run),
-      gate: run.steps.find((step) => step.approve)?.name ?? null,
-    })),
+      .map((run) => ({ run: run.id, title: run.id, factory: namespaceOf(run.factory), waitsFor: [], gate: null, sent: false })),
+    ...byAge(waiting.filter(judged)).map((run) => {
+      const sent = sentOf(run);
+      const waitsFor = waitsForOf(run, sent);
+      return {
+        run: run.id,
+        title: titleOf(run),
+        factory: namespaceOf(run.factory),
+        waitsFor,
+        gate: run.steps.find((step) => step.approve)?.name ?? null,
+        sent: sent.length > 0 && waitsFor.length === 0,
+      };
+    }),
   ] satisfies BellRow[] as BellRow[];
 
 /**

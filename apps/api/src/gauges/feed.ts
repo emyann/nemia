@@ -147,8 +147,8 @@ export const OPENED: SSEMessage = { event: 'opened', data: '' };
 const ASKS_BEAT = '1 second';
 
 /**
- * The runs with an ask of a person's they have not picked up, each an `asked` event as the stream opens, then the moment an ask is written, before the pass that
- * acts on it writes a line. A read that fails says nothing, and the next beat reads from the same place.
+ * The runs with an ask of a person's they have not picked up, each an `asked` event as the stream opens, then the moment an ask is
+ * written, before the pass that acts on it writes a line. A read that fails says nothing, and the next beat reads from the same place.
  */
 const askedEvents = (beat: Duration.Input) => {
   const at = { head: 0 };
@@ -173,7 +173,8 @@ const askedEvents = (beat: Duration.Input) => {
  * Beside the lines, where the stream has read to every `bookmarkEvery` (`bookmark`), merged in rather than written by a fiber of its own,
  * so the one run of this stream stays the socket's one writer; the tick's first beat is dropped, since it comes at subscription and no
  * bookmark precedes the first line. The merge halts with the lines: a feed that ends or fails ends the stream, bookmarks and all.
- * A stream that follows every line says a person's asks beside them (`askedEvents`); one that selects lines, or reads the feed once, does not.
+ * A stream that follows every line says a person's asks beside them (`askedEvents`); one that selects lines, or reads the feed once,
+ * does not.
  *
  * @param from the id of the feed's row to read from
  * @param selectors the selectors a line must be taken by, none for every line

@@ -120,7 +120,8 @@ const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Sche
 
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
- * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named with why.
+ * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named
+ * with why.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
  * @param told What the duties of its factory's programs are told against.

@@ -546,13 +546,13 @@ test("runAsksOf: a line per ask, each of its kind and step — the result to dec
   const tried = {
     ...asked,
     steps: [
-      { ...asked.steps[0], note: 'try 2 asked', asked: { try: 2, mode: 'fresh' as const, model: null, message: null, stopFirst: false } },
+      { ...asked.steps[0], pendingAsk: { act: 'retry' as const, at: null } },
     ],
   };
   assert.deepEqual(
-    runAsksOf(tried).map((a) => [a.kind, a.line]),
-    [['asked', 'try 2 asked']],
-    'a try asked is noted until the tick files it',
+    kinds(tried),
+    [['sent', 'review']],
+    'an answer sent asks nothing more, and is said until the run picks it up',
   );
   assert.deepEqual(kinds(endingRun()), [['decide', 'ship']], "the ending's approval is the result to decide, and is not asked for twice");
   assert.deepEqual(kinds(needing('running (working)', {}, { waitingOnYou: [] })), [], 'a step at work asks nothing');

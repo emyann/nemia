@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import {
   answersAsk,
   answersOf,
-  askedOf,
   askedSaid,
   checkNamed,
   gateOffered,
@@ -22,6 +21,7 @@ import {
   stepAnchor,
   type Need,
 } from '../src/lib/asks.ts';
+import { sentAt } from '../src/lib/sent.ts';
 import type { RetryMode } from '../src/lib/api/asks.ts';
 import type { RunToDecide } from '../src/lib/api/judged.ts';
 import type { RunDetail } from '../src/lib/runView.ts';
@@ -177,10 +177,11 @@ describe('needOf: what a step needs from a person — its question, its blocked 
     const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
     const sent = step('plan', 'awaiting approval', {
       note,
+      pendingAsk: { act: 'retry', at: null },
       asked: { try: 2, mode: 'continue', model: null, message: 'Store it first.', stopFirst: false },
     });
     assert.deepEqual(answersOf(run([sent], [])), [], 'sent back, its try is asked: nothing left to offer');
-    assert.deepEqual(askedOf(run([sent], []), 'plan'), { try: 2, note }, "its part and the run's asks note it, as any try asked");
+    assert.equal(sentAt(run([sent], []), 'plan')?.face, 'Send back', 'its button says it was sent back');
     assert.equal(stepAnchor('plan'), 'step-plan');
   });
 });
@@ -224,6 +225,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       step('plan', 'succeeded · BLOCKED', {
         needs: 'Which plan?',
         note: 'try 2 asked (--fresh, with your answer) — the next tick files it',
+        pendingAsk: { act: 'retry', at: null },
         asked: { try: 2, mode: 'fresh', model: null, message: 'The small one.', stopFirst: false },
       }),
       step('review', 'rounds exhausted'),
@@ -244,13 +246,9 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       ],
       'a step denied a call under `denials: fail` is offered a try in a new session, with the calls the api named; review, out of rounds, its approval as it stands; plan, its try asked, nothing; and tokens, done, waits on nobody',
     );
-    assert.deepEqual(
-      askedOf(run(steps, waiting), 'plan'),
-      { try: 2, note: 'try 2 asked (--fresh, with your answer) — the next tick files it' },
-      "plan's try asked is a note, not an offer",
-    );
-    assert.equal(askedOf(run(steps, waiting), 'implement'), null, 'none for a step nobody asked a try of');
-    assert.equal(askedOf(run(steps, waiting, '2026-09-14T07:00:00.000Z'), 'plan'), null, 'nor on a run called off');
+    assert.equal(sentAt(run(steps, waiting), 'plan')?.face, 'Answer', "plan's answer is sent: its button says so, and offers nothing");
+    assert.equal(sentAt(run(steps, waiting), 'implement'), null, 'none for a step nobody answered');
+    assert.equal(sentAt(run(steps, waiting, '2026-09-14T07:00:00.000Z'), 'plan'), null, 'nor on a run called off');
     assert.deepEqual(
       offersOf(run([steps[0]], [])),
       [],
@@ -312,10 +310,11 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
     const asked = step('held', 'needs-human', {
       lastLine: LOGIN,
       note,
+      pendingAsk: { act: 'retry', at: null },
       asked: { try: 2, mode: 'continue', model: null, message: null, stopFirst: true },
     });
     assert.deepEqual(offersOf(run([asked], [])), [], 'once asked, nothing is left to offer');
-    assert.deepEqual(askedOf(run([asked], []), 'held'), { try: 2, note }, 'the note of its try, as for any try asked');
+    assert.equal(sentAt(run([asked], []), 'held')?.face, 'Try again', 'its ask is sent, as any');
     assert.deepEqual(
       needsOf(run([asked], [])),
       [{ step: 'held', kind: 'harness', waitingFor: null, lastLine: LOGIN }],
@@ -519,10 +518,11 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     const asked = step('tokens', 'over budget $4.25 of $3', {
       raise: byTry,
       note,
+      pendingAsk: { act: 'retry', at: null },
       asked: { try: 3, mode: 'continue', model: null, message: null, stopFirst: false },
     });
     assert.deepEqual(offersOf(run([asked], [])), [], 'once its raise is asked, nothing is left to offer');
-    assert.deepEqual(askedOf(run([asked], []), 'tokens'), { try: 3, note });
+    assert.equal(sentAt(run([asked], []), 'tokens')?.face, 'Try again');
     assert.deepEqual(
       offersOf(run([step('tokens', 'over budget $4.25 of $3', { raise: byTry })], ['tokens'], '2026-09-15T07:00:00.000Z')),
       [],

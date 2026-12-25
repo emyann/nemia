@@ -1,10 +1,10 @@
 /**
  * What a step asks of a person, in its part: the run's page's own parts, never a copy, picked as her chat picks them (`broughtPart`): its
  * gate answered (`Gate`); the Decide section's row for its answer
- * (`AnswerRow`); Continue for a session the harness blocked; the note of a try already asked (`AskedRow`); else, in words, what it needs,
+ * (`AnswerRow`); Continue for a session the harness blocked; else, in words, what it needs,
  * the calls its harness denied, and what it waits for. On the graph's node, one line of it.
  */
-import { askedOf, offersOf, type Answer } from '@/lib/asks';
+import { offersOf, type Answer } from '@/lib/asks';
 import { broughtFacts, broughtPart } from '@/lib/brought';
 import { ink } from '@/lib/meaning';
 import { askOf } from '@/lib/runAsks';
@@ -13,7 +13,6 @@ import type { PartSize, StepPartModel } from '@/lib/stepPart';
 import { cn } from '@/lib/utils';
 import { AnswerRow, Continue } from '../../gate/Decide';
 import { Gate } from '../../gate/Gate';
-import { AskedRow } from '../../gate/Questions';
 import { Markdown } from '../../markdown/Markdown';
 import { Body } from '@/components/ui/ds';
 
@@ -56,13 +55,6 @@ function Answered({ run, step, asks }: { run: RunDetail; step: StepView; asks: A
     return (
       <ul className="space-y-3">
         <AnswerRow runId={run.id} offer={offer} line={step.commands[offer.kind]} />
-      </ul>
-    );
-  const asked = askedOf(run, step.name);
-  if (part === 'asked' && asked)
-    return (
-      <ul>
-        <AskedRow step={step.name} said={asked.note ?? `try ${asked.try} asked`} />
       </ul>
     );
   return <Words asks={asks} />;

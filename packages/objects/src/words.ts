@@ -1406,7 +1406,8 @@ export type StatsInsightAction = (typeof STATS_INSIGHT_ACTIONS)[number];
 
 /**
  * The events of the feed's stream: `opened`, the first, sent the moment it opens so a proxy hands its head on, which every reader skips; a
- * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); a person's ask of a run the run has not picked up (`asked`), which is no line; where it has read to (`bookmark`); a label query's
+ * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); a person's ask the run has not picked up (`asked`),
+ * which is no line; where it has read to (`bookmark`); a label query's
  * hint (`hint`); a read that failed and the read after it (`unreadable`, `readable`); and a cursor that expired, the stream
  * starting again from the feed's end (`expired`).
  */

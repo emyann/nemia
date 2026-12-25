@@ -451,7 +451,8 @@ const feedSaid = <E extends FeedStreamEventName, D extends Schema.Top>(event: E,
 
 /**
  * One event of the feed's stream, by its name (`FEED_STREAM_EVENTS`), its data the JSON of what it says: a line as the feed wrote it
- * (`FeedStreamLine`) with its id the cursor after it; a person's ask of a run (`FeedStreamAsked`), which is no line and has no id; a hint (`FeedStreamHint`); a failed read (`FeedStreamUnreadable`); `{}` for
+ * (`FeedStreamLine`) with its id the cursor after it; a person's ask of a run (`FeedStreamAsked`), which is no line and has no id; a hint
+ * (`FeedStreamHint`); a failed read (`FeedStreamUnreadable`); `{}` for
  * `readable`; the feed's end as the cursor to read on from, once a cursor expired (`FeedStreamExpired`); and nothing for `opened`
  * and for `bookmark`, whose id is where the stream has read to.
  */

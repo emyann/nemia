@@ -34,13 +34,15 @@ const MARK: Record<Exclude<StepState, 'waiting' | 'waiting-for-slot' | 'held'>, 
   skipped: 'off',
   paused: 'rest',
   queued: 'rest',
+  'answer-sent': 'rest',
   cancelled: 'rest',
   unknown: 'rest',
 };
 
 /**
  * A step's mark on the graph: alive at work or checked, yours where it waits on a person, failure, done, off where its route passed it
- * by or where it is a node whose list was empty or whose cards it left, at rest paused, called off or unknown; and a step not started —
+ * by or where it is a node whose list was empty or whose cards it left, at rest paused, its answer sent, called off or unknown; and a
+ * step not started —
  * held among them — by its corners where it waits on something now, else hollow.
  * @param state The step's state.
  * @param waits Whether it waits on something now (`waitsNow`), not only its turn.

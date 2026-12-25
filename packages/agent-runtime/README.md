@@ -2109,11 +2109,13 @@ itself detached and listed in `claude agents`; and a job could run as `claude -p
 
 ### The sessions' drain: a job held at its next call, continued within its cap
 
-`Engine.drainSessions({ graceMs })` puts the sessions' drain, one file for the whole store (`sessionDrainFile`, `src/harness/claude/job-hold.ts`),
+`Engine.drainSessions({ graceMs })` puts the sessions' drain, one file for the whole store, `sessions-drain/drain.json` (`sessionDrainFile`, `src/core/engine/drain.ts`),
 and `drainSessions(null)` lifts it; anything else is refused `DrainRefused`. It is a fact apart from the holder's drain (`drain`), so a
 daemon's restart, which puts and lifts that one, never holds or releases a job. Every job's own process reads it on each poll
 (`bin/ae-claude-job.ts`): a call in flight finishes, and the next call of the main thread waits at its `PreToolUse` hook, as an
-attached session's does under a let-go; a sub-agent's call is never held. The job writes what it does in its run's own folder (`<name>.own/hold`:
+attached session's does under a let-go; a sub-agent's call is never held. The drain has a folder of its own, made before a job starts and
+given to a walled job to read, so a pause put or lifted while it runs is seen behind the wall. It is put and lifted at its former path too,
+`runs/attached/sessions-drain.json`, for the jobs at work that were told that one. The job writes what it does in its run's own folder (`<name>.own/hold`:
 `calling`, `draining`, `heldBack`), which each look reads into its sighting (`heldBack` on the view).
 
 Past the drain's grace with a call still in flight, or held past `JOB_HOLD_MS` (23 h, under Claude Code's 24 h hook timeout,
@@ -2364,7 +2366,7 @@ of pure code sits beside it.
 | `src/harness/claude/folder.ts` | a task's harness folder as Claude Code reads it (`claudeFolderEnv`: `CLAUDE_CONFIG_DIR` the folder, `CLAUDE_SECURESTORAGE_CONFIG_DIR` the engine's own store, or a walled session's copy of the login), made ready before a session (`claudeFolderPrepared`: its `.claude.json` seeded, the sign-in cache entries of servers whose token is held taken out): what keeps one factory's servers' sign-in memory apart from another's |
 | `src/harness/claude/trust.ts` | Claude Code's trust of a folder in its `.claude.json` (`claudeConfigFile`, in `CLAUDE_CONFIG_DIR` when set): read by `claudeTrusts`, one key set by `claudeTrust`, and the keys at or under a folder removed by `claudeUntrust` (which keys go: `claudeKeyUnder`, proved by `contracts/trust-taken-back.contract.ts`), each keeping every other key and a write that lands meanwhile; the runtime's own folder made to trust what the engine's file does and no more by `claudeTrustFollowed` |
 | `src/harness/claude/code.ts` | Claude Code as the engine runs it by default: every session on the Agent SDK: a task as a job on its own process (`claudeJobSpec`, the bin), holder or not, and a long-lived one attached (`withAttached`), refused `unstartable` with no holder (`LONG_LIVED_UNHELD`); a job's bridge file and hold file read into its sighting (`heldSighting`) |
-| `src/harness/claude/job-hold.ts` | what a held session and a held job share: the hook's hold, a sub-agent's call, the calls in flight, and the two files a job is held by — the store's sessions' drain (`putSessionDrain`, `liftSessionDrain`, `sessionDrainOf`) and the job's own hold file (`readJobHold`, `writeJobHold`) |
+| `src/harness/claude/job-hold.ts` | what a held session and a held job share: the hook's hold, a sub-agent's call, the calls in flight, and the job's own hold file (`readJobHold`, `writeJobHold`), beside the store's sessions' drain (`src/core/engine/drain.ts`) |
 | `src/harness/claude/job-hooks.ts` | a job's hold at its hooks (`jobHoldOf`): its `PreToolUse` hook holding a new main-thread call while the drain stands and cutting one that comes once it has parked, its `PostToolUse` hooks, and the look `bin/ae-claude-job.ts` runs every poll |
 | `src/harness/claude/unchecked.ts` | why a call Claude Code refused was judged by nobody, from the word its result gives the refusal (`uncheckedAfter`, proved by `contracts/unchecked.contract.ts`): what `Denial.unchecked` holds |
 | `src/harness/claude/job-env.ts` | the environment a session run to its end is given, a job's or an attached one's (`CLAUDE_JOB_ENV`) |
@@ -2507,7 +2509,8 @@ of pure code sits beside it.
 | `test/telemetry.test.ts` | what a session is handed to export: the collector, the labels with the task's id and the filing's trace through the engine, Claude Code's variables in a job's environment, no child inheriting the engine's own, and each refusal — the real worker, a scratch collector and a stub `claude` on `PATH` |
 | `src/core/engine/counted.test.ts` | a long-lived attempt's counts journalled once a reading, none for a job, and how `fold` and the view read them |
 | `src/core/engine/journal.test.ts` | the store and the feed's cursor, and a journal written before the harness's arguments were one `config`, read in today's shape |
-| `src/core/engine/drain.ts` | the store's drain record: its files' names, written by `replaceFile` and decoded by schema; a harness's sessions are held by it where the harness declares `drain` |
+| `src/core/engine/drain.test.ts` | the sessions' drain put and lifted at its path and its former one, and alone in its own folder |
+| `src/core/engine/drain.ts` | the store's drain record: its files' places, the sessions' drain in a folder of its own, written by `replaceFile` and decoded by schema; a harness's sessions are held by it where the harness declares `drain` |
 | `src/core/own-bytes.ts` | the read of a file a session can write (`ownBytesOf`): no link followed, no FIFO waited on, and none but a regular file read |
 | `src/core/replace.ts` | `replaceFile`, the one write-to-a-temporary-then-rename of the runtime's files, with fsync where asked |
 | `test/harness-args.test.ts` | the checks every harness shares of a task's `config`, made to refuse in their own file and through a `Runner` |

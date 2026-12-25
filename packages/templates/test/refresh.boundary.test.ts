@@ -280,6 +280,17 @@ test('REFUSED: an install that fails runs no refresh, and one that writes a trac
   assert.ok(fs.existsSync(installed(tracked)), 'the install ran');
 });
 
+test('REFUSED: the program runs neither command itself: where `nemia exec` cannot, nothing is written or pushed and the merge is taken back', () => {
+  const w = world('derived');
+  const r = turn(w, { ...given(commands(w).cut, installs(w).deps), execExit: 125 });
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(r.written, [], 'a line not run says nothing of the work');
+  assert.deepEqual([fs.existsSync(installed(w)), fs.existsSync(w.marker)], [false, false]);
+  assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
+  assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
+  untouched(w, turn(w, { ...given(commands(w).cut, installs(w).deps), execExit: 124 }));
+});
+
 test('REFUSED: a run worktree with uncommitted changes, before anything is merged into it', () => {
   const w = world('derived');
   fs.writeFileSync(path.join(w.runs[RUN].run, 'a.ts'), 'export const a = 9;\n');

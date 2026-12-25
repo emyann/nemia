@@ -4,7 +4,7 @@
  * folders its run mounts (`mountsLine`), the folders of the runs it is handed among them; and where a run came from (`fromNote`). Pure.
  */
 import path from 'node:path';
-import type { GivenInputs } from '../workspace/workspace.ts';
+import type { GivenInputs } from '../workspace/index.ts';
 import { declarationOf, DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
 import type { StepSpec } from '../step/step.ts';
 import { CARDS_FOLDER, type Mount, type Run } from '../record/record.ts';

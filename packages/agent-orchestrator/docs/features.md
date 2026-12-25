@@ -194,9 +194,8 @@ message*).
 
 What it leaves:
 
-- **`npm ci` runs inside the tick.** It is awaited, so `wf up` files nothing else for that minute, and a
-  slow registry makes every run wait. If that hurts, the fix is an install filed as an engine task, the
-  way the check is.
+- **`npm ci` ran inside the tick, until 2026-12-24.** It was awaited, so a slow registry made every run wait, and
+  it ran the branch's scripts in the daemon. An install is now a walled task of the engine, the way the check is.
 - **A workspace's nested `node_modules` parted, until 2026-10-02.** Once `apps/web/node_modules` held a
   package (`@rolldown/plugin-babel`, with the React Compiler), every cut ran `npm ci`: 139 times in
   `wf-up.log` by 2026-10-01. Each workspace's own `node_modules` is now planned and hardlinked as the

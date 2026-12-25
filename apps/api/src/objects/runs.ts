@@ -6,8 +6,8 @@
  * time went (`runTimelineOf`), its record (`recordOf`,
  * raw), a file of its repository at its base (`baseFileOf`); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a
  * run started (`create`, `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`,
- * `RunApprove`, …) and handed with the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`, `REFRESH`, `HOLD`, `ASSIGN`,
- * `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
+ * `RunApprove`, …) and handed with the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`,
+ * `REFRESH`, `HOLD`, `ASSIGN`, `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
  *
  * A run's namespace is its factory, `default` for one that names none (`runNamespace`): a run read or acted on under another is
  * `NotFound`, a 404, as one the store does not list is, and so is a step the run does not have; one a task of which does not read is
@@ -16,7 +16,7 @@
  * once it has run (`dropInformed`), whatever it did, so the next read judges it again at once. The removal removes a try alone (`RM`'s
  * `onlyTry`), and the removal and the prune fail with what did nothing (`refuses`), which the command line says as a line.
  */
-import { Effect } from 'effect';
+import { Effect, Stream } from 'effect';
 import {
   actorOf,
   APPROVE,
@@ -25,6 +25,8 @@ import {
   concludedOf,
   CONDITION,
   dutyAnswered,
+  execIn,
+  type ExecFollowed,
   dropInformed,
   factoryOrNone,
   HOLD,
@@ -58,7 +60,9 @@ import {
   type RunList,
   type RunApprove,
   type RunConditionWrite,
+  type ExecStreamEvent,
   type RunDutyWrite,
+  type RunExec,
   type RunPrune,
   type RunRefresh,
   type RunRetry,
@@ -406,10 +410,36 @@ const written = (at: At & { readonly step: string; readonly condition: string },
   });
 
 /**
- * What is read beside the run `name`, by the parts `include` names, its record where it names none: the record, its lines, what it
- * concludes and where its time went, `Unjudged` where a task of it does not read.
+ * The duty `at.condition` of the run answered (`nemia condition <run> <duty>`), by the caller the request is (`Served.caller`, by its
+ * session token), for the asking the body names: refused to anyone but a person or the program that declares it now, for a duty the run
+ * has not, for one nobody asked yet and for another asking. Answers where the duty stands once it is written.
  */
-const recordRead = (name: string, include: string | undefined) =>
+const dutyWritten = (at: At & { readonly condition: string }, payload: RunDutyWrite) =>
+  acted(at, async (s) => ({ duty: await s.inRequest(dutyAnswered({ runId: at.name, duty: at.condition, ...payload, caller: s.caller })) }));
+
+/** A moment of a command followed as its stream's event. */
+const execEvent = (followed: ExecFollowed) =>
+  (followed.kind === 'output'
+    ? { event: 'output', data: JSON.stringify({ stream: followed.stream, text: followed.text }) }
+    : { event: 'ended', data: JSON.stringify(followed.end) }) satisfies ExecStreamEvent;
+
+/**
+ * One line run in a folder of the run (`nemia exec`), by the caller the request is: refused before the stream begins, then what it prints
+ * and how it ended. The stream's end stops the line where it had not ended, so a caller that closes its connection leaves nothing running.
+ */
+const executed = (at: At, payload: RunExec) =>
+  acted(at, async (s) => {
+    const context = await s.inRequest(Effect.context());
+    const followed = await s.inRequest(execIn({ runId: at.name, ...payload, caller: s.caller }));
+    return followed.pipe(
+      Stream.map(execEvent),
+      Stream.catch(() => Stream.empty),
+      Stream.provideContext(context),
+    );
+  });
+
+/** The parts of a run's record the query asks (`RECORD_PARTS`), its record alone where it names none. */
+const recordRead = (name: string, include: Parameters<typeof partsOf>[0]) =>
   answered(async (s) => {
     const parts = partsOf(include, RECORD_PARTS, ['record']);
     const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
@@ -425,14 +455,6 @@ const recordRead = (name: string, include: string | undefined) =>
       ...(clock === undefined ? {} : { timeline: clock }),
     };
   });
-
-/**
- * The duty `at.condition` of the run answered (`nemia condition <run> <duty>`), by the caller the request is (`Served.caller`, by its
- * session token), for the asking the body names: refused to anyone but a person or the program that declares it now, for a duty the run
- * has not, for one nobody asked yet and for another asking. Answers where the duty stands once it is written.
- */
-const dutyWritten = (at: At & { readonly condition: string }, payload: RunDutyWrite) =>
-  acted(at, async (s) => ({ duty: await s.inRequest(dutyAnswered({ runId: at.name, duty: at.condition, ...payload, caller: s.caller })) }));
 
 export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
   handlers
@@ -494,6 +516,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     )
     .handle('condition', ({ params, payload }) => written(params, payload))
     .handle('duty', ({ params, payload }) => dutyWritten(params, payload))
+    .handle('exec', ({ params, payload }) => executed(params, payload))
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
     .handle('record', ({ params: { name }, query: { include } }) => recordRead(name, include))

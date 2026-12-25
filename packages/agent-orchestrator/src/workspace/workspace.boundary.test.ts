@@ -86,7 +86,7 @@ test("the plan: workspace packages to the worktree's copy, every other package m
       { kind: 'link', path: `${nm}/.bin/third`, target: '../third/cli.js' },
       { kind: 'tree', path: `${nm}/.bin/shim`, from: '/repo/node_modules/.bin/shim' },
     ],
-    "far, a file: dependency outside the repository, and alias, a link within node_modules, are not the checkout's, linked; shim, a bin that is a file, not npm's link to one, is hardlinked like a package",
+    "far, a file: dependency outside the repository, and alias, a link within node_modules, are not the checkout's, linked; shim, a bin that is a file, not npm's link to one, is copied like a package",
   );
 });
 
@@ -545,7 +545,7 @@ test('a file that cannot be copied is a failure, with nothing of its package at 
   assert.equal(required(wt, '@fx/other').value, 'main-other');
 });
 
-test('a provisioning interrupted leaves nothing half made, and nothing of it is written after', async () => {
+test('a provisioning interrupted leaves nothing half made, and the next call completes the tree', async () => {
   const { main, wt } = aCheckout();
   for (let i = 0; i < 400; i++) write(path.join(main, `node_modules/third/lib/${i}.js`), 'x'.repeat(4096));
   const nm = path.join(wt, 'node_modules');

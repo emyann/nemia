@@ -183,8 +183,8 @@ export const judging = Effect.fn('prune.judging')(function* (
 });
 
 /**
- * What removing a ready run's worktrees frees, each (`freedBytes`, the run's worktrees as one set, each with its packages, which are its own), and
- * its files directory, alone.
+ * What removing a ready run's worktrees frees, each (`freedBytes`, the run's worktrees as one set, each with its own packages), and its files
+ * directory, alone.
  */
 export const sized = Effect.fn('prune.sized')(function* (ready: Ready) {
   const bytes = yield* freedBytes(ready.listed.map((w) => w.path));

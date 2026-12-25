@@ -1,7 +1,7 @@
 {
-  "add-ons/approve-candidates": {
-    "version": "2.3.0",
-    "digest": "sha256:220a460becf921dc7eefbbd3d8a5880368e72e205dad5a6683e77a745821140f"
+  "add-ons/accept-files": {
+    "version": "1.0.0",
+    "digest": "sha256:49c5b367962a57d47b58420cf2a7e2139313659d9891148b1f833a05c0bbb43d"
   },
   "add-ons/security-review": {
     "version": "2.3.0",
@@ -12,15 +12,15 @@
     "digest": "sha256:e6c14d82df9f45331aa1ee82c9bcd891dbb0dd541b07b0417acc341d4fc31d9c"
   },
   "sdlc": {
-    "version": "20.10.0",
-    "digest": "sha256:ce55252958cab9b2861a6d13c26a53a7678eed2a574ff500cbff08dbcdabd72b"
+    "version": "20.11.0",
+    "digest": "sha256:de0973389fb5a503275c324222440d66d7236dfbac2747a7f15711b131bd125e"
   },
   "add-ons/github-landing": {
-    "version": "2.6.0",
-    "digest": "sha256:9cb1da439e2f2e7dc5086023f03cfed02ad81b6f8ce84e133cedb3160703f663"
+    "version": "2.7.0",
+    "digest": "sha256:1501ff23b04c705286defd87eeae35654cff58ae8021fcae31b9fada81c674e4"
   },
   "add-ons/local-landing": {
-    "version": "2.3.0",
-    "digest": "sha256:484043d1a0fce6278bb54a167085d42176647945d6ea0945d07fe931325e69e6"
+    "version": "2.4.0",
+    "digest": "sha256:1274cb43d847377cb316da2e2cb550885bd4fc0629f3cf87e3c4316070779d02"
   }
 }

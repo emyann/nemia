@@ -3302,11 +3302,16 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   - *Which branch.* The gated step's own, or, for a `command` node, the branch of the step whose workspace it runs in. A pass that cannot
     read where the branches stand asks for the files again.
   - *What is kept.* A yes is of a path and its content, a removal being one, and is kept on the gated step's record (`filesAccepted`) once
-    its approval is spent or its send-back filed. After a rework the gate lists only what is not accepted at its present content.
+    its approval is spent or its send-back filed. After a rework the gate lists only what is not accepted at its present content, and serves
+    the rest as `kept`.
+  - *Paths from a setting.* `paths`, `changes` and `role` may each be written as a setting's expression, quoted: it is filled as the workflow
+    is loaded, and a draft of the workflow writes it back as it was.
   - *A branch that moves after the yes.* An approval that covers what the branch holds now stands; one that does not is spent, and the gate
     opens again for the rest.
-  - *What it does not do yet.* **It does not stop a merge already under way**: a landing that does not check the commit the gate judged
-    (`head`, on the gate as it is served) can merge a file changed between two passes. **A rename is a removal and an addition**: with `added`
+  - *What a landing checks.* The gate holds the run, **not a merge already under way**. sdlc's landing merges only a head each gate of files
+    before it has read (`head`, on the gate as it is served) with every item accepted, and takes in first a base that changed an accepted
+    file (`items` and `kept`, `packages/templates/sdlc/carried/accepted.ts`). Another landing must check the same, or it can merge a file
+    changed between two passes. **A rename is a removal and an addition**: with `added`
     left out, the new path is not asked about, and lands unasked.
   - *Where it may stand.* On a `step` or a `command` node that works on the run's branch, outside every loop; a `command` node needs a loop
     before it to send work back to. Anything else is refused as the workflow is read (`validateGateFiles`).

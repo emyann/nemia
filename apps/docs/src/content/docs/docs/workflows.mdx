@@ -274,7 +274,8 @@ on a step outside a loop.
 
 Two limits to know:
 
-- This gate does not stop a merge that is already under way. A file changed after your yes, just before the merge, can still land.
+- The gate stops the run, not a merge made another way. sdlc's landing merges only the commit whose files you accepted. If you merge the
+  branch by hand, or with a landing of your own that doesn't check that commit, a file changed after your yes can still land.
 - A renamed file counts as one removed and one added. If you leave out `added`, the new path lands without being asked about.
 
 You can also add a gate when you start a run (`--gate <step>`), or on a card.

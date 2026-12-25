@@ -12,7 +12,7 @@ const BEHIND = 'behind';
 /** The version its base holds, below every version Nemia ships. */
 const OLD = '1.0.0';
 /** Two add-ons Nemia ships, each held at a version below the one it ships now: the second goes before the step the first brings. */
-const ADD_ONS = ['local-landing', 'approve-candidates'];
+const ADD_ONS = ['local-landing', 'accept-files'];
 /** The template it is made from: a builtin one, whose newer version the board learns from the api's list, with its add-ons behind too. */
 const TEMPLATE = {
   source: 'sdlc',

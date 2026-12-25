@@ -61,7 +61,7 @@ take the new step. A run already started finishes on its own files.
 
 - **Attach several at once** with one `--add-on` for each. Two that insert at the same place run in the order you give them.
 - **Accept a suggestion** with `--accept <name>` in the same upgrade, naming it as the preview does. It is written with the workflow, so nothing names a workflow that is not there yet. Leave it, and the workflow starts only when asked. `--decline <name>` takes an accepted one back.
-- **Set an add-on's settings** with `--set`, as for the template's: approve-candidates reads `approveCommand`, for one.
+- **Set an add-on's settings** with `--set`, as for the template's: accept-files reads `acceptPaths`, for one.
 - **No `--to` is needed.** The factory stays on its template's version.
 
 The factory's tree now carries nemia.lock.yaml, which names the template and each add-on with its version and digest.
@@ -92,6 +92,12 @@ you file the plan.
 ```bash
 nemia factory upgrade myapp --detach security-review --dry-run
 nemia factory upgrade myapp --detach security-review --plan sha256:…
+```
+
+To replace one add-on with another, name both in one upgrade. You can detach an add-on Nemia no longer ships:
+
+```bash
+nemia factory upgrade myapp --detach approve-candidates --add-on accept-files --set "acceptPaths=assets/**" --dry-run
 ```
 
 The template and the add-ons left are assembled again and merged with your tree. A file of the add-on that you changed is a

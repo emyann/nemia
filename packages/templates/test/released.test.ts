@@ -81,7 +81,7 @@ test('REFUSED: a version bumped and not recorded', () => {
 test('each template of the workspace is at the version and the digest released.json records', () => {
   assert.deepEqual(
     templatesIn(TEMPLATES),
-    ['add-ons/approve-candidates', 'add-ons/github-landing', 'add-ons/local-landing', 'add-ons/security-review', 'blank', 'sdlc'],
+    ['add-ons/accept-files', 'add-ons/github-landing', 'add-ons/local-landing', 'add-ons/security-review', 'blank', 'sdlc'],
     'what the workspace ships',
   );
   assert.deepEqual(

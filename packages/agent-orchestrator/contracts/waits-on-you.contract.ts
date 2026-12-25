@@ -24,9 +24,9 @@ export type WaitFacts = {
 
 /**
  * What the list's state reads of a run besides its waits: the status `assess` says, whether anything of it moves, and whether a join of it
- * waits on the runs its split started (`joining`; left out, none does).
+ * waits on the runs its split started (`joining`, null where none does).
  */
-export type StateFacts = WaitFacts & { readonly status: string; readonly moving: boolean; readonly joining?: boolean };
+export type StateFacts = WaitFacts & { readonly status: string; readonly moving: boolean; readonly joining: { readonly step: string } | null };
 
 /** Something of the run is a person's to answer, whoever has it in hand: a step, a run waited on that never lands, a hold. */
 const asks = (run: WaitFacts) =>
@@ -36,7 +36,7 @@ const asks = (run: WaitFacts) =>
 const held = (run: WaitFacts) => run.holding !== null && !run.cancelledAt;
 
 /** A join of the run waits on its parts, and nobody called the run off: it goes on once they end, so it has not ended. */
-const joins = (run: StateFacts) => run.joining === true && !run.cancelledAt;
+const joins = (run: StateFacts) => run.joining !== null && !run.cancelledAt;
 
 /** Whether a state is `word`: over plain strings, so a law may name a word objects' `RUN_STATES` does not carry yet. */
 const is = (state: string, word: string) => state === word;

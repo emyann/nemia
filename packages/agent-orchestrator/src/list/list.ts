@@ -54,6 +54,7 @@ import { filesGoneWords } from '../forget/prune/prune.ts';
 import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
 import type { Paused } from '../pause/pause.ts';
 import type { ConditionByHand, QueuedFor } from 'objects';
+import { joinWords } from '../joined/index.ts';
 import { waitFiled } from '../wait-node/index.ts';
 import { answerCut, answerCutWords } from '../command-node/index.ts';
 import type { ScheduleListed } from '../factory/schedule/schedule.ts';
@@ -595,6 +596,11 @@ function listedSteps(
     const branch = run.steps[name]?.branch ?? null;
     const { status: stoodAs, own } = stoodOf(step);
     const stands: StepStatus = notFiled(run, step) && atGate(routed.get(name)) ? 'awaiting approval' : stoodAs;
+    const join = run.steps[name]?.join;
+    if (join !== undefined) {
+      if (holdsTheRun(stoodAs)) waitingOnYou.push(name);
+      return { name, message: joinWords(join.parts), ...coded(REASON_OF[stoodAs]), branch };
+    }
     if (notFiled(run, step) && !atGate(stands)) {
       return { name, ...unfiled(step, waiting, held, assessed.waitingOnNeeds, neededBy(assessed, name)), branch };
     }
@@ -971,15 +977,16 @@ const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step
 /**
  * What `nemia get runs` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name —
  * and for a step at its gate, what is asked of them, `approve plan`, with what it asks besides (`GateAsking.words`): `approve plan · 1
- * wait, 2 to file`. Pure.
+ * wait, 2 to file`; and for a join that asks about a part, its row, which names the part and both ways on. Pure.
  * @param l The run's rows of steps, each by its name and reason, and the names of the steps a person has to act on.
  */
 export const onYouWords = (l: {
-  steps: ReadonlyArray<Pick<Listing['steps'][number], 'name' | 'reason' | 'asking'>>;
+  steps: ReadonlyArray<Pick<Listing['steps'][number], 'name' | 'reason' | 'asking'> & { readonly message?: string }>;
   waitingOnYou: readonly string[];
 }) =>
   l.waitingOnYou.map((name) => {
     const row = l.steps.find((s) => s.name === name);
+    if (row?.reason === 'AwaitingPart' && row.message !== undefined) return `${name}: ${row.message}`;
     if (row?.reason !== 'AwaitingApproval') return name;
     return `approve ${name}${row.asking?.words ? ` · ${row.asking.words}` : ''}`;
   });

@@ -8,6 +8,7 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
+import type { RunState } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused } from '../keyspace/keyspace.store.ts';
 import { labelsWritten } from '../keyspace/labels.store.ts';
@@ -124,6 +125,35 @@ export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Ite
     if (record !== null && 'status' in record) held.set(name, { record, revision });
   }
   return held;
+});
+
+/** What a join reads of a part's run: its state in the list, and what it asks of a person in words, absent where it asks nothing. */
+export type PartState = { readonly state: RunState; readonly needs?: string };
+
+/** What a status document says of its run as a part (`PartState`). */
+const partStateOf = (doc: StatusDoc) => {
+  const state = stateOfDoc(doc);
+  if ('unjudged' in doc || state !== 'waiting') return { state } satisfies PartState;
+  const needs = doc.status.waitingOnYouWords?.join('; ');
+  return { state, ...(needs ? { needs } : {}) } satisfies PartState;
+};
+
+/**
+ * What the keyspace holds of each of `ids` as a part of a split, by the run's id: a run with no row, or with no status yet, is left out.
+ * @param ids The runs wanted.
+ */
+export const partStates = Effect.fn('partStates')(function* (ids: readonly string[]) {
+  const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
+  const read = new Map<string, PartState>();
+  for (const id of new Set(ids)) {
+    const [row] = yield* keyspace.rows.all<{ readonly status: string }>(
+      'SELECT status FROM runs WHERE namespace = ? AND name = ? AND status IS NOT NULL',
+      ['', id],
+    );
+    const doc = row === undefined ? null : recordIn(row.status);
+    if (doc !== null) read.set(id, partStateOf(doc));
+  }
+  return read;
 });
 
 /**

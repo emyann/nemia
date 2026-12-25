@@ -12,7 +12,7 @@ export type { RunCodes, StepCodes, TryCodes } from '../contracts/codes.contract.
 
 /**
  * The phase each step reason stands in. `waiting` is a wait on a person, and nothing else: a step not filed — waiting on a step
- * (`Pending`), or on a thing (`Waiting`: a run, the limit, the base or the pause) — is `pending`, to come. `Unknown`, a task the engine
+ * (`Pending`), or on a thing (`Waiting`: a run, the limit, the pause, or the runs a join waits for) — is `pending`, to come. `Unknown`, a task the engine
  * has no record of, is `pending` too, as the engine folds it; a step whose record does not read at all is `failed` with `Unknown`
  * (`stepCodesLegal` takes both).
  */
@@ -27,6 +27,7 @@ export const STEP_PHASE_OF = {
   AwaitingAnswer: 'waiting',
   AwaitingRound: 'waiting',
   AwaitingCondition: 'waiting',
+  AwaitingPart: 'waiting',
   OverBudget: 'waiting',
   BudgetExhausted: 'waiting',
   Unsigned: 'waiting',
@@ -52,6 +53,7 @@ export const RUN_PHASE_OF = {
   AwaitingAnswer: 'waiting',
   AwaitingRound: 'waiting',
   AwaitingCondition: 'waiting',
+  AwaitingPart: 'waiting',
   OverBudget: 'waiting',
   BudgetExhausted: 'waiting',
   Unsigned: 'waiting',

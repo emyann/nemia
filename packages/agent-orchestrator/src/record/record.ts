@@ -5,6 +5,7 @@
  * judgement shares (`andList`, `fenced`, `oneLine`, `prunedWords`, …); and the store's interface a run is read and written through
  * (`RunStore`). Pure: `record.store.ts` reads and writes the record.
  */
+import type { JoinedPart } from '../../contracts/parts-joined.contract.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
 import type { PictureHeld } from '../filed/pictures/pictures.ts';
 import type { Verdict } from '../check/index.ts';
@@ -414,6 +415,20 @@ export type ConditionWritten = {
   readonly link?: string;
 };
 
+/** A part of a split as its join last read it, and what the part's own run asks of a person (`needs`), absent where it asks nothing. */
+export type JoinPart = JoinedPart & { readonly needs?: string };
+
+/**
+ * What a join last read, written by the pass only where it differs: the `split` it waits for, each of its parts in the split's order,
+ * when it last turned to or from asking a person (`since`), and when it passed (`passedAt`), after which no pass reads its parts again.
+ */
+export type JoinRecord = {
+  readonly split: string;
+  readonly parts: readonly JoinPart[];
+  readonly since: string;
+  readonly passedAt?: string;
+};
+
 export type StepRecord = {
   taskId: string | null;
   /**
@@ -437,6 +452,8 @@ export type StepRecord = {
         proposals?: readonly { item: string; proposal: string | null; act: ProposalAct; message?: string }[];
         at: string;
       };
+  /** What a join last read of the runs it waits for (`JoinRecord`). Absent on any other step, and on a join no pass has reached. */
+  join?: JoinRecord;
   /** Why a workflow node's run could not be started now, and when it was told: tried again on each pass. Absent where none was refused. */
   refused?: { message: string; at: string };
   workspace?: string;

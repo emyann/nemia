@@ -68,7 +68,8 @@ export const ranMs = (view: TaskClock) => unionMs(ranIn(view).flatMap((s) => (s.
 
 /**
  * A run's time at work (`AtWork`), off the engine's views of its tasks: every step's, every check's, every earlier try's (`runTasks`).
- * `views` may hold other runs' tasks too, and a task it does not hold — one the engine has no record of — ran nothing. Pure.
+ * `views` may hold other runs' tasks too, and a task it does not hold — one the engine has no record of — ran nothing. A join that passed ran
+ * nothing, and is the end of a run it was the last act of. Pure.
  * @param run The run's steps, whose tries name its tasks.
  * @param views The engine's views of tasks, by task id.
  */
@@ -80,7 +81,8 @@ export function atWork(run: Pick<Run, 'steps'>, views: ReadonlyMap<string, TaskC
   const open = spans.flatMap((s) => (s.to === null ? [s.from] : []));
   const since = open.length ? Math.min(...open) : null;
   const ended = spans.flatMap((s) => (s.to === null ? [] : [{ from: s.from, to: since === null ? s.to : Math.min(s.to, since) }]));
-  const last = ended.length ? Math.max(...spans.flatMap((s) => (s.to === null ? [] : [s.to]))) : null;
+  const joined = Object.values(run.steps).flatMap(({ join }) => (join?.passedAt === undefined ? [] : [Date.parse(join.passedAt)]));
+  const last = ended.length ? Math.max(...spans.flatMap((s) => (s.to === null ? [] : [s.to])), ...joined) : null;
   return {
     ms: unionMs(ended.filter((s) => s.to > s.from)),
     since: since === null ? null : new Date(since).toISOString(),

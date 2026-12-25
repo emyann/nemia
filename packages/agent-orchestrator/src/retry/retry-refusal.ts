@@ -17,6 +17,7 @@ import {
   type Raise,
   type SpendOf,
 } from '../status/status.ts';
+import { isJoin } from '../joined/index.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { budgetWord } from '../money/money.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
@@ -184,6 +185,15 @@ function askedStep(asked: Asked) {
       field: `steps[${name}]`,
       message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
     } satisfies RetryRefused;
+  const join = run.steps[name].join;
+  if (isJoin(step) && join !== undefined) {
+    const parts = join.parts.map((p) => `nemia retry ${p.run}`).join(', or ');
+    return {
+      cause: 'FieldValueNotSupported',
+      field: `steps[${name}]`,
+      message: `${name} is a join: it runs nothing, so there is nothing of it to try again.${parts ? ` Retry the part's own run: ${parts}.` : ''}`,
+    } satisfies RetryRefused;
+  }
   const remoteModel = how.model === undefined ? undefined : remoteRetryRefusal(step, 'model', how.model, command);
   if (remoteModel) return { cause: 'FieldValueNotSupported', field: 'payload.model', message: remoteModel } satisfies RetryRefused;
   const remoteBudget = how.budget === undefined ? undefined : remoteRetryRefusal(step, 'budget', how.budget, command);

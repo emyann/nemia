@@ -487,7 +487,7 @@ function runCostOf(r: RunRead) {
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `doneStep`, whose type inference cannot give
 function skippedNode(r: RunRead, step: StepSpec): boolean {
   const own = r.run.steps[step.name];
-  if (waitFiled(step, own) || own?.sent !== undefined) return false;
+  if (waitFiled(step, own) || own?.sent !== undefined || own?.join !== undefined) return false;
   const wordOf = (name: string) => {
     const parent = r.steps.find((s) => s.name === name);
     if (parent === undefined) return 'pending' as const;
@@ -508,12 +508,13 @@ function skippedNode(r: RunRead, step: StepSpec): boolean {
 /**
  * Whether a step's current try ended as work that is done: its session succeeded and did not sign off blocked nor, looping, ask for another
  * round nobody accepted (`askedAgain`), and its check, where the step has one, passed. A wait node, which runs no session, is done once
- * its checks, its conditions, passed.
+ * its checks, its conditions, passed, and a join once it passed.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `skippedNode`, whose type cannot be inferred
 function doneStep(r: RunRead, step: StepSpec): boolean {
   const record = r.run.steps[step.name];
   if (record?.sent !== undefined) return true;
+  if (record?.join !== undefined) return record.join.passedAt !== undefined;
   if (record === undefined || !waitFiled(step, record)) return skippedNode(r, step);
   const checked = record.check ? checkTasksOf(record.check).every(([, id]) => r.verdictOf(id) === 'passed') : !hasChecks(step);
   if (!record.taskId) return checked;
@@ -524,7 +525,7 @@ function doneStep(r: RunRead, step: StepSpec): boolean {
 
 /**
  * Whether a run is finished, and the time it finished: once nothing is in flight, its last task's end when every step's current try is
- * done (`doneStep`), the condition checks of a wait node's current try among them (`waitEndsOf`). Null for a run cancelled, a run that
+ * done (`doneStep`), the condition checks of a wait node's current try among them (`waitEndsOf`), and the time a join passed. Null for a run cancelled, a run that
  * waits on a person — a check refused, a session failed or blocked, a loop that asked for another round nobody accepted — and a run still
  * going.
  */
@@ -532,12 +533,15 @@ function finishedAt(r: RunRead) {
   if (r.run.cancelledAt) return null;
   if (r.timeline.run.inFlight || !r.steps.every((s) => doneStep(r, s))) return null;
   return (
-    [...Object.values(r.timeline.steps).flat().map(tryEndOf), ...waitEndsOf(r)]
+    [...Object.values(r.timeline.steps).flat().map(tryEndOf), ...waitEndsOf(r), ...joinEndsOf(r)]
       .filter((at): at is string => at !== null)
       .sort()
       .at(-1) ?? null
   );
 }
+
+/** When each join of the run passed: it files no task, so the timeline holds nothing of it. */
+const joinEndsOf = (r: RunRead) => Object.values(r.run.steps).flatMap(({ join }) => (join?.passedAt === undefined ? [] : [join.passedAt]));
 
 /**
  * When each condition check of each wait node's current try ended: the timeline holds no try for one, which files no task, and a node

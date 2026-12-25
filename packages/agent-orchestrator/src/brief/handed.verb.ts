@@ -13,7 +13,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { closeoutOf, parentRead } from '../views/views.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
-import type { ParentCloseout, ParentStep } from './handed.ts';
+import { accountOf, type ParentCloseout, type ParentStep } from './handed.ts';
 import { firstPiece } from '../piece/piece.ts';
 
 /**
@@ -32,7 +32,7 @@ const stepSaid = Effect.fn('stepSaid')(function* (e: Engine, record: Run, step: 
   const c = closeoutOf(new Map([[taskId, view]]), record, step.name);
   if (!c) return { name: step.name, unreadable: `the engine holds no closeout for its task ${taskId}, which is ${phaseOfView(view)}` };
   if ('error' in c) return { name: step.name, unreadable: `its closeout cannot be read: ${c.error}` };
-  return { step, said: c } satisfies ParentStep;
+  return accountOf(step, c) satisfies ParentStep;
 });
 
 /**
@@ -45,6 +45,7 @@ const stepSaid = Effect.fn('stepSaid')(function* (e: Engine, record: Run, step: 
  *
  * A parent whose record or workflow does not read, a step never filed, a task the engine holds no closeout for — a failed step whose work
  * a person merged all the same — and a closeout that does not parse each say so in the section, and the roots are filed all the same.
+ * A part a join waited for (`joined`) is marked by its join, which knows a success from a release by hand.
  * Whether a run read has succeeded is read by `parentRead`, and fails with the refusal that read failed with.
  */
 export const parentCloseouts = Effect.fn('parentCloseouts')(function* (e: Engine, ids: readonly string[], how: ParentCloseout['how']) {
@@ -65,7 +66,7 @@ export const parentCloseouts = Effect.fn('parentCloseouts')(function* (e: Engine
     const steps: StepSpec[] = read.success;
     const said: ParentStep[] = [];
     for (const step of resultSteps(steps, record)) said.push(yield* stepSaid(e, record, step));
-    const succeeded = how === 'waited' || (yield* parentRead(id).pipe(over(e))).standing.kind === 'released';
+    const succeeded = how !== 'read' || (yield* parentRead(id).pipe(over(e))).standing.kind === 'released';
     out.push({ run: id, asked: firstPiece(record.brief, '\n'), steps: said, how, succeeded });
   }
   return out;

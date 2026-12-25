@@ -47,6 +47,7 @@ import {
   PROPOSAL_ACTS,
   RETRY_MODES,
   REVISION_KINDS,
+  PART_STANDINGS,
   RUN_OUTCOMES,
   RUN_PHASES,
   RUN_REASONS,
@@ -303,6 +304,49 @@ export const QueuedFor = Schema.Union([
 });
 export type QueuedFor = typeof QueuedFor.Type;
 
+/** How far a join is: the parts done, released and in all, and the line that says it. */
+const joinCounts = {
+  done: Schema.Finite.annotate({ description: 'How many of its parts succeeded.' }),
+  released: Schema.Finite.annotate({ description: 'How many of its parts a person released, having not succeeded.' }),
+  of: Schema.Finite.annotate({ description: 'How many parts its split started.' }),
+  words: Schema.String.annotate({
+    description: 'How far the join is, in words: 3 of 5 done, then each part it asks a person about, then each that asks a person itself.',
+  }),
+};
+
+/** A join as its step serves it (`RunStepStatus.join`): the split it waits for, how far it is, and each part. */
+export const RunStepJoin = Schema.Struct({
+  split: Schema.String.annotate({ description: 'The step whose runs the join waits for.' }),
+  ...joinCounts,
+  parts: List(
+    Schema.Struct({
+      part: Schema.String.annotate({ description: 'The name of the part of the list.' }),
+      run: Schema.String.annotate({ description: 'The id of the run started for that part.' }),
+      standing: Schema.Literals(PART_STANDINGS).annotate({
+        description:
+          'Where the part stands for the join: succeeded, released (by a person), waiting, failed, cancelled or missing (the store has no such run).',
+      }),
+      state: Schema.NullOr(Schema.Literals(RUN_STATES)).annotate({
+        description: "The state of the part's own run in the list of runs; null where none is recorded.",
+      }),
+      needs: NullString.annotate({ description: "What the part's own run asks of a person, in words; null where it asks nothing." }),
+    }),
+  ).annotate({ description: 'Each part, in the order of the split, as the join last read it.' }),
+  passedAt: NullString.annotate({ description: 'When the join passed, ISO; null while it waits. No part changes it afterwards.' }),
+}).annotate({ identifier: 'RunStepJoin' });
+export type RunStepJoin = typeof RunStepJoin.Type;
+
+/** The join a run waits at (`RunStatus.joining`): how far it is, and the parts that need a person, apart. */
+export const RunJoining = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The join.' }),
+  ...joinCounts,
+  stopped: Strings.annotate({
+    description: 'The runs of the parts the join asks a person about: each failed, was called off or is missing, and nobody released it.',
+  }),
+  asking: Strings.annotate({ description: 'The runs of the parts that wait on a person on their own account.' }),
+}).annotate({ identifier: 'RunJoining' });
+export type RunJoining = typeof RunJoining.Type;
+
 /**
  * A step now: where it stands as codes and in its word, the raise of its cap the package takes (null where none),
  * the short of its current try (null while it has none); then all the board shows of it but its tries whole and what
@@ -371,6 +415,11 @@ export const RunStepStatus = Schema.Struct({
     ]).annotate({
       description:
         "What a workflow node started (a run, or a run for each part of its list) or a card node did (sent the run's own card back, or acted on each card of its list), and when; absent on any other step.",
+    }),
+  ),
+  join: Schema.optionalKey(
+    RunStepJoin.annotate({
+      description: 'What a join last read of the runs its split started; absent on any other step, and on a join not yet reached.',
     }),
   ),
   verdict: Schema.NullOr(CheckVerdict).annotate({
@@ -716,6 +765,9 @@ export const RunStatus = Schema.Struct({
   waiting: Schema.NullOr(RunWaiting).annotate({
     description: "The runs this run's first steps wait on to succeed (nemia start --after); null where it waits on none.",
   }),
+  joining: Schema.NullOr(RunJoining).annotate({
+    description: 'The join the run waits at for the runs its split started: how far it is, and which of them need a person; null where none waits.',
+  }),
   holding: Schema.NullOr(RunHolding).annotate({
     description:
       'The hold a person put on the run (nemia hold): the runs it waits for and whether it needs a person; null where nobody holds it.',
@@ -821,7 +873,7 @@ export const RunStatus = Schema.Struct({
   state: Schema.optionalKey(
     Schema.Literals(RUN_STATES).annotate({
       description:
-        "The run's state in a list asked by fieldSelector: waiting (on a person), inFlight, or finished. Present on such a list alone.",
+        "The run's state in a list asked by fieldSelector: waiting (on a person), inFlight, onParts (its join waits on the runs it started, and nothing of it runs), or finished. Present on such a list alone.",
     }),
   ),
   wallMs: Schema.optionalKey(

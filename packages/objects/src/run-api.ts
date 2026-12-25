@@ -56,7 +56,7 @@ const runListQuery = {
   fieldSelector: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'The runs in one state or outcome, or that owe one duty, as one term: status.state=<state> or status.state!=<state>, status.outcome=<outcome> or status.outcome!=<outcome>; or the runs that owe a duty a program answers, status.owes=<duty> or status.owes!=<duty>.',
+        'The runs in one state or outcome, or that owe one duty, as one term: status.state=<state> or status.state!=<state>, a state being waiting, inFlight, onParts or finished; status.outcome=<outcome> or status.outcome!=<outcome>; or the runs that owe a duty a program answers, status.owes=<duty> or status.owes!=<duty>.',
     }),
   ),
 };

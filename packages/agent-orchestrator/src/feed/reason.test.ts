@@ -70,7 +70,10 @@ const STEP_STATUS = {
   lost: { word: 'lost', reason: 'Failed' },
   skipped: { word: 'skipped (triage: web)', reason: 'Skipped' },
   sent: { word: 'sent → r-1-handoff', reason: 'Sent' },
-} satisfies Record<StepStatus, { word: string; reason: Reason; via?: AnswerVia }>;
+  joining: { word: 'joining', reason: 'Waiting', on: 'parts' },
+  'part stopped': { word: 'part stopped', reason: 'AwaitingPart' },
+  joined: { word: 'joined', reason: 'Succeeded' },
+} satisfies Record<StepStatus, { word: string; reason: Reason; on?: WaitOn; via?: AnswerVia }>;
 
 /** What the engine's word for a task comes to in the feed (`feedPhase`), and the two words `listing` writes in its place. */
 const PHASE_WORDS: readonly Case[] = [
@@ -293,10 +296,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      68,
-      "the table the owner named has 68 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
+      70,
+      "the table the owner named has 70 entries: a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
     );
-    assert.equal(REASON_CODES.length, 55, 'of 55 distinct codes');
+    assert.equal(REASON_CODES.length, 56, 'of 56 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -312,6 +315,7 @@ const PERSON = [
   'AwaitingAnswer',
   'AwaitingRound',
   'AwaitingCondition',
+  'AwaitingPart',
   'OverBudget',
   'BudgetExhausted',
   'Unsigned',

@@ -62,7 +62,7 @@ export type StatusDoc = StatusRecord | UnjudgedRecord;
  * @param state The run's state, as its status says it, or undefined where the status carries no frame.
  * @public
  */
-export const measuredToNow: MeasuredToNow = (state) => state === 'waiting' || state === 'inFlight';
+export const measuredToNow: MeasuredToNow = (state) => state === 'waiting' || state === 'inFlight' || state === 'onParts';
 
 /**
  * A going run's clock laid to the instant of a read: the time passed since the record was written goes to the growing part and to the wall

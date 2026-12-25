@@ -35,6 +35,7 @@ import {
 } from '../record/record.ts';
 import type { OwnStatus, WhereAStepStands } from '../../contracts/standing.contract.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
+import { isJoin, partsJoined } from '../joined/index.ts';
 import { waitFiled } from '../wait-node/index.ts';
 import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
 
@@ -353,8 +354,20 @@ const blockedAccepted = (step: StepSpec, said: Closeout | undefined, steps: read
  * @param spendOf What each task's sessions cost (`taskSpend`).
  */
 export const ownStatus: OwnStatus = (step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf) => {
+  if (isJoin(step)) return joinStanding(run.steps[step.name]);
   if (step.waitsFor !== undefined) return waitStanding(step, run.steps[step.name], phaseOf);
   return sessionStanding(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf);
+};
+
+/**
+ * Where a join stands: `pending` until a pass has read its split's parts, `joined` once it passed, whatever became of a part since, and
+ * else as its parts stood when last read: `part stopped` where it asks a person about one, `joining` while it waits. Pure.
+ * @param st The join's record, or undefined where the run has none of it.
+ */
+const joinStanding = (st: StepRecord | undefined) => {
+  if (st?.join === undefined) return 'pending' satisfies StepStatus;
+  if (st.join.passedAt !== undefined) return 'joined' satisfies StepStatus;
+  return (partsJoined(st.join.parts).kind === 'yours' ? 'part stopped' : 'joining') satisfies StepStatus;
 };
 
 /**

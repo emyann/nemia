@@ -601,7 +601,7 @@ export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
 export type NodeKey = (typeof NODE_KEYS)[number];
 
 /** What a node may be (`kind:`): objects' `NODE_KINDS`, written again here, typed by it. */
-export const NODE_KINDS: typeof SERVED_NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', 'wait'];
+export const NODE_KINDS: typeof SERVED_NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', 'wait', 'join'];
 
 /** The keys a node that runs a session takes together: whose agent it acts as, and the harness, fence and caps the session runs on. */
 const SESSION_KEYS = [
@@ -676,6 +676,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'gate',
   ],
   wait: ['after', 'place', 'waitsFor'],
+  join: ['after'],
 };
 
 /**

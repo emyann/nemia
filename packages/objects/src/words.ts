@@ -27,10 +27,11 @@ export type RunPhase = (typeof RUN_PHASES)[number];
 
 /**
  * A run's state in the list, each run in exactly one: `waiting`, it waits on a person, though something of it may still move;
- * `inFlight`, something of it moves, or it is running and waits on nobody; `finished`, every other run. What a RunList's
+ * `inFlight`, something of it moves, or it is running and waits on nobody; `onParts`, nothing of it moves and a join of it waits on the
+ * runs it split its work into, none of them stopped; `finished`, every other run. What a RunList's
  * `?fieldSelector=status.state…` selects by.
  */
-export const RUN_STATES = ['waiting', 'inFlight', 'finished'] as const;
+export const RUN_STATES = ['waiting', 'inFlight', 'onParts', 'finished'] as const;
 
 /** One of `RUN_STATES`. */
 export type RunState = (typeof RUN_STATES)[number];
@@ -48,9 +49,10 @@ export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 /**
  * What a step or a run waits on when the wait is a thing's, not a person's (reason `Waiting`): other runs (`run`), the limit on runs in
  * flight (`limit`), the store's pause (`pause`), a
- * person's hold that names no run, which a person alone lifts (`hold`), or what must be ready before it starts (`setup`).
+ * person's hold that names no run, which a person alone lifts (`hold`), what must be ready before it starts (`setup`), or the runs a
+ * split of it started, which its join waits for (`parts`).
  */
-export const WAIT_ON = ['run', 'limit', 'pause', 'hold', 'setup'] as const;
+export const WAIT_ON = ['run', 'limit', 'pause', 'hold', 'setup', 'parts'] as const;
 
 /** One of `WAIT_ON`. */
 export type WaitOn = (typeof WAIT_ON)[number];
@@ -131,6 +133,7 @@ export const STEP_REASONS = [
   'AwaitingAnswer',
   'AwaitingRound',
   'AwaitingCondition',
+  'AwaitingPart',
   'OverBudget',
   'BudgetExhausted',
   'Unsigned',
@@ -160,6 +163,7 @@ export const RUN_REASONS = [
   'AwaitingAnswer',
   'AwaitingRound',
   'AwaitingCondition',
+  'AwaitingPart',
   'OverBudget',
   'BudgetExhausted',
   'Unsigned',
@@ -235,6 +239,9 @@ export const STEP_STATUSES = [
   'lost',
   'skipped',
   'sent',
+  'joining',
+  'part stopped',
+  'joined',
 ] as const;
 
 /** One of `STEP_STATUSES`. */
@@ -315,8 +322,17 @@ export const ARTIFACT_KINDS = ['image', 'text', 'other'] as const;
 /** One of `ARTIFACT_KINDS`. */
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
-/** How a step was handed a run's section of its task: waited for, or read. */
-export const HANDED_HOW = ['waited', 'read'] as const;
+/** How a step was handed a run's section of its task: waited for, read, or joined, a part the join right before the step waited for. */
+export const HANDED_HOW = ['waited', 'read', 'joined'] as const;
+
+/**
+ * Where a part of a split stands for the join that waits for it: its run `succeeded`; a person `released` it; it is still `waiting`; or
+ * its run `failed`, was `cancelled`, or is `missing`, so it never succeeds without a person.
+ */
+export const PART_STANDINGS = ['succeeded', 'released', 'waiting', 'failed', 'cancelled', 'missing'] as const;
+
+/** One of `PART_STANDINGS`. */
+export type PartStandingWord = (typeof PART_STANDINGS)[number];
 
 /** One of `HANDED_HOW`. */
 export type HandedHow = (typeof HANDED_HOW)[number];
@@ -756,9 +772,10 @@ export type AgentSourcePlace = (typeof AGENT_SOURCE_PLACES)[number];
 /**
  * What a node of a workflow is, the word its file writes as `kind:` and its graph serves: a step, a condition that routes, a
  * node that starts a run of another workflow, a card node that sends the run's card back to the inbox, a command run with no
- * session, or a wait node that runs nothing and passes when its conditions are True.
+ * session, a wait node that runs nothing and passes when its conditions are True, or a join that runs nothing and passes when each run its
+ * split started succeeded or was released.
  */
-export const NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', 'wait'] as const;
+export const NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', 'wait', 'join'] as const;
 
 /** One of `NODE_KINDS`. */
 export type NodeKind = (typeof NODE_KINDS)[number];
@@ -868,6 +885,7 @@ export const EVENT_REASONS = [
   'AwaitingAnswer',
   'AwaitingRound',
   'AwaitingCondition',
+  'AwaitingPart',
   'Removed',
   'Pending',
   'Waiting',

@@ -47,12 +47,12 @@ export const GraphEdge = Schema.Union([
 ]);
 export type GraphEdge = typeof GraphEdge.Type;
 
-/** One node of the graph: a step, a condition with the routes it ends on, a node that starts a run or files a card, a command or a wait. */
+/** One node of the graph: a step, a condition with the routes it ends on, a node that starts a run or files a card, a command, a wait or a join. */
 export const GraphNode = Schema.Struct({
   name: Schema.String.annotate({ description: "The node's name, its step's." }),
   kind: Schema.Literals(NODE_KINDS).annotate({
     description:
-      'What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that adds, edits or removes cards, a command run with no session, or a wait node.',
+      'What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that adds, edits or removes cards, a command run with no session, a wait node, or a join that waits for the runs a workflow node with forEach started.',
   }),
   ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition that start no node, so the run ends there.' })),
   workflow: Schema.optionalKey(Schema.String.annotate({ description: 'The workflow a workflow node starts a run of.' })),

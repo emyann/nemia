@@ -39,10 +39,11 @@ export type { RunPhase };
  * What a step or a run waits on when the wait is a thing's, not a person's (reason `Waiting`, phase `pending`): other runs it is filed
  * `--after` or held until (`run`), the limit on runs in flight (`limit`), the base branch the run lands on, while another run lands there
  * (`base`), the store's pause (`pause`), a person's hold that names no run, lifted by a person alone (`hold`), or
- * what must be ready before it starts, which is made again by itself (`setup`). A field beside the
+ * what must be ready before it starts, which is made again by itself (`setup`), or the runs a split started, which a join waits for
+ * (`parts`). A field beside the
  * reason, never part of it, so a selector names it as a key (`on=limit`).
  */
-export const WAIT_ON = ['run', 'limit', 'pause', 'hold', 'setup'] as const satisfies readonly WaitOn[];
+export const WAIT_ON = ['run', 'limit', 'pause', 'hold', 'setup', 'parts'] as const satisfies readonly WaitOn[];
 
 /** One of `WAIT_ON`. */
 export type { WaitOn };
@@ -71,6 +72,7 @@ export const STEP_REASONS = [
   'AwaitingAnswer',
   'AwaitingRound',
   'AwaitingCondition',
+  'AwaitingPart',
   'OverBudget',
   'BudgetExhausted',
   'Unsigned',
@@ -103,6 +105,7 @@ export const RUN_REASONS = [
   'AwaitingAnswer',
   'AwaitingRound',
   'AwaitingCondition',
+  'AwaitingPart',
   'OverBudget',
   'BudgetExhausted',
   'Unsigned',
@@ -165,6 +168,9 @@ export const REASON_OF: Record<StepStatus, QualifiedStep> = {
   lost: { reason: 'Failed' },
   skipped: { reason: 'Skipped' },
   sent: { reason: 'Sent' },
+  joining: { reason: 'Waiting', on: 'parts' },
+  'part stopped': { reason: 'AwaitingPart' },
+  joined: { reason: 'Succeeded' },
 };
 
 /**
@@ -210,6 +216,7 @@ export const PHASE_OF: typeof STEP_PHASE_OF = {
   AwaitingAnswer: 'waiting',
   AwaitingRound: 'waiting',
   AwaitingCondition: 'waiting',
+  AwaitingPart: 'waiting',
   OverBudget: 'waiting',
   BudgetExhausted: 'waiting',
   Unsigned: 'waiting',
@@ -257,6 +264,7 @@ const RUN_PHASE_OF: typeof RUN_PHASES_OF = {
   AwaitingAnswer: 'waiting',
   AwaitingRound: 'waiting',
   AwaitingCondition: 'waiting',
+  AwaitingPart: 'waiting',
   OverBudget: 'waiting',
   BudgetExhausted: 'waiting',
   Unsigned: 'waiting',
@@ -324,15 +332,18 @@ const stoppedOn = (step: CodedStep) =>
  * @param status The run's status, as `assess` says it.
  * @param holding The runs a person's hold on the run waits for, empty for a hold that names none, or null when nobody holds it.
  * @param steps The run's steps' codes, in the workflow's order; none where none is given.
+ * @param onParts Whether a join of the run waits on its parts and nothing of the run moves: a running run is then `Waiting` on `parts`.
  */
-export function runCodes(status: RunStatus, holding: readonly unknown[] | null, steps: readonly CodedStep[] = []) {
+export function runCodes(status: RunStatus, holding: readonly unknown[] | null, steps: readonly CodedStep[] = [], onParts = false) {
   const stop = status === 'waiting' ? steps.find((s) => s.phase === 'waiting' && s.reason !== 'AwaitingApproval') : undefined;
   const q: QualifiedRun =
     status === 'running' && holding !== null
       ? { reason: 'Waiting', on: holding.length ? 'run' : 'hold' }
-      : stop
-        ? stoppedOn(stop)
-        : RUN_REASON_OF[status];
+      : status === 'running' && onParts
+        ? { reason: 'Waiting', on: 'parts' }
+        : stop
+          ? stoppedOn(stop)
+          : RUN_REASON_OF[status];
   return { ...q, phase: RUN_PHASE_OF[q.reason] };
 }
 

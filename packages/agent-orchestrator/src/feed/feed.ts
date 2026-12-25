@@ -36,6 +36,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { holdWord } from '../wait/wait.ts';
 import { SLOT_WAIT } from '../cap/cap.ts';
 import { runCodes, type AnswerVia, type WaitOn } from '../phase/phase.ts';
+import { openJoins } from '../joined/index.ts';
 import { takeoverLine, type DaemonStanding } from '../daemon/daemon.ts';
 import {
   DAEMON_STARTED,
@@ -1368,7 +1369,7 @@ const holdingOn = (run: Waited, status: Assessment['status']) => {
  */
 export function feedWords(
   l: Listing,
-  run: Pick<Run, 'pruned' | 'hold'>,
+  run: Pick<Run, 'pruned' | 'hold' | 'steps' | 'cancelledAt'>,
   { status }: Pick<Assessment, 'status'>,
   closeoutOf: (step: string) => Closeout | { error: string } | undefined = () => undefined,
   labelled: {
@@ -1403,7 +1404,7 @@ export function feedWords(
         : waitingWords.length
           ? { note: `waiting on you: ${waitingWords.join(', ')}` }
           : {}),
-      ...said(runCodes(status, holding, l.steps)),
+      ...said(runCodes(status, holding, l.steps, openJoins(run).length > 0 && !l.steps.some((s) => s.phase === 'running'))),
     },
     steps: l.steps.map((s) => {
       const labels = labelled.step?.(s.name);

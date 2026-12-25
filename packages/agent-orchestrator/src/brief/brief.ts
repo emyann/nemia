@@ -6,7 +6,7 @@ import { producerOf, stepChecks, type StepSpec } from '../step/step.ts';
 import { fenced, isRepositoryRun, placeOf, type RepositoryRun, type Run } from '../record/record.ts';
 import type { FiledFolders } from '../filed/filed.ts';
 import { closeoutContract, isLoopTarget, type Closeout } from '../closeout/index.ts';
-import { handedSection, type ParentCloseout } from './handed.ts';
+import { handedSection, type Handed } from './handed.ts';
 import { depsLines, givenPlan, inputsGiven, ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts';
 import {
   acceptedSection,
@@ -211,7 +211,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  *   try or round (`treeFor`): said to a session continued too, since its tree changed under it.
  * @param retry For a step tried again: the try, and what became of the one before it (`retrySection`).
  * @param round For a loop's target filed as its next round: the round, and what the looping step asked (`roundSection`).
- * @param parents For a root of a run that waited on runs (`--after`), filed on the pass that saw them succeed, or was handed runs as
+ * @param parents For a step right after a join, on every try, its parts and what each concluded; for a root of a run that waited on runs (`--after`), filed on the pass that saw them succeed, or was handed runs as
  * context
  *   (`--from`): what each concluded (`handedSection`), the runs waited on first, gathered by file.verb.ts. Given to no other step: a run
  *   with neither, and every step after a root, is composed without it.
@@ -240,7 +240,7 @@ export function composeBrief(
   deps?: Provisioned,
   retry?: RetryBriefing,
   round?: RoundBriefing,
-  parents?: readonly ParentCloseout[],
+  parents?: readonly Handed[],
   inputsDir?: string,
   checked?: readonly CheckHanded[],
   folders?: FiledFolders,
@@ -358,7 +358,7 @@ function handedOf(
   run: Run,
   steps: readonly StepSpec[],
   closeoutOf: (step: string) => Closeout | undefined,
-  parents: readonly ParentCloseout[] = [],
+  parents: readonly Handed[] = [],
   costs?: WorkflowCosts,
   answers: readonly RetryAsk[] = [],
 ) {
@@ -473,7 +473,7 @@ export function remoteBrief(
   steps: readonly StepSpec[],
   closeoutOf: (step: string) => Closeout | undefined = () => undefined,
   retry?: RetryBriefing,
-  parents?: readonly ParentCloseout[],
+  parents?: readonly Handed[],
   answers: readonly RetryAsk[] = [],
 ) {
   const opening = [opened(step), ''];

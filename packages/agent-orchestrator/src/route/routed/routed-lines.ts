@@ -58,7 +58,7 @@ export const listedWords = (read: Pick<AssessRead, 'steps' | 'run' | 'phaseOf' |
 export function routedRows(input: RoutedInput, words: ReadonlyMap<string, StepStatus>) {
   const { steps, run } = input;
   const rows = new Map<string, RoutedRow>();
-  if (!steps.some((s) => s.routes !== undefined)) return rows;
+  if (!steps.some((s) => s.routes !== undefined || s.workflow !== undefined)) return rows;
   const closeoutOf = readableOf(input);
   const wordOf = (name: string) => words.get(name) ?? 'pending';
   const routeOf = (condition: StepSpec) => {
@@ -79,12 +79,12 @@ type RowReads = {
   readonly needsOf: (step: string) => string | undefined;
 };
 
-/** What a node sent, named: its run, each run of its parts, or its card. */
+/** What a node sent, named: its run, each run of its parts (`0 runs` for a list of none), or its card. */
 const sentTo = (sent: { run: string } | { runs: readonly { run: string }[] } | { card: string } | { cards: readonly { card: string }[] }) =>
   'run' in sent
     ? sent.run
     : 'runs' in sent
-      ? sent.runs.map((r) => r.run).join(', ')
+      ? sent.runs.map((r) => r.run).join(', ') || '0 runs'
       : 'cards' in sent
         ? sent.cards.map((c) => c.card).join(', ')
         : sent.card;

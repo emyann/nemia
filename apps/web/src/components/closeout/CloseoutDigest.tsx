@@ -13,8 +13,8 @@ import { CutTag } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
 import { CloseoutReader, type Gave } from './CloseoutReader';
 
-/** The digest of the step `step`'s closeout, `gave` being what its part's model says it gave. */
-export function CloseoutDigest({ step, gave }: { step: StepView; gave: Gave }) {
+/** The digest of the closeout of the step `step` of the run `run`, `gave` being what its part's model says it gave. */
+export function CloseoutDigest({ run, step, gave }: { run: string; step: StepView; gave: Gave }) {
   const [open, setOpen] = useState(false);
   const digest = digestOf(
     gave.fields.map(digestFieldOf),
@@ -79,7 +79,7 @@ export function CloseoutDigest({ step, gave }: { step: StepView; gave: Gave }) {
           {gave.thing === null ? 'Read it all' : `Read the ${gave.thing}`}
         </Button>
       </div>
-      <CloseoutReader step={step} gave={gave} isOpen={open} onClose={() => setOpen(false)} />
+      <CloseoutReader run={run} step={step} gave={gave} isOpen={open} onClose={() => setOpen(false)} />
     </div>
   );
 }

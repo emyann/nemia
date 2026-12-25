@@ -41,11 +41,12 @@ function PlainForm({ gave }: { gave: Gave }) {
 
 /**
  * The section of what `step` hands on.
+ * @param props.run The run's id.
  * @param props.step The gated step, as the run's view has it.
  * @param props.gave What it gave, as its part's model has it.
  * @param props.next The steps that wait on the gate, said where the step names nothing it makes.
  */
-export function GateHandsOn({ step, gave, next }: { step: StepView; gave: Gave; next: readonly string[] }) {
+export function GateHandsOn({ run, step, gave, next }: { run: string; step: StepView; gave: Gave; next: readonly string[] }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<string | null>(null);
   const read = (field: string | null) => {
@@ -69,13 +70,13 @@ export function GateHandsOn({ step, gave, next }: { step: StepView; gave: Gave; 
         <PlainForm gave={gave} />
       ) : (
         <div data-gate-view>
-          <ViewNode view={view} at={view.root} made={{ ...madeOf(step, 'gate'), openField: read }} />
+          <ViewNode view={view} at={view.root} made={{ ...madeOf(run, step, 'gate'), openField: read }} />
         </div>
       )}
       <Button variant="outlined" size="small" data-closeout-read onPress={() => read(null)}>
         {gave.thing === null ? 'Read it all' : `Read the ${gave.thing}`}
       </Button>
-      <CloseoutReader step={step} gave={gave} at={at} isOpen={open} onClose={() => setOpen(false)} />
+      <CloseoutReader run={run} step={step} gave={gave} at={at} isOpen={open} onClose={() => setOpen(false)} />
     </GateSection>
   );
 }

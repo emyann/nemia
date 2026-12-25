@@ -946,7 +946,7 @@ test("the part says how its try ended and who said it, then gives each declared 
   assert.match(/<section data-field="matrix"[\s\S]*?<\/section>/.exec(fields)![0], /<pre[^>]*>\[\n {2}\[\n {4}1,/);
   assert.match(/<section data-field="notes"[\s\S]*?<\/section>/.exec(fields)![0], /data-dash="true"/, 'a field not given is a dash');
   assert.doesNotMatch(html, /data-field=/, 'the part draws no field: the reader does');
-  const reader = await routedWith(createElement(ReaderBody, { step, gave: gaveBy(view) }));
+  const reader = await routedWith(createElement(ReaderBody, { run: 'r-1', step, gave: gaveBy(view) }));
   assert.match(reader, /data-reader-part="findings"/, 'the reader draws the first field that holds something, one part');
   assert.match(reader, /data-field="findings"/);
   assert.match(reader, /data-missing="true"/, 'and names the field declared and not given');
@@ -982,7 +982,7 @@ test('what a step asks around its gate is drawn as the api serves it by the defa
     },
   ];
   const step = { ...run.steps[0], closeout, stepAsks, tries: [{ ...run.steps[0].tries[0], closeout }] };
-  const reader = await routedWith(createElement(ReaderBody, { step, gave: gaveBy(withStep(run, step)) }));
+  const reader = await routedWith(createElement(ReaderBody, { run: 'r-1', step, gave: gaveBy(withStep(run, step)) }));
   assert.match(reader, /data-ask="secret" data-ask-stands="done"/);
   assert.doesNotMatch(reader, /<pre/);
 });

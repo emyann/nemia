@@ -69,7 +69,10 @@ const readsSection = (fields: readonly DeclaredField[], node: WrittenNode) =>
 /** Whether the view has a node keyed `key`. */
 const hasNode = (view: WrittenView, key: string) => view.nodes.some((node) => node.key === key);
 
-/** The refusals a node earns by the list it counts or cuts, by a part that shows its field in part or not at all, and by what the view is drawn for. */
+/**
+ * The refusals a node earns by the list it counts or cuts, by a part that shows its field in part or not at all, and by what the view is
+ * drawn for.
+ */
 const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => [
   ...(node.listed.every((path) => !fields.some((field) => !field.list && path === '/output/' + field.name))
     ? []

@@ -4,13 +4,14 @@
  * the closeout's output (objects' `partPropsOf`), and where the output holds none for them the field's JSON is drawn. A part of
  * a shaped field is drawn from what the machinery made of the field, which the board reads where it is served: the questions of
  * the closeout, the gate's budgets, the step's asks with their state, the gate's changes with each definition's diff; where there is
- * none, the step's own list, or the field's JSON. A part the board has no component for is a quiet line saying so. Counts that stand next
- * to one another share a line that wraps; at a gate a text and a list's items are cut to a few lines, the whole one press away.
+ * none, the step's own list, or the field's JSON. The files the step handed on are in no field: they are read where the closeout serves
+ * them, and a node of them draws nothing where there is none. A part the board has no component for is a quiet line saying so. Counts that
+ * stand next to one another share a line that wraps; at a gate a text and a list's items are cut to a few lines, the whole one press away.
  */
 import type { ReactNode } from 'react';
 import { unescapeToken } from 'effect/JsonPointer';
 import { isObject } from 'effect/Predicate';
-import type { Question } from '@/lib/api/tries';
+import type { Question, StepArtifact } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
 import { partPropsOf, type ViewPartProps } from 'objects';
 import type { View, ViewAsks, ViewBudgets, ViewChanges, ViewPart } from '@/lib/viewParts';
@@ -25,6 +26,7 @@ import {
   CopyId,
   Count,
   Figure,
+  Files,
   First,
   Json,
   Link,
@@ -39,8 +41,8 @@ import {
 
 /**
  * What a view is drawn from beside its nodes: the step's name, whether its gate waits, the questions read of each field, the gate's
- * budgets and changes, the step's asks, the closeout's output, which every node reads its field from, whether a part of questions is
- * headed, and what the view is drawn as.
+ * budgets and changes, the step's asks, the files it handed on, the closeout's output, which every node reads its field from, whether a
+ * part of questions is headed, and what the view is drawn as.
  */
 export type Made = {
   step: string;
@@ -49,6 +51,8 @@ export type Made = {
   budgets: ViewBudgets | null;
   changes: ViewChanges | null;
   asks: ViewAsks | null;
+  /** The files the closeout named, and the run they are read from; null where one field is drawn alone, which no file is of. */
+  files: { run: string; named: readonly StepArtifact[] } | null;
   output: Readonly<Record<string, unknown>>;
   headed: boolean;
   /** One field's node alone (`part`), a closeout's view whole (`whole`), or a gate's (`gate`): the last two head a field by its title. */
@@ -70,14 +74,19 @@ function FirstPart({ props, listed, made }: Drawn<'First'>) {
   return <First {...props} clamped={made.drawn === 'gate'} onAll={onAll} />;
 }
 
-/** A group's nodes under its title, nearer one another at a gate, where the section's own heading stands over it. */
+/** The title over a part of a view, a level lower at a gate, where the section's own heading stands over it. */
+const Titled = ({ made, children }: { made: Made; children: ReactNode }) => (
+  <Label size="medium" component={made.drawn === 'gate' ? 'h4' : 'h3'} colorRole="on-surface-variant" className="uppercase">
+    {children}
+  </Label>
+);
+
+/** A group's nodes under its title, nearer one another at a gate. */
 function GroupPart({ props, made, children }: Drawn<'Group'>) {
   const gate = made.drawn === 'gate';
   return (
     <section className={cn('flex min-w-0 flex-col', gate ? 'gap-1.5' : 'gap-3')} data-view-group={props.title}>
-      <Label size="medium" component={gate ? 'h4' : 'h3'} colorRole="on-surface-variant" className="uppercase">
-        {props.title}
-      </Label>
+      <Titled made={made}>{props.title}</Titled>
       <div className={cn('flex min-w-0 flex-col', gate ? 'gap-3' : 'gap-4')}>{children}</div>
     </section>
   );
@@ -104,6 +113,17 @@ function QuestionsPart({ props, value, made }: Drawn<'Questions'>) {
   const questions = made.questions(props.field);
   if (questions === null || questions.length === 0) return <Json value={value} />;
   return <Questions field={props.field} headed={made.headed} questions={questions} />;
+}
+
+/** The files the step handed on, in the frame its panel draws, under the title the view gives them. */
+function FilesPart({ props, made }: Drawn<'Files'>) {
+  if (made.files === null) return null;
+  return (
+    <section className={cn('flex min-w-0 flex-col', made.drawn === 'gate' ? 'gap-1.5' : 'gap-3')} data-view-files={props.title}>
+      <Titled made={made}>{props.title}</Titled>
+      <Files artifacts={made.files.named} run={made.files.run} step={made.step} />
+    </section>
+  );
 }
 
 /**
@@ -134,6 +154,7 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   Budgets: ({ value, made }) => (made.budgets === null ? <Json value={value} /> : <Budgets step={made.step} budgets={made.budgets} />),
   Asks: ({ props, value, made }) =>
     made.asks === null ? <Json value={value} /> : <Asks asks={made.asks.filter((ask) => ask.field === props.field)} />,
+  Files: FilesPart,
   Json: ({ props }) => <Json value={props.value} />,
 };
 
@@ -151,13 +172,14 @@ const WORDED: ReadonlySet<string> = new Set<ViewPart>(['Count', 'First']);
 
 /**
  * The box a held node of the part `type` is drawn in, null for none: an inline part's own width; and in a view drawn whole or at a gate, a
- * wide part's scroll and any other part's reading column, as the reader gives a part drawn alone, or the gate's whole width.
+ * wide part's scroll, the files' whole width, and any other part's reading column, as the reader gives a part drawn alone, or the gate's
+ * whole width.
  */
 function boxOf(type: string, drawn: Made['drawn']) {
   if (INLINE.has(type)) return 'flex min-w-0 max-w-full';
   if (drawn === 'part' || HOLDERS.has(type)) return null;
   if (WIDE.has(type)) return 'min-w-0 max-w-full overflow-x-auto';
-  return drawn === 'whole' ? 'min-w-0 w-full max-w-lg' : 'min-w-0 w-full';
+  return drawn === 'whole' && type !== 'Files' ? 'min-w-0 w-full max-w-lg' : 'min-w-0 w-full';
 }
 
 /** The output's field a node's list (`items`) is bound to, null where it has none or its author wrote it out. */
@@ -208,7 +230,7 @@ function drawnBy(node: View['elements'][string], output: Made['output'], value: 
 
 /**
  * The node of `view` at the key `at`, and the nodes it holds, drawn; a line saying so where the board has no component for its
- * part, as a part a newer Nemia names would be, and nothing where the view holds no such node.
+ * part, as a part a newer Nemia names would be, and nothing where the view holds no such node, or it is of the files and there is none.
  * @param props.view The view.
  * @param props.at The node's key.
  * @param props.made What the view is drawn from: the closeout's output, and what the machinery made of the step's shaped fields.
@@ -216,7 +238,7 @@ function drawnBy(node: View['elements'][string], output: Made['output'], value: 
  */
 export function ViewNode({ view, at, made, held = false }: { view: View; at: string; made: Made; held?: boolean }) {
   const node = view.elements[at];
-  if (node === undefined) return null;
+  if (node === undefined || (node.type === 'Files' && !made.files?.named.length)) return null;
   if (!Object.hasOwn(PARTS, node.type))
     return (
       <Body size="small" component="p" colorRole="on-surface-variant" data-view-undrawn>
@@ -243,9 +265,7 @@ export function ViewNode({ view, at, made, held = false }: { view: View; at: str
   if (field === null || made.drawn === 'part' || WORDED.has(type)) return drawn;
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-2" data-view-field={field}>
-      <Label size="medium" component={made.drawn === 'gate' ? 'h4' : 'h3'} colorRole="on-surface-variant" className="uppercase">
-        {partTitle(field)}
-      </Label>
+      <Titled made={made}>{partTitle(field)}</Titled>
       {drawn}
     </div>
   );

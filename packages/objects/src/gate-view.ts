@@ -48,8 +48,8 @@ export const gateDrawnOf: GateDrawnOf = (root, nodes) => {
 type GateElement = { type: string; props: Record<string, unknown>; children: string[] };
 
 /**
- * What a node of the part `type` whose props are `props` reads of a closeout: of its `output`, or, for the part of the step's files, whether
- * the step handed one on (`handed`), whatever its title.
+ * What a node of the part `type` whose props are `props` reads of a closeout: of its `output`, or, for the part of the step's files,
+ * whether the step handed one on (`handed`), whatever its title.
  */
 const readsOf = ({ type, props }: Pick<GateElement, 'type' | 'props'>, output: Readonly<Record<string, unknown>>, handed: boolean) => {
   if (type === 'Files') return handed ? 'held' : 'empty';

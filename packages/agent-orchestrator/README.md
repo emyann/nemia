@@ -1421,6 +1421,12 @@ output, frozen with the step as `output.view`, and served with its `source`: `au
 field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
 whoever draws the node reads (`partPropsOf`, objects).
 
+`Files` places the files the step handed on (its closeout's `artifacts`), under a `title`, its one prop. They are not in the output, so no prop
+binds them: whoever draws the node reads them where the closeout serves them, and a field called `files` means nothing to it. The board draws the
+step's panel's own frame, and nothing, not even the title, where the step handed on none. The part has a title of its own, so it needs no
+`Group`, which in a closeout's view would keep its title over nothing. A node `field:<name>` may not be a `Files`, in either view, since it
+would show nothing of the field. The step's panel lists the files whatever the view places: a closeout's view opens in a sheet of its own.
+
 #### What its gate shows: `gateView:`
 
 `gateView: <file>.json`, beside `view:` (on a step as `<step>.gate-view.json`, on its agent as `<agent>.gate-view.json`; in a template
@@ -1430,7 +1436,9 @@ step may replace its agent's gate view and keep its closeout view. It is served 
 Three things differ:
 
 - A gate view is short. A field it leaves out is no error and is not added (`gateViewOf`, objects); a node whose every field is empty is not
-  drawn, nor a group left with nothing, and where nothing is left none is served and the plain form shows.
+  drawn, nor a `Files` where the step handed on no file, nor a group left with nothing, and where nothing is left none is served and the plain
+  form shows. A view with files alone is served. A gate view that places no `Files` shows no file: the gate's own section of them stands
+  only where the step wrote no gate view.
 - It may not read a field the gate has a section for: questions (`Decide`), changes and asks (`For you to do`), budgets (`Budgets`). A field of
   parts, a link or a commit has none, so it may.
 - A closeout's view must show each field whole, so it may not draw `field:<name>` by `Count` or `First`, which show some of it. It may use them

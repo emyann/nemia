@@ -698,12 +698,16 @@ test("a diff is cut a file at a time: named by its header, a rename as both ends
   assert.equal(files[2].lines.at(-1), long[DIFF_LINES - 6]);
 });
 
-test('a run whose terminal steps both wait is decided on: each result branch read, and the commands a person may use offered', async () => {
+test('a run whose terminal steps both wait is decided on: each result branch read, the files the waiting one handed on, and the commands a person may use offered', async () => {
   branchOff(repo, 'wf/r-d6/implement', () =>
     write(repo, 'package.json', `${JSON.stringify({ name: 'app', workspaces: ['packages/*'] })}\n`),
   );
   branchOff(repo, 'wf/r-d6/tokens', () => write(repo, 'packages/x/docs/notes.md', 'what is left\n'));
-  settledTask('t-d6-implement', blocked);
+  const files = path.join(root, 'runs', 'r-d7', 'artifacts', 'implement');
+  fs.mkdirSync(files, { recursive: true });
+  for (const name of ['x-before.png', 'x-after.png']) fs.writeFileSync(path.join(files, name), name);
+  const named = [{ path: path.join(files, 'x-before.png') }, { path: path.join(files, 'x-after.png'), says: 'The title wraps.' }];
+  settledTask('t-d6-implement', { ...blocked, artifacts: named });
   journal('t-d6-tokens', [filed('t-d6-tokens'), { kind: 'starting', at, attempt: 1 }, { kind: 'spawned', at, attempt: 1 }]);
   writeRun({
     id: 'r-d7',
@@ -726,6 +730,20 @@ test('a run whose terminal steps both wait is decided on: each result branch rea
   assert.deepEqual(
     decided.touched.map((t: { branch: string }) => t.branch),
     ['wf/r-d6/implement', 'wf/r-d6/tokens'],
+  );
+  const url = '/api/runs/r-d7/steps/implement/files/x-before.png';
+  assert.deepEqual(
+    decided.files,
+    [
+      {
+        step: 'implement',
+        files: [
+          { ...named[0], relativePath: 'x-before.png', beforeOf: 'x-after.png' },
+          { ...named[1], relativePath: 'x-after.png', before: { path: 'x-before.png', from: 'closeout', url } },
+        ],
+      },
+    ],
+    'the files of the step that waits, with their pair, and none of the step still at work',
   );
   assert.deepEqual(
     decided.commands.map((c: { label: string }) => c.label),

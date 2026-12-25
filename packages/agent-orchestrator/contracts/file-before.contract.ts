@@ -12,6 +12,7 @@
  * kept or not.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { BeforeFrom } from 'objects';
 
 /**
  * How the step's own word on a file's before stands: `none`, it said nothing; `read`, the before it named is a picture that can be served;
@@ -52,8 +53,7 @@ const beforeBySpec = spec<(file: NamedFileLooked) => BeforeBy>({
     },
     theBaseIsSecond: {
       description: 'A picture its step said nothing of has its own path at the base as its before exactly where the two differ',
-      condition: ({ input: [file], output }) =>
-        (output === 'base') === (file.picture && file.said === 'none' && file.atBase === 'differs'),
+      condition: ({ input: [file], output }) => (output === 'base') === (file.picture && file.said === 'none' && file.atBase === 'differs'),
     },
     theNameIsLast: {
       description: 'A picture has x-before by its name exactly where its step said nothing and the base gives none that differs',
@@ -65,9 +65,6 @@ const beforeBySpec = spec<(file: NamedFileLooked) => BeforeBy>({
 
 /** `beforeBy`'s type, which src/file-before/file-before.ts takes. */
 export type BeforeByOf = Implementation<typeof beforeBySpec>;
-
-/** Where a before is read: another file the same `closeout` named, or a path of the repository at the run's `base`. */
-export type BeforeFrom = 'closeout' | 'base';
 
 /**
  * One before claimed: the file it is the before of (`after`), and the before's own path (`before`) where it is read (`from`). A closeout's
@@ -100,8 +97,7 @@ const beforesTakenSpec = spec<(claims: readonly BeforeClaim[]) => readonly Befor
     },
     oneBeforeForOneAfter: {
       description: 'No file has two befores, and no before is of two files',
-      condition: ({ output }) =>
-        output.every((o, i) => output.every((p, j) => j <= i || (p.after !== o.after && !oneBefore(o, p)))),
+      condition: ({ output }) => output.every((o, i) => output.every((p, j) => j <= i || (p.after !== o.after && !oneBefore(o, p)))),
     },
     noneIsBoth: {
       description: 'No file is the before of one and the after of another',

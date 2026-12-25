@@ -11,4 +11,6 @@ export {
 } from './closeout.ts';
 export type { Closeout } from './closeout.ts';
 export { CLOSEOUT_OUTCOMES, envelopeRefusals, summaryLine } from './envelope.ts';
+export type { NamedFile } from './envelope.ts';
 export { handedCloseout } from './handed-closeout.ts';
+export type { HandedFile } from './handed-closeout.ts';

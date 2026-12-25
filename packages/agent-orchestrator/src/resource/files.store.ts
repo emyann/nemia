@@ -6,22 +6,32 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { artifactsDir, statUnder } from '../record/record.store.ts';
 import { artifactPlace, filesPrunedWords, GIVEN, HANDED_CLOSEOUT, isRepositoryRun, type Run } from '../run.ts';
-import type { ArtifactKind } from 'objects';
+import type { ArtifactKind, BeforeFrom } from 'objects';
 import { isFilePath } from '../artifacts/artifacts.ts';
+import type { Closeout } from '../closeout/index.ts';
+
+/**
+ * What a closeout says of a file it named beside its path: its sentence, and its before, `from` and `url` with it only where a read paired
+ * the files (`filesPaired`, file-before/file-before.store.ts), which lays `beforeOf` too, the after's path from the step's folder.
+ */
+type SaidOfFile = { says?: string; before?: { path: string; from: BeforeFrom; url: string } | { path: string }; beforeOf?: string };
 
 /**
  * A file a closeout named. A file under the step's files directory (`artifactsDir`), at its top or in a folder beneath it, by a path
- * the artifacts route serves (`statUnder`), is that path as its `name`, where the api serves it, its kind and its size. Anything else is
- * the path as the closeout gave it: a path on the step's branch, a file the directory does not have, one reached through a link, or an
+ * the artifacts route serves (`statUnder`), is that path as its `name`, where the api serves it, its kind and its size: named by its
+ * absolute path there, or from the workspace root, at which path the run collected it. Anything else is
+ * the path as the closeout gave it: a file the directory does not have, one reached through a link, or an
  * absolute path anywhere else — which
  * is not looked at, as `nemia decide` does not look at it (`artifactPlace`). A file of the files directory that is not there on a run
  * `nemia prune --artifacts` pruned is the path and what removed it, when (`filesPrunedWords`): gone, not missing. `prunedAt` is
  * that moment alone, for a page that draws it as it draws every other time.
  */
-export type StepArtifact =
-  | { path: string; relativePath?: string }
-  | { path: string; relativePath?: string; name: string; url: string; kind: ArtifactKind; size: number }
-  | { path: string; relativePath?: string; pruned: string; prunedAt: string };
+export type StepArtifact = SaidOfFile &
+  (
+    | { path: string; relativePath?: string }
+    | { path: string; relativePath?: string; name: string; url: string; kind: ArtifactKind; size: number }
+    | { path: string; relativePath?: string; pruned: string; prunedAt: string }
+  );
 
 /** A value a closeout handed on, by its name: `link` is the value where it is an http(s) address the board may link to, else null. */
 export type StepValue = { name: string; value: string; link: string | null };
@@ -122,21 +132,45 @@ export function artifactOf(home: string, run: Pick<Run, 'id' | 'pruned'>, step: 
   const dir = artifactsDir(home, run, step);
   const files = run.pruned?.artifacts;
   const place = artifactPlace(file, dir);
+  if (place === 'workspace') {
+    const collected = path.normalize(file);
+    return { path: file, relativePath: collected, ...servedAt(run, step, dir, collected) };
+  }
   if (place !== 'files') return { path: file, ...relativeOf(file, place, work) };
   const at = { path: file, relativePath: path.relative(path.resolve(dir), path.resolve(file)) };
   if (files && !fs.existsSync(dir)) return { ...at, pruned: filesPrunedWords(files), prunedAt: files.at };
-  const name = at.relativePath.split(path.sep).join('/');
+  const served = servedAt(run, step, dir, at.relativePath);
+  if (!served) return files ? { ...at, pruned: filesPrunedWords(files), prunedAt: files.at } : at;
+  return { ...at, ...served };
+}
+
+/** How the api serves the file at `rel` under a step's files directory `dir`; undefined where it is no file there. */
+function servedAt(run: Pick<Run, 'id'>, step: string, dir: string, rel: string) {
+  const name = rel.split(path.sep).join('/');
   const stat = statUnder(dir, name);
-  if (!stat) return files ? { ...at, pruned: filesPrunedWords(files), prunedAt: files.at } : at;
-  return { ...at, name, url: urlOf(run, step, 'artifacts', name), kind: typeOf(name).kind, size: stat.size };
+  return stat ? { name, url: urlOf(run, step, 'artifacts', name), kind: typeOf(name).kind, size: stat.size } : undefined;
 }
 
 /**
- * The path from a step's folder of a file a closeout named outside its artifacts folder: a path from the workspace root as it is, since
- * the run collects it at that path; an absolute one inside a folder run's own folder from that folder; none for any other.
+ * The files a step's closeout named, in its order, each as `artifactOf` reads it with the sentence and the before its step said: the
+ * before by its path alone, since what it is is worked out where the files are paired (`filesPaired`). Asks the run's place nothing.
+ * @param home The store's folder.
+ * @param run The run's record.
+ * @param step The step's name.
+ * @param closeout The step's closeout, whose files are read.
+ */
+export const filesNamed = (home: string, run: Run, step: string, closeout: Pick<Closeout, 'artifacts'>) =>
+  closeout.artifacts.map(({ path: file, says, before }) => ({
+    ...artifactOf(home, run, step, file, workFolderOf(run, step)),
+    ...(says === undefined ? {} : { says }),
+    ...(before === undefined ? {} : { before: { path: before } }),
+  })) satisfies StepArtifact[] as StepArtifact[];
+
+/**
+ * The path from a step's folder of an absolute path a closeout named outside its artifacts folder: from a folder run's own folder where it
+ * is inside it; none for any other.
  */
 function relativeOf(file: string, place: ReturnType<typeof artifactPlace>, work: string | null) {
-  if (place === 'workspace') return { relativePath: path.normalize(file) };
   if (place !== 'outside' || work === null) return {};
   const within = path.relative(path.resolve(work), path.resolve(file));
   if (!within || within === '..' || within.startsWith(`..${path.sep}`) || path.isAbsolute(within)) return {};

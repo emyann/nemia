@@ -40,7 +40,7 @@ describe("the closeout's envelope", () => {
       outcome: 'done',
       summary: 'First line.',
       body: 'First line.\n\nMore.',
-      artifacts: ['a.md'],
+      artifacts: [{ path: 'a.md' }],
       needs: undefined,
       output: { findings: [] },
     });
@@ -69,7 +69,7 @@ describe("the closeout's envelope", () => {
         outcome: 'done',
         summary: 'Short.',
         body: 'The rest.',
-        artifacts: ['a.md'],
+        artifacts: [{ path: 'a.md' }],
         values: [{ name: 'PR', value: 'https://x/1' }],
         needs: undefined,
         output: { mutants: [] },
@@ -131,7 +131,33 @@ describe("the closeout's envelope", () => {
     assert.ok('error' in parseCloseout([]), 'an array is not a closeout');
     assert.ok('error' in parseCloseout(null));
     assert.deepEqual(parseCloseout({}), { outcome: 'done', summary: '', artifacts: [], needs: undefined });
-    assert.deepEqual((parseCloseout({ artifacts: ['a.md', 7, null] }) as { artifacts: string[] }).artifacts, ['a.md']);
+    assert.deepEqual(read({ artifacts: ['a.md', 7, null] }).artifacts, [{ path: 'a.md' }]);
+  });
+  test('a file is read with its sentence on one line and its before, and with neither where it is empty, null or absent', () => {
+    const artifacts = [
+      'bare.png',
+      { path: 'old.png' },
+      { path: 'said.png', says: ' The title\n  wraps. ', before: 'was.png' },
+      { path: 'unsaid.png', says: ' ', before: null },
+    ];
+    assert.deepEqual(read({ apiVersion: 'nemia/v1', artifacts }).artifacts, [
+      { path: 'bare.png' },
+      { path: 'old.png' },
+      { path: 'said.png', says: 'The title wraps.', before: 'was.png' },
+      { path: 'unsaid.png' },
+    ]);
+  });
+  test('a file a harness is asked for says its sentence and its before, each null where there is none', () => {
+    const [file] = CLOSEOUT_SCHEMA.properties.artifacts.items.anyOf;
+    assert.ok('says' in file.properties);
+    assert.deepEqual(file.required, ['path', 'says', 'before']);
+    assert.deepEqual(
+      [file.properties.says.type, file.properties.before.type],
+      [
+        ['string', 'null'],
+        ['string', 'null'],
+      ],
+    );
   });
   test('a closeout keeps what it says beyond the four fields under `output`; one that says nothing more reads as before', () => {
     const found = [{ file: 'src/run.ts', line: 183, what: 'a producer with no findings reads as done' }];

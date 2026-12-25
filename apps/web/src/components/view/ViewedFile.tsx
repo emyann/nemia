@@ -91,7 +91,7 @@ function Step({ step, to, words }: { step: string; to: StepArtifact | undefined;
   );
 }
 
-/** A file drawn by its viewer: a picture whole, a text read and drawn as markdown, JSON or text; none, its link. */
+/** A file drawn by its viewer: a picture whole, a text read and drawn as markdown, JSON, a log or text; none, its link. */
 function Drawn({ file }: { file: StepArtifact }) {
   const viewer = viewerOfFile(file);
   if (!('url' in file))
@@ -116,8 +116,8 @@ function Drawn({ file }: { file: StepArtifact }) {
 }
 
 /**
- * A text file, read, drawn as markdown, as JSON (as it came where it does not parse), or as it is; while its read is out, the shape of
- * its lines under a status that says it is read.
+ * A text file, read, drawn as markdown, as JSON (as it came where it does not parse), or, a log among them, as it is; while its read is
+ * out, the shape of its lines under a status that says it is read.
  */
 export function TextFile({ file, viewer }: { file: Served; viewer: Exclude<Viewer, 'picture' | 'none'> }) {
   const read = useQuery(stepFileQuery(file.url));
@@ -132,7 +132,7 @@ export function TextFile({ file, viewer }: { file: Served; viewer: Exclude<Viewe
   if (viewer === 'json') return <Json data-viewer="json" value={parsed(read.data)} />;
   return (
     <Body size="small" component="div" className="contents">
-      <pre data-viewer="text" className="font-mono whitespace-pre-wrap break-words">
+      <pre data-viewer={viewer} className="font-mono whitespace-pre-wrap break-words">
         {read.data}
       </pre>
     </Body>

@@ -46,8 +46,8 @@ const [CUT, GAP, RING] = [12, 2, 3];
 /** The time every part of the choice moves in, once, and none of it under reduced motion. */
 const MOVES = 'duration-short-4 ease-standard motion-reduce:transition-none';
 
-/** The three corners the cut leaves, each with the sides its tick draws and the way back to its corner. */
-const TICKS = [
+/** The three corners the cut leaves, each with the sides its tick draws and the way back to its corner; `TickedFrame` draws them too. */
+export const TICKS = [
   '-top-1 -left-1 border-t-[1.5px] border-l-[1.5px] [--tick-in:3px_3px]',
   '-bottom-1 -left-1 border-b-[1.5px] border-l-[1.5px] [--tick-in:3px_-3px]',
   '-right-1 -bottom-1 border-r-[1.5px] border-b-[1.5px] [--tick-in:-3px_-3px]',

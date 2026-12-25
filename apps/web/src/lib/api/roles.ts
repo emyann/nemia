@@ -73,9 +73,9 @@ const kindOf = async (factory: string, role: string) => {
 };
 
 /**
- * Hands the role `role` to a user in a factory, or takes it back, as `nemia bind` does: the binding named as the role is is read again,
- * what to write is `roleBindOf`'s, and it is written whole. Writes nothing where the user holds it already. Rejects with the api's refusal
- * in full, or in words where the binding does not name the user or grants another role.
+ * Hands the role `role` to a user in a factory, or takes it back, as the command line's `bind` does: the binding named as the role is
+ * is read again, what to write is `roleBindOf`'s, and it is written whole. Writes nothing where the user holds it already. Rejects with
+ * the api's refusal in full, or in words where the binding does not name the user or grants another role.
  * @param factory The factory the role is handed over in.
  * @param role The role's name.
  * @param user The user's name.
@@ -84,11 +84,8 @@ const kindOf = async (factory: string, role: string) => {
 export const bindRole = async (factory: string, role: string, user: string, way: BindWay) => {
   const standing = (await orNone(roleBindings.get(factory, role)))?.spec ?? null;
   const act = roleBindOf(way, role, standing === null ? await kindOf(factory, role) : standing.roleRef.kind, user, standing);
-  if (act.kind === 'another')
-    throw new Error(
-      `The binding ${role} grants another role, ${standing?.roleRef.name ?? ''}. Give it another name, then hand ${role} on.`,
-    );
-  if (act.kind === 'unheld') throw new Error(`The binding ${role} does not name ${user}. Another binding may: read the Roles page.`);
+  if (act.kind === 'another') throw new Error(`The binding ${role} grants ${standing?.roleRef.name ?? ''}: give it another name`);
+  if (act.kind === 'unheld') throw new Error(`Another binding gives ${user} the role: see Roles`);
   if (act.kind === 'write') await roleBindings.put(factory, role, act.spec);
 };
 

@@ -30,7 +30,10 @@ export const binds = (subjects: RoleSubject[]) => () => {
   puts.length = 0;
 };
 
-/** What a story draws: who holds the role (none served, as in a list's item, where it is null), who looks, and the width; `tall`, on a ground as tall as the window. */
+/**
+ * What a story draws: who holds the role (null where the read serves none, as a list's item), who looks, and the width; `tall`, on a
+ * ground with room for the form.
+ */
 export type RoleArgs = { holders: RoleSubject[] | null; viewer: string; width: number; tall?: boolean };
 
 /** Who is signed in, as the api says it. */

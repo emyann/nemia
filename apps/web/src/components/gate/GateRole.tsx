@@ -5,7 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { type BindWay, DEFAULT_NAMESPACE, type RoleSubject } from 'objects';
+import { type BindWay, type RoleSubject } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutComboBox, CutPress, Glyph, Moving, MovingGroup, PendingButton, TextLink } from '@/components/look';
 import { subjectWords } from '@/components/role/RoleBindings';
@@ -13,6 +13,7 @@ import { Body, Button, GrowSurface, GrowTrigger } from '@/components/ui/ds';
 import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
 import { ACCESS_KEY, bindRole, roleBindingQuery, usersQuery } from '@/lib/api/roles';
 import { whoamiQuery } from '@/lib/api/tokens';
+import { namespaceOf } from '@/lib/factories';
 import type { Frozen } from '@/lib/frozen';
 import { runsMoved } from '@/lib/runWrites';
 import type { RunDetail, StepView } from '@/lib/runView';
@@ -241,7 +242,7 @@ export function GateRole({
       <MovingGroup view={me ?? ''} onExited={keepFocus}>
         {holds && (
           <Moving key="hand-on" as="span" moved="card" className="inline-flex">
-            <HandOn run={run.id} factory={run.factory ?? DEFAULT_NAMESPACE} role={name} holders={usersOf(holders ?? [])} me={me} />
+            <HandOn run={run.id} factory={namespaceOf(run.factory)} role={name} holders={usersOf(holders ?? [])} me={me} />
           </Moving>
         )}
       </MovingGroup>

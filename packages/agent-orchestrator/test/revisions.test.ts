@@ -1128,6 +1128,16 @@ test('gatesKept keeps the role of a table condition, which is never filed, and l
   assert.deepEqual(kept, [{ ...table, gate: true, gateRole: 'signer' }, plain]);
 });
 
+test('gatesKept keeps the files a gate that names a role was frozen with, whether the edit adds, changes or removes them', () => {
+  const sign = { name: 'sign', kind: 'step', body: '', after: [], gate: true, gateRole: 'signer' } satisfies StepSpec;
+  const files = (path: string) => ({ gateFiles: { paths: [path], changes: ['modified' as const] } });
+  const plain = { name: 'plain', kind: 'step', body: '', after: [], gate: true } satisfies StepSpec;
+  assert.deepEqual(gatesKept([sign], [{ ...sign, ...files('docs/**') }]), [sign], 'files added would open the gate with no answer');
+  for (const next of [{ ...sign, ...files('none/**') }, sign, plain])
+    assert.deepEqual(gatesKept([{ ...sign, ...files('docs/**') }], [{ ...next, name: 'sign' }]), [{ ...sign, ...files('docs/**') }]);
+  assert.deepEqual(gatesKept([plain], [{ ...plain, ...files('docs/**') }]), [{ ...plain, ...files('docs/**') }], 'no role, no hold');
+});
+
 test("followedSteps hands back the frozen step itself where a step takes nothing or the folder lacks it, and the folder's content with the frozen links where it takes", () => {
   const step = (name: string, body: string, after: string[]) => ({ name, kind: 'step' as const, body, after }) satisfies StepSpec;
   const frozen = [step('a', 'old a', []), step('b', 'old b', ['a']), step('c', 'old c', ['b'])];

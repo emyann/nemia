@@ -863,6 +863,12 @@ export const LIBRARY_ADD_STATES = ['resolved', 'shadowed', 'missing'] as const;
 /** One of `LIBRARY_ADD_STATES`. */
 export type LibraryAddStateWord = (typeof LIBRARY_ADD_STATES)[number];
 
+/** How a file a run's branch changed differs from the base, as a gate that lists files says it: a rename is a removal and an addition. */
+export const GATE_FILE_CHANGES = ['modified', 'removed', 'added'] as const;
+
+/** The answers a file listed at a gate takes. */
+export const GATE_FILE_ANSWERS = ['accept', 'decline'] as const;
+
 /** Where a gate's budgets come from: the gated step's proposal, before the approval; the approval's caps, after it. */
 export const GATE_BUDGETS_FROM = ['proposed', 'approved'] as const;
 

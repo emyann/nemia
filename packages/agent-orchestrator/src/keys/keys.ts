@@ -13,6 +13,7 @@ import { expandShapes, SHAPE_KEY } from '../question/index.ts';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import { bareSkillOf, GIVEN_SKILL_FORMS, givenSkillOf, ONE_BARE_NAME, sameBareIn } from './given-skill.ts';
 import type { PlaceKind } from 'objects';
+import type { GateFiles } from '../../contracts/gate-files.contract.ts';
 import { isObject } from 'effect/Predicate';
 
 /**
@@ -336,15 +337,67 @@ function gateMap(gate: string) {
   }
 }
 
-/** The role a gate's map names, or refused: a key it does not take, a role that is no name. */
-function gateRoleOf(step: string, map: Readonly<Record<string, unknown>>) {
-  const other = Object.keys(map).find((key) => key !== 'role');
-  if (other !== undefined)
-    return refuse({
-      reason: 'FieldValueNotSupported',
+/**
+ * The changes of a file a gate may ask a yes for. `objects`' `GATE_FILE_CHANGES` word for word (`packages/objects/src/words.ts`), held
+ * equal by `wordsHeld` (`object/run.model.ts`).
+ */
+export const GATE_FILE_CHANGES = ['modified', 'removed', 'added'] as const;
+
+/** An example of a gate that asks a yes for files, as a refusal shows it. */
+const GATE_FILES_EXAMPLE = '`gate: { files: { paths: [docs/**], changes: [modified, removed] } }`';
+
+/** The first key of `map` that is none of `takes`, refused, or nothing. */
+function gateKeyRefused(step: string, at: string, map: Readonly<Record<string, unknown>>, takes: readonly string[]) {
+  const other = Object.keys(map).find((key) => !takes.includes(key));
+  if (other === undefined) return;
+  refuse({
+    reason: 'FieldValueNotSupported',
+    field: 'gate',
+    message: `${step}: \`${at}\` holds \`${other}\`, and takes ${takes.map((key) => `\`${key}\``).join(' and ')} alone. Delete it: \`gate: { role: <name> }\` names who answers the gate, and ${GATE_FILES_EXAMPLE} the files that need a yes.`,
+  });
+}
+
+/** What a gate's map asks: the role that answers it, the files that need a yes, or both; or refused. */
+function gateAsked(step: string, map: Readonly<Record<string, unknown>>) {
+  gateKeyRefused(step, 'gate:', map, ['role', 'files']);
+  const asked = {
+    ...(map.role === undefined && map.files !== undefined ? {} : gateRoleOf(step, map)),
+    ...(map.files === undefined ? {} : { files: gateFilesOf(step, map.files) }),
+  };
+  return asked satisfies { readonly role?: string; readonly files?: GateFiles };
+}
+
+/** A list of a gate's files, written as a list or as one text split on spaces, empty where the text is; undefined for anything else. */
+const wordsListed = (written: unknown) =>
+  typeof written === 'string'
+    ? written.split(/\s+/).filter(Boolean)
+    : Array.isArray(written) && written.every((one): one is string => typeof one === 'string' && one.trim() !== '')
+      ? written
+      : undefined;
+
+/** The files a gate asks a yes for, off its `files:` map, or refused: a key it does not take, no list of paths, an unknown change. */
+function gateFilesOf(step: string, files: unknown) {
+  const no = (what: string) =>
+    refuse({
+      reason: 'FieldValueInvalid',
       field: 'gate',
-      message: `${step}: \`gate:\` holds \`${other}\`, and a gate's map holds \`role\` alone. Delete it: \`gate: { role: <name> }\`.`,
+      message: `${step}: ${what}. Name the files that need a yes by path globs from the root of the repository, and the changes of them that do, any of ${GATE_FILE_CHANGES.join(', ')}: ${GATE_FILES_EXAMPLE}; each a list, or one text split on spaces.`,
     });
+  if (typeof files !== 'object' || files === null || Array.isArray(files)) return no("`gate:`'s `files` is no map");
+  const map = files as Readonly<Record<string, unknown>>;
+  gateKeyRefused(step, 'gate: { files }', map, ['paths', 'changes']);
+  const paths = wordsListed(map.paths);
+  if (paths === undefined) return no("`gate:`'s `files` gives no list of `paths`");
+  const changes = wordsListed(map.changes);
+  if (changes === undefined) return no("`gate:`'s `files` gives no list of `changes`");
+  const known = changes.flatMap((word) => GATE_FILE_CHANGES.filter((change) => change === word));
+  if (known.length !== changes.length)
+    return no(`\`${changes.find((word) => !(GATE_FILE_CHANGES as readonly string[]).includes(word))}\` is no change of a file`);
+  return { paths: [...paths], changes: [...new Set(known)] } satisfies GateFiles;
+}
+
+/** The role a gate's map names, or refused: a role that is no name. */
+function gateRoleOf(step: string, map: Readonly<Record<string, unknown>>) {
   const { role } = map;
   if (typeof role !== 'string' || !/^[^\s/]+$/.test(role))
     return refuse({
@@ -356,7 +409,8 @@ function gateRoleOf(step: string, map: Readonly<Record<string, unknown>>) {
 }
 
 /**
- * `gate:` as written: `true`; a map naming the role whose holders alone answer it, `{ role: <name> }`; or refused. `false` is what a step
+ * `gate:` as written: `true`; a map naming the role whose holders alone answer it, `{ role: <name> }`, the files that need a yes each,
+ * `{ files: { paths, changes } }`, or both; or refused. `false` is what a step
  * without the line already is, and anything else — `yes`, a step's name — is a word the run would have to interpret, so a role is never
  * read from a bare word. A gate at a step the folder does not gate is said at start: `nemia start --gate <step>`.
  * @param step The step's name, which a refusal starts with.
@@ -366,7 +420,7 @@ export function gateOf(step: string, gate: string | undefined) {
   if (gate === undefined) return undefined;
   if (gate === 'true') return true;
   const map = gateMap(gate);
-  if (map !== undefined) return gateRoleOf(step, map);
+  if (map !== undefined) return gateAsked(step, map);
   if (gate === 'false') {
     refuse({
       reason: 'FieldValueInvalid',
@@ -377,7 +431,7 @@ export function gateOf(step: string, gate: string | undefined) {
   return refuse({
     reason: 'FieldValueInvalid',
     field: 'gate',
-    message: `${step}: \`gate: ${gate}\` is not \`true\`. \`gate: true\` holds the step's closeout for a person — nemia approve — before anything after it is filed; \`gate: { role: <name> }\` holds it for who holds that role; without the line the step has no gate. To gate one run of the workflow and not every run, delete the line and start it with --gate ${step}.`,
+    message: `${step}: \`gate: ${gate}\` is not \`true\`. \`gate: true\` holds the step's closeout for a person — nemia approve — before anything after it is filed; \`gate: { role: <name> }\` holds it for who holds that role; ${GATE_FILES_EXAMPLE} holds it while a file the branch changed needs a yes; without the line the step has no gate. To gate one run of the workflow and not every run, delete the line and start it with --gate ${step}.`,
   });
 }
 

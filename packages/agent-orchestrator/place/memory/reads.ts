@@ -1,5 +1,5 @@
 /**
- * The verbs of the test place that read and change nothing: `root`, `open`, `beside`, `standing`, `read`, `report`, `trial`
+ * The verbs of the test place that read and change nothing: `root`, `open`, `beside`, `standing`, `read`, `report`, `changed`, `trial`
  * and `inventory`, each over what the place holds (`Held`) and answering as its twin of the git place does for a repository it holds,
  * refusing in its own words.
  */
@@ -137,6 +137,21 @@ export function report(held: Held, request: PlaceRequests['report']) {
     present: by(({ tip }) => Object.fromEntries(present.map((p) => [p, kindIn(tip.tree, p)]))),
     atBase: Object.fromEntries(atBase.map((p) => [p, base.tree[p] ?? null])),
   } satisfies Reply<'report'>;
+}
+
+/** `changed`: the files a branch changed since the commit it shares with its base, each with what it holds now, in git's spelling. */
+export function changed(held: Held, { repo: dir, onto, branch }: PlaceRequests['changed']) {
+  const repo = isDirectory(dir) ? repositoryAt(held, dir) : undefined;
+  if (!repo) return refused(`nothing a branch of ${dir} changed can be read: ${noRepository(dir)}`) satisfies Reply<'changed'>;
+  const [tip, against] = [commitAt(repo, branch), commitAt(repo, onto)];
+  if (!tip || !against) return refused(`${tip ? onto : branch} names no commit the test place holds`) satisfies Reply<'changed'>;
+  const base = baseOf(repo, against.id, tip.id);
+  if (!base) return refused(`${branch} and ${onto} share no commit`) satisfies Reply<'changed'>;
+  const files = changesOf(base.tree, tip.tree).map(({ path, status }) => {
+    const at = pathIn(tip.tree, path, null);
+    return { path, change: status, content: at.kind === 'file' ? `100644:${at.id}` : null };
+  });
+  return { base: base.id, tip: tip.id, files } satisfies Reply<'changed'>;
 }
 
 /** Whether `branch` merges onto `onto` as both are now. */

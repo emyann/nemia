@@ -8,6 +8,7 @@ export {
   inFullLines,
   lessonLine,
   lessonOf,
+  matches,
   NO_RADIUS,
   parseGlobs,
   resultBranchesOf,

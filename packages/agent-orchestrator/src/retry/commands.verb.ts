@@ -16,6 +16,7 @@ import { roundBudgetRefusal } from '../round/round.ts';
 import { amountIn, commandLine, renamedValues, type Args } from '../command/command.ts';
 import { checked, type Served } from '../command/entry.verb.ts';
 import { writerText as textOf } from '../yours/yours.ts';
+import { retryAtGate } from '../gate-files/answers.verb.ts';
 import { takeBackAsk } from '../take-back/take-back.verb.ts';
 import { retryRefusal as wordsRefusal } from 'objects';
 
@@ -118,7 +119,7 @@ const takenBackOf = Effect.fnUntraced(function* (input: RetryInput) {
     }),
   );
   if (input.round === true) {
-    const taken = yield* takeBackAsk(runId, 'round', step, caller && actorOf(caller));
+    const taken = yield* takeBackAsk(runId, 'round', step, caller);
     return {
       step: taken.step,
       round: taken.key.n,
@@ -182,6 +183,8 @@ export const RETRY: Served<
         : typed.length
           ? { message: yield* typedAnswers(runId, at, typed, { note: how.message, actor }) }
           : {};
+    const back = yield* retryAtGate(runId, at, { ...how, ...message }, caller).pipe(Effect.provideService(StoreRoot, home));
+    if (back !== undefined) return { step: back.to.step, try: back.to.try, file: back.file, stopFirst: false, ...hinted };
     const { ask, file, stopFirst } = yield* retryRun(runId, at, { ...how, ...message }, { stopBlocked: true, caller }).pipe(
       Effect.provideService(StoreRoot, home),
     );

@@ -227,7 +227,7 @@
               "why": "`--accept` answers a change that widens access at a gate, beside `--decline`: not the Run's old spelling of an approval"
             },
             {
-              "path": "packages/objects/src/run-actions.ts",
+              "path": "packages/objects/src/run-approve.ts",
               "why": "the approval's `accepted` lists the widening changes the person said yes to, beside `declined`"
             },
             {

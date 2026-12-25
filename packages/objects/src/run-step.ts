@@ -22,6 +22,7 @@ import {
   CHECK_UNBLOCKS,
   ENGINE_OUTCOMES,
   GATE_BUDGETS_FROM,
+  GATE_FILE_CHANGES,
   OOM_KILLED_BY,
   OUTPUT_STREAMS,
   PEAK_MARKS,
@@ -741,6 +742,30 @@ export const GateChanges = Schema.Array(
 );
 
 /**
+ * The files a gate asks a yes for (`gateFilesServed`, gate-files.ts), read from the run's branch against its base: each still to be
+ * accepted, or accepted by the approval that stands. A file accepted before, at the content it has, is not listed.
+ */
+export const GateFiles = Schema.Struct({
+  base: NullString.annotate({ description: 'The commit of the base branch the files are compared with; null while they are not read.' }),
+  head: NullString.annotate({
+    description:
+      "The commit of the run's branch the files were read at: what the answers are about, and the one to land; null while they are not read.",
+  }),
+  items: Schema.Array(
+    Schema.Struct({
+      path: Schema.String.annotate({ description: "The file's path from the root of the repository." }),
+      change: Schema.Literals(GATE_FILE_CHANGES).annotate({ description: 'How the branch changed the file.' }),
+      content: NullString.annotate({
+        description: "What names the file's content on the branch, the same for the same content; null for a removed file.",
+      }),
+      accepted: Schema.Boolean.annotate({ description: 'Whether the approval that stands accepted the file at this content.' }),
+    }),
+  ).annotate({ description: 'The files the gate lists; empty where none is still to be accepted.' }),
+  message: NullString.annotate({ description: 'Why the files are not read yet, the gate holding until they are; null once they are.' }),
+});
+export type GateFiles = typeof GateFiles.Type;
+
+/**
  * A step's gate, awaiting approval or approved (`StepGate`, tries.verb.ts) — and a looping step's, once a person approved its try out of
  * rounds as it stands (`nemia approve` of a loop), its approval that acceptance.
  */
@@ -778,6 +803,9 @@ export const StepGate = Schema.Struct({
       description:
         'The changes the applying nodes behind the gate will carry out, each a yes unless declined; absent where none is listed.',
     }),
+  ),
+  files: Schema.optionalKey(
+    GateFiles.annotate({ description: 'The files the gate asks a yes for, one by one; absent where the gate asks about no file.' }),
   ),
 });
 

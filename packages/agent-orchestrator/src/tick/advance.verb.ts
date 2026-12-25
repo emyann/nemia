@@ -45,6 +45,8 @@ import { everyTryOf, passParents, type Parents } from '../views/views.verb.ts';
 import { openJoins } from '../joined/index.ts';
 import { readJoins } from '../joined/joined.verb.ts';
 import { doneWith, waitsForWord } from '../views/views-words.ts';
+import { gateBranches } from '../gate-files/gate-files.ts';
+import { readGateFiles } from '../gate-files/gate-files.verb.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { onceFacts, roundsGranted, settledOnce, timelineFacts, type StepFact } from '../meter/index.ts';
@@ -163,6 +165,9 @@ const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunR
  *   each refused one is (`readAsks`), so the step reads `unsigned` before any check of it is filed.
  * - reads where the parts each open join waits for stand, and keeps what it saw where it differs (`readJoins`): a join whose parts are
  *   all over keeps what they concluded, then is marked passed, and what waits on it is filed on this same pass.
+ * - reads the files the run's branch changed for each gate that asks a yes for them, once a task and again when the branch's tip moves,
+ *   and keeps which are still owed one (`readGateFiles`): a gate that is owed none holds nothing, and what waits on it is filed on this
+ *   same pass.
  * - marks each task whose settle it hands the metrics as counted (`settlesCounted`, `settledOnce`), on the pass that first reads it
  *   settled.
  * - hands the metrics the run's timeline on the first pass that reads it over with nothing in flight, and marks it (`runTimed`,
@@ -219,7 +224,7 @@ export const advancePass = Effect.fn('advancePass')(
     const { asksJudged, joins } = yield* readOthers(e, run, reads, parents);
     const heads = headsOf(run, handed.marked ? undefined : pass?.standing, place);
     const lift = yield* liftHold(e, run, parents);
-    const { assessed } = passAssessment(reads, yield* standingOf(pass), heads);
+    const { assessed, gateFiles } = yield* gatesRead(run, reads, yield* standingOf(pass), heads);
     const { ran, settled, marked, timed } = yield* marksOf(e, run, reads, assessed.status);
     const rows = yield* rowsDue(e, ran, { views: reads.views, over: runOver(assessed.status), gatesTimedNow: marked.length > 0 });
     const closer = closerOf(e, reads.views);
@@ -239,7 +244,7 @@ export const advancePass = Effect.fn('advancePass')(
     const { followed, pinned, ...due } = yield* followedDue(ran, took, assessed, admission, revisions);
 
     const notes: string[] = [...took.notes, ...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes, ...joins.notes];
-    notes.push(...lift.notes, ...closeNotes, ...followed.notes);
+    notes.push(...gateFiles.notes, ...lift.notes, ...closeNotes, ...followed.notes);
     const f: Filing = {
       e: { ...e, file: (spec) => e.file(inParts(spec)) },
       run: ran,
@@ -262,7 +267,7 @@ export const advancePass = Effect.fn('advancePass')(
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
     const wrote =
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
-      [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, joins.wrote, marked.length, timed].some(Boolean) ||
+      [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
       Boolean(settled.marks.settlesCounted) ||
       [ran.setup, ran.installs].some((now, i) => now !== before[i]);
     yield* pinsWritten(ran, pinned, wrote, {
@@ -276,7 +281,7 @@ export const advancePass = Effect.fn('advancePass')(
     const done = { filed, checked, tried, looped, notes, feed, facts };
     return answerOf(ran, reads, assessed, admission, done, {
       acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
-      tipped,
+      tipped: [...new Set([...tipped, ...(isRepositoryRun(ran) ? gateBranches(steps, ran) : [])])],
       openWait: [...asking.values()].some((gate) => gate.waits > 0),
       setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis, yield* dutyLateMs, installsAwaited(f)),
     });
@@ -351,6 +356,17 @@ export const passAssessment = (reads: RunRead, standing: PassStanding, heads?: H
   const read = withStandings({ ...reads, ...tipOf }, standing);
   return { read, assessed: assess(read) };
 };
+
+/**
+ * The pass's assessment once the gates that ask about files are read (`readGateFiles`), assessed again where that changed the run; and
+ * what the read said. A run that is over is asked nothing.
+ */
+const gatesRead = Effect.fnUntraced(function* (run: Run, reads: RunRead, standing: PassStanding, heads: Heads) {
+  const { assessed } = passAssessment(reads, standing, heads);
+  if (runOver(assessed.status)) return { assessed, gateFiles: { notes: [], wrote: false } };
+  const gateFiles = yield* readGateFiles(run, reads, heads);
+  return { assessed: gateFiles.wrote ? passAssessment(reads, standing, heads).assessed : assessed, gateFiles };
+});
 
 /**
  * The standing of the store's branches the pass reads (`PassRead`'s), or, for a one-off verb that hands none, what the last

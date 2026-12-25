@@ -3,7 +3,9 @@
  * into its looping step (`mergeRun`).
  */
 import { Effect, Schema } from 'effect';
-import { Actor, REFRESH_WORDS, refreshRefusal, RunRefresh } from 'objects';
+import { type Actor, REFRESH_WORDS, refreshRefusal, RunRefresh } from 'objects';
+import { CallerGiven } from '../caller/caller.model.ts';
+import { actorOf } from '../caller/index.ts';
 import { takeBackAsk } from '../take-back/take-back.verb.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { checked, type Served } from '../command/entry.verb.ts';
@@ -16,9 +18,9 @@ import { type Drift } from './revisions.ts';
  * What `nemia refresh` takes: the run, and the ask as the api is sent it (`objects`' `RunRefresh`): `base`, its looping step, what its
  * work is
  * sent back for (`message`), and `off`;
- * and who asks (`actor`, objects' `Actor`), which the api hands of its caller and a take-back keeps — none from the command line.
+ * and who asks (`caller`), which the api hands and a take-back keeps as its `actor` — none from the command line.
  */
-export const RefreshInput = Schema.Struct({ runId: Schema.String, ...RunRefresh.fields, actor: Schema.optionalKey(Actor) });
+export const RefreshInput = Schema.Struct({ runId: Schema.String, ...RunRefresh.fields, caller: Schema.optionalKey(CallerGiven) });
 export type RefreshInput = typeof RefreshInput.Type;
 
 /**
@@ -49,12 +51,12 @@ export const REFRESH: Served<
   ...REFRESH_WORDS,
   input: RefreshInput,
   handler: Effect.fnUntraced(function* (input: RefreshInput) {
-    const { actor: _actor, ...typed } = input;
+    const { caller: _caller, ...typed } = input;
     yield* checked(refreshRefusal(typed));
     const { runId } = input;
     if (input.base !== true) return { drift: yield* refreshRun(runId) };
     if (input.off === true) {
-      const taken = yield* takeBackAsk(runId, 'base', input.step, input.actor);
+      const taken = yield* takeBackAsk(runId, 'base', input.step, input.caller);
       const merge = taken.round?.merge;
       return {
         step: taken.step,
@@ -68,7 +70,7 @@ export const REFRESH: Served<
     }
     const { run, ask, file } = yield* mergeRun(runId, input.step, {
       ...(input.message === undefined ? {} : { message: input.message }),
-      ...(input.actor === undefined ? {} : { actor: input.actor }),
+      ...(input.caller === undefined ? {} : { actor: actorOf(input.caller) }),
     });
     const looping = (yield* stepsOf(run)).find((s) => s.name === ask.step);
     if (looping === undefined)

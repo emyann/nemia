@@ -296,7 +296,7 @@ const removed = (at: At, query: RemoveQuery) =>
  */
 const refreshed = (at: At, payload: RunRefresh) =>
   acted(at, async (s) => {
-    const done = await s.inRequest(REFRESH.handler({ runId: at.name, ...payload, actor: actorOf(s.caller) }));
+    const done = await s.inRequest(REFRESH.handler({ runId: at.name, ...payload, caller: s.caller }));
     const { drift, step, target, onto, sha, round, file, said, takenBack, stray } = done;
     return {
       ...given('drift', drift),
@@ -350,7 +350,7 @@ const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
 const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
   acted(at, async (s) => {
     const done = await s.inRequest(APPROVE.handler({ runId: at.name, step: at.step, ...payload, caller: s.caller }));
-    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold } = done;
+    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold, sentBack } = done;
     return {
       step,
       try: tried,
@@ -362,6 +362,7 @@ const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
       ...given('next', next),
       caps,
       ...given('hold', hold ?? undefined),
+      ...given('sentBack', sentBack),
       ...given('takenBack', takenBack),
       ...given('stray', stray),
     };

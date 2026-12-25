@@ -71,6 +71,7 @@ export {
   WAIT_WORDS,
   WHY_CAP,
   approveRefusal,
+  declineTyped,
   holdRefusal,
   pauseRefusal,
   pauseTimeoutCheck,

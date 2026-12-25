@@ -252,10 +252,14 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is one more for `feed/denied-once.ts`, a refused call as the feed's one-shot: pure, importing nothing but types and
  * `feed/reason.ts`, which it loads already, and touching no disk.
+ *
+ * It is one more for `gate-files/gate-files.ts`, which files a gate still asks a yes for, which `status/status.ts` and
+ * `workflow/validate.ts` read: pure, importing
+ * nothing but types, `record/record.ts` and `workspace/index.ts`, which it loads already, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 364, effect: 15 },
-  'agent-orchestrator/workflow': { all: 290, effect: 15 },
+  'agent-orchestrator/run': { all: 365, effect: 15 },
+  'agent-orchestrator/workflow': { all: 291, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

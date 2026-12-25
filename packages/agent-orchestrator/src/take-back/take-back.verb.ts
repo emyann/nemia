@@ -3,7 +3,8 @@
  * aside under the run's asks' `done/` by the Run door, never deleted. A verb over the door, run by a caller with `runWith`.
  */
 import { Effect } from 'effect';
-import type { Actor } from 'objects';
+import { actorOf, type ProposalCaller } from '../caller/index.ts';
+import { answerJudged } from '../gate/answer.verb.ts';
 import type { AskKey, Run, TakenBack } from '../record/record.ts';
 import type { RetryAsk } from '../retry/index.ts';
 import type { RoundAsk } from '../status/status.ts';
@@ -57,9 +58,15 @@ type TakenBackAsk = {
  * @param id The run's id.
  * @param of The kind of ask taken back.
  * @param stepName The step the person named, or undefined where they named none.
- * @param actor Who takes it back, where the caller is known.
+ * @param caller Who takes it back, where the caller is known. An ask that sends work back from a gate of files is an answer of that gate,
+ * so its take-back is taken only from who may answer it (`answerJudged`).
  */
-export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: AskTakenOf, stepName: string | undefined, actor?: Actor) {
+export const takeBackAsk = Effect.fn('take-back')(function* (
+  id: string,
+  of: AskTakenOf,
+  stepName: string | undefined,
+  caller?: ProposalCaller,
+) {
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
@@ -83,6 +90,14 @@ export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: Ask
       : key.of === 'base'
         ? read.rounds.find((a) => a.merge?.target === key.step && a.merge.try === key.n)
         : undefined;
+  const gate = ask?.files?.gate ?? round?.merge?.files?.gate;
+  if (gate !== undefined)
+    yield* answerJudged(
+      run,
+      steps.find((s) => s.name === gate),
+      caller,
+    );
+  const actor = caller && actorOf(caller);
   const takenBack: TakenBack = { at: new Date().toISOString(), ...(actor ? { actor } : {}) };
   const moved = yield* door.asks.takeBack(RunId.read(id), key, takenBack);
   if (moved === null) {

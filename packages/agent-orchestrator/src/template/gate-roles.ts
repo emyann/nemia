@@ -38,12 +38,13 @@ export function gateRoleRefusals(
   if (gate === undefined || !gate.startsWith('{') || gate.includes('${{')) return [];
   try {
     const read = gateOf(step.name, gate);
-    if (typeof read !== 'object' || [...gatesAnswered(folder).values()].some(({ roles }) => roles.includes(read.role))) return [];
+    const role = typeof read === 'object' ? read.role : undefined;
+    if (role === undefined || [...gatesAnswered(folder).values()].some(({ roles }) => roles.includes(role))) return [];
     return [
       {
         file: step.file,
         at: ['gate'],
-        message: `gate names the role ${read.role}, and no role of roles/ answers for it: carry a role whose rules grant create on gates/answer with ${read.role} among its resourceNames, or name one that is carried.`,
+        message: `gate names the role ${role}, and no role of roles/ answers for it: carry a role whose rules grant create on gates/answer with ${role} among its resourceNames, or name one that is carried.`,
       },
     ] satisfies Refusal[];
   } catch {

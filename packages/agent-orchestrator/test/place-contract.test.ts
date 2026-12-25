@@ -40,6 +40,7 @@ const LIES: { readonly [V in PlaceVerb]: (answer: PlaceAnswers[V]) => PlaceAnswe
     ),
   }),
   report: (answer) => ({ ...answer, files: Object.fromEntries(Object.keys(answer.files).map((branch) => [branch, []])) }),
+  changed: (answer) => ({ ...answer, files: [] }),
   standing: (answer) => ({ ...answer, tips: Object.fromEntries(Object.entries(answer.tips).slice(1)) }),
   trial: (answer) => ({ ...answer, trials: answer.trials.map(() => ({ clean: true })) }),
   inventory: (answer) => ({ ...answer, workspaces: answer.workspaces.map(({ changes: _changes, ...w }) => ({ ...w, clean: true })) }),

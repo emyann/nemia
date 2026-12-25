@@ -24,6 +24,7 @@ import { flowGraph, flowNodes, flowOrdered, flowRefusal, TAKEN } from './flow.ts
 import { gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
 import { judgeRefusal, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
+import { loopBefore } from '../gate-files/gate-files.ts';
 
 /**
  * Whether a team works in folders the run makes, with no git repository (`place: folder`): every step says it, or none does
@@ -178,6 +179,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
   gather.run(() => validateLoops(steps));
   gather.run(() => validateRoutes(steps));
   gather.run(() => validateCommands(steps));
+  gather.run(() => validateGateFiles(steps));
 
   const ordered = orderSteps(steps);
   gather.run(() => {
@@ -631,6 +633,36 @@ function loopRouteRefusal(steps: readonly StepSpec[]) {
     }
   }
   return undefined;
+}
+
+/** Why a step's gate cannot ask a yes for files, or undefined where it can: what it is, where it works, or where it stands. */
+function gateFilesRefusal(steps: readonly StepSpec[], s: StepSpec) {
+  const after = 'Gate a step or a command after the work instead';
+  if ((s.kind !== 'step' && s.kind !== 'command') || s.routes !== undefined || s.waitsFor !== undefined)
+    return `it is a ${s.routes === undefined ? s.kind : 'condition'}, which has no work on a branch to read. ${after}`;
+  if (s.place === 'folder')
+    return 'it works in a folder (`place: folder`), and a folder has no branch whose changes can be read. Write `gate: true`';
+  const within = steps.find((x) => x.loop !== undefined && loopSpan(steps, x).includes(s.name));
+  if (within !== undefined)
+    return `it is in ${within.name}'s loop, which files it again each round, so a no there has no loop to go back through. Gate a step after ${within.name}`;
+  if (s.kind === 'command' && loopBefore(steps, s.name) === undefined)
+    return `it runs a command, which cannot work again, and no loop stands before it to send the work back through. Put it after a step with \`loop:\`, or gate the step that did the work`;
+  return undefined;
+}
+
+/** Refused: a gate that asks a yes for files on a step that cannot hold one (`gateFilesRefusal`). */
+function validateGateFiles(steps: readonly StepSpec[]) {
+  for (const s of steps) {
+    const refused = s.gateFiles === undefined ? undefined : gateFilesRefusal(steps, s);
+    if (refused !== undefined)
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(s.name, 'gate'),
+          message: `${s.name}: \`gate:\` asks a yes for files, and ${refused}.`,
+        },
+      ]);
+  }
 }
 
 /** How a judge's fence is told (`judgeRefusal`): by the fence's own judgement. */

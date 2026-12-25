@@ -11,6 +11,7 @@ import { conditionOf, producerOf, routesTo, routeWords, type RouteEval, type Ste
 import { isJoin } from '../../joined/index.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
+import { noFileOwed } from '../../gate-files/gate-files.ts';
 import { downstreamOf } from '../../workspace/index.ts';
 import { nodeFate, tableRoute } from '../route.ts';
 
@@ -114,9 +115,9 @@ export function routedWords(
 
 /**
  * Whether the gate of `step` names a role and its current try has no approval: only a holder of the role lets anything past it, so no
- * route a person gives does.
+ * route a person gives does. One that asks a yes for files holds nothing once none is owed (`noFileOwed`).
  */
-const roleGateOpen = (step: StepSpec, run: Run) => step.gateRole !== undefined && !approvalOf(run, step.name);
+const roleGateOpen = (step: StepSpec, run: Run) => step.gateRole !== undefined && !approvalOf(run, step.name) && !noFileOwed(step, run);
 
 /**
  * Whether a step before `step`, however far, stands at a gate that names a role with no approval: a condition nobody files is answered off

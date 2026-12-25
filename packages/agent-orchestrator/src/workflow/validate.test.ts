@@ -97,7 +97,44 @@ const respond = (keys: string) => ({ respond: `---\nkind: step\nplace: git\n${ke
 /** A row: what it reads, and the reason and field of each cause its refusal carries — or nothing, for a structure that loads. */
 type Row = { row: string; run: () => unknown; causes?: [reason: string, field: string][] };
 
+/** A gate that asks a yes for files under `docs/`. */
+const gateFiles = { gate: true as const, gateFiles: { paths: ['docs/**'], changes: ['modified' as const] } };
+
+/** `build ⇄ check`, then `more` after `check`. */
+const pastALoop = (more: Partial<StepSpec>) =>
+  validate([step('build'), { ...step('check', ['build']), loop: 'build', rounds: 3 }, { ...step('ship', ['check']), ...more }]);
+
+const command = { kind: 'command' as const, run: 'true', agent: { name: 'clerk', body: '', keys: [], given: {} } };
+
 const ROWS: Row[] = [
+  {
+    row: 'gate: files on a step, and on a command past a loop',
+    run: () => [validate([{ ...step('a'), ...gateFiles }]), pastALoop({ ...command, ...gateFiles })],
+  },
+  {
+    row: 'gate: files, REFUSED on a condition, which has no work to read',
+    run: () => pastALoop({ kind: 'condition', routes: { yes: [], no: [] }, route: { kind: 'script', script: 'r.sh' }, ...gateFiles }),
+    causes: [['FieldValueInvalid', 'steps[ship].gate']],
+  },
+  {
+    row: 'gate: files, REFUSED on a step that works in a folder',
+    run: () => validate([{ ...step('a'), place: 'folder', ...gateFiles }]),
+    causes: [['FieldValueInvalid', 'steps[a].gate']],
+  },
+  {
+    row: 'gate: files, REFUSED inside a loop',
+    run: () =>
+      validate([
+        { ...step('build'), ...gateFiles },
+        { ...step('check', ['build']), loop: 'build', rounds: 3 },
+      ]),
+    causes: [['FieldValueInvalid', 'steps[build].gate']],
+  },
+  {
+    row: 'gate: files, REFUSED on a command with no loop before it',
+    run: () => validate([step('a'), { ...step('ship', ['a']), ...command, ...gateFiles }]),
+    causes: [['FieldValueInvalid', 'steps[ship].gate']],
+  },
   {
     row: 'after: a diamond is a DAG, not a line',
     run: () => validate([step('a'), step('b', ['a']), step('c', ['a']), step('d', ['b', 'c'])]),

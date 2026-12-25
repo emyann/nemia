@@ -8,6 +8,7 @@
  */
 import type { Need } from 'objects';
 import type { PathKind } from '../../contracts/base-file.contract.ts';
+import type { FileAt, GateFileChange } from '../../contracts/gate-files.contract.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 
 /** The verbs a place may answer, in the order a run meets them: `root` first, asked of a folder before any run. */
@@ -20,6 +21,7 @@ export const PLACE_VERBS = [
   'handoff',
   'read',
   'report',
+  'changed',
   'standing',
   'trial',
   'inventory',
@@ -48,6 +50,7 @@ export const PLACE_DEADLINE_MS: Readonly<Record<PlaceVerb, number>> = {
   handoff: 120_000,
   read: 120_000,
   report: 120_000,
+  changed: 120_000,
   standing: 120_000,
   trial: 120_000,
   inventory: 120_000,
@@ -168,6 +171,17 @@ export type Changes = {
 };
 
 /**
+ * What `changed` answers: the commit the branch shares with its base, the commit the branch is at, and each file that differs between
+ * them, with its change and what names its content, null for one removed. No rename is followed: a file moved is removed at one path and
+ * added at the other.
+ */
+export type Changed = {
+  readonly base: string;
+  readonly tip: string;
+  readonly files: readonly (FileAt & { readonly change: GateFileChange })[];
+};
+
+/**
  * One result branch as `standing` reads it: its tip, whether it is on its base, whether it holds work past the run's base, and how far
  * ahead.
  */
@@ -261,6 +275,7 @@ export type PlaceAnswers = {
   readonly handoff: HandedOff;
   readonly read: Read;
   readonly report: Changes;
+  readonly changed: Changed;
   readonly standing: Standing;
   readonly trial: Trials;
   readonly inventory: Inventory;
@@ -302,6 +317,7 @@ export type PlaceRequests = {
     readonly paths: readonly string[];
     readonly most: number | null;
   };
+  readonly changed: { readonly repo: string; readonly onto: string; readonly branch: string };
   readonly report: {
     readonly repo: string;
     readonly baseRef: string;

@@ -98,6 +98,40 @@ test("a write of any part of a run is announced at the run's key, which wakes th
   }
 });
 
+test('settling an approval that is over keeps the files it accepted on its step, in the same write, and one of no files keeps none', () => {
+  const door = doorFrom(RunDoor, runDoorKeyspace(scratch('wf-records-files-')));
+  const id = RunId.read('r-files');
+  done(door.runs.create(aRun('r-files')));
+  const name = 'implement';
+  const accepted = [{ path: 'docs/a.md', content: '1' }];
+  const gateFiles = (path: string) => ({
+    taskId: 'r-files-implement',
+    base: 'b',
+    head: 'h',
+    owed: [{ path, change: 'modified' as const, content: '1' }],
+    asked: '',
+  });
+  const settle = (path: string) => {
+    const run = done(door.runs.read(id));
+    const steps = { ...run.steps, [name]: { ...run.steps[name], taskId: 'r-files-implement', gateFiles: gateFiles(path) } };
+    return done(door.runs.settle({ ...run, steps }, { asks: [], rounds: [], write: true }));
+  };
+  settle('docs/a.md');
+  const whole = { step: name, try: 1, at: '2026-12-25T00:00:00.000Z' };
+  done(door.asks.write(id, { kind: 'approve', of: 'gate', ask: whole }));
+  settle('docs/a.md');
+  const settled = done(door.runs.read(id));
+  assert.deepEqual([settled.approvals ?? [], settled.steps[name]?.filesAccepted], [[], undefined], 'over, and it names no file to keep');
+  const ask = { ...whole, files: accepted };
+  done(door.asks.write(id, { kind: 'approve', of: 'gate', ask }));
+  settle('docs/a.md');
+  assert.equal(done(door.runs.read(id)).steps[name]?.filesAccepted, undefined, 'the approval stands, and holds its files itself');
+  settle('docs/b.md');
+  const after = done(door.runs.read(id));
+  assert.deepEqual(after.steps[name]?.filesAccepted, accepted);
+  assert.deepEqual(after.approvals ?? [], []);
+});
+
 /** A store of three runs made through the door, whose door is rebuilt over the same keyspace for each call, as `rootedDoor` does. */
 const keptStore = () => {
   const root = scratch('wf-records-kept-');

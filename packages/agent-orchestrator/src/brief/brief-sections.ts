@@ -28,6 +28,7 @@ import { refusalSection, refusalsSection, type CheckRefusal, type Verdict } from
 import { saidBy, type Said } from '../say/say.ts';
 import { loopSpan, upstreamOf } from '../workflow/index.ts';
 import { downstreamOf } from '../workspace/index.ts';
+import { gateFilesServed } from '../gate-files/gate-files.ts';
 import { gateChanges, NOT_JUDGED, widensOf, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { heldLater } from '../round/round.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';
@@ -797,6 +798,15 @@ function approveCommand(run: Run, step: StepSpec, said: Closeout | undefined, li
   return `nemia approve ${run.id} ${step.name} ${answersOr(step, said, '[--message "<words>"]')}${budgets}${accepts}${declines}`;
 }
 
+/** The files a gate asks a yes for, a line each with how the branch changed it, and how one is declined; or why they are not read. */
+function fileLines(run: Run, step: StepSpec) {
+  const files = gateFilesServed(run, step, undefined);
+  if (files === undefined) return '';
+  if (files.message !== null) return `\n  files: ${files.message}`;
+  const listed = files.items.map((f) => `    ${f.change}  ${f.path}`).join('\n');
+  return `\n  files its branch changed, each a yes unless you decline it (nemia approve ${run.id} ${step.name} --decline-file <path>="<what is wrong>"), which sends the work back:\n${listed}`;
+}
+
 /** The changes a gate lists, a line each: the `--decline` that says no to it and what it does, each a yes unless declined. */
 const changeLines = (listed: readonly GateChange[]) =>
   listed.length
@@ -859,7 +869,7 @@ export function gateLines(
         .join(' or ');
       const listed = gateChanges(run, step, steps, closeoutOf, judged) ?? [];
       lines[step.name] =
-        `awaiting approval:  ${approveCommand(run, step, closeoutOf(step.name), listed)}${back ? `  — or send it back:  ${back}` : ''}${changeLines(listed)}`;
+        `awaiting approval:  ${approveCommand(run, step, closeoutOf(step.name), listed)}${back ? `  — or send it back:  ${back}` : ''}${changeLines(listed)}${fileLines(run, step)}`;
     }
   }
   return lines;

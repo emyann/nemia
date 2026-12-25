@@ -487,7 +487,7 @@ Its arguments:
     deleted, and the step waits on you again
 ```
 
-Asks for another try or round of the step, written as a file the next pass acts on. Answers RunAsked with a 202: the ask's file and what it asked for.
+Asks for another try or round of the step, written as a file the next pass acts on. Of a step waiting at a gate that lists files, past a loop, it declines each with the message and sends the loop's work back. Answers RunAsked with a 202: the ask's file and what it asked for.
 
 Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/retry`.
 
@@ -508,7 +508,7 @@ Its arguments:
 ## approve
 
 ```text
-  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off
+  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
     let a step waiting at its gate hand on: what waits on it is filed on
     the next tick, and every step after the gate is handed your words
     under ## Approved. To send it back instead, with what to change:
@@ -538,6 +538,13 @@ Its arguments:
     decide lists them), by the node that applies it and its name; once for
     each. Every change not declined stands as a yes; declining all of them
     still approves the step.
+    --accept-file <path>: say yes to one file a gate lists (nemia decide
+    lists them), once for each; then every listed file needs an answer.
+    With no file named, approving is a yes to every file listed.
+    --decline-file <path>=<words>: say no to one file, with what is wrong;
+    once for each, the words of --message where it has none. Any no
+    approves nothing: the work goes back to the step that made it, and the
+    files you accepted are not asked again until their content changes.
     A step may ask you to wait on other work: approving it while a wait is
     open holds the run until that work succeeds, as nemia hold --until
     does; the changes you accepted are filed at once. nemia hold <runId>
@@ -550,7 +557,7 @@ Its arguments:
     filed: that acceptance taken back, and the loop waits on you again
 ```
 
-Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. Answers RunApproved with a 202: the approval written, its file and what follows it.
+Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. At a gate that lists files, files answers each by name: any decline approves nothing and sends the work back. Answers RunApproved with a 202: the approval written, its file and what follows it, or where the work was sent back to.
 
 Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/approve`.
 
@@ -565,6 +572,7 @@ Its arguments:
 - budgets (--budget at a shell): The caps the approval sets on the steps after it, each a step and its dollars.
 - declined (--decline at a shell): The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
 - accepted (--accept at a shell): The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
+- files (--accept-file, --decline-file at a shell): The answers of a gate that lists files, one a file. None is a yes to all; only declines is a yes to the rest; with one accept, every listed file is answered. Any decline sends the work back, and nothing is approved.
 
 ## route
 

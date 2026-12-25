@@ -891,7 +891,7 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                deleted, and the step waits on you again
                                each tool's words: tools.md#retry
                                on the port: retry
-  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off
+  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
                                let a step waiting at its gate hand on: what waits on it is filed on
                                the next tick, and every step after the gate is handed your words
                                under ## Approved. To send it back instead, with what to change:
@@ -921,6 +921,13 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                decide lists them), by the node that applies it and its name; once for
                                each. Every change not declined stands as a yes; declining all of them
                                still approves the step.
+                               --accept-file <path>: say yes to one file a gate lists (nemia decide
+                               lists them), once for each; then every listed file needs an answer.
+                               With no file named, approving is a yes to every file listed.
+                               --decline-file <path>=<words>: say no to one file, with what is wrong;
+                               once for each, the words of --message where it has none. Any no
+                               approves nothing: the work goes back to the step that made it, and the
+                               files you accepted are not asked again until their content changes.
                                A step may ask you to wait on other work: approving it while a wait is
                                open holds the run until that work succeeds, as nemia hold --until
                                does; the changes you accepted are filed at once. nemia hold <runId>

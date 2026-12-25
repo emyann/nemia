@@ -70,6 +70,7 @@ const askOf = (run: Run, stepName: string, how: RetryHow, actor: Actor | undefin
   ...(how.message !== undefined ? { message: how.message } : {}),
   ...(how.budget !== undefined ? { budget: how.budget } : {}),
   ...(how.check !== undefined ? { check: how.check } : {}),
+  ...(how.files !== undefined ? { files: how.files } : {}),
   at: new Date().toISOString(),
   ...(actor ? { actor } : {}),
 });
@@ -198,7 +199,8 @@ export const retryRun = Effect.fn('retry')(function* (
 /**
  * Take back the ask of another try — `nemia retry <run> <step> --off` — before a pass files it (`takeBackAsk`). Where the ask sends the
  * work back from a gate that names a role, taking it back is an answer of that gate too, and the caller must hold the role
- * (`answerJudged`).
+ * (`answerJudged`). A step whose gate of files, or whose loop, the work was sent back from by `nemia retry` has a merge of its loop asked
+ * instead of a try, and that is what is taken back.
  * @param id The run.
  * @param stepName The step whose ask is taken back, undefined where none was named.
  * @param caller Who takes it back, absent where the call came by no door that knows.
@@ -207,6 +209,9 @@ export const takeBackTry = Effect.fnUntraced(function* (id: string, stepName: st
   const { runs } = yield* RunDoor;
   if (yield* runs.exists(RunId.read(id))) {
     const run = yield* runs.read(RunId.read(id));
+    const { rounds } = yield* (yield* RunDoor).asks.read(RunId.read(id));
+    const back = rounds.find((a) => a.merge?.files !== undefined && (a.merge.files.gate === stepName || a.merge.target === stepName));
+    if (back !== undefined) return yield* takeBackAsk(id, 'base', back.step, caller);
     const steps = yield* stepsOf(run);
     const step = steps.find((s) => s.name === stepName);
     if (step !== undefined && gateRoleNamed(step) !== null) {
@@ -224,7 +229,7 @@ export const takeBackTry = Effect.fnUntraced(function* (id: string, stepName: st
       if (sendsBack) yield* answerJudged(run, step, caller);
     }
   }
-  return yield* takeBackAsk(id, 'try', stepName, caller && actorOf(caller));
+  return yield* takeBackAsk(id, 'try', stepName, caller);
 });
 
 /**

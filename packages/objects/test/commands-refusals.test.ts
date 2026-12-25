@@ -6,7 +6,17 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { type Args, COMMAND_WORDS, CommandRefused, commandLine, parseArgv, RETIRED_COMMANDS, retiredIn, type Spec } from 'objects';
+import {
+  type Args,
+  COMMAND_WORDS,
+  CommandRefused,
+  commandLine,
+  declineTyped,
+  parseArgv,
+  RETIRED_COMMANDS,
+  retiredIn,
+  type Spec,
+} from 'objects';
 
 /** The words of the command the client holds named `name`. */
 const words = (name: string) => COMMAND_WORDS.find((w) => w.name === name) ?? assert.fail(`${name} is a command the client holds`);
@@ -43,6 +53,23 @@ function refusedBy(name: string, argv: readonly string[]) {
     return err.message satisfies string | null;
   }
 }
+
+test('approve --decline-file with no words, its own or --message, is refused; and one with either is taken, as is a path accepted', () => {
+  const approve = (...flags: string[]) => refusedBy('approve', ['r-1', 'ship', ...flags]);
+  for (const typed of ['docs/a.md', 'docs/a.md='])
+    names(approve('--decline-file', typed), '--decline-file', '--message', 'nemia approve r-1 ship');
+  assert.equal(approve('--decline-file', 'docs/a.md=say why'), null);
+  assert.equal(approve('--decline-file', 'docs/a.md', '--message', 'no'), null);
+  assert.equal(approve('--accept-file', 'docs/a.md', '--accept-file', 'docs/b.md'), null);
+  names(approve('--off', '--accept-file', 'docs/a.md'), '--off', 'nemia approve r-1 ship --off');
+});
+
+test('a declined file is cut at the longest path the gate lists, since a path may hold =, and at the first = where it lists none', () => {
+  const listed = ['docs/a=b.md', 'docs/a'];
+  assert.deepEqual(declineTyped('docs/a=b.md=no: x=1', listed), { path: 'docs/a=b.md', message: 'no: x=1' });
+  assert.deepEqual(declineTyped('docs/a=b.md', listed), { path: 'docs/a=b.md' });
+  assert.deepEqual(declineTyped('docs/c.md=no', listed), { path: 'docs/c.md', message: 'no' });
+});
 
 test('retry --off takes back an ask and asks nothing: refused beside each flag that asks, taken alone and with --round', () => {
   for (const asks of [

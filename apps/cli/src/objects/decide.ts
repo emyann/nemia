@@ -129,6 +129,17 @@ const changeLines = (d: Decidable, runId: string) =>
     ]),
   ]);
 
+/** The files the gate of each step waiting on you asks a yes for, each by its change and path, or why they are not read. */
+const gateFileLines = (d: Decidable, runId: string) =>
+  (d.gateFiles ?? []).flatMap(({ step, files }) =>
+    files.message !== null
+      ? [`${step} asks about files: ${files.message}`]
+      : [
+          `${step} asks a yes for each file (decline one: nemia approve ${runId} ${step} --decline-file <path>="<what is wrong>"):`,
+          ...files.items.map((f) => `  ${f.change}  ${f.path}${f.accepted ? '  (accepted)' : ''}`),
+        ],
+  );
+
 /** A command as offered: its number, its label, the line, and the sentence it ends with. */
 const offered = (c: DecideCommand, at: number) => `${at + 1}. ${c.label}: ${c.command}${c.said !== null ? `  — ${c.said}` : ''}`;
 
@@ -165,6 +176,7 @@ export function decisionLines(runId: string, decision: RunDecision) {
     handedLines(d),
     questionLines(d),
     changeLines(d, runId),
+    gateFileLines(d, runId),
     d.commands.map(offered),
   ].filter((lines) => lines.length);
   return body(sections.flatMap((lines, at) => (at === 0 ? lines : ['', ...lines])));

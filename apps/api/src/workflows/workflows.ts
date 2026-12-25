@@ -448,6 +448,13 @@ const boundsOf = (step: StepSpec) => ({
   budget: step.budget ?? null,
 });
 
+/** A step's `gate`, as its spec serves it: true, the role and the files it names, or null for none. */
+const gateSpecOf = (step: StepSpec) => {
+  const { gateRole: role, gateFiles: files } = step;
+  if (role === undefined && files === undefined) return step.gate ?? null;
+  return { ...(role === undefined ? {} : { role }), ...(files === undefined ? {} : { files }) };
+};
+
 /**
  * A step's spec as the listing has it: each key it sets, null where it sets none.
  * @param step The step, as the loader read it.
@@ -471,7 +478,7 @@ export const specOf = (step: StepSpec, steps: readonly StepSpec[] = [step]) => (
   remote: step.remote ?? null,
   ...boundsOf(step),
   ...checkingOf(step),
-  gate: step.gateRole === undefined ? (step.gate ?? null) : { role: step.gateRole },
+  gate: gateSpecOf(step),
   ...filesOf(step),
   loop: step.loop ?? null,
   rounds: step.rounds ?? null,
@@ -520,16 +527,28 @@ const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
     })),
   );
 
+/** A `gate:` as its line writes it, in YAML flow: the role that answers it, the files it asks a yes for, or both; null for a plain one. */
+const gateLine = (step: StepSpec) => {
+  const { gateRole: role, gateFiles: files } = step;
+  if (role === undefined && files === undefined) return null;
+  const listed = (words: readonly string[]) => `[${words.map((word) => JSON.stringify(word)).join(', ')}]`;
+  const keys = [
+    ...(role === undefined ? [] : [`role: ${role}`]),
+    ...(files === undefined ? [] : [`files: { paths: ${listed(files.paths)}, changes: [${files.changes.join(', ')}] }`]),
+  ];
+  return `{ ${keys.join(', ')} }`;
+};
+
 /**
  * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:`, `checks:` and
- * a `gate:` that names a role; null for any other.
+ * a `gate:` that names a role or files; null for any other.
  */
 const objectLine = (step: StepSpec, key: NodeKey) => {
   if (key === 'checks' && step.checks) return checksLine(step.checks);
   if (key === 'routes' && step.routes) return routesLine(step.routes);
   if (key === 'route' && step.route) return routeLine(step.route);
   if (key === 'checkFailurePolicy' && step.checkFailurePolicy) return checkFailurePolicyLine(step.checkFailurePolicy);
-  if (key === 'gate' && step.gateRole !== undefined) return `{ role: ${step.gateRole} }`;
+  if (key === 'gate') return gateLine(step);
   return null;
 };
 

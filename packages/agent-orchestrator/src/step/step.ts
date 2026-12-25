@@ -1081,3 +1081,9 @@ export const resourcesOf = (step: Pick<StepSpec, 'memory' | 'memoryRequest'>) =>
           ...(step.memoryRequest === undefined ? {} : { requests: { memory: step.memoryRequest } }),
         },
       };
+
+/**
+ * Whether a step's file gives it a gate, in either form: the one read of `gate:` that means it has one.
+ * @param step The step, its `gate:`.
+ */
+export const declaresGate = (step: Pick<StepSpec, 'gate'>) => step.gate !== undefined;

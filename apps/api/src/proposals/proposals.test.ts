@@ -507,6 +507,7 @@ test("roles and their bindings are the person's: written, read, listed and remov
       ['admin', 'builtin'],
       ['edit', 'builtin'],
       ['system:discovery', 'builtin'],
+      ['system:gates', 'builtin'],
       ['view', 'builtin'],
     ],
   );

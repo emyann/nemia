@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec } from 'objects';
-import { parse } from 'yaml';
 import type { AccessKind } from '../../contracts/access-applied.contract.ts';
+import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import type { AccessDocument } from './applied.ts';
 
 /** What reading YAML gives: why it does not parse, or its data. */
@@ -16,7 +16,7 @@ type YamlRead = { why: string; data?: undefined } | { why?: undefined; data: unk
  */
 function yamlDataOf(text: string) {
   try {
-    return { data: parse(text) as unknown } satisfies YamlRead as YamlRead;
+    return { data: frontmatterValues(text) } satisfies YamlRead as YamlRead;
   } catch (err) {
     return { why: err instanceof Error ? err.message : String(err) } satisfies YamlRead as YamlRead;
   }

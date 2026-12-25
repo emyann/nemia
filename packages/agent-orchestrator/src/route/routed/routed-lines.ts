@@ -1,6 +1,7 @@
 /**
  * What `nemia get runs` and `nemia decide` say of a run's routing (`routedRows`): a node off the route `skipped (<condition>: <route>)`, a
- * workflow node `sent → <run>`, a condition never filed its route, and the line that routes it by hand. Pure.
+ * workflow node `sent → <run>`, a node that sent nothing a sentence saying so (`SENT_NONE`), a condition never filed its route, and the
+ * line that routes it by hand. Pure.
  */
 import { conditionOf, routeWords, type StepSpec } from '../../step/step.ts';
 import type { Closeout } from '../../closeout/index.ts';
@@ -89,9 +90,19 @@ const sentTo = (sent: { run: string } | { runs: readonly { run: string }[] } | {
         ? sent.cards.map((c) => c.card).join(', ')
         : sent.card;
 
+/** What a node that ran and sent nothing says: a card node of an empty list, and a workflow node of a list of no parts. */
+export const SENT_NONE = { cards: 'This step filed no card.', runs: 'This step started no run.' } as const;
+
+/** What a node that sent says: what it sent, or, of an empty list, that it filed no card or started no run. */
+const sentLine = (sent: Parameters<typeof sentTo>[0]) => {
+  if ('cards' in sent && sent.cards.length === 0) return SENT_NONE.cards;
+  if ('runs' in sent && sent.runs.length === 0) return SENT_NONE.runs;
+  return `sent → ${sentTo(sent)}`;
+};
+
 /** The row of a node that sent, was refused or was skipped; undefined for any other step. */
 function nodeRow(step: StepSpec, steps: readonly StepSpec[], record: Run['steps'][string] | undefined, word: StepStatus, reads: RowReads) {
-  if (stepMeaningOf(word).cardFiled && record?.sent) return { message: `sent → ${sentTo(record.sent)}`, ...codedStep(REASON_OF.sent) };
+  if (stepMeaningOf(word).cardFiled && record?.sent) return { message: sentLine(record.sent), ...codedStep(REASON_OF.sent) };
   if (record?.refused && step.workflow !== undefined) return { besides: record.refused.message };
   if (stepMeaningOf(word).follows !== 'passes') return undefined;
   const condition = conditionBefore(step, steps);

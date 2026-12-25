@@ -254,7 +254,7 @@
     },
     {
       "term": "Harness folder",
-      "meaning": "the config folder a task's harness runs its sessions under, `HarnessArgs.harnessFolder`: what the harness writes about a session — its trust of folders, its transcripts and what it remembers of a server by name — is the task's folder's, while its login and server credentials stay in the engine's own store. A task with none runs on the engine's own folder. Kept by the task through every attempt, and declared by the harnesses that take it (`harnessFolder`).",
+      "meaning": "the config folder of a task's harness, which is the host's, `HarnessArgs.harnessFolder`: the trust of folders, the transcripts and what is remembered of a server by name are the task's folder's. An unwalled session runs under it; a walled Claude Code one runs under its session folder. Its login and server credentials stay in the engine's own store. A task with none runs on the engine's own folder. Kept by the task through every attempt, and declared by the harnesses that take it (`harnessFolder`).",
       "type": "HarnessArgs"
     },
     {
@@ -466,6 +466,11 @@
       "term": "Session ask",
       "meaning": "a call of a session's held for a person where its task says one can be asked (`mayAsk`), of one of two kinds (`SessionAskKind`): a `question` the session asked through `AskUserQuestion`, or a `permission`, a call Claude Code would prompt for, asked as one question whose choices are allow once, always allow and deny, beside what the SDK said of it (`PermissionFacts`). Written down once as open, answered through the session's answers file or cut by its turn's end, and carried on its sighting (`asks`).",
       "type": "SessionAsk"
+    },
+    {
+      "term": "Session folder",
+      "meaning": "the config folder a walled Claude Code session runs under, `SpawnRequest.sessionFolder`: in its run's own folder, made ready on the host with the trust its harness folder holds and the conversation it resumes, and removed once the session has ended and its conversation is taken back into the harness folder (`packages/agent-runtime/src/harness/claude/taken.ts`). So what a session writes there is obeyed by no other.",
+      "type": "SpawnRequest"
     },
     {
       "term": "Session id",

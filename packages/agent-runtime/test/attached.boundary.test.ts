@@ -616,6 +616,12 @@ describe(
   },
 );
 
+/** The host's backend, said to wall, so a session is given what a walled one is with no wall on the machine. */
+const walled = () => {
+  const host = hostBackend();
+  return { ...host, declared: { ...host.declared, walls: true } };
+};
+
 describe('the next holder takes up a session left behind: what it tells the session, and which process it kills', WAITED, () => {
   test('a parked session is resumed under the same id, told to carry on', async (rt) => {
     const { root, dir, request } = place({ output: { done: 1 } });
@@ -678,18 +684,64 @@ describe('the next holder takes up a session left behind: what it tells the sess
       owner: process.pid,
       startedAt: new Date().toISOString(),
       sessionId: 'the-walled-session',
-      request: { ...request, brief: undefined, credentialsFolder: '/old' },
+      request: { ...request, restartPolicy: 'Always', brief: undefined, credentialsFolder: '/old' },
     });
-    const host = hostBackend();
-    const backend = { ...host, declared: { ...host.declared, walls: true } };
-    const h = await holder(root, undefined, undefined, { backend });
+    const h = await holder(root, undefined, undefined, { backend: walled() });
     rt.onTestFinished(h.close);
-    await until(rt, async () => (await sighted(h))?.state === 'completed', 'the resumed session completed', { everyMs: 50 });
+    await sighted(h);
+    await idle(rt, root);
     const env = JSON.parse(fs.readFileSync(path.join(dir, 'env.json'), 'utf8')) as NodeJS.ProcessEnv;
     assert.equal(env.CLAUDE_SECURESTORAGE_CONFIG_DIR, path.join(root, 'claude-login'));
-    assert.equal(env.CLAUDE_CONFIG_DIR, path.join(root, 'claude-folder'));
-    assert.deepEqual(fs.readdirSync(path.join(root, 'claude-folder', 'projects', '-r')), ['the-walled-session.jsonl']);
+    const own = path.join(filesOf(root, NAME).own, 'claude');
+    assert.equal(env.CLAUDE_CONFIG_DIR, own);
+    assert.deepEqual(fs.readdirSync(path.join(own, 'projects', '-r')), ['the-walled-session.jsonl']);
   });
+  for (const row of [
+    { what: 'started before it had a config folder of its own, in the host’s', own: false },
+    { what: 'in the config folder of its own', own: true },
+  ])
+    test(`a walled session ${row.what} is read there, taken up with its conversation, and that taken back at its release`, async (rt) => {
+      const { root, request } = place({ output: { done: 1 }, transcript: true });
+      const sessionId = '5e551011-0000-4000-8000-0000000000c1';
+      const harnessFolder = scratch('ae-attached-factory-');
+      const sessionFolder = path.join(filesOf(root, NAME).own, 'claude');
+      const recordIn = (folder: string) => path.join(folder, 'projects', 'stand-in', `${sessionId}.jsonl`);
+      const said = { type: 'assistant', uuid: 'before', timestamp: new Date().toISOString() };
+      const line = `${JSON.stringify({ ...said, message: { id: 'm', role: 'assistant', content: [{ type: 'text', text: 'before' }] } })}\n`;
+      const ran = recordIn(row.own ? sessionFolder : harnessFolder);
+      fs.mkdirSync(path.dirname(ran), { recursive: true });
+      fs.writeFileSync(ran, line);
+      plantRun(root, {
+        name: NAME,
+        state: 'parked',
+        owner: process.pid,
+        startedAt: new Date().toISOString(),
+        sessionId,
+        request: {
+          ...request,
+          restartPolicy: 'Always',
+          brief: undefined,
+          config: { ...request.config, harnessFolder },
+          ...(row.own ? { sessionFolder } : {}),
+        },
+      });
+      const h = await holder(root, undefined, undefined, { backend: walled() });
+      rt.onTestFinished(h.close);
+      const read = async () => (await Effect.runPromise(h.attached.ops.transcript!(NAME))).events.map((e) => e.text);
+      assert.deepEqual(await read(), ['before']);
+      await sighted(h);
+      await until(rt, async () => (await read()).length === 2, 'the resumed session wrote on', { everyMs: 50 });
+      assert.equal(fs.readFileSync(recordIn(sessionFolder), 'utf8').startsWith(line), true, 'it ran in a folder of its own');
+      const release = Effect.exit(h.attached.ops.release!({ sessionId: NAME, state: 'canceled' }, {}));
+      await Effect.runPromise(release);
+      assert.equal(fs.existsSync(recordIn(sessionFolder)), true, 'nothing is taken of a session at work');
+      await Effect.runPromise(h.attached.ops.stop(NAME));
+      await until(rt, async () => (await sighted(h))?.state === 'canceled', 'the session canceled', { everyMs: 50 });
+      await until(rt, async () => Exit.isSuccess(await Effect.runPromise(release)), 'the session released', { everyMs: 50 });
+      assert.equal(fs.existsSync(sessionFolder), false);
+      assert.deepEqual(await read(), ['before', 'Half a thought']);
+      assert.equal(fs.readFileSync(recordIn(harnessFolder), 'utf8').startsWith(line), true);
+    });
   for (const row of [
     { what: 'a holder let go past its bound while it takes a session up starts nothing once the token is refreshed', letGoMs: 100 },
     { what: 'a holder let go while it takes a session up waits for the refresh it sent, and starts nothing', letGoMs: undefined },

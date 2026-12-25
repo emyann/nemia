@@ -9,7 +9,7 @@ import type { SessionState } from '../../core/index.ts';
 import { countRead } from '../../core/engine/tally.ts';
 import { RunnerError } from '../error.ts';
 import type { Followed, TranscriptCursor, TranscriptEvent } from '../seam.ts';
-import { readTranscript } from '../transcript.ts';
+import { readTranscript, type RecordFolders } from '../transcript.ts';
 
 /**
  * What a harness's stdout says of the text it is writing: a message begun, by its id (`begun`); a piece of the text block at
@@ -18,19 +18,19 @@ import { readTranscript } from '../transcript.ts';
 export type PartialMark = { begun: string } | { index: number; text: string } | { stopped: number };
 
 /**
- * Where a detached session is found, for `followOf`: its run read now (its state and its harness's id; `undefined` when there is no
- * run of it; `unread` while its file cannot be read), the file its stdout is kept in, the folder both are in and the prefix of their
- * names there, how its stdout's lines read (`partials`), and where its transcript is and how its lines read.
+ * Where a detached session is found, for `followOf`: its run read now (its state, its harness's id and the folders its record is in;
+ * `undefined` when there is no run of it; `unread` while its file cannot be read), the file its stdout is kept in, the folder both are in
+ * and the prefix of their names there, how its stdout's lines read (`partials`), and where its transcript is and how its lines read.
  */
 type FollowSource = {
   harness: string;
-  run: () => { state: SessionState; nativeId?: string; harnessFolder?: string } | { unread: string } | undefined;
+  run: () => { state: SessionState; nativeId?: string; folders?: RecordFolders } | { unread: string } | undefined;
   stdout: string;
   dir: string;
   prefix: string;
   partials: (output: string, before: number) => { marks: PartialMark[] } | { wrong: string };
   transcript: {
-    file: (nativeId: string, harnessFolder?: string) => string | undefined;
+    file: (nativeId: string, folders?: RecordFolders) => string | undefined;
     events: (entry: unknown, offset: number, file: string) => TranscriptEvent[];
   };
 };
@@ -115,7 +115,7 @@ const pass = (source: FollowSource, name: string, at: At) =>
       { ...at, bytes: at.bytes + out.bytes, lines: at.lines + (out.text.match(/\n/g)?.length ?? 0) },
       read.marks,
     );
-    const file = run.nativeId ? source.transcript.file(run.nativeId, run.harnessFolder) : undefined;
+    const file = run.nativeId ? source.transcript.file(run.nativeId, run.folders) : undefined;
     const t = yield* Effect.tryPromise({
       try: () => readTranscript(file, at.cursor, source.transcript.events),
       catch: (e) => refusal(source, `\`${name}\`'s transcript cannot be read: ${e instanceof Error ? e.message : String(e)}`),

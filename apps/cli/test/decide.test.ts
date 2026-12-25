@@ -262,6 +262,25 @@ test('the skills the sessions loaded are said after what they consumed, a read b
   );
 });
 
+test('the files a step waiting on you handed on are said before its questions, each with its sentence and its before', () => {
+  const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
+  const before = { path: 'web/card.png', from: 'base', url: '/b' } as const;
+  const lines = decisionLines('r-1', {
+    ...d,
+    files: [{ step: 'plan', files: [{ path: 'web/card.png', relativePath: 'web/card.png', says: 'The title wraps.', before }] }],
+    questions: [{ step: 'plan', questions: [] }],
+  });
+  const from = lines.indexOf('  plan handed on:');
+  assert.deepEqual(lines.slice(from, from + 6), [
+    '  plan handed on:',
+    '    web/card.png',
+    '      The title wraps.',
+    "      before: web/card.png at the run's base",
+    '',
+    '  plan asks:',
+  ]);
+});
+
 test('the questions a step waiting on you asks are said after the collisions and before the commands, numbered and lettered as --answer names them', () => {
   const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
   const option = (letter: string, label: string, meaning: string, recommended = false) => ({ letter, label, meaning, recommended });

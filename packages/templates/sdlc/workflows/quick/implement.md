@@ -63,6 +63,11 @@ it, its work moved or made again) you declare replaced: `node "$WF_CARRIED_FILES
 keeping its tip as `refs/backup/wf/<run>/<part>`, which a step may not do by hand; name each part you declared, and what replaced it,
 in your closeout. Your check runs `parts.ts check`, which refuses while a part is neither, naming each and both ways to settle it.
 
+**Say why you hand on each picture.** For each picture in your `artifacts`, write in `says` one sentence on what to look at in it, for the
+person who decides and the step after you. The run finds a picture's before on its own where the base holds another picture at the same
+path, or where you also name an `x-before` beside its `x-after`; where its before is any other file, name that one in `before`, a file of
+your `artifacts` or a path of the repository at the base. Else `before` is null.
+
 When you start a Claude Code session of your own to measure something, a probe, start it through the run's frozen copy, `node
 "$WF_CARRIED_FILES/probe.ts" start <label> -- <prompt>`: a bare `claude --bg` or Remote Control is refused to you.
 It names the session for the run, runs it in the machinery's trusted folder (`$WF_ROOT/probes`), and tells the person no action is

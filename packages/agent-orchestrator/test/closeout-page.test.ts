@@ -200,6 +200,27 @@ describe("what a step's values and files link: valueOf, folderFiles, artifactOf"
       size: 3,
     });
   });
+  test('a nested file named by its path from the workspace is served where the run collected it, and is its path once the copy is gone', () => {
+    const copy = path.join(artifactsDir(STORE, pictures, 'design'), 'apps', 'web', 'card.png');
+    fs.mkdirSync(path.dirname(copy), { recursive: true });
+    fs.writeFileSync(copy, 'png');
+    const named = 'apps/web/card.png';
+    const row = { path: named, relativePath: named };
+    assert.deepEqual(artifactOf(STORE, pictures, 'design', named, null), {
+      ...row,
+      name: named,
+      url: '/api/runs/r-pictures/steps/design/files/apps%2Fweb%2Fcard.png',
+      kind: 'image',
+      size: 3,
+    });
+    fs.rmSync(copy);
+    assert.deepEqual(artifactOf(STORE, pictures, 'design', named, null), row);
+    const pruned = {
+      ...pictures,
+      pruned: { at: 'then', worktrees: [], artifacts: { at: 'then', bytes: 3, path: '/x' } },
+    } as unknown as Run;
+    assert.deepEqual(artifactOf(STORE, pruned, 'design', named, null), row);
+  });
   test('one under /tmp/playwright-mcp, by its path alone', () => {
     assert.deepEqual(artifactOf(STORE, pictures, 'design', '/tmp/playwright-mcp/page-1.png', null), {
       path: '/tmp/playwright-mcp/page-1.png',

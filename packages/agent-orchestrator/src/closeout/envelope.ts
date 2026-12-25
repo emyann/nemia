@@ -25,12 +25,23 @@ export const V0_FIELDS = ['outcome', 'summary', 'artifacts', 'needs'] as const;
 /** The envelope's fields in a v1 closeout (`CLOSEOUT_FIELDS`): everything else it holds is what the step declared. */
 export const V1_FIELDS = CLOSEOUT_FIELDS;
 
-/** A file a closeout hands on, by its path. */
+/** A file a closeout hands on: its path, one sentence on why, and the file it is the after of. */
 const FILE_ARTIFACT = {
   type: 'object',
   description: 'A file you wrote for someone else to read.',
-  properties: { path: { type: 'string' } },
-  required: ['path'],
+  properties: {
+    path: { type: 'string' },
+    says: {
+      type: ['string', 'null'],
+      description: 'One sentence: why you hand it on, or what to look at in it. null when there is nothing to say.',
+    },
+    before: {
+      type: ['string', 'null'],
+      description:
+        "For a picture, the path of the picture that shows the same thing before: another file you name here, or a path of the repository as it was at the run's base. null for none, or where it is this same path at the base, which the run finds alone.",
+    },
+  },
+  required: ['path', 'says', 'before'],
   additionalProperties: false,
 };
 
@@ -84,19 +95,29 @@ export function summaryLine(text: string) {
 /** A value an envelope hands on: its name and the string it is. */
 export type ValueArtifact = { name: string; value: string };
 
+/** A file an envelope hands on: its path as given, the sentence its step said of it, and the path of its before, each where it said one. */
+export type NamedFile = { path: string; says?: string; before?: string };
+
+/** A file as an envelope wrote it, `path` its path: its sentence on one line, and no key for what is empty, null or no string. */
+function namedFile(path: string, o: Record<string, unknown>) {
+  const says = typeof o.says === 'string' ? o.says.replace(/\s+/g, ' ').trim() : '';
+  const before = typeof o.before === 'string' ? o.before.trim() : '';
+  return { path, ...(says ? { says } : {}), ...(before ? { before } : {}) } satisfies NamedFile;
+}
+
 /**
- * An envelope's `artifacts` read into the files it names, by path, and the values it gives. A string is a file, as v0 wrote one, and
- * so is `{path}`; `{name, value}` of two strings is a value; anything else is dropped.
+ * An envelope's `artifacts` read into the files it names (`NamedFile`) and the values it gives. A string is a file, as v0 wrote one, and
+ * so is an object with a `path`; `{name, value}` of two strings is a value; anything else is dropped.
  * @param list The envelope's `artifacts`, of any shape: anything but an array holds none.
  */
 export function artifactsOf(list: unknown) {
-  const files: string[] = [];
+  const files: NamedFile[] = [];
   const values: ValueArtifact[] = [];
   for (const a of Array.isArray(list) ? list : []) {
-    if (typeof a === 'string') files.push(a);
+    if (typeof a === 'string') files.push({ path: a });
     else if (a && typeof a === 'object') {
       const o = a as Record<string, unknown>;
-      if (typeof o.path === 'string') files.push(o.path);
+      if (typeof o.path === 'string') files.push(namedFile(o.path, o));
       else if (typeof o.name === 'string' && typeof o.value === 'string') values.push({ name: o.name, value: o.value });
     }
   }

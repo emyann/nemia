@@ -31,7 +31,8 @@ function aRun(workspace: string | undefined) {
 }
 
 /** A closeout that names `artifacts`. */
-const naming = (...artifacts: string[]) => ({ outcome: 'done', summary: 'done', artifacts }) satisfies Closeout;
+const naming = (...artifacts: string[]) =>
+  ({ outcome: 'done', summary: 'done', artifacts: artifacts.map((file) => ({ path: file })) }) satisfies Closeout;
 
 const FILES = '/wf/runs/r-1/artifacts/implement';
 

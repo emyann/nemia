@@ -18,7 +18,8 @@ export const checkCloseout = (home: string, taskId: string) => path.join(home, '
 
 /**
  * Write the closeout of the step a check judges where the check reads it (`WF_CLOSEOUT`): flat, as the harness returned it, the fields its
- * `output:` declares at the top level beside the four, so a check reads the names the agent's schema uses. Returns the path.
+ * `output:` declares at the top level beside the four, so a check reads the names the agent's schema uses, and `artifacts` the paths of the
+ * files it named, each a string. Returns the path.
  * @param home The store's root folder.
  * @param taskId The id of the check's task.
  * @param closeout The closeout of the step the check judges, as the harness returned it.
@@ -26,7 +27,7 @@ export const checkCloseout = (home: string, taskId: string) => path.join(home, '
 export const writeCheckCloseout = (home: string, taskId: string, closeout: Closeout) => {
   const { output, ...four } = closeout;
   const file = checkCloseout(home, taskId);
-  fs.writeFileSync(file, `${JSON.stringify({ ...four, ...output }, null, 2)}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ ...four, artifacts: four.artifacts.map((file) => file.path), ...output }, null, 2)}\n`);
   return file;
 };
 

@@ -67,8 +67,9 @@ export const isoTime = (t: unknown) => {
  * was given at — so a file that shrank, or was replaced, is read again from the start, rather than from
  * the middle of something else or as nothing for ever. A line that is not JSON is passed over. No file
  * is no events and a cursor at the start. What is there and is no regular file refuses the read, never read as nothing said: a session may
- * write the folder, so no link is followed and no FIFO waited on (`ownOpened`). It is opened before anything is waited for, so a file its caller has just found is the one read, though
- * the host takes it back meanwhile. A cursor no read gave is refused: it is somebody's bug.
+ * write the folder, so no link is followed and no FIFO waited on (`ownOpened`). It is opened before anything is waited for,
+ * so a file its caller has just found is the one read, though the host takes it back meanwhile. A cursor no read gave is
+ * refused: it is somebody's bug.
  * @param file The transcript's path, or undefined (or empty) where there is none, which reads no events.
  * @param after The cursor the last read gave, or undefined to read from the start.
  * @param eventsOf Reads one parsed line as events, given the line, the byte offset it starts at and the file.

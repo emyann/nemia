@@ -66,6 +66,7 @@ const PINNED: Record<string, string[]> = {
     'grantAnswered',
     'reviewOf',
     'callJudged',
+    'callReviewed',
     'accessSet',
     'ungrantedRecorded',
     'ungrantedCallsList',

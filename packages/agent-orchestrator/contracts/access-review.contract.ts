@@ -13,28 +13,13 @@
  * SelfSubjectRulesReview says its list is, so an empty list that is complete says no role grants the call. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { RoleRule } from 'objects';
+import type { AccessReason, RoleRule } from 'objects';
 import { grantOf } from '../src/role/grant.ts';
 import type { CallVerdict } from './access-verdict.contract.ts';
 import type { GrantCaller, GrantRequest, GrantRole } from './role-grant.contract.ts';
 
 /** What the judgement of a call comes to, as the review reads it: its verdict, or that the roles or an access mode could not be read. */
 export type ReviewedCall = { readonly kind: 'judged'; readonly verdict: CallVerdict } | { readonly kind: 'unread' };
-
-/**
- * Why a call would be let through or not: `RoleGrants`, a role bound to the caller grants it; `FactoryRecords`, none does, and the
- * factory only records such a call; `NoRole`, none does, and a user is held to its roles; `PersonKeeps`, none does, and the person keeps
- * the call; `OutsideFactory`, none does, and a session writes into another factory than its own; `FactoryRefuses`, none does, and a
- * factory refuses such a call; `Unread`, the roles or an access mode could not be read.
- */
-export type AccessReason =
-  | 'RoleGrants'
-  | 'FactoryRecords'
-  | 'NoRole'
-  | 'PersonKeeps'
-  | 'OutsideFactory'
-  | 'FactoryRefuses'
-  | 'Unread';
 
 /** Whether the call would be let through, and why. */
 export type AccessDecided = { readonly allowed: boolean; readonly reason: AccessReason };
@@ -109,16 +94,12 @@ const rolesGrantingSpec = spec<(request: GrantRequest, caller: GrantCaller, cand
     onlyASeenRoleThatGrants: {
       description: 'Each role named is one handed that the caller may see and that would grant the call if it were bound to it',
       condition: ({ input: [request, caller, candidates], output }) =>
-        output.roles.every((role) =>
-          candidates.some((one) => one.seen && sameRole(one.role, role) && wouldGrant(request, caller, one)),
-        ),
+        output.roles.every((role) => candidates.some((one) => one.seen && sameRole(one.role, role) && wouldGrant(request, caller, one))),
     },
     everySeenRoleThatGrants: {
       description: 'Every role the caller may see that would grant the call is named',
       condition: ({ input: [request, caller, candidates], output }) =>
-        candidates.every(
-          (one) => !one.seen || !wouldGrant(request, caller, one) || output.roles.some((role) => sameRole(one.role, role)),
-        ),
+        candidates.every((one) => !one.seen || !wouldGrant(request, caller, one) || output.roles.some((role) => sameRole(one.role, role))),
     },
     aHeldBackRoleIsSaid: {
       description: 'Where a role the caller may not see would grant the call, the list is said incomplete',

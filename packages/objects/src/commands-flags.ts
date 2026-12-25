@@ -145,7 +145,7 @@ export const NAMESPACE_FOUND = { namespace: 'the shell takes no namespace: the c
 export const RUN_NAMED = { keys: ['name'] } as const satisfies WordPort;
 
 /** `--json`: a read's answer printed as JSON rather than YAML, a printing of the client's alone. */
-const ANSWER_JSON = {
+export const ANSWER_JSON = {
   flag: '--json',
   kind: 'switch',
   key: 'json',

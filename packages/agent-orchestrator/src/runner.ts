@@ -737,6 +737,7 @@ export {
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { accessSet } from './role/access.verb.ts';
 export { callJudged, type CallJudged } from './role/judged.verb.ts';
+export { callReviewed } from './role/review.verb.ts';
 export {
   adminAlone,
   grantOf,

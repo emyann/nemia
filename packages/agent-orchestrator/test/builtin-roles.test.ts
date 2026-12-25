@@ -47,7 +47,12 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
 
 test('the discovery role grants a get of discovery, of health and of the review of oneself, and nothing else', () => {
   const role = builtinClusterRoles('2026-01-01T00:00:00.000Z').find((one) => one.metadata.name === DISCOVERY_NAME);
-  assert.deepEqual(pairsOf(role?.spec.rules ?? []), ['discovery get', 'health get', 'selfsubjectreview get']);
+  assert.deepEqual(pairsOf(role?.spec.rules ?? []), [
+    'discovery get',
+    'health get',
+    'selfsubjectreview get',
+    'selfsubjectaccessreviews create',
+  ]);
   assert.equal(role?.status.origin, 'builtin');
 });
 

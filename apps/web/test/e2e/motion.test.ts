@@ -554,6 +554,7 @@ const SHEETS = [
   { id: 'run-approvemodal--button', press: '[data-approve]', yours: true },
   { id: 'store-newcardsheet--closed', press: '[data-new-card]', yours: true },
   { id: 'store-cardchain--two', press: 'button:has-text("Start chain")', yours: false },
+  { id: 'run-viewersheet--from-its-press', press: '[aria-label="Open wide"]', yours: false },
 ] as const;
 
 test(

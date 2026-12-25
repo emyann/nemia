@@ -3310,12 +3310,14 @@ export function writeAsking(root: string, asks: readonly object[] = [], now = Da
   return { files: [dir, path.join(root, 'runs', id)], tasks: [task(gated), task(raised)] } satisfies { files: string[]; tasks: string[] };
 }
 
+/** The stories' approved pictures, real pictures of the board, which SHAPED's changes are copies of. */
+const APPROVED_PICTURES = path.join(import.meta.dirname, '..', 'approved');
+
 /**
  * A run of the git place whose last step gave every kind of thing a part draws, written by a page for its visit and taken back before it
  * ends (`writeShaped`): `plan` gave a list its taker is handed (`consumes`), and `build`, after it, gave a link, a commit, a table and a
- * list,
- * named a picture and a markdown note in its artifacts folder and left a JSON and a log there unnamed, and was told by a person, by `plan`,
- * by `plan`'s check and by another run, each under the heading the run writes for it.
+ * list, named two changes (each a before and an after), a picture and a markdown note in its artifacts folder, left a JSON and a log
+ * there unnamed, and was told by a person, by `plan`, by `plan`'s check and by another run, each under the heading the run writes for it.
  */
 export const SHAPED = {
   id: 'shaped-output-e2e',
@@ -3334,6 +3336,15 @@ export const SHAPED = {
   account: 'Every field is drawn by its **widget**:\n\n- a link\n- a commit\n- a table and a list',
   /** The files `build` named, then those it left unnamed, as the sheet steps through them. */
   named: { picture: 'shot.png', markdown: 'notes.md' },
+  /** The changes it named before them, each by what its two pictures' names share, and the approved pictures they are copies of. */
+  changes: [
+    {
+      stem: 'catalogs-page',
+      says: 'The list opens on its first card.',
+      from: ['pages-catalogspage--empty', 'pages-catalogspage--added-arrives'],
+    },
+    { stem: 'the-gate', says: null, from: ['run-gate--cards', 'run-gate--refused'] },
+  ],
   unnamed: { json: 'data.json', log: 'run.log' },
   notes: '# Notes\n\nThe widgets read their **schema**, never their value.',
   /** What each source told `build`, as its task's sections carry it. */
@@ -3347,10 +3358,14 @@ export const SHAPED = {
 /**
  * Writes SHAPED into the store at `root` — its record, its folder, its two tasks each ended once with its closeout, flat as a harness
  * writes it, and `build`'s artifacts folder — and answers every path written, to take back. Given `tried`, an agent's name, its folder is
- * that agent's try's (`tries/<agent>`), so the run is a try of the agent, as `nemia agent try` starts one. Its record is the store's
+ * that agent's try's (`tries/<agent>`), so the run is a try of the agent, as `nemia agent try` starts one; with `gated`, `build` waits at
+ * a gate for a person's word. Its record is the store's
  * keyspace's, taken back by `dropStoredRun`.
  */
-export function writeShaped(root: string, { now = Date.now(), tried }: { now?: number; tried?: string } = {}) {
+export function writeShaped(
+  root: string,
+  { now = Date.now(), tried, gated = false }: { now?: number; tried?: string; gated?: boolean } = {},
+) {
   const { id, giver, step } = SHAPED;
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const dir = tried ? path.join(root, 'tries', tried) : path.join(root, 'workflow-shaped-output');
@@ -3379,6 +3394,12 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
     );
   write(path.join(files, SHAPED.named.picture), palette());
   write(path.join(files, SHAPED.named.markdown), `${SHAPED.notes}\n`);
+  const changes = SHAPED.changes.flatMap(({ stem, says, from: [before, after] }) => {
+    const named = { before: path.join(files, `${stem}-before.png`), after: path.join(files, `${stem}-after.png`) };
+    write(named.before, fs.readFileSync(path.join(APPROVED_PICTURES, `${before}.png`)));
+    write(named.after, fs.readFileSync(path.join(APPROVED_PICTURES, `${after}.png`)));
+    return [{ path: named.before }, { path: named.after, ...(says === null ? {} : { says }) }];
+  });
   write(path.join(files, SHAPED.unnamed.json), `${JSON.stringify({ widgets: 11, drawn: true }, null, 2)}\n`);
   write(path.join(files, SHAPED.unnamed.log), 'started\nbuilt the widgets\nsigned off\n');
   const brief = [
@@ -3418,7 +3439,7 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
     summary: SHAPED.summary,
     body: SHAPED.account,
     needs: null,
-    artifacts: [path.join(files, SHAPED.named.picture), path.join(files, SHAPED.named.markdown)],
+    artifacts: [...changes, { path: path.join(files, SHAPED.named.picture) }, { path: path.join(files, SHAPED.named.markdown) }],
     pr: SHAPED.pr,
     head: SHAPED.head,
     findings: SHAPED.findings,
@@ -3452,7 +3473,7 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
   );
   write(
     path.join(dir, `${step}.md`),
-    `---\nkind: step\nplace: git\nharness: claude\nconsumes: [${giver}]\noutput: ${step}.schema.json\n---\nDo ${step}.\n`,
+    `---\nkind: step\nplace: git\nharness: claude\nconsumes: [${giver}]\noutput: ${step}.schema.json\n${gated ? 'gate: true\n' : ''}---\nDo ${step}.\n`,
   );
   write(path.join(dir, `${giver}.schema.json`), `${JSON.stringify(planSchema, null, 2)}\n`);
   const marked = {
@@ -3492,6 +3513,7 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
             body: `Do ${step}.`,
             harness: 'claude',
             output: { file: `${step}.schema.json`, schema: buildSchema, shapes },
+            ...(gated ? { gate: true } : {}),
           },
         ]),
         context: [SHAPED.other.id],

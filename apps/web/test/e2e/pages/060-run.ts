@@ -22,7 +22,7 @@ export default {
    * harness denied, the Decide section read out of the run's real repository (folded under the asks), each step's answer in its own
    * part, what each session used and the mode it runs in (a part's Detail), the timeline off the engine's attempts and the filing each
    * task's view carries (a receipt), and the step bar's one scroll: the part whole, then its conversation. It ends with tokens' part in
-   * the bar for the photograph, its picture a thumbnail served as a PNG never cached, opened in the viewer's sheet.
+   * the bar for the photograph, its picture in the frame, served as a PNG never cached, opened in the viewer's sheet.
    *
    * The revisions band is photographed where it is read, before any sheet is open: the step sheet the page ends on covers the right third
    * of the page, so the whole-page picture shows neither the band's last tag nor its step-level line.
@@ -215,13 +215,13 @@ export default {
     await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const output = stepBar(page, FAKE.id, FAKE.unverified);
     const gave = output.locator('[data-part-gave="L"]');
-    const palette = gave.locator('[data-artifact="image"]', { hasText: FAKE.artifacts.image }).locator('img');
-    await expectDrawn(palette, `${FAKE.unverified}'s part in the bar draws the image it named as a thumbnail (${FAKE.artifacts.image})`);
-    const thumb = gave.locator('a[data-opens-view]', { has: page.locator('img'), hasText: FAKE.artifacts.image });
-    await expectCount(thumb, 1, `${FAKE.artifacts.image} is inside a link that opens it in the viewer's sheet`);
+    const palette = gave.locator(`[data-ticked-frame] img[alt="${FAKE.artifacts.image}"]`);
+    await expectDrawn(palette, `${FAKE.unverified}'s part in the bar draws the image it named in the frame (${FAKE.artifacts.image})`);
+    const wide = gave.getByRole('link', { name: 'Open wide', exact: true });
+    await expectVisible(wide, `and offers to open it wide`);
     await expectVisible(
-      gave.locator('[data-opens-view] a[data-slot="chip"]', { hasText: FAKE.artifacts.text }),
-      `the text file it named is a link to its viewer (${FAKE.artifacts.text})`,
+      gave.getByRole('button', { name: FAKE.artifacts.text, exact: true }),
+      `the text file it named is a plate of the strip (${FAKE.artifacts.text})`,
     );
     await expectVisible(
       gave.getByText(FAKE.artifacts.path, { exact: true }),
@@ -272,14 +272,11 @@ export default {
     } finally {
       await tab.close();
     }
-    const opens = await thumb.getAttribute('data-opens-view');
-    if (!opens || path.isAbsolute(opens))
-      throw new Refused(`the thumbnail opens its file by its path from the step's folder — it says ${opens}`);
-    await thumb.click();
-    await page.waitForURL((url) => url.searchParams.get('view') === `${FAKE.unverified}/${opens}`, { timeout: WAIT_MS });
+    await wide.click();
+    await page.waitForURL((url) => url.searchParams.get('view') === `${FAKE.unverified}/${FAKE.artifacts.image}`, { timeout: WAIT_MS });
     await expectDrawn(
-      page.locator(`[data-viewer-sheet] img[data-viewer="picture"][alt="${FAKE.artifacts.image}"]`),
-      `a press on the thumbnail opens ${FAKE.artifacts.image} in the viewer's sheet, by the address`,
+      page.locator(`[data-viewer-sheet] [data-ticked-frame] img[alt="${FAKE.artifacts.image}"]`),
+      `Open wide opens ${FAKE.artifacts.image} in the viewer's sheet, by the address`,
     );
     await page.goBack();
     await expectCount(page.locator('[data-viewer-sheet]'), 0, 'Back closes the sheet');

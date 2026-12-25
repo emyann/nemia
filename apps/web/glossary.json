@@ -243,7 +243,7 @@
     },
     {
       "term": "Viewer",
-      "meaning": "what draws a step's file in a sheet with an address of its own (`?view=<step>/<path>`, `apps/web/src/lib/viewAddress.ts`), which Back closes: a picture, markdown, JSON, a log or text, by the kind the api serves it as and its extension, never its bytes, and none for a file it cannot draw, offered by its link (`viewerOf`, `apps/web/src/lib/viewers.ts`, proved by `apps/web/contracts/artifact-viewer.contract.ts`).",
+      "meaning": "what draws a step's file in a sheet with an address of its own (`?view=<step>/<path>`, `apps/web/src/lib/viewAddress.ts`), which Back closes: the look's files frame at the window's width over a strip of the step's files, moved through by the arrows without a page added to Back, the address of a pair's before opening its pair (`filesShown`, `apps/web/src/lib/filesShown.ts`). It draws a picture, markdown, JSON, a log or text, by the kind the api serves it as and its extension, never its bytes, and none for a file it cannot draw, offered by its link (`viewerOf`, `apps/web/src/lib/viewers.ts`, proved by `apps/web/contracts/artifact-viewer.contract.ts`).",
       "type": "Viewer"
     },
     {

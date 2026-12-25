@@ -1,124 +1,106 @@
-import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { Run } from 'objects';
 import { expect, screen, waitFor, within } from 'storybook/test';
-import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
-import { stepFileQuery } from '@/lib/api/steps';
-import { barValue } from '@/lib/bar';
-import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
-import { seeded } from '../../../.storybook/fixtures/proposals';
-import { linesOf, NO_TIME, onTheFloor } from '../../../.storybook/fixtures/runs';
-import { TextFile } from './ViewedFile';
-import { ViewerSheet } from './ViewerSheet';
+import { compared, lineOf } from '../../../.storybook/filesFrame';
+import { atRest, standing } from '../../../.storybook/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
+import { ON_RUN, openOn, sheetOpen, STEP, ViewerPage } from '../../../.storybook/viewer';
+import { ViewerSheet } from './ViewerSheet';
 
-/** The run whose step's files the sheet shows: the first at work, its first step holding two files. */
-const FLOOR_RUN = onTheFloor.items[0];
-
-/** The step whose files are viewed. */
-const STEP = FLOOR_RUN.status.steps[0];
-
-/** Where the api serves a file of the step's folder. */
-const servedAt = (rel: string) => `/api/runs/${FLOOR_RUN.metadata.name}/steps/${STEP.name}/files/${encodeURIComponent(rel)}`;
-
-/** A text file of the step's folder, served. */
-const served = (rel: string, size: number) => ({
-  path: `/wf/runs/${FLOOR_RUN.metadata.name}/${STEP.name}/${rel}`,
-  relativePath: rel,
-  name: rel,
-  url: servedAt(rel),
-  kind: 'text',
-  size,
-});
-
-/** The step's notes and its findings. */
-const FILES = [served('notes.md', 812), served('findings.json', 214)];
-
-/** The run, its step holding the two files. */
-const RUN: Run = { ...FLOOR_RUN, status: { ...FLOOR_RUN.status, steps: [{ ...STEP, files: FILES }] } };
-
-/** The notes, as the file holds them. */
-const NOTES = '# Notes\n\nThe sheet draws with the kit: its **side sheet**, its title and its close.';
-
-/** The sheet over a page's room, the run's reads and the notes seeded, open on `path` of the step. */
+/** The sheet over its step's panel. What moves: it grows out of its press and shrinks back (`test/e2e/motion.test.ts`). */
 const meta: Meta<typeof ViewerSheet> = {
   title: 'Run/ViewerSheet',
   component: ViewerSheet,
+  tags: ['overlay'],
   args: {},
-  parameters: { at: `/?bar=${barValue({ kind: 'run', run: RUN.metadata.name })}&view=${STEP.name}/notes.md` },
-  render: () => (
-    <QueryClientProvider
-      client={seeded([
-        [runObjectQuery(RUN.metadata.name).queryKey, RUN],
-        [runLinesQuery(RUN.metadata.name).queryKey, linesOf(RUN.metadata.name)],
-        [runTimelineQuery(RUN.metadata.name, stepsStamp(RUN.status.steps)).queryKey, NO_TIME],
-        [stepTriesQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, []],
-        [stepToldQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, null],
-        [stepFileQuery(servedAt('notes.md')).queryKey, NOTES],
-      ])}
-    >
-      <div style={{ height: 640 }}>
-        <ViewerSheet />
-      </div>
-    </QueryClientProvider>
-  ),
+  parameters: { at: openOn('page-at-rest-before.png') },
+  render: () => <ViewerPage />,
 };
 export default meta;
 
 type Story = StoryObj<typeof ViewerSheet>;
 
-/** A markdown file, the first of two: the kit's modal side sheet titled by its path, Next to the other, and the notes drawn. */
+/** Where the story stands. */
+const address = (canvasElement: HTMLElement) => decodeURIComponent(standing(canvasElement.querySelector('[data-artifacts]')!) ?? '');
+
+/**
+ * Opened by the address of a pair's before: the pair, at the window's width. An arrow, with no press before it, shows the next file and
+ * the address follows.
+ */
+export const OpenedWide: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const sheet = await sheetOpen();
+    await compared(sheet);
+    await expect(lineOf(sheet)).toHaveTextContent('01/05 page-at-rest 1440 × 900');
+    await expect(within(sheet).getByText('blink')).toBeVisible();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(address(canvasElement)).toContain(`view=${STEP.name}/inbox-narrow.png`));
+    await waitFor(() => expect(lineOf(sheet)).toHaveTextContent('02/05 inbox-narrow.png'));
+    await userEvent.keyboard('{ArrowLeft}');
+    await compared(sheet);
+    await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+    atRest();
+  },
+};
+
+/** At rest, closed: Open wide opens it, and Escape closes it, from the wipe's line and from the strip alike. */
+export const FromItsPress: Story = {
+  parameters: { at: ON_RUN },
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await compared(canvasElement);
+    for (const [role, name] of [
+      ['slider', 'Wipe line'],
+      ['button', 'page-at-rest, shown'],
+    ] as const) {
+      await userEvent.click(canvas.getByRole('link', { name: 'Open wide' }));
+      const sheet = await sheetOpen();
+      await compared(sheet);
+      within(sheet).getByRole(role, { name }).focus();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await expect(address(canvasElement)).not.toContain('view=');
+    }
+    atRest();
+  },
+};
+
+/** A markdown file, drawn to its last line at a reading width. */
 export const Markdown: Story = {
-  tags: ['overlay'],
+  parameters: { at: openOn('notes.md') },
   play: async () => {
-    const sheet = await screen.findByRole('dialog', { name: 'notes.md' });
-    await expect(sheet).toHaveAttribute('data-slot', 'side-sheet');
-    await waitFor(() => expect(within(sheet).getByText(`${STEP.name} · 812 B · file 1 of 2`, { exact: false })).toBeVisible());
-    await expect(sheet.querySelector('[data-viewer="markdown"]')).not.toBeNull();
-    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Close' })).toBeVisible());
+    const sheet = await sheetOpen();
+    await waitFor(() => expect(within(sheet).getByRole('heading', { name: 'The empty inbox' })).toBeVisible());
+    await expect(lineOf(sheet)).toHaveTextContent('notes.md 214 lines');
+    await expect(within(sheet).queryByText(/lines below/)).toBeNull();
+    atRest();
+  },
+};
+
+/** JSON, a chip in the panel: read here, laid out, the last of the files. */
+export const Json: Story = {
+  parameters: { at: openOn('findings.json') },
+  play: async () => {
+    const sheet = await sheetOpen();
+    await waitFor(() => expect(lineOf(sheet)).toHaveTextContent('05/05 findings.json 4 lines'));
+    atRest();
   },
 };
 
 /** A path the step has no file at: said in place of the file. */
 export const Missing: Story = {
-  tags: ['overlay'],
-  parameters: { at: `/?bar=${barValue({ kind: 'run', run: RUN.metadata.name })}&view=${STEP.name}/gone.txt` },
+  parameters: { at: openOn('gone.txt') },
   play: async () => {
-    const sheet = await screen.findByRole('dialog', { name: 'gone.txt' });
-    await expect(sheet.querySelector('[data-viewer="missing"]')).not.toBeNull();
+    await expect((await sheetOpen()).querySelector('[data-viewer="missing"]')).not.toBeNull();
   },
 };
 
 /** The run still read: the sheet over the page, the shape of the file's lines while it waits. */
 export const ReadingTheRun: Story = {
-  tags: ['overlay'],
   parameters: { at: '/?bar=run:r-1&view=design/plan.md' },
   render: () => (
     <Unread>
       <p className="text-body-medium">The run's page, under the sheet.</p>
       <ViewerSheet />
-    </Unread>
-  ),
-  play: saysReading('Reading plan.md…'),
-};
-
-/** The run read and the file opened, its text still read. */
-export const ReadingTheFile: Story = {
-  render: () => (
-    <Unread>
-      <div style={{ width: 640 }}>
-        <TextFile
-          viewer="markdown"
-          file={{
-            path: '/wf/runs/r-1/artifacts/design/plan.md',
-            relativePath: 'plan.md',
-            name: 'plan.md',
-            url: '/api/runs/r-1/steps/design/files/plan.md',
-            kind: 'text',
-            size: 2_048,
-          }}
-        />
-      </div>
     </Unread>
   ),
   play: saysReading('Reading plan.md…'),

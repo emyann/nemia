@@ -592,6 +592,10 @@ window tall. Under it stand, in mono, the file's place, its whole name and its
 size or its lines, then the step's sentence. A strip of plates follows, and a
 chip for each file that cannot be shown.
 
+The same frame stands in the step's panel, at its gate right after the head, and
+in the viewer's sheet, opened wide by the icon button at the end of the line
+under it. A gate whose author wrote it a view shows what the view places instead.
+
 - **Nothing is drawn over a picture**: no scan line, glow, tint or state layer.
   A pair's line and its two tags are the only things that lie on one.
 - **A picture is whole**, never cropped and never enlarged. A plate is a
@@ -599,7 +603,10 @@ chip for each file that cannot be shown.
 - **A pair is one thing**, compared by Wipe, Side or Blink. Two sizes are drawn
   at one scale from one top left corner, and both sizes are said.
 - **A text shows its first forty lines, a log its last forty**, and each says
-  how many are left out.
+  how many are left out. Opened wide, either is whole and scrolls in the frame.
+- **Pictures come first, then texts, then chips.** JSON is a chip in the panel and
+  at a gate, and is read in the viewer.
+- **The files a step did not name are chips**, a name and a size each.
 - **The plate shown is said in ink and by its cut**, never in yellow. The
   others are dim: a picture at 55%, words in the supporting ink.
 

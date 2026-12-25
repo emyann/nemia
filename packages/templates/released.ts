@@ -262,7 +262,8 @@ function cutOne(seat: Seat, template: string, records: { base: Records; head: Re
 
 /**
  * `cut`, run from a worktree of the repository with a merge of the base in progress: each template's version and record cut against the
- * base, written and added, a line per template returned. A template the merged tree holds no more is recorded no more. Refused with what to do, having written nothing.
+ * base, written and added, a line per template returned. A template the merged tree holds no more is recorded no more. Refused with what
+ * to do, having written nothing.
  */
 export function cut(cwd: string) {
   const top = git(cwd, 'rev-parse', '--show-toplevel');

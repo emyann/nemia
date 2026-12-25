@@ -195,9 +195,12 @@ test("the frame is the RunList of the runs not finished, split by each run's sta
     [
       ['r-2', 'unread'],
       ['r-3', null, 5],
-      ['r-4', null, 5],
     ],
-    'a run on its parts is listed once, beside those in flight',
+  );
+  assert.deepEqual(
+    open.onParts.map((run) => run.id),
+    ['r-4'],
+    'a run on its parts is listed once, apart from those in flight',
   );
   await readOpen('a b');
   assert.deepEqual(asked.map(decodeURIComponent), [

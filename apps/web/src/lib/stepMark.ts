@@ -6,6 +6,7 @@ import type { WaitOn } from 'objects';
 import type { StepMark, StepMarkOf } from '../../contracts/step-mark.contract.ts';
 import type { StepState } from './status.ts';
 import { nowOf, railStates } from './runWords.ts';
+import { partsNeeding } from './joinSays.ts';
 
 export type { StepMark } from '../../contracts/step-mark.contract.ts';
 
@@ -44,9 +45,11 @@ const MARK: Record<Exclude<StepState, 'waiting' | 'waiting-for-slot' | 'held'>, 
  * @param state The step's state.
  * @param waits Whether it waits on something now (`waitsNow`), not only its turn.
  * @param nothing Whether it is a node whose list was empty, or a card node that did nothing (`sentNothing`).
+ * @param asks Whether it is a join a part of which needs a person (`partsNeeding`): it is theirs then, though it only waits itself.
  */
-export const stepMark: StepMarkOf = (state, waits, nothing) => {
+export const stepMark: StepMarkOf = (state, waits, nothing, asks) => {
   if (state === 'sent' && nothing) return 'off';
+  if (state === 'waiting' && asks) return 'yours';
   return state === 'waiting' || state === 'waiting-for-slot' || state === 'held' ? (waits ? 'waits' : 'todo') : MARK[state];
 };
 
@@ -82,5 +85,6 @@ export function nowMark(run: Parameters<typeof nowOf>[0]) {
   const held = run.holding != null;
   const drawn = railStates(run.steps, Boolean(run.cancelledAt), held);
   const at = drawn.findIndex((step) => step.name === now.step);
-  return markInHand(stepMark(drawn[at].state, waitsNow(drawn, at, held), false), run.assignee != null);
+  const asks = partsNeeding(run.steps[at]?.join).length > 0;
+  return markInHand(stepMark(drawn[at].state, waitsNow(drawn, at, held), false, asks), run.assignee != null);
 }

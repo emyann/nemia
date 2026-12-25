@@ -11,6 +11,7 @@ import { nowMark } from '@/lib/stepMark';
 import { NOW_WORDS } from '@/lib/words';
 import { HeldTooltip } from './HeldTooltip';
 import { CutTag } from './CutTag';
+import { PartNeeds } from './JoinMark';
 import { MeaningTag } from './MeaningTag';
 import { MarkDiamond } from './GraphMark';
 import { TextLink } from './TextLink';
@@ -167,6 +168,13 @@ export function Fan({ count, className }: { count: number; className?: string })
   );
 }
 
+/** One piece of those words: a word as it is, a part that needs the person linked to its run, a run by its mark. */
+function Piece({ piece, among }: { piece: NowPart; among: readonly NamedRun[] }) {
+  if (typeof piece === 'string') return piece;
+  if ('part' in piece) return <PartNeeds need={piece} />;
+  return <RunMark id={piece.run} run={among.find((run) => run.id === piece.run)} />;
+}
+
 /**
  * The few words of what a run waits for (`nowOf`'s words), in its tone's ink; a run they name is its mark (`RunMark`), found among the
  * surface's runs (`among`). `title` says whole what a card cuts to its line, and `size` is the body role's, small on a card's line.
@@ -192,7 +200,7 @@ export function Words({
       {words.map((part, i) => (
         <span key={i}>
           {i > 0 && ' '}
-          {typeof part === 'string' ? part : <RunMark id={part.run} run={among.find((run) => run.id === part.run)} />}
+          <Piece piece={part} among={among} />
         </span>
       ))}
     </Body>

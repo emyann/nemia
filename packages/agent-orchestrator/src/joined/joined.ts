@@ -36,11 +36,14 @@ export const partsJoined: PartsJoined = (parts) => {
 };
 
 /**
- * How far a join is: `3 of 5 done`, and `4 of 5 done, 1 released`.
+ * How far a join is, as `joinCountWords` of `objects` says it: said again here because the package's pure entries load this file and
+ * cannot load `objects`; `join.test.ts` holds the two equal.
  * @param standing The parts done, released and in all.
  */
-export const joinCount = (standing: { readonly done: number; readonly released: number; readonly of: number }) =>
-  `${standing.done} of ${standing.of} done${standing.released ? `, ${standing.released} released` : ''}`;
+export const joinCount = (standing: { readonly done: number; readonly released: number; readonly of: number }) => {
+  if (standing.of === 0) return 'no part';
+  return `${standing.done} of ${standing.of} done${standing.released ? `, ${standing.released} released` : ''}`;
+};
 
 /**
  * Whether a try of its own run can still bring a part to its end: it failed. A run called off takes no try, and a missing one none either.

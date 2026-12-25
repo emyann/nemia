@@ -167,7 +167,7 @@ export function rowNodesOf(run: RunDetail) {
       ({
         name: step.name,
         session: !apart.has(step.name) || step.spec?.agent != null,
-        waits: (step.spec?.waitsFor?.length ?? 0) > 0,
+        waits: (step.spec?.waitsFor?.length ?? 0) > 0 || step.join !== undefined,
         sent: step.sent !== undefined,
         answered: step.gate?.approval != null,
       }) satisfies RowNode,

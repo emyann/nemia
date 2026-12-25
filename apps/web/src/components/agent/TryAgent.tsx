@@ -13,6 +13,7 @@ import { FolderTree } from '../run/FolderTree';
 import { CopyButton } from '../command/CopyButton';
 import { StatusChip } from '../step/StatusChip';
 import { runsMoved } from '@/lib/runWrites';
+import { openRows } from '@/lib/factory';
 import { Reading, ReadingLines, PendingButton } from '@/components/look';
 import { TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -43,10 +44,7 @@ function TryForm({ agent }: { agent: AgentListing }) {
   const [started, setStarted] = useState<string | null>(null);
   const { data: open } = useQuery(openRunsQuery());
   const { data: finished } = useInfiniteQuery({ ...finishedPagesQuery(), refetchInterval: () => pace(5_000) });
-  const latest = latestTryOf(
-    [...(open?.waiting ?? []), ...(open?.inFlight ?? []), ...(finished?.pages[0]?.runs ?? [])].filter(judged),
-    agent.name,
-  );
+  const latest = latestTryOf([...(open ? openRows(open) : []), ...(finished?.pages[0]?.runs ?? [])].filter(judged), agent.name);
   const shown = started ?? latest?.id ?? null;
   const start = useMutation({
     mutationFn: (asked: string) => tryAgent(agent.name, asked),

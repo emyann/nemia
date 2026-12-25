@@ -24,6 +24,7 @@ const filedCard = (workflow?: string) =>
       runs: [],
       inPlay: true,
       phase: 'notStarted',
+      asks: [],
       followedBy: [],
       chained: false,
       title: 'Ship it.',

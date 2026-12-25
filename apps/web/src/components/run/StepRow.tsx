@@ -12,6 +12,7 @@ import { factNodeOf, factOf, spendShown } from '@/lib/runOverview';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { cardsWords } from '@/lib/sentWords';
 import { headOf } from '@/lib/stepPart';
+import { joinCountWords } from 'objects';
 import { useBar } from '@/lib/useBar';
 import { useNow } from '@/lib/useNow';
 import { awaitedNow } from '@/lib/waitLine';
@@ -28,6 +29,7 @@ const sentWords = (sent: NonNullable<StepView['sent']>) => {
 
 /** A fact in words: what the node sent, the route it took, the conditions it met, the thing it made, else its state word `state`. */
 const factWords = (fact: ReturnType<typeof factOf>, node: ReturnType<typeof factNodeOf>, own: StepView, state: string) => {
+  if (own.join && fact !== 'skipped') return joinCountWords(own.join);
   if (fact === 'skipped') return 'skipped';
   if (fact === 'sent' && own.sent) return sentWords(own.sent);
   if (fact === 'routed') return `took the route ${node.routed}`;

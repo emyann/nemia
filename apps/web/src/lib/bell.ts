@@ -6,6 +6,7 @@ import { judged, type RunRow, type RunView } from './api/judged.ts';
 import { stepAnchor } from './asks.ts';
 import { namespaceOf } from './factories.ts';
 import { byAge, titleOf } from './factory.ts';
+import { joinSaid } from './joinSays.ts';
 
 /**
  * A run the waiting bar lists: its id, its title (`titleOf`), the factory it is in (`namespaceOf`), what it waits for in the package's
@@ -14,11 +15,16 @@ import { byAge, titleOf } from './factory.ts';
 export type BellRow = { run: string; title: string; factory: string; waitsFor: string[]; gate: string | null };
 
 /**
- * What `run` waits for, in the package's words: each step as the api asks it (`waitingOnYouWords`), else each by name; the run it waits on
+ * What `run` waits for, in the package's words: each step as the api asks it (`waitingOnYouWords`), a join by its count and its
+ * parts that need the person, since the api's line of it names commands, else each by name; the run it waits on
  * that never lands without a person (`waiting.word`); and the hold only a person lifts (`holding.word`).
  */
 function waitsForOf(run: RunView) {
-  const steps = run.waitingOnYouWords.length ? run.waitingOnYouWords : run.waitingOnYou;
+  const asked = run.waitingOnYouWords.length ? run.waitingOnYouWords : run.waitingOnYou;
+  const steps = asked.map((words, i) => {
+    const join = run.steps.find((step) => step.name === run.waitingOnYou[i])?.join;
+    return join ? joinSaid(join) : words;
+  });
   return [...steps, ...(run.waiting?.waitingOnYou ? [run.waiting.word] : []), ...(run.holding?.waitingOnYou ? [run.holding.word] : [])];
 }
 

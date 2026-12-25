@@ -24,9 +24,9 @@ type AtWork = { runs: number; sessions: number };
  * whose state is `working` or `checking` — a session at work, or the run's check of one — a waiting run's among them. A step that asks a
  * person (`asks-in-session`) waits on them, and is not counted. A held run's step keeps its state (`stepState`), so a session a hold did
  * not stop counts. A run the list could not judge has no step to count.
- * @param open The light answer of every factory: its counts, and its waiting and in-flight rows.
+ * @param open The light answer of every factory: its counts, and its waiting, in-flight and joining rows.
  */
-export function atWork(open: Pick<OpenRuns, 'counts' | 'waiting' | 'inFlight'>) {
+export function atWork(open: Pick<OpenRuns, 'counts' | 'waiting' | 'inFlight' | 'onParts'>) {
   let sessions = 0;
   for (const run of openRows(open)) {
     if (!judged(run) || run.cancelledAt) continue;

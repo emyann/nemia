@@ -343,7 +343,13 @@ const triesRead = (open: unknown[], finished: unknown[] = []) =>
   [
     [
       ['runs-open'],
-      { asOf: at, counts: { waiting: 0, inFlight: open.length, onParts: 0, finished: finished.length }, waiting: [], inFlight: open },
+      {
+        asOf: at,
+        counts: { waiting: 0, inFlight: open.length, onParts: 0, finished: finished.length },
+        waiting: [],
+        inFlight: open,
+        onParts: [],
+      },
     ],
     [
       ['runs-finished', null, 'pages'],

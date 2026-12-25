@@ -10,7 +10,7 @@ import { routedOf } from '@/lib/routing';
 import { linkedWords, metConditions, resultNodesOf, resultSourceOf } from '@/lib/runOverview';
 import { resultOf, resultStepsOf, runEndOf, runSucceeded } from '@/lib/runResult';
 import type { RunDetail, StepView } from '@/lib/runView';
-import { ENDED, PERSON } from '@/lib/words';
+import { ENDED, JOINING, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
 import { cardsWords } from '@/lib/sentWords';
 import { TextLink } from '../look';
@@ -161,7 +161,7 @@ function Stands({ run }: { run: RunDetail }) {
         Its last steps gave; the run has not ended.
       </Body>
     );
-  const { words, hue } = STANDS[result.why];
+  const { words, hue } = run.on === 'parts' ? { words: JOINING, hue: 'grey' as const } : STANDS[result.why];
   return (
     <Body size="large" data-run-line="stands" data-result-stands={result.why}>
       Where it stands: <span className={cn('font-medium', ink[hue])}>{words}</span>

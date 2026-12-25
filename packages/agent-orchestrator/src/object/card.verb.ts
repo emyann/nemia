@@ -138,6 +138,7 @@ const cardOf = (
     spec: { ...specKeysOf(l), ...(body !== undefined ? { body } : {}) },
     status: {
       state: l.state,
+      asks: l.asks.map(({ run, part }) => ({ run, part })),
       runs: [...l.startedAs],
       ...(l.sentBackBy !== undefined ? { sentBackBy: [...l.sentBackBy] } : {}),
       ...(l.tried !== undefined ? { lastStart: { ...l.tried } } : {}),

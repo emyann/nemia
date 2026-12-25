@@ -73,14 +73,16 @@ export const Working: Story = {
   },
 };
 
-/** A card whose run waits on its person: Open run, and the aside says where it waits. */
+/** A card a part of whose work waits on its person: the head names the part, linked to its run, and the aside says where its run waits. */
 export const Waiting: Story = {
   render: () =>
-    drawn(card({ state: 'waiting', phase: 'waiting', startedAs: ['fix-it-r1'] }), {
+    drawn(card({ state: 'waiting', phase: 'waiting', startedAs: ['fix-it-r1'], asks: [{ run: 'fix-it-r1', part: 'chapter-4' }] }), {
       seed: [[runObjectQuery('fix-it-r1').queryKey, run('fix-it-r1', 'waiting', 3.1)]],
     }),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-card-run="fix-it-r1"]')).toHaveTextContent('waits on you at');
+    const asks = canvasElement.querySelector<HTMLElement>('[data-card-asks="fix-it-r1"]')!;
+    await expect(within(asks).getByRole('link', { name: 'chapter-4' })).toHaveAttribute('href', '/runs/fix-it-r1');
     await settled(canvasElement);
   },
 };

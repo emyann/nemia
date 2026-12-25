@@ -28,7 +28,7 @@ export default {
         `${ROUTED.condition} is drawn as a condition`,
       );
       await expectVisible(
-        graph.locator('[data-route-word]', { hasText: ROUTED.taken }),
+        graph.locator('[data-lane-word]', { hasText: ROUTED.taken }),
         `the graph labels the route ${ROUTED.condition} took, ${ROUTED.taken}`,
       );
       await expectVisible(
@@ -67,7 +67,7 @@ export default {
         `and ${ROUTED.workflowNode} as a workflow node naming ${ROUTED.workflow}`,
       );
       await expectCount(shape.locator('div[data-kind]'), 6, 'a node per step of the workflow');
-      await expectVisible(page.locator('[data-route-word]', { hasText: 'backend' }), 'a route line is labelled with its route');
+      await expectVisible(page.locator('[data-lane-word]', { hasText: 'backend' }), 'a route line is labelled with its route');
       await settled(page);
       await photograph(page, path.join(OUT, `run-routed-workflow-${await themeOf(page)}.png`), { fullPage: true });
     } finally {

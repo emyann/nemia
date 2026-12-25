@@ -1,5 +1,6 @@
 import {
   inputGraphOf,
+  type CountOf,
   type GraphEdge,
   type GraphNode,
   type GraphStep,
@@ -17,7 +18,7 @@ export {
 } from './input-graph/input-graph.ts';
 
 /**
- * `inputGraphOf` without its `consumes` edges: the graph the list and the run page draw. Pure.
+ * `inputGraphOf` without its `consumes` edges, each lane saying the field it hands on and no count: a workflow's graph. Pure.
  * @param steps The workflow's steps, in its order.
  */
 export function graphOf(steps: readonly GraphStep[]) {
@@ -42,12 +43,13 @@ export function runGraph(steps: readonly GraphStep[], names: readonly string[]) 
 }
 
 /**
- * `runGraph` with the `consumes` edges: the run object's graph. Pure.
+ * `runGraph` with the `consumes` edges, and on each lane of a list its count: the run object's graph. Pure.
  * @param steps The steps the run is judged by.
  * @param names The names of the steps the run shows, in their order.
+ * @param countOf How many items a list a node signed off with holds; left out, no lane says a count.
  */
-export function runInputGraph(steps: readonly GraphStep[], names: readonly string[]) {
-  return inputGraphOf(withShown(steps, names)) satisfies ObjectGraph;
+export function runInputGraph(steps: readonly GraphStep[], names: readonly string[], countOf?: CountOf) {
+  return inputGraphOf(withShown(steps, names), countOf) satisfies ObjectGraph;
 }
 
 /**

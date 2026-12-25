@@ -53,7 +53,10 @@ export const GEOMETRY = {
   m: { px: 168, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, gap: 14, near: 40, lane: 20 },
 } as const satisfies Record<MarkSize, object>;
 
-/** The room kept in a name at a card node's side for the count of the cards it filed, two figures wide, in pixels. */
+/**
+ * The room kept beside a node for the count of what it makes or is handed, two figures wide, in pixels: in a name at its side, and at xs,
+ * where nothing is named, right of a node that ends the graph.
+ */
 const COUNT_ROOM = 18;
 
 const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'route';
@@ -112,10 +115,13 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size, under = 0) => {
     y: top + one.row * pitch,
     label: !named ? 'none' : sides.at(i) ? 'side' : 'below',
   }));
-  const wordW = (node: MarkNode) => node.word.length * (node.kind === 'workflow' ? 8 : 7) + 4 + (node.kind === 'card' ? COUNT_ROOM : 0);
-  const sideRights = placed.flatMap((one, i) =>
-    sides.at(i) ? [g.pad + h + 4 + g.lead + one.column * g.px + h + 6 + wordW(one.node) + g.pad] : [],
-  );
+  const countW = (node: MarkNode) => (node.kind === 'card' || node.forEach !== undefined ? COUNT_ROOM : 0);
+  const wordW = (node: MarkNode) => node.word.length * (node.kind === 'workflow' ? 8 : 7) + 4 + countW(node);
+  const sideRights = placed.flatMap((one, i) => {
+    const x = g.pad + h + 4 + g.lead + one.column * g.px;
+    if (sides.at(i)) return [x + h + 6 + wordW(one.node) + g.pad];
+    return !named && countW(one.node) > 0 ? [x + h + 2 + countW(one.node)] : [];
+  });
   const base = g.pad * 2 + h * 2 + 8 + g.lead * 2 + (standing.length - 1) * g.px;
   const widest = sideRights.find((one) => sideRights.every((other) => other <= one)) ?? 0;
   const right = widest > base ? widest : base;
@@ -157,7 +163,7 @@ export const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undef
  */
 export const markNodesOf = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined, steps: ReadonlyArray<{ name: string }>) => {
   const served = (graph as Partial<Frozen<ObjectGraph>> | undefined)?.nodes;
-  const nodes: Array<MarkNode & { forEach?: string }> = Array.isArray(served)
+  const nodes: MarkNode[] = Array.isArray(served)
     ? served.map((node) => ({ name: node.name, kind: node.kind, word: node.workflow ?? node.name, forEach: node.forEach }))
     : steps.map((step) => ({ name: step.name, kind: 'step' as const, word: step.name }));
   return nodes;

@@ -139,7 +139,7 @@ test("what parts a worktree's lockfile from what main has on disk: a package mis
   assert.equal(
     lockfileParting(lock({ ...base, 'apps/web/node_modules/third': third }), onDisk, 'worktree'),
     null,
-    "nested in a workspace at the version main has: the worktree is given main's, hardlinked in its own apps/web/node_modules",
+    "nested in a workspace at the version main has: the worktree is given main's, copied into its own apps/web/node_modules",
   );
   assert.equal(
     lockfileParting(lock({ ...base, 'apps/web/node_modules/third': { ...third, version: '2.0.0' } }), onDisk, 'worktree'),

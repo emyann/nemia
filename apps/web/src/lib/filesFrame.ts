@@ -2,26 +2,9 @@
  * What the look's files frame decides, as `FilesFrame`, `PairCompare` and `FileStrip` ask it (`src/components/look`); proved by
  * `contracts/files-frame.contract.ts`. Pure, with file imports only.
  */
-import type {
-  Blinked,
-  FileAfter,
-  LineAfter,
-  LineKey,
-  LinesDrawn,
-  PairBox,
-  PairDrawn,
-} from '../../contracts/files-frame.contract.ts';
+import type { Blinked, FileAfter, LineAfter, LinesDrawn, PairBox, PairDrawn } from '../../contracts/files-frame.contract.ts';
 
-export type {
-  Compared,
-  CompareMode,
-  LineKey,
-  PairSide,
-  PairState,
-  PictureRead,
-  PictureSize,
-  StripStep,
-} from '../../contracts/files-frame.contract.ts';
+export type { Compared, CompareMode, LineKey, PairSide, PairState, PictureSize } from '../../contracts/files-frame.contract.ts';
 
 /** The pictures' whole width, in the thousandths the wipe's line is placed in. */
 const WIDTH = 1000;

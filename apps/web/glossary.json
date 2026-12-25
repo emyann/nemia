@@ -243,8 +243,13 @@
     },
     {
       "term": "Viewer",
-      "meaning": "what draws a step's file in a sheet with an address of its own (`?view=<step>/<path>`, `apps/web/src/lib/viewAddress.ts`), which Back closes: a picture, markdown, JSON or text, by the kind the api serves it as and its extension, never its bytes, and none for a file it cannot draw, offered by its link (`viewerOf`, `apps/web/src/lib/viewers.ts`, proved by `apps/web/contracts/artifact-viewer.contract.ts`).",
+      "meaning": "what draws a step's file in a sheet with an address of its own (`?view=<step>/<path>`, `apps/web/src/lib/viewAddress.ts`), which Back closes: a picture, markdown, JSON, a log or text, by the kind the api serves it as and its extension, never its bytes, and none for a file it cannot draw, offered by its link (`viewerOf`, `apps/web/src/lib/viewers.ts`, proved by `apps/web/contracts/artifact-viewer.contract.ts`).",
       "type": "Viewer"
+    },
+    {
+      "term": "Compare mode",
+      "meaning": "how the files frame compares a pair, a before and an after of one thing (`PairCompare`, `apps/web/src/components/look/PairCompare.tsx`): Wipe, a line that uncovers one from the other; Side, both side by side; Blink, one in the other's place, swapped by a press or by B (`blinked`, `apps/web/src/lib/filesFrame.ts`, proved by `apps/web/contracts/files-frame.contract.ts`).",
+      "type": "CompareMode"
     },
     {
       "term": "Sidebar",

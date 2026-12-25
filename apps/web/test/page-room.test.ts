@@ -99,8 +99,8 @@ const KEPT: readonly Kept[] = [
   },
   {
     file: 'src/components/view/ViewerSheet.tsx',
-    token: 'sm:w-3xl',
-    why: "A sheet portaled over the window, out of the page column: its width is the window's.",
+    token: 'sm:w-[min(var(--frame-max),calc(100vw-56px))]',
+    why: "A sheet portaled over the window, out of the page column: its width is the window's, less the room a press outside it takes, up to the widest a page gets.",
   },
 ];
 

@@ -60,7 +60,7 @@ export function StepSide({ run, step, onTold, onTalk }: { run: RunDetail; step: 
       {(part.gave !== 'none' || checks.length > 0) && (
         <div data-side-signs-off className="min-w-0 space-y-3">
           {part.gave !== 'none' ? (
-            <PartGave step={step} gave={part.gave} size="L" title="Signs off" />
+            <PartGave run={run.id} step={step} gave={part.gave} size="L" title="Signs off" />
           ) : (
             <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
               Signs off

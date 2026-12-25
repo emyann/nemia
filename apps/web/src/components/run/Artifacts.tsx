@@ -1,13 +1,16 @@
-import type { ReactNode } from 'react';
-import { Link, useRouter } from '@tanstack/react-router';
-import { FileText } from 'lucide-react';
+import { useState } from 'react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import { FileText, Maximize2 } from 'lucide-react';
 import type { StepArtifact, StepValue } from '../../lib/api/tries.ts';
+import { countsSaid, filesShown, type ServedFile } from '../../lib/filesShown';
 import { fileKey } from '../../lib/stepPart';
-import { viewOpened } from '../../lib/viewAddress';
-import { cn, focusRing } from '../ui/ds/utils';
-import { Body, Chip as KitChip, Label } from '../ui/ds';
+import { useFileRead } from '../../lib/useFileRead';
+import { useViewedRun } from '../../lib/useViewedRun';
+import { viewOpened, viewValue } from '../../lib/viewAddress';
+import { Body, Chip as KitChip, IconButton, Label, Tooltip, TooltipTrigger } from '../ui/ds';
+import { Markdown } from '../markdown/Markdown';
 import { when } from '../step/Facts';
-import { Picture } from '@/components/look';
+import { FilesFrame } from '@/components/look';
 
 /**
  * Bytes as a person reads them, as the CLI's `decide` prints a file's size and the CLI's `prune` a worktree's (`sizeOf`).
@@ -23,166 +26,145 @@ export const bytesWord = (bytes: number) =>
         ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
         : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 
-/** A file the api serves: its name, its link and its kind. */
-type Served = Extract<StepArtifact, { url: string }>;
-
-const served = (artifact: StepArtifact): artifact is Served => 'url' in artifact;
+/** The step whose files are drawn, and its run. */
+type Of = { run: string; step: string };
 
 /**
- * What opens a served file: with the step it is of, its viewer's sheet by the address (`?view=<step>/<path>`, a push, so Back closes
- * it); with none, the file itself in a new tab.
+ * Where a file of the step opens in the viewer's sheet, as a link takes it: over this page by its address (`?view=<step>/<path>`, a push
+ * that keeps the page's scroll, so Back closes it) where the address names the step's run, and else, at a gate on a page that is no
+ * page of its run, on the run's own page in a new tab, so an answer not yet sent is kept.
  */
-function Opens({ artifact, step, className, children }: { artifact: Served; step: string | null; className: string; children: ReactNode }) {
-  const title = `Open ${artifact.name}`;
-  if (step === null)
-    return (
-      <a href={artifact.url} target="_blank" rel="noreferrer" title={title} className={className}>
-        {children}
-      </a>
-    );
+function useViewer({ run, step }: Of) {
+  const router = useRouter();
+  const here = useViewedRun() === run;
+  const search = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
+  return (path: string) => {
+    const view = { step, path };
+    return here
+      ? ({ opens: 'here', href: router.buildLocation({ to: '.', search: viewOpened(search, view) } as never).href } as const)
+      : ({ opens: 'tab', href: `/runs/${encodeURIComponent(run)}?view=${encodeURIComponent(viewValue(view))}` } as const);
+  };
+}
+
+/** The props of a link the kit draws, by where it opens. */
+const linked = ({ opens, href }: { opens: 'here' | 'tab'; href: string }) =>
+  opens === 'here' ? { href, routerOptions: { resetScroll: false } } : { href, target: '_blank', rel: 'noreferrer' };
+
+/**
+ * The files a step's closeout named, looked at one at a time in the look's frame (`filesShown` says how each is shown): a line that
+ * counts them, the frame and its strip, and under it a chip for each file that is not read here, JSON opening the viewer and any other
+ * the file itself; then a line for each the api does not serve. Open wide, at the end of the frame's line, opens the file shown in the
+ * viewer's sheet, which grows out of it. Which file is shown is its own to keep, the first to begin with.
+ * @param props.artifacts The files, in the closeout's order.
+ * @param props.run The run's id.
+ * @param props.step The step's name.
+ */
+export function Artifacts({ artifacts, run, step }: { artifacts: readonly StepArtifact[] } & Of) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const { framed, chips, lines } = filesShown(artifacts, 'panel');
+  const shown = framed.find((file) => file.id === picked) ?? framed[0];
+  const read = useFileRead(shown);
+  const viewer = useViewer({ run, step });
+  const counts = countsSaid(framed);
   return (
-    <Link
-      to="."
-      search={(prev: Record<string, unknown>) => viewOpened(prev, { step, path: fileKey(artifact) })}
-      resetScroll={false}
-      data-opens-view={fileKey(artifact)}
-      title={title}
-      className={className}
-    >
-      {children}
-    </Link>
+    <div data-artifacts className="flex min-w-0 flex-col gap-4">
+      <FilesFrame
+        files={framed}
+        shown={shown?.id ?? ''}
+        onShow={setPicked}
+        read={read}
+        markdown={(source) => <Markdown>{source}</Markdown>}
+        others={chips.map((file) => ({
+          name: file.name,
+          size: bytesWord(file.size),
+          ...(file.kind === 'text' ? viewer(fileKey(file)) : { opens: 'tab', href: file.url }),
+        }))}
+        head={
+          counts === null ? undefined : (
+            <Body size="medium" component="span" colorRole="on-surface-variant" data-files-count>
+              {counts}
+            </Body>
+          )
+        }
+        action={
+          shown && (
+            <TooltipTrigger>
+              <IconButton
+                variant="standard"
+                size="small"
+                icon={Maximize2}
+                aria-label="Open wide"
+                data-opens-view={shown.id}
+                {...linked(viewer(shown.id))}
+              />
+              <Tooltip>Open wide</Tooltip>
+            </TooltipTrigger>
+          )
+        }
+      />
+      <Unserved files={lines} />
+    </div>
   );
 }
 
-/**
- * The files a closeout named, or a step's folder holds: each picture the api serves as a thumbnail in a grid, captioned by its path (its
- * `name`, which names the link, so the picture itself says nothing twice: an empty `alt`), every other file it serves
- * as a chip with its name (and its size, with `size`, or where it is no text), each opening its viewer's sheet where `step` names the
- * step it is of (`?view=`), else in a new tab. One the CLI's `prune --artifacts` removed is its path, muted, and when it went, as the
- * run's `torn down` row gives the same moment (`when`); any other path the api does not serve is the path, as the closeout gave it. `none`
- * is said where there are none.
- */
-export function Artifacts({
-  artifacts,
-  step = null,
-  size = false,
-  none = 'none named',
-}: {
-  artifacts: readonly StepArtifact[];
-  step?: string | null;
-  size?: boolean;
-  none?: string;
-}) {
-  if (!artifacts.length)
-    return (
-      <Body size="small" colorRole="on-surface-variant">
-        {none}
-      </Body>
-    );
-  const pictures = artifacts.filter((a): a is Served => served(a) && a.kind === 'image');
-  const rest = artifacts.filter((a) => !(served(a) && a.kind === 'image'));
+/** The files the api does not serve, a line each: its path, and when it went for one a prune removed. Nothing for none. */
+function Unserved({ files }: { files: readonly StepArtifact[] }) {
+  if (files.length === 0) return null;
   return (
-    <Body size="small" component="div" data-artifacts className="mt-1 space-y-2">
-      {pictures.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
-          {pictures.map((picture) => (
-            <li key={fileKey(picture)} data-artifact="image" className="min-w-0">
-              <Opens artifact={picture} step={step} className={cn('block', focusRing())}>
-                <Picture
-                  src={picture.url}
-                  alt=""
-                  loading="lazy"
-                  className="aspect-[4/3] w-full border border-outline-variant bg-surface-container object-cover object-top"
-                />
-                <span className="mt-1 block truncate font-mono text-on-surface-variant">{picture.name}</span>
-              </Opens>
-            </li>
-          ))}
-        </ul>
-      )}
-      {rest.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {rest.map((artifact, i) => (
-            <li key={`${i}:${fileKey(artifact)}`} className="max-w-full min-w-0 break-all">
-              <Chip artifact={artifact} step={step} size={size} />
-            </li>
-          ))}
-        </ul>
-      )}
+    <Body size="small" component="div">
+      <ul className="flex flex-col gap-1">
+        {files.map((file) => (
+          <li key={fileKey(file)} data-artifact={'pruned' in file ? 'pruned' : 'path'} className="min-w-0 font-mono break-all">
+            {'pruned' in file ? <span className="text-on-surface-variant">{fileKey(file)}</span> : fileKey(file)}
+            {'pruned' in file && <span className="font-sans text-on-surface-variant"> — pruned {when(file.prunedAt)}</span>}
+          </li>
+        ))}
+      </ul>
     </Body>
   );
 }
 
-/** One file that is no picture: a chip that opens it where the api serves it, its path where not, its prune where it was removed. */
-function Chip({ artifact, step, size }: { artifact: StepArtifact; step: string | null; size: boolean }) {
-  if ('pruned' in artifact) {
-    return (
-      <span data-artifact="pruned">
-        <span className="font-mono text-on-surface-variant">{fileKey(artifact)}</span>
-        <span className="text-on-surface-variant"> — pruned {when(artifact.prunedAt)}</span>
-      </span>
-    );
-  }
-  if (!served(artifact)) {
-    return (
-      <span data-artifact="path" className="font-mono">
-        {fileKey(artifact)}
-      </span>
-    );
-  }
-  return step === null ? (
-    <Opened artifact={artifact} href={artifact.url} size={size} />
-  ) : (
-    <Viewed artifact={artifact} step={step} size={size} />
-  );
-}
-
-/** The glyph of a file that is no picture, at the size the kit's chip hands its icon. */
+/** The glyph of a file, at the size the kit's chip hands its icon. */
 function FileGlyph({ size, className }: { size?: number; className?: string }) {
   return <FileText aria-hidden="true" size={size} className={className} />;
 }
 
-/** A served file whose step is named: the chip links to its viewer's sheet by the address, `?view=<step>/<path>`. */
-function Viewed({ artifact, step, size }: { artifact: Served; step: string; size: boolean }) {
-  const router = useRouter();
-  const href = router.buildLocation({
-    to: '.',
-    search: (prev: Record<string, unknown>) => viewOpened(prev, { step, path: fileKey(artifact) }),
-  }).href;
-  return <Opened artifact={artifact} href={href} size={size} view={fileKey(artifact)} />;
-}
-
 /**
- * A served file as the kit's assist chip, a link: to its viewer's sheet where `view` names its path there (a push that keeps the page's
- * scroll, so Back closes it), else to `href`, the file itself, in a new tab. Its name, then its size where `size` asks or it is no text,
- * cut to the room the list gives it, whole in the title of what holds it.
+ * The files of a step its closeout did not name: each a chip with its name and its size that opens the viewer's sheet at it, and a line
+ * for each the api does not serve. A name longer than the room is cut, whole in its title.
+ * @param props.files The files.
+ * @param props.run The run's id.
+ * @param props.step The step's name.
  */
-function Opened({ artifact, href, size, view }: { artifact: Served; href: string; size: boolean; view?: string }) {
+export function FileChips({ files, run, step }: { files: readonly StepArtifact[] } & Of) {
+  const viewer = useViewer({ run, step });
+  const served = files.filter((file): file is ServedFile => 'url' in file);
   return (
-    <span
-      data-artifact={artifact.kind}
-      data-opens-view={view}
-      title={`Open ${artifact.name}`}
-      className="inline-flex max-w-full [&>a]:max-w-full [&>a>div]:min-w-0 [&>a>div>span]:min-w-0"
-    >
-      <KitChip
-        href={href}
-        target={view === undefined ? '_blank' : undefined}
-        rel={view === undefined ? 'noreferrer' : undefined}
-        routerOptions={view === undefined ? undefined : { resetScroll: false }}
-        icon={FileGlyph}
-      >
-        <span className="block truncate font-mono">
-          {artifact.name}
-          {(size || artifact.kind === 'other') && (
-            <>
-              {' '}
-              <span className="text-on-surface-variant">· {bytesWord(artifact.size)}</span>
-            </>
-          )}
-        </span>
-      </KitChip>
-    </span>
+    <div data-file-chips className="flex min-w-0 flex-col gap-2">
+      {served.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {served.map((file) => (
+            <li
+              key={fileKey(file)}
+              data-artifact={file.kind}
+              data-opens-view={fileKey(file)}
+              title={`Open ${file.name}`}
+              className="inline-flex max-w-full min-w-0"
+            >
+              <KitChip
+                {...linked(viewer(fileKey(file)))}
+                icon={FileGlyph}
+                className="max-w-full"
+                classNames={{ label: 'truncate font-mono tracking-normal normal-case' }}
+              >
+                {file.name} · {bytesWord(file.size)}
+              </KitChip>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Unserved files={files.filter((file) => !('url' in file))} />
+    </div>
   );
 }
 

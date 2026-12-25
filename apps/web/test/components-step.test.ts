@@ -57,7 +57,7 @@ const { foldTranscript, tailStart } = await import('../src/lib/transcript.ts');
 const { sessionItems } = await import('../src/lib/sessionItems.ts');
 type TranscriptEvent = import('../src/lib/api/steps.ts').TranscriptEvent;
 type WorkflowStepSpec = import('../src/lib/api/library.ts').WorkflowStepSpec;
-const { Artifacts } = await import('../src/components/step/Closeout.tsx');
+const { Artifacts } = await import('../src/components/run/Artifacts.tsx');
 const facts = await import('../src/components/step/Facts.tsx');
 type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
 type StepSpec = import('../src/lib/api/judged.ts').StepSpecView;
@@ -986,7 +986,7 @@ test('what a step asks around its gate is drawn as the api serves it by the defa
   assert.doesNotMatch(reader, /<pre/);
 });
 
-test("a plan's approach is prose, its files a table, its steps a list; the files it named are thumbnails, each opening the viewer by the address", async () => {
+test("a plan's approach is prose, its files a table, its steps a list; the files it named are in the frame, the one shown opening the viewer by the address", async () => {
   const shot = '/wf/runs/r-1/artifacts/implement/runs-light.png';
   const artifacts = [
     {
@@ -1012,11 +1012,13 @@ test("a plan's approach is prose, its files a table, its steps a list; the files
       ['risks', 'list'],
     ],
   );
-  const thumb = /<li data-artifact="image"[\s\S]*?<\/li>/.exec(html)![0];
-  assert.match(thumb, /<a [^>]*data-opens-view="runs-light\.png"/, "the file is opened by its path from its step's folder");
-  assert.match(thumb, /href="\/\?view=review%2Fruns-light\.png"/, "the address names the step and the file, never the server's path");
-  assert.match(thumb, /<img [^>]*src="\/api\/runs\/r-1\/steps\/review\/files\/runs-light\.png" alt=""/);
-  assert.match(thumb, />runs-light\.png<\/span>/, 'captioned by its path, which names the link: the picture says nothing twice');
+  const wide = /<a [^>]*aria-label="Open wide"[^>]*>/.exec(html)![0];
+  assert.match(
+    wide,
+    /href="\/runs\/r-1\?view=review%2Fruns-light\.png"/,
+    "the address names the step and the file, never the server's path",
+  );
+  assert.match(html, /<img [^>]*src="\/api\/runs\/r-1\/steps\/review\/files\/runs-light\.png" alt="runs-light\.png"/);
 });
 
 test('a questions field is drawn as its questions, read-only, the recommended marked', () => {
@@ -1070,52 +1072,19 @@ test('a try whose statement could not be read says so in its Said, why, and show
   );
 });
 
-test("a closeout's picture is a thumbnail captioned by its name, which names its link, its own alt empty; every other file it serves the kit's assist chip, with its size where it is no text; a bare path the path; each opening in a new tab where no step is named", () => {
-  const url = (name: string) => `/api/runs/r-1/steps/shoot/files/${name}`;
-  const dir = '/wf/runs/r-1/artifacts/shoot';
-  const html = renderToStaticMarkup(
-    createElement(Artifacts, {
-      artifacts: [
-        { path: `${dir}/shot.png`, name: 'shot.png', url: url('shot.png'), kind: 'image', size: 48_213 },
-        { path: `${dir}/notes.txt`, name: 'notes.txt', url: url('notes.txt'), kind: 'text', size: 13 },
-        { path: `${dir}/trace.zip`, name: 'trace.zip', url: url('trace.zip'), kind: 'other', size: 2_400_000 },
-        { path: 'RESPONSE.md' },
-      ],
-    }),
-  );
-  const [image, text, other, bare] = html.split('<li ').slice(1);
-  assert.match(image, /data-artifact="image"/);
-  assert.ok(image.includes(`<a href="${url('shot.png')}" target="_blank" rel="noreferrer"`), image);
-  assert.match(image, /<a [^>]*><span data-picture-reading[^>]*>.*<img [^>]*src="\/api\/runs\/r-1\/steps\/shoot\/files\/shot\.png" alt=""/);
-  assert.match(image, /<img [^>]*loading="lazy"/, 'a picture loads only once it is in view');
-  assert.match(image, />shot\.png<\/span><\/a>/, 'the caption inside the link names it');
-  assert.match(text, /<a data-slot="chip" data-variant="assist"[^>]*>/, "the kit's assist chip, a link");
-  assert.ok(text.includes(`href="${url('notes.txt')}" target="_blank" rel="noreferrer"`), text);
-  assert.doesNotMatch(text, /data-opens-view/, 'no step named: the file itself, in a new tab');
-  assert.doesNotMatch(text, / · /, 'a text file: no size');
-  assert.match(other, /<a data-slot="chip"[\s\S]*>trace\.zip <span[^>]*>· 2\.3 MB<\/span>/);
-  assert.match(bare, /data-artifact="path"[^>]*>RESPONSE\.md<\/span>/);
-  assert.doesNotMatch(bare, /<a /);
-  assert.equal(html.match(/<img /g)?.length, 1, 'only the picture is drawn');
-  assert.match(renderToStaticMarkup(createElement(Artifacts, { artifacts: [] })), />none named</);
-});
-
-test("a closeout's file `wf prune --artifacts` removed is its path and when it went, in the form the run's torn down row gives that moment — no link, no image, and not a bare path that reads as never made", () => {
+test("a closeout's file `wf prune --artifacts` removed is its path and when it went, in the form the run's torn down row gives that moment, and a bare path the path: no link, no image", async () => {
   const at = '2026-09-28T09:00:00.000Z';
-  const said = `its files were removed at ${at} (wf prune --artifacts)`;
-  const html = renderToStaticMarkup(
-    createElement(Artifacts, {
-      artifacts: [{ path: '/wf/runs/r-1/artifacts/shoot/shot.png', pruned: said, prunedAt: at }, { path: 'RESPONSE.md' }],
-    }),
-  );
-  const [pruned, bare] = html.split('<li ').slice(1);
-  assert.match(pruned, /data-artifact="pruned"/);
-  assert.ok(pruned.includes('>/wf/runs/r-1/artifacts/shoot/shot.png</span>'), pruned);
+  const pruned = `its files were removed at ${at} (wf prune --artifacts)`;
+  const artifacts = [{ path: '/wf/runs/r-1/artifacts/shoot/shot.png', pruned, prunedAt: at }, { path: 'RESPONSE.md' }];
+  const html = await routedAt('/', createElement(Artifacts, { artifacts, run: 'r-1', step: 'shoot' }), []);
+  const [gone, bare] = html.split('<li ').slice(1);
+  assert.match(gone, /data-artifact="pruned"/);
+  assert.ok(gone.includes('>/wf/runs/r-1/artifacts/shoot/shot.png</span>'), gone);
   const time = renderToStaticMarkup(when(at));
-  assert.ok(pruned.includes(`> — pruned ${time}</span>`), pruned);
-  assert.ok(!textsOf(pruned).join(' ').includes(at), 'the moment is drawn as `when` draws it, never as the api spells it');
-  assert.doesNotMatch(pruned, /<a |<img /);
-  assert.match(bare, /data-artifact="path"/, 'a path the prune did not reach is the path, as before');
+  assert.ok(gone.includes(` — pruned ${time}</span>`), gone);
+  assert.ok(!textsOf(gone).join(' ').includes(at), 'the moment is drawn as `when` draws it, never as the api spells it');
+  assert.match(bare, /data-artifact="path"[^>]*>RESPONSE\.md</, 'a path the prune did not reach is the path');
+  assert.doesNotMatch(html, /<a |<img |data-files-frame/);
 });
 
 test("the spec says what a step runs with: the workflow's word where it sets one, the engine's marked `default` where it does not, and a dash for a step not filed", () => {

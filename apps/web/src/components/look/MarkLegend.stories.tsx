@@ -40,6 +40,7 @@ const opened = async ({ canvasElement, userEvent }: Parameters<NonNullable<Story
     'Card',
     'Command',
     'Wait',
+    'Join',
     'Gate',
     'Once for each',
     'Loop',

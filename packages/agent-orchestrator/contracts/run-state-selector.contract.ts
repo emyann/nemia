@@ -1,6 +1,7 @@
 /**
  * A RunList's `?fieldSelector=` (agent-orchestrator, src/run-list/run-list.ts, `runStateSelector`), as Kubernetes spells a
- * field selector: one field, `status.state`, the run's state in the list (`waiting`, it waits on a person; `inFlight`; `finished`), with
+ * field selector: one field, `status.state`, the run's state in the list (`waiting`, it waits on a person; `inFlight`;
+ * `onParts`, it waits on the runs it split its work into; `finished`), with
  * one of Kubernetes' three operators — `=` and `==`, which mean the same, and `!=`. Kubernetes chains terms with a comma and takes
  * `metadata.name` and `metadata.namespace` on every kind; this list takes the one term on `status.state` alone, since the namespace is
  * its path and a name is read by its own route. Anything else is no selector of it (null), which the door refuses `Invalid`, naming the
@@ -16,7 +17,7 @@ export type RunStateSelector = { readonly state: RunState; readonly equal: boole
 const FIELD = 'status.state';
 
 /** Whether `word` is a run's state. */
-const isState = (word: string) => word === 'waiting' || word === 'inFlight' || word === 'finished';
+const isState = (word: string) => word === 'waiting' || word === 'inFlight' || word === 'onParts' || word === 'finished';
 
 /** Whether `text` is the field, `operator`, then a run's state. */
 const spelled = (text: string, operator: string) =>

@@ -36,6 +36,9 @@ const OWN_ASKS: Readonly<Record<StepStatusWord, boolean>> = {
   lost: false,
   skipped: false,
   sent: false,
+  joining: false,
+  'part stopped': false,
+  joined: false,
 };
 
 /**
@@ -275,17 +278,18 @@ const refusedOf = ({ denied }: Pick<StepView, 'denied'>) => ({ calls: denied?.wo
  * budget reads as any such check — and a try of either that files a session is refused without the raise.
  * A step whose check failed, past a loop its work can go back to (`sendBack`), is offered that beside the check run again, in place of a
  * session of its own. None where the package takes none: the target of a loop held on its budget goes again with its looping step's round,
- * whose row that is. None for a step whose next try a person already asked for: that is a note (`askedOf`). Nothing on a run called off,
- * and nothing on a run a person holds (the CLI's `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer
- * would be a button that fails. A run without `holding` is taken for one nobody holds. A torn-down run that kept its files is offered what
- * each step's own state waits for (`askTaken`), since the api names no step of it as waiting: a new try cuts its worktree again.
+ * whose row that is. None for a join, whose stopped part's own run is what is tried again or released. None for a step whose next try a
+ * person already asked for: that is a note (`askedOf`). Nothing on a run called off, and nothing on a run a person holds (the CLI's
+ * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
+ * `holding` is taken for one nobody holds. A torn-down run that kept its files is offered what each step's own state waits for
+ * (`askTaken`), since the api names no step of it as waiting: a new try cuts its worktree again.
  * @param run The run's detail: its steps, the steps waiting on you, when it was called off, whether it was torn down and who holds it.
  */
 export function offersOf(run: Offerable) {
   const calledOff = run.cancelledAt !== null;
   const held = run.holding != null;
   return run.steps.flatMap<Offer>((step) => {
-    if (step.asked) return [];
+    if (step.asked || step.reason === 'AwaitingPart') return [];
     if (atHarness(step)) return calledOff || held ? [] : [{ step: step.name, case: 'continue', kind: 'retry' }];
     const state = stepState(step, false, false);
     if (!askTaken({ calledOff, held, ...askedFacts(run, step.name, state) })) return [];

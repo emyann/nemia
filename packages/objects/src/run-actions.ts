@@ -685,6 +685,11 @@ const RunCancelPlan = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('cancel').annotate({ description: 'The run was cancelled now.' }),
     stop: Schema.Array(CancelStopped).annotate({ description: 'The tasks asked to stop.' }),
+    parts: Schema.optionalKey(
+      Schema.Array(Schema.String).annotate({
+        description: 'The runs its join waited for that keep running, each its own to cancel; absent where there is none.',
+      }),
+    ),
   }),
   Schema.Struct({
     kind: Schema.Literal('already-cancelled').annotate({ description: 'The run was cancelled before.' }),

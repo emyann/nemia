@@ -95,6 +95,7 @@ export {
 } from './step-api.ts';
 export { ServedFile } from './served-file.ts';
 export { QueuedFor, RunAssignee, RunHolding, RunWaiting } from './run.ts';
+export { RunJoining, RunStepJoin } from './run-join.ts';
 export {
   Collisions,
   Decidable,

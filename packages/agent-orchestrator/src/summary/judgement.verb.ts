@@ -211,6 +211,7 @@ export const restingOf = Effect.fnUntraced(function* (e: Engine, { run, judged, 
     judged.moving ||
     judged.waiting ||
     judged.holding ||
+    judged.joining ||
     waitsAtGate(judged)
   )
     return false;

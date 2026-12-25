@@ -21,7 +21,6 @@ const RUN_ENDING: Readonly<Record<RunStatusWord, RunEnding>> = {
 /**
  * How a run stands to its end, by its status (`RUN_ENDING`).
  * @param status The run in one word, as a pass worked it out from its steps.
- * @public
  */
 export const runEndingOf: RunEndingOf = (status) => RUN_ENDING[status];
 

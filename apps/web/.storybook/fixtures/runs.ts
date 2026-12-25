@@ -146,10 +146,10 @@ const run = ({ name, brief, createdAt, steps, status }: Shape) => ({
 }) satisfies Run;
 
 /** A RunList as the api answers a list asked by state: `items`, counted and measured to `AS_OF`. */
-const listOf = (items: Run[], counts: { waiting: number; inFlight: number; finished: number }) => ({
+const listOf = (items: Run[], counts: { waiting: number; inFlight: number; onParts?: number; finished: number }) => ({
   apiVersion: 'nemia/v1',
   kind: 'RunList',
-  metadata: { asOf: AS_OF, counts },
+  metadata: { asOf: AS_OF, counts: { onParts: 0, ...counts } },
   items,
 }) satisfies RunList;
 
@@ -157,7 +157,7 @@ const listOf = (items: Run[], counts: { waiting: number; inFlight: number; finis
 const asksFinished = (request: Request) => new URL(request.url).searchParams.get('fieldSelector') === 'status.state=finished';
 
 /** The page's two reads answered with no run at all. */
-export const noRuns = [http.get('/api/runs', () => HttpResponse.json(listOf([], { waiting: 0, inFlight: 0, finished: 0 })))];
+export const noRuns = [http.get('/api/runs', () => HttpResponse.json(listOf([], { waiting: 0, inFlight: 0, onParts: 0, finished: 0 })))];
 
 /** The words the api refuses the page's reads with, which the page says as they came. */
 export const REFUSED_WORDS = 'the store could not be read: run nemia doctor';
@@ -494,13 +494,13 @@ const HELD = staged({
 const FINISHED_COUNT = 123;
 
 /** A RunList of the finished runs, its next page's token given, as the api answers the first page of many. */
-const finishedOf = (counts: { waiting: number; inFlight: number; finished: number }) => ({
+const finishedOf = (counts: { waiting: number; inFlight: number; onParts?: number; finished: number }) => ({
   ...listOf(FINISHED, counts),
-  metadata: { asOf: AS_OF, counts, continue: 'f.older' },
+  metadata: { asOf: AS_OF, counts: { onParts: 0, ...counts }, continue: 'f.older' },
 }) satisfies RunList;
 
 /** The page's reads answered with `open`, the runs not finished, the targets' finished runs, and each run's lines (`linesOf`). */
-const answering = (open: Run[], counts: { waiting: number; inFlight: number; finished: number }) => [
+const answering = (open: Run[], counts: { waiting: number; inFlight: number; onParts?: number; finished: number }) => [
   http.get('/api/runs', ({ request }) =>
     HttpResponse.json(asksFinished(request) ? finishedOf(counts) : listOf(open, counts)),
   ),
@@ -598,19 +598,19 @@ export const READS: Record<'1sw7' | '72wy' | 'vqvd', { steps: StepRead[] }> = {
 };
 
 /** Runs at work: 1sw7 at work, one waiting on lgll, one for a run slot, one held, and vqvd waiting on you, its land failed. */
-export const onTheFloor: RunList = listOf([VQVD, AT_WORK, WAITING_ON_LGLL[0], FOR_A_SLOT, HELD], { waiting: 1, inFlight: 4, finished: 0 });
+export const onTheFloor: RunList = listOf([VQVD, AT_WORK, WAITING_ON_LGLL[0], FOR_A_SLOT, HELD], { waiting: 1, inFlight: 4, onParts: 0, finished: 0 });
 
 /** The runs in flight when nothing waits on you, as the list answers them: lgll being checked and two waiting on the checkout it holds. */
-export const inFlightList: RunList = listOf([LGLL, ...WAITING_ON_LGLL], { waiting: 0, inFlight: 3, finished: FINISHED_COUNT });
+export const inFlightList: RunList = listOf([LGLL, ...WAITING_ON_LGLL], { waiting: 0, inFlight: 3, onParts: 0, finished: FINISHED_COUNT });
 
 /** The first page of the finished runs, five of 123, as the list answers it, its next page's token given. */
-export const finishedList: RunList = finishedOf({ waiting: 0, inFlight: 3, finished: FINISHED_COUNT });
+export const finishedList: RunList = finishedOf({ waiting: 0, inFlight: 3, onParts: 0, finished: FINISHED_COUNT });
 
 /** Nothing waits on you: three runs in flight, lgll being checked and two waiting on the checkout it holds; five finished of 123. */
-export const nothingWaits = answering([LGLL, ...WAITING_ON_LGLL], { waiting: 0, inFlight: 3, finished: FINISHED_COUNT });
+export const nothingWaits = answering([LGLL, ...WAITING_ON_LGLL], { waiting: 0, inFlight: 3, onParts: 0, finished: FINISHED_COUNT });
 
 /** The same, with one run waiting on you, its land failed its check. */
-export const oneWaits = answering([VQVD, LGLL, ...WAITING_ON_LGLL], { waiting: 1, inFlight: 3, finished: FINISHED_COUNT });
+export const oneWaits = answering([VQVD, LGLL, ...WAITING_ON_LGLL], { waiting: 1, inFlight: 3, onParts: 0, finished: FINISHED_COUNT });
 
 /**
  * A row in each state in flight, one waiting on lgll and one on the checkout lgll holds among them, and a card of each kind of wait on
@@ -618,7 +618,7 @@ export const oneWaits = answering([VQVD, LGLL, ...WAITING_ON_LGLL], { waiting: 1
  */
 export const everyState = answering(
   [ASKS, VQVD, AT_WORK, OVER_ITS_CAP, LGLL, WAITING_ON_LGLL[0], WAITING_ON_LGLL[1], FOR_A_SLOT, HELD],
-  { waiting: 2, inFlight: 7, finished: FINISHED_COUNT },
+  { waiting: 2, inFlight: 7, onParts: 0, finished: FINISHED_COUNT },
 );
 
 /**

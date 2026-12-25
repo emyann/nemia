@@ -49,6 +49,7 @@ export const NODE_WORDS: Record<NodeKind, string> = {
   card: 'files a card',
   command: 'runs a command',
   wait: 'waits',
+  join: 'joins runs',
 };
 
 /** What a workflow node that starts one run for each item says under its name. */
@@ -223,9 +224,16 @@ export const HELD_TO_COME: Pick<PersonWords, 'rail' | 'meaning'> = {
   meaning: 'Not started; the run is held.',
 };
 
+/** A join `waiting` on the runs its split started: neither to come nor at work itself. */
+const ON_ITS_PARTS: Pick<PersonWords, 'rail' | 'meaning'> = {
+  rail: 'on its parts',
+  meaning: 'Waits for the runs it joins.',
+};
+
 /**
- * The rail word and meaning of a step by its state, by what it waits on where a state has a wait of its own (the pause's, the setup's), and
- * by whether a person holds the run (`runHeld`), which a step not started waits on. `runHeld` has no default, as `stepState`'s has none.
+ * The rail word and meaning of a step by its state, by what it waits on where a state has a wait of its own (the pause's, the setup's, a
+ * join's parts), and by whether a person holds the run (`runHeld`), which a step not started waits on. `runHeld` has no default, as
+ * `stepState`'s has none.
  * @param state The step's state.
  * @param on What the step waits on, or null where it waits on nothing.
  * @param runHeld Whether a person holds the run.
@@ -233,6 +241,7 @@ export const HELD_TO_COME: Pick<PersonWords, 'rail' | 'meaning'> = {
 export const stateWordsOf = (state: StepState, on: WaitOn | null, runHeld: boolean) => {
   if (state === 'waiting' && on === 'pause') return PAUSED;
   if (state === 'waiting' && on === 'setup') return SETTING_UP;
+  if (state === 'waiting' && on === 'parts') return ON_ITS_PARTS;
   if (runHeld && (state === 'waiting' || state === 'waiting-for-slot')) return HELD_TO_COME;
   return PERSON[state];
 };

@@ -7,7 +7,7 @@
 import type { Settings } from '../config/config.store.ts';
 import { holdOf, unheldOf } from '../wait-point/wait-point.ts';
 import { Clock, Effect } from 'effect';
-import type { Actor, QueuedFor, QueuedTask, RunAssignee } from 'objects';
+import type { Actor, QueuedFor, QueuedTask, RunAssignee, RunJoining } from 'objects';
 
 export type { RunAssignee };
 import { type Engine, nameFor } from '../runtime-client.ts';
@@ -46,6 +46,7 @@ import {
   type StepReason,
   type WaitOn,
 } from '../phase/phase.ts';
+import { joiningOf } from '../joined/index.ts';
 import { bare, judgedSteps, type Views } from './reads.verb.ts';
 
 /** Where a run stands, as `assess` decides it: `running` until every step is final one way or the other. */
@@ -450,6 +451,8 @@ type Judged = {
   moving: boolean;
   /** The runs its roots wait on (`runWaitingOf`). */
   waiting: RunWaiting | null;
+  /** The join it waits at (`joiningOf`), off its record; null where none waits. */
+  joining: RunJoining | null;
   /** A person's hold on it (`holdingOf`). */
   holding: RunHolding | null;
   /** Who has it in hand, as it stands at the judgement's instant (`runAssigneeOf`); null where nobody does, or their time ran out. */
@@ -651,7 +654,12 @@ export const judge = Effect.fn('judge')(function* (
   const due = liftsItself(holding) ? read.assessOf(unheld) : { ready, check, retry, round };
   const tickReads = Boolean(held);
   const waitingOnYou = names.filter((name) => read.waitingOnYou.includes(name));
-  const codes = runCodes(status, holding && [...holding.runs, ...(holding.cards ?? [])], read.steps);
+  const moving =
+    inFlight(run, read.phaseOf).length > 0 ||
+    (tickReads &&
+      ((due.ready.length > 0 && !waiting?.waitingOnYou) || due.check.length > 0 || due.retry.length > 0 || due.round.length > 0));
+  const joining = joiningOf(run);
+  const codes = runCodes(status, holding && [...holding.runs, ...(holding.cards ?? [])], read.steps, joining !== null && !moving);
   const assignee = yield* assigneeJudged(run, views, steps, { waitingOnYou, waiting, holding }, RUN_PHASE_IN_PLAY[codes.phase]);
   return {
     words: new Map(read.steps.map((s) => [s.name, s.message])),
@@ -666,11 +674,9 @@ export const judge = Effect.fn('judge')(function* (
     toDecide: toDecideOf(run, read.toDecide, steps),
     status,
     ...runDoor(codes),
-    moving:
-      inFlight(run, read.phaseOf).length > 0 ||
-      (tickReads &&
-        ((due.ready.length > 0 && !waiting?.waitingOnYou) || due.check.length > 0 || due.retry.length > 0 || due.round.length > 0)),
+    moving,
     waiting,
+    joining,
     holding,
     assignee,
     asked: new Map(read.assessed.due.retry.filter((r) => r.by === 'ask').map((r) => [r.step, r])),

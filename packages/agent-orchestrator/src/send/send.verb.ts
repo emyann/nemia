@@ -402,9 +402,9 @@ function partsOfNode(node: StepSpec, reads: SendReads) {
 
 /**
  * Start the runs of a `forEach:` node, one for each part of its list in the list's order, each after the runs of the parts it needs, or
- * adopt the run each part already claimed; write `sent: { runs }` once every part has its run. A list that is empty or does not read, and
- * a start the factory refuses, are written as `refused` and tried again on each pass; the runs already started stay claimed, so a pass
- * never starts a part twice.
+ * adopt the run each part already claimed; write `sent: { runs }` once every part has its run. A list of none starts none, and is written
+ * so. A list that does not read, and a start the factory refuses, are written as `refused` and tried again on each pass; the runs already
+ * started stay claimed, so a pass never starts a part twice.
  */
 const startParts = Effect.fnUntraced(function* (f: Sending, node: StepSpec, at: StepRecord, wordOf: ReturnType<typeof wordReader>) {
   const { run, reads } = f;

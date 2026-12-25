@@ -51,6 +51,7 @@ export const TASK_HEADINGS = {
   Accepted: 'person',
   'Your answer': 'person',
   'From run <id>': 'run',
+  'From join <step>': 'run',
   'From <step>': 'step',
   'Replies from <step>': 'step',
   "What <step>'s check <check> said": 'check',
@@ -257,6 +258,9 @@ const WHY_ENDED: Readonly<Record<StepStatus, string>> = {
     "This step's tries have together cost its budget or more, so the run filed nothing more for it until a person raised the cap.",
   skipped: 'This step is on a route the run did not take.',
   sent: 'This step sent its card, and ran no session.',
+  joining: 'This step waits for the runs its split started, and runs no session.',
+  'part stopped': 'This step waits for a part that is stopped, and runs no session.',
+  joined: 'This step joined the runs its split started, and ran no session.',
   'failed (check)': "After the last try signed off, the run executed this step's check, and it did not pass.",
   unsigned:
     'The last try ended without the closeout the run asked for, or without a field its `output:` declares, so nothing that waits on this step started.',

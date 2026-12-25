@@ -270,7 +270,7 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
     return answered;
   }
   const now = Date.now();
-  const counts = { waiting: 0, inFlight: 0, finished: 0 };
+  const counts = { waiting: 0, inFlight: 0, onParts: 0, finished: 0 };
   for (const row of yield* keyspace.rows.all<{ readonly state: RunState; readonly n: number }>(
     `SELECT runs.state, COUNT(*) AS n FROM runs WHERE ${kept.text} GROUP BY runs.state`,
     kept.params,

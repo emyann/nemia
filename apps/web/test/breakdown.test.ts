@@ -93,7 +93,7 @@ async function decoded(run: WaitingRun = answered()) {
     waitingOnYou,
     waitingOnYouWords,
   });
-  const list = runList([object], { asOf: AS_OF, counts: { waiting: 1, inFlight: 0, finished: 0 } });
+  const list = runList([object], { asOf: AS_OF, counts: { waiting: 1, inFlight: 0, onParts: 0, finished: 0 } });
   apiAnswers(async () => new Response(JSON.stringify(list), { status: 200, headers: { 'content-type': 'application/json' } }));
   const client = new QueryClient();
   try {

@@ -791,7 +791,7 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
       }),
     );
     assert.deepEqual(feedWords(other, run, { status: 'running' }), a, 'the count in flight moving is not a change');
-    assert.deepEqual(feedWords(held, { pruned: { at: '', worktrees: [] } }, { status: 'succeeded' }).run, {
+    assert.deepEqual(feedWords(held, { steps: {}, pruned: { at: '', worktrees: [] } }, { status: 'succeeded' }).run, {
       word: 'succeeded (pruned)',
       reason: 'Succeeded',
     });
@@ -801,7 +801,7 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
       "a run stopped on a person's word, and not on anything that broke, says what it stopped on",
     );
     assert.deepEqual(
-      feedWords(held, { pruned: { at: '', worktrees: [] } }, { status: 'waiting' }).run,
+      feedWords(held, { steps: {}, pruned: { at: '', worktrees: [] } }, { status: 'waiting' }).run,
       { word: 'waiting (pruned)', reason: 'AwaitingAnswer' },
       'pruned too',
     );
@@ -891,20 +891,20 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
     test("the run's reason is the one its word and note name, a held run's `Waiting` on run", () => {
       const l = listing(listingInput({ steps: plan, run: filed, phaseOf: () => 'running', closeoutOf: () => undefined }));
       const hold = { at: '2026-09-22T10:00:00.000Z', until: ['r-0'] };
-      const cases: Array<[Pick<Run, 'pruned' | 'hold'>, Parameters<typeof feedWords>[2]['status'], string]> = [
-        [{}, 'running', 'Running'],
-        [{ hold }, 'running', 'Waiting'],
-        [{ hold }, 'cancelled', 'Cancelled'],
-        [{ hold }, 'awaiting approval', 'AwaitingApproval'],
-        [{ pruned: { at: '', worktrees: [] } }, 'succeeded', 'Succeeded'],
-        [{}, 'waiting', 'AwaitingAnswer'],
-        [{}, 'failed', 'Failed'],
+      const cases: Array<[Pick<Run, 'pruned' | 'hold' | 'steps'>, Parameters<typeof feedWords>[2]['status'], string]> = [
+        [{ steps: {} }, 'running', 'Running'],
+        [{ steps: {}, hold }, 'running', 'Waiting'],
+        [{ steps: {}, hold }, 'cancelled', 'Cancelled'],
+        [{ steps: {}, hold }, 'awaiting approval', 'AwaitingApproval'],
+        [{ steps: {}, pruned: { at: '', worktrees: [] } }, 'succeeded', 'Succeeded'],
+        [{ steps: {} }, 'waiting', 'AwaitingAnswer'],
+        [{ steps: {} }, 'failed', 'Failed'],
       ];
       for (const [run, status, reason] of cases) {
         const said = feedWords(l, run, { status }).run;
         assert.deepEqual([said.reason, reasonOf(said, 'Run')], [reason, reason], `${status}${run.hold ? ', held' : ''}`);
       }
-      const on = (until: string[]) => feedWords(l, { hold: { ...hold, until } }, { status: 'running' }).run.on;
+      const on = (until: string[]) => feedWords(l, { steps: {}, hold: { ...hold, until } }, { status: 'running' }).run.on;
       assert.deepEqual([on(['r-0']), on([])], ['run', 'hold'], 'a hold that names a run waits on it, one that names none on the hold');
     });
   });

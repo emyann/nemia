@@ -22,6 +22,7 @@ const listed = (more: Partial<Listed> = {}) =>
     waitingOnYou: [],
     waiting: null,
     holding: null,
+    joining: null,
     atWork: { endedAt: at(10, 30) },
     toDecide: null,
     assignee: null,

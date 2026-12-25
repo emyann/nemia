@@ -8,7 +8,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { contextSection, fromRunSection, handedParts, handedSection, type ParentCloseout } from './handed.ts';
+import { accountOf, contextSection, fromRunSection, handedParts, handedSection, type ParentCloseout } from './handed.ts';
 import { composeBrief } from './brief.ts';
 import { TASK_HEADINGS } from './brief-sections.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -50,15 +50,12 @@ const PARENTS: ParentCloseout[] = [
     how: 'waited',
     succeeded: true,
     steps: [
-      {
-        step: review,
-        said: {
-          outcome: 'done',
-          summary: 'The flag is parsed in `cli.ts`.\n```\nnot a fence of the brief\n```',
-          artifacts: [],
-          output: { findings: ['none worth a round'], again: false },
-        },
-      },
+      accountOf(review, {
+        outcome: 'done',
+        summary: 'The flag is parsed in `cli.ts`.\n```\nnot a fence of the brief\n```',
+        artifacts: [],
+        output: { findings: ['none worth a round'], again: false },
+      }),
     ],
   },
   {

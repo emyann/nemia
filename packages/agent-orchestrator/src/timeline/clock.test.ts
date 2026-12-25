@@ -231,6 +231,17 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
     assert.equal(waitingSinceOf(run(), filedViews(VIEWS, FILED), STEPS, ['plan', 'side'], null), at(10, 45));
     assert.equal(waitingSinceOf(run(), filedViews(VIEWS, FILED), STEPS, ['side', 'plan'], null), at(10, 45));
   });
+  test("a join that asks about a stopped part waits on a person since it turned to them; one whose part asks for itself is the run's rest", () => {
+    const join = { split: 'ship', parts: [], since: at(11, 20) };
+    const joining = run({
+      steps: { plan: { taskId: 'p', check: { taskId: 'pc' } }, side: { taskId: 's' }, build: { taskId: null, join } },
+    });
+    const views = filedViews(VIEWS, FILED);
+    assert.equal(waitingSinceOf(joining, views, STEPS, ['build'], null), at(11, 20));
+    const [asked, rest] = [['build'], []].map((waiting) => clockOf(joining, views, STEPS, waiting, UNTIL));
+    assert.equal((asked?.personMs ?? 0) - (rest?.personMs ?? 0), 40 * MIN);
+    assert.equal((rest?.restMs ?? 0) - (asked?.restMs ?? 0), 40 * MIN);
+  });
   test('a hold only a person lifts dates the wait from its placing, and an earlier step that waits dates it before', () => {
     assert.equal(waitingSinceOf(run(), filedViews(VIEWS, FILED), STEPS, [], at(11, 30)), at(11, 30));
     assert.equal(waitingSinceOf(run(), filedViews(VIEWS, FILED), STEPS, ['side'], at(11, 30)), at(11, 10));

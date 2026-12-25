@@ -22,8 +22,8 @@ export type NodeKeys =
   | { readonly kind: 'unkinded' }
   | { readonly kind: 'refused'; readonly key: string; readonly takenBy: readonly NodeKind[] };
 
-/** The six kinds, in objects' `NODE_KINDS` order: the order the kinds that take a key are named in. */
-const KINDS: readonly NodeKind[] = ['step', 'condition', 'workflow', 'card', 'command', 'wait'];
+/** The seven kinds, in objects' `NODE_KINDS` order: the order the kinds that take a key are named in. */
+const KINDS: readonly NodeKind[] = ['step', 'condition', 'workflow', 'card', 'command', 'wait', 'join'];
 
 /** Whether `kind` takes `key` in the table. */
 const taken = (table: KindKeys, kind: NodeKind, key: string) => table[kind].includes(key);

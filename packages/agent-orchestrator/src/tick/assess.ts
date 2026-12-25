@@ -11,6 +11,7 @@ import { toDecide, type ToDecide } from '../ending/ending.ts';
 import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { honoursAsks, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
+import { isJoin } from '../joined/index.ts';
 import { breaksRun, satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
@@ -284,7 +285,8 @@ function fateOf(
 /**
  * What of the run's steps is due on this pass, off each step's word: a check nobody has filed, a node whose fate is ready (`nodeFate`, its
  * condition's route and its parents' words) filed as a session, or sent its card where it is a workflow node —
- * never a table condition, which the pass answers unfiled — and one that waits on a step that stops it, unreachable. Pure.
+ * never a table condition, which the pass answers unfiled, nor a join, which files nothing — and one that waits on a step that stops it,
+ * unreachable. Pure.
  */
 function dueSteps(
   steps: readonly StepSpec[],
@@ -302,7 +304,7 @@ function dueSteps(
     if (atWork !== 'unfiled') continue;
     const fate = fateOf(step, steps, run, closeoutOf, wordOf);
     if (fate === 'unreachable') due.unreachable.push(step.name);
-    else if (fate !== 'ready' || step.route?.kind === 'table') continue;
+    else if (fate !== 'ready' || step.route?.kind === 'table' || isJoin(step)) continue;
     else if (step.kind === 'workflow' || step.kind === 'card') due.send.push(step.name);
     else due.ready.push(step.name);
   }

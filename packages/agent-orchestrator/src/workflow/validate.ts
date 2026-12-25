@@ -18,6 +18,7 @@ import {
 } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
+import { isJoin, joinSource, joinSourceRefusal } from '../joined/index.ts';
 import { LINE_NAME } from '../workspace/index.ts';
 import { flowGraph, flowNodes, flowOrdered, flowRefusal, TAKEN } from './flow.ts';
 import { gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
@@ -173,6 +174,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
   gather.run(() => validateSlot(steps));
 
   gather.run(() => validateWaits(steps));
+  gather.run(() => validateJoins(steps));
   gather.run(() => validateLoops(steps));
   gather.run(() => validateRoutes(steps));
   gather.run(() => validateCommands(steps));
@@ -365,6 +367,38 @@ function validateWaits(steps: readonly StepSpec[]) {
           reason: 'FieldValueInvalid',
           field: stepField(s.name, 'waitsFor'),
           message: `${s.name}: a wait node (\`waitsFor:\`) cannot sit in a loop's span, since a round files its steps again and its conditions belong to one try. Move it after the loop.`,
+        },
+      ]);
+  }
+}
+
+/**
+ * Refused: a join that does not wait for one split of its workflow (`joinSource`), one with an instruction, which nothing reads, or one
+ * inside a loop's span, whose round would file its steps again while the runs its split started are started once.
+ */
+function validateJoins(steps: readonly StepSpec[]) {
+  const inLoop = new Set(steps.filter((s) => s.loop).flatMap((s) => loopSpan(steps, s)));
+  const nodes = steps.map((s) => ({ name: s.name, splits: s.kind === 'workflow' && s.forEach !== undefined }));
+  for (const s of steps.filter(isJoin)) {
+    const source = joinSource(s.after, nodes);
+    if (source.kind === 'refused')
+      throw new WorkflowError([
+        { reason: 'FieldValueInvalid', field: stepField(s.name, 'after'), message: joinSourceRefusal(s.name, s.after, source.why) },
+      ]);
+    if (s.body.trim())
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(s.name, 'kind'),
+          message: `${s.name}: a join runs no session, so nothing reads an instruction: empty ${s.name}.md below its frontmatter, or write the instruction in the step after it.`,
+        },
+      ]);
+    if (inLoop.has(s.name))
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(s.name, 'kind'),
+          message: `${s.name}: a join cannot sit in a loop's span, since a round files its steps again and a split starts its runs once. Move it after the loop.`,
         },
       ]);
   }

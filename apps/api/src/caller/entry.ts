@@ -49,10 +49,10 @@ const KEPT_ACTS: ReadonlySet<string> = new Set([
 const KEPT_HELD: ReadonlySet<string> = new Set(['proposals.approve', 'proposals.decline', 'files.link']);
 
 /**
- * The endpoints `apply` writes that a verb of their own links too, `library add` and `skills use`, neither of which types a dry run: a
- * request that says one writes nothing, so it is judged a read still, as `apply --dry-run` is, and any other is asked of the person.
+ * The endpoints `apply` writes that a verb of their own links too, `library add`, `skills use` and `bind`, none of which types a dry
+ * run: a request that says one writes nothing, so it is judged a read still, as `apply --dry-run` is, and any other is asked of the person.
  */
-const KEPT_DRY_RUNS: ReadonlySet<string> = new Set(['libraryadds.put', 'skilluses.put']);
+const KEPT_DRY_RUNS: ReadonlySet<string> = new Set(['libraryadds.put', 'skilluses.put', 'rolebindings.put']);
 
 /** The class of a write asked of the person that a dry run reads. */
 const ASKED_BUT_DRY = { bare: 'ask', readsUnder: '--dry-run' } as const;

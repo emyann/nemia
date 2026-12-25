@@ -327,11 +327,12 @@ export type GateAsks = {
   changes?: Gated['changes'];
   questions?: readonly Frozen<Question>[];
   budgets?: Gated['budgets'];
+  role?: Gated['role'];
   answered?: string;
 };
 
 /** The run at its gate, asking what `asks` says; with an earlier answer, the gate is of try 2. */
-export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, answered, closeout: said = SPEC }: GateAsks) {
+export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, role, answered, closeout: said = SPEC }: GateAsks) {
   const closeout = { ...said, questions: questions.length > 0 ? [{ field: 'open', questions }] : [] } as StepCloseout;
   const asked = { ...tryOf(1, CODES.done, true, { ...SPEC, outcome: 'blocked', needs: 'Say what is kept.' }, false) };
   const second = {
@@ -346,7 +347,7 @@ export function gateRun({ asks = [], changes = [], questions = [], budgets: caps
     spent: { usd: 4.4, measured: 1, unmeasured: 0, said: '$4.40' },
     budget: { usd: 12, said: '$12', of: '$4.40 of $12', over: false },
     ...(asks.length > 0 ? { stepAsks: asks } : {}),
-    gate: { awaiting: true, approval: null, changes, ...(caps ? { budgets: caps } : {}) },
+    gate: { awaiting: true, approval: null, changes, ...(caps ? { budgets: caps } : {}), ...(role ? { role } : {}) },
   } as unknown as StepView;
   const implement = { ...stepOf(CODES.come, []), name: 'implement', spec: specOf('builder', ['spec'], 'change', null, null) } as StepView;
   return { ...twoSteps(design, implement), brief: 'Drop what a finished run no longer needs', waitingOnYou: ['design'], waitingOnYouWords: ['design'] };

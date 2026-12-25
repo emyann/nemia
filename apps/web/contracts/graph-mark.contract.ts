@@ -18,8 +18,11 @@ import type { StepMark } from './step-mark.contract.ts';
 /** How large a graph is drawn: `xs` no names, `s` names in small caps, `m` names with what is said under each. */
 export type MarkSize = 'xs' | 's' | 'm';
 
-/** A node of the graph: its name, its kind, and the word it is named by (its name, or the workflow a workflow node starts). */
-export type MarkNode = { name: string; kind: NodeKind; word: string };
+/**
+ * A node of the graph: its name, its kind, the word it is named by (its name, or the workflow a workflow node starts), and the list it
+ * acts on one item at a time where it has one, which keeps room for its count in a name at its side.
+ */
+export type MarkNode = { name: string; kind: NodeKind; word: string; forEach?: string };
 
 /** An edge of the graph as it is served, consumes edges among them. */
 export type MarkEdge = { from: string; to: string; kind: 'after' | 'consumes' | 'loop' | 'route' };

@@ -10,12 +10,29 @@ import { NODE_KINDS } from './words.ts';
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
 
+/** What a lane hands on, on the edges the run goes along, `after` and `route`: the field its node reads, and how many items it holds. */
+const HANDS_ON = {
+  field: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The field of a closeout the edge hands on: the list to acts on one item at a time, or the field to's table routes by; absent where to reads none this way.",
+    }),
+  ),
+  count: Schema.optionalKey(
+    describedOne(
+      Schema.Finite,
+      'How many items the list in field holds, on a run; absent on a workflow, where to does not act on a list, and until the step that makes the list signs off.',
+    ),
+  ),
+};
+
 /** One edge of the graph (`GraphEdge`, the orchestrator's graph.ts), its kind one of `EDGE_KINDS`. */
 export const GraphEdge = Schema.Union([
   Schema.Struct({
     from: Schema.String.annotate({ description: 'The step the edge leaves; the one the other waits on.' }),
     to: Schema.String.annotate({ description: 'The step that waits on from.' }),
     kind: Schema.Literal('after').annotate({ description: 'after: to waits on from.' }),
+    ...HANDS_ON,
   }),
   Schema.Struct({
     from: Schema.String.annotate({ description: 'The step that produces the handoff.' }),
@@ -43,6 +60,7 @@ export const GraphEdge = Schema.Union([
       description: 'route: to is started by the route of from that the edge names, in place of the after edge between them.',
     }),
     route: Schema.String.annotate({ description: 'The route of the condition on which to runs.' }),
+    ...HANDS_ON,
   }),
 ]);
 export type GraphEdge = typeof GraphEdge.Type;

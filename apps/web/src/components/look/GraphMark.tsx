@@ -16,7 +16,8 @@ import {
   type GraphGate,
 } from '@/lib/graphMark';
 import { handoffsOf, lanesOf } from '@/lib/handoffs';
-import { cardsFiled, cardsSaid, sentNothing } from '@/lib/cardWords';
+import { graphLanes, laneLabel, lanesSaid, nodeFigure } from '@/lib/laneSays';
+import { sentCount, sentMade, sentNothing, sentSaid } from '@/lib/sentWords';
 import { runHandoffsOf } from '@/lib/runHandoffs';
 import { useFrameSize } from '@/lib/useFrameSize';
 import type { HandoffLine } from '../../../contracts/hand-offs.contract';
@@ -257,20 +258,32 @@ const wordOf = (step: WrappedStep | undefined, held: boolean) => (step ? stateWo
 /** What a workflow node says under its name at M: its agent is not served, so its kind's word. */
 const kindWord = (node: { kind: NodeKind; forEach?: string }) => (node.forEach !== undefined ? EACH_WORD : NODE_WORDS[node.kind]);
 
-/** How far right of a node's centre the count of its cards starts, clear of its outline, and of the one stacked behind it. */
+/** How far right of a node's centre its figure starts, clear of its outline, and of the one stacked behind it. */
 const countLeft = (each: boolean, size: MarkSize) => (each ? 10.2 : 7) * GEOMETRY[size].k + 3;
 
-/** How wide a figure of a count stands, in pixels: the mono face at the small body role. */
-const FIGURE = 7.2;
+/** How wide a digit of a count stands, in pixels: the mono face at the small body role. */
+const DIGIT = 7.2;
 
 /**
- * How many cards a card node filed, a small mono figure at its glyph's upper right, over the line that leaves it; nothing for none. The
- * graph's sentence and the node's tooltip say it in words, so a reader is not read the bare figure.
+ * A node's figure at S and XS (`nodeFigure`): how many runs it started or cards it filed, or how many items it is about to be handed.
+ * Null for none, for a node that acts on no list, at M, where the lane into it and the words under it say it, and for a workflow alone.
  */
-function Filed({ facts, name, size }: { facts: Facts; name: string; size: MarkSize }) {
+const figureOf = (facts: Facts, name: string, size: MarkSize) => {
+  const own = facts.at.get(name);
+  if (!own) return null;
+  const handed = facts.lanes.find((lane) => lane.to === name && lane.count !== null)?.count ?? null;
+  const passedBy = own.step.state === 'skipped';
+  return nodeFigure({ made: passedBy ? null : own.made, handed, passedBy }, size);
+};
+
+/**
+ * A node's figure (`figureOf`), small and mono at its glyph's upper right, over the line that leaves it. The graph's sentence and the
+ * node's tooltip say it in words, so a reader is not read the bare figure.
+ */
+function Figure({ facts, name, size }: { facts: Facts; name: string; size: MarkSize }) {
   const point = facts.layout.points.find((one) => one.name === name);
-  const filed = facts.at.get(name)?.filed ?? 0;
-  if (!point || filed === 0) return null;
+  const figure = figureOf(facts, name, size);
+  if (!point || figure === null) return null;
   const each = facts.nodes.find((node) => node.name === name)?.forEach !== undefined;
   return (
     <Body
@@ -278,18 +291,18 @@ function Filed({ facts, name, size }: { facts: Facts; name: string; size: MarkSi
       component="span"
       colorRole="on-surface-variant"
       aria-hidden="true"
-      data-filed={name}
+      data-figure={name}
       className="pointer-events-none absolute font-mono leading-none whitespace-nowrap"
       style={{ left: point.x + countLeft(each, size), top: point.y - 12 - 2 * GEOMETRY[size].k }}
     >
-      {filed}
+      {figure}
     </Body>
   );
 }
 
-/** Where a name at its node's side starts, right of the node's centre: past the glyph, and past its count where it has one. */
-const sideLeft = (h: number, size: MarkSize, filed: number, each: boolean) =>
-  filed === 0 ? h + 6 : Math.max(h + 6, countLeft(each, size) + String(filed).length * FIGURE + 4);
+/** Where a name at its node's side starts, right of the node's centre: past the glyph, and past its figure where it has one. */
+const sideLeft = (h: number, size: MarkSize, figure: number | null, each: boolean) =>
+  figure === null ? h + 6 : Math.max(h + 6, countLeft(each, size) + String(figure).length * DIGIT + 4);
 
 /** A name written under its node, centred on `x`, or at its side; a workflow's word is mono and underlined, as a link is. */
 function Written({
@@ -300,7 +313,7 @@ function Written({
   size,
   side,
   pitch,
-  filed,
+  figure,
   ink,
   under,
 }: {
@@ -311,13 +324,13 @@ function Written({
   size: MarkSize;
   side: boolean;
   pitch: number;
-  filed: number;
+  figure: number | null;
   ink?: string;
   under: ReadonlyArray<{ text: string; quiet?: boolean }>;
 }) {
   const link = node.kind === 'workflow';
   const style: CSSProperties = side
-    ? { left: x + sideLeft(h, size, filed, node.forEach !== undefined), top: y - (link ? 7 : 6) }
+    ? { left: x + sideLeft(h, size, figure, node.forEach !== undefined), top: y - (link ? 7 : 6) }
     : { left: x - pitch / 2, top: y + h + 4, width: pitch, textAlign: 'center' };
   return (
     <span
@@ -391,20 +404,38 @@ function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
     drawn.map((step, i) => {
       const sent = run?.steps[i]?.sent;
       const markAs = (nothing: boolean) => markInHand(stepMark(step.state, waitsNow(drawn, i, held), nothing), run?.assignee != null);
-      return [step.name, { step, mark: markAs(sentNothing(sent)), ran: markAs(false), filed: cardsFiled(sent), said: cardsSaid(sent) }];
+      return [
+        step.name,
+        { step, mark: markAs(sentNothing(sent)), ran: markAs(false), made: sentCount(sent), under: sentMade(sent), said: sentSaid(sent) },
+      ];
     }),
   );
   const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run), run.taken).map((edge) => [edge.id, edge]) : []);
   const { carried, marks } =
     run && picked !== undefined ? runHandoffsOf(run) : { carried: [], marks: [...at].map(([name, one]) => ({ name, mark: one.ran })) };
-  const lanes = carried.length === 0 ? 0 : Math.max(...nodes.map((node) => lanesOf(handoffsOf(node.name, carried, marks), node.name)));
-  const layout = markLayout(nodes, edges, size, lanes * GEOMETRY[size].lane);
-  const sentence = run
+  const rows = carried.length === 0 ? 0 : Math.max(...nodes.map((node) => lanesOf(handoffsOf(node.name, carried, marks), node.name)));
+  const layout = markLayout(nodes, edges, size, rows * GEOMETRY[size].lane);
+  const lanes = graphLanes(edges, (from, to) => canvas.get(`${from}->${to}`)?.untaken === true);
+  const steps = run
     ? railSaid(run.steps, cancelled, held)
     : `workflow: ${nodes.map((one) => `${one.name} (${one.kind === 'workflow' ? `hands off to ${one.word}` : one.kind})`).join(', ')}`;
+  const sentence = [steps, ...lanesSaid(lanes)].join('; ');
   const ys = [...new Set(layout.points.map((point) => point.y))];
   const closest = Math.min(28, ...ys.flatMap((y) => ys.filter((other) => other > y).map((other) => other - y - 1)));
-  return { held, edges, nodes, layout, at, canvas, marks, carried, sentence, closest, error: edges === null ? UNGRAPHED : layout.cycle };
+  return {
+    held,
+    edges,
+    nodes,
+    lanes,
+    layout,
+    at,
+    canvas,
+    marks,
+    carried,
+    sentence,
+    closest,
+    error: edges === null ? UNGRAPHED : layout.cycle,
+  };
 }
 
 type Facts = ReturnType<typeof factsOf>;
@@ -412,7 +443,7 @@ type Facts = ReturnType<typeof factsOf>;
 /** A node's mark: a run step's, hollow for a node the run lists no step of, and none for a workflow alone. */
 const markOf = (facts: Facts, run: boolean, name: string) => facts.at.get(name)?.mark ?? (run ? ('todo' as const) : null);
 
-/** A node's mark as its lines read it: a card node that did nothing still ran, so the run walked to it and on. */
+/** A node's mark as its lines read it: a node whose list was empty still ran, so the run walked to it and on. */
 const ranOf = (facts: Facts, run: boolean, name: string) => facts.at.get(name)?.ran ?? markOf(facts, run, name);
 
 /** One line of the graph, by what rule C says of it (`markLine`). */
@@ -609,12 +640,15 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
   );
 }
 
-/** What is under a node's name at M: a run's agent and state word, a workflow's kind word, and the line of its own. */
+/**
+ * What is under a node's name at M: a run's agent and what the node made of its list or its state word, a workflow's kind word, and the
+ * line of its own.
+ */
 function underOf(facts: Facts, run: boolean, name: string, named: StepNamed | undefined) {
   const info = facts.nodes.find((node) => node.name === name)!;
   const own = facts.at.get(name);
   const sub = run
-    ? [named?.agent, own?.mark === 'off' && own.said !== null ? own.said : wordOf(own?.step, facts.held)].filter(Boolean).join(' · ')
+    ? [named?.agent, own?.under ?? wordOf(own?.step, facts.held)].filter(Boolean).join(' · ')
     : (named?.agent ?? kindWord(info));
   const lines: Array<{ text: string; quiet?: boolean }> = [];
   if (sub) lines.push({ text: sub });
@@ -629,15 +663,48 @@ const loopLabelAt = (path: string) => {
   return { left: Math.min(second, across, first) + 6, top };
 };
 
-/** The loops' counts above the row, and at M the route words at the foot of each route's line. */
+/**
+ * How wide a lane's label may be at M, left of the node `to`: up to the middle of the gutter, or clear of the upright of a loop that
+ * stands there.
+ */
+const laneRoom = (layout: Facts['layout'], to: { x: number }) => {
+  const upright = ` H${to.x - GEOMETRY.m.px / 2 + 6} V`;
+  return layout.lines.some((line) => line.kind === 'loop' && line.path.includes(upright)) ? 58 : 72;
+};
+
+/**
+ * What the lanes into a node say, once, at the foot of their line at M (`laneLabel`): the route's word or the field handed on, cut where
+ * it is long, and the list's count after it, always whole; in the ink of a node passed by where the condition turned the lane down. Its
+ * title says the route, the field and the count, and the graph's sentence says them aloud. It never moves.
+ */
+function LaneLabel({ facts, point, size }: { facts: Facts; point: Facts['layout']['points'][number]; size: MarkSize }) {
+  const label = laneLabel(facts.lanes, point.name, size);
+  if (!label) return null;
+  return (
+    <span
+      data-lane-label={point.name}
+      data-untaken={label.untaken ? '' : undefined}
+      title={label.title}
+      aria-hidden="true"
+      className={cn('absolute flex -translate-x-full items-center gap-1', label.untaken ? 'text-outline' : 'text-on-surface-variant')}
+      style={{ left: point.x - GEOMETRY[size].h - 6, top: point.y - 15, maxWidth: laneRoom(facts.layout, point) }}
+    >
+      <Body size="small" component="span" data-lane-word className="min-w-0 truncate font-mono leading-none">
+        {label.word}
+      </Body>
+      {label.count !== null && (
+        <Body size="small" component="span" data-lane-count className="shrink-0 bg-on-surface px-1 font-mono leading-none text-background">
+          {label.count}
+        </Body>
+      )}
+    </span>
+  );
+}
+
+/** The loops' counts above the row, and at M what each lane says at the foot of its line. */
 function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
   const { layout } = facts;
-  const g = GEOMETRY[props.size];
-  const at = (name: string) => layout.points.find((point) => point.name === name);
   const loops = layout.lines.filter((line) => line.kind === 'loop');
-  const routes = new Map<string, string[]>();
-  for (const edge of facts.edges ?? [])
-    if (edge.kind === 'route') routes.set(`${edge.from}->${edge.to}`, [...(routes.get(`${edge.from}->${edge.to}`) ?? []), edge.route]);
   const rounds = new Map<string, number>(
     (facts.edges ?? []).flatMap((edge) =>
       edge.kind === 'loop' ? [[`loop:${edge.from}->${edge.to}`, edge.rounds] as [string, number]] : [],
@@ -663,25 +730,9 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
           </Body>
         );
       })}
-      {m &&
-        [...routes].map(([key, words]) => {
-          const to = at(key.split('->')[1] ?? '');
-          if (!to) return null;
-          return (
-            <Body
-              key={key}
-              size="small"
-              component="span"
-              colorRole="on-surface-variant"
-              data-route-word={key}
-              title={words.join(' · ')}
-              className="absolute -translate-x-full truncate font-mono whitespace-nowrap leading-none"
-              style={{ left: to.x - g.h - 6, top: to.y - 15, maxWidth: g.px / 2 - g.h - 16 }}
-            >
-              {words.join(' · ')}
-            </Body>
-          );
-        })}
+      {layout.points.map((point) => (
+        <LaneLabel key={point.name} facts={facts} point={point} size={props.size} />
+      ))}
     </>
   );
 }
@@ -833,15 +884,17 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
 
 /**
  * A small graph drawn one way everywhere, at `size` `xs` (no names), `s` (names in small caps, an end of the graph named at its side)
- * or `m` (names, what is under each, route words, rounds). Given a `workflow` alone it draws the shape in ink; given a `run` it paints
- * each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its natural width:
- * nothing is folded, and a graph wider than its room scrolls inside its box. Each kind has its outline (a step a diamond, a condition a
- * circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an hourglass), a gate a
- * tick, a node that runs once for each item stacked, a loop above the row with its count. A card node that filed cards has their number at
- * its upper right, and one that ran and did nothing is drawn off, its lines still walked. A line is solid where walked, dashed for a
- * choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round (`markLine`). A run's graph is read aloud
- * as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button that opens the step); without, each says
- * its name and word in the kit's tooltip. A run listed without its graph says what to do (`UNGRAPHED`).
+ * or `m` (names, what is under each, what each lane hands on, rounds). Given a `workflow` alone it draws the shape in ink; given a `run`
+ * it paints each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its
+ * natural width: nothing is folded, and a graph wider than its room scrolls inside its box. Each kind has its outline (a step a diamond,
+ * a condition a circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an
+ * hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row with its count. At `m` a lane says its
+ * route's word or the field it hands on, with the count of a list, and a node that acts on a list says under its name what it made; at
+ * `s` and `xs` the count is a figure at the node's upper right. A node whose list was empty is drawn off, its lines still walked. A line
+ * is solid where walked, dashed for a choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round
+ * (`markLine`). A run's graph is read aloud as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button
+ * that opens the step); without, each says its name and word in the kit's tooltip. A run listed without its graph says what to do
+ * (`UNGRAPHED`).
  * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
  * `wrap` for what wraps its nodes, at M `named` for each step's agent and the line of its own, `picked` for the step whose handoffs are
  * drawn as arcs with a chip of the thing's name each, solid where declared and handed, dashed where the loop handed, dotted where not
@@ -917,14 +970,14 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
                   size={size}
                   side={one.label === 'side'}
                   pitch={g.px - 8}
-                  filed={own?.filed ?? 0}
+                  figure={figureOf(facts, one.name, size)}
                   ink={own ? NAME_INK[own.mark] : undefined}
                   under={size === 'm' ? underOf(facts, run !== undefined, one.name, props.named?.get(one.name)) : []}
                 />
               );
             })}
           {layout.points.map((one) => (
-            <Filed key={one.name} facts={facts} name={one.name} size={size} />
+            <Figure key={one.name} facts={facts} name={one.name} size={size} />
           ))}
           {size !== 'xs' && <Words facts={facts} props={props} />}
           <PickedHandoffs facts={facts} props={props} />

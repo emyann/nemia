@@ -400,7 +400,7 @@ export const setSchema = (steps: readonly DraftStep[], name: string, schema: Dra
 
 /**
  * The draft's graph, as the api's `graphOf` draws a folder's: its roots, an `after` edge per step a step waits on, and a `loop` edge from
- * each looping step back. Only between its own steps.
+ * each looping step back. Only between its own steps, and with no field on an edge: a draft's canvas says none.
  * @param steps The draft's steps.
  */
 export function draftGraph(steps: readonly DraftStep[]) {

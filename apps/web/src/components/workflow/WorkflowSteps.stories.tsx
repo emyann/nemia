@@ -48,7 +48,7 @@ export const Wide: Story = {
     await expect(table.getByText('only on cut')).toBeVisible();
     await expect(table.getByText('back to implement, up to 5 rounds')).toBeVisible();
     await expect(table.getByText('waits on ci · turn')).toBeVisible();
-    await expect(table.getByText('once for each item of next.parts')).toBeVisible();
+    await expect(table.getByText('once for each item of design.parts')).toBeVisible();
     for (const cell of ['[data-step-cell]', '[data-agent-cell]', '[data-budget-cell]'])
       await expect(edges(canvasElement, cell).size, cell).toBe(1);
     await expect(table.getByRole('link', { name: 'design' })).toHaveAttribute('href', '/workflows/repo/build/design');

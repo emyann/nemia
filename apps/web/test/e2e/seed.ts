@@ -938,6 +938,136 @@ export function seedRouted(root: string, now = Date.now()) {
 }
 
 /**
+ * A run that split its work, as a page writes it and takes it back (`seedSplit`): `outline` signed off with a list of five chapters, an
+ * empty list of cards and the word `cut`; `shelve`, a card node over the cards, filed none; `sort`, a condition whose table read the
+ * word, took the route `cut`, so `split` started a run for each chapter and `draft` was passed by. A folder run, in FOLDER's factory.
+ */
+export const SPLIT = {
+  id: 'split-the-book-e2e33',
+  title: 'Split the book',
+  maker: 'outline',
+  cards: 'shelve',
+  condition: 'sort',
+  taken: 'cut',
+  skipped: 'draft',
+  parts: 'split',
+  chapters: ['one', 'two', 'three', 'four', 'five'],
+} as const;
+
+/**
+ * Write SPLIT into the store at `root`: its record and those of the runs it started, not begun, its steps frozen, the condition's route
+ * and what its two nodes sent on the record, and the journal of `outline`, ended with its closeout flat as a harness writes it. Answers
+ * what takes it back.
+ * @param root The store's root.
+ * @param now The time its times are minutes before.
+ */
+export function seedSplit(root: string, now = Date.now()) {
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const { id, maker, taken } = SPLIT;
+  const work = path.join(root, 'runs', id, 'work');
+  const task = `${id}-${maker}`;
+  const session = (says: string) => ({ body: says, harness: 'claude', workspace: 'folder' as const, permissionMode: 'dontAsk' });
+  const list = (shape: string) => ({ 'x-shape': shape, description: 'What to send on.' });
+  const schema = {
+    type: 'object',
+    properties: { handsOver: { type: 'string', enum: [taken, 'whole'] }, chapters: list('parts'), cards: list('changes') },
+    required: ['handsOver', 'chapters', 'cards'],
+    additionalProperties: false,
+  };
+  const chapters = SPLIT.chapters.map((name) => ({ name, title: `Chapter ${name}`, brief: `Write chapter ${name}.`, after: [] }));
+  storeRecord(
+    id,
+    JSON.stringify(
+      {
+        id,
+        place: { kind: 'folder' },
+        workspace: work,
+        brief: `${SPLIT.title}\n\nA run that split, written by a page of npm run e2e, which takes it back.`,
+        workflowDir: path.join(root, `workflow-${id}`),
+        stepsFiles: keptStepsAt(root, [
+          { name: maker, after: [], output: { file: 'outline.schema.json', schema }, ...session('Outline the book.') },
+          { name: SPLIT.cards, kind: 'card', after: [maker], body: 'Shelve the cards.', forEach: `${maker}.cards` },
+          {
+            name: SPLIT.condition,
+            after: [maker],
+            body: 'Send the book on whole or cut.',
+            routes: [taken, 'whole'],
+            route: { kind: 'table', from: `${maker}.handsOver`, table: { [taken]: taken, whole: 'whole' } },
+          },
+          { name: SPLIT.skipped, after: [SPLIT.condition], when: ['whole'], ...session('Draft the book whole.') },
+          {
+            name: SPLIT.parts,
+            after: [SPLIT.condition],
+            when: [taken],
+            workflow: 'dev',
+            body: 'Start a run for each chapter.',
+            forEach: `${maker}.chapters`,
+          },
+        ]),
+        factory: FOLDER.factory,
+        createdAt: ago(30),
+        steps: {
+          [maker]: { taskId: task, workspace: path.join(work, maker) },
+          [SPLIT.cards]: { taskId: null, sent: { cards: [], at: ago(24) } },
+          [SPLIT.condition]: { taskId: null, route: { route: taken, try: 1, by: 'table' } },
+          [SPLIT.skipped]: { taskId: null },
+          [SPLIT.parts]: {
+            taskId: null,
+            sent: { runs: SPLIT.chapters.map((name) => ({ part: name, run: `${id}-${name}`, at: ago(24) })), at: ago(24) },
+          },
+        },
+      },
+      null,
+      2,
+    ),
+  );
+  const started = SPLIT.chapters.map((name) => `${id}-${name}`);
+  for (const [i, name] of SPLIT.chapters.entries())
+    storeRecord(
+      started[i],
+      JSON.stringify({
+        id: started[i],
+        place: { kind: 'folder' },
+        workspace: path.join(root, 'runs', started[i], 'work'),
+        brief: `Chapter ${name}\n\nWrite chapter ${name}.`,
+        workflowDir: path.join(root, `workflow-${id}`),
+        stepsFiles: keptStepsAt(root, [{ name: 'write', after: [], ...session('Write the chapter.') }]),
+        factory: FOLDER.factory,
+        createdAt: ago(24),
+        startedBy: { run: id, node: SPLIT.parts, part: name },
+        steps: { write: { taskId: null } },
+      }),
+    );
+  const closeout = { outcome: 'done', summary: 'Five chapters.', needs: null, artifacts: [], handsOver: taken, chapters, cards: [] };
+  taskJournalWritten(
+    root,
+    task,
+    lines([
+      {
+        kind: 'filed',
+        at: ago(28),
+        brief: maker,
+        cwd: path.join(work, maker),
+        maxAttempts: 1,
+        harness: 'claude',
+        permissionMode: 'dontAsk',
+      },
+      { kind: 'starting', at: ago(27), attempt: 1 },
+      { kind: 'spawned', at: ago(27), attempt: 1 },
+      { kind: 'ended', at: ago(26), attempt: 1, sessionId: `ae/${task}/1`, observed: 'done', reason: 'harness', closeout },
+      { kind: 'settled', at: ago(26), outcome: 'succeeded' },
+    ]),
+  );
+  return (() => {
+    for (const run of [id, ...started]) {
+      dropStoredRun(run);
+      fs.rmSync(path.join(root, 'runs', run), { recursive: true, force: true });
+    }
+    taskJournalDropped(root, task);
+  }) satisfies () => void;
+}
+
+/**
  * The factories in the store, each a file in `factories/` as `wf factory add` writes it. `hiring` holds FOLDER's run, is offered WORKFLOWS'
  * `dev` and hires its agent into `implement`; `bare` names only a folder, and so do `others`, which are there so the menu has more
  * factories than it shows; `broken`'s file names no repository, so it does not read as a factory. Listed by name, as the api lists them.

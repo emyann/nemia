@@ -19,7 +19,7 @@ import { fieldReadOf, widgetOf, type FieldWidget } from 'objects';
 import { meaningOf } from './meaning.ts';
 import { durationWords } from './duration.ts';
 import { whenWords } from './runWords.ts';
-import { cardsSaid } from './cardWords.ts';
+import { sentSaid } from './sentWords.ts';
 import { stateDrawn, stepState, waitsOnPerson, type StepState } from './status.ts';
 import { stateWordsOf } from './words.ts';
 import { stepQueuedSaid } from './queued.ts';
@@ -426,7 +426,7 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
   const state = stepState(codes, run.cancelledAt !== null, run.holding != null);
   const own = detail?.steps.find((s) => s.name === step);
   const kind = kindOf(codes.phase, state, own !== undefined && (own.taskId !== null || (own.current?.try ?? 0) > 1));
-  const word = cardsSaid(row?.sent) ?? stateWordsOf(state, codes.on, run.holding != null).rail;
+  const word = sentSaid(row?.sent) ?? stateWordsOf(state, codes.on, run.holding != null).rail;
   const names = waitNamesOf(row, own);
   const isWait = names.length > 0;
   return {

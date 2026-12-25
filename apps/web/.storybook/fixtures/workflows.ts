@@ -44,7 +44,7 @@ export const BUILD = {
     step('implement', { agent: 'grace', model: 'sonnet', effort: 'medium', after: ['next'], budget: 24 }),
     step('review', { agent: 'agora', model: 'opus', after: ['implement'], loop: 'implement', rounds: 5, budget: 7 }),
     step('land', { after: ['review'], waitsFor: ['ci', 'turn'] }),
-    step('start-parts', { after: ['next'], forEach: 'next.parts' }),
+    step('start-parts', { after: ['next'], forEach: 'design.parts' }),
   ],
   graph: {
     roots: ['design'],
@@ -54,15 +54,15 @@ export const BUILD = {
       { name: 'implement', kind: 'step' },
       { name: 'review', kind: 'step' },
       { name: 'land', kind: 'wait' },
-      { name: 'start-parts', kind: 'workflow', workflow: 'build', forEach: 'next.parts' },
+      { name: 'start-parts', kind: 'workflow', workflow: 'build', forEach: 'design.parts' },
     ],
     edges: [
-      { from: 'design', to: 'next', kind: 'after' },
+      { from: 'design', to: 'next', kind: 'after', field: 'handsOver' },
       { from: 'next', to: 'implement', kind: 'route', route: 'spec' },
       { from: 'implement', to: 'review', kind: 'after' },
       { from: 'review', to: 'implement', kind: 'loop', rounds: 5 },
       { from: 'review', to: 'land', kind: 'after' },
-      { from: 'next', to: 'start-parts', kind: 'route', route: 'cut' },
+      { from: 'next', to: 'start-parts', kind: 'route', route: 'cut', field: 'parts' },
     ],
   },
 } satisfies WorkflowListing;

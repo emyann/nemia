@@ -164,7 +164,10 @@ export type RunSummary = {
       since: string | null;
     } & StepNeeds
   >;
-  /** The steps as a graph, as the run's page has it (`runGraph`): the Factory's card draws its flow off it, with no read of the run. */
+  /**
+   * The steps as a graph (`runGraph`): the Factory's card draws its flow off it, with no read of the run. Its lanes say the field they
+   * hand on and no count: the run object's graph alone (`runInputGraph`) says how many items a list holds.
+   */
   graph: RunGraph;
   /**
    * Steps a person has to act on — blocked, unsigned, refused by their check, awaiting approval at their gate, out of rounds or past their

@@ -71,14 +71,14 @@ const rows = (graph: Shape, size: MarkSize) => (
   </div>
 );
 
-/** Each row's mark, count and sentence, and that the count moves no node. */
-async function expectCounted(root: HTMLElement) {
+/** Each row's mark, count and sentence, and that the count moves no node; `figures` are the counts beside the node, a row each. */
+async function expectCounted(root: HTMLElement, figures: ReadonlyArray<string | null> = [null, null, '1', '12']) {
   const row = (filed: number | null) => root.querySelector<HTMLElement>(`[data-row="${filed}"]`)!;
   const markOf = (filed: number | null) => row(filed).querySelector('[data-step="shelve"]')?.getAttribute('data-mark');
-  const countOf = (filed: number | null) => row(filed).querySelector('[data-filed]')?.textContent ?? null;
+  const countOf = (filed: number | null) => row(filed).querySelector('[data-figure]')?.textContent ?? null;
   const saidOf = (filed: number | null) => row(filed).querySelector('[data-graph-mark]')?.getAttribute('aria-label');
   await expect(ROWS.map(markOf)).toEqual(['todo', 'off', 'done', 'done']);
-  await expect(ROWS.map(countOf)).toEqual([null, null, '1', '12']);
+  await expect(ROWS.map(countOf)).toEqual(figures);
   await expect(saidOf(0)).toContain('shelve no card');
   await expect(saidOf(1)).toContain('shelve filed 1 card');
   await expect(saidOf(12)).toContain('shelve filed 12 cards');
@@ -108,14 +108,14 @@ export const S: Story = {
   play: ({ canvasElement }) => expectCounted(canvasElement),
 };
 
-/** At m, as the run page draws it: the word under a node that filed none is "no card". */
+/** At m, as the run page draws it: the words under the node say what it filed, and no figure stands beside it. */
 export const M: Story = {
   args: { size: 'm' },
   render: ({ size }) => rows(OVER_A_LANE, size),
   play: async ({ canvasElement }) => {
-    await expectCounted(canvasElement);
+    await expectCounted(canvasElement, [null, null, null, null]);
     const under = [...canvasElement.querySelectorAll('[data-named="shelve"]')].map((name) => name.lastElementChild?.textContent);
-    await expect(under).toEqual(['pending', 'no card', 'sent', 'sent']);
+    await expect(under).toEqual(['pending', 'no card', '1 card', '12 cards']);
   },
 };
 
@@ -125,7 +125,7 @@ export const NamedAtItsSide: Story = {
   render: ({ size }) => rows(AT_THE_END, size),
   play: async ({ canvasElement }) => {
     await expectCounted(canvasElement);
-    for (const count of canvasElement.querySelectorAll('[data-filed]')) {
+    for (const count of canvasElement.querySelectorAll('[data-figure]')) {
       const name = count.parentElement!.querySelector('[data-named="shelve"]')!;
       await expect(name.getBoundingClientRect().left).toBeGreaterThanOrEqual(count.getBoundingClientRect().right);
       const box = count.closest('[data-graph-mark]')!.getBoundingClientRect();

@@ -441,11 +441,11 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
  * The run as one object, `nemia/v1`'s `Run`: its name, when it was made and its whole map of labels (`metadataLabels`: its `workflow`,
  * its `factory` but the default, and a person's labels); the record it was started
  * with (`spec`); and what the package judges of it now (`status`) — the runs list's judged fields (`judgedFields`), the graph with its
- * `consumes` edges (`runInputGraph`), its time as a whole and each step, and the rest the board shows (`restOf`). Off one read of the run
- * (`runReading`) — never a sub-resource's verb per step, each of which reads the run again — or, when its steps do not read
- * or a task it reads does not, why it is not judged, in the words the list says it with (`{ unjudged }`). Unless `listed`, one more
- * observation for each blocked session's last line (`lastLineOf`), and the kinds it is behind the files on (`driftNow`) through the
- * doors, over `inRequest`'s services where given. A program over the engine, the place and the store's root.
+ * `consumes` edges and its lists' counts (`runInputGraph`), its time as a whole and each step, and the rest the board
+ * shows (`restOf`). Off one read of the run (`runReading`) — never a sub-resource's verb per step, each of which reads the run again —
+ * or, when its steps do not read or a task it reads does not, why it is not judged, in the words the list says it with (`{ unjudged }`).
+ * Unless `listed`, one more observation for each blocked session's last line (`lastLineOf`), and the kinds it is behind the files on
+ * (`driftNow`) through the doors, over `inRequest`'s services where given. A program over the engine, the place and the store's root.
  */
 export const runObject = Effect.fn('runObject')(function* (run: Run, { memo, inRequest, listed = false }: RunReads) {
   const at = yield* runReading(run);
@@ -490,6 +490,15 @@ export const runMetadataOf = (run: Run) => {
 };
 
 /**
+ * How many items a list a step signed off with holds, off the closeouts its views hold: undefined where the field is no list, or the
+ * step's current try has not signed off.
+ */
+const listCountOf = (closeoutOf: ReturnType<typeof raiseReads>['closeoutOf']) => (maker: string, field: string) => {
+  const list = closeoutOf(maker)?.output?.[field];
+  return Array.isArray(list) ? list.length : undefined;
+};
+
+/**
  * The run's object before its disk parts (`withDiskParts`), built off its reading in hand (`RunReading`): what the RunList builds a run of
  * its page with, having judged and read the page in one batch, and keeps beside its judgement. Its `resourceVersion` is the digest of
  * what it holds (`runVersion`), which `withDiskParts` digests again with the parts it lays.
@@ -512,7 +521,7 @@ export const runObjectCore = Effect.fnUntraced(function* (
   const spec = specOf(run, at);
   const status: RunStatus = {
     ...judgedFields(run, at.judged, at.views),
-    graph: runInputGraph(at.steps, at.names),
+    graph: runInputGraph(at.steps, at.names, listCountOf(raiseReads(run, at.views, at.steps).closeoutOf)),
     steps,
     ...restOf(run, at, kinds),
   };

@@ -101,6 +101,49 @@ export const HANDS_ON = runOfSteps(
   { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } },
 );
 
+/** What a step that ended with no session stands at: sent, or passed by where its route took another way. */
+const ENDED_BY = (reason: 'Sent' | 'Skipped', message: string) => ({ ...CODES.succeeded, reason, message });
+
+/** A run that split in five: its outline handed an empty list of cards on, and its condition took the route that starts a run a chapter. */
+export const SPLIT = runOfSteps(
+  [
+    stepNamed('outline', CODES.done, 'Writer', 'plan'),
+    {
+      ...idleNode('shelve', 'sent'),
+      ...ENDED_BY('Sent', 'sent'),
+      sent: { cards: [], at: '2026-10-12T17:30:00.000Z' },
+    },
+    { ...idleNode('sort', 'cut'), ...CODES.succeeded, message: 'cut' },
+    { ...idleNode('draft', 'skipped'), ...ENDED_BY('Skipped', 'skipped') },
+    {
+      ...idleNode('split', 'sent'),
+      ...ENDED_BY('Sent', 'sent'),
+      sent: { runs: [1, 2, 3, 4, 5].map((n) => ({ part: `chapter-${n}`, run: `r-1-${n}`, at: '2026-10-12T17:30:00.000Z' })) },
+    },
+  ],
+  {},
+  {
+    status: 'succeeded',
+    graph: {
+      roots: ['outline'],
+      nodes: [
+        { name: 'outline', kind: 'step' },
+        { name: 'shelve', kind: 'card', forEach: 'plan.cards' },
+        { name: 'sort', kind: 'condition' },
+        { name: 'draft', kind: 'step' },
+        { name: 'split', kind: 'workflow', workflow: 'chapter', forEach: 'plan.chapters' },
+      ],
+      edges: [
+        { from: 'outline', to: 'shelve', kind: 'after', field: 'cards', count: 0 },
+        { from: 'outline', to: 'sort', kind: 'after', field: 'handsOver' },
+        { from: 'sort', to: 'draft', kind: 'route', route: 'whole' },
+        { from: 'sort', to: 'split', kind: 'route', route: 'cut', field: 'chapters', count: 5 },
+      ],
+    },
+    atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' },
+  },
+);
+
 /** A run in flight: its first step done, its second at work with its spend under the cap line, and a land still to come. */
 export const IN_FLIGHT = runOfSteps(
   [stepNamed('design', CODES.done, 'Seldon', 'spec'), capped(stepNamed('implement', CODES.work, 'Grace', 'change', false), 4.2, 25), idleNode('land', 'waiting')],

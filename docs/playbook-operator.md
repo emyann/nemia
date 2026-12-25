@@ -605,11 +605,13 @@ after the yes.
 A step whose gate names a role (`gate: { role: signer }`) is answered by who holds that role and by the owner, never by a user for holding
 `admin`. The owner, or a holder, hands it on:
 
-1. **Write the role once**, a Role of the factory with two rules: `create` on `runs/approve` and `runs/retry`, which opens the commands, and
+1. **Write the role once**, a Role of the factory by the name the gate names, with two rules: `create` on `runs/approve` and `runs/retry`, which opens the commands, and
    `create` on `gates/answer` with `resourceNames: [signer]`, which is the answer. With the second alone the holder is refused at the api.
-2. **Bind the user:** `nemia apply -f` a RoleBinding whose `roleRef` is that Role and whose subject is `{ kind: User, name: <user> }`. A run that
-   already waits takes their next answer.
-3. **Take it back:** remove the RoleBinding. The next answer is refused, and what was approved stands.
+   A third, `get` and `update` on `rolebindings` with `resourceNames: [signer]`, lets a holder hand it on and take it back too; without it
+   only the owner does.
+2. **Hand it on:** `nemia bind signer <user> --factory <factory>`, or Hand on at the gate. A run that already waits takes their next answer.
+3. **Take it back:** `nemia bind signer <user> --factory <factory> --off`, or Take back in the same form. The next answer is refused, and
+   what was approved stands. A holder another binding names is not reached by it: the factory's Roles page says which.
 
 A factory's tree or a template may carry the Role, never the binding: the pass leaves such a binding unwritten and says `AccessHandsAGate` on
 the factory's `AccessApplied`.

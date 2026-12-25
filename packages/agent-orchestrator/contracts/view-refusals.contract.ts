@@ -9,7 +9,11 @@
  * An author writes up to two views of one output, judged by the same rules but for two. A closeout's view answers for the whole output,
  * so no node keyed to draw a field may be of a part that shows only some of it (a count, the first few of a list): the field would
  * read as drawn, and the rest of it be hidden. A gate's view is short on purpose, so there such a node is fine and a field left out
- * is no error; what it may not read is a field the gate already draws in a section of its own. Pure.
+ * is no error; what it may not read is a field the gate already draws in a section of its own.
+ *
+ * One part draws no field at all: `Files`, the files the step handed on, which are the closeout's and never in its output. A surface reads
+ * them where the closeout serves them, so the part is an author's to write out, and no node keyed to draw a field may be of it, in either
+ * view: the field would read as drawn, and nothing of it be shown. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -45,8 +49,8 @@ export type DeclaredField = { readonly name: string; readonly list: boolean; rea
  * declared field; a node names a part the catalog
  * does not; a node of a shaped part is written out; a node of a part that holds none has children; a node acts; a node's key draws a
  * field that is not declared; a prop binds a path under no declared field; a part that counts or cuts a list is bound to a declared field
- * that holds none; a closeout's view draws a field by a part that shows only some of it; a gate's view reads a field the gate has a
- * section for.
+ * that holds none; a closeout's view draws a field by a part that shows only some of it; a node keyed to draw a field is of the part that
+ * draws none; a gate's view reads a field the gate has a section for.
  */
 export type ViewRefusalReason =
   | 'RootMissing'
@@ -60,6 +64,7 @@ export type ViewRefusalReason =
   | 'StateUnknown'
   | 'ListUnknown'
   | 'PartPartial'
+  | 'PartFieldless'
   | 'SectionDrawn';
 
 /** One refusal: the key of the node it is about (null for the view as a whole), its reason, and a message that names the fix. */
@@ -85,6 +90,7 @@ const PARTS = [
   'Questions',
   'Budgets',
   'Asks',
+  'Files',
   'Json',
 ];
 
@@ -96,6 +102,9 @@ const HOLDERS = ['Stack', 'Group'];
 
 /** The parts that show only some of the list they read: how many it holds, or its first few. */
 const PARTIAL = ['Count', 'First'];
+
+/** The part that draws no field: the files the step handed on, which its output does not hold. */
+const FIELDLESS = 'Files';
 
 /** The key of the node that draws a field, as objects' `fieldKey` writes it. */
 const keyOf = (name: string) => 'field:' + name;
@@ -147,6 +156,7 @@ const sound = (view: WrittenView, fields: readonly DeclaredField[], node: Writte
   node.bound.every((path) => declaredPath(fields, path)) &&
   listsHeld(fields, node) &&
   (view.use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type)) &&
+  (!drawsField(node.key) || node.type !== FIELDLESS) &&
   (view.use !== 'gate' || !readsSection(fields, node));
 
 /** The refusals one node earns, whatever the rest of the view holds. */
@@ -193,6 +203,11 @@ const nodeRefusalsSpec = spec<(view: WrittenView, fields: readonly DeclaredField
         "In a closeout's view, a node keyed to draw a field by a part that shows only some of it is refused: it would hide the rest",
       condition: ({ input: [view, , node], output }) =>
         view.use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type) || has(output, node.key, 'PartPartial'),
+    },
+    partFieldless: {
+      description: "In either view, a node keyed to draw a field by the part of the step's files is refused: it shows nothing of the field",
+      condition: ({ input: [, , node], output }) =>
+        !drawsField(node.key) || node.type !== FIELDLESS || has(output, node.key, 'PartFieldless'),
     },
     sectionDrawn: {
       description: "In a gate's view, a node that reads a field the gate draws in a section of its own is refused",
@@ -304,6 +319,11 @@ export const viewRefusalsTestedSpec = spec<(view: WrittenView, fields: readonly 
       condition: ({ input: [view], output }) =>
         view.use !== 'closeout' ||
         view.nodes.every((node) => !drawsField(node.key) || !PARTIAL.includes(node.type) || has(output, node.key, 'PartPartial')),
+    },
+    partFieldless: {
+      description: "In either view, a node keyed to draw a field by the part of the step's files is refused: it shows nothing of the field",
+      condition: ({ input: [view], output }) =>
+        view.nodes.every((node) => !drawsField(node.key) || node.type !== FIELDLESS || has(output, node.key, 'PartFieldless')),
     },
     sectionDrawn: {
       description: "In a gate's view, a node that reads a field the gate draws in a section of its own is refused",

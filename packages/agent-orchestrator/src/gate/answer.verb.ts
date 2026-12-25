@@ -61,7 +61,7 @@ export const answerJudged = Effect.fnUntraced(function* (
   return yield* Effect.fail(
     new Forbidden({
       details: { kind: 'Run', name: run.id, causes: [{ reason: 'Ungranted', field: `steps[${step.name}]` }] },
-      message: `the gate of ${step.name} takes an answer from the role ${role} alone, held now by ${holders}. Ask one of them to answer it (nemia decide ${run.id}), or to bind you to a role whose rules grant create on gates/answer for ${role}: nemia apply -f <rolebinding.yaml>.`,
+      message: `the gate of ${step.name} takes an answer from the role ${role} alone, held now by ${holders}. Ask one of them to answer it (nemia decide ${run.id}), or to hand you the role: nemia bind ${role} <user> --factory ${factory}.`,
     }),
   );
 });

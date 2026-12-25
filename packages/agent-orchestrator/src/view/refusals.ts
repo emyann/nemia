@@ -25,6 +25,7 @@ const PARTS = [
   'Questions',
   'Budgets',
   'Asks',
+  'Files',
   'Json',
 ];
 
@@ -36,6 +37,9 @@ const HOLDERS = ['Stack', 'Group'];
 
 /** The parts that show only some of the list they read. */
 const PARTIAL = ['Count', 'First'];
+
+/** The part that draws no field: the files the step handed on, which its output does not hold. */
+const FIELDLESS = 'Files';
 
 /** The key of the node that draws a field. */
 const keyOf = (name: string) => 'field:' + name;
@@ -65,7 +69,10 @@ const readsSection = (fields: readonly DeclaredField[], node: WrittenNode) =>
 /** Whether the view has a node keyed `key`. */
 const hasNode = (view: WrittenView, key: string) => view.nodes.some((node) => node.key === key);
 
-/** The refusals a node earns by the list it counts or cuts, and by what the view is drawn for. */
+/**
+ * The refusals a node earns by the list it counts or cuts, by a part that shows its field in part or not at all, and by what the view is
+ * drawn for.
+ */
 const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => [
   ...(node.listed.every((path) => !fields.some((field) => !field.list && path === '/output/' + field.name))
     ? []
@@ -83,6 +90,15 @@ const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node:
           key: node.key,
           reason: 'PartPartial' as const,
           message: `node \`${node.key}\` draws its field by a \`${node.type}\`, which shows only some of it, and a closeout's view shows each field whole: give the node a key of its own, and the field is drawn beside it.`,
+        },
+      ]),
+  ...(!drawsField(node.key) || node.type !== FIELDLESS
+    ? []
+    : [
+        {
+          key: node.key,
+          reason: 'PartFieldless' as const,
+          message: `node \`${node.key}\` draws its field by \`${FIELDLESS}\`, which shows the files the step handed on and nothing of a field: give the node a key of its own, and place the field by name (a child \`${node.key}\`).`,
         },
       ]),
   ...(view.use !== 'gate' || !readsSection(fields, node)

@@ -1,12 +1,15 @@
 /**
  * The roles and bindings the Roles page reads (`GET /api/namespaces/{factory}/roles`, `…/rolebindings`, `/api/clusterroles`,
  * `/api/clusterrolebindings`) and the calls no role granted (`GET /api/ungrantedcalls`, or a factory's), and what a press on an
- * ungranted call writes: the person's own role and binding, since no agent may. Read through the objects' client; read on each visit of
- * the page and after a write, never polled.
+ * ungranted call writes: the person's own role and binding, since no agent may. And what hands a gate's role over: the binding named as the
+ * role is, the users there are, and the one write (`bindRole`). Read through the objects' client; read on each visit of the page and after
+ * a write, never polled.
  */
 import { queryOptions } from '@tanstack/react-query';
-import type { RoleRule } from 'objects';
-import { clusterRoleBindings, clusterRoles, roleBindings, roles, ungrantedCalls } from './objects.ts';
+import { Effect } from 'effect';
+import { type BindWay, roleBindOf, type RoleRule, UserList } from 'objects';
+import { call, clusterRoleBindings, clusterRoles, everyPage, listed, read, roleBindings, roles, ungrantedCalls } from './objects.ts';
+import { ReadRefusal } from './read.ts';
 import type { GrantOffer, HeldRole, RoleAt, UngrantedCall } from '../roles.ts';
 
 /** The key every read of a role or a binding is under, which a write invalidates. */
@@ -33,6 +36,58 @@ export const roleBindingsQuery = (factory: string) =>
     queryKey: [...ACCESS_KEY, 'rolebindings', factory],
     queryFn: async () => (await roleBindings.list(factory)).items,
   });
+
+/** `asked`, null where the api has no such object. */
+const orNone = <A>(asked: Promise<A>) =>
+  asked.catch((err: unknown) => {
+    if (err instanceof ReadRefusal && err.status === 404) return null;
+    throw err;
+  });
+
+/**
+ * The RoleBinding `name` of the factory `factory`, null where there is none.
+ * @param factory The factory's name.
+ * @param name The binding's name, a role's own where `bindRole` wrote it.
+ */
+export const roleBindingQuery = (factory: string, name: string) =>
+  queryOptions({
+    retry: false,
+    queryKey: [...ACCESS_KEY, 'rolebindings', factory, name],
+    queryFn: () => orNone(roleBindings.get(factory, name)),
+  });
+
+/** The users there are, by name, each one a standing token signs in or a binding names: refused to a caller whose roles do not grant it. */
+export const usersQuery = queryOptions({
+  retry: false,
+  queryKey: [...ACCESS_KEY, 'users'],
+  queryFn: async () => {
+    const page = everyPage((asked) => call((c) => c.users.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(UserList)));
+    return (await page).items.map((user) => user.metadata.name);
+  },
+});
+
+/** What a first binding of `role` names: the factory's Role of that name, else the ClusterRole, else a Role, which the api refuses. */
+const kindOf = async (factory: string, role: string) => {
+  if ((await orNone(roles.get(factory, role))) !== null) return 'Role';
+  return (await orNone(clusterRoles.get(role))) === null ? 'Role' : 'ClusterRole';
+};
+
+/**
+ * Hands the role `role` to a user in a factory, or takes it back, as the command line's `bind` does: the binding named as the role is
+ * is read again, what to write is `roleBindOf`'s, and it is written whole. Writes nothing where the user holds it already. Rejects with
+ * the api's refusal in full, or in words where the binding does not name the user or grants another role.
+ * @param factory The factory the role is handed over in.
+ * @param role The role's name.
+ * @param user The user's name.
+ * @param way Whether the user is handed the role (`on`) or it is taken back (`off`).
+ */
+export const bindRole = async (factory: string, role: string, user: string, way: BindWay) => {
+  const standing = (await orNone(roleBindings.get(factory, role)))?.spec ?? null;
+  const act = roleBindOf(way, role, standing === null ? await kindOf(factory, role) : standing.roleRef.kind, user, standing);
+  if (act.kind === 'another') throw new Error(`The binding ${role} grants ${standing?.roleRef.name ?? ''}: give it another name`);
+  if (act.kind === 'unheld') throw new Error(`Another binding gives ${user} the role: see Roles`);
+  if (act.kind === 'write') await roleBindings.put(factory, role, act.spec);
+};
 
 /** The ClusterRoles, the built-in view, edit and admin among them, as the api serves them. */
 export const clusterRolesQuery = queryOptions({

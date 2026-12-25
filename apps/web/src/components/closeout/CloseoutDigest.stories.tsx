@@ -25,7 +25,7 @@ function Digest({ width, run = closeoutRun({ values: [PR] }) }: { width: number;
   return (
     <Unread>
       <div style={style}>
-        <CloseoutDigest step={run.step} gave={run.gave} />
+        <CloseoutDigest run="r-1" step={run.step} gave={run.gave} />
       </div>
     </Unread>
   );

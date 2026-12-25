@@ -70,6 +70,7 @@ function ReaderTitle({ step, gave }: { step: StepView; gave: Gave }) {
 
 /**
  * The reader of a step's closeout.
+ * @param props.run The run's id.
  * @param props.step The step whose closeout is read.
  * @param props.gave What the step gave, as its part's model has it.
  * @param props.at The field it opens at; none, and it opens at its start.
@@ -77,12 +78,14 @@ function ReaderTitle({ step, gave }: { step: StepView; gave: Gave }) {
  * @param props.onClose Closes it.
  */
 export function CloseoutReader({
+  run,
   step,
   gave,
   at = null,
   isOpen,
   onClose,
 }: {
+  run: string;
   step: StepView;
   gave: Gave;
   at?: string | null;
@@ -97,20 +100,22 @@ export function CloseoutReader({
       title={<ReaderTitle step={step} gave={gave} />}
       className="sm:w-fit sm:max-w-[calc(100vw-56px)] sm:min-w-[min(48rem,calc(100vw-56px))]"
     >
-      <ReaderBody key={at} step={step} gave={gave} at={at} />
+      <ReaderBody key={at} run={run} step={step} gave={gave} at={at} />
     </SideSheet>
   );
 }
 
 /**
  * What the sheet holds: the outline of the closeout's parts and the one part picked, then the note of what is left undrawn.
+ * @param props.run The run's id.
  * @param props.step The step whose closeout is read.
  * @param props.gave What the step gave, as its part's model has it.
  * @param props.at The field it opens at; none, and it opens at its start.
  */
-export function ReaderBody({ step, gave, at = null }: { step: StepView; gave: Gave; at?: string | null }) {
+export function ReaderBody({ run, step, gave, at = null }: { run: string; step: StepView; gave: Gave; at?: string | null }) {
   const closeout = step.closeout;
-  if (closeout?.view?.source === 'authored') return <AuthoredBody step={step} gave={gave} at={at} replies={closeout.replies ?? []} />;
+  if (closeout?.view?.source === 'authored')
+    return <AuthoredBody run={run} step={step} gave={gave} at={at} replies={closeout.replies ?? []} />;
   return <TabbedBody step={step} gave={gave} at={at} />;
 }
 
@@ -174,15 +179,17 @@ function scrollToField(body: HTMLElement, field: string) {
 /**
  * A closeout whose step's author wrote its view, drawn whole: the view's nodes in the author's order, each field headed by its title,
  * then the replies and the values, then the note of what is left undrawn. It fills the sheet's width: a wide part takes it and scrolls
- * inside its own box, and any other keeps a reading column (`ViewNode`). It takes the
+ * inside its own box, the files take it too, and any other part keeps a reading column (`ViewNode`). It takes the
  * focus, so the keyboard scrolls the sheet, which has no tabs here. Opened at a field (`at`), it starts scrolled to that field.
  */
 function AuthoredBody({
+  run,
   step,
   gave,
   at,
   replies,
 }: {
+  run: string;
   step: StepView;
   gave: Gave;
   at: string | null;
@@ -207,7 +214,7 @@ function AuthoredBody({
       data-closeout-view="authored"
       className={cn('flex w-full min-w-0 max-w-6xl flex-col gap-6', focusRing())}
     >
-      <ViewNode view={view} at={view.root} made={madeOf(step, 'whole')} />
+      <ViewNode view={view} at={view.root} made={madeOf(run, step, 'whole')} />
       {replies.length > 0 && (
         <div className="space-y-2">
           <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">

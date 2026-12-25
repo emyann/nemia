@@ -1,13 +1,15 @@
 /**
  * A gate's head: what is asked and of which try, the run's title, one line of who asks, since when and what it spent of its budget, with
- * the session's five facts folded behind `Session`, and the step's one line, its summary. Every fact is the step part's own (`headOf`).
+ * the session's five facts folded behind `Session`, the role its gate names and who holds it (`GateRole`), and the step's one line, its
+ * summary. Every fact is the step part's own (`headOf`).
  */
 import { XIcon } from 'lucide-react';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, IconButton, Label, Title } from '@/components/ui/ds';
 import { Glyph } from '@/components/look';
-import type { StepView } from '@/lib/runView';
+import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartHead } from '@/lib/stepPart';
 import { summaryShown } from '@/lib/transcript';
+import { GateRole } from './GateRole';
 
 /** What the step spent, and of what budget where it has one: `$4.40 spent of $12`. */
 function Spent({ step }: { step: StepView }) {
@@ -40,17 +42,20 @@ function Session({ facts }: { facts: Exclude<PartHead['facts'], 'none'> }) {
 
 /**
  * The head of the gate of `step`.
+ * @param props.run The run the gate is in.
  * @param props.step The gated step, as the run's view has it.
  * @param props.head The step's head, as its part's model says it.
  * @param props.title The run's title, or null where the page around the gate says it already.
  * @param props.onClose What closes the sheet the gate is in; none where it stands on a page.
  */
 export function GateHead({
+  run,
   step,
   head,
   title,
   onClose,
 }: {
+  run: Pick<RunDetail, 'id' | 'factory'>;
   step: StepView;
   head: PartHead;
   title: string | null;
@@ -113,6 +118,7 @@ export function GateHead({
           </DisclosurePanel>
         )}
       </Disclosure>
+      {step.gate?.role && <GateRole run={run} role={step.gate.role} />}
       {step.closeout && (
         <Title size="medium" component="p" data-gate-summary className="break-words text-on-surface">
           {summaryShown(step.closeout.summary)}

@@ -56,7 +56,7 @@ const taker = () => ({ ...stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]
 
 /**
  * A run whose step `design` makes the thing `spec` with the closeout `output` and the links `values`, and one step that takes it; `thing`
- * null makes it a step that declares none, and `replies` are what its closeout answered.
+ * null makes it a step that declares none, `replies` are what its closeout answered, and `artifacts` the files it named.
  */
 export function closeoutRun({
   output = SPEC_OUTPUT,
@@ -66,6 +66,7 @@ export function closeoutRun({
   schema = SPEC_SCHEMA,
   shapes = { handsOver: 'words' },
   questions = [],
+  artifacts = [],
   view,
 }: {
   output?: Record<string, unknown>;
@@ -75,6 +76,7 @@ export function closeoutRun({
   schema?: Record<string, unknown>;
   shapes?: Record<string, string>;
   questions?: StepCloseout['questions'];
+  artifacts?: StepCloseout['artifacts'];
   view?: unknown;
 } = {}) {
   const closeout = {
@@ -83,7 +85,7 @@ export function closeoutRun({
     schema,
     values,
     replies,
-    artifacts: [],
+    artifacts,
     shapes,
     questions,
     ...(view === undefined ? {} : { view }),

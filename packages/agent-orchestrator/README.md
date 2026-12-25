@@ -1421,6 +1421,12 @@ output, frozen with the step as `output.view`, and served with its `source`: `au
 field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
 whoever draws the node reads (`partPropsOf`, objects).
 
+`Files` places the files the step handed on (its closeout's `artifacts`), under a `title`, its one prop. They are not in the output, so no prop
+binds them: whoever draws the node reads them where the closeout serves them, and a field called `files` means nothing to it. The board draws the
+step's panel's own frame, and nothing, not even the title, where the step handed on none. The part has a title of its own, so it needs no
+`Group`, which in a closeout's view would keep its title over nothing. A node `field:<name>` may not be a `Files`, in either view, since it
+would show nothing of the field. The step's panel lists the files whatever the view places: a closeout's view opens in a sheet of its own.
+
 #### What its gate shows: `gateView:`
 
 `gateView: <file>.json`, beside `view:` (on a step as `<step>.gate-view.json`, on its agent as `<agent>.gate-view.json`; in a template
@@ -1430,7 +1436,9 @@ step may replace its agent's gate view and keep its closeout view. It is served 
 Three things differ:
 
 - A gate view is short. A field it leaves out is no error and is not added (`gateViewOf`, objects); a node whose every field is empty is not
-  drawn, nor a group left with nothing, and where nothing is left none is served and the plain form shows.
+  drawn, nor a `Files` where the step handed on no file, nor a group left with nothing, and where nothing is left none is served and the plain
+  form shows. A view with files alone is served. A gate view that places no `Files` shows no file: the gate's own section of them stands
+  only where the step wrote no gate view.
 - It may not read a field the gate has a section for: questions (`Decide`), changes and asks (`For you to do`), budgets (`Budgets`). A field of
   parts, a link or a commit has none, so it may.
 - A closeout's view must show each field whole, so it may not draw `field:<name>` by `Count` or `First`, which show some of it. It may use them
@@ -3275,7 +3283,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
 - **A gate that names a role.** With `gate: { role: signer }`, `nemia approve`, its `--off`, and the `nemia retry` that sends the step
   back (and its `--off`) are refused `Forbidden` to a caller who does not hold `signer`, naming who does. It is held by a binding to a Role
   or ClusterRole with a rule of `create` on `gates/answer` whose `resourceNames` hold `signer`; the owner always holds it, and `admin`
-  does not. The bindings are read as the answer comes, so handing the role on or taking it back holds for a run that already waits. A
+  does not. `nemia bind signer <user> --factory <factory>` hands it on, and with `--off` takes it back, writing the RoleBinding named
+  `signer`. The bindings are read as the answer comes, so either holds for a run that already waits. A
   `nemia route` starts and skips nothing past such a gate, and a run that has started keeps its role through `nemia refresh`. A workflow written into a factory
   is refused where its gate names a role no role answers for. A gate added by `--gate` or by a card names none.
 - **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of

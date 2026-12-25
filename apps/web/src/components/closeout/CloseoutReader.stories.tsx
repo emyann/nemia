@@ -25,7 +25,7 @@ const meta: Meta<Opened> = {
         <Body size="medium" component="p">
           The page, under the sheet.
         </Body>
-        <CloseoutReader step={run.step} gave={run.gave} at={at ?? null} isOpen onClose={() => undefined} />
+        <CloseoutReader run="r-1" step={run.step} gave={run.gave} at={at ?? null} isOpen onClose={() => undefined} />
       </div>
     </Unread>
   ),

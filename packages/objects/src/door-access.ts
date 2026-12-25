@@ -48,6 +48,7 @@ export {
   RoleSubject,
   OWNER_USER,
 } from './role.ts';
+export { roleBindOf, type BindWay } from './role-bind.ts';
 export {
   ACCESS_RESOURCES,
   GATE_RESOURCES,

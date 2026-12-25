@@ -271,13 +271,14 @@ export function closeoutIn(
   const replies = c.output?.[LOOP_REPLIES];
   const declared = step.output?.schema.properties ?? {};
   const questions = askedQuestions(step, c);
+  const artifacts = filesNamed(home, run, name, c);
   return {
     apiVersion: c.apiVersion ?? null,
     outcome: c.outcome,
     summary: c.summary,
     body: c.body ?? null,
     needs: c.needs ?? null,
-    artifacts: filesNamed(home, run, name, c),
+    artifacts,
     values: (c.values ?? []).map(valueOf),
     refused: closeoutRefusals(step, c, steps),
     output: given,
@@ -288,7 +289,7 @@ export function closeoutIn(
     tallies: (step.tally ?? []).flatMap((tally) => tallyValuesIn(tally, c.output)),
     questions,
     raw: said,
-    ...viewsOf(fields, declared, step.output, given, questions),
+    ...viewsOf(fields, declared, step.output, given, questions, artifacts.length > 0),
   } satisfies StepCloseout | null;
 }
 
@@ -327,18 +328,22 @@ export function commandWordsIn(step: StepSpec, taskId: string | null, views: Vie
   return commandWords(commandSaid(exit, own, printed.get(taskId) ?? { stdout: undefined, stderr: undefined }));
 }
 
-/** The views a closeout serves of the `fields` it gave, each read by its schema and its shape: the closeout's (`viewOf`), its gate's. */
+/**
+ * The views a closeout serves of the `fields` it gave, each read by its schema and its shape: the closeout's (`viewOf`), and its gate's,
+ * which also says whether the step handed on a file (`handed`).
+ */
 function viewsOf(
   fields: readonly string[],
   declared: Readonly<Record<string, unknown>>,
   output: StepOutput | undefined,
   given: Readonly<Record<string, unknown>>,
   questions: readonly Asked[],
+  handed: boolean,
 ) {
   const asked = questions.map((q) => q.field);
   const read = fields.map((name) => ({ name, schema: declared[name], shape: output?.shapes?.[name] ?? null, value: given[name] }));
   const nodes = read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) }));
-  const gateView = output?.gateView === undefined ? null : gateViewIn(output.gateView, nodes, given);
+  const gateView = output?.gateView === undefined ? null : gateViewIn(output.gateView, nodes, given, handed);
   return { ...viewOf(read, nodes, asked, given, output?.view), ...(gateView !== null && { gateView }) };
 }
 
@@ -349,17 +354,18 @@ type Nodes = readonly { name: string; node: ReturnType<typeof fieldNodeOf> }[];
 const pickedIn = (written: StepView, nodes: Nodes) => nodes.filter(({ name }) => !Object.hasOwn(written.spec.elements, fieldKey(name)));
 
 /**
- * What the gate shows of a closeout, by the view `written` for it; null where nothing it reads is held. A node whose value turned out
+ * What the gate shows of a closeout, by the view `written` for it; null where nothing it reads is held, the files the step
+ * handed on (`handed`) among it. A node whose value turned out
  * not to be what its part takes is left out at serving, and the view is filled again without it, so no heading is left over nothing.
  */
-function gateViewIn(written: StepView, nodes: Nodes, given: Readonly<Record<string, unknown>>) {
+function gateViewIn(written: StepView, nodes: Nodes, given: Readonly<Record<string, unknown>>, handed: boolean) {
   const picked = pickedIn(written, nodes);
-  const filled = gateViewOf(written.spec, nodes, given);
+  const filled = gateViewOf(written.spec, nodes, given, handed);
   const served = filled && viewServed(filled, given, picked);
   if (!filled || !served) return null;
   const kept = Object.entries(filled.elements).filter(([key]) => Object.hasOwn(served.elements, key));
   if (kept.length === Object.keys(filled.elements).length) return served;
-  const again = gateViewOf({ root: filled.root, elements: Object.fromEntries(kept) }, [], given);
+  const again = gateViewOf({ root: filled.root, elements: Object.fromEntries(kept) }, [], given, handed);
   return again && viewServed(again, given, picked);
 }
 

@@ -5,9 +5,11 @@ import { useState, useSyncExternalStore } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { Gate, type GatePlace } from '@/components/gate/Gate';
 import { CutFrame } from '@/components/look';
+import { whoamiQuery } from '@/lib/api/tokens';
 import { askedAgain, budgets, CARDS, gateRun, KEEP, TOLD, tickedNow, type GateAsks } from './fixtures/gate';
 import { clientFor } from './fixtures/runPage';
 import { NOW } from './fixtures/steps';
+import { signedIn } from './gateRole';
 
 /** What a story draws: what its gate asks, the place that draws it, and the width it has. */
 export type GateArgs = GateAsks & { place: GatePlace; width: number };
@@ -16,7 +18,11 @@ export type GateArgs = GateAsks & { place: GatePlace; width: number };
 export function Placed({ place, width, ...told }: GateArgs) {
   const done = useSyncExternalStore(tickedNow.subscribe, tickedNow.read);
   const run = gateRun({ ...told, asks: askedAgain(told.asks ?? [], done) });
-  const [client] = useState(() => clientFor(run));
+  const [client] = useState(() => {
+    const made = clientFor(run);
+    made.setQueryData(whoamiQuery.queryKey, signedIn('owner'));
+    return made;
+  });
   const gate = <Gate run={run} step={run.steps[0]} place={place} now={NOW} {...(place === 'sheet' ? { onClose: () => undefined } : {})} />;
   return (
     <QueryClientProvider client={client}>

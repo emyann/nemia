@@ -291,15 +291,33 @@ export const NAMED_VIEW = {
   },
 };
 
-/** A closeout with the gate view `view`, filled as the api serves it; `empty`, the lists it gave nothing in. */
-export const viewedCloseout = (empty: readonly (keyof typeof PLANNED)[] = [], view: Parameters<typeof gateViewOf>[0] = PLANNED_VIEW) => {
+/** The first view with the files the step handed on, last. */
+export const FILES_VIEW = {
+  root: 'root',
+  elements: {
+    ...PLANNED_VIEW.elements,
+    root: { type: 'Stack', props: {}, children: [...PLANNED_VIEW.elements.root.children, 'handed'] },
+    handed: { type: 'Files', props: { title: 'Files to look at' }, children: [] },
+  },
+};
+
+/**
+ * A closeout with the gate view `view`, filled as the api serves it; `empty`, the lists it gave nothing in; `artifacts`, the files it
+ * named.
+ */
+export const viewedCloseout = (
+  empty: readonly (keyof typeof PLANNED)[] = [],
+  view: Parameters<typeof gateViewOf>[0] = PLANNED_VIEW,
+  artifacts: StepCloseout['artifacts'] = [],
+) => {
   const output = { ...PLANNED, ...Object.fromEntries(empty.map((name) => [name, []])) } satisfies Record<string, unknown>;
   const picked = defaultViewOf(
     Object.entries(PLANNED_SCHEMA).map(([name, schema]) => ({ name, schema, shape: null, value: output[name as 'risks'] })),
     [],
   ).elements;
   const fields = Object.keys(PLANNED_SCHEMA).map((name) => ({ name, node: picked[`field:${name}`] ?? null }));
-  return { ...SPEC, output, schema: PLANNED_SCHEMA, gateView: gateViewOf(view, fields, output) } as unknown as StepCloseout;
+  const gateView = gateViewOf(view, fields, output, artifacts.length > 0);
+  return { ...SPEC, output, artifacts, schema: PLANNED_SCHEMA, gateView } as unknown as StepCloseout;
 };
 
 /** What a story's gate asks: each is none unless it is given, and its step's closeout is the plain one. */
@@ -309,11 +327,12 @@ export type GateAsks = {
   changes?: Gated['changes'];
   questions?: readonly Frozen<Question>[];
   budgets?: Gated['budgets'];
+  role?: Gated['role'];
   answered?: string;
 };
 
 /** The run at its gate, asking what `asks` says; with an earlier answer, the gate is of try 2. */
-export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, answered, closeout: said = SPEC }: GateAsks) {
+export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, role, answered, closeout: said = SPEC }: GateAsks) {
   const closeout = { ...said, questions: questions.length > 0 ? [{ field: 'open', questions }] : [] } as StepCloseout;
   const asked = { ...tryOf(1, CODES.done, true, { ...SPEC, outcome: 'blocked', needs: 'Say what is kept.' }, false) };
   const second = {
@@ -328,7 +347,7 @@ export function gateRun({ asks = [], changes = [], questions = [], budgets: caps
     spent: { usd: 4.4, measured: 1, unmeasured: 0, said: '$4.40' },
     budget: { usd: 12, said: '$12', of: '$4.40 of $12', over: false },
     ...(asks.length > 0 ? { stepAsks: asks } : {}),
-    gate: { awaiting: true, approval: null, changes, ...(caps ? { budgets: caps } : {}) },
+    gate: { awaiting: true, approval: null, changes, ...(caps ? { budgets: caps } : {}), ...(role ? { role } : {}) },
   } as unknown as StepView;
   const implement = { ...stepOf(CODES.come, []), name: 'implement', spec: specOf('builder', ['spec'], 'change', null, null) } as StepView;
   return { ...twoSteps(design, implement), brief: 'Drop what a finished run no longer needs', waitingOnYou: ['design'], waitingOnYouWords: ['design'] };

@@ -8,7 +8,7 @@ import type { MarkSize } from './graph-mark.contract.ts';
 
 /**
  * A lane as its words read it: its route's word (null for a lane no route names), the field it hands on (null for none), how many items
- * that field's list holds (null where it is no list, is not signed off yet, or there is no run), and whether its condition turned it
+ * that field's list holds (null where it is no list, is not handed on yet, or there is no run), and whether its condition turned it
  * down.
  */
 export type LaneFacts = { route: string | null; field: string | null; count: number | null; untaken: boolean };

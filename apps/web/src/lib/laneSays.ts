@@ -31,6 +31,7 @@ export const graphLanes = (edges: readonly Frozen<GraphEdge>[] | null, untaken: 
 /**
  * What is written on a lane: at the largest size its route's word, else the field it hands on, and the count of a list of one or more,
  * unless its condition turned the lane down; below it nothing.
+ * @public tsverify proves an exported function alone.
  * @param lane The lane: its route's word, the field it hands on, how many items that holds, and whether its condition turned it down.
  * @param size How large the graph is drawn.
  */
@@ -59,7 +60,7 @@ const counted = ({ count, untaken }: LaneFacts) => (count === null || untaken ? 
  * and nothing where it has neither.
  * @param lane The lane: its route's word, the field it hands on, how many items that holds, and whether its condition turned it down.
  */
-export const laneTitle = (lane: LaneFacts) => {
+const laneTitle = (lane: LaneFacts) => {
   if (lane.field === null) return lane.route ?? '';
   return `${lane.route === null ? '' : `${lane.route}: `}hands on ${lane.field}${counted(lane)}`;
 };

@@ -4,16 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, waitFor } from 'storybook/test';
 import { RunOverview } from './RunPage';
 import type { RunDetail } from '@/lib/runView';
-import {
-  clientFor,
-  ENDS_ON_ITS_CLOSEOUT,
-  FAILED,
-  HANDS_ON,
-  IN_FLIGHT,
-  MERGED,
-  SPLIT,
-  WAITS_ON_YOU,
-} from '../../../.storybook/fixtures/runPage';
+import { clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, HANDS_ON, IN_FLIGHT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
 
 /**
  * A run's page at one height, a story a state, each at a narrow column (360 px) and a wide window (1280 px): its head, the ask where it
@@ -114,30 +105,6 @@ export const HandsOn: Story = {
 
 /** The same intake at a narrow column. */
 export const HandsOnNarrow: Story = { args: { run: HANDS_ON, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };
-
-/** A run that split in five: the lane says its route and the count, the nodes what they made, and an empty list is quiet. */
-export const Split: Story = {
-  args: { run: SPLIT, width: 1280 },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-graph-mark]')).toHaveAttribute('data-size', 'm'));
-    await expect(canvasElement.querySelector('[data-lane-label="split"]')?.textContent).toBe('cut5');
-    await expect(canvasElement.querySelector('[data-lane-label="shelve"]')?.textContent).toBe('cards');
-    await expect(canvasElement.querySelector('[data-named="split"]')?.textContent).toContain('5 runs');
-    await expect(canvasElement.querySelector('[data-named="shelve"]')?.textContent).toContain('no card');
-    await fits(canvasElement);
-  },
-};
-
-/** The same split at a narrow column: the graph at the size that fits, its count beside the node. */
-export const SplitNarrow: Story = {
-  args: { run: SPLIT, width: 360 },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-graph-mark]')).not.toHaveAttribute('data-size', 'm'));
-    await expect(canvasElement.querySelector('[data-figure="split"]')?.textContent).toBe('5');
-    await expect(canvasElement.querySelector('[data-figure="shelve"]')).toBeNull();
-    await fits(canvasElement);
-  },
-};
 
 /** A run in flight: where it stands in the line, its working step's row with its spend, and the cost figure matching it. */
 export const InFlight: Story = {

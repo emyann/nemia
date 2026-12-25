@@ -692,9 +692,9 @@ function LaneLabel({ facts, point, size }: { facts: Facts; point: Facts['layout'
         {label.word}
       </Body>
       {label.count !== null && (
-        <Label size="small" component="span" data-lane-count className="shrink-0 bg-on-surface px-1 font-mono leading-[13px] text-surface">
+        <Body size="small" component="span" data-lane-count className="shrink-0 bg-on-surface px-1 font-mono leading-none text-background">
           {label.count}
-        </Label>
+        </Body>
       )}
     </span>
   );

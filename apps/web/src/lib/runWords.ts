@@ -400,14 +400,16 @@ export const railSaid = (
     .join(', ');
 
 /**
- * A bar of the rail as a button says it: its step's name and the rail's word for its state, `implement, working`.
+ * A bar of the rail as a button says it: its step's name and the rail's word for its state, `implement, working`, or, for
+ * a card node, what it did to its cards, `file-cards, filed 2 cards`.
  * @param name The step's name.
  * @param state The step's state.
  * @param on What thing the step waits on (`WaitOn`), or null where it waits on no thing.
  * @param held Whether a person holds the run.
+ * @param sent What the step sent; undefined for one that sent nothing.
  */
-export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean) =>
-  `${name}, ${stateWordsOf(state, on, held).rail}`;
+export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean, sent?: RunView['steps'][number]['sent']) =>
+  `${name}, ${cardsSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
 
 /**
  * The parts of a date as a person reads it in `timeZone`, theirs by default: its year, its month in three letters and its day; each

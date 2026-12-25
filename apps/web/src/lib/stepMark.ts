@@ -39,11 +39,11 @@ const MARK: Record<Exclude<StepState, 'waiting' | 'waiting-for-slot' | 'held'>, 
 
 /**
  * A step's mark on the graph: alive at work or checked, yours where it waits on a person, failure, done, off where its route passed it
- * by or where it is a card node that had nothing to do, at rest paused, called off or unknown; and a step not started — held among
+ * by or where it is a card node that did nothing, at rest paused, called off or unknown; and a step not started — held among
  * them — by its corners where it waits on something now, else hollow.
  * @param state The step's state.
  * @param waits Whether it waits on something now (`waitsNow`), not only its turn.
- * @param nothing Whether it is a card node whose list was empty (`sentNothing`).
+ * @param nothing Whether it is a card node that did nothing (`sentNothing`).
  */
 export const stepMark: StepMarkOf = (state, waits, nothing) => {
   if (state === 'sent' && nothing) return 'off';

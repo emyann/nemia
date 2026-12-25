@@ -83,7 +83,7 @@ async function expectCounted(root: HTMLElement) {
   await expect(saidOf(1)).toContain('shelve filed 1 card');
   await expect(saidOf(12)).toContain('shelve filed 12 cards');
   const line = row(0).querySelector('[data-arrow="outline->shelve"]');
-  await expect(line?.getAttribute('data-state'), 'the run walked to a node that had nothing to do').toBe('gone');
+  await expect(line?.getAttribute('data-state'), 'the run walked to a node that did nothing').toBe('gone');
   const places = ROWS.map((filed) => {
     const box = row(filed).getBoundingClientRect();
     return [...row(filed).querySelectorAll('[data-step]')].map((node) => {

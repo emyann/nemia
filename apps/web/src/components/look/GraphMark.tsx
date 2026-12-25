@@ -411,7 +411,7 @@ type Facts = ReturnType<typeof factsOf>;
 /** A node's mark: a run step's, hollow for a node the run lists no step of, and none for a workflow alone. */
 const markOf = (facts: Facts, run: boolean, name: string) => facts.at.get(name)?.mark ?? (run ? ('todo' as const) : null);
 
-/** A node's mark as its lines read it: a card node that had nothing to do still ran, so the run walked to it and on. */
+/** A node's mark as its lines read it: a card node that did nothing still ran, so the run walked to it and on. */
 const ranOf = (facts: Facts, run: boolean, name: string) => facts.at.get(name)?.ran ?? markOf(facts, run, name);
 
 /** One line of the graph, by what rule C says of it (`markLine`). */
@@ -837,7 +837,7 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * nothing is folded, and a graph wider than its room scrolls inside its box. Each kind has its outline (a step a diamond, a condition a
  * circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an hourglass), a gate a
  * tick, a node that runs once for each item stacked, a loop above the row with its count. A card node that filed cards has their number at
- * its upper right, and one that ran with nothing to do is drawn off, its lines still walked. A line is solid where walked, dashed for a
+ * its upper right, and one that ran and did nothing is drawn off, its lines still walked. A line is solid where walked, dashed for a
  * choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round (`markLine`). A run's graph is read aloud
  * as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button that opens the step); without, each says
  * its name and word in the kit's tooltip. A run listed without its graph says what to do (`UNGRAPHED`).

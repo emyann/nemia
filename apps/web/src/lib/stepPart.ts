@@ -58,10 +58,17 @@ type HeadTag = { word: string; color: 'alive' | 'primary' | 'neutral' | 'error';
 /** The time box: what it measures, its figure, a note beside it, and the ink of its figure. */
 export type CardTime = { label: string; value: string; note: string; ink: 'alive' | 'yours' | 'failure' | 'plain' | 'muted' };
 
-/** The spend: the kit's `Meter` where a spend and a budget are both measured, else words. */
+/** The spend: the look's `LimitBar` where a spend and a budget are both measured, else words. */
 export type CardSpend =
   | { kind: 'meter'; label: string; value: number; max: number; said: string }
   | { kind: 'words'; label: string; said: string; note: string };
+
+/** One of the session's facts; an effort or a permission says the scale it is on, by the harness and the model it is read by. */
+export type HeadFact = {
+  key: string;
+  value: string;
+  on?: { scale: 'effort' | 'fence'; harness: string | null; model: string | null };
+};
 
 /** A note under the facts, and the icon it is drawn with. */
 export type CardNote = { text: string; icon: 'info' | 'shield' | 'fail' };
@@ -97,7 +104,7 @@ export type PartHead = {
   round: string;
   check: string;
   gate: string;
-  facts: Array<{ key: string; value: string }> | None;
+  facts: HeadFact[] | None;
   note: CardNote | None;
   action: { words: string; runId: string; step: string };
   tries: readonly number[];
@@ -253,22 +260,32 @@ function modelSaid(step: StepView, unchecked: Unchecked | undefined) {
   return unchecked?.(step.spec?.harness) ? `${said} · not checked` : said;
 }
 
+/**
+ * A fact on a scale: the first of `values` that is set, with the scale it is on, or `default` on none where nothing is set, since a harness
+ * may have a mode of that very name.
+ */
+const rankedFact = (key: string, on: NonNullable<HeadFact['on']>, ...values: Array<string | null | undefined>) => {
+  const value = values.find((each) => each != null);
+  return value === undefined ? { key, value: firstSet() } : { key, value, on };
+};
+
 /** The session's five facts, whole: its harness, model, effort, context and permission, from what its try was filed with first. */
 function factsOf(step: StepView, unchecked: Unchecked | undefined) {
   const { spec, filed } = step;
+  const on = { harness: spec?.harness ?? null, model: step.attempts.latest?.model ?? filed?.model ?? spec?.model ?? null };
   return [
     { key: 'Harness', value: firstSet(spec?.harness) },
     { key: 'Model', value: modelSaid(step, unchecked) },
-    { key: 'Effort', value: firstSet(filed?.effort, spec?.effort) },
+    rankedFact('Effort', { scale: 'effort', ...on }, filed?.effort, spec?.effort),
     { key: 'Context', value: contextSaid(filed?.contextTokens ?? spec?.context ?? null) },
-    { key: 'Permission', value: firstSet(filed?.fence, spec?.fence, spec?.sandbox) },
-  ];
+    rankedFact('Permission', { scale: 'fence', ...on }, filed?.fence, spec?.fence, spec?.sandbox),
+  ] satisfies HeadFact[];
 }
 
 /**
- * The spend: at work, what its session has spent so far as its harness last said it, against its budget on the kit's meter where it has
- * one, or not measured yet where its harness said nothing; to come, its budget; else the kit's meter of its spend against its budget, or
- * its spend alone where it has none, or not measured where nothing was.
+ * The spend: at work, what its session has spent so far as its harness last said it, against its budget on the look's limit bar where it
+ * has one, or not measured yet where its harness said nothing; to come, its budget; else the bar of its spend against its budget, or its
+ * spend alone where it has none, or not measured where nothing was.
  */
 function spendOf(step: StepView, kind: StepKind) {
   const { spent, budget } = step;

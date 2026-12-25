@@ -11,19 +11,22 @@ import {
   MeaningTag,
   Moving,
   MovingGroup,
+  RankTag,
   SectionHead,
   TextLink,
   useArrivals,
   useEmptied,
 } from '@/components/look';
-import { Body, Label, Tag, Title } from '@/components/ui/ds';
+import { Body, Label, Title } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
 import { storeQuery } from '@/lib/api/store';
 import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { repoName } from '@/lib/factory';
+import { rankOn } from '@/lib/rank';
 import { useFactoryLines } from '@/lib/useFactoryLines';
 import { cn } from '@/lib/utils';
+import { ACCESS_WORDS } from '@/lib/words';
 
 /** The hairline between a frame's rows. */
 const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-3 last:border-b-0';
@@ -133,7 +136,11 @@ function FactoriesFrame() {
                   {own && <FactoryLine factory={own} />}
                 </span>
                 <span className="flex items-center gap-2">
-                  {own && <Tag data-factory-access={own.access}>Access: {own.access}</Tag>}
+                  {own && (
+                    <RankTag {...rankOn('access', own.access)} data-factory-access={own.access}>
+                      Access: {ACCESS_WORDS[own.access]}
+                    </RankTag>
+                  )}
                   {signs.alive && <AtWorkSign />}
                   <Body size="medium" component="span" colorRole="on-surface-variant">
                     {signs.inFlight > 0 ? `${signs.inFlight} in flight` : 'at rest'}

@@ -5,7 +5,6 @@ import { expect, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { agentQuery } from '@/lib/api/agents';
-import { keyFormQuery } from '@/lib/api/builder';
 import { workflowQuery, workflowsInQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
 import { listing } from '../../../.storybook/fixtures/factories';
 import { atRest } from '../../../.storybook/play';
@@ -13,7 +12,7 @@ import { offering } from '../../../.storybook/fixtures/factories';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { BUILD, TRIGGERS } from '../../../.storybook/fixtures/workflows';
 import { HIRED, PAPER } from '../../../.storybook/fixtures/files';
-import { keyForm } from '../../../.storybook/fixtures/reviewer';
+import { scales } from '../../../.storybook/scales';
 import { WorkflowPage } from './WorkflowPage';
 
 /** The page's column at `width` pixels, as the frame's main is: its parts lay out by the room it has. */
@@ -74,6 +73,7 @@ const shaped = (args: Parameters<NonNullable<Story['render']>>[0], width: number
       client={seeded([
         [factoriesQuery.queryKey, factory ? [offering()] : []],
         [workflowsQuery.queryKey, [SHAPED]],
+        ...scales,
         [workflowQuery('user', 'build').queryKey, SHAPED],
         ...(factory
           ? ([
@@ -239,7 +239,7 @@ const filesOf = (args: Parameters<NonNullable<Story['render']>>[0], width: numbe
         [workflowsInQuery(place).queryKey, [PAPER]],
         [workflowQuery('repo', 'paper', place).queryKey, PAPER],
         [factoryTriggersQuery(FACTORY).queryKey, []],
-        [keyFormQuery.queryKey, keyForm],
+        ...scales,
         [agentQuery('repo', 'reviewer', place).queryKey, HIRED],
       ])}
     >

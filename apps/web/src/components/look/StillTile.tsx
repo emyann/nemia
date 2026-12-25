@@ -7,7 +7,9 @@ import { Children, type ReactNode } from 'react';
 import { Body, Title } from '@/components/ui/ds';
 import { CheckIcon } from '@/components/ui/ds/icons';
 import { cn } from '@/components/ui/ds/utils';
+import { rungOf, type Rung } from '@/lib/rank';
 import { cutRing, cutShape } from './cut';
+import { Level } from './Level';
 import { Pending } from './Pending';
 
 /** How a group lays its tiles out: all side by side where there is the room, all stacked where not; or always stacked. */
@@ -62,14 +64,31 @@ export type TileWords = {
   recommended?: boolean;
 };
 
+/** A tile's place on a scale of two or three levels, its choices being ranked: its level, 1 the lowest, of so many. */
+export type TileRank = { level: number; of: 2 | 3 };
+
+/** The edge of a tile at rest by the rung its rank is drawn on: as firm as the rank. A scale of a tile's has no outlined rung. */
+const EDGE_AT: Record<Exclude<Rung, 'outlined'>, string> = {
+  filled: 'border-outline',
+  tonal: 'border-outline-variant',
+  dashed: 'border-dashed border-outline',
+};
+
+/** A tile's edge at rest: its rank's (`EDGE_AT`), or a hairline where its choices have none. */
+const edgeOf = (rank: TileRank | undefined) => {
+  const rung = rank ? rungOf(rank.level, rank.of) : 'tonal';
+  return EDGE_AT[rung === 'outlined' ? 'tonal' : rung];
+};
+
 /** The hairline along a chosen tile's cut, in the corner's own square: one pixel across, where its border has no side. */
 const DIAGONAL = 'polygon(0 0, 100% 100%, calc(100% - 1.41px) 100%, 0 1.41px)';
 
 /**
  * The tile's layers under its words: its focus ring, its ground, its state, its edge, and on the chosen one the rail and the three ticks.
- * The edge is a border, not a clipped fill over the words' ground, which axe would read as the ground.
+ * At rest the edge is as firm as the tile's rank, where it has one. It is a border, not a clipped fill over the words' ground, which axe
+ * would read as the ground.
  */
-function TileFrame({ chosen, disabled }: { chosen: boolean; disabled: boolean }) {
+function TileFrame({ chosen, disabled, rank }: { chosen: boolean; disabled: boolean; rank?: TileRank }) {
   const shape = { clipPath: cutShape(chosen ? CUT : 0, 'top-right') };
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -96,8 +115,9 @@ function TileFrame({ chosen, disabled }: { chosen: boolean; disabled: boolean })
         className={cn(
           'absolute inset-0 border transition-[border-color,clip-path]',
           MOVES,
-          disabled ? 'border-on-surface/12' : chosen ? 'border-on-surface' : 'border-outline-variant',
+          disabled ? 'border-on-surface/12' : chosen ? 'border-on-surface' : edgeOf(rank),
         )}
+        data-tile-edge
         style={shape}
       />
       <span
@@ -162,11 +182,31 @@ function TileIndex({ letter, chosen, disabled, checks }: { letter?: string; chos
 }
 
 /**
+ * What a tile opens with: its index, or in its place the pips of a rank of three, and nothing for a rank of two, which its edge says. The
+ * pips are hidden from a screen reader, which hears the level after the title, so the tile's name still begins with it.
+ */
+function TileLead({ rank, ...index }: { rank?: TileRank } & Parameters<typeof TileIndex>[0]) {
+  if (!rank)
+    return (
+      <>
+        <TileIndex {...index} />{' '}
+      </>
+    );
+  if (rank.of === 2) return null;
+  return (
+    <span aria-hidden="true" data-tile-rank className={cn('flex h-5 shrink-0 items-center', index.disabled && 'text-on-surface-variant')}>
+      <Level level={rank.level} of={rank.of} size="medium" />
+    </span>
+  );
+}
+
+/**
  * A tile's drawing: its layers, then its index, its title with the word `recommended` where it is the asker's pick, and its line.
  * @param props.chosen Whether it is chosen: the one tile that wears the cut, the ticks and the rail.
- * @param props.disabled Whether it cannot be chosen: its edge at 12%, its title and index in the supporting ink.
+ * @param props.disabled Whether it cannot be chosen: its edge at 12%, its words and index in the supporting ink.
  * @param props.checks Whether a check takes the index's place once chosen, for a choice of several.
  * @param props.pending Whether it is the choice still out, drawn with the look's wait after its title.
+ * @param props.rank Its place among choices that are ranked: pips in place of its index, and an edge as firm as its rank.
  */
 export function TileFace({
   title,
@@ -177,19 +217,23 @@ export function TileFace({
   disabled = false,
   checks = false,
   pending = false,
-}: TileWords & { chosen?: boolean; disabled?: boolean; checks?: boolean; pending?: boolean }) {
+  rank,
+}: TileWords & { chosen?: boolean; disabled?: boolean; checks?: boolean; pending?: boolean; rank?: TileRank }) {
   return (
     <>
-      <TileFrame chosen={chosen} disabled={disabled} />
+      <TileFrame chosen={chosen} disabled={disabled} rank={rank} />
       <span className={cn('relative flex min-w-0 flex-1 items-start gap-3 px-3.5', description ? 'py-2.5' : 'py-3.5')}>
-        <TileIndex letter={letter} chosen={chosen} disabled={disabled} checks={checks} />{' '}
+        <TileLead rank={rank} letter={letter} chosen={chosen} disabled={disabled} checks={checks} />
         <span className="flex min-w-0 flex-col">
           <Title
             size="small"
             component="span"
             className={cn('inline-flex min-w-0 flex-wrap items-center gap-x-2.5', disabled ? 'text-on-surface-variant' : 'text-on-surface')}
           >
-            <span className="min-w-0 break-words">{title}</span>
+            <span className="min-w-0 break-words">
+              {title}
+              {rank?.of === 3 && <span className="sr-only">{`, ${rank.level} of ${rank.of}`}</span>}
+            </span>
             {recommended && (
               <>
                 {' '}
@@ -201,7 +245,7 @@ export function TileFace({
             {pending && <Pending size={16} />}
           </Title>{' '}
           {description && (
-            <Body component="span" className="min-w-0 break-words text-on-surface-variant">
+            <Body component="span" className={cn('min-w-0 break-words', disabled && 'text-on-surface-variant')}>
               {description}
             </Body>
           )}

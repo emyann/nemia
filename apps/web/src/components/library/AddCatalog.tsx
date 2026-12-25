@@ -7,6 +7,7 @@ import { Refusal } from '@/components/gate/Ask';
 import { Body, Button, GrowSurface, GrowTrigger } from '@/components/ui/ds';
 import { WriteRefusal } from '@/lib/api/read';
 import { addCatalog, CATALOGS_KEY } from '@/lib/api/catalogs';
+import { rankOn } from '@/lib/rank';
 import { CATALOG_TRUST_TILES } from '@/lib/words';
 
 /** What the form sends: the source as typed, its ends trimmed, and the label to give it. */
@@ -52,7 +53,13 @@ function CatalogForm({
         onChange={(next) => setTrust(CATALOG_TRUSTS.find((one) => one === next) ?? trust)}
       >
         {CATALOG_TRUSTS.map((one) => (
-          <RadioTile key={one} value={one} title={CATALOG_TRUST_TILES[one].title} description={CATALOG_TRUST_TILES[one].line} />
+          <RadioTile
+            key={one}
+            value={one}
+            rank={rankOn('trust', one)}
+            title={CATALOG_TRUST_TILES[one].title}
+            description={CATALOG_TRUST_TILES[one].line}
+          />
         ))}
       </RadioTileGroup>
       {error && <Refusal error={error} not="Not added" />}

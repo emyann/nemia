@@ -4,10 +4,12 @@ import { expect } from 'storybook/test';
 import type { WorkflowStepSpec } from '@/lib/api/library';
 import { UNSET } from '@/lib/builder';
 import { SpecNode } from './StepNode';
+import { scaled } from '../../../.storybook/scales';
 
 /** A step of a workflow no run has started, in its spec mode: the frame, the head and what the step is set to do. */
 const meta: Meta<{ spec: WorkflowStepSpec }> = {
   title: 'Factory/SpecNode',
+  decorators: [scaled],
   render: ({ spec }) => (
     <ReactFlowProvider>
       <SpecNode

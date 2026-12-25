@@ -4,9 +4,11 @@
  */
 import { Body, Label } from '@/components/ui/ds';
 import type { Program } from 'objects';
-import { TextLink } from '@/components/look';
+import { RankTag, TextLink } from '@/components/look';
 import type { Factory } from '@/lib/api/factories';
 import { ink } from '@/lib/meaning';
+import { rankOn } from '@/lib/rank';
+import { ACCESS_WORDS } from '@/lib/words';
 
 /** The template's source as a person reads it: without the `builtin:` it is named by. */
 const sourceWord = (source: string) => source.replace(/^builtin:/, '');
@@ -73,7 +75,7 @@ export function SettingsGlance({
         {nemiaOn ? 'On' : 'Off'}
       </Item>
       <Item name={factory.name} label="Access">
-        {factory.access === 'refuse' ? 'Enforce' : 'Watch'}
+        <RankTag {...rankOn('access', factory.access)}>{ACCESS_WORDS[factory.access]}</RankTag>
       </Item>
     </div>
   );

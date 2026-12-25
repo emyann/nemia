@@ -34,13 +34,13 @@ export const ringed: Record<Hue, string> = {
   sage: 'text-on-surface-variant ring-1 ring-sage ring-inset',
 };
 
-/** No ground of its own, and a dashed border: something the board cannot read or name. */
-export const dashed: Record<Hue, string> = {
-  yours: 'border border-dashed border-yours text-yours',
-  alive: 'border border-dashed border-alive text-alive',
-  failure: 'border border-dashed border-failure text-failure',
-  grey: 'border border-dashed border-outline text-on-surface-variant',
-  sage: 'border border-dashed border-sage text-on-surface-variant',
+/** No ground of its own, and a dotted border: something the board cannot read or name. A dashed one is a rank's lowest rung. */
+export const dotted: Record<Hue, string> = {
+  yours: 'border border-dotted border-yours text-yours',
+  alive: 'border border-dotted border-alive text-alive',
+  failure: 'border border-dotted border-failure text-failure',
+  grey: 'border border-dotted border-outline text-on-surface-variant',
+  sage: 'border border-dotted border-sage text-on-surface-variant',
 };
 
 /** A hairline ring on the page's ground: what is still to come, whatever its hue. */

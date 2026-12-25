@@ -9,6 +9,7 @@ import { refusal } from '../../../.storybook/fixtures/refusal';
 import { atRest } from '../../../.storybook/play';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { keyForm } from '../../../.storybook/fixtures/reviewer';
+import { scales } from '../../../.storybook/scales';
 import { WorkflowFiles } from './WorkflowFiles';
 
 const PLACE = { factory: FACTORY, repo: '/work/nemia' };
@@ -19,12 +20,7 @@ const meta: Meta<typeof WorkflowFiles> = {
   component: WorkflowFiles,
   args: { workflow: PAPER, place: PLACE, asked: {} },
   render: (args) => (
-    <QueryClientProvider
-      client={seeded([
-        [keyFormQuery.queryKey, keyForm],
-        [agentQuery('repo', 'reviewer', PLACE).queryKey, HIRED],
-      ])}
-    >
+    <QueryClientProvider client={seeded([...scales, [agentQuery('repo', 'reviewer', PLACE).queryKey, HIRED]])}>
       <div className="@container/page" style={{ width: 1100 }}>
         <WorkflowFiles {...args} />
       </div>
@@ -39,6 +35,25 @@ export const Page: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('region', { name: 'WORKFLOW.md' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-tile][aria-pressed="true"]')).toBeNull();
+    atRest();
+  },
+};
+
+/** A step's file under what the factory gives it: the model its agent runs on, its effort with its level, and its context. */
+export const StepInItsFactory: Story = {
+  args: {
+    workflow: {
+      ...PAPER,
+      steps: PAPER.steps.map((step) =>
+        step.name === 'check' ? { ...step, spec: { ...step.spec, model: 'sonnet', effort: 'high', context: 200_000 } } : step,
+      ),
+    },
+    asked: { file: 'check.md' },
+  },
+  play: async ({ canvasElement }) => {
+    const given = within(canvasElement).getByRole('region', { name: 'In this factory' });
+    await expect(within(given).getByText(/^sonnet/)).toHaveTextContent('sonnet · high · 200k (from reviewer)');
+    await expect(within(given).getByRole('img', { name: '3 of 5' }), 'the effort has its level').toBeVisible();
     atRest();
   },
 };

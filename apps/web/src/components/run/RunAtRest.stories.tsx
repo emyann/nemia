@@ -33,12 +33,37 @@ type Story = StoryObj<typeof meta>;
 /** Waits until the decision is read: it holds no files, so Changed goes. */
 const decided = (canvasElement: HTMLElement) => waitFor(() => expect(canvasElement.querySelector('[data-at-rest="changed"]')).toBeNull());
 
-/** A merged build: what it made, and each capped step's spend against its cap on a rule. */
+/** A merged build: what it made, and each capped step's spend against its cap on a bar. */
 export const MadeAndSpent: Story = {
   args: { run: MERGED, width: 360 },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-at-rest="made"]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-at-rest="spent"] [data-rule-bar]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-at-rest="spent"] [data-limit-bar]')).not.toBeNull();
+    await decided(canvasElement);
+  },
+};
+
+/** The merged build, its capped step having spent more than its cap. */
+const OVERSPENT: RunDetail = {
+  ...MERGED,
+  steps: MERGED.steps.map((step) =>
+    step.budget === null
+      ? step
+      : {
+          ...step,
+          spent: { usd: 23, measured: 1, unmeasured: 0, said: '$23.00' },
+          budget: { usd: 20, said: '$20', of: '$23.00 of $20', over: true },
+        },
+  ),
+};
+
+/** A step past its cap: its bar runs over its tick, and its words are in the same failure hue. */
+export const OverItsCap: Story = {
+  args: { run: OVERSPENT, width: 360 },
+  play: async ({ canvasElement }) => {
+    const spent = canvasElement.querySelector<HTMLElement>('[data-at-rest="spent"]')!;
+    const fill = spent.querySelector('[data-limit-bar="over"] [data-fill]')!;
+    await expect(getComputedStyle(within(spent).getByText('$23.00 of $20')).color).toBe(getComputedStyle(fill).backgroundColor);
     await decided(canvasElement);
   },
 };

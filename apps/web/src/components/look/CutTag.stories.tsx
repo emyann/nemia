@@ -53,7 +53,7 @@ export const Dashed: StoryObj<typeof CutTag> = {
     <div style={ON_CARD}>
       <CutTag {...args}>
         <Label size="medium" component="span" className="inline-flex h-6 items-center px-2 text-on-surface-variant">
-          Declined
+          Unreviewed
         </Label>
       </CutTag>
     </div>
@@ -95,7 +95,7 @@ export const DashedCloseUp: StoryObj<typeof CutTag> = {
       <div style={{ transform: 'scale(6)', transformOrigin: 'top left', width: 'fit-content' }}>
         <CutTag {...args}>
           <Label size="medium" component="span" className="inline-flex h-6 items-center px-2 text-on-surface-variant">
-            Declined
+            Unreviewed
           </Label>
         </CutTag>
       </div>

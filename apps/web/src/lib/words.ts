@@ -5,7 +5,7 @@
  * `status.ts` reads a step's codes into its state, `runWords.ts` and `stepPart.ts` compose; each reads its words from here. No word here is
  * the runtime's: a person hovering over a chip reads what the state means to them, never how it is kept.
  */
-import type { CatalogTrust, Program, ProposalPhase } from 'objects';
+import type { AccessMode, CatalogTrust, Program, ProposalPhase } from 'objects';
 import type { DutySaid, WorktreeSaid } from '../../contracts/run-owes.contract.ts';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
@@ -569,6 +569,9 @@ interface OfferWords {
  */
 export const loadedSkillWord = (s: { skill: string; by: 'tool' | 'path'; origin: string | null }) =>
   `${s.skill} · ${s.origin ?? 'origin not known'}${s.by === 'path' ? ' · read by path' : ''}`;
+
+/** Each access mode of a factory in the board's word. */
+export const ACCESS_WORDS: Readonly<Record<AccessMode, string>> = { refuse: 'Enforce', record: 'Watch' };
 
 /** Each label a catalog is given, as the form that adds one says it: its name, and what giving it means. */
 export const CATALOG_TRUST_TILES: Readonly<Record<CatalogTrust, { title: string; line: string }>> = {

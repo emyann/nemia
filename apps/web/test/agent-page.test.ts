@@ -13,6 +13,7 @@ import type { SkillPlace } from '../src/lib/api/skills.ts';
 import type { SkillSource } from '../src/lib/api/library.ts';
 import {
   editedDayOf,
+  effortScaleOf,
   historyOf,
   lastEndedOf,
   permissionsOf,
@@ -74,7 +75,9 @@ const models: HarnessModels = {
     {
       harness: 'claude',
       at: '2026-11-27T00:00:00Z',
-      models: [{ id: 'claude-opus-5-5', aliases: [], name: 'Opus 5.5', keepsAuto: null, efforts: ['low', 'medium', 'high', 'xhigh'] }],
+      models: [
+        { id: 'claude-opus-5-5', aliases: ['opus'], name: 'Opus 5.5', keepsAuto: null, efforts: ['low', 'medium', 'high', 'xhigh'] },
+      ],
     },
   ],
 };
@@ -92,11 +95,11 @@ const row = (agent: string, run: string, minutes: number) =>
   }) satisfies AtWorkRow;
 
 describe("an agent page's plate and permissions", () => {
-  test("the model is the list's name with its exact id as the note, and the effort fills its pips through the effort", () => {
+  test("the model is the list's name with its exact id as the note, and the effort's level is its place among the model's", () => {
     const [, model, effort] = plateOf({ model: 'claude-opus-5-5', effort: 'high' }, keyForm, models);
     assert.equal(model?.value, 'Opus 5.5');
     assert.equal(model?.note, 'claude-opus-5-5');
-    assert.deepEqual(effort?.pips, { total: 4, filled: 3 });
+    assert.deepEqual(effort?.level, { level: 3, of: 4 });
   });
 
   test("the model's name says its version where the harness's name does not, the name alone where it says more", () => {
@@ -114,26 +117,37 @@ describe("an agent page's plate and permissions", () => {
     );
   });
 
-  test('the mode says the meaning the api serves of it, and fills its pips up to its rank among the fence words', () => {
+  test('the mode says the meaning the api serves of it, and its level is its rank among the fence words', () => {
     const [, , , mode] = plateOf({ permissionMode: 'dontAsk' }, keyForm, models);
-    assert.deepEqual([mode?.value, mode?.note, mode?.pips], ['dontAsk', 'Acts without asking first', { total: 4, filled: 2 }]);
+    assert.deepEqual([mode?.value, mode?.note, mode?.level], ['dontAsk', 'Acts without asking first', { level: 2, of: 4 }]);
     const [, , , manual] = plateOf({ permissionMode: 'manual' }, keyForm, models);
     const [, , , given] = plateOf({ permissionMode: 'default' }, keyForm, models);
-    assert.deepEqual([manual?.note, manual?.pips], [given?.note, given?.pips], 'two names of one mode say the same');
+    assert.deepEqual([manual?.note, manual?.level], [given?.note, given?.level], 'two names of one mode say the same');
     const [, , , sandbox] = plateOf({ harness: 'codex', sandbox: 'workspace-write' }, keyForm, models);
     assert.deepEqual(
-      [sandbox?.value, sandbox?.note, sandbox?.pips],
-      ['workspace-write', 'Writes in its workspace only', { total: 3, filled: 2 }],
+      [sandbox?.value, sandbox?.note, sandbox?.level],
+      ['workspace-write', 'Writes in its workspace only', { level: 2, of: 3 }],
       'a harness fenced by another key reads its mode from that key',
     );
     const [harness, , , unserved] = plateOf({ harness: 'elsewhere', permissionMode: 'dontAsk' }, keyForm, models);
-    assert.deepEqual([harness?.note, unserved?.note, unserved?.pips], [null, null, null], 'a harness the api says nothing of has no note');
+    assert.deepEqual([harness?.note, unserved?.note, unserved?.level], [null, null, null], 'a harness the api says nothing of has no note');
   });
 
-  test("a model the harness does not list reads as its id, and the effort key's choices give the pips where the model lists none", () => {
+  test("a model the harness does not list reads as its id, and the effort key's choices give the scale where the model lists none", () => {
     const [, model, effort] = plateOf({ model: 'unlisted', effort: 'medium' }, keyForm, undefined);
     assert.equal(model?.value, 'unlisted');
-    assert.deepEqual(effort?.pips, { total: 3, filled: 2 });
+    assert.deepEqual(effort?.level, { level: 2, of: 3 });
+  });
+
+  test('a key that is not set, or a word its scale does not list, has no level', () => {
+    const levels = (keys: Parameters<typeof plateOf>[0]) => plateOf(keys, keyForm, models).map((row) => row.level);
+    assert.deepEqual(levels({}), [null, null, null, null, null]);
+    assert.deepEqual(levels({ effort: 'heroic', permissionMode: 'elsewhere' }), [null, null, null, null, null]);
+  });
+
+  test("a model named by one of its other names takes that model's own efforts", () => {
+    const [listed] = models.harnesses[0].models;
+    assert.deepEqual(effortScaleOf(keyForm, models, null, listed.aliases[0]), effortScaleOf(keyForm, models, 'claude', listed.id));
   });
 
   test('the permissions count each line as the skills line is counted', () => {

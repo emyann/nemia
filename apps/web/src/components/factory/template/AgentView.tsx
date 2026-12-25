@@ -1,5 +1,6 @@
 import type { Template } from 'objects';
 import type { Factory } from '@/lib/api/factories';
+import { RankWord } from '@/components/agent/RankWord';
 import { Body, Label } from '@/components/ui/ds';
 import { type AppliedAgent, hireRows } from './model';
 import { NodeLink, ViewHead } from './parts';
@@ -45,7 +46,10 @@ export function AgentView({ agent, template, factory }: { agent: AppliedAgent; t
       <dl className="flex flex-col gap-3">
         <Line term="Model">
           <span className="font-mono">
-            {keys.model ?? '—'} · {keys.effort ?? '—'}
+            {keys.model ?? '—'} ·{' '}
+            <RankWord scale="effort" word={keys.effort} harness={keys.harness} model={keys.model}>
+              {keys.effort ?? '—'}
+            </RankWord>
           </span>
         </Line>
         <Line term="Skills">{agent.spec.skills ?? '—'}</Line>

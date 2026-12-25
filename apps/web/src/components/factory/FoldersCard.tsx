@@ -6,11 +6,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, useId } from 'react';
-import { Glyph, TextLink, PendingIconButton, PendingSwitch } from '@/components/look';
-import { Body, Card, CardContent, Divider, Menu, Tag, Title, Tooltip, TooltipTrigger } from '@/components/ui/ds';
+import { Glyph, RankTag, TextLink, PendingIconButton, PendingSwitch } from '@/components/look';
+import { Body, Card, CardContent, Divider, Menu, Title, Tooltip, TooltipTrigger } from '@/components/ui/ds';
 import { type Factory, type FactoryVolume, volumeNamed } from '@/lib/api/factories';
 import { volumes } from '@/lib/api/objects';
 import { ink } from '@/lib/meaning';
+import { rankOn } from '@/lib/rank';
 
 /** A volume's two switches, by their keys on the api. */
 type SwitchKey = 'claudeMd' | 'skills';
@@ -82,9 +83,9 @@ function FolderRow({
             {hostOf(v)}
           </Body>
         </div>
-        <Tag variant={v.readOnly ? 'tonal' : 'outlined'} data-volume-mark={v.readOnly ? 'ro' : 'rw'}>
+        <RankTag {...rankOn('folder', v.readOnly ? 'ro' : 'rw')} data-volume-mark={v.readOnly ? 'ro' : 'rw'}>
           {v.readOnly ? 'Read only' : 'Worked on'}
-        </Tag>
+        </RankTag>
       </div>
       <div data-volume-switches className="flex flex-wrap items-center gap-x-4 gap-y-3 @max-2xl/page:order-last @max-2xl/page:basis-full">
         {SWITCHES.map((sw) => (

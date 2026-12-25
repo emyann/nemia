@@ -13,6 +13,7 @@ import { collisionFacts, type GateFact } from '../../lib/gate';
 import { durationWords } from '../../lib/duration';
 import { cn } from '../../lib/utils';
 import { RouteLink } from '../agent/AgentParts';
+import { RankWord } from '../agent/RankWord';
 import { CopyButton } from '../command/CopyButton';
 import { Instant } from '../time/Instant';
 import type { Frozen } from '../../lib/frozen';
@@ -104,8 +105,9 @@ export function Facts({ rows }: { rows: Array<[label: string, value: ReactNode]>
  * `place` only where it says `folder` (`placeRows`): a detail from an api that does not carry the key has none. `loop` and `rounds`, the
  * edge back and how many rounds it may run, are rows beside `after` on a looping step only. A codex step's fence is its sandbox, which the
  * engine's task files as its permission mode: the same row, under Codex's name (`fenceLabel`). A step filed bridged has a `reach` row: its
- * session's web link, or why it is not up. A step filed with a memory request or limit, or whose session's peak was measured, has a
- * `memory` row (`memoryWords`): what it asks, its limit and the peak it reached, said apart where it peaked above what it asks.
+ * session's web link, or why it is not up. The effort and the fence are drawn with their level (`RankWord`). A step filed with a memory
+ * request or limit, or whose session's peak was measured, has a `memory` row (`memoryWords`): what it asks, its limit and the peak it
+ * reached, said apart where it peaked above what it asks.
  *
  * @param spec the step's spec as the api gives it
  * @param filed what the step was filed with, none for a step not filed
@@ -116,7 +118,7 @@ export const specRows = (spec: StepSpecView, filed: StepFiledView | null = null)
     : [
         ['harness', code(spec.harness)],
         ['model', modelRow(spec.model, filed)],
-        ['effort', ranWith(spec.effort, filed, (f) => f.effort)],
+        ['effort', effortRow(spec, filed)],
         ['context', ranWith(tokensWord(spec.context), filed, (f) => tokensWord(f.contextTokens), "model's whole window")],
         ['after', spec.after.length ? code(spec.after.join(', ')) : null],
         ...placeRows(spec),
@@ -127,7 +129,7 @@ export const specRows = (spec: StepSpecView, filed: StepFiledView | null = null)
               ['rounds', spec.rounds],
             ] satisfies Array<[string, ReactNode]>)),
         ['resume', code(spec.resume)],
-        [fenceLabel(spec), modeRow(spec.sandbox ?? spec.fence, filed)],
+        [fenceLabel(spec), fenceRow(spec, filed)],
         ['tools', ranWith(toolsWord(spec.tools), filed, (f) => toolsWord(f.tools))],
         ['deadline', ranWith(deadlineWord(spec.deadlineSeconds), filed, (f) => deadlineWord(f.deadlineSeconds), 'no limit')],
         ...(filed?.memory ? ([['memory', <MemoryWords key="memory" memory={filed.memory} />]] satisfies Array<[string, ReactNode]>) : []),
@@ -276,6 +278,31 @@ function modeRow(workflow: string | null, filed: StepFiledView | null) {
     code(workflow)
   ) : (
     <Marked value={runs.mode} mark="as run" title={`The workflow says ${workflow}, which its harness runs as ${runs.mode}.`} />
+  );
+}
+
+/** The effort, as `ranWith` reads it, with its level among those its model takes. */
+function effortRow(spec: StepSpecView, filed: StepFiledView | null) {
+  const said = ranWith(spec.effort, filed, (f) => f.effort);
+  if (said === null) return null;
+  const on = { harness: spec.harness, model: filed?.model ?? spec.model };
+  return (
+    <RankWord scale="effort" word={filed?.effort ?? spec.effort} {...on}>
+      {said}
+    </RankWord>
+  );
+}
+
+/** The permission mode or the sandbox, as `modeRow` reads it, with its level among its harness's fence words. */
+function fenceRow(spec: StepSpecView, filed: StepFiledView | null) {
+  const workflow = spec.sandbox ?? spec.fence;
+  const said = modeRow(workflow, filed);
+  if (said === null) return null;
+  const word = filed?.runsIn?.mode ?? filedFence(filed?.fence ?? null, workflow) ?? workflow;
+  return (
+    <RankWord scale="fence" word={word} harness={spec.harness}>
+      {said}
+    </RankWord>
   );
 }
 

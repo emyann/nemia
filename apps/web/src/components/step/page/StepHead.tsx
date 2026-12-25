@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body } from '@/components/ui/ds';
 import { CutButton, GraphMark, MarkLegend, MarkOutline, pressStep } from '@/components/look';
+import { RankWord } from '@/components/agent/RankWord';
 import { NODE_KINDS } from 'objects';
 import type { PagePlace, WorkflowListing, WorkflowStepPage } from '@/lib/api/workflows';
 import { fromWord } from '@/lib/factories';
@@ -74,7 +75,13 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
           </Body>
         </div>
         <Body size="small" colorRole="on-surface-variant" data-step-line>
-          {[agent ?? 'no agent', step?.spec.model, step?.spec.effort].filter(Boolean).join(' · ')}
+          {[agent ?? 'no agent', step?.spec.model].filter(Boolean).join(' · ')}
+          {step?.spec.effort && (
+            <>
+              {' · '}
+              <RankWord scale="effort" word={step.spec.effort} harness={step.spec.harness} model={step.spec.model} />
+            </>
+          )}
         </Body>
       </div>
       <div className="space-y-2">

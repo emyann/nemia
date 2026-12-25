@@ -8,6 +8,7 @@ import { libraryAddsQuery, type FactoryAdd } from '@/lib/api/storeLibrary';
 import { AgentsPage, FactoryAgentsPage } from './AgentsPage';
 import { millAdds, millAgents, runner, scribe, skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { scales } from '../../../.storybook/scales';
 
 /** The Agents page, its reads seeded: your agents, your store's folders and the skills by place; its filter as the address keeps it. */
 const meta: Meta<typeof AgentsPage> = {
@@ -66,6 +67,40 @@ export const CardFocused: Story = {
     await userEvent.tab();
     await expect(card.contains(document.activeElement)).toBe(true);
     await expect(getComputedStyle(card).outlineStyle).toBe('none');
+  },
+};
+
+/** Two agents of unlike effort side by side: each effort's level stands before its word, so the two compare at a glance. */
+export const EffortsCompared: Story = {
+  render: (args) => (
+    <QueryClientProvider
+      client={seeded([
+        [
+          agentsQuery.queryKey,
+          [
+            { ...scribe, keys: { ...scribe.keys, effort: 'low' } },
+            { ...runner, keys: { ...runner.keys, effort: 'xhigh' } },
+          ],
+        ],
+        [skillsQuery.queryKey, skillPlaces],
+        ...scales,
+      ])}
+    >
+      <Suspense>
+        <AgentsPage {...args} />
+      </Suspense>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'Agent scribe' });
+    const levels = [...canvasElement.querySelectorAll('[data-ranked]')].map((one) => [
+      one.textContent,
+      one.querySelector('[data-level]')?.getAttribute('aria-label'),
+    ]);
+    await expect(levels).toEqual([
+      ['low', '1 of 5'],
+      ['xhigh', '4 of 5'],
+    ]);
   },
 };
 

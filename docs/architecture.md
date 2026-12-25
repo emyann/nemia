@@ -481,6 +481,12 @@ answer is `no-store` and nothing keeps it. The orchestrator's `BASE_FILE` (`src/
 `FILE_LIMIT` (64 MiB, a 422 past it); a 404 whose cause tells a run in folders, a base that can no longer be read, and a path with no
 file there, a directory or a link; or a 502 where the place was not heard.
 
+**Which picture is the before of another is the orchestrator's to say**, once for every reader: `beforeBy` and `beforesTaken`
+(`src/file-before/file-before.ts`, `contracts/file-before.contract.ts`) decide it, and `filesPaired` lays it on the files a closeout named.
+Three reads ask the run's place for it: a step's read where its files are asked, a run's decision for the steps that wait on a person, and
+the tick, once a try, as it hands `closeout.json` on. The run object, the lists and the watches never do. The board and the CLI draw what
+they are served and pair nothing.
+
 **A coding agent operates a store through the api's MCP port** (`POST /mcp`, `apps/api/src/mcp/`), the one route the api serves that is
 no endpoint of the `Api`: MCP's Streamable HTTP, hosted by Hono beside the OpenAPI routes. Its tools are generated, never listed: each
 entry of the command table names the endpoints that serve it (`served`, an `EndpointLink` typed by `objects`' `ApiEndpointName`, held by
@@ -899,7 +905,7 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
 - **pure** imports no agent-runtime, no node:fs (nor fs/promises), no node:child_process, no node:http, node:https,
   node:net or node:os, reads neither `process.env` nor `fetch`, and imports no file of the other kinds: radius, rendering,
   retry, run and workflow at the top, and the folders' own — agents, artifacts, branches, cap,
-  check, closeout, daemon, disk, ending, feed, folder, former, gate, harness, inbox, keys, keyspace, merge, meter, plan, prune, record, refusal,
+  check, closeout, daemon, disk, ending, feed, file-before, folder, former, gate, harness, inbox, keys, keyspace, merge, meter, plan, prune, record, refusal,
   rest, say, series, skills, status, step, subscription, timeline, views, wait, workflow, workspace.
 - **store** is the I/O beneath the verbs. It imports no agent-runtime, never a verb and not the client:
   branches and artifacts at the top, and record.store, folder.store, write.store, worktree.store, agents.store,

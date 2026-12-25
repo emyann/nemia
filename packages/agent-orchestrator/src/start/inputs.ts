@@ -214,8 +214,11 @@ const pathsOf = (mounts: readonly Mount[]) => mounts.map((m) => `\`${m.path}\``)
 const CLOSEOUT_HANDED =
   ` A folder that holds \`${HANDED_CLOSEOUT}\` holds its step's closeout, as the person who decides read it, written by the run when the` +
   ' step signed off: `apiVersion`, `outcome`, a one-line `summary`, a markdown `body` or null, `needs` or null, `artifacts` (each a file' +
-  ' by its absolute path in that folder, `{"path"}`, or a value, `{"name", "value"}`), and `output`, the fields the step declares. Read it' +
-  " there with Read. Its summary and body are that step's own account of its work: weigh them against the work itself.";
+  ' by its absolute path in that folder, `{"path", "says", "before"}`, or a value, `{"name", "value"}`), and `output`, the fields the step' +
+  " declares. A file's `says` is one sentence on why it was handed on, or null. Its `before` is the picture it is the after of, or null:" +
+  ' with `from` `closeout`, another file of the list, by its absolute path; with `from` `base`, that path in the repository as it was at' +
+  " the run's base; with no `from`, the path its step wrote, which made no pair: it could not be read, or another file has it." +
+  " Read the closeout there with Read. Its summary and body are that step's own account of its work: weigh them against the work itself.";
 
 /**
  * What a brief says of the folders the steps before it handed over (`handed`, each read-only): each by its absolute path and its step,

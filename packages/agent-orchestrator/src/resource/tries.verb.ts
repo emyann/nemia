@@ -42,7 +42,7 @@ import { attemptVerdict } from '../check/index.ts';
 import { commandSaid, commandSignedOff, commandWords, isCommandNode } from '../command-node/index.ts';
 import type { CommandPrintedRead } from '../command-node/command-node.verb.ts';
 import { commandAnswer } from '../script/script.store.ts';
-import { artifactOf, valueOf, workFolderOf, type StepArtifact, type StepValue } from './files.store.ts';
+import { filesNamed, valueOf, type StepArtifact, type StepValue } from './files.store.ts';
 import { checksIn, decidingCheck, severalChecks, type CheckStderr, type StepCheck } from './checks.verb.ts';
 import {
   authoredViewOf,
@@ -88,7 +88,7 @@ export type StepReply = { finding: string; answer: string; why: string };
  *
  * `output` is what it gave of the fields its `output:` declares, and `missing` those it did not (`declaredOutput`). `replies`
  * is a loop's target's answer to each finding it was handed, when its closeout gave them. `artifacts` are the files it named,
- * each as `artifactOf` reads it: a file the api serves from the step's files directory, or the path alone; `values` the values it
+ * each as `filesNamed` reads it: a file the api serves from the step's files directory, or the path alone; `values` the values it
  * handed on, each with a `link` where it is an http(s) address (`valueOf`).
  *
  * `apiVersion` is the version it was given in, null for one given before v1, which is converted on read; `summary` is one line, cut
@@ -227,7 +227,7 @@ const attemptsOn = (state: TaskView['state'] | undefined, turn?: number) =>
 
 /**
  * How one try of a step signed off, off the engine's record of its turn's last attempt — as `closeoutOf` reads the current try's —
- * with what it gave of the fields its step declares, its `replies`, and each file it named as `artifactOf` reads it. Null for a
+ * with what it gave of the fields its step declares, its `replies`, and each file it named as `filesNamed` reads it. Null for a
  * try that gave none, and for one whose closeout could not be read, which `unreadableIn` answers for. `replies` stand apart from the
  * declared fields: a loop's target owes them beside what its step declares, and they are shown as answers, not as a field. `schema` is
  * built with `fromEntries`, as `declaredOutput` builds its fields, so a field JSON names `__proto__` is a property of its own. The
@@ -268,7 +268,7 @@ export function closeoutIn(
     summary: c.summary,
     body: c.body ?? null,
     needs: c.needs ?? null,
-    artifacts: c.artifacts.map((file) => artifactOf(home, run, name, file, workFolderOf(run, name))),
+    artifacts: filesNamed(home, run, name, c),
     values: (c.values ?? []).map(valueOf),
     refused: closeoutRefusals(step, c, steps),
     output: given,

@@ -19,6 +19,7 @@ import {
   summaryLine,
   V0_FIELDS,
   V1_FIELDS,
+  type NamedFile,
   type ValueArtifact,
 } from './envelope.ts';
 
@@ -101,8 +102,8 @@ export type Closeout = {
   summary: string;
   /** Markdown, what the summary has no room for: led by the whole summary when the cut changed it. */
   body?: string;
-  /** Files this step produced for whoever reads next, by path from the workspace root. */
-  artifacts: string[];
+  /** Files this step produced for whoever reads next, each by its path as given, with the sentence and the before the step said of it. */
+  artifacts: NamedFile[];
   /** Values this step hands on, each by its name. */
   values?: ValueArtifact[];
   /** Set when blocked: what the person has to settle. */
@@ -309,16 +310,23 @@ export const closeoutContract = (step?: StepSpec, replies: 'owed' | 'none' | fal
     '- `body`: markdown, everything the summary has no room for; `null` when there is nothing more.',
     ...(inFolder
       ? [
-          '- `artifacts`: files you wrote for someone else to read, each `{"path"}`, such as `note.md`. The run keeps each one you',
+          '- `artifacts`: files you wrote for someone else to read, each `{"path", "says", "before"}`, such as `note.md`. The run keeps each one you',
           '  name when you finish, so the steps after you and the person who decides receive it. A file you list',
           '  that the run does not then have refuses this closeout: you are asked again, told which.',
         ]
       : [
-          '- `artifacts`: files you wrote for someone else to read, each `{"path"}`, such as `RESPONSE.md`. Leave them in this',
+          '- `artifacts`: files you wrote for someone else to read, each `{"path", "says", "before"}`, such as `RESPONSE.md`. Leave them in this',
           '  workspace: when you finish, the run commits whatever you left, so the next step receives it.',
           '  Commit your own work if you can. If you cannot — some sandboxes keep git read-only — that is',
           '  **not** a reason to block. A file you list that the run does not then have refuses this closeout:',
           '  you are asked again, told which.',
+        ]),
+    '  `says` is one sentence on why you hand the file on, or `null`. `before` is, for a picture, the path of the picture that shows',
+    ...(inFolder
+      ? ['  the same thing before, another file you name here; `null` for none, or where the two are named `x-before` and `x-after`.']
+      : [
+          "  the same thing before: another file you name here, or a path of the repository at the run's base; `null` for none, where the",
+          '  picture was changed at its own path, or where the two are named `x-before` and `x-after`: the run pairs those alone.',
         ]),
     '  An artifact may be a value instead, `{"name", "value"}`, such as a pull request\'s address: shown labelled, and as a link',
     "  when it is an http(s) address. `closeout.json` is the run's own name: an artifact that names it is refused.",

@@ -52,11 +52,14 @@ asks you for it in the required shape when you finish — in Claude Code, by cal
 - `summary`: one line of at most 120 characters on what you did, for the person who decides what lands. A longer
   one is cut, and the whole of it leads the body.
 - `body`: markdown, everything the summary has no room for; `null` when there is nothing more.
-- `artifacts`: files you wrote for someone else to read, each `{"path"}`, such as `RESPONSE.md`. Leave them in this
+- `artifacts`: files you wrote for someone else to read, each `{"path", "says", "before"}`, such as `RESPONSE.md`. Leave them in this
   workspace: when you finish, the run commits whatever you left, so the next step receives it.
   Commit your own work if you can. If you cannot — some sandboxes keep git read-only — that is
   **not** a reason to block. A file you list that the run does not then have refuses this closeout:
   you are asked again, told which.
+  `says` is one sentence on why you hand the file on, or `null`. `before` is, for a picture, the path of the picture that shows
+  the same thing before: another file you name here, or a path of the repository at the run's base; `null` for none, where the
+  picture was changed at its own path, or where the two are named `x-before` and `x-after`: the run pairs those alone.
   An artifact may be a value instead, `{"name", "value"}`, such as a pull request's address: shown labelled, and as a link
   when it is an http(s) address. `closeout.json` is the run's own name: an artifact that names it is refused.
 - `needs`: only when blocked, what a person has to settle; `null` when done. A `done` closeout with a `needs` is refused.

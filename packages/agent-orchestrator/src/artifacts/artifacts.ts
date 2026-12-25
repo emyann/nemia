@@ -295,7 +295,7 @@ export function filesDue(
   steps: readonly StepSpec[],
   run: Run,
   phaseOf: (taskId: string) => TaskPhase,
-  closeoutOf: (step: string) => { artifacts: readonly string[] } | undefined,
+  closeoutOf: (step: string) => { artifacts: readonly unknown[] } | undefined,
 ) {
   const counted = run.settlesCounted;
   if (run.pruned || !counted) return [];

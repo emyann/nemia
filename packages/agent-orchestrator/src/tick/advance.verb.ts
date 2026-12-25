@@ -35,6 +35,8 @@ import type { FeedWords } from '../feed/index.ts';
 import { pauseAsksVoid } from '../retry/index.ts';
 import { runsDir } from '../record/record.store.ts';
 import { collectArtifacts, filesLacked, handCloseout } from '../artifacts/artifacts.store.ts';
+import { filesPaired } from '../file-before/file-before.store.ts';
+import { filesNamed } from '../resource/files.store.ts';
 import { headsFor, headsNow, standingSnapshot, type PassStanding } from '../standing/standing.verb.ts';
 import { restBlockers, type RestFacts } from '../rest/index.ts';
 import { conditionDueAt } from '../condition/condition.ts';
@@ -449,7 +451,10 @@ const handOffAll = Effect.fnUntraced(function* (run: Run, r: RunRead, place: Pla
     }
     collected.push(...(unhanded === undefined ? [] : [`${name}: ${unhanded}`]), ...collectArtifacts(home, run, name, r.signedOff(name)));
     const step = r.steps.find((s) => s.name === name);
-    if (step) collected.push(...handCloseout(home, run, step, r.signedOff(name)));
+    const said = r.signedOff(name);
+    if (!step || !said) continue;
+    const [paired = []] = yield* filesPaired(home, place, run, name, [filesNamed(home, run, name, said)]);
+    collected.push(...handCloseout(home, run, step, said, paired));
   }
   return { collected, marked };
 });

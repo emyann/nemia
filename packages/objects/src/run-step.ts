@@ -16,6 +16,7 @@ import {
   PROPOSABLE_KINDS,
   ARTIFACT_KINDS,
   ATTEMPT_ENDS,
+  BEFORE_FROM,
   BY_HAND_REASONS,
   CHECK_RESULTS,
   CHECK_UNBLOCKS,
@@ -523,7 +524,7 @@ export const StepFiled = Schema.Struct({
 });
 
 /** A file's path from the step's folder that holds it, never the server's: what a client keys, matches and addresses a file by. */
-const relativePath = Schema.optionalKey(
+export const relativePath = Schema.optionalKey(
   Schema.String.annotate({
     description:
       "The path the file has, or would have, under its step's folder (its artifacts folder, or a folder run's own folder); absent only for a file outside the step's folders.",
@@ -548,6 +549,44 @@ export const StepInUse = Schema.Struct({
     'What the session of its current try holds of the machine now, memory and CPU, read as the request is answered and never recorded: a watch carries none. Absent where no session is at work, or where it runs without isolation, in no cgroup of its own: nothing is estimated. Its highest once it has ended is filed.memory.',
 });
 
+/** The before of a file a closeout named: where it is read and where the api serves it, or the path its step wrote alone. */
+const FileBefore = Schema.Union([
+  Schema.Struct({
+    path: Schema.String.annotate({
+      description:
+        "The before's path: from the step's folder for a file the closeout named, from the repository's root for one at the base.",
+    }),
+    from: Schema.Literals(BEFORE_FROM).annotate({
+      description: "Where the before is read: another file the same closeout named, or the repository at the run's base.",
+    }),
+    url: Schema.String.annotate({ description: 'Where the api serves the before.' }),
+  }),
+  Schema.Struct({
+    path: Schema.String.annotate({
+      description: 'The path the step wrote, alone: it could not be read, or is no pair, or this read does not look for it.',
+    }),
+  }),
+]);
+
+/** What a closeout says of a file it named beside its path, and the pair it is in: carried by an entry of its `artifacts` alone. */
+export const saidOfFile = {
+  says: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The one sentence its step said of the file; absent where it said none.' }),
+  ),
+  before: Schema.optionalKey(
+    FileBefore.annotate({
+      description:
+        "The picture this one is the after of: what its step said, else the same path at the run's base where the two differ, else x-before beside x-after. Looked for by a read of one step that asks its files, and by a decision; any other read gives the path the step wrote alone. Absent where it has none.",
+    }),
+  ),
+  beforeOf: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The path, from the step's folder, of the file the closeout named that this one is the before of: a reader that counts a pair as one skips an entry that has it. Absent for any other.",
+    }),
+  ),
+};
+
 /** A file a closeout named, or a step's folder holds (`StepArtifact`, files.store.ts): served, pruned, or only its path. */
 export const StepArtifact = Schema.Union([
   Schema.Struct({
@@ -564,16 +603,19 @@ export const StepArtifact = Schema.Union([
       description: 'What the board does with it: shows it as an image, as text, or links it.',
     }),
     size: Schema.Finite.annotate({ description: "The file's size in bytes." }),
+    ...saidOfFile,
   }),
   Schema.Struct({
     path: Schema.String.annotate({ description: 'The path of the file.' }),
     relativePath,
     pruned: Schema.String.annotate({ description: 'What a prune of the run said of it, in words.' }),
     prunedAt: Schema.String.annotate({ description: 'When it was pruned, an ISO 8601 time.' }),
+    ...saidOfFile,
   }),
   Schema.Struct({
     path: Schema.String.annotate({ description: 'The path of the file, where nothing more is known of it.' }),
     relativePath,
+    ...saidOfFile,
   }),
 ]);
 

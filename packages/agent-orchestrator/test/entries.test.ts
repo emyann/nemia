@@ -212,6 +212,7 @@ const PINNED: Record<string, string[]> = {
     'stepTold',
     'stepTries',
     'stepTry',
+    'pairedTries',
     'recordOf',
     'concludedOf',
     'STEP_TRANSCRIPT',

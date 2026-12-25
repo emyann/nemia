@@ -464,6 +464,7 @@ test("an agent answers a gate's questions over the port as the tools say: decide
   }
   const approve = tools.find((t) => t.name === 'approve')?.inputSchema.properties ?? {};
   assert.ok('off' in approve, 'approve takes off: an approval taken back, as nemia approve --off');
+  assert.ok('files' in approve, 'approve takes the answers of a gate that lists files, as --accept-file and --decline-file');
   const retry = tools.find((t) => t.name === 'retry')?.inputSchema;
   assert.ok('off' in (retry?.properties ?? {}), 'retry takes off: a try or a round taken back, as nemia retry --off');
   assert.ok(!(retry?.required ?? []).includes('mode'), 'retry asks no way of a take-back: mode is optional');

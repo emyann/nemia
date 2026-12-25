@@ -308,9 +308,16 @@ function KeyInput({
   );
 }
 
+/** A `gate` that is a map, as its line in the step's file: the role that answers it, the files that need a yes, or both. */
+function gateText({ role, files }: Exclude<NonNullable<WorkflowStepSpec['gate']>, true>) {
+  const named = role === undefined ? [] : [`role: ${role}`];
+  const asked = files === undefined ? [] : [`files: { paths: [${files.paths.join(', ')}], changes: [${files.changes.join(', ')}] }`];
+  return `{ ${[...named, ...asked].join(', ')} }`;
+}
+
 /**
- * The `gate` key's control: a box, on for a gate in either form. A gate that names a role says it, and keeps it until the box is cleared:
- * the role is written in the step's file.
+ * The `gate` key's control: a box, on for a gate in any form. A gate that names a role or files says them, and keeps them until the box is
+ * cleared: they are written in the step's file.
  */
 function GateKey({
   field,
@@ -321,7 +328,7 @@ function GateKey({
   value: WorkflowStepSpec['gate'];
   onGate: (value: WorkflowStepSpec['gate']) => void;
 }) {
-  const said = value !== null && value !== true ? `{ role: ${value.role} }` : field.choices![0];
+  const said = value !== null && value !== true ? gateText(value) : field.choices![0];
   return (
     <Checkbox isSelected={value !== null} onChange={(checked) => onGate(checked ? true : null)}>
       <span className="font-mono text-body-small wrap-anywhere">
@@ -401,8 +408,8 @@ function givenText(key: keyof WorkflowStepSpec, value: WorkflowStepSpec[keyof Wo
     ? value.join(', ')
     : key === 'context' && typeof value === 'number'
       ? contextText(value)
-      : typeof value === 'object' && 'role' in value
-        ? `{ role: ${value.role} }`
+      : typeof value === 'object' && !('length' in value)
+        ? gateText(value)
         : String(value);
   return `${text} — ${agent}'s`;
 }

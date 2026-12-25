@@ -196,7 +196,7 @@ const TYPES: Readonly<Record<KeyKind, { is: (value: unknown) => boolean; said: s
     flag: { is: (v: unknown) => typeof v === 'boolean', said: 'true or false' },
     gate: {
       is: (v: unknown) => typeof v === 'boolean' || (typeof v === 'object' && !Array.isArray(v)),
-      said: 'true, or a map naming the role that answers it, such as { "role": "signer" }',
+      said: 'true, or a map naming the role that answers it, the files that need a yes, or both, such as { "role": "signer", "files": { "paths": ["docs/**"], "changes": ["modified"] } }',
     },
   };
 })();

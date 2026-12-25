@@ -103,6 +103,51 @@ export const Unset: Story = {
   },
 };
 
+/** The form cut to a step's gate. */
+const GATE_FORM: KeyForm = {
+  ...FORM,
+  keys: [{ key: 'gate', meaning: 'A person approves the step before what follows.', kind: 'gate', choices: ['true'], byHarness: null }],
+};
+
+/** A step gated on a role and on files, as its file writes them. */
+const gatedStep = {
+  ...stepOf(null, null),
+  spec: { ...UNSET, gate: { role: 'signer', files: { paths: ['docs/**', 'site/pages/**'], changes: ['modified', 'removed'] } } },
+} satisfies DraftStep as DraftStep;
+
+/** The form over a draft of the gated step, in a box `width` wide. */
+function GateDrafted({ width }: { width: number }) {
+  const [steps, setSteps] = useState([gatedStep]);
+  const [step] = steps as [DraftStep];
+  return (
+    <div data-width={width} style={{ maxWidth: width }}>
+      <StepForm
+        step={step}
+        steps={steps}
+        form={GATE_FORM}
+        schemas={[]}
+        refused={null}
+        layers={null}
+        update={(change) => setSteps(change)}
+        onRemoved={() => undefined}
+      />
+    </div>
+  );
+}
+
+/** The gate's box is on, says the role and the files, and stays inside its column. */
+const saysTheGate: Story['play'] = async ({ canvasElement }) => {
+  const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
+  await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  await expect(within(box).getByRole('checkbox', { name: /role: signer.*docs\/\*\*.*modified, removed/ })).toBeChecked();
+};
+
+/** A gate that names a role and files says both, on one line where there is room. */
+export const Gated: Story = { render: () => <GateDrafted width={900} />, play: saysTheGate };
+
+/** The same gate in a narrow column: its line wraps, whole. */
+export const GatedNarrow: Story = { render: () => <GateDrafted width={300} />, play: saysTheGate };
+
 /** The form of a step with an agent, cut to its skills: a key of the kind `skills`, which the step sets itself, in its policy layer. */
 const SKILLS_FORM: KeyForm = {
   ...FORM,

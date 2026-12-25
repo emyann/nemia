@@ -7,6 +7,7 @@
 import {
   APPROVE_WORDS,
   type Args,
+  declineTyped,
   dollarsOf,
   RETRY_WORDS,
   type RunApproved,
@@ -86,9 +87,18 @@ export const retryLines = (
   const then = stopFirst
     ? 'its harness blocked its session: the next tick stops it, and files the try once it has stopped'
     : 'the next tick files it, once';
-  const words = typed.answered ? ', with your answers' : typed.message !== undefined ? ', with your answer' : '';
+  const words = retryWords(typed);
+  if (looping !== undefined)
+    return [
+      `${typed.runId}  sent back: the next tick files try ${tryNo ?? ''} of ${looping}${words}, then ${typed.step} again`,
+      `   ${file}`,
+    ];
   return [`${typed.runId}  asked: try ${tryNo ?? ''} of ${typed.step} (${how})${words} — ${then}`, `   ${file}`];
 };
+
+/** That a retry carries answers, or words of the person's, said after what it filed. */
+const retryWords = ({ answered, message }: { answered: boolean; message?: string }) =>
+  answered ? ', with your answers' : message !== undefined ? ', with your answer' : '';
 
 /** What a retry asks beside its way, each where it was typed. */
 const askedOf = ({
@@ -193,6 +203,15 @@ export function changesNamed(flag: 'accept' | 'decline', typed: readonly string[
   });
 }
 
+/** The `--decline-file`s given for `step`, each cut at a path its gate lists now; the gate is read only where one was typed. */
+async function declinesOf(command: string, runId: string, step: string, typed: readonly string[]) {
+  if (!typed.length) return [];
+  const run = wholeOf(await asked(command, (c) => c.runs.show({ params: { name: runId }, query: {} })));
+  const gate = run.status.steps?.find((s) => s.name === step)?.gate;
+  const listed = (gate?.files?.items ?? []).map((f) => f.path);
+  return typed.map((value) => ({ ...declineTyped(value, listed), answer: 'decline' as const }));
+}
+
 /** What the next tick files once a step is approved, in words. */
 const thenWords = ({ step, next, hold }: RunApproved) =>
   hold
@@ -211,7 +230,7 @@ const thenWords = ({ step, next, hold }: RunApproved) =>
  * @param answered Whether answers were given with the approval.
  */
 export const approveLines = (approved: RunApproved, runId: string, answered: boolean) => {
-  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined, accepted, hold } = approved;
+  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined, accepted, hold, sentBack } = approved;
   if (takenBack && stray)
     return [
       `${runId}  taken back: a record at the approval of try ${tryNo} of ${step} that read as no approval, set aside as it was — ${loop ? `${step}'s loop waits on you again` : `${step} waits at its gate again`}: nemia approve ${runId} ${step}`,
@@ -220,6 +239,16 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
   if (takenBack && loop)
     return [
       `${runId}  taken back: the acceptance of try ${tryNo} of ${step} as it stands, given at ${approved.at} — its loop waits on you again: nemia retry ${runId} ${step} --round, or nemia approve ${runId} ${step} --message "<why>"`,
+      `   ${file}`,
+    ];
+  if (takenBack && sentBack)
+    return [
+      `${runId}  taken back: the work sent back to ${sentBack.step} — ${step} waits at its gate again: nemia approve ${runId} ${step}`,
+      `   ${file}`,
+    ];
+  if (sentBack)
+    return [
+      `${runId}  sent back: the next tick files try ${sentBack.try} of ${sentBack.step} with your words, then ${step} again`,
       `   ${file}`,
     ];
   if (takenBack)
@@ -245,7 +274,7 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
 
 /**
  * `nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]...
- * [--decline <node>/<name>]... [--message "<words>"]`, or `nemia approve <runId> <step> --off`, an approval taken back.
+ * [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"]`, or `nemia approve <runId> <step> --off`, an approval taken back.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function approve(args: Args) {
@@ -257,6 +286,11 @@ export async function approve(args: Args) {
   const typedBudgets = listArg(args, 'budget');
   const typedAccepts = listArg(args, 'accept');
   const typedDeclines = listArg(args, 'decline');
+  const declinedFiles = listArg(args, 'declineFile');
+  const files = [
+    ...listArg(args, 'acceptFile').map((path) => ({ path, answer: 'accept' as const })),
+    ...(await declinesOf(command, runId, step, declinedFiles)),
+  ];
   const message = textArg(args, 'message');
   const payload = {
     ...(switchArg(args, 'off') ? { off: true } : {}),
@@ -264,6 +298,7 @@ export async function approve(args: Args) {
     ...(typedBudgets.length ? { budgets: budgetsOf(typedBudgets, runId, step) } : {}),
     ...(typedAccepts.length ? { accepted: changesNamed('accept', typedAccepts, runId, step) } : {}),
     ...(typedDeclines.length ? { declined: changesNamed('decline', typedDeclines, runId, step) } : {}),
+    ...(files.length ? { files } : {}),
     ...(await answersOf(command, runId, step, typedAnswers)),
   };
   const approved = await asked(command, (c) => c.runs.approve({ params: { namespace, name: runId, step }, payload }));

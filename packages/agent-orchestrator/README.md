@@ -3292,8 +3292,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   - *The answers.* `wf approve <run> <step>` is a yes to every file listed. `--accept-file <path>` answers one, and then each listed file needs
     an answer; `--decline-file <path>=<words>` alone is a no to that one and a yes to the rest. `wf retry <run> <step> --message
     "<words>"` is a no to every file listed. One no approves nothing: the work goes back by the ask `wf refresh --base --message` writes, to the
-    step the loop before the gate goes back to, or to the gated step where no loop stands before it. No round is spent. Until a pass files it, `wf refresh <run>
-    --base --off` takes it back, or `wf retry <run> <step> --off` where no loop stands before the gate.
+    step the loop before the gate goes back to, or to the gated step where no loop stands before it. No round is spent. Until a pass files it, `wf approve <run>
+    <step> --off` takes it back, the yeses given with it too.
   - *What is kept.* A yes is of a path and its content, a removal being one, and is kept on the gated step's record (`filesAccepted`) once
     its approval is spent or its send-back filed. After a rework the gate lists only what is not accepted at its present content.
   - *A branch that moves after the yes.* An approval that covers what the branch holds now stands; one that does not is spent, and the gate

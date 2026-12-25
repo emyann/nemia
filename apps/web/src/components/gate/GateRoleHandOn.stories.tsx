@@ -14,7 +14,7 @@ const meta: Meta<typeof RoleLine> = {
   title: 'Run/GateRoleHandOn',
   component: RoleLine,
   tags: ['network', 'overlay'],
-  args: { holders: [user('owner'), user('kim')], viewer: 'owner', width: 640 },
+  args: { holders: [user('owner'), user('kim')], viewer: 'owner', width: 640, tall: true },
   parameters: { msw: roleHandlers(['kim', 'lee', 'sam']) },
   beforeEach: binds([user('kim')]),
 };

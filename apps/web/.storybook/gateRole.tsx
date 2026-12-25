@@ -30,8 +30,8 @@ export const binds = (subjects: RoleSubject[]) => () => {
   puts.length = 0;
 };
 
-/** What a story draws: who holds the role (none served, as in a list's item, where it is null), who looks, and the width. */
-export type RoleArgs = { holders: RoleSubject[] | null; viewer: string; width: number };
+/** What a story draws: who holds the role (none served, as in a list's item, where it is null), who looks, and the width; `tall`, on a ground as tall as the window. */
+export type RoleArgs = { holders: RoleSubject[] | null; viewer: string; width: number; tall?: boolean };
 
 /** Who is signed in, as the api says it. */
 export const signedIn = (username: string) =>
@@ -42,7 +42,7 @@ export const signedIn = (username: string) =>
   }) satisfies SelfSubjectReview;
 
 /** The line at `width`: its holders are `holders`, and once the story put the binding, the owner, who always holds it, and its users. */
-export function RoleLine({ holders, viewer, width }: RoleArgs) {
+export function RoleLine({ holders, viewer, width, tall = false }: RoleArgs) {
   const now = useSyncExternalStore(subscribe, () => bound);
   const [client] = useState(() => {
     const made = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -53,7 +53,7 @@ export function RoleLine({ holders, viewer, width }: RoleArgs) {
   const said = puts.length > 0 ? [user('owner'), ...kept] : holders;
   return (
     <QueryClientProvider client={client}>
-      <div data-role-room style={{ width, maxWidth: '100%' }}>
+      <div data-role-room className={tall ? 'min-h-120' : undefined} style={{ width, maxWidth: '100%' }}>
         <GateRole run={{ id: 'r-1', factory: FACTORY }} role={{ name: 'signer', ...(said === null ? {} : { holders: said }) }} />
       </div>
     </QueryClientProvider>

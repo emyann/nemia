@@ -9,7 +9,7 @@ import type { BaseFileVerdict, BaseLooked } from '../../contracts/base-file.cont
 import type { Handled } from '../command/entry.verb.ts';
 import type { PathAt, PlaceOutcome } from '../place/place.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { isRepositoryRun, type RepositoryRun } from '../record/record.ts';
+import { isRepositoryRun } from '../record/record.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { runFound } from '../runs/runs.store.ts';
 import { baseFileVerdict } from './base-file.ts';
@@ -19,22 +19,39 @@ const BaseFileInput = Schema.Struct({ name: Schema.String, file: Schema.String }
 type BaseFileInput = typeof BaseFileInput.Type;
 
 /** The most bytes a read serves: what a file given to Nemia may be. */
-const MOST = Number(FILE_LIMIT);
+export const MOST = Number(FILE_LIMIT);
 
-/** What a run's place said of the file: how the base stood, what is at the path where it was read, and its words where it was not. */
+/** What a run's place said of the file: how the commit stood, what is at the path where it was read, and its words where it was not. */
 type Seen = { readonly looked: BaseLooked; readonly at?: PathAt; readonly said?: string };
 
-/** What the place's `outcome` says of `file` at the base of `run`. */
-const seenIn = (outcome: PlaceOutcome<'read'>, run: RepositoryRun, file: string) => {
+/**
+ * What the place's answer says of one path at one commit.
+ * @param outcome What the place answered to a `read` that asked that path at that commit.
+ * @param commit The commit it was asked at.
+ * @param file The path, from the repository's root.
+ */
+export const seenIn = (outcome: PlaceOutcome<'read'>, commit: string, file: string) => {
   if ('unread' in outcome) return { looked: { base: 'unheard' }, said: outcome.unread.said } satisfies Seen as Seen;
   if ('refused' in outcome) return { looked: { base: 'unreadable' }, said: outcome.refused } satisfies Seen as Seen;
-  const at = outcome.answer.at[run.baseRef]?.[file];
+  const at = outcome.answer.at[commit]?.[file];
   if (at === undefined) return { looked: { base: 'unreadable' } } satisfies Seen as Seen;
   return { looked: { base: 'read', at: at.kind, size: at.kind === 'file' ? at.size : 0 }, at } satisfies Seen as Seen;
 };
 
+/**
+ * The run `name`, or `NotFound` where the store has none.
+ * @param name The run's id.
+ */
+export const runNamed = Effect.fnUntraced(function* (name: string) {
+  const run = yield* runFound(name);
+  if (run) return run;
+  return yield* Effect.fail(
+    new NotFound({ message: `No run '${name}' in this store: nemia get runs lists the runs it has.`, details: { kind: 'Run', name } }),
+  );
+});
+
 /** What the refusal of a read that serves nothing says, and its cause. */
-type Refusing = { readonly why: string; readonly cause: StatusCause };
+export type Refusing = { readonly why: string; readonly cause: StatusCause };
 
 /** Each verdict that refuses, in its words: `base` the run's recorded base, `said` the place's own words where it gave any. */
 const REFUSING: {
@@ -70,16 +87,13 @@ const REFUSING: {
 export const BASE_FILE: Handled<{ file: Uint8Array } | { unheard: string }, BaseFileInput> = {
   input: BaseFileInput,
   handler: Effect.fnUntraced(function* ({ name, file }: BaseFileInput) {
-    const run = yield* runFound(name);
-    if (!run)
-      return yield* Effect.fail(
-        new NotFound({
-          message: `No run '${name}' in this store: nemia get runs lists the runs it has.`,
-          details: { kind: 'Run', name },
-        }),
-      );
+    const run = yield* runNamed(name);
     const seen: Seen = isRepositoryRun(run)
-      ? seenIn(yield* (yield* PlaceService).ask('read', { repo: run.repo, at: [run.baseRef], paths: [file], most: MOST }), run, file)
+      ? seenIn(
+          yield* (yield* PlaceService).ask('read', { repo: run.repo, at: [run.baseRef], paths: [file], most: MOST }),
+          run.baseRef,
+          file,
+        )
       : { looked: { base: 'none' } };
     const verdict = baseFileVerdict(seen.looked, MOST);
     if (verdict === 'unheard') return { unheard: seen.said ?? 'its place gave no answer' };

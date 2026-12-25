@@ -1,9 +1,11 @@
 /**
  * A gate that asks a yes for each file a run's branch changes (`gate: { files: { paths, changes } }`): which files are still owed one
  * (`filesOwed`), whether answers are taken (`fileAnswersRefused`) and what they come to (`filesAnswered`), whether an approval still covers
- * the branch (`approvalCovers`), each proved by `contracts/gate-files.contract.ts`; and what follows of them on a run: when the gate holds
- * nothing (`noFileOwed`), the branch it reads (`gateBranchOf`), the loop its no goes to (`loopBefore`), and the yeses kept (`filesKept`,
- * `approvalsKept`). Its reads and writes are `gate-files.verb.ts`'s and `answers.verb.ts`'s. Pure.
+ * the branch (`approvalCovers`), each proved by `contracts/gate-files.contract.ts`; whether one of them may be read at a commit
+ * (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`); and what follows of them on a run: when the gate holds nothing
+ * (`noFileOwed`), the branch it reads (`gateBranchOf`), the loop its no goes to (`loopBefore`), the yeses kept (`filesKept`,
+ * `approvalsKept`), and the list as it is served (`gateFilesServed`). Its reads and writes are `gate-files.verb.ts`'s,
+ * `gate-file.verb.ts`'s and `answers.verb.ts`'s. Pure.
  */
 import type {
   ApprovalCovers,
@@ -16,6 +18,8 @@ import type {
 import { tryOf, type Approval, type Run, type StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/index.ts';
+import { typeOf } from '../resource/index.ts';
+import type { GateFileAskedOf } from '../../contracts/gate-file-asked.contract.ts';
 
 /**
  * The files of a branch still owed a yes: each it changed that the gate names and asks about, at no content accepted.
@@ -66,6 +70,19 @@ export const filesAnswered: FilesAnsweredOf = (listed, answers) => {
  */
 export const approvalCovers: ApprovalCovers = (owed, accepted) =>
   owed.every((o) => accepted.some((a) => a.path === o.path && a.content === o.content));
+
+/**
+ * Whether one file may be read at a commit for the person who answers the gate: only one the gate lists, at the base or at the branch as
+ * the gate read them.
+ * @param read What was read of the gate's files, null where nothing is.
+ * @param path The file's path from the repository's root.
+ * @param at The commit it is asked at.
+ */
+export const gateFileAsked: GateFileAskedOf = (read, path, at) => {
+  if (read === null) return 'unread';
+  if (!read.owed.some((f) => f.path === path)) return 'unlisted';
+  return at === read.base || at === read.head ? 'asked' : 'moved';
+};
 
 /**
  * Whether the gate of `step` asks a yes for files alone and none is owed one: a pass read them for the task the step is on, and each is
@@ -187,9 +204,13 @@ export const declinedWords = (gate: string, message: string | undefined, decline
     ...declined.map((f) => `- ${f.path}${f.message === undefined ? '' : `: ${f.message.trim()}`}`),
   ].join('\n');
 
+/** Where the api serves a file a gate lists as it is at a commit (`steps.gateFile`), so an address is of one content. */
+const gateFileUrl = (run: string, step: string, path: string, at: string) =>
+  `/api/runs/${encodeURIComponent(run)}/steps/${encodeURIComponent(step)}/gate/files/${encodeURIComponent(path)}?at=${encodeURIComponent(at)}`;
+
 /**
  * The files a gate asks about, as the Run object and `nemia decide` serve them: each still owed a yes or accepted by the approval that
- * stands, or why they are not read. Undefined for a gate that asks about no file.
+ * stands, with where it is read before and after, or why they are not read. Undefined for a gate that asks about no file.
  * @param run The run's record.
  * @param step The gated step.
  * @param approval The approval of the try the step is on, undefined where none stands.
@@ -200,10 +221,17 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
   const read = filesReadOf(record);
   const unread = record?.gateFilesUnread;
   const yes = approval?.files ?? [];
+  const readAt = (path: string, at: string | undefined) => (at === undefined ? null : gateFileUrl(run.id, step.name, path, at));
   return {
     base: read?.base ?? null,
     head: read?.head ?? null,
-    items: (read?.owed ?? []).map((f) => ({ ...f, accepted: yes.some((a) => a.path === f.path && a.content === f.content) })),
+    items: (read?.owed ?? []).map((f) => ({
+      ...f,
+      kind: typeOf(f.path).kind,
+      before: f.change === 'added' ? null : readAt(f.path, read?.base),
+      after: f.change === 'removed' ? null : readAt(f.path, read?.head),
+      accepted: yes.some((a) => a.path === f.path && a.content === f.content),
+    })),
     message:
       read !== undefined
         ? null

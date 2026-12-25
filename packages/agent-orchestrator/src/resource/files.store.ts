@@ -8,6 +8,7 @@ import { artifactsDir, statUnder } from '../record/record.store.ts';
 import { artifactPlace, filesPrunedWords, GIVEN, HANDED_CLOSEOUT, isRepositoryRun, type Run } from '../run.ts';
 import type { ArtifactKind, BeforeFrom } from 'objects';
 import { isFilePath } from '../artifacts/artifacts.ts';
+import { typeOf } from './file-type.ts';
 import type { Closeout } from '../closeout/index.ts';
 
 /**
@@ -52,34 +53,6 @@ export function valueOf(v: { name: string; value: string }) {
   return { name: v.name, value: v.value, link };
 }
 
-/**
- * By extension: the type a file is served with, and what the board does with it. Text a step wrote is shown as text. An HTML or a script
- * file among it is an agent's text too: as `text/plain`, a tab shows it rather than running it on the board's origin.
- */
-const TYPES: Record<string, { type: string; kind: ArtifactKind }> = {
-  '.png': { type: 'image/png', kind: 'image' },
-  '.jpg': { type: 'image/jpeg', kind: 'image' },
-  '.jpeg': { type: 'image/jpeg', kind: 'image' },
-  '.gif': { type: 'image/gif', kind: 'image' },
-  '.webp': { type: 'image/webp', kind: 'image' },
-  '.avif': { type: 'image/avif', kind: 'image' },
-  '.svg': { type: 'image/svg+xml', kind: 'image' },
-  '.json': { type: 'application/json; charset=utf-8', kind: 'text' },
-  '.pdf': { type: 'application/pdf', kind: 'other' },
-  ...Object.fromEntries(
-    ['.txt', '.md', '.log', '.csv', '.tsv', '.yaml', '.yml', '.xml', '.html', '.diff', '.patch', '.ts', '.tsx', '.js', '.css', '.sh'].map(
-      (ext) => [ext, { type: 'text/plain; charset=utf-8', kind: 'text' as const }],
-    ),
-  ),
-};
-
-/**
- * The type the file `name` is served with, by its extension, and what the board does with it; an unknown one is bytes, linked.
- * @param name The file's name.
- */
-export const typeOf = (name: string) =>
-  TYPES[path.extname(name).toLowerCase()] ?? { type: 'application/octet-stream', kind: 'other' as const };
-
 /** What each file route says of the path it takes: from where it reads, and where a path it serves is found. */
 const ROUTE_WORDS = {
   step: {
@@ -90,13 +63,18 @@ const ROUTE_WORDS = {
     under: "a file of the run's repository, from its root",
     find: 'Ask GET /api/runs/<run>/base/files/<file> with the path as the repository has it, encoded whole as one segment, its `/` as `%2F`.',
   },
+  gate: {
+    under: "a file the step's gate lists, from the repository's root",
+    find: "GET /api/runs/<run> lists the files of each step's gate, each with the address its `before` and its `after` are read at.",
+  },
 } as const;
 
 /**
  * Why a path is not one the file routes serve, or null when it is (`isFilePath`): an absolute path, one with a `..`, a backslash or a NUL
  * in it, or an empty part, is refused before the disk is touched or the place is asked.
  * @param rel The path the route was asked for, from where it reads.
- * @param route Which route was asked, whose words the refusal says: a step's folder (`step`) or a run's base (`base`).
+ * @param route Which route was asked, whose words the refusal says: a step's folder (`step`), a run's base (`base`)
+ *   or a gate's files (`gate`).
  */
 export function refusedPath(rel: string, route: keyof typeof ROUTE_WORDS) {
   if (!isFilePath(rel)) {

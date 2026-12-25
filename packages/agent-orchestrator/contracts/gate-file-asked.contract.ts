@@ -16,9 +16,7 @@ export type GateFileAsked = 'asked' | 'unread' | 'unlisted' | 'moved';
 /** Whether the gate lists a file at `path`. */
 const lists = (read: Pick<GateFilesRead, 'owed'>, path: string) => read.owed.some((f) => f.path === path);
 
-const gateFileAskedSpec = spec<
-  (read: Pick<GateFilesRead, 'base' | 'head' | 'owed'> | null, path: string, at: string) => GateFileAsked
->({
+const gateFileAskedSpec = spec<(read: Pick<GateFilesRead, 'base' | 'head' | 'owed'> | null, path: string, at: string) => GateFileAsked>({
   ensures: {
     unreadIsTheGates: {
       description: 'Nothing is said of the file exactly where the gate has no files read',

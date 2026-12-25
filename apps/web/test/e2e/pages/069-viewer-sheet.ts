@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { fed, photograph, themeOf, openedPart } from '../board.ts';
-import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
+import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredRun, OUT, store, taskJournalDropped } from '../world.ts';
@@ -21,50 +21,59 @@ function viewing(page: Page, step: string, file: string) {
   if (view !== `${step}/${file}`) throw new Refused(`the address names ${step}/${file} as the file viewed — it says view=${view}`);
 }
 
+/** The name a change is called by, and the path of its after. */
+const [FIRST, SECOND] = SHAPED.changes.map(({ stem }) => ({ name: stem, path: `${stem}-after.png` }));
+
+/** Refuses unless the pair shown in `holder`'s frame is compared, its two pictures drawn. */
+async function comparedIn(holder: Locator, where: string) {
+  const pair = holder.locator('[data-pair-state="compared"]');
+  await expectVisible(pair, `${where} compares the pair`);
+  await expectCount(pair.locator('img'), 2, `${where} draws its before and its after`);
+}
+
 export default {
   /**
-   * A file a step gave opens in the viewer's sheet, a place of the address: SHAPED's `build` named a picture and a markdown note and left a
-   * JSON and a log in its artifacts folder. Its picture's thumbnail, pressed, sets `?view=build/<name>`, the picture's path from the
-   * step's folder, and the sheet draws the picture; Next goes to the step's next file, in the order the sheet steps through them (the
-   * named, then the folder's), each drawn by its kind — the note as markdown, the JSON as JSON, the log as a log — the address following;
-   * and Back closes the sheet, its key gone from the address. SHAPED is written for the visit and taken back.
+   * A step's files are looked at in one frame, in its panel, wide and at its gate: SHAPED's `build`, waiting at a gate, named two changes,
+   * a picture and a note. Its Gave compares the first change; Open wide sets `?view=build/<name>`, the after's path from the step's folder,
+   * and the sheet compares it at the window's width. The right arrow, with no press first, shows the next file and the address follows;
+   * one Back closes the sheet and leaves the page, no file in its address. And on the run's page the gate shows the same frame before
+   * its questions. SHAPED is written for the visit and taken back.
    */
   name: 'viewer-sheet',
   route: '/runs',
   expect: async (page) => {
-    const written = writeShaped(store!);
+    const written = writeShaped(store!, { gated: true });
     const { id, step } = SHAPED;
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const gave = (await openedPart(page, step)).locator('[data-part-gave="L"]');
-      const thumb = gave.locator(`a[data-opens-view="${SHAPED.named.picture}"]`);
-      await expectVisible(thumb.locator('img'), `${step}'s picture is drawn in its Gave as a thumbnail`);
-      await thumb.click();
-      const picture = sheetOn(page, step, SHAPED.named.picture);
-      await expectVisible(picture, 'the thumbnail opens the sheet on its picture');
-      viewing(page, step, SHAPED.named.picture);
-      await expectDrawn(picture.locator('img[data-viewer="picture"]'), 'and the sheet draws the picture');
+      const gate = page.locator('[data-gate-section="files"]').first();
+      await comparedIn(gate, "the gate on the run's page");
       await settled(page);
-      await photograph(page, path.join(OUT, `viewer-sheet-picture-${await themeOf(page)}.png`));
+      await photograph(page, path.join(OUT, `viewer-sheet-gate-${await themeOf(page)}.png`));
 
-      const kinds: Array<[string, string, string]> = [
-        [SHAPED.named.markdown, 'markdown', 'Notes'],
-        [SHAPED.unnamed.json, 'json', 'widgets'],
-        [SHAPED.unnamed.log, 'log', 'built the widgets'],
-      ];
-      for (const [name, viewer, says] of kinds) {
-        await page.locator('[data-viewer-sheet] a[data-viewer-step="next"]').click();
-        const sheet = sheetOn(page, step, name);
-        await expectVisible(sheet, `Next goes to ${name}, the step's next file`);
-        viewing(page, step, name);
-        await expectVisible(sheet.locator(`[data-viewer="${viewer}"]`, { hasText: says }), `${name} is drawn as ${viewer}`);
-        await settled(page);
-        await photograph(page, path.join(OUT, `viewer-sheet-${viewer}-${await themeOf(page)}.png`));
-      }
+      const gave = (await openedPart(page, step)).locator('[data-part-gave="L"]');
+      await comparedIn(gave, `${step}'s Gave`);
+      await expectVisible(gave.getByText('2 changes · 5 pictures · 1 text'), 'and counts what it named');
+      const before = page.url();
+      await settled(page);
+      await photograph(page, path.join(OUT, `viewer-sheet-panel-${await themeOf(page)}.png`));
+      await gave.getByRole('link', { name: 'Open wide', exact: true }).click();
+      const wide = sheetOn(page, step, FIRST.path);
+      await comparedIn(wide, 'the sheet');
+      viewing(page, step, FIRST.path);
+      await settled(page);
+      await photograph(page, path.join(OUT, `viewer-sheet-wide-${await themeOf(page)}.png`));
+
+      await page.keyboard.press('ArrowRight');
+      const next = sheetOn(page, step, SECOND.path);
+      await comparedIn(next, 'the right arrow shows the next change, which');
+      await expectVisible(next.locator('[data-file-line]', { hasText: SECOND.name }), 'and says its name');
+      viewing(page, step, SECOND.path);
+
       await page.goBack();
-      await expectCount(page.locator('[data-viewer-sheet]'), 0, 'Back closes the sheet');
-      if (new URL(page.url()).searchParams.has('view')) throw new Refused(`closed, the address names no file — it is ${page.url()}`);
+      await expectCount(page.locator('[data-viewer-sheet]'), 0, 'one Back closes the sheet');
+      if (page.url() !== before) throw new Refused(`closed, the page is where it was, ${before} — it is ${page.url()}`);
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);

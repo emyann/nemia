@@ -94,6 +94,15 @@
       ]
     },
     {
+      "term": "Path kind",
+      "meaning": "what a commit holds at a path, as a place reads it (the place's `read` verb): a file, a directory, a link, which is never followed, other (a repository recorded inside this one), or absent.",
+      "type": "PathKind",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of a commit, which never changes"
+      }
+    },
+    {
       "term": "Follow stopped",
       "meaning": "why a follow of a checkout moved nothing: its branch was left as it is, or its remote could not be read.",
       "type": "FollowStopped",

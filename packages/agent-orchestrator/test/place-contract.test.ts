@@ -31,6 +31,14 @@ const LIES: { readonly [V in PlaceVerb]: (answer: PlaceAnswers[V]) => PlaceAnswe
   make: (answer) => ({ ...answer, conflicts: [] }),
   beside: () => ({ beside: [] }),
   handoff: () => ({ commit: null }),
+  read: (answer) => ({
+    at: Object.fromEntries(
+      Object.entries(answer.at).map(([rev, paths]) => [
+        rev,
+        paths && Object.fromEntries(Object.keys(paths).map((path) => [path, { kind: 'absent' as const }])),
+      ]),
+    ),
+  }),
   report: (answer) => ({ ...answer, files: Object.fromEntries(Object.keys(answer.files).map((branch) => [branch, []])) }),
   standing: (answer) => ({ ...answer, tips: Object.fromEntries(Object.entries(answer.tips).slice(1)) }),
   trial: (answer) => ({ ...answer, trials: answer.trials.map(() => ({ clean: true })) }),

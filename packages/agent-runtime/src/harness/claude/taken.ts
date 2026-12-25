@@ -175,8 +175,8 @@ const replacementSettled = (sessionFolder: string) => {
 /**
  * The config folder the session of `r` runs under made ready on the host, before it starts. A walled one's own is made anew, holding the
  * trust the host's folder holds, no server and no other key, and the conversation it resumes: the one in the folder it had already, for a
- * session taken up again, else the host's. It is made beside, and put in place by two renames, so one cut short at any point loses no conversation. A session of
- * no wall runs under its harness folder, prepared as it is (`claudeFolderPrepared`). Throws where the folder cannot be written.
+ * session taken up again, else the host's. It is made beside, and put in place by two renames, so one cut short at any point loses no
+ * conversation. A session of no wall runs under its harness folder, prepared as it is (`claudeFolderPrepared`). Throws where the folder cannot be written.
  * @param r The spawn request the session is started on.
  * @param resumed The Claude Code session it resumes; the request's own unless given.
  */

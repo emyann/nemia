@@ -51,6 +51,9 @@ import { placeOver, unreadBy } from './place-over.ts';
 import { advanceRun, cancelRun, forgetRun, prune, retryRun, runsForgetting, startRun, runWith } from '../src/runner.ts';
 import { stepsNow } from './steps-now.ts';
 
+import { execTaskId } from '../src/exec/exec.ts';
+import { installTaskId } from '../src/workspace/install.ts';
+import { runCache } from '../src/record/places.store.ts';
 import { runTasks } from '../src/record/record.ts';
 import { LINE_NAME } from '../src/run.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
@@ -389,8 +392,22 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     const wt = runRecord(ROOT, run.id).steps.implement.workspace!;
     board().settle(`${run.id}-implement`, 'failed');
     await pass(run.id);
+    const beside = [installTaskId(run, wt, 1), execTaskId(run.id, 1)];
+    for (const id of beside) {
+      await Effect.runPromise(e().file({ id, harness: 'command', brief: 'npm ci', cwd: wt }));
+      board().settle(id, 'succeeded');
+    }
+    const installs = { [wt]: { task: beside[0], filed: 1, told: true, because: 'node_modules' } };
+    plantRun(ROOT, run.id, JSON.stringify({ ...(JSON.parse(runText(ROOT, run.id) ?? '') as object), installs }));
+    fs.mkdirSync(path.join(runCache(ROOT, run.id), 'npm'), { recursive: true });
     const forgot = await program({ deleteBranches: true, forceUnmerged: true });
     assert.deepEqual([forgot.kind, forgot.removed], ['forgotten', [wt]]);
+    assert.deepEqual(
+      beside.filter((id) => !forgot.engine?.forgotten.includes(id)),
+      [],
+      'its installs and the lines asked in it go with it',
+    );
+    assert.equal(fs.existsSync(runCache(ROOT, run.id)), false, 'and the cache they wrote');
     assert.deepEqual(
       forgot.branches.map((f) => [f.branch, f.deleted]),
       [[`wf/${run.id}/${LINE_NAME}`, true]],

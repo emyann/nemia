@@ -55,6 +55,11 @@ wherever the machine can; whether a session may start where it cannot is asked o
 A factory's programs and the machine's own jobs (a need's fix, a server's upgrade) run on the host backend always, by the engine's harness
 map alone (`privileged`, `HARNESSES` in `packages/agent-orchestrator/src/runtime-client.ts`).
 
+A branch's own code never runs there. What the daemon installs for a run (`src/workspace/install.verb.ts`) and the line a program needs
+run in a run's folder (`POST /api/namespaces/{ns}/runs/{name}/exec`, `nemia exec`, `src/exec/exec.verb.ts`) are tasks on the `command`
+harness, walled as a check is: the folder and a cache of the run's own written, the network open, no sign-in and an empty home. A program
+keeps what needs its sign-in, the commit and the push, and hands over the rest.
+
 **Above the runtime by design**: run slots, worktrees, a run's setup, where a run's branch stands, what a check means, budgets across tries, gates, the
 inbox, factories, stats, agent definitions.
 

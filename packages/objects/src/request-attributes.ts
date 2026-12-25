@@ -51,6 +51,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'runs.route': at('create', 'runs', 'route', 'route'),
   'runs.condition': at('update', 'runs', 'conditions', 'condition'),
   'runs.duty': at('update', 'runs', 'conditions', 'condition'),
+  'runs.exec': at('create', 'runs', 'exec', 'exec'),
   'runs.say': at('create', 'runs', 'say', 'say'),
   'runs.show': at('get', 'runs', null, 'get'),
   'runs.record': at('get', 'runs', 'record', 'record'),

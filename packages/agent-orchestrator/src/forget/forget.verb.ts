@@ -47,6 +47,8 @@ import { RunDoor, runsKept } from '../runs/runs.store.ts';
 import { UngrantedDoor } from '../role/ungranted.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { execTasks } from '../exec/exec.verb.ts';
+import { ownInstallTasks } from '../workspace/index.ts';
 
 /** A run's answer when nothing of its worktrees or branches was touched, afresh on each call. */
 const nothing = () =>
@@ -129,7 +131,7 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
     return unread;
   }
   const place = read && 'inventory' in read ? read : undefined;
-  const taskIds = forgottenIds(run);
+  const taskIds = yield* forgottenIds(e, run);
   yield* (yield* RunDoor).forgetting.write(RunId.read(id), taskIds);
   yield* closeWaitingTasks(e, run, f.views);
   if (!isRepositoryRun(run) || !place) {
@@ -195,9 +197,11 @@ const readForgetting = Effect.fn('readForgetting')(function* (e: Engine, id: str
 
 /**
  * The ids of the engine's tasks `nemia delete runs` forgets of `run` as `readForgetting` adopts it: each task it names
- * (`runTasks`), once.
+ * (`runTasks`), the installs it filed and the commands asked in its folders, once.
  */
-const forgottenIds = (run: Run) => [...new Set(runTasks(run))];
+const forgottenIds = Effect.fnUntraced(function* (e: Engine, run: Run) {
+  return [...new Set([...runTasks(run), ...ownInstallTasks(run), ...(yield* execTasks(e, run.id))])];
+});
 
 /**
  * What `nemia delete runs` would forget of the engine's tasks of each of the runs `runIds`: each read as rm reads it
@@ -212,7 +216,7 @@ export const runsForgetting = Effect.fn('runsForgetting')(function* (runIds: rea
   const uncounted: Array<{ id: string; text: string }> = [];
   for (const id of runIds) {
     const read = yield* Effect.exit(readForgetting(e, id));
-    if (Exit.isSuccess(read)) tasks.set(id, forgottenIds(read.value.run));
+    if (Exit.isSuccess(read)) tasks.set(id, yield* forgottenIds(e, read.value.run));
     else uncounted.push({ id, text: uncountedWords(id, (Cause.squash(read.cause) as Error).message) });
   }
   const all = [...new Set([...tasks.values()].flat())];

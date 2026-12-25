@@ -1,0 +1,12 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: run-exec
+  description: "The landing program, which has the local check run behind the wall."
+spec:
+  roleRef:
+    kind: Role
+    name: run-exec
+  subjects:
+    - kind: Program
+      name: land

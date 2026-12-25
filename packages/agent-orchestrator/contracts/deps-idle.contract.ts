@@ -1,7 +1,7 @@
 /**
  * Whether the daemon clears the installed dependencies (`node_modules`) of a run's worktrees on this sweep, and the clock it keeps of the
  * run (agent-orchestrator, src/forget/prune/prune.ts, `depsIdle`). A run's worktrees keep their checkout; only what an install made goes,
- * and the next filing in the worktree installs it again (`keepWorktreeInstalled`), so clearing loses nothing a run needs.
+ * and the next filing in the worktree installs it again (`treeFor`), so clearing loses nothing a run needs.
  *
  * The clock starts when a sweep first finds the run at rest at a stamp (the revisions of its record, asks and markers,
  * `runs.stamps()`), and stands while every sweep after finds it at rest at that same stamp. A run that moves — a step filed, a try, a

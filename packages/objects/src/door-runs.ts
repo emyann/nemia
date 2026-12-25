@@ -66,6 +66,7 @@ export {
   RunStarted,
   RunStartedFacts,
 } from './run-actions.ts';
+export { ExecEnded, ExecOutput, ExecStreamEvent, RunExec } from './run-actions.ts';
 export {
   RunAssign,
   RunAssigned,

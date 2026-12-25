@@ -47,6 +47,19 @@ Each duty has:
 
 A run keeps the duties its factory had when it started. Add a duty, and only the runs started after it have it.
 
+## Run a branch's code
+
+A program runs on your machine, outside the wall, with your sign-ins. So never run a script, an install or a test of a run's branch in
+the program itself. Ask Nemia to run it inside the wall:
+
+```bash
+nemia exec "$RUN" --workdir "$FOLDER" --timeout 600 'npm ci && npm test'
+```
+
+The command prints what the line prints, and exits with the line's own code. It exits 124 if the line ran past its time, and 125 if the
+line couldn't run or was stopped: treat 125 as no answer, and ask again later. The program needs a role that
+may create `exec` on runs. sdlc ships one, for its landing programs.
+
 ## Find the runs that wait for you
 
 Ask for the runs that owe a duty, by its name:

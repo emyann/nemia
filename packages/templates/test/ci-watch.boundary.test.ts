@@ -519,6 +519,16 @@ test('a land step sent back twice already waits on a person at its third conflic
   );
 });
 
+test('REFUSED: the program runs no refresh itself: where `nemia exec` cannot, nothing is written or pushed and the merge is taken back', () => {
+  const w = world('derived');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const r = pass(runOf(implement(run.run)), conflicting, { NEMIA_EXEC_EXIT: '125' }, ['--wait-on-ci', 'true', ...REFRESH]);
+  assert.deepEqual([r.code, r.written], [0, []], r.err);
+  assert.equal(remoteTip(w), run.tip);
+  assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
+});
+
 /**
  * The run `r-1` as the api serves it once its implement step finished: the land step, a wait node, served the repository's checkout
  * `repo` as its workspace and no branch, its `ci` due.

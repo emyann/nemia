@@ -16,7 +16,7 @@
  * once it has run (`dropInformed`), whatever it did, so the next read judges it again at once. The removal removes a try alone (`RM`'s
  * `onlyTry`), and the removal and the prune fail with what did nothing (`refuses`), which the command line says as a line.
  */
-import { Effect } from 'effect';
+import { Effect, Stream } from 'effect';
 import {
   actorOf,
   APPROVE,
@@ -25,6 +25,8 @@ import {
   concludedOf,
   CONDITION,
   dutyAnswered,
+  execIn,
+  type ExecFollowed,
   dropInformed,
   factoryOrNone,
   HOLD,
@@ -58,7 +60,9 @@ import {
   type RunList,
   type RunApprove,
   type RunConditionWrite,
+  type ExecStreamEvent,
   type RunDutyWrite,
+  type RunExec,
   type RunPrune,
   type RunRefresh,
   type RunRetry,
@@ -412,6 +416,45 @@ const written = (at: At & { readonly step: string; readonly condition: string },
 const dutyWritten = (at: At & { readonly condition: string }, payload: RunDutyWrite) =>
   acted(at, async (s) => ({ duty: await s.inRequest(dutyAnswered({ runId: at.name, duty: at.condition, ...payload, caller: s.caller })) }));
 
+/** A moment of a command followed as its stream's event. */
+const execEvent = (followed: ExecFollowed) =>
+  (followed.kind === 'output'
+    ? { event: 'output', data: JSON.stringify({ stream: followed.stream, text: followed.text }) }
+    : { event: 'ended', data: JSON.stringify(followed.end) }) satisfies ExecStreamEvent;
+
+/**
+ * One line run in a folder of the run (`nemia exec`), by the caller the request is: refused before the stream begins, then what it prints
+ * and how it ended. The stream's end stops the line where it had not ended, so a caller that closes its connection leaves nothing running.
+ */
+const executed = (at: At, payload: RunExec) =>
+  acted(at, async (s) => {
+    const context = await s.inRequest(Effect.context());
+    const followed = await s.inRequest(execIn({ runId: at.name, ...payload, caller: s.caller }));
+    return followed.pipe(
+      Stream.map(execEvent),
+      Stream.catch(() => Stream.empty),
+      Stream.provideContext(context),
+    );
+  });
+
+/** The parts of a run's record the query asks (`RECORD_PARTS`), its record alone where it names none. */
+const recordRead = (name: string, include: Parameters<typeof partsOf>[0]) =>
+  answered(async (s) => {
+    const parts = partsOf(include, RECORD_PARTS, ['record']);
+    const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
+    const run = await found(s.home, name);
+    const clock = parts.includes('timeline') ? await s.inRequest(informed(s, runTimelineOf(run))) : undefined;
+    if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ message: clock.unjudged });
+    return {
+      ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
+      ...(parts.includes('lines')
+        ? { lines: { ...runLines(run), workflowPage: workflowPageOf(run, s.repo, s.home, await treeOf(s, run.factory)) } }
+        : {}),
+      ...(concluded === undefined ? {} : { concluded }),
+      ...(clock === undefined ? {} : { timeline: clock }),
+    };
+  });
+
 export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
   handlers
     .handle('listAll', ({ query }) => page(undefined, query))
@@ -472,24 +515,9 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     )
     .handle('condition', ({ params, payload }) => written(params, payload))
     .handle('duty', ({ params, payload }) => dutyWritten(params, payload))
+    .handle('exec', ({ params, payload }) => executed(params, payload))
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
-    .handle('record', ({ params: { name }, query: { include } }) => {
-      return answered(async (s) => {
-        const parts = partsOf(include, RECORD_PARTS, ['record']);
-        const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
-        const run = await found(s.home, name);
-        const clock = parts.includes('timeline') ? await s.inRequest(informed(s, runTimelineOf(run))) : undefined;
-        if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ message: clock.unjudged });
-        return {
-          ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
-          ...(parts.includes('lines')
-            ? { lines: { ...runLines(run), workflowPage: workflowPageOf(run, s.repo, s.home, await treeOf(s, run.factory)) } }
-            : {}),
-          ...(concluded === undefined ? {} : { concluded }),
-          ...(clock === undefined ? {} : { timeline: clock }),
-        };
-      });
-    })
+    .handle('record', ({ params: { name }, query: { include } }) => recordRead(name, include))
     .handle('decision', ({ params: { runId }, query }) => decisionHandler(runId, query.sensitive, query.diffs)),
 );

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http } from 'msw';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { Picture } from './Picture';
 import { holding } from '../../../.storybook/held';
 import { ON_CARD } from './stories.fixture';
@@ -65,18 +65,22 @@ export const ThumbnailBeingRead: Story = {
 
 /** Loaded: the picture alone. */
 export const Loaded: Story = {
-  args: { src: HELD, alt: 'The plan', label: 'Reading plan.png…', className: 'max-w-full' },
-  play: async ({ canvasElement }) => {
+  args: { src: HELD, alt: 'The plan', label: 'Reading plan.png…', className: 'max-w-full', onEnd: fn() },
+  play: async ({ canvasElement, args }) => {
     await waitFor(() => expect(block(canvasElement)).toBeNull());
+    await expect(args.onEnd).toHaveBeenCalledTimes(1);
+    await expect(args.onEnd).toHaveBeenCalledWith({ width: 240, height: 150 });
     await expect(within(canvasElement).queryByRole('status')).toBeNull();
   },
 };
 
 /** One that cannot be read ends its block, and its words are left. */
 export const Failed: Story = {
-  args: { src: '/api/pictures/gone.png', alt: 'The plan', label: 'Reading plan.png…', className: 'max-w-full' },
-  play: async ({ canvasElement }) => {
+  args: { src: '/api/pictures/gone.png', alt: 'The plan', label: 'Reading plan.png…', className: 'max-w-full', onEnd: fn() },
+  play: async ({ canvasElement, args }) => {
     await waitFor(() => expect(block(canvasElement)).toBeNull());
+    await expect(args.onEnd).toHaveBeenCalledTimes(1);
+    await expect(args.onEnd).toHaveBeenCalledWith(null);
     await expect(within(canvasElement).getByRole('img', { name: 'The plan' })).toBeInTheDocument();
   },
 };

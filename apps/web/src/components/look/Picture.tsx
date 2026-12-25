@@ -1,4 +1,5 @@
-import { useState, type ComponentPropsWithoutRef } from 'react';
+import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import type { PictureSize } from '@/lib/filesFrame';
 import { Skeleton } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { Reading } from './Reading';
@@ -15,16 +16,24 @@ type PictureProps = Omit<ComponentPropsWithoutRef<'img'>, 'src' | 'alt' | 'onLoa
   label?: string;
   /** The picture's own classes. */
   className?: string;
+  /** Told once for each `src`, as its read ends: the picture's own size, or null for one that could not be read. */
+  onEnd?: (size: PictureSize | null) => void;
 };
 
 /**
  * A picture whose place is held by the kit's `Skeleton` until it has loaded. One the browser already holds draws no block, and one that
  * fails ends it, leaving what the browser draws of `alt`.
  */
-export function Picture({ src, alt, label, className, ...img }: PictureProps) {
+export function Picture({ src, alt, label, className, onEnd, ...img }: PictureProps) {
   const [ended, setEnded] = useState<string | null>(null);
   const waits = ended !== src;
-  const end = () => setEnded(src);
+  const told = useRef<string | null>(null);
+  const end = ({ naturalWidth: width, naturalHeight: height }: HTMLImageElement) => {
+    if (told.current === src) return;
+    told.current = src;
+    setEnded(src);
+    onEnd?.(width === 0 ? null : { width, height });
+  };
   return (
     <span
       data-picture-reading={waits || undefined}
@@ -40,13 +49,14 @@ export function Picture({ src, alt, label, className, ...img }: PictureProps) {
         ))}
       <img
         {...img}
+        key={src}
         ref={(node) => {
-          if (node?.complete) end();
+          if (node?.complete) end(node);
         }}
         src={src}
         alt={alt}
-        onLoad={end}
-        onError={end}
+        onLoad={(event) => end(event.currentTarget)}
+        onError={(event) => end(event.currentTarget)}
         className={className}
       />
     </span>

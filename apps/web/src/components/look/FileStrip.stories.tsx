@@ -1,0 +1,110 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import { FileStrip, type FrameFile } from './FileStrip';
+import { NO_PICTURE, ON_CARD, PAGE_BEFORE, PAGE_PICTURE, PHONE_PICTURE } from './stories.fixture';
+
+const KINDS: FrameFile[] = [
+  { id: 'page', kind: 'picture', name: 'page.png', src: PAGE_PICTURE, says: null },
+  { id: 'pair', kind: 'pair', name: 'page at rest', before: PAGE_BEFORE, after: PAGE_PICTURE, says: null },
+  { id: 'phone', kind: 'picture', name: 'phone.png', src: PHONE_PICTURE, says: null },
+  { id: 'notes', kind: 'text', name: 'notes.md', says: null },
+  { id: 'check', kind: 'text', name: 'check.stdout', says: null },
+];
+
+/** Fifty pictures, each at an address of its own. */
+const FIFTY: FrameFile[] = Array.from({ length: 50 }, (_, i) => ({
+  id: `p${i + 1}`,
+  kind: 'picture',
+  name: `page-${i + 1}.png`,
+  src: `${PAGE_PICTURE}#${i + 1}`,
+  says: null,
+}));
+
+/** A strip that shows the file it is told to, in the container its plates are sized by. */
+function Kept({ shown: first, onShow, files, width }: Parameters<typeof FileStrip>[0] & { width: number }) {
+  const [shown, setShown] = useState(first);
+  return (
+    <div style={{ ...ON_CARD, display: 'block', width }}>
+      <div className="@container/files">
+        <FileStrip
+          files={files}
+          shown={shown}
+          onShow={(id) => {
+            onShow(id);
+            setShown(id);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The strip under the files frame: a plate a file, the one shown full and cut. */
+const meta: Meta<typeof FileStrip> = {
+  title: 'Look/FileStrip',
+  component: FileStrip,
+  args: { files: KINDS, shown: 'page', onShow: fn() },
+  render: (args) => <Kept {...args} width={620} />,
+};
+export default meta;
+
+type Story = StoryObj<typeof FileStrip>;
+
+/** The plates of a strip, in their order. */
+const platesOf = (canvasElement: HTMLElement) => [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="carousel-item"]')];
+
+/** What each plate says: its number, and its word where it has no picture. */
+const wordsOf = (canvasElement: HTMLElement) =>
+  platesOf(canvasElement).map((plate) =>
+    ['number', 'word'].flatMap((part) => plate.querySelector(`[data-plate-${part}]`)?.getAttribute(`data-plate-${part}`) ?? []).join(' '),
+  );
+
+/** A picture, a pair with its mark, a markdown note and a log; a press shows a file, and a key held with Ctrl is left to the page. */
+export const EachKind: Story = {
+  play: async ({ canvasElement, args, userEvent }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvasElement.querySelectorAll('img')).toHaveLength(3));
+    await expect(canvasElement.querySelectorAll('[data-pair-mark]')).toHaveLength(1);
+    await expect(wordsOf(canvasElement)).toEqual(['01', '02', '03', '04 md', '05 log']);
+    await userEvent.click(canvas.getByRole('button', { name: 'page at rest' }));
+    await expect(args.onShow).toHaveBeenCalledWith('pair');
+    const press = canvas.getByRole('button', { name: 'page at rest, shown' });
+    await expect(press).toBeVisible();
+    const heard = fn();
+    window.addEventListener('keydown', heard);
+    press.focus();
+    await userEvent.keyboard('{Control>}b{/Control}');
+    window.removeEventListener('keydown', heard);
+    await expect(heard).toHaveBeenCalledWith(expect.objectContaining({ key: 'b', ctrlKey: true }));
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await expect(args.onShow).toHaveBeenCalledTimes(1);
+    await expect(press).toHaveFocus();
+    press.blur();
+  },
+};
+
+/** Fifty files: only the plates near the ones in view have their pictures, and the last one shown is brought into view with its own. */
+export const Fifty: Story = {
+  args: { files: FIFTY, shown: 'p1' },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('img')).not.toBeNull());
+    await expect(canvasElement.querySelectorAll('img').length).toBeLessThan(20);
+    const [first, last] = [platesOf(canvasElement)[0], platesOf(canvasElement)[49]];
+    await expect(last.querySelector('img')).toBeNull();
+    last.querySelector('button')!.click();
+    const strip = canvasElement.querySelector('[data-slot="carousel-scroller"]')!.getBoundingClientRect();
+    await waitFor(() => expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(strip.right));
+    await waitFor(() => expect(last.querySelector('img')).not.toBeNull());
+    await expect(canvasElement.querySelectorAll('img').length).toBeLessThan(50);
+    await expect(first.getBoundingClientRect().right).toBeLessThan(strip.left);
+  },
+};
+
+/** A picture that could not be read: its extension in its place. */
+export const PlateFailed: Story = {
+  args: { files: [KINDS[0], { id: 'gone', kind: 'picture', name: 'gone.png', src: NO_PICTURE, says: null }] },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(wordsOf(canvasElement)).toEqual(['01', '02 png']));
+  },
+};

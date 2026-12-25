@@ -1045,8 +1045,8 @@ function gateKeysOf(step: string, line: string | undefined) {
 }
 
 /**
- * A draft's `gate:` where it is a map, as a Workflow's keys carry it, read and refused as a file's would be. A role, `paths` or `changes` that hold an expression are kept for the load to fill. Undefined for any other value, which is written
- * as given.
+ * A draft's `gate:` where it is a map, as a Workflow's keys carry it, read and refused as a file's would be. A role, `paths` or `changes`
+ * that hold an expression are kept for the load to fill. Undefined for any other value, which is written as given.
  * @param step The step's name, which a refusal names.
  * @param drafted The draft's value of the key.
  */

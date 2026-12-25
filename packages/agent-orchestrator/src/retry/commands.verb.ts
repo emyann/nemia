@@ -3,10 +3,11 @@
  * and the file the ask is written to.
  */
 import { Effect, Schema } from 'effect';
-import { Actor, RunRetry, RETRY_WORDS } from 'objects';
+import { type Actor, RunRetry, RETRY_WORDS } from 'objects';
+import { actorOf, CallerGiven } from '../caller/index.ts';
 import { givenAnswers, recheckAnswerRefusal, typedAnswers, typedOf } from '../question/asked.verb.ts';
 import { messageRefusal, type RetryHow } from './index.ts';
-import { retryRun } from './retry.verb.ts';
+import { retryRun, takeBackTry } from './retry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { roundRun } from '../round/round.verb.ts';
 import { budgetRefusal } from '../status/status.ts';
@@ -55,15 +56,15 @@ function stepRefusal(args: Args) {
 /**
  * What `nemia retry` takes: the run and the step (none for a run's only loop, with `round`), and the ask as the api is sent it
  * (`objects`' `RunRetry`) — its way, a fresh session's model, the words, a raise of its cap, a person's `answers` by title and label, or
- * `round` — with `answer`, the `--answer`s typed at the command line by number and letter; and who asks (`actor`, objects' `Actor`), which
- * the api hands of its caller and the ask keeps — none from the command line.
+ * `round` — with `answer`, the `--answer`s typed at the command line by number and letter; and who asks (`caller`), which
+ * the api hands and the ask keeps as its `actor` — none from the command line.
  */
 export const RetryInput = Schema.Struct({
   runId: Schema.String,
   step: Schema.optionalKey(Schema.String),
   ...RunRetry.fields,
   answer: Schema.optionalKey(Schema.Array(Schema.String)),
-  actor: Schema.optionalKey(Actor),
+  caller: Schema.optionalKey(CallerGiven),
 });
 export type RetryInput = typeof RetryInput.Type;
 
@@ -100,7 +101,7 @@ function askRefusal({ mode, model, answers, check }: RetryInput) {
  * words as typed (`retryRefusal`), and sent to the api the answers and a way that is not continue's are refused here.
  */
 const takenBackOf = Effect.fnUntraced(function* (input: RetryInput) {
-  const { runId, step, actor } = input;
+  const { runId, step, caller } = input;
   yield* checked(
     wordsRefusal({
       runId,
@@ -116,7 +117,7 @@ const takenBackOf = Effect.fnUntraced(function* (input: RetryInput) {
     }),
   );
   if (input.round === true) {
-    const taken = yield* takeBackAsk(runId, 'round', step, actor);
+    const taken = yield* takeBackAsk(runId, 'round', step, caller && actorOf(caller));
     return {
       step: taken.step,
       round: taken.key.n,
@@ -125,7 +126,7 @@ const takenBackOf = Effect.fnUntraced(function* (input: RetryInput) {
       ...(taken.stray ? { stray: true as const } : {}),
     };
   }
-  const taken = yield* takeBackAsk(runId, 'try', step, actor);
+  const taken = yield* takeBackTry(runId, step, caller);
   return {
     step: taken.step,
     try: taken.key.n,
@@ -159,7 +160,8 @@ export const RETRY: Served<
   input: RetryInput,
   handler: Effect.fnUntraced(function* (input: RetryInput) {
     const home = yield* StoreRoot;
-    const { answers, actor, ...flags } = input;
+    const { answers, caller, ...flags } = input;
+    const actor = caller && actorOf(caller);
     yield* checked(retryRefusal(flags) ?? askRefusal(input));
     const { runId, step } = input;
     if (input.off === true) return yield* takenBackOf(input);
@@ -179,7 +181,7 @@ export const RETRY: Served<
         : typed.length
           ? { message: yield* typedAnswers(runId, at, typed, { note: how.message, actor }) }
           : {};
-    const { ask, file, stopFirst } = yield* retryRun(runId, at, { ...how, ...message }, { stopBlocked: true, actor }).pipe(
+    const { ask, file, stopFirst } = yield* retryRun(runId, at, { ...how, ...message }, { stopBlocked: true, caller }).pipe(
       Effect.provideService(StoreRoot, home),
     );
     return { try: ask.try, file, stopFirst, ...hinted };

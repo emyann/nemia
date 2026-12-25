@@ -39,6 +39,9 @@ import { FactoryName } from '../factory/factory.model.ts';
 import { ownAgentRefusal } from '../factory/wiring/own-agent.store.ts';
 import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
+import type { ProposalCaller } from '../caller/index.ts';
+import { rulesOfRoleRef } from '../role/grant.verb.ts';
+import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
@@ -267,10 +270,22 @@ const libraryAddWritten = (factory: string, object: ProposedObject) =>
     return uncounted(object);
   });
 
-/** A Role or a RoleBinding of the factory written or removed through the Role door: the approval already judged who may. */
-const accessWritten = (factory: string, object: ProposedObject) =>
+/**
+ * A Role or a RoleBinding of the factory written or removed through the Role door. The approval already judged who may; what the object does
+ * to a gate that names a role is judged again as it is written (`accessGatesJudged`), since a role may have been given a gate meanwhile.
+ */
+const accessWritten = (factory: string, object: ProposedObject, approver: ProposalCaller | undefined) =>
   Effect.gen(function* () {
     const door = yield* RoleDoor;
+    const { name } = object.metadata;
+    const kind = object.kind === 'Role' ? 'Role' : 'RoleBinding';
+    const rules =
+      verbOf(object) === 'delete'
+        ? []
+        : kind === 'Role'
+          ? (object.spec as RoleSpec).rules
+          : ((yield* rulesOfRoleRef(door, factory, (object.spec as RoleBindingSpec).roleRef)) ?? []);
+    yield* accessGatesJudged(approver ?? null, factory, { kind, name, rules });
     const collection = object.kind === 'Role' ? door.roles : door.bindings;
     if (verbOf(object) === 'delete') yield* collection.remove(factory, object.metadata.name, 'user');
     else {
@@ -314,8 +329,15 @@ const factoryWritten = (place: ProposalPlace, factory: string, object: ProposedO
  * @param factory The factory's name.
  * @param object The object the proposal names, written by its kind: a workflow, an agent, a skill, a hire, a server or the factory.
  * @param against The tree whose agents a Workflow is judged against; absent, the factory's tree.
+ * @param approver Who approved the proposal, whom a write of access is judged for; absent where nobody is known, who holds no gate's role.
  */
-export const objectWritten = (place: ProposalPlace, factory: string, object: ProposedObject, against?: readonly Entry[]) => {
+export const objectWritten = (
+  place: ProposalPlace,
+  factory: string,
+  object: ProposedObject,
+  against?: readonly Entry[],
+  approver?: ProposalCaller,
+) => {
   const written = (() => {
     switch (object.kind) {
       case 'Workflow':
@@ -334,7 +356,7 @@ export const objectWritten = (place: ProposalPlace, factory: string, object: Pro
         return libraryAddWritten(factory, object);
       case 'Role':
       case 'RoleBinding':
-        return accessWritten(factory, object);
+        return accessWritten(factory, object, approver);
     }
   })();
   return Effect.provideService(written, StoreRoot, place.home);

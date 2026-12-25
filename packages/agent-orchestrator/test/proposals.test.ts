@@ -860,7 +860,7 @@ test('an agent approves where its roles grant the approval and the change, under
   const approved = await run(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE));
   assert.equal(approved.status.phase, 'approved');
   assert.deepEqual([approved.status.approvedBy?.by, approved.status.approvedBy?.agent], ['rule', 'reviewer']);
-  await run(roleBindingRemove('deleg', 'reviewer-approves'));
+  await run(roleBindingRemove(OWNER, 'deleg', 'reviewer-approves'));
   await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
   const back = await run(proposalGet('deleg', p.metadata.name));
   assert.equal(back.status.phase, 'waiting');
@@ -923,7 +923,7 @@ test('a user other than the owner approving is judged by the bindings that name 
     ),
   );
   await run(approveProgram(asUser('reviewer-ops'), 'tokapp', q.metadata.name, PLACE));
-  await run(roleBindingRemove('tokapp', 'reviewer-ops-as-user'));
+  await run(roleBindingRemove(OWNER, 'tokapp', 'reviewer-ops-as-user'));
   await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
   const back = await run(proposalGet('tokapp', q.metadata.name));
   assert.equal(back.status.phase, 'waiting', 'the binding taken back, the approval goes back to the owner');
@@ -1213,7 +1213,7 @@ test("every factory's role bindings list Nemia's own, which a write over it or a
     name: named,
     causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }],
   });
-  const removed = await refusalOf(roleBindingRemove('statsbound', named));
+  const removed = await refusalOf(roleBindingRemove(OWNER, 'statsbound', named));
   assert.equal(removed._tag, 'Invalid');
   assert.deepEqual(removed.details?.causes, [{ reason: 'FieldValueInvalid', field: 'metadata.name' }]);
 });

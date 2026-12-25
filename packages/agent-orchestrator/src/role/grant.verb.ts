@@ -5,6 +5,8 @@
 import { Effect } from 'effect';
 import type { RoleRule } from 'objects';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
+import type { GrantedRules } from './escalation.ts';
+import { gateRulesOf } from './gate-role.ts';
 import { grantOf } from './grant.ts';
 import { builtinClusterRoleBindings, builtinClusterRoles, builtinRoleBindings } from './builtin.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
@@ -30,8 +32,27 @@ export const rulesOfRoleRef = (
   });
 
 /**
+ * What the Role or the RoleBinding `name` of `factory` lets its holders answer as the store holds it now: its gate rules alone
+ * (`gateRulesOf`), at the factory's scope; none where nothing is written by that name. What a write over it, or its removal, takes away.
+ * @param kind The object's kind.
+ * @param factory The factory whose namespace holds the object.
+ * @param name The object's name.
+ */
+export const gatesHeldBy = (kind: 'Role' | 'RoleBinding', factory: string, name: string) =>
+  Effect.gen(function* () {
+    const door = yield* RoleDoor;
+    const binding = kind === 'RoleBinding' ? yield* door.bindings.read(factory, name) : undefined;
+    const rules =
+      kind === 'Role'
+        ? (yield* door.roles.read(factory, name))?.spec.rules
+        : binding && (yield* rulesOfRoleRef(door, factory, binding.spec.roleRef));
+    const gates = gateRulesOf(rules ?? []);
+    return (gates.length === 0 ? [] : [{ scope: factory, rules: gates }]) satisfies readonly GrantedRules[];
+  });
+
+/**
  * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
- * (`system:owner`, `system:discovery`, and in the factory its `system:stats-review`), each with its role's rules: a Role of the binding's
+ * (`system:owner`, `system:gates`, `system:discovery`, and in the factory its `system:stats-review`), each with its role's rules: a Role of the binding's
  * namespace, or a ClusterRole written or
  * built in. A role that
  * is gone gives no rules.
@@ -138,7 +159,7 @@ export const boundGrantsEverywhere = Effect.gen(function* () {
 });
 
 /**
- * The grants Nemia's built-in ClusterRoleBindings make (`system:owner`, `system:discovery`), each with its role's rules:
+ * The grants Nemia's built-in ClusterRoleBindings make (`system:owner`, `system:gates`, `system:discovery`), each with its role's rules:
  * what needs no read of the store. Pure.
  */
 export const builtinGrants = () => {

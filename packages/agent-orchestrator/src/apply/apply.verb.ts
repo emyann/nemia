@@ -38,22 +38,22 @@ const nowOf = (place: ProposalPlace, factory: string, objects: readonly Proposed
     })),
   );
 
+/** Who approved `proposal`, as a caller the roles judge: undefined where its record names nobody. */
+const approverOf = (factory: string, proposal: Proposal) => {
+  const by = proposal.status.approvedBy;
+  if (by?.agent !== undefined) return { kind: 'agent', agent: by.agent, factory } satisfies Caller;
+  return by?.user === undefined ? undefined : ({ kind: 'user', name: by.user } satisfies Caller);
+};
+
 /**
  * Whether an approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the user or the agent that approved
  * it, against the roles it holds now: a binding taken back takes the approval back.
  */
 const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   Effect.gen(function* () {
-    const by = proposal.status.approvedBy;
-    if (by === undefined) return true;
-    const facts = factsOf(proposal, true);
-    const caller: Caller | undefined =
-      by.agent !== undefined
-        ? { kind: 'agent', agent: by.agent, factory }
-        : by.user === undefined
-          ? undefined
-          : { kind: 'user', name: by.user };
+    const caller = approverOf(factory, proposal);
     if (caller === undefined) return true;
+    const facts = factsOf(proposal, true);
     const standing = yield* standingOf(place.home, caller, facts, proposal);
     return proposalApproval(caller, facts, standing).kind === 'approved';
   });
@@ -178,7 +178,7 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
   const revisions: string[] = [];
   const written: string[] = [];
   for (const { object } of objects) {
-    const wrote = yield* Effect.result(objectWritten(place, factory, object, against));
+    const wrote = yield* Effect.result(objectWritten(place, factory, object, against, approverOf(factory, proposal)));
     if (wrote._tag === 'Failure')
       return yield* door.move(
         claimed,

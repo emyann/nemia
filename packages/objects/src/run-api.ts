@@ -280,7 +280,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     params: runStepParams,
     payload: RunRetry,
     success: takenLater(RunAsked),
-    error: runActionErrors,
+    error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
     "Asks for another try or round of the step, written as a file the next pass acts on. Answers RunAsked with a 202: the ask's file and what it asked for.",
@@ -289,10 +289,10 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     params: runStepParams,
     payload: RunApprove,
     success: takenLater(RunApproved),
-    error: runActionErrors,
+    error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Approves the step at its gate, recording who gave the approval; with off, takes the approval back. Answers RunApproved with a 202: the approval written, its file and what follows it.',
+    'Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. Answers RunApproved with a 202: the approval written, its file and what follows it.',
   ),
   HttpApiEndpoint.post('route', '/api/namespaces/:namespace/runs/:name/steps/:step/route', {
     params: runStepParams,

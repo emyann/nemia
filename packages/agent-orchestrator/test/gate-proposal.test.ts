@@ -216,7 +216,7 @@ describe('an item that widens access starts unanswered', () => {
           'plan',
           undefined,
           [],
-          { kind: 'agent', agent: 'reviewer' },
+          { kind: 'agent', agent: 'reviewer', factory: null },
           { accepted: [{ node: 'act', name: 'wider' }], declined: [] },
         ),
       ),

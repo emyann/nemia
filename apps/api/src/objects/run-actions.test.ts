@@ -13,6 +13,9 @@
  * Last, who acted: each write keeps the actor of the token its request presented — the person under its name, an agent by its standing
  * token or by its session — and the run serves it where the write is read; a card sent on (the Card's `resend`) calls off the run that
  * waited on it as who sent it.
+ *
+ * And who may answer a gate that names a role: whoever a binding hands it to as the bindings stand at the answer, and the owner; never a
+ * user for holding `admin`.
  */
 import { causeOf, root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
@@ -61,7 +64,7 @@ for (const name of ['plan', 'implement', 'nudged', 'talk', 'review'])
 const record = (
   id: string,
   steps: Record<string, string | null>,
-  more: { gated?: string; factory?: string; card?: string; loop?: { step: string; to: string } } = {},
+  more: { gated?: string; role?: string; factory?: string; card?: string; loop?: { step: string; to: string } } = {},
 ) =>
   plantRun(
     root,
@@ -80,9 +83,9 @@ const record = (
         root,
         Object.keys(steps).map((name) => ({
           name,
-          after: [],
+          after: more.role !== undefined && name !== more.gated ? [more.gated ?? ''] : [],
           body: `${name} it.`,
-          ...(name === more.gated ? { gate: true } : {}),
+          ...(name === more.gated ? { gate: more.role === undefined ? true : { role: more.role } } : {}),
           ...(name === more.loop?.step ? { after: [more.loop.to], loop: more.loop.to } : {}),
         })),
       ),
@@ -435,5 +438,78 @@ describe('each write keeps who acted, by the token its request presented, and th
     const called = await status('ra-by-called');
     assert.equal(typeof called.cancelledAt, 'string');
     assert.deepEqual(called.cancelledBy, person, "and served on the run's status beside its time");
+  });
+});
+
+describe('a gate that names a role is answered by whoever holds the role as the answer comes, and by the owner', () => {
+  const admin = userToken('ra-gate-admin', 'ra-gate-admin', 'admin');
+  const signer = userToken('ra-gate-signer', 'ra-gate-signer');
+  const as = (token: string) => ({ ...BOARD, authorization: `Bearer ${token}` });
+  const binding = '/api/namespaces/default/rolebindings/ra-signers';
+  const answer = (id: string, body: object, token?: string, how = 'approve') =>
+    send('POST', `${run(id)}/steps/plan/${how}`, body, token === undefined ? BOARD : as(token));
+  const gateOf = async (id: string) => (await objectOf(app(), id)).status.steps.find((s) => s.name === 'plan')?.gate;
+  const waiting = (id: string, role?: string) => {
+    task(`t-${id}`, 'succeeded', DONE);
+    record(id, { plan: `t-${id}`, implement: null }, { gated: 'plan', ...(role === undefined ? {} : { role }) });
+  };
+  const refused = async (res: Response) => {
+    const text = await res.text();
+    const [status, body] = [res.status, JSON.parse(text || JSON.stringify({ empty: res.status })) as Record<string, unknown>];
+    assert.deepEqual([status, causeOf(body)?.reason], [403, 'Ungranted'], JSON.stringify(body));
+    for (const named of ['signer', 'owner']) assert.ok(String(body.message).includes(named), `the refusal names ${named}`);
+  };
+  const bind = async () => {
+    const rules = [
+      { resources: ['runs/approve', 'runs/retry'], resourceNames: [], verbs: ['create'] },
+      { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] },
+    ];
+    const role = await send('PUT', '/api/namespaces/default/roles/signer', { rules });
+    assert.equal(role.status, 200, await role.text());
+    const spec = { roleRef: { kind: 'Role', name: 'signer' }, subjects: [{ kind: 'User', name: 'ra-gate-signer' }] };
+    const bound = await send('PUT', binding, spec);
+    assert.equal(bound.status, 200, await bound.text());
+  };
+
+  test('REFUSED: a user holding admin approves, takes back and sends back nothing at it, and takes back no send-back', async () => {
+    waiting('ra-signed', 'signer');
+    await refused(await answer('ra-signed', { message: 'Go.' }, admin));
+    await refused(await answer('ra-signed', { mode: 'continue', message: 'Again.' }, admin, 'retry'));
+    assert.deepEqual([askText(root, 'ra-signed', 'approve-plan-1'), askText(root, 'ra-signed', 'retry-plan-2')], [undefined, undefined]);
+    assert.equal((await answer('ra-signed', { mode: 'continue', message: 'Again.' }, undefined, 'retry')).status, 202);
+    await refused(await answer('ra-signed', { off: true }, admin, 'retry'));
+    assert.ok(askText(root, 'ra-signed', 'retry-plan-2'), 'the send-back still stands');
+    assert.equal((await answer('ra-signed', { off: true }, undefined, 'retry')).status, 202);
+    assert.equal((await answer('ra-signed', { message: 'Go.' })).status, 202, 'the owner is taken with nobody bound');
+    await refused(await answer('ra-signed', { off: true }, admin));
+    assert.equal((await gateOf('ra-signed'))?.approval?.actor?.user, 'owner', 'the approval still stands');
+  });
+
+  test('a user bound to the role is taken and recorded, served among its holders, and refused once unbound, on one waiting run', async () => {
+    waiting('ra-handed', 'signer');
+    const before = await gateOf('ra-handed');
+    assert.deepEqual(before?.role, { name: 'signer', holders: [{ kind: 'User', name: 'owner' }] });
+    await bind();
+    assert.deepEqual((await gateOf('ra-handed'))?.role?.holders, [
+      { kind: 'User', name: 'ra-gate-signer' },
+      { kind: 'User', name: 'owner' },
+    ]);
+    assert.equal((await answer('ra-handed', { message: 'Go.' }, signer)).status, 202);
+    assert.equal((await gateOf('ra-handed'))?.approval?.actor?.user, 'ra-gate-signer');
+    assert.equal((await answer('ra-handed', { off: true }, signer)).status, 202);
+    const listed = (await (await send('GET', '/api/namespaces/default/runs')).json()) as {
+      items: { metadata: { name: string }; status: { steps?: { name: string; gate?: { role?: object } }[] } }[];
+    };
+    const item = listed.items.find((one) => one.metadata.name === 'ra-handed');
+    assert.deepEqual(item?.status.steps?.find((s) => s.name === 'plan')?.gate?.role, { name: 'signer' }, 'a list names the role alone');
+    assert.equal((await send('DELETE', binding)).status, 200);
+    const again = await answer('ra-handed', { message: 'Go.' }, signer);
+    assert.equal(again.status, 403, 'unbound, they reach the gate no more');
+  });
+
+  test('a gate that names no role is answered by whoever the roles let approve', async () => {
+    waiting('ra-plain');
+    assert.equal((await answer('ra-plain', { message: 'Go.' }, admin)).status, 202);
+    assert.equal((await gateOf('ra-plain'))?.role, undefined);
   });
 });

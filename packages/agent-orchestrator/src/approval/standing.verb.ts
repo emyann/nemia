@@ -12,7 +12,7 @@ import { tried } from '../runtime-client.ts';
 import { listInForce, proposalRulesIn } from '../auto/index.ts';
 import { readConfirmed } from '../auto/auto.store.ts';
 import { escalationOf, type GrantedRules } from '../role/index.ts';
-import { boundGrantsFor, rulesOfRoleRef } from '../role/grant.verb.ts';
+import { boundGrantsFor, gatesHeldBy, rulesOfRoleRef } from '../role/grant.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { approvalGranted, changesGranted, subjectOf } from './approval.ts';
 
@@ -36,7 +36,8 @@ const rulesOfRef = (factory: string, objects: ProposalMade['spec']['objects'], r
   });
 
 /**
- * What one proposed object would grant in `factory`: a Role's own rules, a binding's role's rules, nothing for any other kind or a removal;
+ * What one proposed object asks its approver to hold in `factory`: a Role's own rules, a binding's role's rules, and with them, for a removal
+ * too, the gates that name a role the object as it stands lets its holders answer (`gatesHeldBy`); nothing for any other kind;
  * `unresolved` where a binding names a role neither the proposal nor the store holds.
  * @param factory The proposal's factory.
  * @param objects The objects the proposal writes.
@@ -44,21 +45,22 @@ const rulesOfRef = (factory: string, objects: ProposalMade['spec']['objects'], r
  */
 const grantedByObject = (factory: string, objects: ProposalMade['spec']['objects'], object: ProposalMade['spec']['objects'][number]) =>
   Effect.gen(function* () {
-    if (object.verb === 'delete' || object.spec === undefined) return { granted: [], unresolved: false };
+    if (object.kind !== 'Role' && object.kind !== 'RoleBinding') return { granted: [], unresolved: false };
+    const taken = yield* gatesHeldBy(object.kind, factory, object.metadata.name);
+    if (object.verb === 'delete' || object.spec === undefined) return { granted: taken, unresolved: false };
     if (object.kind === 'Role') {
       const spec = roleSpecOf(object.spec);
       return {
-        granted: Option.isSome(spec) ? [{ scope: factory, rules: spec.value.rules } satisfies GrantedRules] : [],
+        granted: Option.isSome(spec) ? [{ scope: factory, rules: spec.value.rules } satisfies GrantedRules, ...taken] : taken,
         unresolved: false,
       };
     }
-    if (object.kind !== 'RoleBinding') return { granted: [], unresolved: false };
     const spec = roleBindingSpecOf(object.spec);
-    if (Option.isNone(spec)) return { granted: [], unresolved: false };
+    if (Option.isNone(spec)) return { granted: taken, unresolved: false };
     const rules = yield* rulesOfRef(factory, objects, spec.value.roleRef);
     return rules === undefined
       ? { granted: [], unresolved: true }
-      : { granted: [{ scope: factory, rules } satisfies GrantedRules], unresolved: false };
+      : { granted: [{ scope: factory, rules } satisfies GrantedRules, ...taken], unresolved: false };
   });
 
 /**

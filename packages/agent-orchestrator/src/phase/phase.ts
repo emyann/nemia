@@ -325,11 +325,14 @@ const goingWaits = (holding: readonly unknown[] | null, onParts: boolean) =>
       ? { reason: 'Waiting', on: 'parts' }
       : null) satisfies QualifiedRun | null;
 
+/** The steps that stand in `phase`, in their order. */
+const inPhase = (steps: readonly CodedStep[], phase: StepPhase) => steps.filter((s) => s.phase === phase);
+
 /**
  * Whether any of a run's steps is at work, by its phase.
  * @param steps The run's steps, with their codes.
  */
-export const stepAtWork = (steps: readonly CodedStep[]) => steps.some((s) => s.phase === 'running');
+export const stepAtWork = (steps: readonly CodedStep[]) => inPhase(steps, 'running').length > 0;
 
 /**
  * A run's codes. A running run a person holds (`holding`, the runs the hold waits for, null when nobody holds it) is `Waiting` on `run`
@@ -349,7 +352,7 @@ export const stepAtWork = (steps: readonly CodedStep[]) => steps.some((s) => s.p
  * @param onParts Whether a join of the run waits on its parts and nothing of the run moves: a running run is then `Waiting` on `parts`.
  */
 export function runCodes(status: RunStatus, holding: readonly unknown[] | null, steps: readonly CodedStep[] = [], onParts = false) {
-  const stop = status === 'waiting' ? steps.find((s) => s.phase === 'waiting' && s.reason !== 'AwaitingApproval') : undefined;
+  const stop = status === 'waiting' ? inPhase(steps, 'waiting').find((s) => s.reason !== 'AwaitingApproval') : undefined;
   const q: QualifiedRun = (status === 'running' ? goingWaits(holding, onParts) : null) ?? (stop ? stoppedOn(stop) : RUN_REASON_OF[status]);
   return { ...q, phase: RUN_PHASE_OF[q.reason] };
 }

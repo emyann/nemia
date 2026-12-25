@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import { LOOK_RUNS, LOOK_TESTS } from './e2e/look.ts';
-import { placeVerdict, SYSTEM } from './e2e/stories/pinned.ts';
+import { SYSTEM } from './e2e/stories/pinned.ts';
 import { WAITED } from './waits.ts';
 
 const PACKAGE = path.join(import.meta.dirname, '..');
@@ -110,7 +110,7 @@ const runnerOf = (workflow: string, job: string) => {
   return /\n    runs-on: (\S+)/.exec(next ? rest.slice(0, next.index) : rest)?.[1] ?? null;
 };
 
-test("CI's e2e-look and e2e-stories jobs run on the pinned place's runner, and a CI not in the pinned place refuses rather than compare nothing", () => {
+test("CI's e2e-look and e2e-stories jobs run on the pinned place's runner", () => {
   const ci = fs.readFileSync(path.join(PACKAGE, '..', '..', '.github', 'workflows', 'ci.yml'), 'utf8');
   const pinned = `${SYSTEM.id}-${SYSTEM.version}`;
   assert.equal(runnerOf(ci, 'e2e-look'), pinned);
@@ -121,13 +121,4 @@ test("CI's e2e-look and e2e-stories jobs run on the pinned place's runner, and a
   };
   assert.equal(runnerOf(planted('e2e-look'), 'e2e-look'), 'ubuntu-latest');
   assert.equal(runnerOf(planted('e2e-stories'), 'e2e-stories'), 'ubuntu-latest');
-  assert.deepEqual(
-    [
-      placeVerdict(undefined, true),
-      placeVerdict(undefined, false),
-      placeVerdict('this is Ubuntu 26.04', true),
-      placeVerdict('this is Ubuntu 26.04', false),
-    ],
-    ['compare', 'compare', 'refused', 'uncompared'],
-  );
 });

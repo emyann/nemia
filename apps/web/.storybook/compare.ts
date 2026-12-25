@@ -6,7 +6,8 @@
  * same passes and leaves no file; one that differs fails, its reference, actual and diff left under the project's attachments folder.
  * In a drawing run (`npm run stories -- --candidates`, `drawCandidates`) a difference does not fail: the picture is written as a
  * candidate by the `candidate` command, and a story that matches clears its stale candidate; a difference no picture was left for
- * (an unstable screenshot) still fails.
+ * (an unstable screenshot) still fails. In a redraw (`npm run stories -- --update <file>`) the matcher itself writes over the approved
+ * picture that differs, or adds the missing one, and passes; an unstable screenshot still fails and writes nothing.
  *
  * The clock is faked and stands at one instant, so a relative or absolute time draws the same on every run, and the browser's zone and
  * locale are the config's, and it asks for reduced motion, which stops the canvases' one animation. Before each picture the pointer is

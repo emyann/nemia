@@ -23,10 +23,9 @@ import { playwright } from '@vitest/browser-playwright';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import vite from './vite.config.ts';
 import os from 'node:os';
-import path from 'node:path';
 import { withoutTheRouter } from './.storybook/router.ts';
-import { pictureFile } from './.storybook/approved.ts';
-import { candidate, referencePath } from './.storybook/candidates.ts';
+import { candidate } from './.storybook/candidates.ts';
+import { pictureMatcher } from './.storybook/pictures.ts';
 import { scheme, schemePlugins } from './.storybook/schemeBuild.ts';
 import { STORIES_WORKERS, storiesWorkersOf } from './.storybook/workers.ts';
 
@@ -89,15 +88,7 @@ export default mergeConfig(
               instances: [{ browser: 'chromium' }],
               viewport: { width: 1280, height: 800 },
               commands: { scheme, candidate },
-              expect: {
-                toMatchScreenshot: {
-                  comparatorName: 'pixelmatch',
-                  comparatorOptions: { threshold: 0.1, includeAA: false, allowedMismatchedPixels: 0 },
-                  resolveScreenshotPath: ({ arg, ext, root }) => referencePath(root, arg, ext, process.env[CANDIDATES_RUN] === '1'),
-                  resolveDiffPath: ({ arg, ext, root, attachmentsDir }) =>
-                    path.join(root, attachmentsDir, 'approved', `${pictureFile(arg)}${ext}`),
-                },
-              },
+              expect: { toMatchScreenshot: pictureMatcher(process.env[CANDIDATES_RUN] === '1') },
             },
           },
         },

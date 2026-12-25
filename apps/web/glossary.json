@@ -332,7 +332,7 @@
     },
     {
       "term": "Approved picture",
-      "meaning": "a story's picture in the dark theme, Nemia's default, committed under `apps/web/test/approved/<story id>.png` and drawn in the pinned place (Ubuntu 24.04, the lockfile's Chromium: `apps/web/test/e2e/stories/pinned.ts`); the stories project compares every run of a story against it, or its candidate where the branch holds one, and fails on a difference (`apps/web/.storybook/compare.ts`), no run writes one, an approval moves a candidate over it, and `apps/web/test/e2e/stories/changed.ts` hands those a change added, changed and removed. The folder owes one to every story and holds none astray (`unapprovedOf`, `apps/web/.storybook/approved.ts`, proved by `apps/web/contracts/approved-pictures.contract.ts`).",
+      "meaning": "a story's picture in the dark theme, Nemia's default, committed under `apps/web/test/approved/<story id>.png` and drawn in the pinned place (Ubuntu 24.04, the lockfile's Chromium: `apps/web/test/e2e/stories/pinned.ts`); the stories project compares every run of a story against it, or its candidate where the branch holds one, and fails on a difference (`apps/web/.storybook/compare.ts`), it is redrawn in place by `npm run stories -- --update <file>` in the pinned place, or an approval moves a candidate over it, and CI never writes one; `apps/web/test/e2e/stories/changed.ts` hands those a change added, changed and removed. The folder owes one to every story and holds none astray (`unapprovedOf`, `apps/web/.storybook/approved.ts`, proved by `apps/web/contracts/approved-pictures.contract.ts`).",
       "type": "Unapproved"
     },
     {

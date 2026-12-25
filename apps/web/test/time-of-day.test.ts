@@ -93,6 +93,11 @@ export interface Numbers {
 
 /** The numbers written in a locale, each in its file alone. A call no entry counts is refused, and one that goes lowers its count. */
 export const NUMBERS: Numbers[] = [
+  {
+    file: 'src/components/look/FilesFrame.tsx',
+    count: 1,
+    why: "a file's lines counted, a number grouped by thousands in English: no date, no hour",
+  },
   { file: 'src/lib/skills.ts', count: 4, why: "a skill's token counts, each a number grouped by thousands in English: no date, no hour" },
 ];
 

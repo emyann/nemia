@@ -1,0 +1,276 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import { Body } from '@/components/ui/ds';
+import { Markdown } from '../markdown/Markdown';
+import type { FrameFile } from './FileStrip';
+import { FilesFrame, type FileRead, type OtherFile } from './FilesFrame';
+import { LONG_LOG, LONG_NOTE, NO_PICTURE, PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from './stories.fixture';
+
+const PAGE = {
+  id: 'page',
+  kind: 'picture',
+  name: 'inbox-empty.png',
+  src: PAGE_PICTURE,
+  says: "The inbox with no card: the empty state's words and its one action.",
+} satisfies FrameFile;
+const PAIR = {
+  id: 'pair',
+  kind: 'pair',
+  name: 'catalogs-page-at-rest',
+  before: PAGE_BEFORE,
+  after: PAGE_PICTURE,
+  says: null,
+} satisfies FrameFile;
+const GROWN = {
+  id: 'grown',
+  kind: 'pair',
+  name: 'catalogs-page-open',
+  before: PAGE_BEFORE,
+  after: PAGE_GROWN,
+  says: null,
+} satisfies FrameFile;
+const PHONE = { id: 'phone', kind: 'picture', name: 'inbox-narrow.png', src: PHONE_PICTURE, says: null } satisfies FrameFile;
+const NOTE = { id: 'note', kind: 'text', name: 'notes.md', says: 'What was tried, and what was kept.' } satisfies FrameFile;
+const DIFF = { id: 'diff', kind: 'text', name: 'inbox.diff', says: null } satisfies FrameFile;
+const LOG = { id: 'log', kind: 'text', name: 'check.log', says: null } satisfies FrameFile;
+
+const OTHERS: OtherFile[] = [
+  { name: 'trace.zip', size: '2.1 MB', href: '#trace' },
+  { name: 'report.pdf', size: '48 KB', href: '#report' },
+];
+
+/** What each text of the stories holds. */
+const SOURCES: Readonly<Record<string, string>> = {
+  note: LONG_NOTE,
+  log: LONG_LOG,
+  diff: '--- a/inbox.ts\n+++ b/inbox.ts\n@@ -1,2 +1,2 @@\n-const empty = null;\n+const empty = words;\n export { empty };',
+};
+
+/** The frame `width` pixels wide, showing the file it is told to and reading the text it shows, as a page does. */
+function Kept({ width, ...props }: Parameters<typeof FilesFrame>[0] & { width: number }) {
+  const [shown, setShown] = useState(props.shown);
+  const source = SOURCES[shown];
+  const read: FileRead | null = props.read ?? (source === undefined ? null : { state: 'in', source });
+  return (
+    <div style={{ width }} data-place>
+      <FilesFrame
+        {...props}
+        shown={shown}
+        read={read}
+        onShow={(id) => {
+          props.onShow(id);
+          setShown(id);
+        }}
+      />
+    </div>
+  );
+}
+
+/** The story's frame at `width` pixels. */
+const at = (width: number) => ((args) => <Kept {...args} width={width} />) satisfies Story['render'];
+
+/** A list of files in one frame, one shown over a strip of them all. */
+const meta: Meta<typeof FilesFrame> = {
+  title: 'Look/FilesFrame',
+  component: FilesFrame,
+  args: {
+    files: [PAIR, GROWN, { ...PAIR, id: 'third', name: 'catalogs-page-narrow' }, { ...PAIR, id: 'fourth', name: 'catalogs-page-wide' }],
+    shown: 'pair',
+    onShow: fn(),
+    read: null,
+    markdown: (source) => <Markdown>{source}</Markdown>,
+    others: [],
+  },
+  render: (args) => <Kept {...args} width={540} />,
+};
+export default meta;
+
+type Story = StoryObj<typeof FilesFrame>;
+
+/** The line under the frame. */
+const lineOf = (canvasElement: HTMLElement) => canvasElement.querySelector<HTMLElement>('[data-file-line]')!;
+
+/** Waits until the pair shown is compared. */
+const compared = (canvasElement: HTMLElement) =>
+  waitFor(() => expect(canvasElement.querySelector('[data-pair-state="compared"]')).not.toBeNull());
+
+/** Takes the focus off what holds it, so the picture is of the part at rest. */
+const atRest = () => document.activeElement instanceof HTMLElement && document.activeElement.blur();
+
+/** Refuses what stands past the frame's own sides, but its ticks and what the strip scrolls. */
+const holds = async (canvasElement: HTMLElement) => {
+  const place = canvasElement.querySelector('[data-place]')!.getBoundingClientRect();
+  const past = [...canvasElement.querySelectorAll('[data-files-frame] *')].filter((one) => {
+    if (one.closest('[data-slot="carousel-layer"], [data-slot="carousel-frame"], [aria-hidden="true"]')) return false;
+    const box = one.getBoundingClientRect();
+    return box.width > 0 && (box.right > place.right + 6.5 || box.left < place.left - 6.5);
+  });
+  await expect(past).toEqual([]);
+};
+
+/** What a caller says at the left of the modes. */
+const HEAD = (
+  <Body size="medium" component="span" colorRole="on-surface-variant">
+    4 changes · 8 pictures
+  </Body>
+);
+
+/** Pairs in the step's panel: the arrows move the line on it and the file on a plate, and B swaps the pair. */
+export const Pair: Story = {
+  args: { head: HEAD },
+  render: at(448),
+  play: async ({ canvasElement, args, userEvent }) => {
+    const canvas = within(canvasElement);
+    await compared(canvasElement);
+    await expect(lineOf(canvasElement)).toHaveTextContent('01/04 catalogs-page-at-rest 1440 × 900');
+    const thumb = canvas.getByRole('slider', { name: 'Wipe line' });
+    thumb.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(thumb).toHaveValue('480');
+    await expect(args.onShow).not.toHaveBeenCalled();
+    await userEvent.keyboard('b');
+    await expect(canvas.getByRole('button', { name: 'Show after' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(args.onShow).toHaveBeenLastCalledWith('grown');
+    await expect(canvas.getByRole('button', { name: 'catalogs-page-open, shown' })).toHaveFocus();
+    await compared(canvasElement);
+    await expect(lineOf(canvasElement)).toHaveTextContent('02/04 catalogs-page-open 1440 × 900 → 1440 × 1200');
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(canvas.getByRole('button', { name: 'catalogs-page-at-rest, shown' })).toHaveFocus();
+    await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}');
+    await expect(canvas.getByRole('button', { name: 'catalogs-page-at-rest, shown' })).toHaveFocus();
+    await compared(canvasElement);
+    await userEvent.click(canvas.getByRole('radio', { name: 'Wipe' }));
+    canvas.getByRole('button', { name: 'catalogs-page-at-rest, shown' }).focus();
+    await userEvent.keyboard('b');
+    await expect(canvas.getByRole('button', { name: 'Show after' })).toBeVisible();
+    await userEvent.keyboard('b');
+    await expect(canvas.getByRole('button', { name: 'Show before' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('radio', { name: 'Wipe' }));
+    atRest();
+  },
+};
+
+/** The same, opened wide. */
+export const OpenedWide: Story = { render: at(1030), play: async ({ canvasElement }) => compared(canvasElement) };
+
+/** Every kind of file, gone through by the right arrow to the last, where it stays. */
+export const EveryKind: Story = {
+  args: { files: [PAGE, PAIR, PHONE, NOTE, DIFF, LOG], shown: 'page', others: OTHERS },
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const line = lineOf(canvasElement);
+    await waitFor(() => expect(line).toHaveTextContent('01/06 inbox-empty.png 1440 × 900'));
+    canvas.getByRole('button', { name: 'inbox-empty.png, shown' }).focus();
+    const next = [
+      '02/06 catalogs-page-at-rest 1440 × 900',
+      '03/06 inbox-narrow.png 390 × 844',
+      '04/06 notes.md 214 lines',
+      '05/06 inbox.diff 6 lines',
+      '06/06 check.log last 40 of 1,208 lines',
+      '06/06 check.log last 40 of 1,208 lines',
+    ];
+    for (const words of next) {
+      await userEvent.keyboard('{ArrowRight}');
+      await waitFor(() => expect(line).toHaveTextContent(words));
+    }
+    await userEvent.click(canvas.getByRole('button', { name: 'inbox-empty.png' }));
+    await waitFor(() => expect(line).toHaveTextContent('01/06'));
+    atRest();
+    await expect(canvas.getByRole('link', { name: 'trace.zip · 2.1 MB' })).toHaveAttribute('target', '_blank');
+  },
+};
+
+/** A tall picture, whole between dark bands. */
+export const TallPicture: Story = {
+  args: { files: [PHONE, PAGE], shown: 'phone' },
+  play: async ({ canvasElement }) => {
+    const picture = within(canvasElement).getByRole('img', { name: 'inbox-narrow.png' });
+    await waitFor(() => expect(picture).toBeVisible());
+    const { width, height } = picture.getBoundingClientRect();
+    await expect(width / height).toBeCloseTo(390 / 844, 2);
+  },
+};
+
+/** A markdown note: its first lines drawn, and how many are below. */
+export const MarkdownNote: Story = {
+  args: { files: [NOTE, PAGE], shown: 'note' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('heading', { name: 'The empty inbox' })).toBeVisible();
+    await expect(within(canvasElement).getByText(/174 lines below/)).toBeInTheDocument();
+  },
+};
+
+/** A log: its last line in view, and how many are above. Shift and an arrow extend a selection in it, and show no other file. */
+export const Log: Story = {
+  args: { files: [LOG, PAGE], shown: 'log' },
+  play: async ({ canvasElement, args, userEvent }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-viewer="log"]')!;
+    await expect(box.textContent).toMatch(/1,168 lines above/);
+    await expect(box.textContent).toMatch(/1,207 tests passed$/);
+    await expect(box.scrollTop).toBe(0);
+    await expect(box.firstElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.getBoundingClientRect().bottom);
+    await expect(lineOf(canvasElement)).toHaveTextContent('last 40 of 1,208 lines');
+    box.focus();
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await expect(args.onShow).not.toHaveBeenCalled();
+    await expect(box).toHaveFocus();
+    atRest();
+  },
+};
+
+/** One file alone: no strip and no number. */
+export const OnePicture: Story = {
+  args: { files: [PAGE], shown: 'page' },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(lineOf(canvasElement).textContent?.trim()).toBe('inbox-empty.png 1440 × 900'));
+    await expect(canvasElement.querySelector('[data-slot="carousel"]')).toBeNull();
+  },
+};
+
+/** A picture that could not be read says so in the frame. */
+export const PictureFailed: Story = {
+  args: { files: [{ ...PAGE, src: NO_PICTURE }, PHONE], shown: 'page' },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(within(canvasElement).getByText(/could not be read/)).toBeVisible());
+    await expect(lineOf(canvasElement)).toHaveTextContent(/^01\/02 inbox-empty\.png$/);
+  },
+};
+
+/** In a narrow column, where the modes go under the head: the frame stays where it is from a pair to a picture, and back. */
+export const Narrow: Story = {
+  args: { files: [PAIR, PAGE, PHONE, NOTE, LOG], others: OTHERS, head: HEAD },
+  render: at(360),
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const top = () => canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect().top;
+    await compared(canvasElement);
+    await holds(canvasElement);
+    const onPair = top();
+    await userEvent.click(canvas.getByRole('button', { name: 'inbox-empty.png' }));
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/05 inbox-empty.png 1440 × 900'));
+    await expect(top()).toBe(onPair);
+    await expect(canvas.queryByRole('radio', { name: 'Wipe' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'catalogs-page-at-rest' }));
+    await compared(canvasElement);
+    await expect(top()).toBe(onPair);
+    atRest();
+  },
+};
+
+/** Very wide, drawn at 7 tenths so the whole of it is seen: the frame stops at 70% of the window's height. */
+export const VeryWide: Story = {
+  args: { files: [PAIR, PAGE, PHONE, NOTE, LOG] },
+  render: (args) => (
+    <div style={{ zoom: 0.7 }}>
+      <Kept {...args} width={1600} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await compared(canvasElement);
+    await holds(canvasElement);
+    const frame = canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect();
+    await expect(frame.height).toBeLessThanOrEqual(innerHeight * 0.7 + 1);
+  },
+};

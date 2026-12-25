@@ -974,6 +974,32 @@ test('a choice made opens its cut in 200 ms, its ground turning over; under redu
   }
 });
 
+/** What moves in the strip in the turn after its second plate is pressed: each property that a transition runs on, and its time. */
+const plateMoved = (page: Page) =>
+  page.evaluate(async () => {
+    const strip = document.querySelector('[data-slot="carousel"]')!;
+    strip.querySelectorAll<HTMLElement>('[data-slot="carousel-item-container"]')[1].click();
+    await new Promise(requestAnimationFrame);
+    return strip
+      .getAnimations({ subtree: true })
+      .filter((one) => one instanceof CSSTransition)
+      .map((one) => ({ what: one.transitionProperty, time: Number(one.effect?.getComputedTiming().duration) }));
+  });
+
+test('a file chosen opens its plate’s cut in 200 ms; under reduced motion it is drawn at once', WAITED, async () => {
+  const id = 'look-filesframe--every-kind';
+  await opened(id, false, async (page) => {
+    const moves = await plateMoved(page);
+    const cuts = moves.filter(({ what }) => what === 'clip-path');
+    assert.equal(cuts.length, 4, `the edge and the ground of the plate chosen and of the one left: ${JSON.stringify(moves)}`);
+    assert.ok(
+      moves.every(({ time }) => time === 200),
+      `each in 200 ms: ${JSON.stringify(moves)}`,
+    );
+  });
+  await opened(id, true, async (page) => assert.deepEqual(await plateMoved(page), [], 'and at once'));
+});
+
 /** The moves a switch started since `listened`, kept on it: what moved, for how long and by which curve. */
 type Turning = HTMLElement & { ran?: { what: string; time: string; curve: string }[] };
 

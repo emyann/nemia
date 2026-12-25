@@ -2,7 +2,7 @@
  * What the board says of a join and of each of its parts, off what the api serves of it (`RunStepJoin`). The api says whether a part needs
  * the person; this only words it. Its line of `words` carries commands, and is never shown.
  */
-import { joinCountWords, type RunStepJoin } from 'objects';
+import { isAtWork, joinCountWords, type RunStepJoin } from 'objects';
 import type { JoinSaysPart, PartSaysOf } from '../../contracts/join-says.contract.ts';
 import type { Frozen } from './frozen.ts';
 import { PART_WORDS } from './words.ts';
@@ -24,7 +24,7 @@ const whyOf = ({ standing, state }: JoinSaysPart) => {
 const barOf = ({ standing, phase }: JoinSaysPart) => {
   if (standing === 'succeeded') return 'done' as const;
   if (standing === 'released') return 'rest' as const;
-  return phase === 'running' ? ('alive' as const) : ('todo' as const);
+  return isAtWork(phase) ? ('alive' as const) : ('todo' as const);
 };
 
 /**

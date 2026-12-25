@@ -6,7 +6,7 @@
  * cannot be gone to: the run that waits at the join is named then, as any other. Each run is named once, in the order of the work.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { RunPhase } from 'objects';
+import { waitsOnAPerson, type RunPhase } from 'objects';
 
 /**
  * A run of a card's work: its id, the part of a split it was started for (null for none), its phase as last observed, whether the join of
@@ -25,7 +25,7 @@ export type CardAsksRun = {
 export type CardAsk = { readonly run: string; readonly part: string | null };
 
 /** The run is where the person acts: a join asks about it, or it waits on them and no part stands for what it asks. */
-const isNamed = (r: CardAsksRun) => r.stopped || (r.phase === 'waiting' && !r.stoodFor);
+const isNamed = (r: CardAsksRun) => r.stopped || (waitsOnAPerson(r.phase) && !r.stoodFor);
 
 const cardAsksSpec = spec<(runs: readonly CardAsksRun[]) => readonly CardAsk[]>({
   ensures: {

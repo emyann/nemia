@@ -6,7 +6,7 @@
  * join while its own run still waits on the person, so it is said to wait on them, and not to have failed: its run is where they answer.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { PartStandingWord, RunPhase, RunState } from 'objects';
+import { isAtWork, type PartStandingWord, type RunPhase, type RunState } from 'objects';
 
 /** A part as the api serves it: where it stands for the join, its own run's state and phase, and whether it needs the person. */
 export type JoinSaysPart = {
@@ -68,7 +68,7 @@ const partSaysSpec = spec<(part: JoinSaysPart) => PartSaid>({
       description: "A part's bar is drawn at work exactly while the join still waits for it and its run is running",
       condition: ({ input: [part], output }) =>
         (output.bar === 'alive') ===
-        (!part.needsYou && part.standing !== 'succeeded' && part.standing !== 'released' && part.phase === 'running'),
+        (!part.needsYou && part.standing !== 'succeeded' && part.standing !== 'released' && isAtWork(part.phase)),
     },
   },
 });

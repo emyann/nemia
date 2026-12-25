@@ -32,7 +32,7 @@ import { EACH_WORD, NODE_WORDS, stateWordsOf } from '@/lib/words';
 import { Body, Label } from '@/components/ui/ds';
 import { CutTag } from './CutTag';
 import { Glyph } from './Glyph';
-import { Told } from './Told';
+import { Told } from './HeldTooltip';
 import { JoinBars, JoinLines } from './JoinMark';
 import { cn, focusRing } from '@/components/ui/ds/utils';
 

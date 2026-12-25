@@ -2,6 +2,7 @@
  * The runs of a card's work that wait on a person (`cardAsks`, whose laws are contracts/card-asks.contract.ts'), so a card says which run
  * to go to, a part of a split among them. Pure: inbox.verb.ts reads what each run asks.
  */
+import { waitsOnAPerson } from 'objects';
 import type { CardAsksOf, CardAsksRun } from '../../contracts/card-asks.contract.ts';
 
 /**
@@ -23,7 +24,7 @@ type WorkRun = {
  * @param runs The runs of the card's work, read by `asksRead`.
  */
 export const cardAsks: CardAsksOf = (runs) =>
-  runs.filter((r) => r.stopped || (r.phase === 'waiting' && !r.stoodFor)).map(({ run, part }) => ({ run, part }));
+  runs.filter((r) => r.stopped || (waitsOnAPerson(r.phase) && !r.stoodFor)).map(({ run, part }) => ({ run, part }));
 
 /**
  * Each run of a card's work as `cardAsks` reads it: whether a join of the work asks about it, and whether what it asks itself is about

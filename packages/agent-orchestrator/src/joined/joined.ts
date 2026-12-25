@@ -3,7 +3,6 @@
  * released by a person. It runs nothing and files nothing. A pass reads its parts' runs (`joined.verb.ts`) and writes what it saw on the
  * join's record; everything here reads that record. Pure.
  */
-import { joinCountWords } from 'objects';
 import type { JoinedPart, PartsJoined } from '../../contracts/parts-joined.contract.ts';
 import type { JoinPart, Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -34,6 +33,16 @@ export const partsJoined: PartsJoined = (parts) => {
     stopped: stopped.map((p) => p.run),
     asking: parts.filter(asksItself).map((p) => p.run),
   };
+};
+
+/**
+ * How far a join is, as `joinCountWords` of `objects` says it: said again here because the package's pure entries load this file and
+ * cannot load `objects`; `join.test.ts` holds the two equal.
+ * @param standing The parts done, released and in all.
+ */
+export const joinCount = (standing: { readonly done: number; readonly released: number; readonly of: number }) => {
+  if (standing.of === 0) return 'no part';
+  return `${standing.done} of ${standing.of} done${standing.released ? `, ${standing.released} released` : ''}`;
 };
 
 /**
@@ -70,11 +79,9 @@ const askingWords = (p: JoinPart) => `part ${p.part} waits on you itself (${p.ru
 export function joinWords(parts: readonly JoinPart[], parent: string) {
   const standing = partsJoined(parts);
   const named = (runs: readonly string[], say: (p: JoinPart) => string) => parts.filter((p) => runs.includes(p.run)).map(say);
-  return [
-    joinCountWords(standing),
-    ...named(standing.stopped, (p) => stoppedWords(p, parent)),
-    ...named(standing.asking, askingWords),
-  ].join('; ');
+  return [joinCount(standing), ...named(standing.stopped, (p) => stoppedWords(p, parent)), ...named(standing.asking, askingWords)].join(
+    '; ',
+  );
 }
 
 /**

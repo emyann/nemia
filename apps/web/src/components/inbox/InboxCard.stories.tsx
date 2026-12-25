@@ -183,12 +183,15 @@ export const Working: Story = {
   },
 };
 
-/** A card whose run waits on its person: the frame in the colour of what is yours, and the tag filled. */
+/** A card one of whose runs waits on its person: the frame in the colour of what is yours, the tag filled, and that run named, linked. */
 export const Waiting: Story = {
-  args: { entry: started('waiting', 'waiting') },
+  args: { entry: { ...started('waiting', 'waiting'), asks: [{ run: 'chapter-4-r4', part: 'chapter-4' }] } },
   render: (args) => drawn(args.entry, args.size),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-cut-frame]')).toHaveAttribute('data-cut-frame', 'yours');
+    const line = canvasElement.querySelector<HTMLElement>('[data-card-asks="chapter-4-r4"]')!;
+    await expect(line.textContent).toBe('chapter-4needs you');
+    await expect(within(line).getByRole('link', { name: 'chapter-4' })).toHaveAttribute('href', '/runs/chapter-4-r4');
   },
 };
 
@@ -237,25 +240,6 @@ export const Compact: Story = {
   render: (args) => drawn(args.entry, args.size),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-card-labels]')).toBeNull();
-  },
-};
-
-/**
- * A card whose run waits for its parts while one of them waits on the person: the card reads as waiting on them, and names the part,
- * linked to its run.
- */
-export const APartWaitsOnYou: Story = {
-  args: {
-    entry: {
-      ...started('waiting', 'waiting'),
-      asks: [{ run: 'chapter-4-r4', part: 'chapter-4' }],
-    },
-  },
-  render: (args) => drawn(args.entry, args.size),
-  play: async ({ canvasElement }) => {
-    const line = canvasElement.querySelector<HTMLElement>('[data-card-asks="chapter-4-r4"]')!;
-    await expect(line.textContent).toBe('chapter-4needs you');
-    await expect(within(line).getByRole('link', { name: 'chapter-4' })).toHaveAttribute('href', '/runs/chapter-4-r4');
   },
 };
 

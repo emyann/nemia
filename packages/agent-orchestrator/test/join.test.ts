@@ -19,7 +19,9 @@ import { artifactsDir } from '../src/record/record.store.ts';
 import { INBOX_RESEND } from '../src/inbox/commands.verb.ts';
 import { cardsListed } from './cards-listed.ts';
 import { hold } from '../src/wait/wait.verb.ts';
+import { joinCountWords } from 'objects';
 import { mendable } from '../src/joined/index.ts';
+import { joinCount } from '../src/joined/joined.ts';
 import { joinsMoved } from '../src/joined/joined.verb.ts';
 import { SENT_NONE } from '../src/route/routed/index.ts';
 import { WorkflowError } from '../src/workflow.ts';
@@ -613,4 +615,11 @@ describe('REFUSED at load: a join written as something it is not', () => {
     ],
   ] satisfies Array<[string, [string, string], Record<string, string>]>)
     test(why, () => assert.deepEqual(refused(texts), [[reason, `steps[gather].${key}`]]));
+});
+
+test('the count a pure entry says is the one the objects say, for every split of up to four parts', () => {
+  for (let of = 0; of <= 4; of++)
+    for (let done = 0; done <= of; done++)
+      for (let released = 0; done + released <= of; released++)
+        assert.equal(joinCount({ done, released, of }), joinCountWords({ done, released, of }));
 });

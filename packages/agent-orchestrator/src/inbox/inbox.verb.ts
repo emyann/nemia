@@ -5,7 +5,7 @@
  */
 import { modelsText, type RunModels } from '../start/index.ts';
 import { setting } from '../config/config.store.ts';
-import { DEFAULT_NAMESPACE } from 'objects';
+import { DEFAULT_NAMESPACE, waitsOnAPerson } from 'objects';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { WorkflowError } from '../step/step.ts';
@@ -709,7 +709,7 @@ export const startQueued = Effect.fn('startQueued')(function* (
 
 /** What each of `runs` that waits on a person asks at its join, laid on it: the statuses of those runs are read, and no other's. */
 const joinAsksRead = Effect.fnUntraced(function* (runs: CardRun[]) {
-  const waiting = runs.filter((r) => r.phase === 'waiting');
+  const waiting = runs.filter((r) => waitsOnAPerson(r.phase));
   const held = waiting.length ? yield* runStatusesHeld(waiting.map((r) => r.id)) : new Map<string, StatusHeld>();
   for (const run of waiting) {
     const status = held.get(run.id)?.record.status;

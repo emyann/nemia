@@ -8,7 +8,7 @@
  * earlier run ended, until a run is started from it again. Pure, read on every listing, stored nowhere.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { CardState, RunPhase } from 'objects';
+import { waitsOnAPerson, type CardState, type RunPhase } from 'objects';
 
 /**
  * A card as its state is read: whether it is queued, whether the tick's last try of its start as it stands was refused, and the phases of
@@ -26,13 +26,13 @@ const cardStateSpec = spec<(card: CardStateRead) => CardState>({
   ensures: {
     waitingWhileAnyWaits: {
       description: 'A card reads waiting exactly while a run of its work waits on a person, whichever run was started first',
-      condition: ({ input: [card], output }) => (output === 'waiting') === card.phases.some((p) => p === 'waiting'),
+      condition: ({ input: [card], output }) => waitsOnAPerson(output) === card.phases.some((p) => waitsOnAPerson(p)),
     },
     elseTheFirstInPlay: {
       description: 'With none waiting on a person, a card a run of whose work is in play reads the first such run’s phase',
       condition: ({ input: [card], output }) => {
         const first = card.phases.find(inPlay);
-        return card.phases.some((p) => p === 'waiting') || first === undefined || output === first;
+        return card.phases.some((p) => waitsOnAPerson(p)) || first === undefined || output === first;
       },
     },
     thenTheFirstUnsucceeded: {

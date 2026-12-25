@@ -1,14 +1,16 @@
 /**
  * The closed words the objects carry: each list a field of an object is one of, said once here and read by the Schemas beside it
- * (`run.ts`). Plain tuples of strings, importing nothing, each with its union beside it. Every other layer but the runtime imports a list
- * or its union from the `objects` entry rather than spelling it again; the one exception is a tuple in a file the orchestrator's pure
- * entries load, which cannot load `objects` at run time: `wordsHeld` holds each such tuple equal to these at compile time, both ways
- * (`packages/agent-orchestrator/src/object/run.model.ts`), so a word added on one side alone fails the typecheck.
+ * (`run.ts`). Plain tuples of strings, loading nothing, each with its union beside it, and what a run's phase says (`waitsOnAPerson`,
+ * `isAtWork`). Every other layer but the runtime imports a list or its union from the `objects` entry rather than spelling it again; the
+ * one exception is a tuple in a file the orchestrator's pure entries load, which cannot load `objects` at run time: `wordsHeld` holds
+ * each such tuple equal to these at compile time, both ways (`packages/agent-orchestrator/src/object/run.model.ts`), so a word added on
+ * one side alone fails the typecheck.
  *
  * `nemia/v1` is additions only once it has a client besides the owner's board, CLI and MCP port: until then a word is renamed at once,
  * the three moved with it and the break said beside the word (the origin `user`, once spelled otherwise, and the write way `library`);
  * from then on a word is never renamed or dropped under it, and a word added is a change of the version (`packages/objects/CLAUDE.md`).
  */
+import type { CardState } from './card.ts';
 
 /**
  * Where a step is in its life: not yet at work (`pending`), at work or its check running (`running`), waiting on a person (`waiting`),
@@ -24,6 +26,18 @@ export const RUN_PHASES = [...STEP_PHASES, 'cancelled'] as const;
 
 /** One of `RUN_PHASES`. */
 export type RunPhase = (typeof RUN_PHASES)[number];
+
+/**
+ * Whether a run's phase, or a card's state read off one, says it waits on a person.
+ * @param phase The phase or the state, null where none is known.
+ */
+export const waitsOnAPerson = (phase: RunPhase | CardState | null) => phase === 'waiting';
+
+/**
+ * Whether a run's phase says a step of it is at work.
+ * @param phase The phase, null where none is known.
+ */
+export const isAtWork = (phase: RunPhase | null) => phase === 'running';
 
 /**
  * A run's state in the list, each run in exactly one: `waiting`, it waits on a person, though something of it may still move;

@@ -49,7 +49,16 @@
  */
 import { modelsOf, modelsText } from '../start/index.ts';
 import path from 'node:path';
-import { CARD_KEY_MEANINGS, CARD_KEYS, CARD_NAME_MOST, CARD_STATES, DEFAULT_NAMESPACE, headline, type CardPhase } from 'objects';
+import {
+  CARD_KEY_MEANINGS,
+  CARD_KEYS,
+  CARD_NAME_MOST,
+  CARD_STATES,
+  DEFAULT_NAMESPACE,
+  headline,
+  waitsOnAPerson,
+  type CardPhase,
+} from 'objects';
 import type { CardAsk } from '../../contracts/card-asks.contract.ts';
 import { asksRead, cardAsks, type JoinAsks } from './card-asks.ts';
 import { cardPhase } from './card-phase.ts';
@@ -575,7 +584,7 @@ export type CardRun = Pick<Run, 'id' | 'from'> & Partial<Pick<Run, 'startedBy' |
  * they were started.
  */
 export const cardState: CardStateOf = (card) =>
-  card.phases.find((phase) => phase === 'waiting') ??
+  card.phases.find(waitsOnAPerson) ??
   card.phases.find((phase) => CARD_IN_PLAY[phase]) ??
   card.phases.find((phase) => phase !== 'succeeded') ??
   card.phases.at(0) ??

@@ -62,6 +62,8 @@ export {
   REVISIONS_POLICIES,
   RUN_OUTCOMES,
   RUN_PHASES,
+  waitsOnAPerson,
+  isAtWork,
   RUN_REASONS,
   RUN_STATES,
   TEARDOWN_REASONS,

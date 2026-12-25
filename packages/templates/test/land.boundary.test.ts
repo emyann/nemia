@@ -788,7 +788,7 @@ test('a green head with a file still to be accepted is not merged and holds no s
   assert.ok(owed.written[0].message.includes('other.txt'), owed.written[0].message);
   assert.equal(asked(owed.calls, 'pr', 'merge').length, 0);
 
-  const waiting = { ...TURNED, landed: { status: 'Unknown' as const, reason: 'AwaitingFiles', message: owed.written[0].message } };
+  const waiting = { ...TURNED, landed: { status: 'Unknown' as const, reason: 'AwaitingFiles', message: owed.written[0].message, subject: PULL[0], link: PULL[1] } };
   const still = pass([run(w, 'r-1', '00', waiting, true, asks(tip, { 'other.txt': false })), run(w, 'r-2', '05')], rules);
   assert.deepEqual(
     still.written.map((it) => [it.run, ...stateOf(it)]),

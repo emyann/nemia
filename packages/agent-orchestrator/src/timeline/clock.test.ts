@@ -233,7 +233,9 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
   });
   test("a join that asks about a stopped part waits on a person since it turned to them; one whose part asks for itself is the run's rest", () => {
     const join = { split: 'ship', parts: [], since: at(11, 20) };
-    const joining = run({ steps: { plan: { taskId: 'p', check: { taskId: 'pc' } }, side: { taskId: 's' }, build: { taskId: null, join } } });
+    const joining = run({
+      steps: { plan: { taskId: 'p', check: { taskId: 'pc' } }, side: { taskId: 's' }, build: { taskId: null, join } },
+    });
     const views = filedViews(VIEWS, FILED);
     assert.equal(waitingSinceOf(joining, views, STEPS, ['build'], null), at(11, 20));
     const [asked, rest] = [['build'], []].map((waiting) => clockOf(joining, views, STEPS, waiting, UNTIL));

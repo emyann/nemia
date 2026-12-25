@@ -111,6 +111,12 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
   return (yield* advancePass(e, run, slot)).advanced;
 });
 
+/** What a pass reads of other runs for this one: the runs its asks name (`readAsks`), and the parts its joins wait for (`readJoins`). */
+const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunRead, parents: Parents) {
+  const asksJudged = yield* readAsks(run, reads, parents).pipe(over(e));
+  return { asksJudged, joins: yield* readJoins(e, run, reads.steps, parents) };
+});
+
 /**
  * `advanceRun`, over the engine `e`, and whether the run is at rest once the pass is done (`atRest`): `blockers` names each clause that
  * holds it out (`restBlockers`), and a run with none carries `rest`, the branches whose tips the next pass would read (`tipBranches`),
@@ -208,8 +214,7 @@ export const advancePass = Effect.fn('advancePass')(
     const handed = yield* withinEffect('act', handOffAll(run, reads, place));
     const lacking = readFiles(home, run, reads);
     const parents = pass?.parents ?? passParents();
-    const asksJudged = yield* readAsks(run, reads, parents).pipe(over(e));
-    const joins = yield* readJoins(e, run, steps, parents);
+    const { asksJudged, joins } = yield* readOthers(e, run, reads, parents);
     const heads = headsOf(run, handed.marked ? undefined : pass?.standing, place);
     const lift = yield* liftHold(e, run, parents);
     const { assessed } = passAssessment(reads, yield* standingOf(pass), heads);

@@ -47,7 +47,7 @@ export const GraphEdge = Schema.Union([
 ]);
 export type GraphEdge = typeof GraphEdge.Type;
 
-/** One node of the graph: a step, a condition with the routes it ends on, a node that starts a run or files a card, a command, a wait or a join. */
+/** One node of the graph: a step, a condition with its routes, a node that starts a run or files a card, a command, a wait or a join. */
 export const GraphNode = Schema.Struct({
   name: Schema.String.annotate({ description: "The node's name, its step's." }),
   kind: Schema.Literals(NODE_KINDS).annotate({

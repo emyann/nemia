@@ -125,7 +125,7 @@ export const queuedCard = (name: string, factory: string, place: number) => ({
 /** The frame's light answer of the runs: `waiting` runs wait on the person, none listed, since the sidebar reads the counts alone. */
 export const openRuns = (waiting: number) => ({
   asOf: AT,
-  counts: { waiting, inFlight: 0, finished: 0 },
+  counts: { waiting, inFlight: 0, onParts: 0, finished: 0 },
   waiting: [],
   inFlight: [],
 });

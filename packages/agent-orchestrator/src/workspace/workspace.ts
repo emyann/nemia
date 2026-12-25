@@ -489,11 +489,10 @@ export const routedApart: RoutedApart = (a, b) =>
     !a.routes.some((route) => b.routes?.includes(route)));
 
 /**
- * Whether a node works in a workspace, as a session and a command do; a card, a workflow, a wait node and a join have none. A node frozen before
- * nodes had kinds is known as a workflow node by the workflow it names.
+ * Whether a node works in a workspace, as a session and a command do; a card, a workflow, a wait node and a join have none. A node frozen
+ * before nodes had kinds is known as a workflow node by the workflow it names.
  */
-const works = (s: StepSpec) =>
-  s.kind !== 'card' && s.kind !== 'workflow' && s.kind !== 'wait' && !isJoin(s) && s.workflow === undefined;
+const works = (s: StepSpec) => s.kind !== 'card' && s.kind !== 'workflow' && s.kind !== 'wait' && !isJoin(s) && s.workflow === undefined;
 
 /** Whether a workspace is cut past a node, from what came before it: a condition, a join, and the split a join waits for. */
 const passedThrough = (s: StepSpec) => s.routes !== undefined || isJoin(s) || s.workflow !== undefined;
@@ -526,10 +525,11 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
 
 /**
  * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
- * instead, its own workspace being that parent's, a step after a join on the work before its split the same way; and `step` waiting only on the parents that ran — filed, or a condition's first parent
- * that was — so a skipped one, never filed, is no line of work to merge. A follower that can never work beside `step` (`routedApart`: both
- * run on routes of one condition, sharing none, or one of them has no workspace) is left out too: `step` is then its parent's only
- * follower and continues its worktree and branch. A workflow of steps with no condition is the workflow. Pure.
+ * instead, its own workspace being that parent's, a step after a join on the work before its split the same way; and `step` waiting only
+ * on the parents that ran — filed, or a condition's first parent that was — so a skipped one, never filed, is no line of work to merge. A
+ * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
+ * workspace) is left out too: `step` is then its parent's only follower and continues its worktree and branch. A workflow of steps with no
+ * condition is the workflow. Pure.
  * @param run The run's steps, which say which were filed.
  * @param steps The run's workflow.
  * @param step The step whose workspace is cut.

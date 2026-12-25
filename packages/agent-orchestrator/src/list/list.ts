@@ -567,7 +567,7 @@ function listedSteps(
   const atGates = new Set<string>();
   const priced = new Set<string>();
   const rows = steps.map((step) => {
-    const row: Listing['steps'][number] = setupRow(run, assessed, step.name, dutyWordsOf) ?? lineOf(step);
+    const row: Listing['steps'][number] = idleRow(run, assessed, step.name, dutyWordsOf, stoodOf(step), waitingOnYou) ?? lineOf(step);
     const spent = stepSpend(run, step.name, spendOf);
     const cost = spendKnown(spent) && !priced.has(step.name) ? { cost: spentWord(spent) } : {};
     const retry = due.find((r) => r.step === step.name);
@@ -596,11 +596,6 @@ function listedSteps(
     const branch = run.steps[name]?.branch ?? null;
     const { status: stoodAs, own } = stoodOf(step);
     const stands: StepStatus = notFiled(run, step) && atGate(routed.get(name)) ? 'awaiting approval' : stoodAs;
-    const join = run.steps[name]?.join;
-    if (join !== undefined) {
-      if (holdsTheRun(stoodAs)) waitingOnYou.push(name);
-      return { name, message: joinWords(join.parts), ...coded(REASON_OF[stoodAs]), branch };
-    }
     if (notFiled(run, step) && !atGate(stands)) {
       return { name, ...unfiled(step, waiting, held, assessed.waitingOnNeeds, neededBy(assessed, name)), branch };
     }
@@ -661,6 +656,27 @@ function budgetStatus(step: StepSpec, status: StepStatus, read: { run: Run; step
 
 /** What was spent as a listing says it: nothing where it is not known. */
 const costOf = (spent: ReturnType<typeof runSpend>) => (spendKnown(spent) ? { cost: spentWord(spent) } : {});
+
+/**
+ * The row of a join a pass has read, in its words, the join put among the steps `waitingOnYou` where it asks about a part: undefined for
+ * any other.
+ */
+const joinRow = (run: Pick<Run, 'steps'>, name: string, stands: StepStatus, waitingOnYou: string[]) => {
+  const record = run.steps[name];
+  if (record?.join === undefined) return undefined;
+  if (holdsTheRun(stands)) waitingOnYou.push(name);
+  return { name, message: joinWords(record.join.parts), ...coded(REASON_OF[stands]), branch: record.branch ?? null };
+};
+
+/** The row of a step that files nothing of its own: one its run's setup holds, or a join; undefined for any other. */
+const idleRow = (
+  run: Pick<Run, 'steps'>,
+  assessed: Assessment,
+  name: string,
+  dutyWordsOf: ListingInput['dutyWordsOf'],
+  stood: Stood,
+  waitingOnYou: string[],
+) => setupRow(run, assessed, name, dutyWordsOf) ?? joinRow(run, name, stood.status, waitingOnYou);
 
 /** The row of a step its run's setup holds, `waiting on setup: <why>` (`waitingOnSetup`): undefined for any other. */
 const setupRow = (run: Pick<Run, 'steps'>, assessed: Assessment, name: string, dutyWordsOf: ListingInput['dutyWordsOf']) => {

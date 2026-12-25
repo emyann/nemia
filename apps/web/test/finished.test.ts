@@ -30,7 +30,7 @@ const finishedRun = (id: string, outcome: 'succeeded' | 'undecided' = 'succeeded
 const answer = (next: string | null = 'f.next') =>
   runList([finishedRun('r-2', 'undecided'), finishedRun('r-1')], {
     asOf: '2026-09-13T01:00:00.000Z',
-    counts: { waiting: 1, inFlight: 2, finished: 634 },
+    counts: { waiting: 1, inFlight: 2, onParts: 0, finished: 634 },
     ...(next === null ? {} : { continue: next }),
   });
 

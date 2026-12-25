@@ -167,6 +167,17 @@ export function retryRefusal(
   return refused;
 }
 
+/** Why a join is not tried again, naming its parts' own runs to retry in its place; undefined for any other step. */
+function joinRefusal(step: StepSpec, run: Pick<Run, 'steps'>) {
+  if (!isJoin(step)) return undefined;
+  const parts = (run.steps[step.name]?.join?.parts ?? []).map((p) => `nemia retry ${p.run}`).join(', or ');
+  return {
+    cause: 'FieldValueNotSupported',
+    field: `steps[${step.name}]`,
+    message: `${step.name} is a join: it runs nothing, so there is nothing of it to try again.${parts ? ` Retry the part's own run: ${parts}.` : ''}`,
+  } satisfies RetryRefused;
+}
+
 /**
  * The step asked for — or why the ask is refused before its standing is read: words or a budget that cannot ride on it, a step the run
  * does not have, a flag a remote step cannot take, a model its harness does not list or that drops the step's mode, and a run
@@ -185,15 +196,8 @@ function askedStep(asked: Asked) {
       field: `steps[${name}]`,
       message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
     } satisfies RetryRefused;
-  const join = run.steps[name].join;
-  if (isJoin(step) && join !== undefined) {
-    const parts = join.parts.map((p) => `nemia retry ${p.run}`).join(', or ');
-    return {
-      cause: 'FieldValueNotSupported',
-      field: `steps[${name}]`,
-      message: `${name} is a join: it runs nothing, so there is nothing of it to try again.${parts ? ` Retry the part's own run: ${parts}.` : ''}`,
-    } satisfies RetryRefused;
-  }
+  const joins = joinRefusal(step, run);
+  if (joins) return joins;
   const remoteModel = how.model === undefined ? undefined : remoteRetryRefusal(step, 'model', how.model, command);
   if (remoteModel) return { cause: 'FieldValueNotSupported', field: 'payload.model', message: remoteModel } satisfies RetryRefused;
   const remoteBudget = how.budget === undefined ? undefined : remoteRetryRefusal(step, 'budget', how.budget, command);

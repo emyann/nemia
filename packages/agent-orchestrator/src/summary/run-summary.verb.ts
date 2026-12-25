@@ -196,7 +196,20 @@ export type RunSummary = {
  */
 type JudgedFields = Pick<
   RunSummary,
-  'status' | 'phase' | 'reason' | 'on' | 'via' | 'moving' | 'cost' | 'atWork' | 'tokens' | 'waiting' | 'joining' | 'holding' | 'assignee' | 'toDecide'
+  | 'status'
+  | 'phase'
+  | 'reason'
+  | 'on'
+  | 'via'
+  | 'moving'
+  | 'cost'
+  | 'atWork'
+  | 'tokens'
+  | 'waiting'
+  | 'joining'
+  | 'holding'
+  | 'assignee'
+  | 'toDecide'
 >;
 
 /** What `judgedFields` reads of a run's judgement (`judge`). */

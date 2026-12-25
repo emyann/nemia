@@ -818,6 +818,10 @@ const fileWaits = Effect.fn('fileWaits')(function* (f: Filing, ready: readonly s
   return laid;
 });
 
+/** What a step filed for the first time is handed: a root what its run was, any other step what the joins right before it hand on. */
+const handedFirst = (f: Filing, step: StepSpec, parents: readonly Handed[] | undefined) =>
+  step.after.length ? joinedFor(f, step) : parents;
+
 /** What the joins right before a step hand it, on every try of it (`joinedHanded`); undefined for a step after none. */
 function joinedFor(f: Filing, step: StepSpec) {
   const joins = f.reads.steps.filter((s) => isJoin(s) && step.after.includes(s.name));
@@ -867,7 +871,7 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
     const checked = isRemoteHarness(step.harness) ? [] : yield* checksHandedRead(run, f.reads.steps, step).pipe(over(asRead(f)));
     const said = {
       beside,
-      parents: step.after.length ? joinedFor(f, step) : parents,
+      parents: handedFirst(f, step, parents),
       checked,
       closeoutOf: yield* closeoutsAfterMerge(e, run, step, f.reads.signedOff),
       costs: yield* costsFor(f, step, false),

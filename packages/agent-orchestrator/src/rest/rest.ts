@@ -55,7 +55,8 @@ export type RestFacts = {
  * person, at a gate or on a question — or it is pruned; its steps are frozen on its record (a record without them reads its folder,
  * which is not an input the memo watches); every task it has is settled; nothing is due and nothing was done; it has no notes; and
  * nothing it was judged by is another run's — no hold on a run nobody cancelled (`holdKeepsOut`), no run
- * waited on, no join open, no slot — nor the clock's: no assignee on a run nobody cancelled, whose time runs out with no input the memo watches. Pure.
+ * waited on, no join open, no slot — nor the clock's: no assignee on a run nobody cancelled, whose time runs out with no input the memo
+ * watches. Pure.
  * @param f What the pass read of the run.
  */
 export const atRest = (f: RestFacts) => restBlockers(f).length === 0;

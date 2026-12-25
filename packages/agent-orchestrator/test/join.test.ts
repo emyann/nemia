@@ -14,7 +14,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { advanceRun, approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startRun, tickRun } from '../src/runner.ts';
+import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startRun, tickRun } from '../src/runner.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
 import { cardState } from '../src/inbox/inbox.ts';
 import { hold } from '../src/wait/wait.verb.ts';
@@ -126,7 +126,10 @@ const served = async (id: string) => {
 const rowOf = async (id: string, step: string) => (await served(id)).steps?.find((s) => s.name === step);
 
 const briefOf = (task: string) => {
-  const spec = stage.board().specs.filter((s) => s.id === task).at(-1);
+  const spec = stage
+    .board()
+    .specs.filter((s) => s.id === task)
+    .at(-1);
   assert.ok(spec, `${task} is filed`);
   return spec.brief;
 };
@@ -280,7 +283,8 @@ describe('a run at its join hears of a part from the part, with no timer waited 
   });
   const s = story(test);
   const ws = freshWorkingSet();
-  const wakes = async (ids: readonly string[]) => (await stage.runWith(stage.board().e, reconciled(stage.board().e, ws, ids, true))).waiters;
+  const wakes = async (ids: readonly string[]) =>
+    (await stage.runWith(stage.board().e, reconciled(stage.board().e, ws, ids, true))).waiters;
   s.test('the part comes to ask: its parent is reconciled next, and names it', async () => {
     await wakes([id, asking]);
     stage.board().settle(`${asking}-implement`, 'succeeded', signed('built'));

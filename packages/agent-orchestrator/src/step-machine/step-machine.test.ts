@@ -523,13 +523,9 @@ const WALKS: Walk[] = [
 ];
 
 /** A join's walks, each the ways its part is read in turn. */
-const JOIN_WALKS = (
-  [
-    ['at work', 'failed', 'done'],
-    ['failed', 'at work', 'done'],
-    ['done'],
-  ] as const
-).map((read) => walk(`a join, its part read ${read.join(', then ')}`, 'gather', JOINING, ...read.map((part) => joinRead('gather', part))));
+const JOIN_WALKS = ([['at work', 'failed', 'done'], ['failed', 'at work', 'done'], ['done']] as const).map((read) =>
+  walk(`a join, its part read ${read.join(', then ')}`, 'gather', JOINING, ...read.map((part) => joinRead('gather', part))),
+);
 
 /** Each walk's words, and the move that made each. */
 const READ = [...WALKS, ...JOIN_WALKS].map((w) => ({ ...w, words: w.worlds.map(([label, at]) => [label, wordOf(at, w.step)] as const) }));

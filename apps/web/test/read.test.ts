@@ -174,8 +174,9 @@ test("the frame is the RunList of the runs not finished, split by each run's sta
     [
       runObject(detail({ id: 'r-1' }), { ...parts, state: 'waiting', stepCosts, waitingSince: '2026-10-12T11:57:00.000Z' }),
       runObject(detail({ id: 'r-3' }), { ...parts, state: 'inFlight', stepCosts: null, waitingSince: null }),
+      runObject(detail({ id: 'r-4' }), { ...parts, state: 'onParts', stepCosts: null, waitingSince: null }),
     ],
-    { asOf: '2026-10-12T12:00:00.000Z', counts: { waiting: 1, inFlight: 2, finished: 7 } },
+    { asOf: '2026-10-12T12:00:00.000Z', counts: { waiting: 1, inFlight: 2, onParts: 1, finished: 7 } },
     [{ name: 'r-2', error: 'unread', state: 'inFlight' }],
   );
   apiAnswers(async (input) => {
@@ -184,7 +185,7 @@ test("the frame is the RunList of the runs not finished, split by each run's sta
   });
   const open = await readOpen();
   assert.equal(open.asOf, '2026-10-12T12:00:00.000Z');
-  assert.deepEqual(open.counts, { waiting: 1, inFlight: 2, finished: 7 });
+  assert.deepEqual(open.counts, { waiting: 1, inFlight: 2, onParts: 1, finished: 7 });
   assert.deepEqual(
     open.waiting.map((run) => (judged(run) ? [run.id, run.wallMs, run.clock, run.stepCosts, run.waitingSince] : [run.id])),
     [['r-1', 5, clock, stepCosts, '2026-10-12T11:57:00.000Z']],
@@ -194,7 +195,9 @@ test("the frame is the RunList of the runs not finished, split by each run's sta
     [
       ['r-2', 'unread'],
       ['r-3', null, 5],
+      ['r-4', null, 5],
     ],
+    'a run on its parts is listed once, beside those in flight',
   );
   await readOpen('a b');
   assert.deepEqual(asked.map(decodeURIComponent), [

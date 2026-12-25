@@ -94,7 +94,8 @@ export {
   StepTranscript,
   TranscriptEvent,
 } from './step-api.ts';
-export { QueuedFor, RunAssignee, RunHolding, RunJoining, RunStepJoin, RunWaiting } from './run.ts';
+export { QueuedFor, RunAssignee, RunHolding, RunWaiting } from './run.ts';
+export { RunJoining, RunStepJoin } from './run-join.ts';
 export {
   Collisions,
   Decidable,

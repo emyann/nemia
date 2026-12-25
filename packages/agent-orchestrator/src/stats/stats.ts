@@ -525,9 +525,9 @@ function doneStep(r: RunRead, step: StepSpec): boolean {
 
 /**
  * Whether a run is finished, and the time it finished: once nothing is in flight, its last task's end when every step's current try is
- * done (`doneStep`), the condition checks of a wait node's current try among them (`waitEndsOf`), and the time a join passed. Null for a run cancelled, a run that
- * waits on a person — a check refused, a session failed or blocked, a loop that asked for another round nobody accepted — and a run still
- * going.
+ * done (`doneStep`), the condition checks of a wait node's current try among them (`waitEndsOf`), and the time a join passed. Null for a
+ * run cancelled, a run that waits on a person — a check refused, a session failed or blocked, a loop that asked for another round nobody
+ * accepted — and a run still going.
  */
 function finishedAt(r: RunRead) {
   if (r.run.cancelledAt) return null;

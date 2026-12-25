@@ -44,7 +44,8 @@ export type JoinedParts = {
 /**
  * A run this one waited on (`--after`) or was handed as context (`--from`), as the pass that files this run's roots read it off the store
  * and the engine (`parentCloseouts` in handed.verb.ts): the first line of what it was asked and its terminal steps — or why the run itself
- * cannot be read; `how` it was given, `waited` on, `read` as context or `joined`, a part the join before the step waited for, and whether it had `succeeded` when it was read.
+ * cannot be read; `how` it was given, `waited` on, `read` as context or `joined`, a part the join before the step waited for, and whether
+ * it had `succeeded` when it was read.
  */
 export type ParentCloseout = (
   | { readonly run: string; readonly asked: string; readonly steps: readonly ParentStep[] }
@@ -68,12 +69,7 @@ function concludedLines(parent: Extract<ParentCloseout, { steps: readonly Parent
     lines.push('', `What ${s.name} said when it signed off, its \`summary\`:`, '', ...fenced(s.summary, 'text'));
     const fields = Object.keys(s.output);
     if (fields.length) {
-      lines.push(
-        '',
-        `What ${s.name} declared in its closeout — ${fields.map((f) => `\`${f}\``).join(', ')}:`,
-        '',
-        ...dataBlock(s.output),
-      );
+      lines.push('', `What ${s.name} declared in its closeout — ${fields.map((f) => `\`${f}\``).join(', ')}:`, '', ...dataBlock(s.output));
     }
   }
   return lines;
@@ -173,7 +169,8 @@ const ENDED_WORDS = {
  */
 export function joinSection(joined: JoinedParts) {
   const head = ['', headingOf('From join <step>', joined.join), ''];
-  if (!joined.parts.length) return [...head, `${joined.split} started no run: its list held no part, so there is nothing to join.`].join('\n');
+  if (!joined.parts.length)
+    return [...head, `${joined.split} started no run: its list held no part, so there is nothing to join.`].join('\n');
   return [
     ...head,
     `${joined.split} started a run for each part of its list, and ${joined.join} waited for them. Each part, its run and how it ended:`,

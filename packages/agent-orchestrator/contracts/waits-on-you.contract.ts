@@ -26,7 +26,11 @@ export type WaitFacts = {
  * What the list's state reads of a run besides its waits: the status `assess` says, whether anything of it moves, and whether a join of it
  * waits on the runs its split started (`joining`, null where none does).
  */
-export type StateFacts = WaitFacts & { readonly status: string; readonly moving: boolean; readonly joining: { readonly step: string } | null };
+export type StateFacts = WaitFacts & {
+  readonly status: string;
+  readonly moving: boolean;
+  readonly joining: { readonly step: string } | null;
+};
 
 /** Something of the run is a person's to answer, whoever has it in hand: a step, a run waited on that never lands, a hold. */
 const asks = (run: WaitFacts) =>

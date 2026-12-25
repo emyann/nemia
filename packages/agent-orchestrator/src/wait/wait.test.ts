@@ -92,7 +92,8 @@ describe('readiness under `after`: a run is ready once every parent released its
 });
 
 test('a run at its join waits on each part, so a wait of a part on it goes round; once it passed, on none', () => {
-  const part = (name: string) => ({ part: name, run: `r-${name}`, standing: { kind: 'waiting', on: 'running' }, state: 'inFlight' }) as const;
+  const part = (name: string) =>
+    ({ part: name, run: `r-${name}`, standing: { kind: 'waiting', on: 'running' }, state: 'inFlight' }) as const;
   const join = { split: 'ship', since: '2026-09-13T10:00:00.000Z', parts: [part('one'), part('two')] };
   const waitsOn = (r: Run) => runEdges([r])('p-1').map(([on]) => on);
   assert.deepEqual(waitsOn(run({}, { id: 'p-1', steps: { gather: { taskId: null, join } } })), ['r-one', 'r-two']);

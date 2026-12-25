@@ -17,6 +17,7 @@ const ROWS: readonly Row[] = [
   { name: 'Card', says: 'Files a card.', mark: <MarkOutline kind="card" /> },
   { name: 'Command', says: 'Runs a command.', mark: <MarkOutline kind="command" /> },
   { name: 'Wait', says: 'Waits until something is true.', mark: <MarkOutline kind="wait" /> },
+  { name: 'Join', says: 'Waits for the runs a workflow node started.', mark: <MarkOutline kind="join" /> },
   { name: 'Gate', says: 'A tick after a step: it waits for your approval.', mark: <MarkOutline kind="step" gate /> },
   { name: 'Once for each', says: 'Stacked: it runs once for each item of a list.', mark: <MarkOutline kind="step" each /> },
   {

@@ -87,6 +87,7 @@ const GRAPHS: Record<string, Shape> = {
       { name: 'command', kind: 'command' },
       { name: 'wait', kind: 'wait' },
       { name: 'once-each', kind: 'workflow', workflow: 'chapter', forEach: 'step.parts' },
+      { name: 'join', kind: 'join' },
     ],
     edges: [
       { from: 'step', to: 'condition', kind: 'after' },
@@ -95,6 +96,7 @@ const GRAPHS: Record<string, Shape> = {
       { from: 'card', to: 'command', kind: 'after' },
       { from: 'command', to: 'wait', kind: 'after' },
       { from: 'wait', to: 'once-each', kind: 'after' },
+      { from: 'once-each', to: 'join', kind: 'after' },
       { from: 'command', to: 'step', kind: 'loop', rounds: 5 },
       { from: 'wait', to: 'card', kind: 'loop', rounds: 3 },
     ],
@@ -194,10 +196,10 @@ export const States: Story = {
   args: { size: 's' },
   render: ({ size }) => {
     const marks: Mark[] = ['done', 'alive', 'yours', 'failure', 'waits', 'todo', 'off'];
-    const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     const all = {
       roots: ['a'],
-      nodes: GRAPHS.alphabet.nodes.slice(0, 6).map((node, i) => ({ ...node, name: names[i] })),
+      nodes: GRAPHS.alphabet.nodes.filter((node) => node.name !== 'once-each').map((node, i) => ({ ...node, name: names[i] })),
       edges: [],
     } satisfies Shape;
     const rows = [...marks, 'rest'] as const;
@@ -220,8 +222,8 @@ export const States: Story = {
     );
   },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(6);
-    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(48);
+    await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(7);
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(56);
   },
 };
 

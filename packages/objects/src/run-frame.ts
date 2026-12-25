@@ -31,7 +31,9 @@ export const RunListMeta = Schema.Struct({
     Schema.Struct({
       waiting: Schema.Finite.annotate({ description: 'How many runs wait on a person.' }),
       inFlight: Schema.Finite.annotate({ description: 'How many runs are in flight.' }),
-      onParts: Schema.Finite.annotate({ description: 'How many runs wait at a join on the runs they started, with nothing of their own at work.' }),
+      onParts: Schema.Finite.annotate({
+        description: 'How many runs wait at a join on the runs they started, with nothing of their own at work.',
+      }),
       finished: Schema.Finite.annotate({ description: 'How many runs have finished.' }),
     }).annotate({
       description:

@@ -254,9 +254,9 @@ type Reconciled = {
    */
   wakes: Map<string, number | null>;
   /**
-   * Where a run's status changed, the runs of the working set held out of rest by a hold or a wait on another run (`hold`, `waiting`, `join`),
-   * which only another run's status lifts, and each run whose join last saw a part otherwise than it stands now (`joinsMoved`): the
-   * controller reconciles them, so they come back at once and not by the clock.
+   * Where a run's status changed, the runs of the working set held out of rest by a hold or a wait on another run (`hold`, `waiting`,
+   * `join`), which only another run's status lifts, and each run whose join last saw a part otherwise than it stands now (`joinsMoved`):
+   * the controller reconciles them, so they come back at once and not by the clock.
    */
   waiters: string[];
   /** Whether something moved that the store step reads: a run filed, finished, started or changed in flight, or one waits under the cap. */

@@ -285,7 +285,8 @@ function fateOf(
 /**
  * What of the run's steps is due on this pass, off each step's word: a check nobody has filed, a node whose fate is ready (`nodeFate`, its
  * condition's route and its parents' words) filed as a session, or sent its card where it is a workflow node —
- * never a table condition, which the pass answers unfiled, nor a join, which files nothing — and one that waits on a step that stops it, unreachable. Pure.
+ * never a table condition, which the pass answers unfiled, nor a join, which files nothing — and one that waits on a step that stops it,
+ * unreachable. Pure.
  */
 function dueSteps(
   steps: readonly StepSpec[],

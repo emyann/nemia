@@ -135,7 +135,7 @@ const openPaint = (mark: StepMark) => {
 const isFilled = (mark: StepMark) => markPaint(mark).fill !== 'none';
 
 /** How far each kind's outline reaches left of its centre at scale 1 (`Outline`): where a line that leads to it meets it. */
-const HALF_WIDTH: Record<NodeKind, number> = { step: 8, condition: 6.6, workflow: 7, card: 7, command: 6.2, wait: 6.8 };
+const HALF_WIDTH: Record<NodeKind, number> = { step: 8, condition: 6.6, workflow: 7, card: 7, command: 6.2, wait: 6.8, join: 6.8 };
 
 /** The shape of each kind of node about the origin, 16 wide at scale 1: a step a diamond, a condition a circle, and so on. */
 function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
@@ -168,6 +168,7 @@ function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
     );
   if (kind === 'command') return <path d="M-6.2,-6.2 L3.2,-6.2 L6.2,-3.2 L6.2,6.2 L-6.2,6.2 Z" {...base} strokeLinejoin="miter" />;
   if (kind === 'wait') return <path d="M-6.8,-7.2 L6.8,-7.2 L0,0 L6.8,7.2 L-6.8,7.2 L0,0 Z" {...base} strokeLinejoin="miter" />;
+  if (kind === 'join') return <path d="M-6.8,-6.8 L6.8,0 L-6.8,6.8 Z" {...base} strokeLinejoin="miter" />;
   return <path d={diamond(8)} {...base} strokeLinejoin="miter" />;
 }
 

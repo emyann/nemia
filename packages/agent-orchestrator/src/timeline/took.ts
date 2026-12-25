@@ -68,8 +68,8 @@ export const ranMs = (view: TaskClock) => unionMs(ranIn(view).flatMap((s) => (s.
 
 /**
  * A run's time at work (`AtWork`), off the engine's views of its tasks: every step's, every check's, every earlier try's (`runTasks`).
- * `views` may hold other runs' tasks too, and a task it does not hold — one the engine has no record of — ran nothing. A join that passed ran
- * nothing, and is the end of a run it was the last act of. Pure.
+ * `views` may hold other runs' tasks too, and a task it does not hold — one the engine has no record of — ran nothing. A join that passed
+ * ran nothing, and is the end of a run it was the last act of. Pure.
  * @param run The run's steps, whose tries name its tasks.
  * @param views The engine's views of tasks, by task id.
  */

@@ -1,7 +1,7 @@
 /**
  * The rules of a run's state in the list the board reads (a RunList asked by `?fieldSelector=status.state…`): what state a listed run is
- * in — it waits on a person, it is in flight, it waits on its parts, or it is finished (`kindOf`) — when a finished run finished, a run's wall time, a finished
- * run's outcome, and the factory a read keeps (`runInFactory`).
+ * in — it waits on a person, it is in flight, it waits on its parts, or it is finished (`kindOf`) — when a finished run finished, a run's
+ * wall time, a finished run's outcome, and the factory a read keeps (`runInFactory`).
  *
  * Pure: a run's summary in, as the whole list answers it, and a word or a time out. Each rule reads the fields it names
  * (`Listed`), so the list's own summary is handed as it is.

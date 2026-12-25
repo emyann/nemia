@@ -71,20 +71,21 @@ function textOf(file: string) {
  * @param run The run of the join.
  * @param join The join's name.
  */
-export function joinedHanded(home: string, run: Pick<Run, 'id' | 'steps'>, join: string): readonly (JoinedParts | ParentCloseout)[] {
+export function joinedHanded(home: string, run: Pick<Run, 'id' | 'steps'>, join: string) {
   const record = run.steps[join]?.join;
-  if (record === undefined) return [];
+  const none: readonly (JoinedParts | ParentCloseout)[] = [];
+  if (record === undefined) return none;
   const text = textOf(fileOf(home, run, join));
   const read = text === null ? undefined : Option.getOrUndefined(conclusionsIn(text));
   if (read === undefined) {
     const unreadable = `the file the join ${join} kept of it does not read`;
-    return [
+    return none.concat([
       { join, split: record.split, parts: record.parts.map(({ part, run: id }) => ({ part, run: id, ended: 'unread' as const })) },
       ...record.parts.map((p) => ({ run: p.run, unreadable, how: 'joined' as const, succeeded: false })),
-    ];
+    ]);
   }
-  return [
+  return none.concat([
     { join, split: read.split, parts: read.parts.map(({ part, run: id, ended }) => ({ part, run: id, ended })) },
     ...read.parts.map((p) => ({ ...p.concluded, how: 'joined' as const, succeeded: p.ended === 'succeeded' })),
-  ];
+  ]);
 }

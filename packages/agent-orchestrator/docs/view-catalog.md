@@ -149,6 +149,14 @@ What a step asks a person for around its gate. It holds no other node.
 | --- | --- | --- |
 | `field` | string | yes |
 
+## Files
+
+The files the step handed on, under a title, one at a time in a frame. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `title` | string | yes |
+
 ## Json
 
 A value as the JSON it came as. It holds no other node.

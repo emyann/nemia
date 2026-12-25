@@ -56,6 +56,8 @@ const OTHERS: (WrittenNode | null)[] = [
   node('x', 'First', { bound: ['/output/a'], listed: ['/output/a'] }),
   node('x', 'Count', { bound: ['/output/changes'], listed: ['/output/changes'] }),
   node('x', 'Group', { children: ['field:changes'] }),
+  node('x', 'Files'),
+  node('field:a', 'Files'),
 ];
 
 const VIEWS: WrittenView[] = (['closeout', 'gate'] as const).flatMap((use) => [

@@ -156,6 +156,21 @@ const first = (field: string, most: unknown = 3) => ({
   children: [],
 });
 
+describe("the step's files, which a view places by a part of their own", () => {
+  const files = (props: Record<string, unknown>) => viewOf(['f'], { f: { type: 'Files', props, children: [] } });
+  const placed = files({ title: 'To look at' });
+  for (const key of ['view', 'gateView'] as const) {
+    test(`are accepted under a title in \`${key}\``, () =>
+      assert.equal(withKey(key, placed).output?.[key]?.spec.elements.f !== undefined, true));
+    for (const [row, props] of Object.entries({
+      'a list of the output given as the files': { title: 'To look at', items: { $state: '/output/risks' } },
+      'no title': {},
+    }))
+      test(`REFUSED in \`${key}\`: ${row}`, () =>
+        assert.throws(() => withKey(key, files(props)), refusedFor('Invalid', 'FieldValueInvalid', { field: key })));
+  }
+});
+
 /** That loading refuses with a cause on `gateView`. */
 const refusesGateView = (load: () => unknown) => assert.throws(load, refusedFor('Invalid', 'FieldValueInvalid', { field: 'gateView' }));
 

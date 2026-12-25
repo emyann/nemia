@@ -1,7 +1,7 @@
 /**
  * A gate's view as its step's author wrote it, filled for one closeout (`gateViewOf`): the author's nodes that read something the closeout
- * holds, and Nemia's node for each field placed by name alone. Nothing is added to it, unlike a closeout's view (`authoredViewOf`): it is
- * short on purpose. Which nodes are drawn is `gateDrawnOf`, by `contracts/gate-view.contract.ts`.
+ * holds, the step's files among it, and Nemia's node for each field placed by name alone. Nothing is added to it, unlike a closeout's
+ * view (`authoredViewOf`): it is short on purpose. Which nodes are drawn is `gateDrawnOf`, by `contracts/gate-view.contract.ts`.
  */
 import type { FieldNode } from '../contracts/authored-view.contract.ts';
 import type { GateDrawnOf, GateNode, GateReads } from '../contracts/gate-view.contract.ts';
@@ -47,8 +47,12 @@ export const gateDrawnOf: GateDrawnOf = (root, nodes) => {
 /** A node of a gate's view, as its author wrote it or as Nemia picks it. */
 type GateElement = { type: string; props: Record<string, unknown>; children: string[] };
 
-/** What a node whose props are `props` reads of `output`. */
-const readsOf = (props: object, output: Readonly<Record<string, unknown>>) => {
+/**
+ * What a node of the part `type` whose props are `props` reads of a closeout: of its `output`, or, for the part of the step's files, whether
+ * the step handed one on (`handed`), whatever its title.
+ */
+const readsOf = ({ type, props }: Pick<GateElement, 'type' | 'props'>, output: Readonly<Record<string, unknown>>, handed: boolean) => {
+  if (type === 'Files') return handed ? 'held' : 'empty';
   const found = boundValuesOf(props, output);
   const reads: GateReads = found.length === 0 ? 'none' : found.every(holdsNothing) ? 'empty' : 'held';
   return reads;
@@ -60,15 +64,21 @@ const readsOf = (props: object, output: Readonly<Record<string, unknown>>) => {
  * @param view The author's view: its nodes by key, under a root.
  * @param fields The step's declared fields, each with the node Nemia draws it by where it is placed by name, null where it holds nothing.
  * @param output The closeout's output, by field, which the nodes' bound props read.
+ * @param handed Whether the step handed on a file, which a node of the part `Files` shows.
  */
 export function gateViewOf(
   view: { root: string; elements: Readonly<Record<string, unknown>> },
   fields: readonly FieldNode[],
   output: Readonly<Record<string, unknown>>,
+  handed: boolean,
 ) {
   const picked = fields.flatMap(({ name, node }) => (node === null ? [] : [[`field:${name}`, node] as const]));
   const elements = { ...Object.fromEntries(picked), ...view.elements } as Record<string, GateElement>;
-  const nodes = Object.entries(elements).map(([key, { props, children }]) => ({ key, children, reads: readsOf(props, output) }));
+  const nodes = Object.entries(elements).map(([key, element]) => ({
+    key,
+    children: element.children,
+    reads: readsOf(element, output, handed),
+  }));
   const drawn = gateDrawnOf(view.root, nodes);
   if (drawn.length === 0) return null;
   const kept = Object.entries(elements).flatMap(([key, element]) =>

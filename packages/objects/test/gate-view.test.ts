@@ -66,8 +66,13 @@ const viewOf = (children: string[], more: Record<string, unknown> = {}) => ({
 });
 
 /** The keys of what is drawn of `view` over `output`; null for a view that draws nothing. */
-const drawn = (view: ReturnType<typeof viewOf>, output: Record<string, unknown>, shapes: Record<string, FieldShape> = {}) => {
-  const filled = gateViewOf(view, fieldsOf(output, shapes), output);
+const drawn = (
+  view: ReturnType<typeof viewOf>,
+  output: Record<string, unknown>,
+  shapes: Record<string, FieldShape> = {},
+  handed = false,
+) => {
+  const filled = gateViewOf(view, fieldsOf(output, shapes), output, handed);
   return filled === null ? null : Object.keys(filled.elements).sort();
 };
 
@@ -81,7 +86,7 @@ describe('what a closeout gives a gate view to draw', () => {
     test(`${String(something)} is something`, () => assert.deepEqual(drawn(viewOf(['field:a']), { a: something }), ['field:a', 'root']));
   test("a field placed by name is drawn by Nemia's node, a cut's parts among them, and a field left out is not added", () => {
     const output = { cut: [{ name: 'one', title: 'One', after: [] }], other: 'x' };
-    const filled = gateViewOf(viewOf(['field:cut']), fieldsOf(output, { cut: 'parts' }), output);
+    const filled = gateViewOf(viewOf(['field:cut']), fieldsOf(output, { cut: 'parts' }), output, false);
     assert.deepEqual(filled, {
       root: 'root',
       elements: {
@@ -92,7 +97,7 @@ describe('what a closeout gives a gate view to draw', () => {
   });
   test('a node left out is taken from the children of the one that held it', () => {
     const output = { a: null, b: 'said' };
-    assert.deepEqual(gateViewOf(viewOf(['field:a', 'field:b']), fieldsOf(output), output)?.elements.root, {
+    assert.deepEqual(gateViewOf(viewOf(['field:a', 'field:b']), fieldsOf(output), output, false)?.elements.root, {
       type: 'Stack',
       props: {},
       children: ['field:b'],
@@ -100,6 +105,20 @@ describe('what a closeout gives a gate view to draw', () => {
   });
   test('a view that finds nothing held is none: the gate keeps its plain form', () => {
     const words = { type: 'Prose', props: { text: 'Read this.' }, children: [] };
-    assert.equal(gateViewOf(viewOf(['w', 'field:a'], { w: words }), fieldsOf({ a: null }), { a: null }), null);
+    assert.equal(gateViewOf(viewOf(['w', 'field:a'], { w: words }), fieldsOf({ a: null }), { a: null }, false), null);
   });
+});
+
+describe("the step's files in a gate view, which its output does not hold", () => {
+  const files = { type: 'Files', props: { title: 'To look at' }, children: [] };
+  const group = { type: 'Group', props: { title: 'Files' }, children: ['files'] };
+  test('a view of the files alone is drawn where the step handed one on, and is none where it handed on none', () => {
+    const view = viewOf(['field:a', 'files'], { files });
+    assert.deepEqual(drawn(view, { a: null }, {}, true), ['files', 'root']);
+    assert.equal(drawn(view, { a: null }, {}, false), null);
+  });
+  test('with no file, the part and the group that held it alone are left out beside a held field', () =>
+    assert.deepEqual(drawn(viewOf(['field:a', 'group'], { group, files }), { a: 'said' }, {}, false), ['field:a', 'root']));
+  test('a field called `files` is not what the part reads', () =>
+    assert.equal(drawn(viewOf(['files'], { files }), { files: ['a.png'] }, {}, false), null));
 });

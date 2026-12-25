@@ -435,6 +435,20 @@ test('a step with a session gives its head the one condition its checks wait on 
   assert.equal(headOn('running (working)').waits, 'none');
 });
 
+test('the head of a card node says what it did to its cards, before the run is read and after', () => {
+  const shelve = step({
+    name: 'shelve',
+    phase: 'succeeded',
+    reason: 'Sent',
+    on: null,
+    via: null,
+    sent: { cards: [], at: NOW.toISOString() },
+  });
+  const run = detail({ holding: null, steps: [shelve] });
+  assert.equal(headOf({ run, step: 'shelve', now: NOW }).tag.word, 'no card');
+  assert.equal(headOf({ run, step: 'shelve', detail: run, now: NOW }).tag.word, 'no card');
+});
+
 test('a step the run says alone is drawn from its current try: its place words need no tries read, and a packet from a giver not read carries no counts', () => {
   const second = step({ ...coded('verified ✓'), tries: [], read: false, current: { ...step().current!, try: 2, round: 1 } });
   const looping = step({

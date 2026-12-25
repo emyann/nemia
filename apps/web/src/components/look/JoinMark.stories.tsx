@@ -114,6 +114,7 @@ export const Done: Story = {
 
 /** At the smallest size each state says its count beside the glyph, with room for two figures of two digits before the next node. */
 export const Small: Story = {
+  args: { state: 'waiting' },
   render: () => (
     <div className="flex w-fit flex-col gap-5 bg-background p-6">
       {(['waiting', 'asks', 'released', 'noPart', 'done', 'many'] as const).map((state) => (
@@ -147,6 +148,7 @@ function Finishing() {
 
 /** A part finishes: its count rolls from three to four, once, and its bar takes the ink of done where it stands. Still where asked. */
 export const APartFinishes: Story = {
+  args: { state: 'waiting' },
   render: () => <Finishing />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

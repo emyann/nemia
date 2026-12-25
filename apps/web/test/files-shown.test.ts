@@ -119,10 +119,10 @@ test("a gate's modified picture is a pair, a removed one the picture that goes, 
   const { framed, chips } = filesShown(owedFiles(items), 'viewer');
   const drawn = framed.map((file) => [file.id, file.kind, file.says, file.kind === 'pair' ? [file.before, file.after] : file.src]);
   assert.deepEqual(drawn, [
-    ['home.png', 'pair', undefined, ['/b/home.png', '/a/home.png']],
+    ['home.png', 'pair', null, ['/b/home.png', '/a/home.png']],
     ['old.png', 'picture', 'Removed', '/b/old.png'],
     ['new.png', 'picture', 'Added', '/a/new.png'],
-    ['ink.yaml', 'text', undefined, '/a/ink.yaml'],
+    ['ink.yaml', 'text', null, '/a/ink.yaml'],
   ]);
   assert.deepEqual(
     chips.map((chip) => chip.name),

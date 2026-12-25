@@ -50,6 +50,7 @@ export {
 } from './role.ts';
 export {
   ACCESS_RESOURCES,
+  GATE_RESOURCES,
   ANSWER_RESOURCES,
   MACHINE_RESOURCES,
   READS_BY_POST,

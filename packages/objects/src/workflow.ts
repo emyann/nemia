@@ -21,6 +21,19 @@ const Strings = Schema.Array(Schema.String);
 const Text = Schema.NullOr(Schema.String);
 
 /**
+ * A step's `gate:`, as written: `true`, answered by whoever may approve a run's step; or `{ role }`, answered only by who holds the role,
+ * by a rule on `gates/answer` (`GATE_RESOURCES`) that names it.
+ */
+const NodeGate = Schema.Union([
+  Schema.Literal(true),
+  Schema.Struct({
+    role: Schema.String.annotate({
+      description: "The role whose holders alone answer the gate: the name a rule on gates/answer carries in its resourceNames.",
+    }),
+  }),
+]);
+
+/**
  * Every key a step has, in the order a step's file writes them and a refusal names them: the one list of them. The orchestrator's parser
  * holds its copy typed by this one (`NODE_KEYS` in its `src/step/step.ts`, which the entries a pure reader loads read without loading
  * effect), so the two cannot drift; every other list of the keys reads this, held by `tools/guards/test/step-keys.test.ts`.
@@ -86,7 +99,8 @@ export type NodeKey = (typeof NODE_KEYS)[number];
  * harness takes (`effort`, `permissionMode`, `sandbox`); `text`, one line (`model`, `check`); `list`, names (`tools`, `disallowedTools`);
  * `skills`, names of skills a library holds (`skills`); `count`, a whole number, the parser's counts; `dollars`, an amount; `tokens`, a
  * number of tokens, which the form writes as a person does (`context`,
- * `200k`); `flag`, `true` or `false` (`remote`, `gate`); `schema`, a file beside the step (`output`).
+ * `200k`); `flag`, `true` or `false` (`remote`); `gate`, `true` or a map naming the role that
+ * answers it (`gate`); `schema`, a file beside the step (`output`).
  */
 export const NODE_KEY_FORMS = [
   'steps',
@@ -100,6 +114,7 @@ export const NODE_KEY_FORMS = [
   'dollars',
   'tokens',
   'flag',
+  'gate',
   'schema',
 ] as const;
 
@@ -147,7 +162,7 @@ export const NODE_KEY_FORM = {
   checkMemory: 'text',
   retries: 'count',
   checkFailurePolicy: 'text',
-  gate: 'flag',
+  gate: 'gate',
   produces: 'text',
   output: 'schema',
   view: 'text',
@@ -433,8 +448,9 @@ const stepKeyFields = {
     }),
   ),
   gate: Schema.optionalKey(
-    Schema.NullOr(Schema.Literal(true)).annotate({
-      description: "true: the step's closeout waits for a person's approval before anything after it is filed.",
+    Schema.NullOr(NodeGate).annotate({
+      description:
+        "The step's closeout waits for an approval before anything after it is filed: true, from whoever may approve a run's step; or a map naming the role, from who holds that role alone.",
     }),
   ),
   produces: Schema.optionalKey(

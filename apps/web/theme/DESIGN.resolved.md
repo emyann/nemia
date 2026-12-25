@@ -510,7 +510,7 @@ Enforce, a folder worked on and the widest mode are the most ink.
 
 | Rung | Drawn | Taken by |
 | :--- | :--- | :--- |
-| Filled | `on-surface` as the ground, its word in `surface` | the highest |
+| Filled | `on-surface` as the ground, its word in `background` | the highest |
 | Tonal | the resting fill of a control | the one under it, of three or four |
 | Outlined | an `outline` line, no ground | the third of four |
 | Dashed | a dashed `outline` line, no ground, its word in `on-surface-variant` | the lowest |

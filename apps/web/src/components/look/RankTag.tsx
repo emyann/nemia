@@ -9,7 +9,7 @@ import { CutTag } from './CutTag';
  * rung is the look's own ink, as a chosen tile's index is: the kit's neutral filled tag is a mid grey.
  */
 const RUNGS: Record<Rung, { variant: 'filled' | 'tonal' | 'outlined'; ink: string; edge: false | 'solid' | 'dashed' }> = {
-  filled: { variant: 'filled', ink: 'bg-on-surface text-surface', edge: false },
+  filled: { variant: 'filled', ink: 'bg-on-surface text-background', edge: false },
   tonal: { variant: 'tonal', ink: '', edge: false },
   outlined: { variant: 'outlined', ink: 'text-on-surface', edge: 'solid' },
   dashed: { variant: 'outlined', ink: '', edge: 'dashed' },

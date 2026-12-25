@@ -14,6 +14,7 @@ import {
   JUST_NOW,
   nowOf,
   openWord,
+  pieceWords,
   presentWait,
   railSaid,
   sentenceOf,
@@ -26,7 +27,8 @@ import {
   type WaitKind,
 } from '../src/lib/runWords.ts';
 import { markInHand, nowMark } from '../src/lib/stepMark.ts';
-import { givenAgent, summary, type Word } from './run.fixture.ts';
+import { joiningOf, JOINS } from '../.storybook/fixtures/join.ts';
+import { givenAgent, joinStep, summary, type Word } from './run.fixture.ts';
 
 /** A command, as the api's advice can carry one: no sentence repeats it. */
 const COMMAND = 'nemia approve r-1 land --message "go" && git merge wf/r-1/land';
@@ -99,6 +101,15 @@ const awaiting = (row: RunView, name: string, overdue = false) =>
     }),
   }) satisfies RunView;
 
+/** A run whose join asks the person about a part that failed. */
+const stopped = summary([], {
+  steps: [joinStep('failed')],
+  moving: false,
+  waitingOnYou: ['join'],
+  waitingOnYouWords: [JOINS.failed.words],
+  joining: joiningOf(JOINS.failed),
+});
+
 /** One row of the light answer per kind of wait, the sentence it says, and the words of its card's button. */
 const ROWS: Record<WaitKind, { row: RunView; says: string; opens: string }> = {
   approve: { row: landing('awaiting approval'), says: 'Three steps are done. Land waits for your approval.', opens: 'Read the land' },
@@ -136,6 +147,7 @@ const ROWS: Record<WaitKind, { row: RunView; says: string; opens: string }> = {
     says: 'Waits on a run that needs you.',
     opens: 'Open the run',
   },
+  part: { row: stopped, says: 'A part of it stopped and needs you.', opens: 'Open the run' },
 };
 
 /** `row` with the task of its step `name` set to `taskId`. */
@@ -144,6 +156,25 @@ const tasked = (row: RunView, name: string, taskId: string | null) =>
     ...row,
     steps: row.steps.map((step) => (step.name === name ? { ...step, taskId } : step)),
   }) satisfies RunView;
+
+test('a join says its count and names the part that needs the person, linked to its run, and never a command the api says it with', () => {
+  assert.match(JOINS.failed.words, /nemia retry/, 'the served line carries one');
+  const need = { part: 'chapter-4', words: 'failed', run: 'chapter-4-r4' };
+  assert.deepEqual(nowOf(stopped)?.words, ['3 of 5 done', '·', need]);
+  assert.equal(nowOf(stopped)?.step, 'join');
+  const waits = summary([], { steps: [joinStep('waiting')], on: 'parts', joining: joiningOf(JOINS.waiting) });
+  assert.deepEqual([nowOf(waits)?.step, nowOf(waits)?.words], ['join', ['3 of 5 done']]);
+  const docs = { ...summary([['docs', 'working']]).steps[0], now: 'writing the index' };
+  const beside = summary([], { steps: [joinStep('waiting'), docs], moving: true, joining: joiningOf(JOINS.waiting) });
+  assert.deepEqual(
+    [nowOf(beside)?.step, nowOf(beside)?.words],
+    ['docs', ['writing the index']],
+    'a step at work beside an open join is said',
+  );
+  assert.match(railSaid([joinStep('failed')], false, false), /3 of 5 done, chapter-4 failed/);
+  for (const said of [nowOf(stopped)?.words.map(pieceWords).join(' '), railSaid([joinStep('failed')], false, false)])
+    assert.doesNotMatch(said ?? '', /nemia/);
+});
 
 test('an approval is said with what its step asks besides, by the counts served for that step, and alone where it asks nothing', () => {
   const gate = landing('awaiting approval');

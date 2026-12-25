@@ -35,6 +35,7 @@ const filed = {
   spec: { workflow: 'build', gate: 'design', from: ['r-1'], queued: '2026-11-04T01:00:00.000Z', body: 'Cache the views.\n' },
   status: {
     state: 'refused',
+    asks: [],
     runs: [],
     lastStart: { at: '2026-11-04T02:00:00.000Z', repo: '/repo', why: 'no workflow build', refused: true },
     title: 'Cache the views.',
@@ -53,6 +54,7 @@ const broken = {
   spec: {},
   status: {
     state: 'filed',
+    asks: [],
     runs: [],
     error: 'broken.md: a key it does not have',
     inPlay: true,

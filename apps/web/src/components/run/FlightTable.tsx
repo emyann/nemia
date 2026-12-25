@@ -4,6 +4,7 @@ import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, TooltipT
 import type { ListedRun } from '@/lib/api/runs';
 import { judged, type UnjudgedRun } from '@/lib/api/judged';
 import { namespaceOf } from '@/lib/factories';
+import { markWidthOf } from '@/lib/graphMark';
 import { ink } from '@/lib/meaning';
 import { useFrameSize } from '@/lib/useFrameSize';
 import { cn } from '@/components/ui/ds/utils';
@@ -85,6 +86,9 @@ const rowRunOf = (runs: readonly (ListedRun | UnjudgedRun)[], target: Element) =
 /** The table's least width besides its graph column, in pixels: the room the Run column needs to read its title (20rem). */
 const RUN_ROOM = 320;
 
+/** What a stacked row keeps at its two sides, in pixels: its cell's padding. */
+const ROW_SIDES = 32;
+
 /**
  * The runs in flight, as the kit's dense table in the look's cut frame, quiet, in two columns: each judged run the run part at md as a
  * row (`Run`, `layout="row"`) — on the left its title, its id with its factory / workflow and labels, and its time at work at `asOf` and
@@ -92,17 +96,20 @@ const RUN_ROOM = 320;
  * (`noteColumnWidth`); on the right its steps' graph, each node a button that opens its step's card, with how many of `among` wait on it.
  * The right column is as wide as the widest graph of the list (`nowColumnWidth`) and no wider, with its marks beside it, so the columns
  * line up. Where the frame is too narrow for the two columns, each row stacks in one: the text, the graph under it at the text's left
- * edge, its marks beside the graph. A run the list could not judge is a row of its own (`UnjudgedRow`). A judged row's actions
+ * edge, its marks beside the graph; a graph wider than its row at S is drawn at XS, so none is cut.
+ * A run the list could not judge is a row of its own (`UnjudgedRow`). A judged row's actions
  * open by right-click, a long press or the keyboard's menu key (`RunActions`).
  */
 export function FlightTable({
   runs,
   among,
   asOf,
+  label,
 }: {
   runs: readonly (ListedRun | UnjudgedRun)[];
   among: readonly ListedRun[];
   asOf: Date;
+  label: string;
 }) {
   const shown = runs.filter(judged);
   const graphWidth = nowColumnWidth(shown, among);
@@ -116,7 +123,7 @@ export function FlightTable({
         <TableAtCut data-table-box>
           <RunActions runOf={(target) => rowRunOf(runs, target)} className="contents">
             <Table
-              aria-label="Runs in flight"
+              aria-label={label}
               density="dense"
               className={cn('table-fixed', FRAMED_TABLE)}
               style={stacked ? undefined : { minWidth: RUN_ROOM + graphWidth }}
@@ -147,6 +154,7 @@ export function FlightTable({
                       among={among}
                       noteWidth={noteWidth}
                       stacked={stacked}
+                      tight={stacked && width < markWidthOf(run, 's') + ROW_SIDES}
                       wrap={previewBar(run, asOf)}
                     />
                   ) : (

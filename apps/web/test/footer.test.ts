@@ -46,6 +46,7 @@ const light = (waiting: RunView[], inFlight: RunView[]) => ({
   counts: { waiting: waiting.length, inFlight: inFlight.length, onParts: 0, finished: 0 },
   waiting: waiting.map((row) => waitingRun(row)),
   inFlight: inFlight.map((row) => listed(row)),
+  onParts: [],
 });
 
 describe('atWork and atWorkWords: the sessions at work', () => {

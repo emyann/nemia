@@ -204,7 +204,13 @@ export const DefaultFactoryHolding: Story = {
   args: {
     path: '/',
     factories: [],
-    open: { ...openRuns(1), counts: { waiting: 1, inFlight: 0, onParts: 0, finished: 0 }, waiting: [waits('z-1', null)], inFlight: [] },
+    open: {
+      ...openRuns(1),
+      counts: { waiting: 1, inFlight: 0, onParts: 0, finished: 0 },
+      waiting: [waits('z-1', null)],
+      inFlight: [],
+      onParts: [],
+    },
   },
   parameters: { at: '/' },
   play: async ({ canvasElement }) => {

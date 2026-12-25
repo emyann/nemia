@@ -10,31 +10,38 @@ import { working } from './atWork.ts';
 import { factoriesShown, holdsRuns } from './factories.ts';
 
 /**
- * What a factory's line says: how many of its runs wait on the person, how many are in flight, and whether a session of it is at work.
+ * What a factory's line says: how many of its runs wait on the person, how many are in flight, how many wait on the runs they
+ * started, and whether a session of it is at work.
  * @param factory The factory, by its name and whether it is the default.
  * @param runs The runs of the store-wide read, each by the factory it names.
  */
 export const factorySigns: FactorySignsOf = (factory, runs) => {
   const own = runs.filter((run) => (factory.default ? run.factory === null : run.factory === factory.name));
   return {
-    waiting: own.filter((run) => run.waits).length,
-    inFlight: own.filter((run) => !run.waits).length,
+    waiting: own.filter((run) => run.stands === 'waits').length,
+    inFlight: own.filter((run) => run.stands === 'flies').length,
+    onParts: own.filter((run) => run.stands === 'onParts').length,
     alive: own.some((run) => run.working),
   };
 };
 
 /**
- * The runs of the store-wide read as the sidebar counts them: those that wait on the person, and those in flight, which wait on nobody.
- * A run is working where it is judged, not called off, and a step of it works or is checked.
+ * The runs of the store-wide read as the sidebar counts them: those that wait on the person, those in flight, which wait on nobody, and
+ * those open on the runs they started, each part of which is a run of its own beside them. A run is working where it is judged, not
+ * called off, and a step of it works or is checked.
  * @param open The runs not finished, every factory's.
  */
-export function sidebarRunsOf(open: Pick<OpenRuns, 'waiting' | 'inFlight'>) {
-  const row = (waits: boolean) => (run: OpenRuns['waiting'][number] | OpenRuns['inFlight'][number]) => ({
+export function sidebarRunsOf(open: Pick<OpenRuns, 'waiting' | 'inFlight' | 'onParts'>) {
+  const row = (stands: SidebarRun['stands']) => (run: OpenRuns['waiting'][number] | OpenRuns['inFlight'][number]) => ({
     factory: run.factory,
-    waits,
+    stands,
     working: judged(run) && !run.cancelledAt && run.steps.some((step) => working(run, step)),
   });
-  return [...open.waiting.map(row(true)), ...open.inFlight.map(row(false))] satisfies SidebarRun[];
+  return [
+    ...open.waiting.map(row('waits')),
+    ...open.inFlight.map(row('flies')),
+    ...open.onParts.map(row('onParts')),
+  ] satisfies SidebarRun[];
 }
 
 /**

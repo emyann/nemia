@@ -6,6 +6,7 @@
  */
 import { http, HttpResponse } from 'msw';
 import type { Run, RunList, RunStepStatus } from 'objects';
+import { JOIN_GRAPH, joinCodes, joiningOf, JOINS, sentOf, type JoinState } from './join';
 import { refusal } from './refusal';
 
 /** The instant every list is measured to, so a story draws the same words whatever day it is drawn on. */
@@ -619,6 +620,58 @@ export const oneWaits = answering([VQVD, LGLL, ...WAITING_ON_LGLL], { waiting: 1
 export const everyState = answering(
   [ASKS, VQVD, AT_WORK, OVER_ITS_CAP, LGLL, WAITING_ON_LGLL[0], WAITING_ON_LGLL[1], FOR_A_SLOT, HELD],
   { waiting: 2, inFlight: 7, onParts: 0, finished: FINISHED_COUNT },
+);
+
+/** A run whose join stands at `state`, as the list says it: the book split in chapters, under the name `name`. */
+const joiningRun = (name: string, brief: string, state: JoinState) => {
+  const join = JOINS[state];
+  const { phase, reason, on } = joinCodes(join);
+  return run({
+    name,
+    brief,
+    createdAt: before(240),
+    steps: [
+      stepOf('plan', 'succeeded', 'CheckPassed', 'verified', 'verified'),
+      { ...step('split', 'succeeded', 'Sent', 'sent', 'sent'), sent: sentOf(join) },
+      { ...step('join', phase, reason, 'joining', join.words), on, join, current: null },
+      toCome('edit'),
+    ],
+    status: { ...IN_FLIGHT_STATE, state: 'onParts', phase: 'pending',
+      atWork: { ms: 1_320_000, since: null, endedAt: before(60) }, reason: 'Waiting', on: 'parts', graph: JOIN_GRAPH, joining: joiningOf(join) },
+  });
+};
+
+/** The part of a book that waits on the person at its gate, a run of its own. */
+const ASKING_PART = run({
+  name: 'chapter-4-r4',
+  brief: 'book: chapter four, the harbour',
+  createdAt: before(200),
+  steps: [
+    { ...step('draft', 'waiting', 'AwaitingApproval', 'awaiting approval', 'awaiting approval'), current: null },
+    toCome('polish'),
+  ],
+  status: {
+    status: 'awaiting approval',
+    phase: 'waiting',
+    reason: 'AwaitingApproval',
+    state: 'waiting',
+    moving: false,
+    waitingOnYou: ['draft'],
+    waitingOnYouWords: ['approve draft'],
+    atWork: { ms: 840_000, since: null, endedAt: before(20) },
+    gates: [{ step: 'draft' }],
+  },
+});
+
+/** Two runs open on their parts, one of which waits on the person at its own gate, listed among what waits on them. */
+export const joining = answering(
+  [
+    ASKING_PART,
+    LGLL,
+    joiningRun('book-the-harbour-b7k2', 'book: the harbour, in five chapters', 'asks'),
+    joiningRun('book-the-river-q4m9', 'book: the river, in five chapters', 'waiting'),
+  ],
+  { waiting: 1, inFlight: 1, onParts: 2, finished: FINISHED_COUNT },
 );
 
 /**

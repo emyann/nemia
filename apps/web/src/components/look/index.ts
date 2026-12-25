@@ -59,6 +59,7 @@ export { Choice, ChoiceGroup } from './ChoiceGroup';
 export { RadioTile, RadioTileGroup } from './RadioTile';
 export { Reading, ReadingLines } from './Reading';
 export { Rereading } from './Rereading';
+export { JoinCount, PartNeeds } from './JoinMark';
 export { RollingCount } from './RollingCount';
 export { SectionHead } from './SectionHead';
 export { noteColumnWidth, nowColumnWidth, Run, type RunProps } from './Run';

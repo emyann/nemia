@@ -8,11 +8,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bellRows } from '../src/lib/bell.ts';
 import { factorySigns, sidebarRunsOf } from '../src/lib/sidebar.ts';
-import { inFlight, openRows } from '../src/lib/factory.ts';
+import { inFlight, openRows, standingOf } from '../src/lib/factory.ts';
+import { entryOf } from '../src/lib/api/inbox.ts';
+import { nowOf } from '../src/lib/runWords.ts';
+import { joiningOf, JOINS } from '../.storybook/fixtures/join.ts';
+import { cardObject } from './factory.fixture.ts';
 import { atWork } from '../src/lib/footer.ts';
 import { frameRunsQuery } from '../src/components/nav/nav.ts';
 import { openRunsQuery } from '../src/lib/api/runs.ts';
-import { listed, summary, waitingRun } from './run.fixture.ts';
+import { joinStep, listed, summary, waitingRun } from './run.fixture.ts';
 
 const SRC = path.resolve(import.meta.dirname, '../src');
 
@@ -32,6 +36,7 @@ const open = {
   counts: { waiting: 2, inFlight: 1, onParts: 0, finished: 4 },
   waiting: [both, gate].map((row) => waitingRun(row)),
   inFlight: [listed(moving)],
+  onParts: [],
 };
 
 test('REFUSED: the footer, the gauges, the line of a factory and the bell name the same runs on the same answer', () => {
@@ -48,6 +53,45 @@ test('REFUSED: the footer, the gauges, the line of a factory and the bell name t
     "the whole list's rule counts a run that waits and moves, and a running run at its gate, in flight too: the frame would say 3",
   );
   assert.equal(footer.sessions, 2, 'the session of the run that also waits still works, and counts');
+});
+
+test('one question asked by one part is one entry in every total, whatever its parent and their card say in their rows', () => {
+  const part = summary([['draft', 'awaiting approval']], {
+    id: 'chapter-4-r4',
+    factory: 'nemia',
+    status: 'awaiting approval',
+    moving: false,
+    waitingOnYou: ['draft'],
+  });
+  const parent = summary([['plan', 'verified ✓']], {
+    id: 'the-book',
+    factory: 'nemia',
+    on: 'parts',
+    steps: [...summary([['plan', 'verified ✓']]).steps, joinStep('asks')],
+    joining: joiningOf(JOINS.asks),
+  });
+  const card = entryOf(cardObject({ status: { state: 'waiting', phase: 'waiting', asks: [{ run: part.id, part: 'chapter-4' }] } }));
+  const answer = {
+    counts: { waiting: 1, inFlight: 0, onParts: 1, finished: 0 },
+    waiting: [waitingRun(part)],
+    inFlight: [],
+    onParts: [listed(parent)],
+  };
+  const need = { part: 'chapter-4', words: 'needs you', run: part.id };
+  assert.deepEqual(nowOf(parent)?.words, ['3 of 5 done', '·', need], "the parent's row names the part");
+  assert.deepEqual(card.asks, [{ run: part.id, part: 'chapter-4' }], 'the card names it too');
+
+  const line = factorySigns(nemia, sidebarRunsOf(answer));
+  assert.deepEqual([line.waiting, line.inFlight, line.onParts], [1, 0, 1], "a factory's line on Home, and its row in the frame");
+  assert.deepEqual(
+    bellRows(answer.waiting).map((row) => row.run),
+    [part.id],
+    'what waits on the person on Home names the part alone',
+  );
+  assert.equal(answer.waiting.length, answer.counts.waiting, "the Runs page's Waiting on you");
+  assert.equal(atWork(answer).runs, 0, 'the footer: neither is in flight');
+  assert.deepEqual(new Set(openRows(answer).map((run) => run.id)).size, 2, 'each run once');
+  assert.deepEqual([standingOf(parent), standingOf(part)], ['joining', 'waiting']);
 });
 
 /** Each use of the whole list's rule in `text`, called or handed on: its name where it is no key of an answer or of a record. */

@@ -59,6 +59,19 @@ export const GEOMETRY = {
  */
 const COUNT_ROOM = 18;
 
+/**
+ * The room kept beside a join for how many of its parts are done, `12/15` wide, in pixels, and what of it an xs column is short of, by
+ * which the columns after the join stand further right.
+ */
+const JOIN_ROOM = 40;
+const JOIN_SHIFT = 24;
+
+/** The room kept for the count a node says beside its glyph, in pixels; none for a node that counts nothing. */
+const countRoom = (node: MarkNode) => {
+  if (node.kind === 'join') return JOIN_ROOM;
+  return node.kind === 'card' || node.forEach !== undefined ? COUNT_ROOM : 0;
+};
+
 const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'route';
 
 /**
@@ -88,6 +101,9 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size, under = 0) => {
     !drawn.some((edge) => edge.from === one.node.name && ordering(edge)) &&
     !placed.some((other) => other.row === one.row && other.column > one.column);
   const sides = placed.map(sideOf);
+  const joinsBefore = (column: number) =>
+    named ? 0 : standing.slice(0, column).filter((_, c) => placed.some((one) => one.column === c && one.node.kind === 'join')).length;
+  const xOf = (column: number) => g.pad + h + 4 + g.lead + column * g.px + joinsBefore(column) * JOIN_SHIFT;
   const loops = drawn.filter((edge) => edge.kind === 'loop');
   const blocked = (name: string) => {
     const here = placed.find((one) => one.node.name === name);
@@ -111,18 +127,17 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size, under = 0) => {
     kind: one.node.kind,
     column: one.column,
     row: one.row,
-    x: g.pad + h + 4 + g.lead + one.column * g.px,
+    x: xOf(one.column),
     y: top + one.row * pitch,
     label: !named ? 'none' : sides.at(i) ? 'side' : 'below',
   }));
-  const countW = (node: MarkNode) => (node.kind === 'card' || node.forEach !== undefined ? COUNT_ROOM : 0);
-  const wordW = (node: MarkNode) => node.word.length * (node.kind === 'workflow' ? 8 : 7) + 4 + countW(node);
+  const wordW = (node: MarkNode) => node.word.length * (node.kind === 'workflow' ? 8 : 7) + 4 + countRoom(node);
   const sideRights = placed.flatMap((one, i) => {
-    const x = g.pad + h + 4 + g.lead + one.column * g.px;
+    const x = xOf(one.column);
     if (sides.at(i)) return [x + h + 6 + wordW(one.node) + g.pad];
-    return !named && countW(one.node) > 0 ? [x + h + 2 + countW(one.node)] : [];
+    return !named && countRoom(one.node) > 0 ? [x + h + 2 + countRoom(one.node)] : [];
   });
-  const base = g.pad * 2 + h * 2 + 8 + g.lead * 2 + (standing.length - 1) * g.px;
+  const base = xOf(standing.length - 1) + h + 4 + g.lead + g.pad;
   const widest = sideRights.find((one) => sideRights.every((other) => other <= one)) ?? 0;
   const right = widest > base ? widest : base;
   const lastRow = placed.find((one) => placed.every((other) => other.row <= one.row))?.row ?? 0;

@@ -1,13 +1,15 @@
 /**
  * The Run's group of the `Api` (`RunsGroup`): the run object, listed across namespaces and in one — as a `RunList`, or as a `Table` asked
- * for — read in its namespace and across all by its name, what is read beside it (its lines, what it concludes, its record), and its
+ * for — read in its namespace and across all by its name, what is read beside it (its lines, what it concludes, its record, a file of its
+ * repository at its base), and its
  * named actions in its namespace alone, each body a Schema that decodes. Served by the api's runs handlers
  * (`apps/api/src/objects/runs.ts`).
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, Forbidden, Invalid, listQuery, NotFound, Unjudged, WriteFailed } from './api-errors.ts';
+import { BadRequest, Conflict, Forbidden, Invalid, listQuery, NotFound, ReadFailed, Unjudged, WriteFailed } from './api-errors.ts';
 import { PartialAnswer } from './partial.ts';
+import { ServedFile } from './served-file.ts';
 import { Table } from './table.ts';
 import { RunRecordRead } from './run-reads.ts';
 import { LabelEdit, Labelled } from './labels.ts';
@@ -350,6 +352,20 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   }).annotate(
     OpenApi.Description,
     "Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.",
+  ),
+  HttpApiEndpoint.get('baseFile', '/api/runs/:name/base/files/:file', {
+    params: {
+      ...nameParams,
+      file: Schema.String.annotate({
+        description:
+          "The file's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F` (`docs%2Fbar.png`). One that climbs out (`..`) or is absolute is refused, and a link is never followed.",
+      }),
+    },
+    success: ServedFile,
+    error: [BadRequest, NotFound, Invalid, ReadFailed],
+  }).annotate(
+    OpenApi.Description,
+    "Reads one file of the run's repository as it was at the run's recorded base, whatever the run changed since: the bytes as they were committed, with the headers that serve a repository's file safely. The base is the run's own and no request names another; it moves when a later base is merged into the run, so the answer is never cached. NotFound, its cause naming which, where the run works in folders and has no base, where its base can no longer be read, and where the base has no file at the path (nothing, a directory or a link); Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
   ),
   HttpApiEndpoint.get('decision', '/api/runs/:runId/decision', {
     params: { runId: Schema.String.annotate({ description: "The run's id." }) },

@@ -4,9 +4,9 @@
  * app's informer (`runObject`), its revision and its wall time and clock off its row (`runRowOf`);
  * what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), where its
  * time went (`runTimelineOf`), its record (`recordOf`,
- * raw); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a run started (`create`,
- * `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`, `RunApprove`, …) and handed with
- * the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`, `REFRESH`, `HOLD`, `ASSIGN`,
+ * raw), a file of its repository at its base (`baseFileOf`); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a
+ * run started (`create`, `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`,
+ * `RunApprove`, …) and handed with the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`, `REFRESH`, `HOLD`, `ASSIGN`,
  * `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
  *
  * A run's namespace is its factory, `default` for one that names none (`runNamespace`): a run read or acted on under another is
@@ -72,6 +72,7 @@ import { cardIn } from './cards.ts';
 import { workflowPageOf } from '../step/step.ts';
 import { findRun, noSuchRun, taskOfStep } from '../store.ts';
 import { forgottenOf } from './forgotten.ts';
+import { baseFileOf } from '../runs/base-file.ts';
 import { runStart } from '../runs/start.ts';
 import { answered, answeredIn, type ApiError, locatedAt, refusedAs, ServedNow } from './refused.ts';
 import { wantsTable } from './table.ts';
@@ -405,6 +406,27 @@ const written = (at: At & { readonly step: string; readonly condition: string },
   });
 
 /**
+ * What is read beside the run `name`, by the parts `include` names, its record where it names none: the record, its lines, what it
+ * concludes and where its time went, `Unjudged` where a task of it does not read.
+ */
+const recordRead = (name: string, include: string | undefined) =>
+  answered(async (s) => {
+    const parts = partsOf(include, RECORD_PARTS, ['record']);
+    const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
+    const run = await found(s.home, name);
+    const clock = parts.includes('timeline') ? await s.inRequest(informed(s, runTimelineOf(run))) : undefined;
+    if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ message: clock.unjudged });
+    return {
+      ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
+      ...(parts.includes('lines')
+        ? { lines: { ...runLines(run), workflowPage: workflowPageOf(run, s.repo, s.home, await treeOf(s, run.factory)) } }
+        : {}),
+      ...(concluded === undefined ? {} : { concluded }),
+      ...(clock === undefined ? {} : { timeline: clock }),
+    };
+  });
+
+/**
  * The duty `at.condition` of the run answered (`nemia condition <run> <duty>`), by the caller the request is (`Served.caller`, by its
  * session token), for the asking the body names: refused to anyone but a person or the program that declares it now, for a duty the run
  * has not, for one nobody asked yet and for another asking. Answers where the duty stands once it is written.
@@ -474,22 +496,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('duty', ({ params, payload }) => dutyWritten(params, payload))
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
-    .handle('record', ({ params: { name }, query: { include } }) => {
-      return answered(async (s) => {
-        const parts = partsOf(include, RECORD_PARTS, ['record']);
-        const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
-        const run = await found(s.home, name);
-        const clock = parts.includes('timeline') ? await s.inRequest(informed(s, runTimelineOf(run))) : undefined;
-        if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ message: clock.unjudged });
-        return {
-          ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
-          ...(parts.includes('lines')
-            ? { lines: { ...runLines(run), workflowPage: workflowPageOf(run, s.repo, s.home, await treeOf(s, run.factory)) } }
-            : {}),
-          ...(concluded === undefined ? {} : { concluded }),
-          ...(clock === undefined ? {} : { timeline: clock }),
-        };
-      });
-    })
+    .handle('record', ({ params: { name }, query: { include } }) => recordRead(name, include))
+    .handle('baseFile', ({ params: { name, file } }) => baseFileOf(name, file))
     .handle('decision', ({ params: { runId }, query }) => decisionHandler(runId, query.sensitive, query.diffs)),
 );

@@ -206,6 +206,7 @@ const PINNED: Record<string, string[]> = {
     'LABEL_KEYS',
     'LOGS',
     'CHECK_OUTPUT',
+    'BASE_FILE',
     'STEP_FILE',
     'stepPathOf',
     'stepTold',

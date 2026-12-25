@@ -109,7 +109,7 @@ const burstEnded = (walked: Walked) => {
 /**
  * What each of `dirs` holds on disk that no name outside `dirs` holds too, by its place in `dirs` (`Walk`): the blocks of every folder
  * and of every file all of whose names are inside `dirs`, a link counted as a link and never followed. A file with a name outside
- * `dirs` — a worktree's `node_modules` is main's files hardlinked — counts nothing, since the other name still holds it; one whose
+ * `dirs` counts nothing, since the other name still holds it; one whose
  * names are in two of `dirs` counts once, for the folder its last name was met in. The bytes are a floor: a name that does not read
  * counts none and is said in `unread`, and a folder asked that is gone is `read: false`.
  *

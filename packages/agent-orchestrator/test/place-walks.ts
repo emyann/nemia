@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { World } from '../place/memory/index.ts';
 import type { Place } from '../src/place/place.store.ts';
-import type { PlaceOutcome, PlaceRequests, PlaceVerb } from '../src/place/place.ts';
+import type { PathAt, PlaceOutcome, PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { scratch } from 'test-kit/scratch';
 
 /** One side of the contract: a place, and the handle on the repositories it answers of. */
@@ -619,6 +619,76 @@ const HANDOFF: readonly Walk[] = [
       side.place.askNow('handoff', { workspace: area, step: 'one', why: '' }),
     ],
     says: [{ refused: true }, { refused: true }],
+  },
+];
+
+/** `read` of `request` as both sides say it: each file's bytes as the text they are. */
+function readOf({ place }: Side, request: PlaceRequests['read']) {
+  const { at } = answerOf(place.askNow('read', request));
+  const said = (one: PathAt) => ('bytes' in one ? { ...one, bytes: one.bytes && Buffer.from(one.bytes).toString('utf8') } : one);
+  return Object.fromEntries(
+    Object.entries(at).map(([rev, paths]) => [
+      rev,
+      paths && Object.fromEntries(Object.entries(paths).map(([file, one]) => [file, said(one)])),
+    ]),
+  ) satisfies unknown;
+}
+
+/** A repository whose branch `work` changed `a.txt`, kept `same.txt` and added `new.txt`, a copy of `same.txt`, and `dir` in both. */
+function twoCommits(side: Side, area: string) {
+  const { root } = repoIn(side, area, { 'a.txt': 'one\n', 'same.txt': 'é\n', 'dir/in.txt': 'x\n' });
+  side.world.branch(root, 'work', { 'a.txt': 'one and two\n', 'new.txt': 'é\n' });
+  return { repo: root, at: ['main', 'work'], paths: ['a.txt', 'same.txt', 'new.txt', 'dir', 'nope/x.txt'] };
+}
+
+const READ: readonly Walk[] = [
+  {
+    name: 'what two commits hold at each path: one id for the same bytes at any path or commit, another for others, a directory, nothing',
+    walk: (side, area) => readOf(side, { ...twoCommits(side, area), most: null }),
+    says: {
+      main: {
+        'a.txt': { bytes: null, id: 'commit-1', kind: 'file', size: 4 },
+        dir: { kind: 'directory' },
+        'new.txt': { kind: 'absent' },
+        'nope/x.txt': { kind: 'absent' },
+        'same.txt': { bytes: null, id: 'commit-2', kind: 'file', size: 3 },
+      },
+      work: {
+        'a.txt': { bytes: null, id: 'commit-3', kind: 'file', size: 12 },
+        dir: { kind: 'directory' },
+        'new.txt': { bytes: null, id: 'commit-2', kind: 'file', size: 3 },
+        'nope/x.txt': { kind: 'absent' },
+        'same.txt': { bytes: null, id: 'commit-2', kind: 'file', size: 3 },
+      },
+    },
+  },
+  {
+    name: 'the bytes of each file no larger than the most asked, and those of a larger one alone left out',
+    walk: (side, area) => {
+      const read = readOf(side, { ...twoCommits(side, area), paths: ['a.txt', 'same.txt'], most: 4 });
+      return Object.entries(read).map(([rev, paths]) => [rev, Object.values(paths ?? {}).map((one) => 'bytes' in one && one.bytes)]);
+    },
+    says: [
+      ['main', ['one\n', 'é\n']],
+      ['work', [null, 'é\n']],
+    ],
+  },
+  {
+    name: 'a commit the repository does not have is null, beside one it reads; no path asked is no path answered',
+    walk: (side, area) => {
+      const { repo } = twoCommits(side, area);
+      const at = ['f'.repeat(40), 'main'];
+      return [readOf(side, { repo, at, paths: ['dir'], most: 9 }), readOf(side, { repo, at, paths: [], most: 9 })];
+    },
+    says: [
+      { 'commit-1': null, main: { dir: { kind: 'directory' } } },
+      { 'commit-1': null, main: {} },
+    ],
+  },
+  {
+    name: 'REFUSED: a path that is no directory',
+    walk: ({ place }, area) => place.askNow('read', { repo: path.join(area, 'none'), at: ['main'], paths: ['a.txt'], most: null }),
+    says: { refused: true },
   },
 ];
 
@@ -1323,6 +1393,7 @@ export const WALKS: { readonly [V in PlaceVerb]: readonly Walk[] } = {
   make: MAKE,
   beside: BESIDE,
   handoff: HANDOFF,
+  read: READ,
   report: REPORT,
   standing: STANDING,
   trial: TRIAL,

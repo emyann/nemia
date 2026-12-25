@@ -42,6 +42,12 @@ and no process between. What each takes and answers:
   what it holds uncommitted stays there.
 - `report` — what each result branch changed against a run's base, from git's object store: `{ "repo", "baseRef", "onto", "branches",
   "diffOf", "present", "atBase" }` answers `{ "at", "files", "diffs", "present", "atBase" }`.
+- `read` — what commits hold at paths, from git's object store: `{ "repo", "at", "paths", "most" }` answers `{ "at" }`, for each commit
+  asked null where git has none, else each path's `{ "kind" }`: `file`, `directory`, `link`, `other` (a repository recorded inside this one)
+  or `absent`. A path is from the repository's root, taken as written and never as a pattern; a link is never followed, so a path through
+  one is absent. A file has the `id` of its content, the same wherever the same bytes are, its `size`, and its `bytes` as they were
+  committed, null where `most` is null or the file is larger. A file kept by Git LFS is committed as its pointer, and that is what is
+  read. Two processes start for each commit and one more for all the bytes, however many paths are asked.
 - `standing` — where result branches stand against the base they land on, in one listing of the repository's branches:
   `{ "repo", "branches": [{ "branch", "tip", "baseRef" }], "base" }` answers `{ "heads", "branches" }`, every branch and its commit, and
   for each asked its tip (null once git no longer has it), whether it is within `base` (`onBase`: yes, no or unknown), whether it holds

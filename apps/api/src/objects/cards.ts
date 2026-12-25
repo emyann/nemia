@@ -45,7 +45,7 @@ import {
 import { Api, type CardList, DEFAULT_NAMESPACE, type Table } from 'objects';
 import { filingOf } from '../inbox/inbox.ts';
 import type { Served } from '../layer.ts';
-import { cardStart } from '../runs/start.ts';
+import { cardStart } from '../runs/index.ts';
 import { answered, locatedAt, orFailed } from './refused.ts';
 import { wantsTable } from './table.ts';
 import { readsBounded } from './answer-bound.ts';

@@ -8,7 +8,7 @@
  * not the work. So the run reads, at each filing and never from what it remembers of the cut, whether the worktree's own tree has every
  * package its lockfile names, as named (`parting`, `lockfileParting` of the worktree's lockfile against its own tree, null when they
  * agree), and provisions it again where it does not: the tree it has is cleared first (`reprovision`), and provisioned as a cut provisions
- * one — hardlinked from the checkout where the checkout's disk gives what the lockfile asks for, `npm ci` where it does not.
+ * one — copied from the checkout where the checkout's disk gives what the lockfile asks for, `npm ci` where it does not.
  *
  * Only one of this run's own worktrees is ever written (`ours`): never the repository's checkout, a person's or a clone Nemia keeps, nor
  * a folder inside either. A worktree whose `node_modules` is one link to a whole tree (`shared`, cut before the run gave each worktree its

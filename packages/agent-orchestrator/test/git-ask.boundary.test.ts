@@ -249,7 +249,7 @@ test("the shipped place counts each question in the pass's place phase, and each
 test('clone: the git clone it asks for runs with no prompt for a credential, so a URL the machine cannot reach fails at once', () => {
   const into = path.join(scratch('wf-clone-env-'), 'clones', 'repo');
   const body = clone({ url: 'https://example.test/o/r.git', into });
-  const done = { status: 0, signal: null, stdout: '', stderr: '' };
+  const done = { status: 0, signal: null, stdout: Buffer.alloc(0), stderr: '' };
   let step = body.next();
   while (!step.done && !step.value.args.includes('clone')) step = body.next(done);
   assert.ok(!step.done, 'it asks git to clone');

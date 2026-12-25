@@ -180,8 +180,8 @@ A worktree the run cuts no longer links the main checkout's whole `node_modules`
 branch's app imported main's workspace packages, and M1's check was refused four times over it (plan
 §4b): a dependency the branch pinned was not in the shared tree, and main moving under the branch
 failed tests the branch never touched. `depsPlan` (`src/workspace/workspace.ts`, pure) gives the worktree a directory
-of its own. Workspace packages link to the worktree's copies and third-party packages to main's (hardlinked
-since 2026-09-23, the next section), and `.bin` and every `@scope` belong to the worktree. When the worktree's `package-lock.json` asks for a
+of its own. Workspace packages link to the worktree's copies and third-party packages to main's (copied,
+the next section), and `.bin` and every `@scope` belong to the worktree. When the worktree's `package-lock.json` asks for a
 package main's `node_modules` does not have on disk (`lockfileParting`), `provisionDeps` runs `npm ci`
 there instead, and the brief says so under *Where to look*. The gitignored
 paths `.worktreeinclude` lists are copied from the main checkout at the cut, and `node_modules` is never
@@ -198,11 +198,11 @@ What it leaves:
   it ran the branch's scripts in the daemon. An install is now a walled task of the engine, the way the check is.
 - **A workspace's nested `node_modules` parted, until 2026-10-02.** Once `apps/web/node_modules` held a
   package (`@rolldown/plugin-babel`, with the React Compiler), every cut ran `npm ci`: 139 times in
-  `wf-up.log` by 2026-10-01. Each workspace's own `node_modules` is now planned and hardlinked as the
+  `wf-up.log` by 2026-10-01. Each workspace's own `node_modules` is now planned and copied as the
   root's is (`workspaceModules`, `depsPlan`), and a nested package parts only as a root one does.
 - **The cut is the only time the run provisions.** A step that changes the lockfile mid-session installs
   for itself. `npm install` in a linked worktree replaced the links it touched with directories and
-  wrote nothing of main's (measured with a local tarball, not a registry, before packages were hardlinked).
+  wrote nothing of main's (measured with a local tarball, not a registry, when packages were links).
 - **npm only.** The worktree's `package-lock.json` is compared with what is on disk in main's
   `node_modules`, so a change to another package manager's lockfile goes unseen and that tree is linked
   as npm's would be.
@@ -222,26 +222,29 @@ What it leaves:
 - **Worktrees cut before this keep their link.** `provisionDeps` leaves a `node_modules` that is a link
   alone (`shared`), and nothing re-provisions a worktree after its cut.
 
-## Shipped: a worktree's third-party packages hardlinked, so a fenced step can read them
+## Shipped: a worktree's third-party packages are its own, so a fenced step can read them and no other run sees what it writes
 
 Since stage 2 part 2 every Claude step is a `claude -p` job, and the planner and reviewer run in `dontAsk`, where a call
 nothing allows is denied with no prompt. A worktree's `node_modules` linked each third-party package to main's, and Claude
 Code allows a path through a symlink only when the link and its target both match: a read of `node_modules/hono/package.json`
 was a read of `/home/…/hkb-v2/node_modules/hono/package.json`, outside the step's working directory, and denied. Main's
-packages are now made again in the worktree, each directory the worktree's own and each file hardlinked to main's
-(`{ kind: 'tree' }` in `depsPlan`, `hardlinkTree` in `worktree.store.ts`), so every path under `node_modules` is inside the
+packages are now made again in the worktree, each directory and each file the worktree's own
+(`{ kind: 'tree' }` in `depsPlan`, `copyTree` in `worktree.store.ts`), so every path under `node_modules` is inside the
 worktree, for every harness and every tool. Workspace packages keep their links to the worktree's copies; `.bin` keeps the
 relative links npm wrote, which now resolve in the worktree; npm's dot files are still left out, and a lockfile main has not
 installed still gets `npm ci`. A package is made under `.wf-making-<name>` and renamed into place whole, so a pass that died
 halfway leaves nothing that reads as a package, and the next pass makes it again; one a step installed itself is never added to.
-`provisionDeps` answers `{ tree: 'hardlinked', made }`.
+`provisionDeps` answers `{ tree: 'copied', made }`.
 
-**What it costs**, measured 2026-09-23 on this repository's tree (WSL2, ext4, Node 24.20; the store and the checkout on one
-filesystem): main's `node_modules` is 729 MB in 3,134 directories, 37,154 files and 46 links. A walk hardlinking all of it took
-0.79, 0.54 and 0.51 s over three runs, and `du` over main's tree and the copy together counts 13 MB for the copy — its
-directories. `provisionDeps` itself, on the real tree, took 0.58 s. `npm ci` took about a minute and 729 MB.
+**Copied, since 2026-12-25.** From 2026-09-23 each file was a second name of main's, one inode, so a walled session that may write its
+own worktree could change a file every other run then ran. Each is now cloned copy-on-write where the filesystem can, else copied
+(`COPYFILE_FICLONE`), 16 at a time and off the event loop.
 
-**The live proof**, the same day, Claude Code 2.1.281: a `claude -p --permission-mode dontAsk --tools Read,Grep,Bash` job in a
+**What it costs**, measured 2026-12-25 on this repository's tree (Linux, ext4, which makes no copy-on-write clone, on a machine at a load
+of 8): 117,935 files, 1.8 GB a worktree, in 4.9, 13.4 and 14.8 s over three runs of `provisionDeps`, the event loop held for 0.34 s at the longest. The walk that
+hardlinked them held it for 3.0 s. `npm ci` takes about a minute and the same disk.
+
+**The live proof**, 2026-09-23, Claude Code 2.1.281: a `claude -p --permission-mode dontAsk --tools Read,Grep,Bash` job in a
 directory provisioned by `provisionDeps`, asked to `Read` `node_modules/hono/package.json`, `Grep` it and `ls node_modules/hono`,
 ended with `permission_denials: []`; the same job over the same tree linked as before was denied all three. $0.34 for both.
 
@@ -263,16 +266,8 @@ stay on the `denied:` line, where `denials: fail` can stop a step on them. A bar
 
 What it leaves:
 
-- **A hardlinked file is main's file.** A tool that rewrites one in place under the worktree's `node_modules` writes main's too.
-  npm replaces a package's files rather than writing into them, and nothing else here writes under `node_modules`, but it is not
-  isolation.
-- **A kept worktree holds main's replaced files.** After main's next `npm install`, a worktree still holding the old files keeps their
-  blocks until `wf prune`. A worktree's own size counts every hardlinked file, so `wf prune` walks it with `lstat` and counts a file
-  only when every name it has is inside the worktrees removed (`freedBytes`): what removing it frees.
-- **A store on another filesystem falls back to links.** A hardlink there fails `EXDEV` (or `EPERM`, `ENOTSUP` where the filesystem
-  refuses one); main's packages are then linked as before, `provisionDeps` answers `{ tree: 'linked', why }`, and the run's notes say
-  that a fenced step's reads under `node_modules` are denied. A second pass reads the links it left and says so again.
-- **Worktrees cut before this keep their links.** `provisionDeps` adds only what a worktree lacks.
+- **Each worktree in use holds its packages on disk**, where the filesystem makes no copy-on-write clone. Nothing refuses a new worktree on
+  a disk nearly full: the copy fails, and the step is told so.
 - **Node resolves a third-party package's real path in the worktree, not in main.** The tree's shape is the same; a tool that caches
   by real path across checkouts sees a copy per worktree.
 

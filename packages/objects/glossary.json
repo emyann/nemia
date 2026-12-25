@@ -868,6 +868,7 @@
         "is": "implicit",
         "files": [
           "packages/objects/src/words.ts",
+          "packages/objects/src/phase-reads.ts",
           "packages/objects/contracts/codes.contract.ts"
         ]
       }

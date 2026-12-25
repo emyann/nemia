@@ -28,8 +28,11 @@ import { Body, Label, Title } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 
 /** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled. */
-const standingHue = (standing: string) =>
-  standing === STANDING.waiting ? 'yours' : standing === STANDING.running ? 'alive' : standing === ENDED.cancelled.word ? 'grey' : 'sage';
+const standingHue = (standing: string) => {
+  if (standing === STANDING.waiting) return 'yours';
+  if (standing === STANDING.running) return 'alive';
+  return standing === STANDING.joining || standing === ENDED.cancelled.word ? 'grey' : 'sage';
+};
 
 /** The run's two figures: what it took, with the larger wait it names, and what it cost against the caps of its steps. */
 function Figures({ run }: { run: RunDetail }) {

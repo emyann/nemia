@@ -345,3 +345,4 @@ export {
   BY_HAND_REASONS,
 } from './words.ts';
 export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, TurnFailure } from './words.ts';
+export { isAtWork, waitsOnAPerson } from './phase-reads.ts';

@@ -24,6 +24,7 @@ const served = (name: string) =>
       runs: [],
       inPlay: true,
       phase: 'notStarted',
+      asks: [],
       followedBy: [],
       chained: false,
       title: name,

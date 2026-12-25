@@ -28,7 +28,6 @@ import {
   queuedText,
   queueLine,
   queueOrder,
-  cardState,
   CARD_STATES,
   cardInPlay,
   type CardRun,
@@ -276,6 +275,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
         factory: null,
         startedAs: ['broken-gh78'],
         labels: {},
+        asks: [],
         state: 'failed',
         phase: 'failed',
         filedAt: '',
@@ -295,6 +295,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
         factory: null,
         startedAs: [],
         labels: {},
+        asks: [],
         state: 'filed',
         phase: 'notStarted',
         filedAt: '',
@@ -314,6 +315,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
         factory: null,
         startedAs: [],
         labels: {},
+        asks: [],
         state: 'filed',
         phase: 'notStarted',
         filedAt: '',
@@ -333,6 +335,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
         factory: null,
         startedAs: [],
         labels: {},
+        asks: [],
         state: 'filed',
         phase: 'notStarted',
         filedAt: '',
@@ -352,6 +355,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
         factory: null,
         startedAs: ['parse-the-flag-ab12', 'parse-the-flag-ef56'],
         labels: {},
+        asks: [{ run: 'parse-the-flag-ef56', part: null }],
         state: 'waiting',
         phase: 'waiting',
         filedAt: '',
@@ -770,36 +774,38 @@ test("`inboxListing` gives each queued card its place in the order — by when i
   );
 });
 
-describe("`cardState`: one closed word per entry — its run's phase whatever the card carries, the first still in play, else the first that ended without succeeding; then refused, queued, filed", () => {
-  const rows: [string, Parameters<typeof cardState>[0], CardState][] = [
-    ...RUN_PHASES.map(
-      (phase) =>
-        [`its run is ${phase}`, { queued: false, refused: false, phases: [phase] }, phase] satisfies [
-          string,
-          Parameters<typeof cardState>[0],
-          CardState,
-        ],
-    ),
-    ['its run is running, though it is queued and was refused', { phases: ['running'], queued: true, refused: true }, 'running'],
+test('a card whose parent run asks at its join about a stopped part names that part; one that asks something besides, or about a part of no run, names itself', () => {
+  const card = [{ file: 'cut-it-1x2y.md', text: '---\nworkflow: dev\n---\nCut it.\n' }];
+  const runs = (joinAsks: CardRun['joinAsks']) =>
     [
-      'two runs, one ended and one still in play: the one in play',
-      { phases: ['succeeded', 'running'], queued: false, refused: false },
-      'running',
-    ],
-    [
-      'two runs, one failed and one succeeded: the failed one, whichever came first',
-      { phases: ['succeeded', 'failed'], queued: false, refused: false },
-      'failed',
-    ],
-    ['two runs, both succeeded', { phases: ['succeeded', 'succeeded'], queued: false, refused: false }, 'succeeded'],
-    ['queued, its try as it stands refused', { phases: [], queued: true, refused: true }, 'refused'],
-    ['queued, its try failed otherwise', { phases: [], queued: true, refused: false }, 'queued'],
-    ['neither queued nor started, or its run removed', { phases: [], queued: false, refused: false }, 'filed'],
+      {
+        id: 'parent-ab12',
+        from: { inbox: 'cut-it-1x2y' },
+        createdAt: '2026-11-01T10:00:00.000Z',
+        phase: 'waiting',
+        ...(joinAsks ? { joinAsks } : {}),
+      },
+      {
+        id: 'api-ef56',
+        startedBy: { run: 'parent-ab12', node: 'ship', part: 'api' },
+        createdAt: '2026-11-01T10:05:00.000Z',
+        phase: 'failed',
+      },
+    ] satisfies CardRun[];
+  const asks = (joinAsks: CardRun['joinAsks']) =>
+    inboxListing(card, runs(joinAsks), undefined, undefined, undefined, undefined, new Map())[0]?.asks;
+  const [parent, api] = [
+    { run: 'parent-ab12', part: null },
+    { run: 'api-ef56', part: 'api' },
   ];
-  for (const [name, entry, state] of rows) test(name, () => assert.equal(cardState(entry), state));
-  afterAll(() => {
-    assert.deepEqual([...new Set(rows.map(([, , state]) => state))].sort(), [...CARD_STATES].sort(), 'every state has its row');
-  });
+  assert.deepEqual(asks({ stopped: ['api-ef56'], besides: false }), [api]);
+  assert.deepEqual(asks({ stopped: ['api-ef56'], besides: true }), [parent, api]);
+  assert.deepEqual(asks({ stopped: ['api-ef56', 'gone-9z9z'], besides: false }), [parent, api]);
+  assert.deepEqual(asks(undefined), [parent]);
+});
+
+test('a card’s states are its own three words, then every phase of a run', () => {
+  assert.deepEqual([...CARD_STATES], ['filed', 'queued', 'refused', ...RUN_PHASES]);
 });
 
 describe('`CARD_IN_PLAY`: a card not started and one whose run has not ended are in play; one whose run ended is not', () => {

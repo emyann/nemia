@@ -1,41 +1,50 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
-import { TextFile } from './ViewedFile';
 import { refusal } from '../../../.storybook/fixtures/refusal';
+import { RUN, RUN_READS, STEP } from '../../../.storybook/viewer';
+import { ViewedFile } from './ViewedFile';
 
-/** What the viewer's sheet draws of the text file a person opened. */
-const meta: Meta<typeof TextFile> = {
-  title: 'Run/ViewedFile',
-  component: TextFile,
-  args: {
-    viewer: 'markdown',
-    file: {
-      path: '/wf/runs/r-1/artifacts/design/plan.md',
-      relativePath: 'plan.md',
-      name: 'plan.md',
-      url: '/api/runs/r-1/steps/design/files/plan.md',
-      kind: 'text',
-      size: 2_048,
-    },
-  },
-  render: (args) => (
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+/** The body of the sheet at `path`, the run's reads seeded and those of its files asked. */
+function Body({ path }: { path: string }) {
+  const [client] = useState(() => {
+    const asked = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    for (const [key, value] of RUN_READS) asked.setQueryData(key, value);
+    return asked;
+  });
+  return (
+    <QueryClientProvider client={client}>
       <div style={{ width: 640 }}>
-        <TextFile {...args} />
+        <ViewedFile run={RUN.metadata.name} step={STEP.name} path={path} />
       </div>
     </QueryClientProvider>
-  ),
-};
+  );
+}
+
+/** What the viewer's sheet draws of the file a person opened. */
+const meta: Meta<typeof Body> = { title: 'Run/ViewedFile', component: Body };
 export default meta;
 
-/** Its read refused: said in the file's place, and no longer that it is being read. */
-export const Refused: StoryObj<typeof meta> = {
+type Story = StoryObj<typeof Body>;
+
+/** A text whose read is refused: said in the frame, and no longer that it is being read. */
+export const Refused: Story = {
+  args: { path: 'notes.md' },
   tags: ['network'],
   parameters: { msw: [http.get('/api/*', () => HttpResponse.json(refusal(500, 'the file could not be opened'), { status: 500 }))] },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-read-trouble]')).toHaveTextContent('plan.md'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-ticked-frame]')).toHaveTextContent(/Could not read notes\.md/));
     await expect(within(canvasElement).queryByRole('status')).toBeNull();
+  },
+};
+
+/** A file a prune removed: said in words, with no frame. */
+export const Pruned: Story = {
+  args: { path: 'old/shot.png' },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-viewer="none"]')).toHaveTextContent(/removed by a prune/));
+    await expect(canvasElement.querySelector('[data-files-frame]')).toBeNull();
   },
 };

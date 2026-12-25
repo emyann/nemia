@@ -19,7 +19,7 @@ import { workflowNameOf } from '../../../src/lib/api/workflows.ts';
 import { runClock, titleOf } from '../../../src/lib/factory.ts';
 import { tokensBreakdown } from '../../../src/lib/breakdown.ts';
 import { durationWords } from '../../../src/lib/duration.ts';
-import { agoWords, nowOf, presentWait } from '../../../src/lib/runWords.ts';
+import { agoWords, nowOf, pieceWords, presentWait } from '../../../src/lib/runWords.ts';
 import { ENDED, OPENS } from '../../../src/lib/words.ts';
 import {
   answered,
@@ -237,7 +237,7 @@ async function cardSays(page: Page, run: WaitingRun) {
   else
     await expectTexts(
       card.locator('[data-now-words]'),
-      [now.words.map((part) => (typeof part === 'string' ? part : part.run.slice(-4))).join(' ')],
+      [now.words.map((part) => (typeof part === 'string' || 'part' in part ? pieceWords(part) : part.run.slice(-4))).join(' ')],
       `the card of ${run.id} says what is asked of you`,
     );
   await expectTexts(card.getByRole('heading', { level: 3 }).locator(`a${open}`), [titleOf(run)], "the run's title, a link to its page");

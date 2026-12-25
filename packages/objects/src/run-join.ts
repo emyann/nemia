@@ -3,11 +3,21 @@
  * (`RunStatus.joining`), the parts that need a person alone.
  */
 import { Schema } from 'effect';
-import { PART_STANDINGS, RUN_STATES } from './words.ts';
+import { PART_STANDINGS, RUN_PHASES, RUN_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
 const NullString = Schema.NullOr(Schema.String);
+
+/**
+ * How far a join is, in the words a person reads everywhere: `3 of 5 done`, `4 of 5 done, 1 released`, and `no part` where its split
+ * started none.
+ * @param standing The parts done, released and in all.
+ */
+export const joinCountWords = (standing: { readonly done: number; readonly released: number; readonly of: number }) => {
+  if (standing.of === 0) return 'no part';
+  return `${standing.done} of ${standing.of} done${standing.released > 0 ? `, ${standing.released} released` : ''}`;
+};
 
 /** How far a join is: the parts done, released and in all, and the line that says it. */
 const joinCounts = {
@@ -35,6 +45,13 @@ export const RunStepJoin = Schema.Struct({
         description: "The state of the part's own run in the list of runs; null where none is recorded.",
       }),
       needs: NullString.annotate({ description: "What the part's own run asks of a person, in words; null where it asks nothing." }),
+      needsYou: Schema.Boolean.annotate({
+        description:
+          'Whether the part needs a person: the join asks about it, as it failed, was called off or is missing, or its own run waits on a person.',
+      }),
+      phase: Schema.NullOr(Schema.Literals(RUN_PHASES)).annotate({
+        description: "The phase of the part's own run as the join last read it; null where none is recorded.",
+      }),
     }),
   ).annotate({ description: 'Each part, in the order of the split, as the join last read it.' }),
   passedAt: NullString.annotate({ description: 'When the join passed, ISO; null while it waits. No part changes it afterwards.' }),

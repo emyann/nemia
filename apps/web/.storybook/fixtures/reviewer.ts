@@ -330,7 +330,7 @@ const atWork = (id: string, title: string, minutes: number, workflow: 'build' | 
  * @param runs The runs in flight.
  */
 const open = (runs: OpenRuns['inFlight']) =>
-  ({ asOf: '2026-11-27T10:00:00.000Z', counts: { waiting: 0, inFlight: runs.length, onParts: 0, finished: 0 }, waiting: [], inFlight: runs }) satisfies OpenRuns;
+  ({ asOf: '2026-11-27T10:00:00.000Z', counts: { waiting: 0, inFlight: runs.length, onParts: 0, finished: 0 }, waiting: [], inFlight: runs, onParts: [] }) satisfies OpenRuns;
 
 /** None of Reviewer's sessions at work. */
 export const idle = open([]);

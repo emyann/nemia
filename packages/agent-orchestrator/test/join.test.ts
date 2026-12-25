@@ -5,7 +5,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { emptyRuns, rewriteRun, runRecord, runsNow } from '../testing.ts';
+import { emptyRuns, plantCard, rewriteRun, runRecord, runsNow } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -14,15 +14,21 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startRun, tickRun } from '../src/runner.ts';
+import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startFromInbox, tickRun } from '../src/runner.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
-import { cardState } from '../src/inbox/inbox.ts';
+import { INBOX_RESEND } from '../src/inbox/commands.verb.ts';
+import { cardsListed } from './cards-listed.ts';
 import { hold } from '../src/wait/wait.verb.ts';
+import { joinCountWords } from 'objects';
 import { mendable } from '../src/joined/index.ts';
+import { joinCount } from '../src/joined/joined.ts';
+import { joinsMoved } from '../src/joined/joined.verb.ts';
 import { SENT_NONE } from '../src/route/routed/index.ts';
 import { WorkflowError } from '../src/workflow.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { runStatusesHeld } from '../src/run-status/run-status.store.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
+import { RunId } from '../src/record/record.model.ts';
 import { reconciled } from '../src/tick/reconcile.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -60,15 +66,18 @@ const written = (dir: string, texts: Readonly<Record<string, string>>) => {
 const HEAD = '---\ndescription: A test workflow.\n---\n';
 
 /** plan, then the split `ship`, then `gather`, the join, then `judge`. */
-const folder = () =>
-  written(fs.mkdtempSync(path.join(ROOT, 'wf-')), {
+const folder = (dir = fs.mkdtempSync(path.join(ROOT, 'wf-')), judge = '') =>
+  written(dir, {
     'WORKFLOW.md': HEAD,
     'plan.md': '---\nkind: step\nplace: git\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
     'ship.md': '---\nkind: workflow\nplace: git\nworkflow: deliver\nforEach: plan.parts\n---\nsend each on\n',
     'gather.md': '---\nkind: join\nafter: ship\n---\n',
-    'judge.md': '---\nkind: step\nplace: git\nafter: gather\n---\njudge the whole\n',
+    'judge.md': `---\nkind: step\nplace: git\nafter: gather\n${judge}---\njudge the whole\n`,
   });
+
+/** The card every run of a story is started from, all of whose work is that run and the runs of its parts. */
+const CARD = 'cut-it-k2q9';
 
 const part = (name: string) => ({ name, title: `area: ${name} part`, brief: `Do the ${name} part.`, after: [] });
 const THREE = [part('first'), part('second'), part('third')];
@@ -89,10 +98,10 @@ const restarted = () => tick(freshWorkingSet());
 const signed = (summary: string, more: object = {}) => ({ outcome: 'done', summary, artifacts: [], needs: null, ...more });
 
 /**
- * A run in an empty store whose split started a run for each of `parts`, each of whose steps carries the `keys` and whose workflow holds
- * `more` files; its id.
+ * A run in an empty store, started from the card `CARD`, whose split started a run for each of `parts`, each of whose steps carries the
+ * `keys` and whose workflow holds `more` files, the step after the join carrying the keys `judge`; its id.
  */
-const split = async (parts: readonly ReturnType<typeof part>[], keys = '', more: Readonly<Record<string, string>> = {}) => {
+const split = async (parts: readonly ReturnType<typeof part>[], keys = '', more: Readonly<Record<string, string>> = {}, judge = '') => {
   emptyRuns(ROOT);
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
@@ -101,7 +110,9 @@ const split = async (parts: readonly ReturnType<typeof part>[], keys = '', more:
     'implement.md': `---\nkind: step\nplace: git\n${keys}---\nbuild it\n`,
     ...more,
   });
-  const run = await stage.runPlaced(startRun({ brief: 'cut it', repo, workflowDir: folder() }));
+  folder(path.join(repo, 'workflows', 'cut'), judge);
+  plantCard(ROOT, CARD, '---\nworkflow: cut\n---\nCut it.\n');
+  const { run } = await stage.runPlaced(startFromInbox({ name: CARD, callerRepo: repo }));
   await tick();
   stage.board().settle(`${run.id}-plan`, 'succeeded', signed('planned', { parts }));
   await tick();
@@ -145,6 +156,21 @@ const briefOf = (task: string) => {
     .at(-1);
   assert.ok(spec, `${task} is filed`);
   return spec.brief;
+};
+
+/** The story's card as it is listed: its state, and the runs it sends its reader to. */
+const card = async () => {
+  const { cards } = await stage.runWith(stage.board().e, cardsListed(['--all']));
+  const own = cards.find((c) => c.name === CARD);
+  assert.ok(own, 'the card is listed');
+  return { state: own.state, asks: own.asks };
+};
+
+/** What the join `gather` of `id` serves of its part `name`. */
+const partOf = async (id: string, name: string) => {
+  const own = (await rowOf(id, 'gather'))?.join?.parts.find((p) => p.part === name);
+  assert.ok(own, `${name} is served`);
+  return own;
 };
 
 const release = (id: string) => stage.runWith(stage.board().e, RELEASE.handler({ runId: id }));
@@ -236,7 +262,12 @@ for (const { how, said, ways } of [
       const status = await served(id);
       assert.equal(status.state, 'waiting');
       assert.deepEqual([status.phase, status.reason], ['waiting', 'AwaitingPart']);
-      assert.equal(cardState({ queued: false, refused: false, phases: [status.phase] }), 'waiting', 'and so does its card');
+      assert.deepEqual(
+        await card(),
+        { state: 'waiting', asks: [{ run: stopped, part: 'first' }] },
+        'its card names the part, not the parent',
+      );
+      assert.equal((await partOf(id, 'first')).needsYou, true);
       assert.deepEqual(status.waitingOnYou, ['gather']);
       const [words = ''] = status.waitingOnYouWords ?? [];
       assert.ok(words.includes('first'), words);
@@ -254,6 +285,9 @@ for (const { how, said, ways } of [
     s.test('released, it goes on once the others are done, and the step after is told how that part ended', async () => {
       await release(stopped);
       await end(id, 'second', 'succeeded');
+      const { needsYou, standing } = await partOf(id, 'first');
+      assert.deepEqual([needsYou, standing], [false, 'released']);
+      assert.deepEqual((await card()).asks, []);
       assert.equal((await served(id)).state, 'onParts');
       await end(id, 'third', 'succeeded');
       assert.equal((await rowOf(id, 'gather'))?.message, '2 of 3 done, 1 released');
@@ -297,11 +331,23 @@ for (const { asks, ended, keys, settle, passes } of [
       assert.equal(own.state, 'waiting');
       const status = await served(id);
       assert.deepEqual([status.state, status.waitingOnYou], ['onParts', []]);
-      assert.notEqual(cardState({ queued: false, refused: false, phases: [status.phase] }), 'waiting', 'nor does its card');
+      assert.deepEqual(await card(), { state: 'waiting', asks: [{ run: asking, part: 'first' }] }, 'their card names the part alone');
+      const states = await Promise.all(files.runs.list().map(async (r) => (await served(r.id)).state));
+      assert.equal(states.filter((state) => state === 'waiting').length, 1, 'one question is one run that waits on the person');
+      assert.deepEqual(await Promise.all(THREE.map(async ({ name }) => (await partOf(id, name)).needsYou)), [true, false, false]);
       assert.deepEqual([status.joining?.asking, status.joining?.stopped], [[asking], []]);
       const row = (await rowOf(id, 'gather'))?.message ?? '';
       for (const named of ['first', asking, own.waitingOnYouWords?.[0] ?? 'nothing asked']) assert.ok(row.includes(named), named);
     });
+    s.test(
+      'REFUSED: the card reads waiting for a part of it, but is not sent on while the parent goes, and the parent is not called off',
+      async () => {
+        const ACTOR = { kind: 'user', user: 'owner', token: 'laptop' } as const;
+        const resent = stage.runWith(stage.board().e, INBOX_RESEND.handler({ name: CARD, actor: ACTOR }));
+        await assert.rejects(resent, (err: { _tag?: string }) => err._tag === 'Conflict');
+        assert.equal(runRecord(ROOT, id).cancelledAt, undefined);
+      },
+    );
     s.test('released while it asks, it is told to the step after as its run stood', async () => {
       await release(asking);
       for (const name of ['second', 'third']) {
@@ -343,6 +389,18 @@ describe('a run at its join hears of a part from the part, with no timer waited 
     await wakes([id]);
     assert.equal((await served(id)).joining?.words, '1 of 3 done');
   });
+  s.test('a part gone from pending to at work, asking nothing, is one its parent’s join saw otherwise', async () => {
+    const [record, next] = [runRecord(ROOT, id), runRecord(ROOT, partRun(id, 'second'))];
+    const { gather } = record.steps;
+    assert.ok(gather?.join);
+    const { join } = gather;
+    const seen = (phase: 'pending' | 'running') => {
+      const parts = join.parts.map((p) => (p.run === next.id ? { ...p, phase } : p));
+      return { ...record, steps: { ...record.steps, gather: { ...gather, join: { ...join, parts } } } };
+    };
+    const moved = (phase: 'pending' | 'running') => stage.runWith(stage.board().e, joinsMoved([seen(phase)], [next]));
+    assert.deepEqual([await moved('pending'), await moved('running')], [[id], []]);
+  });
   s.test('a finished part released by hand wakes its parent though its status stands', async () => {
     const off = partRun(id, 'second');
     await stage.runWith(stage.board().e, cancelRun(off));
@@ -351,6 +409,52 @@ describe('a run at its join hears of a part from the part, with no timer waited 
     assert.deepEqual((await served(id)).joining?.stopped, [off]);
     await release(off);
     assert.ok((await wakes([off])).includes(id));
+  });
+});
+
+describe('a join whose record was written before a part’s phase was kept', () => {
+  let id!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    id = await split([part('first')]);
+    return t.end;
+  });
+  const s = story(test);
+  s.test('it still reads, and the part is served with no phase', async () => {
+    const record = runRecord(ROOT, id);
+    const { gather } = record.steps;
+    assert.ok(gather?.join);
+    const parts = gather.join.parts.map(({ phase: _, ...before }) => before);
+    rewriteRun(ROOT, {
+      ...record,
+      cancelledAt: new Date().toISOString(),
+      steps: { ...record.steps, gather: { ...gather, join: { ...gather.join, parts } } },
+    });
+    await tick();
+    assert.equal((await partOf(id, 'first')).phase, null);
+  });
+});
+
+describe('a part whose run the store no longer has', () => {
+  let id!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    id = await split(THREE);
+    await stage.runWith(
+      stage.board().e,
+      Effect.gen(function* () {
+        yield* (yield* RunDoor).runs.forget(RunId.read(partRun(id, 'first')));
+      }),
+    );
+    await tick();
+    await tick();
+    return t.end;
+  });
+  const s = story(test);
+  s.test('the parent asks about it, and its card names the parent: there is no run of the part to go to', async () => {
+    const { standing, needsYou } = await partOf(id, 'first');
+    assert.deepEqual([standing, needsYou], ['missing', true]);
+    assert.deepEqual(await card(), { state: 'waiting', asks: [{ run: id, part: null }] });
   });
 });
 
@@ -407,7 +511,7 @@ describe('a split of no parts', () => {
   const s = story(test);
   s.test('starts no run and says so, and the join hands on an empty list at once', async () => {
     assert.equal((await rowOf(id, 'ship'))?.message, SENT_NONE.runs);
-    assert.equal((await rowOf(id, 'gather'))?.message, '0 of 0 done');
+    assert.equal((await rowOf(id, 'gather'))?.message, 'no part');
     assert.ok(briefOf(`${id}-judge`).includes('ship started no run'));
   });
 });
@@ -511,4 +615,24 @@ describe('REFUSED at load: a join written as something it is not', () => {
     ],
   ] satisfies Array<[string, [string, string], Record<string, string>]>)
     test(why, () => assert.deepEqual(refused(texts), [[reason, `steps[gather].${key}`]]));
+});
+
+test('the card of a run whose own check was refused reads waiting, as the runs list does, and names that run', async () => {
+  const id = await split([part('first')], '', {}, 'check: npm test\n');
+  await end(id, 'first', 'succeeded');
+  stage.board().settle(`${id}-judge`, 'succeeded', signed('judged'));
+  await tick();
+  stage.board().settle(`${id}-judge-check`, 'failed', undefined, 1);
+  await tick();
+  await tick();
+  const { state, phase } = await served(id);
+  assert.deepEqual([state, phase], ['waiting', 'failed']);
+  assert.deepEqual(await card(), { state: 'waiting', asks: [{ run: id, part: null }] });
+});
+
+test('the count a pure entry says is the one the objects say, for every split of up to four parts', () => {
+  for (let of = 0; of <= 4; of++)
+    for (let done = 0; done <= of; done++)
+      for (let released = 0; done + released <= of; released++)
+        assert.equal(joinCount({ done, released, of }), joinCountWords({ done, released, of }));
 });

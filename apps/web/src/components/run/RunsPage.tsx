@@ -7,6 +7,7 @@ import { WaitingCard } from './WaitingCard';
 import { SelectorField } from '../field/SelectorField';
 import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { troubleOf } from '@/lib/api/read';
+import { openRows } from '@/lib/factory';
 import { trailOf } from '@/lib/finished';
 import { ink } from '@/lib/meaning';
 import { Moving, MovingGroup, Reading, ScanLines, SectionHead, useArrivals, useEmptied } from '../look';
@@ -14,6 +15,7 @@ import { Body, Button, Skeleton } from '../ui/ds';
 import { judged } from '@/lib/api/judged';
 import { useBar } from '@/lib/useBar';
 import type { RunsAt } from '@/lib/routeLoads';
+import { JOINING_HEAD } from '@/lib/words';
 
 /** The page's frame, the grid's wide span, over the look's ground: what it holds; the top bar names it. */
 function Frame({ state, children }: { state: string; children: ReactNode }) {
@@ -131,8 +133,10 @@ function Nothing({ children }: { children: string }) {
 }
 
 /**
- * The runs, in three parts, by two reads the api filters by the address' factory: what waits on a person, a card a run and never a
- * row; the runs in flight, a quiet table, each row saying how many of the page's open runs wait on it; and one page of the finished
+ * The runs, in parts, by two reads the api filters by the address' factory: what waits on a person, a card a run and never a
+ * row; the runs in flight, a quiet table, each row saying how many of the page's open runs wait on it; those open on the runs they
+ * started, under Joining, drawn only where there is one, each saying how many of its parts are done and naming one that needs the person,
+ * which is counted where that run is and not here; and one page of the finished
  * runs, the one the address' trail leads to, newest finished first. Each part's head is a count chip in its colour saying the api's
  * own count; where nothing waits on you that part is one line, its chip quiet, and an outlined button opens the bar of what waits on you in
  * every factory. Every
@@ -150,7 +154,7 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
     open.waiting.map((run) => run.id),
     view,
   );
-  const among = [...open.waiting, ...open.inFlight].filter((run) => judged(run));
+  const among = openRows(open).filter((run) => judged(run));
   return (
     <Frame state="loaded">
       <SelectorField key={at.l ?? ''} selector={at.l} onSelect={onLabel} />
@@ -173,13 +177,18 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
           </div>
         </Section>
       )}
-      <Section name="in-flight" head={<SectionHead count={counts.inFlight + counts.onParts} word="In flight" tone="alive" />}>
+      <Section name="in-flight" head={<SectionHead count={counts.inFlight} word="In flight" tone="alive" />}>
         {open.inFlight.length === 0 ? (
           <Nothing>Nothing is in flight.</Nothing>
         ) : (
-          <FlightTable runs={open.inFlight} among={among} asOf={asOf} />
+          <FlightTable runs={open.inFlight} among={among} asOf={asOf} label="Runs in flight" />
         )}
       </Section>
+      {open.onParts.length > 0 && (
+        <Section name="joining" head={<SectionHead count={counts.onParts} word={JOINING_HEAD} tone="rest" />}>
+          <FlightTable runs={open.onParts} among={among} asOf={asOf} label="Runs joining" />
+        </Section>
+      )}
       <Section name="finished" head={<SectionHead count={counts.finished} word="Finished" tone="rest" />}>
         {finished.total === 0 && finished.runs.length === 0 ? (
           <Nothing>No run has finished yet.</Nothing>

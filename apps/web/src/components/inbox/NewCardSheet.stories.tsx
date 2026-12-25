@@ -101,6 +101,7 @@ const lacking = {
     runs: [],
     inPlay: true,
     phase: 'notStarted',
+    asks: [],
     followedBy: [],
     chained: false,
     title: 'Decode the reads',

@@ -1628,7 +1628,7 @@
     },
     {
       "term": "Join",
-      "meaning": "a node (`kind: join`, `after:` one split) that waits for the runs that split started, holding no session, slot or worktree, and hands each part's last closeout to the steps right after it (`packages/agent-orchestrator/src/joined/joined.ts`). It counts a part once its own run succeeded, or a person released it. It asks a person only about a stopped part, whose run is over without succeeding (`part stopped`, reason `AwaitingPart`); a part whose run asks a person for itself is only named, and that run is what waits on them. While it waits its run is `onParts`; once it passed, nothing a part does undoes it.",
+      "meaning": "a node (`kind: join`, `after:` one split) that waits for the runs that split started, holding no session, slot or worktree, and hands each part's last closeout to the steps right after it (`packages/agent-orchestrator/src/joined/joined.ts`). It counts a part once its own run succeeded, or a person released it. It asks a person only about a stopped part, whose run is over without succeeding (`part stopped`, reason `AwaitingPart`); a part whose run asks a person for itself is only named, and that run is what waits on them. Each part's `needsYou` says that one of the two asks a person. While it waits its run is `onParts`, which a person reads as `joining` on the board (`apps/web/src/lib/words.ts`); once it passed, nothing a part does undoes it.",
       "type": "JoinRecord",
       "retired": []
     },

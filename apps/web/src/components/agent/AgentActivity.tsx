@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Body } from '@/components/ui/ds';
 import { CutFrame, CutTag, MeaningTag, SectionHead, TextLink } from '@/components/look';
 import { judged, type RunView } from '@/lib/api/judged';
+import { openRows } from '@/lib/factory';
 import { openRunsQuery } from '@/lib/api/runs';
 import { activityOf, stepsAtWorkOf, type Activity, type AtWorkRow } from '@/lib/atWork';
 import { durationWords } from '@/lib/duration';
@@ -20,7 +21,7 @@ const WORKING_SAID = 'At work on a run now.';
 export function useAgentActivity(name: string, factory: string) {
   const now = useNow(30_000);
   const { data } = useQuery(openRunsQuery(factory));
-  const runs: readonly RunView[] = data ? [...data.waiting, ...data.inFlight].filter(judged) : [];
+  const runs: readonly RunView[] = data ? openRows(data).filter(judged) : [];
   return activityOf(stepsAtWorkOf(runs, now), name);
 }
 

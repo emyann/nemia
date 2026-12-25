@@ -48,14 +48,15 @@ describe('sidebarRunsOf: what each run of the store-wide read counts as', () => 
   );
   const moving = (id: string, state: Parameters<typeof summary>[0][number][1], factory: string | null = 'nemia') =>
     listed(summary([['build', state]], { id, factory }));
-  const rowOf = (inFlight: Parameters<typeof sidebarRunsOf>[0]['inFlight']) => sidebarRunsOf({ waiting: [waiting], inFlight });
-  test('a waiting run waits, and one in flight waits on no one', () => {
-    const rows = rowOf([moving('a', 'checking')]);
+  const rowOf = (inFlight: Parameters<typeof sidebarRunsOf>[0]['inFlight']) => sidebarRunsOf({ waiting: [waiting], inFlight, onParts: [] });
+  test('each run stands once, by the list the api answers it in: waiting, in flight or on its parts', () => {
+    const rows = sidebarRunsOf({ waiting: [waiting], inFlight: [moving('a', 'checking')], onParts: [moving('p', 'waiting')] });
     assert.deepEqual(
-      rows.map((row) => [row.factory, row.waits]),
+      rows.map((row) => [row.factory, row.stands]),
       [
-        ['nemia', true],
-        ['nemia', false],
+        ['nemia', 'waits'],
+        ['nemia', 'flies'],
+        ['nemia', 'onParts'],
       ],
     );
   });

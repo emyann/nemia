@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Body, Chip, Title } from '@/components/ui/ds';
 import { cn, focusRing } from '@/components/ui/ds/utils';
 import { fileLines } from '@/lib/fileLines';
@@ -11,8 +11,8 @@ import { PairCompare, WholePicture, type PairRead } from './PairCompare';
 import { Reading, ReadingLines } from './Reading';
 import { TickedFrame } from './TickedFrame';
 
-/** A file the frame cannot show, offered by its link: its name, its size in words and where it opens. */
-export type OtherFile = { readonly name: string; readonly size: string; readonly href: string };
+/** A file the frame cannot show, offered by its link: its name, its size in words, and where it opens, over the page or in a new tab. */
+export type OtherFile = { readonly name: string; readonly size: string; readonly href: string; readonly opens: 'here' | 'tab' };
 
 /** Where the read of the text shown stands: still out, in with its source, or failed with what went wrong. */
 export type FileRead =
@@ -35,6 +35,12 @@ type FilesFrameProps = {
   others: readonly OtherFile[];
   /** What stands at the left of the modes. */
   head?: ReactNode;
+  /** What stands at the end of the line under the frame: a control for the file shown. */
+  action?: ReactNode;
+  /** Draws every line of a text, in place of its first or its last forty. */
+  whole?: boolean;
+  /** Takes the focus from the dialog it is drawn in, once, as it is first drawn, so its keys work with no press before them. */
+  takesFocus?: boolean;
 };
 
 /** A count as it is read: `1,208`. */
@@ -52,10 +58,10 @@ const textViewer = (name: string) => {
   return viewer === 'markdown' || viewer === 'log' ? viewer : 'text';
 };
 
-/** The lines of a text the frame draws, and how many it has. */
-const linesOf = (name: string, source: string) => {
+/** The lines of a text the frame draws, all of them where it is `whole`, and how many it has. */
+const linesOf = (name: string, source: string, whole: boolean) => {
   const lines = fileLines(source);
-  const { from, to } = linesDrawn(lines.length, textViewer(name) === 'log' ? 'last' : 'first');
+  const { from, to } = whole ? { from: 0, to: lines.length } : linesDrawn(lines.length, textViewer(name) === 'log' ? 'last' : 'first');
   return { lines: lines.slice(from, to), above: from, below: lines.length - to, count: lines.length };
 };
 
@@ -66,9 +72,9 @@ const pairWord = ({ before, after }: PairRead) => {
 };
 
 /** What the line under the frame says of a text: how long it is, or how much of a long log is drawn. */
-const textWord = (name: string, read: FileRead | null) => {
+const textWord = (name: string, read: FileRead | null, whole: boolean) => {
   if (read?.state !== 'in') return null;
-  const { above, count, lines } = linesOf(name, read.source);
+  const { above, count, lines } = linesOf(name, read.source, whole);
   return above > 0 ? `last ${lines.length} of ${linesWord(count)}` : linesWord(count);
 };
 
@@ -82,12 +88,15 @@ function Beyond({ count, way }: { count: number; way: 'above' | 'below' }) {
   );
 }
 
+/** How a text is drawn: its markdown by its caller, and all its lines or forty. */
+type TextDrawn = { markdown: (source: string) => ReactNode; whole: boolean };
+
 /** A text in the frame, in a box that scrolls: markdown drawn, any other text as written, a log from its end. */
-function TextShown({ name, source, markdown }: { name: string; source: string; markdown: (source: string) => ReactNode }) {
+function TextShown({ name, source, markdown, whole }: { name: string; source: string } & TextDrawn) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => (box.current ? markScrolls(box.current) : undefined), []);
   const viewer = textViewer(name);
-  const { lines, above, below, count } = linesOf(name, source);
+  const { lines, above, below, count } = linesOf(name, source, whole);
   const text = lines.join('\n');
   return (
     <div
@@ -99,7 +108,7 @@ function TextShown({ name, source, markdown }: { name: string; source: string; m
       data-viewer={viewer}
       className={cn('absolute inset-0 overflow-auto px-3 py-1', viewer === 'log' && 'flex flex-col-reverse', focusRing())}
     >
-      <div className={cn(viewer === 'log' && 'mb-auto')}>
+      <div className={cn(viewer === 'log' && 'mb-auto', whole && viewer === 'markdown' && 'mx-auto max-w-(--frame-measure)')}>
         <Beyond count={above} way="above" />
         {count === 0 ? (
           <Body size="medium" colorRole="on-surface-variant">
@@ -122,8 +131,8 @@ function TextShown({ name, source, markdown }: { name: string; source: string; m
 const HELD = ['w-1/2', 'w-5/6', 'w-2/3', 'w-3/4', 'w-1/3'];
 
 /** The text shown, by where its read stands. */
-function TextFile({ name, read, markdown }: { name: string; read: FileRead | null; markdown: (source: string) => ReactNode }) {
-  if (read?.state === 'in') return <TextShown name={name} source={read.source} markdown={markdown} />;
+function TextFile({ name, read, ...drawn }: { name: string; read: FileRead | null } & TextDrawn) {
+  if (read?.state === 'in') return <TextShown name={name} source={read.source} {...drawn} />;
   if (read?.state === 'failed')
     return (
       <div className="absolute inset-0 grid place-items-center overflow-auto p-2">
@@ -141,7 +150,10 @@ function TextFile({ name, read, markdown }: { name: string; read: FileRead | nul
   );
 }
 
-/** The files that cannot be shown here, each a chip that opens it in a new tab. */
+/** How a chip's link opens: over the page, which keeps its scroll, or in a new tab. */
+const OPENS = { here: { routerOptions: { resetScroll: false } }, tab: { target: '_blank', rel: 'noreferrer' } } as const;
+
+/** The files that cannot be shown here, each a chip that opens it. */
 function Others({ others }: { others: readonly OtherFile[] }) {
   return (
     <div className="flex flex-col gap-2">
@@ -153,8 +165,7 @@ function Others({ others }: { others: readonly OtherFile[] }) {
           <Chip
             key={file.href}
             href={file.href}
-            target="_blank"
-            rel="noreferrer"
+            {...OPENS[file.opens]}
             className="max-w-full"
             classNames={{ label: 'truncate font-mono tracking-normal normal-case' }}
           >
@@ -175,9 +186,9 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
 
 /**
  * A list of files in one frame, one shown at a time over a strip of them all: a picture whole, a pair compared (`PairCompare`), a text by
- * its first lines and a log by its last. Under the frame, the file's place in the list, its whole name and its size, then the step's
- * sentence for it. Files that cannot be shown are chips under it all. One file alone has no strip and no number, and no file draws
- * nothing.
+ * its first lines and a log by its last, or either whole. Under the frame, the file's place in the list, its whole name and its size,
+ * then the step's sentence for it. Files that cannot be shown are chips under it all. One file alone has no strip and no number, and no
+ * file draws nothing.
  *
  * Anywhere in it but on the wipe's line and in the modes, the left and right arrows show the file beside the one shown, and B swaps a
  * pair in Blink, whatever its mode was. With Alt, Ctrl or Meta held, a key stays the browser's, and an arrow with Shift the selection's.
@@ -187,7 +198,7 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
 export function FilesFrame({ files, others, ...shown }: FilesFrameProps) {
   if (files.length === 0 && others.length === 0) return null;
   return (
-    <section aria-label="Files" data-files-frame className="@container/files">
+    <section aria-label="Files, one at a time" data-files-frame className="@container/files">
       <div className="flex flex-col gap-4">
         {files.length > 0 && <Shown files={files} {...shown} />}
         {others.length > 0 && <Others others={others} />}
@@ -213,24 +224,30 @@ function Modes({ compared, onCompared }: { compared: Compared; onCompared: (next
   );
 }
 
-/** What is said under the frame: the file's place in the list (null for one alone), its whole name, its size and the step's sentence. */
-function FileLine({ place, file, fact }: { place: string | null; file: FrameFile; fact: string | null }) {
+/**
+ * What is said under the frame: the file's place in the list (null for one alone), its whole name, its size and the step's sentence; and
+ * the caller's `action` at the line's end.
+ */
+function FileLine({ place, file, fact, action }: { place: string | null; file: FrameFile; fact: string | null; action: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <Body
-        size="small"
-        component="div"
-        aria-live="polite"
-        data-file-line
-        className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono"
-      >
-        <span className="flex min-w-0 items-start gap-2.5">
-          {place !== null && <span className="shrink-0 bg-on-surface px-1 text-background">{place}</span>}{' '}
-          <span className="min-w-0 wrap-anywhere">{file.name}</span>
-        </span>{' '}
-        <span aria-hidden="true" className="hidden h-px min-w-6 flex-1 bg-outline-variant @md/files:block" />
-        {fact !== null && <span className="text-on-surface-variant">{fact}</span>}
-      </Body>
+      <div className="flex items-center gap-1">
+        <Body
+          size="small"
+          component="div"
+          aria-live="polite"
+          data-file-line
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono"
+        >
+          <span className="flex min-w-0 items-start gap-2.5">
+            {place !== null && <span className="shrink-0 bg-on-surface px-1 text-background">{place}</span>}{' '}
+            <span className="min-w-0 wrap-anywhere">{file.name}</span>
+          </span>{' '}
+          <span aria-hidden="true" className="hidden h-px min-w-6 flex-1 bg-outline-variant @md/files:block" />
+          {fact !== null && <span className="text-on-surface-variant">{fact}</span>}
+        </Body>
+        {action}
+      </div>
       {file.says !== null && (
         <Body size="medium" className="wrap-anywhere">
           {file.says}
@@ -243,8 +260,26 @@ function FileLine({ place, file, fact }: { place: string | null; file: FrameFile
 /** What the reads of a file's pictures ended with, by the file they are of, so one file's is never said of the next. */
 type PicturesRead = { readonly id: string; readonly pair: PairRead | null; readonly size: PictureSize | null };
 
+/**
+ * Gives `keys`, the element that hears the frame's keys, the focus of the dialog around it as it is first drawn, where `takes`: at once
+ * where the dialog has it, else as it gets it, which a dialog drawn in the same moment does after what it holds. A focus that has gone
+ * to anything in the dialog by then is left there.
+ */
+function useTakenFocus(keys: RefObject<HTMLElement | null>, takes: boolean) {
+  useEffect(() => {
+    const dialog = takes ? keys.current?.closest<HTMLElement>('[role="dialog"]') : null;
+    if (!dialog) return undefined;
+    const take = () => keys.current?.focus({ preventScroll: true });
+    if (document.activeElement === dialog) take();
+    else if (!dialog.contains(document.activeElement)) dialog.addEventListener('focus', take, { once: true });
+    return () => dialog.removeEventListener('focus', take);
+  }, [keys, takes]);
+}
+
 /** The file shown in its frame, what is said of it, and the strip. */
-function Shown({ files, shown, onShow, read, markdown, head }: Omit<FilesFrameProps, 'others'>) {
+function Shown({ files, shown, onShow, read, markdown, head, action, whole = false, takesFocus = false }: Omit<FilesFrameProps, 'others'>) {
+  const keys = useRef<HTMLDivElement>(null);
+  useTakenFocus(keys, takesFocus);
   const [compared, setCompared] = useState<Compared>({ mode: 'wipe', side: 'before' });
   const [ended, setEnded] = useState<PicturesRead | null>(null);
   const at = Math.max(
@@ -256,7 +291,7 @@ function Shown({ files, shown, onShow, read, markdown, head }: Omit<FilesFramePr
   const { pair, size } = ended?.id === file.id ? ended : { pair: null, size: null };
   const comparing = pair?.state === 'compared';
   const pairs = files.some((one) => one.kind === 'pair');
-  const fact = file.kind === 'text' ? textWord(file.name, read) : pair ? pairWord(pair) : size && sizeWord(size);
+  const fact = file.kind === 'text' ? textWord(file.name, read, whole) : pair ? pairWord(pair) : size && sizeWord(size);
   const place = files.length === 1 ? null : `${placeOf(at, files.length)}/${placeOf(files.length - 1, files.length)}`;
 
   const keyed = (event: KeyboardEvent<HTMLElement>) => {
@@ -274,9 +309,15 @@ function Shown({ files, shown, onShow, read, markdown, head }: Omit<FilesFramePr
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it hears the keys of the controls it holds, and is none itself
-    <div className="flex flex-col gap-3" onKeyDown={keyed}>
+    <div
+      ref={keys}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- no stop of the Tab key: a dialog's focus is put here, for its keys
+      tabIndex={takesFocus ? -1 : undefined}
+      className="flex flex-col gap-3 outline-hidden"
+      onKeyDown={keyed}
+    >
       {(head !== undefined || pairs) && (
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2', pairs && 'min-h-10')}>
           <div className="min-w-0">{head}</div>
           {pairs && (
             <div className={cn(!comparing && 'invisible')} inert={!comparing}>
@@ -299,10 +340,10 @@ function Shown({ files, shown, onShow, read, markdown, head }: Omit<FilesFramePr
             onRead={(next) => setEnded({ id: file.id, pair: next, size: null })}
           />
         ) : (
-          <TextFile key={file.id} name={file.name} read={read} markdown={markdown} />
+          <TextFile key={file.id} name={file.name} read={read} markdown={markdown} whole={whole} />
         )}
       </TickedFrame>
-      <FileLine place={place} file={file} fact={fact} />
+      <FileLine place={place} file={file} fact={fact} action={action} />
       {files.length > 1 && <FileStrip files={files} shown={file.id} onShow={onShow} />}
     </div>
   );

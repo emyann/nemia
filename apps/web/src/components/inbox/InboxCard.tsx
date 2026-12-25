@@ -11,6 +11,7 @@ import type { InboxEntry } from '@/lib/api/inbox';
 import { cardTag, clashWords, factoryRepoOf, labelsMissingSaid, triedShown, waitWords, type CardRefusal } from '@/lib/inbox';
 import { Instant } from '../time/Instant';
 import { CardActions, CardLink } from './CardActions';
+import { CardAsks } from './CardAsks';
 import { Refused, Tried } from './InboxParts';
 
 /** The least width the inbox's grid gives a card: as many cards stand in a row as the column holds at this width. */
@@ -116,11 +117,12 @@ export function LabelsMissingTag({ entry }: { entry: InboxEntry }) {
   );
 }
 
-/** What a card says under its title: the runs it reads, and what it waits on. */
+/** What a card says under its title: each run of its work that waits on the person, linked, the runs it reads, and what it waits on. */
 function Facts({ entry, compact }: { entry: InboxEntry; compact: boolean }) {
   const waits = (entry.waits ?? []).length > 0;
   return (
     <>
+      <CardAsks asks={entry.asks} />
       {entry.from.length > 0 && (
         <Body size="small" colorRole="on-surface-variant" data-card-reads className="inline-flex items-center gap-1">
           <Paperclip aria-hidden size={14} />

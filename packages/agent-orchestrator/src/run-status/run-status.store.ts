@@ -8,7 +8,7 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
-import type { RunState } from 'objects';
+import type { RunPhase, RunState } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { labelsWritten } from '../keyspace/labels.store.ts';
@@ -134,19 +134,21 @@ export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Ite
 });
 
 /**
- * What a join reads of a part's run: its state in the list, whether its status is `failed`, as a run whose check was refused reads while
- * it waits on a person, and what it asks of a person in words, absent where it asks nothing.
+ * What a join reads of a part's run: its state in the list, its phase, `running` for a run left unjudged, as the lists read it, whether
+ * its status is `failed`, as a run whose check was refused reads while it waits on a person, and what it asks of a person in words,
+ * absent where it asks nothing.
  */
-export type PartState = { readonly state: RunState; readonly failed: boolean; readonly needs?: string };
+export type PartState = { readonly state: RunState; readonly phase: RunPhase; readonly failed: boolean; readonly needs?: string };
 
 /** What a status document says of its run as a part (`PartState`). */
 const partStateOf = (doc: StatusDoc) => {
   const state = stateOfDoc(doc);
-  if ('unjudged' in doc) return { state, failed: false } satisfies PartState;
+  if ('unjudged' in doc) return { state, phase: 'running', failed: false } satisfies PartState;
+  const { phase } = doc.status;
   const failed = runEndingOf(doc.status.status) === 'broken';
-  if (state !== 'waiting') return { state, failed } satisfies PartState;
+  if (state !== 'waiting') return { state, phase, failed } satisfies PartState;
   const needs = doc.status.waitingOnYouWords?.join('; ');
-  return { state, failed, ...(needs ? { needs } : {}) } satisfies PartState;
+  return { state, phase, failed, ...(needs ? { needs } : {}) } satisfies PartState;
 };
 
 /**

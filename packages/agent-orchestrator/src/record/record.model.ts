@@ -4,7 +4,17 @@
  */
 import type { HeldReason } from '../filed/pictures/pictures.ts';
 import { Schema } from 'effect';
-import { Actor, CARD_ACTS, CHECK_UNBLOCKS, ConditionReason, GATE_FILE_CHANGES, PROPOSAL_ACTS, RUN_STATES, SKILL_HELD_IN } from 'objects';
+import {
+  Actor,
+  CARD_ACTS,
+  CHECK_UNBLOCKS,
+  ConditionReason,
+  GATE_FILE_CHANGES,
+  PROPOSAL_ACTS,
+  RUN_PHASES,
+  RUN_STATES,
+  SKILL_HELD_IN,
+} from 'objects';
 import { foreignId, brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
@@ -130,6 +140,7 @@ const JoinRecord = Schema.Struct({
       run: Schema.String,
       standing: PartStanding,
       state: Schema.NullOr(Schema.Literals(RUN_STATES)),
+      phase: Schema.optionalKey(Schema.Literals(RUN_PHASES)),
       needs: Schema.optionalKey(Schema.String),
     }),
   ),

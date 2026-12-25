@@ -96,6 +96,7 @@ test('openAfter: a run is followed as it moves from waiting to in flight, and on
       counts: { waiting: 0, inFlight: 0, onParts: 0, finished: 0 },
       waiting: [],
       inFlight: [],
+      onParts: [],
       [part]: [
         { id: 'r', steps: [step(inUse)] },
         { id: 'u', factory: null, unjudged: 'no' },

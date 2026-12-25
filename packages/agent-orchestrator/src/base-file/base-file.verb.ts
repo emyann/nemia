@@ -106,8 +106,8 @@ export const BASE_FILE: Command<{ file: Uint8Array } | { unheard: string }, Base
       return yield* Effect.die(new Error(`the place read '${file}' at the base of run '${name}' and gave no bytes of it`));
     }
     const { why, cause } = REFUSING[verdict](name, file, isRepositoryRun(run) ? run.baseRef : '', seen.said);
-    const refusal = { message: why, details: { kind: 'Run', name, causes: [cause] } } as const;
-    return yield* Effect.fail(verdict === 'too-large' ? new Invalid(refusal) : new NotFound(refusal));
+    const details = { kind: 'Run', name, causes: [cause] } as const;
+    return yield* Effect.fail(verdict === 'too-large' ? new Invalid({ message: why, details }) : new NotFound({ message: why, details }));
   }),
   print: () => [],
 };

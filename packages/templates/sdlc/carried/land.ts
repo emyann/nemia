@@ -346,12 +346,16 @@ const AS_IS = { current: true, behind: false };
  * only a run that changes a derived path does.
  * @param r What the pass read of the run's pull request, its own open one.
  * @param given What the program was started with.
- * @param queued The base has a merge queue.
+ * @param q What was read of the base's merge queue.
  */
-const beforeLanding = (r: ReturnType<typeof readGithub>, given: Given, queued: boolean) => ({
-  current: landsAsIs(r, given, queued),
-  behind: queued && r.held && derivesNamed(r, given),
-});
+function beforeLanding(r: ReturnType<typeof readGithub>, given: Given, q: Queued) {
+  if (q.entry !== null) return AS_IS;
+  const queued = q.queue !== 'none';
+  return { current: landsAsIs(r, given, queued), behind: queued && r.held && derivesNamed(r, given) };
+}
+
+/** Whether the program queued the pull request on this try: `landed` is served with a code it writes only once it did. */
+const queuedIn = (landed: ServedCheck) => landed.condition?.status === 'Unknown' && QUEUED_REASONS.includes(landed.condition.reason ?? '');
 
 /**
  * Whether the merge the base's queue would make of the head is one nothing judges: the base changed an accepted file too, or both changed
@@ -681,8 +685,8 @@ function readLanded(served: ServedRun, given: Given, waiting: ServedCheck, holde
   const pushing = pr !== undefined && !merged && !r.ours && pushedPast(pr, r.named);
   const judge = pr !== undefined && !merged && r.ours && left.length === 0;
   const q = queueOfOpen(r);
-  const enqueued = waiting.condition?.status === 'Unknown' && QUEUED_REASONS.includes(waiting.condition.reason ?? '');
-  const { current, behind } = judge && q.entry === null && !enqueued ? beforeLanding(r, given, q.queue !== 'none') : AS_IS;
+  const enqueued = queuedIn(waiting);
+  const { current, behind } = judge && !enqueued ? beforeLanding(r, given, q) : AS_IS;
   const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge' };
   return { r, head, left, mergeable, pushing, ci, current, behind, q, enqueued, accepted: acceptedAt(r.gates, head) };
 }

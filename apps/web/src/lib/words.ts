@@ -225,9 +225,9 @@ export const HELD_TO_COME: Pick<PersonWords, 'rail' | 'meaning'> = {
 };
 
 /** A join `waiting` on the runs its split started: neither to come nor at work itself. */
-export const ON_ITS_PARTS: Pick<PersonWords, 'rail' | 'meaning'> = {
+const ON_ITS_PARTS: Pick<PersonWords, 'rail' | 'meaning'> = {
   rail: 'on its parts',
-  meaning: 'Waits for the runs it joins; goes on once all are done.',
+  meaning: 'Waits for the runs it joins.',
 };
 
 /**

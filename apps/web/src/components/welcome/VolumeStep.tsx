@@ -3,6 +3,7 @@ import { Body, Button, Label } from '@/components/ui/ds';
 import type { Factory } from '@/lib/api/factories';
 import { MILESTONE_NAMES } from '@/lib/gettingStarted';
 import { useVolumeStep, type Added, type Mode, type VolumeBody } from '@/lib/useVolumeStep';
+import { rankOn } from '@/lib/rank';
 import { modeOffered, type VolumeScreen } from '@/lib/volumeStep';
 import { FactoryTrust } from '../factory/FactoryTrust';
 import { routeLink } from '../nav/routeLink';
@@ -181,8 +182,8 @@ function StepBody(props: BodyProps) {
 function ModeChoice({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   return (
     <RadioTileGroup label="Access" layout="column" value={mode} onChange={(chosen) => onMode(chosen === 'rw' ? 'rw' : 'ro')}>
-      <RadioTile value="ro" data-volume-mode="ro" title="Read-only" />
-      <RadioTile value="rw" data-volume-mode="rw" title="Writable" />
+      <RadioTile value="ro" rank={rankOn('folder', 'ro')} data-volume-mode="ro" title="Read-only" />
+      <RadioTile value="rw" rank={rankOn('folder', 'rw')} data-volume-mode="rw" title="Writable" />
     </RadioTileGroup>
   );
 }

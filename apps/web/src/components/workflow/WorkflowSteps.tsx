@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AgentLink, RouteLink } from '../agent/AgentParts';
+import { RankWord } from '../agent/RankWord';
 import { Glyph, MarkOutline, TextLink } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
@@ -71,16 +72,18 @@ function AgentCell({
     );
   const agent = step.hired ?? step.spec.agent;
   if (!agent) return null;
-  const how = [step.spec.model, step.spec.effort].filter(Boolean).join(' · ');
+  const { model, effort, harness } = step.spec;
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 @3xl/page:flex-col @3xl/page:gap-x-0 @3xl/page:gap-y-0.5">
       <AgentLink from={workflow.from} name={agent} place={place} />
-      {how && (
+      {(model || effort) && (
         <Body size="small" component="span" colorRole="on-surface-variant" className="min-w-0 truncate">
           <span aria-hidden="true" className="@3xl/page:hidden">
             ·{' '}
           </span>
-          {how}
+          {model}
+          {model && effort && ' · '}
+          {effort && <RankWord scale="effort" word={effort} harness={harness} model={model} />}
         </Body>
       )}
     </span>

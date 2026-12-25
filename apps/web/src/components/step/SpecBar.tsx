@@ -9,7 +9,7 @@ import { factoriesQuery } from '@/lib/api/factories';
 import { fromMatches, workflowsInQuery, type WorkflowRow } from '@/lib/api/workflows';
 import { fromWord, listPlace, type ListPlace } from '@/lib/factories';
 import { BarPanel } from '../frame/BarPanel';
-import { runsOn, specLines } from './StepNode';
+import { runsOn, specLines, SpecValue } from './StepNode';
 import { Reading, ReadingLines } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -115,7 +115,9 @@ export function SpecBody({ listing, step: name }: { listing: WorkflowRow; step: 
           {specLines(step.spec).map(([label, value, whole = value]) => (
             <div key={label} className="flex min-w-0 gap-2">
               <dt className="w-16 shrink-0 text-on-surface-variant">{label}</dt>
-              <dd className="min-w-0 font-mono break-words">{whole}</dd>
+              <dd className="min-w-0 font-mono break-words">
+                <SpecValue label={label} value={whole} spec={step.spec} />
+              </dd>
             </div>
           ))}
         </dl>

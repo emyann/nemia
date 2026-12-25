@@ -14,12 +14,14 @@ import { standsOf } from '@/lib/runResult';
 import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
 import { stepPartOf } from '@/lib/stepPart';
+import { ink } from '@/lib/meaning';
+import { millionthsOf } from '@/lib/money';
 import { readShown } from '@/lib/readShown';
 import { cn } from '@/lib/utils';
 import { Body, Label } from '@/components/ui/ds';
 import { CloseoutReader } from '../closeout/CloseoutReader';
 import { ReadTrouble } from '../frame/ReadTrouble';
-import { CutTag, DiffCount, PendingButton, Reading, ReadingLines, Rereading, RuleBar, TextLink } from '../look';
+import { CutTag, DiffCount, PendingButton, Reading, ReadingLines, Rereading, LimitBar, TextLink } from '../look';
 import { CardsDone } from './CardsDone';
 
 /** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */
@@ -238,11 +240,14 @@ export function RunAtRest({ run }: { run: RunDetail }) {
               <li key={s.name} data-spent={s.name} className="min-w-0 space-y-1">
                 <Body size="small" component="div" className="flex min-w-0 flex-wrap justify-between gap-x-3">
                   <span className="font-mono">{s.name}</span>
-                  <span className="text-on-surface-variant">{s.budget?.of ?? s.budget?.said}</span>
+                  <span className={s.budget?.over ? ink.failure : 'text-on-surface-variant'}>{s.budget?.of ?? s.budget?.said}</span>
                 </Body>
-                <div className="flex">
-                  <RuleBar value={s.spent?.usd ?? 0} axis={s.budget?.usd ?? 1} />
-                </div>
+                <LimitBar
+                  value={millionthsOf(s.spent?.usd ?? 0)}
+                  limit={millionthsOf(s.budget?.usd ?? 1)}
+                  label={`Spent by ${s.name}`}
+                  said={s.budget?.of ?? s.budget?.said ?? ''}
+                />
               </li>
             ))}
           </ul>

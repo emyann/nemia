@@ -6,6 +6,7 @@ import { LOOP_SOURCE, LOOP_TARGET } from '../../lib/canvas';
 import { contextText } from '../../lib/builder';
 import type { Routed } from '../../lib/routing';
 import type { Frozen } from '../../lib/frozen';
+import { RankWord, type Ranked } from '../agent/RankWord';
 import { TextLink } from '../look';
 import { CARD_ACT_WORDS, cardActsText } from '../../lib/cardActs';
 import { Body, Label } from '@/components/ui/ds';
@@ -18,11 +19,25 @@ const stepLabel = (index: number) => `step ${String(index + 1).padStart(2, '0')}
 /** What cuts a spec line's value to its lines. */
 const CLAMP = { 2: 'line-clamp-2', 3: 'line-clamp-3' } as const;
 
+/** The scale each ranked line of a spec is on, by its label. */
+const RANKED: Readonly<Record<string, Ranked['scale']>> = { effort: 'effort', mode: 'fence', sandbox: 'fence' };
+
+/**
+ * A spec line's value: an effort, a mode or a sandbox with its level before it (`RankWord`), any other as it is.
+ * @param props.label The line's label, as `specLines` names it.
+ * @param props.value What it says.
+ * @param props.spec The step's spec, whose harness and model say the scale.
+ */
+export function SpecValue({ label, value, spec }: { label: string; value: string; spec: WorkflowStepSpec }) {
+  const scale = RANKED[label];
+  return scale ? <RankWord scale={scale} word={value} harness={spec.harness} model={spec.model} /> : <>{value}</>;
+}
+
 /**
  * A step's spec, a fact a line, under its node: each line's label, quiet, and its value in mono, cut to `clamp` lines with the whole on
  * its tooltip.
  */
-function SpecLines({ lines, clamp }: { lines: ReturnType<typeof specLines>; clamp: 2 | 3 }) {
+function SpecLines({ lines, spec, clamp }: { lines: ReturnType<typeof specLines>; spec: WorkflowStepSpec; clamp: 2 | 3 }) {
   return (
     <Body size="small" component="div" className="contents">
       <dl className="space-y-0.5 border-t border-outline-variant px-3 py-1.5">
@@ -30,7 +45,7 @@ function SpecLines({ lines, clamp }: { lines: ReturnType<typeof specLines>; clam
           <div key={label} className="flex min-w-0 gap-1.5">
             <dt className="shrink-0 text-on-surface-variant">{label}</dt>
             <dd className={`min-w-0 font-mono break-words text-on-surface ${CLAMP[clamp]}`} title={title}>
-              {value}
+              <SpecValue label={label} value={value} spec={spec} />
             </dd>
           </div>
         ))}
@@ -147,7 +162,7 @@ export function SpecNode({
 
       {node?.kind === 'condition' && <RouteBand node={node} routes={routes} taken={null} routed={null} sent={null} />}
 
-      {lines.length > 0 && node?.kind !== 'workflow' && node?.kind !== 'card' && <SpecLines lines={lines} clamp={3} />}
+      {lines.length > 0 && node?.kind !== 'workflow' && node?.kind !== 'card' && <SpecLines lines={lines} spec={spec} clamp={3} />}
 
       <Handle type="source" position={sourcePosition} isConnectable={false} className="opacity-0" />
       <Handle id={LOOP_SOURCE} type="source" position={Position.Bottom} isConnectable={false} className="opacity-0" />
@@ -221,7 +236,7 @@ function BuildingNode({
         </Body>
       </div>
 
-      {lines.length > 0 && <SpecLines lines={lines} clamp={2} />}
+      {lines.length > 0 && <SpecLines lines={lines} spec={spec} clamp={2} />}
 
       <Handle type="source" position={sourcePosition} title={`Drag to a step that waits on ${name}`} className={`${HANDLE} !bg-outline`} />
       <Handle

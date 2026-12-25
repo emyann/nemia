@@ -4,12 +4,14 @@
  * action; whole, its check and its gate besides. While the run's own answer is read, it says so in place of what it has not read.
  */
 import { ChevronRight, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
-import { Avatar, Body, Label, Meter, Tag, Title } from '@/components/ui/ds';
+import { Avatar, Body, Label, Tag, Title } from '@/components/ui/ds';
 import { ink } from '@/lib/meaning';
-import type { CardNote, CardSpend, CardTime, PartHead as Head, PartSize } from '@/lib/stepPart';
+import { millionthsOf } from '@/lib/money';
+import type { CardNote, CardSpend, CardTime, HeadFact, PartHead as Head, PartSize } from '@/lib/stepPart';
 import type { Awaited } from '@/lib/waitLine';
 import { cn } from '@/lib/utils';
-import { ConditionLine, CutTag, MeaningTag, Reading, ReadingLines, TextLink } from '../../look';
+import { RankWord } from '../../agent/RankWord';
+import { ConditionLine, CutTag, LimitBar, MeaningTag, Reading, ReadingLines, TextLink } from '../../look';
 
 /** The ink of the time box's figure, by its kind's meaning. */
 const TIME_INK: Record<CardTime['ink'], string> = {
@@ -125,8 +127,11 @@ function Time({ time }: { time: CardTime }) {
   );
 }
 
-/** Facts in a grid of a label and a value: the session's five, and whole, its check and its gate. */
-function Facts({ facts }: { facts: ReadonlyArray<{ key: string; value: string }> }) {
+/**
+ * Facts in a grid of a label and a value: the session's five, its effort and its permission with their level, and whole, its check and
+ * gate.
+ */
+function Facts({ facts }: { facts: readonly HeadFact[] }) {
   return (
     <dl data-step-facts className="m-0 grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
       {facts.map((fact) => (
@@ -135,7 +140,7 @@ function Facts({ facts }: { facts: ReadonlyArray<{ key: string; value: string }>
             <Key>{fact.key}</Key>
           </dt>
           <Body size="medium" component="dd" data-fact={fact.key} className="m-0 font-mono break-words">
-            {fact.value}
+            {fact.on ? <RankWord {...fact.on} word={fact.value} /> : fact.value}
           </Body>
         </div>
       ))}
@@ -144,8 +149,8 @@ function Facts({ facts }: { facts: ReadonlyArray<{ key: string; value: string }>
 }
 
 /**
- * The spend: the kit's meter, its label the head's small caps, where a spend and a budget are measured, else its words in ink; with `bar`
- * off, a measured spend is its words alone, marked as the meter's kind.
+ * The spend: its label the head's small caps, its words in ink, and under them its bar against its budget where both are measured; with
+ * `bar` off, a measured spend is its words alone, marked as the meter's kind.
  */
 export function Spend({ spend, bar = true }: { spend: CardSpend; bar?: boolean }) {
   if (spend.kind === 'meter' && !bar)
@@ -160,14 +165,15 @@ export function Spend({ spend, bar = true }: { spend: CardSpend; bar?: boolean }
   if (spend.kind === 'meter')
     return (
       <div data-step-spend="meter" className="border-t border-outline-variant pt-3">
-        <Meter
-          label={<Key>{spend.label}</Key>}
-          value={spend.value}
-          maxValue={spend.max}
-          valueLabel={spend.said}
-          showValue
-          color="tertiary"
-        />
+        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2.5">
+          <Key>{spend.label}</Key>
+          <Body size="medium" component="span" className={cn('font-mono', spend.value > spend.max && ink.failure)}>
+            {spend.said}
+          </Body>
+        </div>
+        {spend.max > 0 && (
+          <LimitBar value={millionthsOf(spend.value)} limit={millionthsOf(spend.max)} label={spend.label} said={spend.said} />
+        )}
       </div>
     );
   return (

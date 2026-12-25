@@ -2,12 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import type { StepFiledView, StepSpecView } from '@/lib/api/judged';
 import { Facts, specRows } from './Facts';
+import { scaled } from '../../../.storybook/scales';
 
 /**
  * A step's facts as the run's step page lists them (`specRows`): what its workflow says beside what the engine filed its current try
  * with. Each story here is one state of its memory row: what its session asks of the machine, its limit, and the peak it reached.
  */
-const meta: Meta = { title: 'Run/Facts' };
+const meta: Meta = { title: 'Run/Facts', decorators: [scaled] };
 export default meta;
 
 const MI = 1024 ** 2;

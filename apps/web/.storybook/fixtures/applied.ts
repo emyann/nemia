@@ -20,6 +20,7 @@ import {
 import { factorySettingsQuery } from '../../src/lib/api/settings';
 import { settingsOf } from './factorySettings';
 import { FACTORY, seeded } from './proposals';
+import { scales } from '../scales';
 import { settingsSeeded, settingsFactory } from './settings';
 
 const AT = '2026-12-01T10:00:00.000Z';
@@ -202,6 +203,7 @@ export const appliedSeeded = (
     [appliedFilesQuery(FACTORY).queryKey, applied.files ?? FILES],
     [factorySettingsQuery(FACTORY).queryKey, settingsOf(applied.template ?? MILL, factory)],
     [templatesQuery.queryKey, applied.builtin ?? BUILTIN('2.0.0')],
+    ...scales,
     ...(refused === null ? [[appliedTemplateQuery(FACTORY).queryKey, applied.template ?? MILL] as [readonly unknown[], unknown]] : []),
   ];
   for (const [key, value] of data) client.setQueryData(key, value);

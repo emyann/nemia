@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { NetworkIcon } from 'lucide-react';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button, Label, Skeleton, Tag, Title } from '@/components/ui/ds';
-import { CopyId, CutFrame, CutTag, Reading, SectionHead, Sticker } from '@/components/look';
+import { CopyId, CutFrame, CutTag, Level, Reading, SectionHead, Sticker } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { agentQuery, readAgent } from '@/lib/api/agents';
 import { openRows } from '@/lib/factory';
@@ -78,7 +78,7 @@ function Ring({ name, working }: { name: string; working: boolean }) {
   );
 }
 
-/** One row of the spec plate: its label and its value in the plate's numerals, and under them its pips, where it has them, and its note. */
+/** One row of the spec plate: its label and its value in the plate's numerals, and under them its level, where it has one, and its note. */
 function Row({ row }: { row: PlateRow }) {
   return (
     <div data-plate-row={row.label} className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-2 border-b border-current/35 pt-[7px] pb-2">
@@ -86,12 +86,7 @@ function Row({ row }: { row: PlateRow }) {
         <Label size="small" component="span" className="uppercase">
           {row.label}
         </Label>
-        <span aria-hidden="true" data-pips={row.pips?.filled} className="flex h-[18px] items-center gap-0.5">
-          {row.pips &&
-            Array.from({ length: row.pips.total }, (_, i) => (
-              <span key={i} className={cn('h-[5px] flex-1', i < (row.pips?.filled ?? 0) ? 'bg-current' : 'bg-current/22')} />
-            ))}
-        </span>
+        <span className="flex h-[18px] items-center">{row.level && <Level {...row.level} size="large" />}</span>
       </dt>
       <dd className="m-0 flex min-w-0 flex-col gap-[3px]">
         <span data-plate-value className="truncate font-label text-[17px] leading-[22px] font-extrabold uppercase" style={WIDE}>

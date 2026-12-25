@@ -3,8 +3,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { agentQuery } from '@/lib/api/agents';
-import { keyFormQuery } from '@/lib/api/builder';
-import { modelsQuery } from '@/lib/api/models';
 import { finishedRunsQuery, openRunsQuery, type OpenRuns } from '@/lib/api/runs';
 import { factorySkillsQuery } from '@/lib/api/skills';
 import { agentMarksQuery, statsViewQuery } from '@/lib/api/stats';
@@ -21,12 +19,12 @@ import {
   idle,
   keyForm,
   marks,
-  models,
   one,
   ROOT_FOLDER,
   reviewStep,
   skillPlaces,
 } from '../../../.storybook/fixtures/reviewer';
+import { scales } from '../../../.storybook/scales';
 import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { statsAgentsWeek } from '../../../.storybook/fixtures/statsAgents';
@@ -52,8 +50,7 @@ function Seeded({ runs, width, late = false }: { runs: OpenRuns; width?: number;
   const [client] = useState(() =>
     seeded([
       [agentQuery('factory', AGENT, place).queryKey, reviewer],
-      [keyFormQuery.queryKey, keyForm],
-      [modelsQuery.queryKey, models],
+      ...scales,
       [openRunsQuery(FACTORY).queryKey, runs],
       [finishedRunsQuery(FACTORY, [], 'workflow in (build,quick)').queryKey, finished],
       ...(late ? [] : COUNTED),
@@ -130,13 +127,13 @@ export const Idle: Story = {
     await expect(canvasElement.querySelector('[data-plate-head]')?.textContent).toBe(`Specagents/${AGENT}.md`);
     await expect(page.getByText('Opus 5.5')).toBeVisible();
     await expect(page.getByText('How hard it thinks per turn')).toHaveAttribute('title', 'How hard it thinks per turn');
-    await expect(canvasElement.querySelector('[data-plate-row="Effort"] [data-pips]')?.getAttribute('data-pips')).toBe('3');
+    const levelAt = (row: string) => canvasElement.querySelector(`[data-plate-row="${row}"] [data-level]`)?.getAttribute('aria-label');
+    await expect(levelAt('Effort')).toBe('3 of 5');
     const harnessNote = keyForm.harnesses.find((h) => h.harness === keyForm.defaultHarness)?.note ?? '';
     await expect(canvasElement.querySelector('[data-plate-row="Harness"] [data-plate-note]')?.textContent).toBe(harnessNote);
     await expect(harnessNote).not.toBe('');
     await expect(page.getByText('Acts without asking first')).toBeVisible();
-    const modePips = canvasElement.querySelector('[data-plate-row="Mode"] [data-pips]');
-    await expect([modePips?.getAttribute('data-pips'), modePips?.children.length]).toEqual(['2', 6]);
+    await expect(levelAt('Mode')).toBe('2 of 6');
     await waitFor(() => expect(canvasElement.querySelector('[data-skill-tile="ds-build"]')).not.toBeNull());
     const frameOf = (name: string) => canvasElement.querySelector(`[data-skill-tile="${name}"]`)?.closest('[data-cut-frame]');
     const heights = ['review-a-change', 'react-aria', 'ds-build'].map((name) => frameOf(name)?.getBoundingClientRect().height);

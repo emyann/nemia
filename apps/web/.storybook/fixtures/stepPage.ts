@@ -9,6 +9,7 @@ import { BUILD } from './workflows';
 import { SIGNED_OFF } from './files';
 import { reviewer } from './reviewer';
 import { FACTORY, seeded } from './proposals';
+import { scales } from '../scales';
 
 /** The rules of one verdict for a tool: `count` of them, each scoped by a word and a number. */
 const scoped = (verdict: 'allow' | 'deny', tool: string, word: string, count: number) =>
@@ -161,6 +162,7 @@ export function StepGround({ read = REVIEW, width, children }: { read?: StepRead
     [workflowQuery('repo', 'build', PLACE).queryKey, workflowOf(read)],
     [agentQuery('repo', 'reviewer', PLACE).queryKey, reviewer],
     [storeQuery.queryKey, yourStore],
+    ...scales,
   ]);
   return createElement(QueryClientProvider, { client }, createElement('div', { className: '@container/page', style: { width }, 'data-ground': '' }, children));
 }

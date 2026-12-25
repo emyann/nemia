@@ -35,6 +35,7 @@ import {
   unescaped,
   UNMEASURED,
   where,
+  withClient,
 } from './markup.fixture.ts';
 
 const { createElement } = await import('react');
@@ -571,7 +572,7 @@ async function specMarkup(spec: WorkflowStepSpec, build?: { unsaved: boolean; re
     deletable: false,
     draggable: false,
   };
-  return renderToStaticMarkup(createElement(ReactFlowProvider, null, createElement(SpecNode, props)));
+  return withClient(createElement(ReactFlowProvider, null, createElement(SpecNode, props)));
 }
 
 const unset: WorkflowStepSpec = {
@@ -1121,11 +1122,9 @@ test("a closeout's file `wf prune --artifacts` removed is its path and when it w
 test("the spec says what a step runs with: the workflow's word where it sets one, the engine's marked `default` where it does not, and a dash for a step not filed", () => {
   const rowsOf = (spec: StepSpec, filed: StepFiled | null) =>
     Object.fromEntries(
-      [
-        ...renderToStaticMarkup(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(
-          /<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g,
-        ),
-      ].map((m) => [m[1], textsOf(m[2]).join(' ')]),
+      [...withClient(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(/<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g)].map(
+        (m) => [m[1], textsOf(m[2]).join(' ')],
+      ),
     );
   const ranWith = (rows: Record<string, string>) => [rows.model, rows.effort, rows['permission mode'], rows.tools, rows.deadline];
   const unset: StepSpec = {
@@ -1271,11 +1270,7 @@ test("the spec says what a step runs with: the workflow's word where it sets one
     false,
     'no count of attempts: the runtime makes one per start, and a step that says a count is refused',
   );
-  assert.doesNotMatch(
-    renderToStaticMarkup(createElement(Facts, { rows: specRows(set, asSet) })),
-    /data-mark/,
-    "the workflow's words, unmarked",
-  );
+  assert.doesNotMatch(withClient(createElement(Facts, { rows: specRows(set, asSet) })), /data-mark/, "the workflow's words, unmarked");
   assert.equal(
     rowsOf(set, { ...asSet, model: 'sonnet' }).model,
     'sonnet · this try',
@@ -1331,7 +1326,7 @@ test("a step's memory row says what its session asks, its limit and its peak, th
       bridge: null,
     }) satisfies StepFiled;
   const row = (memory: StepFiled['memory']) => {
-    const html = renderToStaticMarkup(createElement(Facts, { rows: specRows(spec, filed(memory)) }));
+    const html = withClient(createElement(Facts, { rows: specRows(spec, filed(memory)) }));
     const m = /<div data-fact="memory"[^>]*>\s*<dt[^>]*>memory<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/.exec(html);
     return m ? { said: textsOf(m[1]).join(''), mark: /data-step-memory="(\w+)"/.exec(m[1])?.[1] } : null;
   };
@@ -1358,11 +1353,9 @@ test("a step's memory row says what its session asks, its limit and its peak, th
 test('a step on a remote A2A agent says the agent and its address, and no model, effort, context, fence or tools the run never chose', () => {
   const rowsOf = (spec: StepSpec, filed: StepFiled | null) =>
     Object.fromEntries(
-      [
-        ...renderToStaticMarkup(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(
-          /<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g,
-        ),
-      ].map((m) => [m[1], textsOf(m[2]).join(' ')]),
+      [...withClient(createElement(Facts, { rows: specRows(spec, filed) })).matchAll(/<dt[^>]*>([^<]+)<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/g)].map(
+        (m) => [m[1], textsOf(m[2]).join(' ')],
+      ),
     );
   const spec: StepSpec = {
     harness: 'a2a:reviewer',
@@ -1449,7 +1442,7 @@ test("a step filed bridged has a reach row: its session's web link to open in a 
       remote: null,
       bridge,
     }) satisfies StepFiled;
-  const html = (bridge: StepFiled['bridge']) => renderToStaticMarkup(createElement(Facts, { rows: specRows(spec, filed(bridge)) }));
+  const html = (bridge: StepFiled['bridge']) => withClient(createElement(Facts, { rows: specRows(spec, filed(bridge)) }));
   const link = 'https://example.test/code/session_01StepLink';
 
   const up = html({ url: link, why: null });
@@ -1798,7 +1791,7 @@ test("a route only a person's verb takes is drawn dashed; one an edge takes too 
 /** The bar's body for the step `step` of `listing`, as the bar for a workflow's step draws it. */
 async function specBodyMarkup(listing: import('../src/lib/api/workflows.ts').WorkflowListing, step: string) {
   const { SpecBody } = await import('../src/components/step/SpecBar.tsx');
-  return renderToStaticMarkup(createElement(SpecBody, { listing, step }));
+  return withClient(createElement(SpecBody, { listing, step }));
 }
 
 test("the bar for a workflow's step says what it runs on, its keys as its node lists them, and the steps it waits on in the workflow's order", async () => {

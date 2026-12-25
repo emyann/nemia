@@ -3,6 +3,7 @@ import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { PagePlace } from '../../lib/api/workflows.ts';
 import { definitionLink } from '../../lib/factoryAddress';
 import { AgentFace, FromBadge, RouteLink, Skills, UsedBy } from './AgentParts';
+import { RankWord } from './RankWord';
 import { personOf } from '@/lib/agentName';
 import { FactoryTags } from '../factory/FactoryTag';
 import { BuiltinTag } from '../library/BuiltinTag';
@@ -98,7 +99,9 @@ function Stats({ keys }: { keys: AgentListing['keys'] }) {
       {set.map((key) => (
         <div key={key} className="flex items-center gap-1 bg-surface-container-highest px-1.5 py-1">
           <dt className="text-on-surface-variant">{key}</dt>
-          <dd className="font-mono font-medium text-on-surface">{keys[key]}</dd>
+          <dd className="font-mono font-medium text-on-surface">
+            {key === 'effort' ? <RankWord scale="effort" word={keys.effort} harness={keys.harness} model={keys.model} /> : keys[key]}
+          </dd>
         </div>
       ))}
     </dl>

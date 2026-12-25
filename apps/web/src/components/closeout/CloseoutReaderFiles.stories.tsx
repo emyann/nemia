@@ -134,7 +134,7 @@ function ReaderOverRun() {
 /**
  * Open wide, from the reader: the viewer opens over it, and Escape closes the viewer alone, the focus back in the reader, whose
  * press opens it again. The focus is on the press, or on the reader itself where the viewer closes just as React Aria focuses a dialog
- * again, half a second after it opened (its `useDialog`).
+ * again, half a second after it opened.
  */
 export const OpenWide: Story = {
   parameters: { at: ON_RUN },

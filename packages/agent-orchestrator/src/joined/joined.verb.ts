@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { parentCloseouts } from '../brief/handed.verb.ts';
-import type { ParentCloseout } from '../brief/handed.ts';
+import type { ParentCloseout } from '../brief/index.ts';
 import type { JoinPart, JoinRecord, Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { partStates, type PartState } from '../run-status/run-status.store.ts';

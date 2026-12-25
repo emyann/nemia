@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
-import type { JoinedParts, ParentCloseout } from '../brief/handed.ts';
+import type { JoinedParts, ParentCloseout } from '../brief/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
 import type { Run } from '../record/record.ts';
 

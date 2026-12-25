@@ -6,7 +6,7 @@ import { blinked, fileAfter, linesDrawn, type Compared, type CompareMode, type P
 import { markScrolls } from '@/lib/useScrollMark';
 import { extensionOf, viewerOf } from '@/lib/viewers';
 import { Choice, ChoiceGroup } from './ChoiceGroup';
-import { FileStrip, modified, placeOf, STEP_OF, type FrameFile } from './FileStrip';
+import { FileStrip, modified, placeOf, stepOf, type FrameFile } from './FileStrip';
 import { PairCompare, WholePicture, type PairRead } from './PairCompare';
 import { Reading, ReadingLines } from './Reading';
 import { TickedFrame } from './TickedFrame';
@@ -180,7 +180,9 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
  * nothing.
  *
  * Anywhere in it but on the wipe's line and in the modes, the left and right arrows show the file beside the one shown, and B swaps a
- * pair in Blink, whatever its mode was. With Alt, Ctrl or Meta held, a key stays the browser's.
+ * pair in Blink, whatever its mode was. With Alt, Ctrl or Meta held, a key stays the browser's, and an arrow with Shift the selection's.
+ *
+ * The modes keep their room while the list holds a pair, so the frame stays where it is from file to file.
  */
 export function FilesFrame({ files, others, ...shown }: FilesFrameProps) {
   if (files.length === 0 && others.length === 0) return null;
@@ -253,13 +255,14 @@ function Shown({ files, shown, onShow, read, markdown, head }: Omit<FilesFramePr
   if (!file) return null;
   const { pair, size } = ended?.id === file.id ? ended : { pair: null, size: null };
   const comparing = pair?.state === 'compared';
+  const pairs = files.some((one) => one.kind === 'pair');
   const fact = file.kind === 'text' ? textWord(file.name, read) : pair ? pairWord(pair) : size && sizeWord(size);
   const place = files.length === 1 ? null : `${placeOf(at, files.length)}/${placeOf(files.length - 1, files.length)}`;
 
   const keyed = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || modified(event)) return;
     if (comparing && event.key.toLowerCase() === 'b') setCompared(blinked(compared));
-    const step = STEP_OF[event.key];
+    const step = stepOf(event);
     const next = step ? fileAfter(at, files.length, step) : at;
     const to = files[next];
     if (next === at || !to) return;
@@ -272,10 +275,14 @@ function Shown({ files, shown, onShow, read, markdown, head }: Omit<FilesFramePr
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it hears the keys of the controls it holds, and is none itself
     <div className="flex flex-col gap-3" onKeyDown={keyed}>
-      {(head !== undefined || files.some((one) => one.kind === 'pair')) && (
+      {(head !== undefined || pairs) && (
         <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">{head}</div>
-          {comparing && <Modes compared={compared} onCompared={setCompared} />}
+          {pairs && (
+            <div className={cn(!comparing && 'invisible')} inert={!comparing}>
+              <Modes compared={compared} onCompared={setCompared} />
+            </div>
+          )}
         </div>
       )}
       <TickedFrame>

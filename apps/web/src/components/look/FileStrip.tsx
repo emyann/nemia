@@ -40,7 +40,7 @@ const wordOf = ({ kind, name }: FrameFile) => {
 };
 
 /** The arrows that step along the strip, and which way. */
-export const STEP_OF: Readonly<Record<string, 'previous' | 'next' | undefined>> = { ArrowLeft: 'previous', ArrowRight: 'next' };
+const STEP_OF: Readonly<Record<string, 'previous' | 'next' | undefined>> = { ArrowLeft: 'previous', ArrowRight: 'next' };
 
 /**
  * A file's number as it is written, from 1, every one of a strip as long as its last and two digits at least: `07`.
@@ -54,6 +54,15 @@ export const placeOf = (at: number, count: number) => String(at + 1).padStart(Ma
  * @param event The key's press.
  */
 export const modified = (event: KeyboardEvent) => event.altKey || event.ctrlKey || event.metaKey;
+
+/**
+ * Which way a key steps along the files, or undefined for one that does not: an arrow held with nothing, Shift being a selection's.
+ * @param event The key's press.
+ */
+export const stepOf = (event: KeyboardEvent) => (modified(event) || event.shiftKey ? undefined : STEP_OF[event.key]);
+
+/** Whether a key is an arrow held with another, which the kit's carousel would step on all the same. */
+const heldArrow = (event: KeyboardEvent) => event.key.startsWith('Arrow') && (modified(event) || event.shiftKey);
 
 /**
  * What a plate draws inside its button: its number, and its picture or its word. The two are drawn by the stylesheet, as a tile's number
@@ -195,7 +204,7 @@ export function FileStrip({
   useFollowed(strip, at);
 
   const stepped = (event: KeyboardEvent<HTMLElement>) => {
-    const step = STEP_OF[event.key];
+    const step = stepOf(event);
     const from = Number((event.target as Element).closest('[data-index]')?.getAttribute('data-index') ?? at);
     if (!step || !files[from]) return;
     const next = files[fileAfter(from, files.length, step)];
@@ -207,7 +216,7 @@ export function FileStrip({
       <div
         className="-mx-1.5"
         onKeyDownCapture={(event) => {
-          if (modified(event)) event.stopPropagation();
+          if (heldArrow(event)) event.stopPropagation();
         }}
       >
         <Carousel

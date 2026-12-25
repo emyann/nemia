@@ -60,7 +60,7 @@ const wordsOf = (canvasElement: HTMLElement) =>
     ['number', 'word'].flatMap((part) => plate.querySelector(`[data-plate-${part}]`)?.getAttribute(`data-plate-${part}`) ?? []).join(' '),
   );
 
-/** A picture, a pair with its mark, a markdown note and a log; a press shows a file. */
+/** A picture, a pair with its mark, a markdown note and a log; a press shows a file, and a key held with Ctrl is left to the page. */
 export const EachKind: Story = {
   play: async ({ canvasElement, args, userEvent }) => {
     const canvas = within(canvasElement);
@@ -71,6 +71,15 @@ export const EachKind: Story = {
     await expect(args.onShow).toHaveBeenCalledWith('pair');
     const press = canvas.getByRole('button', { name: 'page at rest, shown' });
     await expect(press).toBeVisible();
+    const heard = fn();
+    window.addEventListener('keydown', heard);
+    press.focus();
+    await userEvent.keyboard('{Control>}b{/Control}');
+    window.removeEventListener('keydown', heard);
+    await expect(heard).toHaveBeenCalledWith(expect.objectContaining({ key: 'b', ctrlKey: true }));
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await expect(args.onShow).toHaveBeenCalledTimes(1);
+    await expect(press).toHaveFocus();
     press.blur();
   },
 };

@@ -109,15 +109,16 @@ const holds = async (canvasElement: HTMLElement) => {
   await expect(past).toEqual([]);
 };
 
+/** What a caller says at the left of the modes. */
+const HEAD = (
+  <Body size="medium" component="span" colorRole="on-surface-variant">
+    4 changes · 8 pictures
+  </Body>
+);
+
 /** Pairs in the step's panel: the arrows move the line on it and the file on a plate, and B swaps the pair. */
 export const Pair: Story = {
-  args: {
-    head: (
-      <Body size="medium" component="span" colorRole="on-surface-variant">
-        4 changes · 8 pictures
-      </Body>
-    ),
-  },
+  args: { head: HEAD },
   render: at(448),
   play: async ({ canvasElement, args, userEvent }) => {
     const canvas = within(canvasElement);
@@ -201,16 +202,21 @@ export const MarkdownNote: Story = {
   },
 };
 
-/** A log: its last line in view, and how many are above. */
+/** A log: its last line in view, and how many are above. Shift and an arrow extend a selection in it, and show no other file. */
 export const Log: Story = {
   args: { files: [LOG, PAGE], shown: 'log' },
-  play: async ({ canvasElement }) => {
-    const box = canvasElement.querySelector('[data-viewer="log"]')!;
+  play: async ({ canvasElement, args, userEvent }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-viewer="log"]')!;
     await expect(box.textContent).toMatch(/1,168 lines above/);
     await expect(box.textContent).toMatch(/1,207 tests passed$/);
     await expect(box.scrollTop).toBe(0);
     await expect(box.firstElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.getBoundingClientRect().bottom);
     await expect(lineOf(canvasElement)).toHaveTextContent('last 40 of 1,208 lines');
+    box.focus();
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await expect(args.onShow).not.toHaveBeenCalled();
+    await expect(box).toHaveFocus();
+    atRest();
   },
 };
 
@@ -232,13 +238,24 @@ export const PictureFailed: Story = {
   },
 };
 
-/** In a narrow column. */
+/** In a narrow column, where the modes go under the head: the frame stays where it is from a pair to a picture, and back. */
 export const Narrow: Story = {
-  args: { files: [PAIR, PAGE, PHONE, NOTE, LOG], others: OTHERS },
+  args: { files: [PAIR, PAGE, PHONE, NOTE, LOG], others: OTHERS, head: HEAD },
   render: at(360),
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const top = () => canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect().top;
     await compared(canvasElement);
     await holds(canvasElement);
+    const onPair = top();
+    await userEvent.click(canvas.getByRole('button', { name: 'inbox-empty.png' }));
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/05 inbox-empty.png 1440 × 900'));
+    await expect(top()).toBe(onPair);
+    await expect(canvas.queryByRole('radio', { name: 'Wipe' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'catalogs-page-at-rest' }));
+    await compared(canvasElement);
+    await expect(top()).toBe(onPair);
+    atRest();
   },
 };
 

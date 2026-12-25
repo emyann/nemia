@@ -15,6 +15,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import type { Engine } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
 import { keptParent, type Parents } from '../views/views.verb.ts';
+import { releasedOf } from '../wait-point/wait-point.ts';
 import { over } from '../runtime-client.ts';
 import { concluded, type Conclusions } from './conclusions.store.ts';
 import { isJoin, joinCount, joinedRuns, partsJoined } from './joined.ts';
@@ -103,8 +104,10 @@ export const readJoins = Effect.fn('readJoins')(function* (e: Engine, run: Run, 
 });
 
 /** Whether a part reads otherwise now than its join last saw it: its state or what it asks moved, or a person released it since. */
-const movedSince = (part: JoinPart, seen: PartState | undefined, released: boolean) =>
-  part.state !== (seen?.state ?? null) || part.needs !== seen?.needs || (released && part.standing.kind !== 'released');
+const movedSince = (part: JoinPart, seen: PartState | undefined, judged: Run) =>
+  part.state !== (seen?.state ?? null) ||
+  part.needs !== seen?.needs ||
+  (releasedOf(judged) !== undefined && part.standing.kind !== 'released');
 
 /**
  * The runs of `open` whose join last saw one of the runs just judged otherwise than it stands now: what to reconcile so a join hears of
@@ -123,7 +126,10 @@ export const joinsMoved = Effect.fn('joinsMoved')(function* (open: Iterable<Run>
         ({ join }) =>
           join !== undefined &&
           join.passedAt === undefined &&
-          join.parts.some((p) => by.has(p.run) && movedSince(p, states.get(p.run), by.get(p.run)?.released !== undefined)),
+          join.parts.some((p) => {
+            const now = by.get(p.run);
+            return now !== undefined && movedSince(p, states.get(p.run), now);
+          }),
       ),
     )
     .map((run) => run.id);

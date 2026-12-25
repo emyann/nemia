@@ -114,10 +114,11 @@ export const approvedBefore = (run: Run, step: string) => Boolean(run.approvedFi
  * Whether a step waits at its gate: gated (`hasGate`), signed off on its own work — verified, or unverified with no check — and not
  * approved for the try it is on (`approvalOf`). A looping step that asked for another round (`again: true`) hands nothing on, so no gate
  * holds it: the round is its loop's, and the gate is on what comes after. A step of the old ending approved before it was filed
- * (`approvedBefore`) is not held again: a later try of it is that act again, though its approval names a try it is past. Pure.
+ * (`approvedBefore`) is not held again: a later try of it is that act again, though its approval names a try it is past. A join signs
+ * nothing off, so no gate holds it. Pure.
  */
 function atGate(step: StepSpec, run: Run, own: StepStatus, closeoutOf: (step: string) => Closeout | undefined) {
-  if (!satisfiesAfter(own) || !hasGate(step, run)) return false;
+  if (own === 'joined' || !satisfiesAfter(own) || !hasGate(step, run)) return false;
   if (approvedBefore(run, step.name)) return false;
   if (askedAgain(step, run, closeoutOf)) return false;
   return !approvalOf(run, step.name);
@@ -354,8 +355,8 @@ const blockedAccepted = (step: StepSpec, said: Closeout | undefined, steps: read
  * @param spendOf What each task's sessions cost (`taskSpend`).
  */
 export const ownStatus: OwnStatus = (step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf) => {
-  if (isJoin(step)) return joinStanding(run.steps[step.name]);
   if (step.waitsFor !== undefined) return waitStanding(step, run.steps[step.name], phaseOf);
+  if (isJoin(step)) return joinStanding(run.steps[step.name]);
   return sessionStanding(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf);
 };
 

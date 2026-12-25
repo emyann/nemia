@@ -4,7 +4,7 @@
  * install made in them, once it has rested an hour at one stamp (`depsIdle`, one sweep `clearIdleDeps`). It stays apart from the teardown,
  * whose loop runs it (`src/teardown/teardown.verb.ts`): it reaches runs that have not ended, at a gate or a question, and takes no
  * worktree. The checkout stays whole, and so does all a person reads to decide the run; the next filing in a worktree installs its
- * dependencies again (`treeFor`), from the checkout's hardlinks or by an npm install. A verb: it reads the runs a pass
+ * dependencies again (`treeFor`), by a copy of the checkout's or by an npm install. A verb: it reads the runs a pass
  * answered, the store's worktrees and this user's processes on every sweep; the clocks it keeps (`DepsMemory`) are lost at a restart,
  * which only delays a clear.
  */

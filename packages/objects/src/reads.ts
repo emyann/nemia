@@ -73,6 +73,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'steps.checkOutput': { shape: 'part', narrow: ['from', 'before', 'limit', 'last', 'match'] },
   'steps.log': { shape: 'part', narrow: ['tail'] },
   'steps.file': { shape: 'bytes', why: 'a file a step wrote, served as its bytes, never as JSON' },
+  'runs.baseFile': { shape: 'bytes', why: "a file of the run's repository at its base, served as its bytes, never as JSON" },
   'files.content': { shape: 'bytes', why: 'a kept file, served as its bytes, never as JSON' },
   'steps.transcript': { shape: 'cursor', narrow: ['after', 'limit', 'last', 'kinds'] },
   'steps.transcriptStream': { shape: 'stream', why: 'sent one event at a time, never built as one answer' },

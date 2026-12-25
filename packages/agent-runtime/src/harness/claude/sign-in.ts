@@ -89,9 +89,9 @@ const askedIn = (executable: string, cwd: string | undefined, env: NodeJS.Proces
 };
 
 /**
- * Asks `<executable> auth status` in the session's working root and environment — the engine's, less its telemetry, under the task's
- * harness folder (`claudeFolderEnv`) and its own `config.env`, where a token given to the session is — as the user the engine runs as,
- * bounded by `ms`.
+ * Asks `<executable> auth status` in the session's working root and environment — the engine's, less its telemetry, under the session's
+ * config folder, freshly made where it is walled, so no file a session wrote answers (`claudeFolderEnv`), and its own `config.env`,
+ * where a token given to the session is — as the user the engine runs as, bounded by `ms`.
  */
 const askClaudeSignIn = (executable: string, r: SpawnRequest, ms: number) =>
   askedIn(
@@ -99,7 +99,7 @@ const askClaudeSignIn = (executable: string, r: SpawnRequest, ms: number) =>
     r.cwd,
     {
       ...withoutTelemetry(process.env),
-      ...claudeFolderEnv(r.config?.harnessFolder, r.credentialsFolder),
+      ...claudeFolderEnv(r.sessionFolder ?? r.config?.harnessFolder, r.credentialsFolder),
       ...r.config?.env,
       ...r.secretEnv,
     },

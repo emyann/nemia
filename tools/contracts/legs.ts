@@ -59,6 +59,7 @@ export const ROOTS = [
   'apps/cli/src',
   'apps/web/src/lib',
   'apps/web/test/e2e/stories/touched.ts',
+  'apps/web/test/e2e/stories/storiesRun.ts',
   'apps/web/test/e2e/pages.ts',
   'apps/web/.storybook/approved.ts',
   'apps/web/.storybook/filled.ts',

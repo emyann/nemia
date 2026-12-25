@@ -9,34 +9,9 @@
  * A branch git does not have is left out of every answer, never answered as one that changed nothing. Refuses a repository that is no
  * directory, a base git cannot read, and a git command that fails, in git's words. Throws when git cannot be started at all.
  */
-import { failedWords, isDirectory, printed, refused } from '../git.ts';
+import { isDirectory, refused } from '../git.ts';
+import { asked, commitOf, Refused, refusing, textOf } from '../objects.ts';
 import type { ChangedFile, FileChange, PlaceRequests } from '../../../src/place/place.ts';
-
-/** A git command that failed with an exit status: the place's refusal, in git's words. */
-class Refused extends Error {}
-
-/** Git's stdout as it printed it, with paths unquoted; a failure with an exit status is `Refused`, and any other is thrown as it is. */
-function* read(repo: string, args: readonly string[]) {
-  try {
-    return yield* printed({ cmd: 'git', cwd: repo, args: ['-c', 'core.quotePath=false', '--literal-pathspecs', ...args] });
-  } catch (err) {
-    if (typeof (err as { status?: unknown }).status === 'number') throw new Refused(`git ${args[0]} failed: ${failedWords(err)}`);
-    throw err;
-  }
-}
-
-/** Git's stdout, trimmed, or undefined when git exits with a status: a question whose no is an answer. Git that cannot start is thrown. */
-function* asked(repo: string, args: readonly string[]) {
-  try {
-    return (yield* read(repo, args)).trim();
-  } catch (err) {
-    if (err instanceof Refused) return undefined;
-    throw err;
-  }
-}
-
-/** The commit `rev` names in `repo`, or undefined where git has none. */
-const commitOf = (repo: string, rev: string) => asked(repo, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`]);
 
 /** What git's object store holds at `rev:path`: `blob`, `tree`, another kind, or undefined for nothing. */
 const kindAt = (repo: string, rev: string, file: string) => asked(repo, ['cat-file', '-t', `${rev}:${file}`]);
@@ -103,8 +78,8 @@ function nameStatus(out: string) {
 /** The files `range` changed, renames found: each with its status and counts, or `Refused` when git's two readings disagree. */
 function* filesOf(repo: string, range: string) {
   const diff = ['diff', '--no-color', '--no-ext-diff', '--find-renames', '-z'];
-  const counts = numstat(yield* read(repo, [...diff, '--numstat', range, '--']));
-  const statuses = nameStatus(yield* read(repo, [...diff, '--name-status', range, '--']));
+  const counts = numstat(yield* textOf(repo, [...diff, '--numstat', range, '--']));
+  const statuses = nameStatus(yield* textOf(repo, [...diff, '--name-status', range, '--']));
   const paired = counts.flatMap((c, i) => {
     const named = statuses[i];
     return named !== undefined && named.path === c.path ? [{ ...c, status: named.status }] : [];
@@ -116,7 +91,7 @@ function* filesOf(repo: string, range: string) {
 
 /** The diff of `files` over `range`, as git prints it: every file named by both ends of its rename, else by its path. */
 const printedDiff = (repo: string, range: string, files: readonly ChangedFile[]) =>
-  read(repo, [
+  textOf(repo, [
     'diff',
     '--no-color',
     '--no-ext-diff',
@@ -167,7 +142,7 @@ function* presentAt(repo: string, rev: string, paths: readonly string[]) {
 function* textsAt(repo: string, rev: string, paths: readonly string[]) {
   const texts: Record<string, string | null> = {};
   for (const p of paths)
-    texts[p] = (yield* kindAt(repo, rev, p)) === 'blob' ? yield* read(repo, ['cat-file', 'blob', `${rev}:${p}`]) : null;
+    texts[p] = (yield* kindAt(repo, rev, p)) === 'blob' ? yield* textOf(repo, ['cat-file', 'blob', `${rev}:${p}`]) : null;
   return texts;
 }
 
@@ -192,10 +167,5 @@ function* changes({ repo, baseRef, onto, branches, diffOf, present, atBase }: Pl
 /** The verb's body. */
 export function* report(request: PlaceRequests['report']) {
   if (!isDirectory(request.repo)) return refused(`${request.repo} is not a directory, so nothing a branch in it changed can be read`);
-  try {
-    return yield* changes(request);
-  } catch (err) {
-    if (err instanceof Refused) return refused(err.message);
-    throw err;
-  }
+  return yield* refusing(changes(request));
 }

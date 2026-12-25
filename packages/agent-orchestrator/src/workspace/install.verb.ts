@@ -198,7 +198,7 @@ const checkoutTold = (f: Installing, repo: string, name: string, kept: CheckoutK
 };
 
 /**
- * The checkout of a clone Nemia keeps, brought to its lockfile before a worktree is hardlinked from it: what came of it, or undefined while
+ * The checkout of a clone Nemia keeps, brought to its lockfile before a worktree is given copies of it: what came of it, or undefined while
  * an install of it is at work, this run's or another's. A person's checkout is never written.
  */
 const checkoutKept = Effect.fnUntraced(function* (f: Installing, run: RepositoryRun, name: string) {
@@ -265,7 +265,7 @@ const treeRead = Effect.fnUntraced(function* (f: Installing, run: RepositoryRun,
     );
     if (failed !== undefined) return ended({ tree: 'failed', error: failed });
   }
-  const got = provisionDeps(run.repo, worktree);
+  const got = yield* provisionDeps(run.repo, worktree);
   if (got.tree === 'due') {
     const wanted = { because: due?.because ?? got.because, args: CI_ARGS, cache: runCache(home, run.id) };
     checkoutTold(f, run.repo, name, kept);

@@ -1,13 +1,14 @@
 /**
- * The verbs of the test place that read and change nothing: `root`, `open`, `beside`, `standing`, `report`, `trial` and
- * `inventory`, each over what the place holds (`Held`) and answering as its twin of the git place does for a repository it holds,
+ * The verbs of the test place that read and change nothing: `root`, `open`, `beside`, `standing`, `read`, `report`, `trial`
+ * and `inventory`, each over what the place holds (`Held`) and answering as its twin of the git place does for a repository it holds,
  * refusing in its own words.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { checkoutAt, dirty, headOf, repositoryAt, treeOf, type Found } from './acts.ts';
 import { inside, isDirectory, readTree, real } from './disk.ts';
-import { ahead, baseOf, changesOf, commitAt, kindIn, merged, within, type Held, type Repository } from './world.ts';
-import type { BranchStood, Held as Left, PlaceAnswers, PlaceRequests, PlaceVerb, TrialMerge } from '../../src/place/place.ts';
+import { ahead, baseOf, changesOf, commitAt, kindIn, merged, within, type Held, type Repository, type Tree } from './world.ts';
+import type { BranchStood, Held as Left, PathAt, PlaceAnswers, PlaceRequests, PlaceVerb, TrialMerge } from '../../src/place/place.ts';
 
 /** A refusal in the place's words, and whether what the answer was to be made from is gone. */
 type Refusal = { readonly refused: string; readonly sourceGone?: true };
@@ -94,6 +95,26 @@ export function standing(held: Held, { repo: dir, base, branches }: PlaceRequest
     ) satisfies Reply<'standing'>;
   const tips = Object.fromEntries([...repo.branches].sort(([a], [b]) => (a < b ? -1 : 1)));
   return { tips, branches: baseAt ? branches.map((one) => stood(repo, base, baseAt.id, one)) : [] } satisfies Reply<'standing'>;
+}
+
+/** What `tree` holds at `path`: a file's id is made of its bytes alone, forty hexadecimal characters as git's are. */
+function pathIn(tree: Tree, path: string, most: number | null) {
+  const text = tree[path];
+  if (text === undefined) return { kind: kindIn(tree, path) === 'directory' ? 'directory' : 'absent' } satisfies PathAt as PathAt;
+  const bytes = Buffer.from(text);
+  const id = createHash('sha1').update(bytes).digest('hex');
+  return { kind: 'file', id, size: bytes.length, bytes: most !== null && bytes.length <= most ? bytes : null } satisfies PathAt as PathAt;
+}
+
+/** `read`: what each commit asked holds at each path asked, null for a commit the repository does not have. */
+export function read(held: Held, { repo: dir, at, paths, most }: PlaceRequests['read']) {
+  if (!isDirectory(dir)) return refused(`${dir} is not a directory, so no file of a commit in it can be read`) satisfies Reply<'read'>;
+  const repo = repositoryAt(held, dir);
+  const holds = (rev: string) => {
+    const commit = repo && commitAt(repo, rev);
+    return commit ? Object.fromEntries(paths.map((path) => [path, pathIn(commit.tree, path, most)])) : null;
+  };
+  return { at: Object.fromEntries(at.map((rev) => [rev, holds(rev)])) } satisfies Reply<'read'>;
 }
 
 /** `report`: what each branch the repository has changed since the commit it shares with the base. */

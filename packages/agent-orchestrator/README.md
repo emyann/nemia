@@ -1592,15 +1592,18 @@ filed, it fills in the rest:
   are links whose real path is the main checkout, so through that link a branch's app imported main's
   packages: the branch was tested against code it did not contain. Now the worktree gets a directory in
   which each workspace package (`packages/*`, `apps/*`) links to the worktree's own copy. Every
-  third-party package is main's, hardlinked: directories of the worktree's own, each file one inode with
-  main's, no install and no data copied (about half a second here). Hardlinked and not linked, because
-  every path then lies inside the worktree: Claude Code allows a path through a symlink only when the
-  link and its target both match, so a `dontAsk` step was denied reads under a linked tree. Where the
-  store is on another filesystem and a hardlink fails, the packages are linked as before and the run's
-  notes say so. `.bin` and each `@scope` are directories of the worktree's own, so installing into the
+  third-party package is main's, copied: directories and files of the worktree's own, so what a session
+  writes in a package is seen by no other worktree and not by main, and a step that runs `npm install`
+  there changes that tree alone. Copied and not linked, because every path then lies inside the worktree:
+  Claude Code allows a path through a symlink only when the link and its target both match, so a `dontAsk`
+  step was denied reads under a linked tree. Where the filesystem clones copy-on-write (Btrfs, XFS, APFS) a
+  file takes disk only once it is written; elsewhere, and where the store is on another filesystem, its
+  bytes are copied: here, on ext4, 117,935 files and 1.8 GB a worktree in 5 to 15 s, off the daemon's event
+  loop, and given back when the run ends or rests an hour. A package that cannot be copied, on a full disk
+  for one, is said in the run's notes, and the step is told to run `npm ci`. `.bin` and each `@scope` are directories of the worktree's own, so installing into the
   worktree never writes main's tree; `.bin` holds npm's relative links, so a workspace package's bin
   runs the worktree's file. A package npm nests in a workspace's own `node_modules`, because that
-  workspace needs its own copy (`apps/web/node_modules/@rolldown/plugin-babel` here), is hardlinked the
+  workspace needs its own copy (`apps/web/node_modules/@rolldown/plugin-babel` here), is copied the
   same way into a `node_modules` of that workspace's folder in the worktree. npm's and tools' dot files
   (`.package-lock.json`, `.vite-temp`, `.vite`) are left out. `src/workspace/workspace.ts` decides from names, and `provisionDeps` in `src/workspace/worktree.store.ts`
   does the work.
@@ -1615,20 +1618,19 @@ filed, it fills in the rest:
   empties `node_modules` first, under any check or session running in the clone; `--no-save` writes no
   `package.json` or lockfile, so the clone's working tree stays clean for `follow`. It is read from disk
   at each cut, so the cut after the clone follows a lockfile change installs it once (about a minute, which
-  every step cut from that clone waits for), and every worktree after is hardlinked rather than paying an `npm ci` each; the clone holds
-  one tree on disk. A failed install is said in the run's notes and tried again at the next cut; where
+  every step cut from that clone waits for), and every worktree after is given a copy rather than paying an `npm ci` each. A failed install is said in the run's notes and tried again at the next cut; where
   the clone then has no tree, the step is told npm's words and to run `npm ci`. A repository whose
   install reads an environment variable (a `postinstall` that needs one) needs it in the daemon's
   environment, and one that signs in to a private registry needs the sign-in in the repository or its `.worktreeinclude`. A person's checkout is never installed: a checkout with no `node_modules` gives its
   worktrees none, as before.
 - **An install of its own, when the lockfile asks for more.** For each package the worktree's
   `package-lock.json` names, the run looks at what is on disk at that path in the main checkout's
-  `node_modules`, because that is the tree the links point at. Main's own `package-lock.json` can be
+  `node_modules`, because that is the tree that is copied. Main's own `package-lock.json` can be
   ahead of it: a lockfile merged in with no `npm install` since. npm's record of the tree,
   `node_modules/.package-lock.json`, can be too, because `npm install --package-lock-only` rewrites it.
   The trees part when main lacks a package, has another version, or links it elsewhere — at the root or
   nested in a workspace's own `node_modules` — or when a package path climbs out of the repository: a
-  parent step added a dependency, or main moved on. Links would then be the wrong tree, so the run files `npm ci --no-audit --no-fund` in
+  parent step added a dependency, or main moved on. A copy would then be the wrong tree, so the run files `npm ci --no-audit --no-fund` in
   the worktree instead, as a task (below). That takes about a minute, and the step's brief says so under *Where to look*,
   so the step knows why it started late. An optional package main does not have
   is not a difference: it is another machine's platform build. If `npm ci` fails, the step is told what
@@ -1648,11 +1650,9 @@ filed, it fills in the rest:
   old install, not the work. So before the run files a step that inherits a worktree, a try, a round or
   a check in one of its own worktrees, it reads that worktree's `node_modules` against its lockfile
   again, from the disk and never from what the cut left, by the comparison above made against the
-  worktree's own tree (`worktreeParts`, which reads through a link that leaves the worktree, so a
-  linked tree is judged by what its links give). Where they part, the run clears the tree (the root's
-  `node_modules` and each workspace folder's own, unlinked, so main's hardlinked files keep their
-  content) and provisions it again as a cut does: hardlinked from a current checkout in under a second,
-  or `npm ci`, filed as above, which that step waits for and no other run does
+  worktree's own tree (`worktreeParts`). Where they part, the run clears the tree (the root's
+  `node_modules` and each workspace folder's own) and provisions it again as a cut does: copied from a
+  current checkout, or by `npm ci`, filed as above, which that step waits for and no other run does
   (`treeFor`, decided by `worktreeDeps`, proved by `contracts/worktree-deps.contract.ts`).
   Only a worktree under the store's `worktrees/<run>/` is written; the checkout, a worktree whose
   `node_modules` is one link, and one with no lockfile never are. A try that answers a session held open
@@ -1668,10 +1668,10 @@ filed, it fills in the rest:
   Nothing already in the worktree is overwritten. A path the main checkout does not have is skipped and
   named in the run's log line, never an error. A path outside the repository (`../x`, a drive path, or
   one that leads out through a link) is refused by name: by `wf start`, and again at the cut.
-  **`node_modules` is never copied**, listed or not: it is provisioned as above, because a copy costs
-  minutes per step.
+  **A listed `node_modules` is passed over**: it is provisioned as above, since a copy as it stands would
+  resolve workspace packages to main's.
 
-All of it is idempotent. A tree npm installed is left alone while its lockfile names it, a linked tree
+All of it is idempotent. A tree npm installed is left alone while its lockfile names it, a copied tree
 gains only what it lacks, and nothing already there is replaced: a tree whose lockfile moved past it is
 cleared whole first, before a filing, never patched. A pass that dies after cutting a worktree leaves the
 worktree, and an install it filed, for the next pass to take up. Before, `git worktree
@@ -3879,7 +3879,7 @@ $ nemia delete factories/pipao
   trust grants and how to take it back, and nothing for a place already trusted or a harness that keeps no trust; `--no-trust` files
   the factory and trusts nothing. A trust that could not be given never refuses the add: the line says why. Nothing records that a
   trust was given. Before each session, the runtime carries the machine's own trust of a place into the factory's harness folder
-  (`claudeSeeded`), only where the factory's file says nothing of it: a place the machine does not trust, or one the factory's file
+  (`claudeSeeded`), whose trust each walled session's own folder is given, only where the factory's file says nothing of it: a place the machine does not trust, or one the factory's file
   says `false` of, is never given one, so a person who took a trust back is not overruled. The listing (`nemia get factories`, `GET
   /api/factories`) reads the harness's file each time (`untrustedPlaces`) and says a place that is not trusted in the factory's note; **`wf factory trust <name>`**
   repairs it. `nemia delete factories/<name>` leaves the trust.
@@ -4779,7 +4779,7 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   `disk.free` describes. A runtime that keeps no record of a session answers none, and no `sessions` entry is made, never one at
   zero; a record whose run was removed is named by no task and leaves the part, though it stays on the disk. An ask that fails leaves
   `engine` whole and `sessions` unread, with no bytes. A file hardlinked from
-  outside the store, as a worktree's packages are, counts nothing; a name that does not read is counted unread and is in no byte,
+  outside the store counts nothing, and a worktree's packages, its own, count whole; a name that does not read is counted unread and is in no byte,
   never a zero. Each part is said by kind too (`DISK_KINDS`), its kinds adding up to it, in the walk itself (`kindAt`, `kindIn`): under
   `runs`, a step's handed `pictures` (by their image type) and other `handed` files, the frozen `agents` and `inputs`, the `records`,
   a person's `marks` and `runs-other`; under `worktrees`, the `checkout` and its `dependencies` (under a `node_modules`); under
@@ -4986,8 +4986,8 @@ is said not counted, and why.
 
 **It lists before it removes.** Without `--yes` it prints each run it would prune, each worktree with the
 space removing it frees, and the total, then `nothing removed`. The space is read by a walk in Node
-(`freedBytes`): a file hardlinked from the main checkout's `node_modules` counts nothing while main still
-holds it, a link is never followed, and a file two worktrees share between them counts for neither run's
+(`freedBytes`): a worktree's packages are its own and count whole, a file hardlinked from elsewhere counts
+nothing while its other name holds it, a link is never followed, and a file two worktrees share between them counts for neither run's
 own prune, so the number is a floor. At a terminal it asks, and removes on a `y`; anywhere
 else it removes only with `--yes`. With no run named it reads every run in the store: the runs not over
 are summed up on one line, a run with nothing to prune is not said, and the rest are listed.
@@ -5019,7 +5019,7 @@ below. Beside it, in the same loop:
   the pass found it at rest or not and whether its row is closed or still open. It stays apart from the teardown: it reaches runs that have
   not ended, and takes no worktree. Each of its worktrees' `node_modules` goes (`DEPS_IDLE`, an hour at one
   stamp, proved by `contracts/deps-idle.contract.ts`; 4 runs a sweep, `DEPS_A_SWEEP`); the checkout, the branches and everything a person reads to
-  decide the run stay. The next step, try, round or approval installs them again before it runs, from the main checkout's hardlinks or by
+  decide the run stay. The next step, try, round or approval installs them again before it runs, by a copy of the main checkout's or by
   `npm ci`, and the run's log says how long that took. A process working in a worktree keeps its run's dependencies, and
   `WF_KEEP_WORKTREES=1` keeps all of them. Someone who opens such a worktree by hand runs `npm ci` there.
 - **Nothing a finished run started runs on.** It stays apart from the teardown, which comes days later. The runtime ends a session's scope with the session; behind it,
@@ -5346,6 +5346,7 @@ holding a concurrency slot forever.
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
+| `src/base-file/base-file.ts` | what a read of a file at a run's base comes to — pure, proved by `contracts/base-file.contract.ts`: the file served, or the one reason it is not (`baseFileVerdict`) |
 | `src/say/say.ts` | words said to a running step (`wf say`) — pure: what the engine journalled (`Said`), who said them read back off the words (`saidBy`, `saidOf`, the frame's phrases `AGENT_OPENS` and `AGENT_WRITES`), what is refused before the engine is asked (`sayRefusal`), and how `wf get runs` and `wf decide` show them (`saidLines`) |
 | `src/daemon/daemon.ts` | who ticks the store — pure: `daemon.json` read, judged against both clocks and a liveness answer (`daemonStanding`: none, unreadable, stopped, gone, stalled, ticking), the silence measured with `elapsedMs` (the runtime's, copied for the daemon's lease), how stale is stale (`staleAfterMs`), and what a refusal, a takeover and `wf get runs` say of it, and whether the store is up or down as `nemia watch` says it (`livenessLine`) |
 | `src/timeline/timeline.ts` | where a run's time went — pure: each try's session and check on the clock, the totals per round and for the run, the wait for a run slot, and the sentence of a try that shares a session |
@@ -5379,6 +5380,7 @@ holding a concurrency slot forever.
 | `src/standing/standing.store.ts` | `standing.json`, what the last pass read of where the branches stand, written whole by the tick alone (`writeStanding`), and decoded by its schema, a file that does not decode refused (`Invalid`) naming it (`readStanding`) |
 | `src/branches/merges.verb.ts` | whether each branch ahead of a run's base still merges onto it, by the place's trial merges (`mergesOf`): what a run's decision says under each branch ahead |
 | `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read (`changesOf`), and what is at a path on a branch (`presentOn`): nothing kept between reads, and an answer the place does not give said as not known |
+| `src/base-file/base-file.verb.ts` | one file of a run's repository as it was at the run's recorded base, asked of its place (`BASE_FILE`, the place's `read`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have (`missingArtifacts`; off the disk alone as the step signs off, `filesLacked`; those there for the step after, `filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
 | `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `NotFound`, `Conflict` or `Invalid` |
@@ -5387,7 +5389,7 @@ holding a concurrency slot forever.
 | `src/config/config.store.ts` | the `WF_` environment, each variable an Effect `Config` with its default, read by a plain reader that refuses a value the variable does not take by name, exit 2 (`wfRoot`, `maxConcurrent`, `maxRuns`, `verifiesRest`); at the bottom of the store's tree, and reads no disk |
 | `src/inbox/inbox.store.ts` | the inbox's cards read, filed, queued, dropped (`readInbox`, `addToInbox`, `queueInInbox`, `dropFromInbox`) through the Card door (`CardDoor`, `src/cards/cards.store.ts`), and a path named as a card (`inboxNameAt(home, path)`) |
 | `src/factory/factory.store.ts` | the factories on disk (`factoriesDirAt`): read, a file that does not decode listed with why (`readFactoriesAt`), one read for a start (`readFactoryAt`), filed through a hidden file linked onto its name (`addFactoryAt`), given workflows and relieved of them, hired into and fired from, the file rewritten whole (`attachWorkflowAt`, `hireAgentAt`, `fireAgentAt`), removed (`removeFactoryAt`), each taking the store's root first, called by the Factory door alone |
-| `src/factory/harness-folder/harness-folder.ts` | where a harness keeps what it writes for a named factory (`harnessFolderOf`, `<store>/factories/<factory>/harness/<harness>`), the folder its sessions, server-state reads and sign-ins run under (`harnessFolderFor`: none for the default factory or a harness that declares no folder), pure |
+| `src/factory/harness-folder/harness-folder.ts` | where a harness keeps what it writes for a named factory (`harnessFolderOf`, `<store>/factories/<factory>/harness/<harness>`), the host's folder: its server-state reads, its sign-ins and its unwalled sessions run under it, and its walled ones are started from it and leave their transcripts in it (`harnessFolderFor`: none for the default factory or a harness that declares no folder), pure |
 | `src/factory/rules/rules.ts`, `rules.store.ts` | a factory's rules — the file's name and where it is kept (`FACTORY_RULES_FILE`, `rulesFile`) and what it may not open with (`factoryRulesRefusal`), pure; read without throwing, written whole and removed (`readRules`, `writeRules`, `clearRules`), store |
 | `src/factory/words.verb.ts` | `nemia factory words` (`FACTORY_WORDS`), the one command that reads a factory's rules and instruction and writes one part of them a call, and the reads and writes of each part it calls (`factoryRules`, `ruled`, `factoryInstruction`, `instructed`, `placed`) |
 | `src/runtime-client.ts` | the runtime client, the one file that imports agent-runtime: the engine (`engine`, over the runtime's `Engine` service as a layer; `engineOf` over any such layer, as `testEngine` of `agent-runtime/testing` gives one to a test), which files every task `queued` and is built with no ceiling, the harnesses it runs (`HARNESSES`), `nameFor`, the lifecycle as data the board draws (`lifecycleGraph`), and the runtime's types, passed through |

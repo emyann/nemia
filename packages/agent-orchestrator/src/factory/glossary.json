@@ -137,7 +137,7 @@
     },
     {
       "term": "Factory's harness folder",
-      "meaning": "the harness config folder a named factory's sessions, server-state reads and sign-ins run under, `<store>/factories/<factory>/harness/<harness>` (`harnessFolderOf`), so what a harness remembers by a server's name alone is the factory's and two factories' same-named servers never share it; made by the harness on its first use, and removed with the factory's folder. The default factory has none."
+      "meaning": "the harness config folder of a named factory, the host's: its server-state reads and sign-ins run under it, and a walled Claude Code session is started from it in a folder of its own and leaves only its transcript in it, `<store>/factories/<factory>/harness/<harness>` (`harnessFolderOf`), so what a harness remembers by a server's name alone is the factory's and two factories' same-named servers never share it; made by the harness on its first use, and removed with the factory's folder. The default factory has none."
     },
     {
       "term": "Factory door",

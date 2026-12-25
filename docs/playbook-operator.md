@@ -271,6 +271,19 @@ rm "$S"/node_modules; git worktree remove "$S"
      falls then, not before. Say both sizes in the release notes' upgrade line. **To roll back,** stop the daemon, move the copy to
      `db/state.db` (and remove `db/state.db-wal` and `db/state.db-shm`), then `nemia upgrade <an older tag>`: an older release finds no `kine`
      table in a migrated file. A run started after the upgrade is lost by it, and so is any change a person made since.
+  9. **Once, after the release that copies each worktree's packages**: the worktrees cut before it share their package
+     files with the clone, and can still change them. At a gap, with `nemia version` naming that release as the daemon's, move every
+     clone's packages aside and delete them, those nested in a workspace too:
+
+     ```sh
+     old=$(mktemp -d ~/.agent-workflows/old-packages.XXXXXX)
+     find ~/.agent-workflows/clones -name node_modules -type d -prune \
+       -exec sh -c 'for m; do mv "$m" "$(mktemp -u "$0/XXXXXX")"; done' "$old" {} +
+     rm -rf "$old"
+     ```
+
+     The next worktree of each clone waits for one install, about a minute. Nemia installs no repository of your own: where one is a
+     factory's folder, run `npm ci` there.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Nothing is published to npm.
   1. Every pull request into main carries one release label: `breaking`, `feature`, `fix`, `docs` or `internal`. The

@@ -151,7 +151,9 @@ default: the daemon, a CLI command, the api's layer and each test give one by na
 (`src/place/place.store.test.ts`). Git is one place, in code outside `src` (`packages/agent-orchestrator/place/git`), one object for
 every factory and repository of its process, a question a call that runs git and no process between
 (`test/git-ask.boundary.test.ts`); it is given as `gitPlaceLayer` by `src/place/builtin.store.ts`, the one file of `src` that imports it (`placeBreaks` in `test/boundary.test.ts`),
-so no `src` names git (`test/git-calls.test.ts`). The test place is a second one, beside it (`packages/agent-orchestrator/place/memory`,
+so no `src` names git (`test/git-calls.test.ts`). What commits hold at paths is its verb `read`: for each commit and path asked at once,
+whether a file is there, an id its content alone gives, so two versions are compared with no bytes read, its size, and its bytes up to
+the size asked, in as many processes for fifty paths as for one. The test place is a second one, beside it (`packages/agent-orchestrator/place/memory`,
 `testPlace()`): it answers the same verbs from memory, in real directories and with no process, new for each test, and no file of `src`
 or `bin` imports it: the door gives git alone (`placeBreaks`). A test of another package takes it through the package's
 `agent-orchestrator/testing` entry, as the api's do (`apps/api/test/placed.ts`). One table of walks holds it to git (`test/place-walks.ts`): each walk
@@ -468,6 +470,14 @@ sub-resources and its actions through the `Api` of `objects` (`apps/api/src/obje
 informer), and its OpenAPI 3.1 document is `OpenApi.fromApi(Api)` (`apps/api/src/openapi/`, printed by its `print.ts`), and `GET /openapi` serves a page to browse it (Scalar's
 reference, its script served by the api from the installed package, reading the document at its route). The board reads the Run and
 the Card through a client made from the same `Api` (`apps/web/src/lib/api/objects.ts`), with no schema of its own for either.
+
+**A file of a run's repository is read as it was at the run's base** at `GET /api/runs/:runId/base/files/:file`
+(`apps/api/src/runs/base-file.ts`), the path encoded whole as one segment and refused as a step's file route refuses one. It takes no
+commit: the base is the one the run's record names as the read is asked, which moves when a later base is merged into the run, so its
+answer is `no-store` and nothing keeps it. The orchestrator's `BASE_FILE` (`src/base-file/base-file.verb.ts`) asks the run's place
+(`read`) and `baseFileVerdict` says what that comes to (`contracts/base-file.contract.ts`): the bytes as they were committed, up to
+`FILE_LIMIT` (64 MiB, a 422 past it); a 404 whose cause tells a run in folders, a base that can no longer be read, and a path with no
+file there, a directory or a link; or a 502 where the place was not heard.
 
 **A coding agent operates a store through the api's MCP port** (`POST /mcp`, `apps/api/src/mcp/`), the one route the api serves that is
 no endpoint of the `Api`: MCP's Streamable HTTP, hosted by Hono beside the OpenAPI routes. Its tools are generated, never listed: each

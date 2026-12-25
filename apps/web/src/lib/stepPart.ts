@@ -259,6 +259,15 @@ function modelSaid(step: StepView, unchecked: Unchecked | undefined) {
   return unchecked?.(step.spec?.harness) ? `${said} · not checked` : said;
 }
 
+/**
+ * A fact on a scale: the first of `values` that is set, with the scale it is on, or `default` on none where nothing is set, since a harness
+ * may have a mode of that very name.
+ */
+const rankedFact = (key: string, on: NonNullable<HeadFact['on']>, ...values: Array<string | null | undefined>) => {
+  const value = values.find((each) => each != null);
+  return value === undefined ? { key, value: firstSet() } : { key, value, on };
+};
+
 /** The session's five facts, whole: its harness, model, effort, context and permission, from what its try was filed with first. */
 function factsOf(step: StepView, unchecked: Unchecked | undefined) {
   const { spec, filed } = step;
@@ -266,9 +275,9 @@ function factsOf(step: StepView, unchecked: Unchecked | undefined) {
   return [
     { key: 'Harness', value: firstSet(spec?.harness) },
     { key: 'Model', value: modelSaid(step, unchecked) },
-    { key: 'Effort', value: firstSet(filed?.effort, spec?.effort), on: { scale: 'effort', ...on } },
+    rankedFact('Effort', { scale: 'effort', ...on }, filed?.effort, spec?.effort),
     { key: 'Context', value: contextSaid(filed?.contextTokens ?? spec?.context ?? null) },
-    { key: 'Permission', value: firstSet(filed?.fence, spec?.fence, spec?.sandbox), on: { scale: 'fence', ...on } },
+    rankedFact('Permission', { scale: 'fence', ...on }, filed?.fence, spec?.fence, spec?.sandbox),
   ] satisfies HeadFact[];
 }
 

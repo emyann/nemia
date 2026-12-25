@@ -212,6 +212,20 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
       { key: 'Permission', value: 'auto', on: { scale: 'fence', harness: 'a2a:remote', model: 'opus' } },
     ]);
   });
+  test("a permission or an effort nobody set names no scale, since its word is the board's and not a mode of the harness", () => {
+    const card = cardOf('implement', STATUSES, [
+      quiet('implement', 'running (working)', {
+        tries: [aTry(1)],
+        spec: { ...step().spec!, effort: null, fence: null, sandbox: null },
+        filed: { ...step().filed!, effort: null, fence: null },
+      }),
+    ]);
+    const ranked = card.facts?.filter((fact) => fact.key === 'Effort' || fact.key === 'Permission');
+    assert.deepEqual(ranked, [
+      { key: 'Effort', value: 'default' },
+      { key: 'Permission', value: 'default' },
+    ]);
+  });
   test('the Model fact says the model the session ran on, with the one it was asked for beside it where they differ', () => {
     const modelOf = (model: string | null, asked: string | null = 'opus', unchecked?: () => boolean) =>
       cardOf(

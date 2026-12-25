@@ -1,0 +1,294 @@
+/**
+ * The walk of a gate that asks a yes for each file a run's branch changes (`gate: { files }`), on the git place: a scratch repository and
+ * store, `implement ⇄ review`, then `publish`, a command gated on the files under `docs/`, and `land` after it. The files are read from the
+ * branch, whatever a closeout names; a yes is kept by path and content; and a no sends the work back through the loop.
+ *
+ * The store is the file's own, at `ROOT`, given as `ENV`.
+ */
+import { runRecord } from '../testing.ts';
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import type { TaskSpec } from 'agent-runtime';
+import type { TaskPhase } from '../src/run.ts';
+import { scratch } from 'test-kit/scratch';
+import { TEAM } from './team.ts';
+import { promised } from './promised.ts';
+import { Effect } from 'effect';
+import { runGiven, runOver } from './placed.ts';
+import { advanceRun, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
+import { APPROVE } from '../src/gate/commands.verb.ts';
+import { RETRY } from '../src/retry/commands.verb.ts';
+import { decisionRead } from '../src/decide/decision.verb.ts';
+import { roundOf } from '../src/run.ts';
+import type { Env } from '../src/config/config.store.ts';
+
+const ROOT = scratch('wf-gate-files-');
+fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
+
+const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined, WF_VERIFY_REST: '1' };
+const runWith = runOver(runEngine, gitPlaceLayer, ENV);
+const runPlaced = runGiven(gitPlaceLayer, ENV);
+
+fs.cpSync(path.join(TEAM, 'agents'), path.join(ROOT, 'agents'), { recursive: true });
+fs.cpSync(path.join(TEAM, 'skills'), path.join(ROOT, 'skills'), { recursive: true });
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+
+/** Files to write by path, or null to remove. */
+type Files = Readonly<Record<string, string | null>>;
+
+/** `files` written, or removed, in `dir` and committed. */
+const commit = (dir: string, files: Files) => {
+  for (const [name, text] of Object.entries(files)) {
+    const at = path.join(dir, name);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    if (text === null) fs.rmSync(at);
+    else fs.writeFileSync(at, text);
+  }
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', Object.keys(files).join(' '));
+};
+
+/** A repository whose main holds two docs and a source file. */
+const aRepo = () => {
+  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  git(repo, 'init', '-q', '-b', 'main');
+  commit(repo, { 'docs/a.md': 'a\n', 'docs/b.md': 'b\n', 'add.ts': 'add\n' });
+  return repo;
+};
+
+/**
+ * An engine board a test settles by hand, as the story's stage: what each task was filed with, and every filing. `settle` takes a check's
+ * exit code where it is given: a check settled with none did not finish (`exitVerdicts`). `list` views the tasks it is handed that were
+ * filed. A check's stdout is empty unless a test gives it (`printed`), and an `Error` given in its place is what reading it throws.
+ */
+const board = () => {
+  type Filed = { id: string; brief: string; cwd?: string; closeoutSchema?: object; config?: TaskSpec['config'] } & Record<string, unknown>;
+  const tasks = new Map<string, { spec: Filed; phase: TaskPhase; closeout?: unknown; exitCode?: number; printed?: string | Error }>();
+  const filings: string[] = [];
+  const e = promised({
+    view: async (id: string) => {
+      const t = tasks.get(id);
+      const settled = t && ['succeeded', 'failed', 'stopped'].includes(t.phase) ? t.phase : null;
+      return {
+        id,
+        phase: t?.phase ?? 'pending',
+        sessionId: t ? 's' : null,
+        state: {
+          brief: t?.spec.brief ?? '',
+          closeoutSchema: t?.spec.closeoutSchema,
+          settled,
+          stopRequested: false,
+          said: [],
+          attempts:
+            !t || t.phase === 'pending'
+              ? []
+              : [{ n: 1, ended: null, nativeId: `native-${id}`, closeout: t.closeout, exitCode: t.exitCode ?? null, usage: null }],
+        },
+      };
+    },
+    file: async (spec: Filed) => {
+      filings.push(spec.id);
+      tasks.set(spec.id, { spec, phase: 'pending' });
+      return spec.id;
+    },
+    stop: async () => {},
+    forget: async (ids: string[]) => ({
+      forgotten: true,
+      tasks: ids.map((taskId) => ({ taskId, journalBytes: 0, feedLines: 0, sessions: [] })),
+    }),
+    /** A check's verdict is its attempt's exit code (`exitVerdicts`); its log and streams say nothing of it. */
+    logs: async () => '(no output yet)',
+    output: async (id: string, stream: 'stdout' | 'stderr') => {
+      const t = tasks.get(id);
+      if (t?.printed instanceof Error) throw t.printed;
+      return typeof t?.exitCode === 'number' ? (stream === 'stdout' ? (t.printed ?? '') : '') : undefined;
+    },
+    feed: async () => ({ entries: [], cursor: 0 }),
+    list: async (ids?: readonly string[]) => ({
+      views: await Promise.all((ids ?? [...tasks.keys()]).filter((id) => tasks.has(id)).map((id) => Effect.runPromise(e.view(id)))),
+      unreadable: [],
+    }),
+  });
+  const settle = (id: string, phase: TaskPhase, closeout?: unknown, exitCode?: number) =>
+    Object.assign(tasks.get(id)!, { phase, closeout, exitCode });
+  return { e, tasks, filings, settle };
+};
+
+/** `implement ⇄ review → publish → land`: `publish` is gated on each file modified or removed under `docs/`. */
+const gatedFolder = () => {
+  const dir = fs.mkdtempSync(path.join(ROOT, 'wf-gated-'));
+  const files = {
+    'WORKFLOW.md': '---\ndescription: A test workflow.\n---\n',
+    'implement.md': '---\nkind: step\nplace: git\n---\nimplement it\n',
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: 3\n---\nreview it\n',
+    'publish.md':
+      '---\nkind: command\nplace: git\nagent: reviewer\nafter: review\nrun: "true"\ngate: { files: { paths: [docs/**], changes: [modified, removed] } }\n---\n',
+    'land.md': '---\nkind: command\nplace: git\nagent: reviewer\nafter: publish\nrun: "true"\n---\n',
+    'review.schema.json': JSON.stringify({
+      type: 'object',
+      properties: { again: { type: 'boolean' } },
+      required: ['again'],
+      additionalProperties: false,
+    }),
+  };
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+  return dir;
+};
+
+const SIGNED = { outcome: 'done', summary: 'did the work', artifacts: [], needs: null };
+
+/** A run whose `implement` committed `change`, reviewed, with `publish` done: at its gate, or past it. `rework` does it all again. */
+async function reviewed(change: Files) {
+  const repo = aRepo();
+  const run = await runPlaced(startRun({ brief: 'change the docs', repo, workflowDir: gatedFolder() }));
+  const { id } = run;
+  const b = board();
+  const { e, settle, tasks } = b;
+  const record = () => runRecord(ROOT, id);
+  const tick = () => runWith(e, advanceRun(record()));
+  const work = () => record().steps.implement;
+  const done = async (step: string, closeout: object = SIGNED) => {
+    const { taskId } = record().steps[step];
+    settle(taskId!, 'succeeded', closeout, 0);
+    return tick();
+  };
+  const rework = async (files: Files) => {
+    commit(work().workspace!, files);
+    await done('implement');
+    await done('review', { ...SIGNED, again: false });
+    return done('publish');
+  };
+  const listed = async () => {
+    const read = await runWith(e, decisionRead(id));
+    const asked =
+      'decision' in read && 'gateFiles' in read.decision ? read.decision.gateFiles?.find((g) => g.step === 'publish') : undefined;
+    return asked?.files.items.map((f) => `${f.change} ${f.path}`);
+  };
+  const approve = (given: Partial<Parameters<typeof APPROVE.handler>[0]> = {}) =>
+    runWith(e, APPROVE.handler({ runId: id, step: 'publish', ...given }));
+  await tick();
+  const last = await rework(change);
+  return { repo, id, e, tasks, settle, record, tick, work, done, rework, listed, approve, last };
+}
+
+test('a modified file stops the run though no closeout names it, and once accepted the run goes on', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n', 'add.ts': 'add2\n', 'docs/new.md': 'n\n' });
+  assert.equal(run.record().steps.land?.taskId ?? null, null, 'what follows the gate is not filed');
+  assert.deepEqual(await run.listed(), ['modified docs/a.md'], 'neither a path nor a change the gate does not name');
+  await run.approve({ files: [{ path: 'docs/a.md', answer: 'accept' }] });
+  assert.deepEqual((await run.tick()).filed, ['land']);
+});
+
+test('a branch that changes no file the gate names meets no stop', async () => {
+  const run = await reviewed({ 'add.ts': 'add2\n', 'docs/new.md': 'n\n' });
+  assert.deepEqual(run.last.filed, ['land']);
+});
+
+test('one file accepted and one declined: the no goes to the step that made it with the words, then to the review, then the gate lists the reworked file alone, and no round is spent', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
+  const round = roundOf(run.record(), 'review');
+  const answer = await run.approve({ acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=say it plainly'] });
+  assert.deepEqual(answer.sentBack, { step: 'implement', try: 2 });
+  await assert.rejects(run.approve(), 'nothing is approved while the work is on its way back');
+  await run.tick();
+  const { taskId } = run.work();
+  assert.equal(taskId, `${run.id}-implement-try2`);
+  const { brief } = run.tasks.get(taskId)!.spec;
+  assert.ok(brief.includes('docs/b.md: say it plainly'), brief);
+  assert.ok(!brief.includes('docs/a.md'), 'an accepted file is not named as one to change');
+  assert.equal(run.record().steps.publish?.taskId ?? null, null, 'the gated step waits for the review of the rework');
+  await run.rework({ 'docs/b.md': 'b3\n' });
+  assert.equal(run.record().steps.review.taskId, `${run.id}-review-try2`, 'the review reads the rework first');
+  assert.deepEqual(await run.listed(), ['modified docs/b.md']);
+  assert.equal(roundOf(run.record(), 'review'), round);
+  await run.approve();
+  assert.deepEqual((await run.tick()).filed, ['land'], 'approving whole is a yes to each file listed');
+});
+
+test('an accepted file changed again is asked again', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
+  await run.approve({ acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=no'] });
+  await run.tick();
+  await run.rework({ 'docs/a.md': 'a3\n', 'docs/b.md': 'b3\n' });
+  assert.deepEqual(await run.listed(), ['modified docs/a.md', 'modified docs/b.md']);
+});
+
+test('a removed file is asked, and once accepted is not asked again after a rework', async () => {
+  const run = await reviewed({ 'docs/a.md': null, 'docs/b.md': 'b2\n' });
+  assert.deepEqual(await run.listed(), ['removed docs/a.md', 'modified docs/b.md']);
+  await run.approve({ acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=no'] });
+  await run.tick();
+  const last = await run.rework({ 'docs/b.md': 'b\n' });
+  assert.deepEqual(last.filed, ['land'], 'the removal is accepted, and the other file is as the base has it: nothing is owed');
+});
+
+test('a file the base brought in by a merge is not asked about', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n' });
+  commit(run.repo, { 'docs/b.md': "main's\n" });
+  git(run.work().workspace!, 'merge', '-q', '--no-edit', 'main');
+  await run.tick();
+  assert.deepEqual(await run.listed(), ['modified docs/a.md']);
+});
+
+test('after the yes, a commit that touches no file listed keeps it, and one that changes an accepted file opens the gate for that file alone', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
+  await run.approve();
+  commit(run.work().workspace!, { 'add.ts': 'add3\n' });
+  assert.deepEqual((await run.tick()).filed, ['land']);
+  assert.equal(run.record().approvals?.length, 1, 'the approval stands');
+  commit(run.work().workspace!, { 'docs/a.md': 'a3\n' });
+  await run.tick();
+  assert.deepEqual(await run.listed(), ['modified docs/a.md']);
+  assert.equal(run.record().approvals?.length ?? 0, 0);
+});
+
+test('a send-back taken back before a tick files it leaves no yes behind, and the gate waits as it did', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
+  await run.approve({ acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=no'] });
+  assert.ok((await run.approve({ off: true })).takenBack);
+  await run.tick();
+  assert.equal(run.work().taskId, `${run.id}-implement`);
+  assert.equal(run.record().steps.publish.filesAccepted, undefined);
+  assert.deepEqual(await run.listed(), ['modified docs/a.md', 'modified docs/b.md']);
+});
+
+test.each(['continue', 'fresh'] as const)(
+  'retrying the gated step with words, %s, is a no to each file listed, and goes to the step that made them',
+  async (mode) => {
+    const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
+    const asked = await runWith(run.e, RETRY.handler({ runId: run.id, step: 'publish', mode, message: 'start over' }));
+    assert.deepEqual([asked.step, asked.try], ['implement', 2]);
+    await run.tick();
+    const { brief } = run.tasks.get(run.work().taskId!)!.spec;
+    for (const said of ['start over', 'docs/a.md', 'docs/b.md']) assert.ok(brief.includes(said), brief);
+  },
+);
+
+test('a branch that cannot be read holds the gate and says why, takes no answer, and is read on the pass that can', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n' });
+  const { branch } = run.work();
+  const tip = git(run.repo, 'rev-parse', branch!);
+  const workspace = run.work().workspace!;
+  git(workspace, 'checkout', '-q', '--detach');
+  commit(workspace, { 'docs/a.md': 'a3\n' });
+  const orphan = git(run.repo, 'commit-tree', `${tip}^{tree}`, '-m', 'no history');
+  git(run.repo, 'update-ref', `refs/heads/${branch}`, orphan);
+  const held = await run.tick();
+  assert.ok(
+    held.notes.some((n) => n.startsWith('publish:')),
+    held.notes.join('\n'),
+  );
+  assert.deepEqual(await run.listed(), []);
+  await assert.rejects(run.approve(), (err: { _tag?: string }) => err._tag === 'Conflict');
+  git(run.repo, 'update-ref', `refs/heads/${branch}`, tip);
+  await run.tick();
+  assert.deepEqual(await run.listed(), ['modified docs/a.md']);
+});

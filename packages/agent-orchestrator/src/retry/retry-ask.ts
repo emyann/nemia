@@ -6,6 +6,8 @@
  */
 import { checkAlone, lackedOf, refusedAsksOf, tryOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
+import { filesKept } from '../gate-files/gate-files.ts';
+import type { FilesSentBack } from '../status/status.ts';
 import type { Actor, RetryMode, TryCause } from 'objects';
 import { isObjectOrArray } from 'effect/Predicate';
 
@@ -163,6 +165,8 @@ export type RetryAsk = {
   /** The one refused check a recheck runs again (`--check`), every other check's task kept; absent, all that did not pass. */
   check?: string;
   interrupted?: string;
+  /** On work sent back from a gate that lists files, with no loop before it: the files accepted there, kept as the ask is honoured. */
+  files?: FilesSentBack;
   at: string;
   actor?: Actor;
 };
@@ -171,7 +175,7 @@ export type RetryAsk = {
  * How a person asks for a try with `nemia retry`: one way, the model a `--model` names, what they said with it — `budget`, the cap
  * `--budget` raises a step over its budget, or ended at it, to — and `check`, the one refused check a recheck runs again (`--check`).
  */
-export type RetryHow = { mode: RetryMode; model?: string; message?: string; budget?: number; check?: string };
+export type RetryHow = { mode: RetryMode; model?: string; message?: string; budget?: number; check?: string; files?: FilesSentBack };
 
 /**
  * A try to file on this pass: of which step, its number, how, on whose word — `retries:`, a person's `ask`, `signoff`, the run's one
@@ -197,6 +201,8 @@ export type Retry = {
   check?: string;
   /** The checks whose condition was written again (`by: 'condition'`): judged again on this try, though one of them passed. */
   again?: readonly string[];
+  /** The files accepted at the step's gate as its work was sent back (`RetryAsk.files`), kept on its record. */
+  files?: FilesSentBack;
   by: 'retries' | 'signoff' | 'ask' | 'pause' | 'condition';
   stopFirst?: true;
   runsOn?: true;
@@ -289,13 +295,13 @@ const causeOf = ({ by, mode }: Retry) => (by !== 'condition' && (by === 'ask' ||
 /**
  * A step's record once a try is filed: the current try moved behind, with what replaced it, and the new one in
  * its place — the re-filed step's task, or for a recheck the same task, with its check still to file and what was read of its files
- * (`StepRecord.filesRead`) kept. Pure.
+ * (`StepRecord.filesRead`) kept; and the files accepted at its gate where the try is work sent back from one that lists files. Pure.
  * @param record The step's record, whose current try is moved behind.
  * @param retry The try filed.
  * @param taskId The new task's id; absent for a recheck, which keeps the same task.
  */
 export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
-  const { check, tries = [], handedOff: _, filesRead, asksRead, ...rest } = record;
+  const { check, tries = [], handedOff: _, filesRead, asksRead, gateFiles: __, gateFilesUnread: ___, ...rest } = record;
   if (record.taskId === null && !record.check)
     throw new Error(`try ${retry.try} of ${retry.step} is filed over a record with no task: file a try of a step that has one`);
   const same = retry.mode === 'recheck';
@@ -311,13 +317,14 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
     ...(retry.model ? { model: retry.model } : {}),
     ...(retry.budget !== undefined ? { budget: retry.budget } : {}),
   };
-  return {
+  const filed: StepRecord = {
     ...rest,
     ...(same && filesRead ? { filesRead } : {}),
     ...(same && asksRead ? { asksRead } : {}),
     taskId: next,
     tries: [...tries, over],
-  } satisfies StepRecord as StepRecord;
+  };
+  return filesKept(filed, retry.files?.accepted ?? []);
 }
 
 /**

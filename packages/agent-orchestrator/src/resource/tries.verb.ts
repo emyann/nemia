@@ -33,6 +33,8 @@ import { closeoutRefusals } from '../question/index.ts';
 import { viewServed, withHeld } from '../view/index.ts';
 import type { StepCost } from '../costs/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
+import type { GateFiles } from 'objects';
+import { gateFilesServed } from '../gate-files/gate-files.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { checkAlone } from '../record/record.ts';
 import type { SpendOf } from '../status/status.ts';
@@ -69,9 +71,16 @@ export type StepApproval = { try: number; at: string; message: string | null };
  * of it. And `approval`, once a person approved that try. Neither, for a gated step not signed off yet. A looping step a person approved
  * out of rounds as it stands (`nemia approve` of a loop, its acceptance) has one too, never awaiting, its approval that acceptance: the
  * Run says the two one way, as the command does. `budgets`: the caps its step proposes for the steps after it, or those its approval set
- * (`gateBudgets`); absent where there are none.
+ * (`gateBudgets`); absent where there are none. `files`: those the gate asks a yes for (`gateFilesServed`); absent for a gate that asks
+ * about none.
  */
-export type StepGate = { awaiting: boolean; approval: StepApproval | null; budgets?: GateBudgets; changes?: GateChange[] };
+export type StepGate = {
+  awaiting: boolean;
+  approval: StepApproval | null;
+  budgets?: GateBudgets;
+  changes?: GateChange[];
+  files?: GateFiles;
+};
 
 /**
  * A person's acceptance of a loop out of rounds, on the try its looping step is on (`acceptanceOf`), off their file (`nemia approve`): the
@@ -598,6 +607,7 @@ export function gateOf(
   const role = gateRoleNamed(step);
   const budgets = gateBudgets(run, step, steps, closeoutOf(step.name), spendOf, costs);
   const changes = gateChanges(run, step, steps, closeoutOf, judged);
+  const files = gateFilesServed(run, step, approvalOf(run, step.name));
   return {
     awaiting: reason === 'AwaitingApproval',
     ...(role === null ? {} : { role: { name: role } }),
@@ -606,5 +616,6 @@ export function gateOf(
       : null,
     ...(budgets ? { budgets } : {}),
     ...(changes ? { changes } : {}),
+    ...(files ? { files } : {}),
   };
 }

@@ -4,7 +4,7 @@
  */
 import type { HeldReason } from '../filed/pictures/pictures.ts';
 import { Schema } from 'effect';
-import { Actor, CARD_ACTS, CHECK_UNBLOCKS, ConditionReason, PROPOSAL_ACTS, RUN_STATES, SKILL_HELD_IN } from 'objects';
+import { Actor, CARD_ACTS, CHECK_UNBLOCKS, ConditionReason, GATE_FILE_CHANGES, PROPOSAL_ACTS, RUN_STATES, SKILL_HELD_IN } from 'objects';
 import { foreignId, brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
@@ -174,6 +174,19 @@ export const Step = Schema.Struct({
   handedOff: Schema.optional(TaskId.OnRead),
   filesRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, refused: Schema.Record(Schema.String, Schema.String) })),
+  gateFiles: Schema.optional(
+    Schema.Struct({
+      taskId: TaskId.OnRead,
+      asked: Schema.String,
+      base: Schema.String,
+      head: Schema.String,
+      owed: Schema.Array(
+        Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String), change: Schema.Literals(GATE_FILE_CHANGES) }),
+      ),
+    }),
+  ),
+  gateFilesUnread: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),
+  filesAccepted: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),
   closeoutHash: Schema.optional(Schema.String),
   declared: Schema.optional(Schema.Array(Schema.String)),
   pictures: Schema.optional(
@@ -251,6 +264,7 @@ const Approval = Schema.Struct({
   budgets: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
   declined: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   accepted: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
+  files: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),
   actor: Schema.optional(Actor),
 });
 

@@ -260,6 +260,17 @@ describe('a gate that names a role holds whatever a route says, until its approv
     assert.deepEqual(approved(steps, 'triage', filed), ['build-backend', 'log']);
   });
 
+  test('a gate that asks about files holds the route while one is owed, and holds nothing once none is', () => {
+    const steps = gatedAt('plan', { gateRole: 'signer', gateFiles: { paths: ['docs/**'], changes: ['modified'] } });
+    const readWith = (owed: { path: string; change: 'modified'; content: string }[]) => {
+      const taskId = passOf({ filed: { plan: 'succeeded' }, steps }).run.steps.plan.taskId!;
+      const gateFiles = { taskId, base: 'b', head: 'h', owed, asked: '' };
+      return passOf({ filed: { plan: 'succeeded' }, steps, records: { ...person, plan: { gateFiles } } }).a.ready;
+    };
+    assert.deepEqual(readWith([{ path: 'docs/a.md', change: 'modified', content: '1' }]), []);
+    assert.deepEqual(readWith([]), ['build-backend', 'log']);
+  });
+
   test('a gate further up holds a table whose own producer has signed off', () => {
     const steps = [
       { ...step('sign'), gate: true as const, gateRole: 'signer' },

@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema, type Effect } from 'effect';
-import { Actor, refusedIn } from 'objects';
+import { Actor, GATE_FILE_CHANGES, refusedIn } from 'objects';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
   BY_CAP,
@@ -64,6 +64,9 @@ const EarlierTrySchema = Kept({
   ),
 });
 
+/** Files, each at a content, null for one removed. */
+export const FilesAt = Schema.Array(Schema.Struct({ path: Schema.NonEmptyString, content: Schema.NullOr(Schema.String) }));
+
 const StepRecordSchema = Kept({
   taskId: Schema.NullOr(Schema.String),
   workspace: Schema.optional(Schema.String),
@@ -73,6 +76,17 @@ const StepRecordSchema = Kept({
   handedOff: Schema.optional(Schema.String),
   filesRead: Schema.optional(Kept({ taskId: Schema.String, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Kept({ taskId: Schema.String, refused: Schema.Record(Schema.String, Schema.String) })),
+  gateFiles: Schema.optional(
+    Kept({
+      taskId: Schema.String,
+      asked: Schema.String,
+      base: Schema.String,
+      head: Schema.String,
+      owed: Schema.Array(Kept({ path: Schema.String, content: Schema.NullOr(Schema.String), change: Schema.Literals(GATE_FILE_CHANGES) })),
+    }),
+  ),
+  gateFilesUnread: Schema.optional(Kept({ taskId: Schema.String, message: Schema.String })),
+  filesAccepted: Schema.optional(FilesAt),
   pinned: Pins,
   closeoutHash: Schema.optional(Schema.String),
   declared: Schema.optional(Strings),
@@ -620,6 +634,7 @@ const ApprovalFileSchema = Kept({
   budgets: Schema.optionalKey(Caps),
   declined: Schema.optionalKey(ChangesNamed),
   accepted: Schema.optionalKey(ChangesNamed),
+  files: Schema.optionalKey(FilesAt),
 });
 const AcceptanceFileSchema = Kept({ at: When, message: Said });
 const RoundAskFileSchema = Kept({ budget: Schema.optionalKey(Dollars), at: Schema.optionalKey(Schema.Unknown) });
@@ -630,6 +645,7 @@ const RetryAskFileSchema = Kept({
   budget: Schema.optionalKey(Dollars),
   check: Schema.optionalKey(Schema.NonEmptyString),
   interrupted: Schema.optionalKey(Schema.NonEmptyString),
+  files: Schema.optionalKey(Schema.Struct({ gate: Schema.NonEmptyString, accepted: FilesAt })),
   at: Schema.optionalKey(Schema.Unknown),
 });
 
@@ -693,7 +709,7 @@ export function approvalIn(text: string, step: string, n: number) {
   if ('unreadable' in held) return held.unreadable;
   const read = readAs(ApprovalFileSchema, held.read);
   if ('refused' in read) return read.refused === 'message' ? messageWords(held.read) : (APPROVAL_WORDS[read.refused] ?? NO_APPROVAL);
-  const { at, message, budgets, declined, accepted } = read.read;
+  const { at, message, budgets, declined, accepted, files } = read.read;
   return {
     step,
     try: n,
@@ -702,6 +718,7 @@ export function approvalIn(text: string, step: string, n: number) {
     ...(budgets === undefined ? {} : { budgets: { ...budgets } }),
     ...(declined === undefined ? {} : { declined: declined.map((d) => ({ node: d.node, name: d.name })) }),
     ...(accepted === undefined ? {} : { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) }),
+    ...(files === undefined ? {} : { files }),
     ...actorIn(fieldOf(held.read, 'actor')),
   };
 }
@@ -828,7 +845,7 @@ export function askIn(text: string, step: string, n: number) {
   if ('unreadable' in held) return held.unreadable satisfies RetryAsk | string as RetryAsk | string;
   const read = readAs(RetryAskFileSchema, upgradeAsk(held.read));
   if ('refused' in read) return askRefusal(read.refused, held.read) satisfies RetryAsk | string as RetryAsk | string;
-  const { mode, model, message, budget, check, interrupted, at } = read.read;
+  const { mode, model, message, budget, check, interrupted, files, at } = read.read;
   if (check !== undefined && mode !== 'recheck')
     return 'it names a check and asks for no recheck: only a recheck runs one check again' satisfies RetryAsk | string as RetryAsk | string;
   if (message !== undefined && mode === 'recheck')
@@ -848,6 +865,7 @@ export function askIn(text: string, step: string, n: number) {
     ...(budget === undefined ? {} : { budget }),
     ...(check === undefined ? {} : { check }),
     ...(interrupted === undefined ? {} : { interrupted }),
+    ...(files === undefined ? {} : { files }),
     at: isText(at) ? at : '',
     ...actorIn(fieldOf(held.read, 'actor')),
   } satisfies RetryAsk | string as RetryAsk | string;

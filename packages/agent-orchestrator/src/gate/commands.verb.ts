@@ -22,7 +22,8 @@ import { takeBackAsk } from '../take-back/take-back.verb.ts';
 import { askTakenAt } from '../take-back/take-back.ts';
 import { acceptanceOf } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
-import type { Run } from '../record/record.ts';
+import { tryOf, type Run } from '../record/record.ts';
+import { declineAtGate, filesSaid, sentBackAsk, type FileSaid } from '../gate-files/answers.verb.ts';
 import { dollarsOf } from '../keys/index.ts';
 import { budgetArgs, type StepBudget } from '../budget/budget.ts';
 
@@ -40,6 +41,8 @@ export const ApproveInput = Schema.Struct({
   budget: Schema.optionalKey(Schema.Array(Schema.String)),
   decline: Schema.optionalKey(Schema.Array(Schema.String)),
   accept: Schema.optionalKey(Schema.Array(Schema.String)),
+  acceptFile: Schema.optionalKey(Schema.Array(Schema.String)),
+  declineFile: Schema.optionalKey(Schema.Array(Schema.String)),
   caller: Schema.optionalKey(CallerGiven),
 });
 export type ApproveInput = typeof ApproveInput.Type;
@@ -97,6 +100,21 @@ function givenChanges(input: ApproveInput) {
   return { accepted, declined };
 }
 
+/** Whether an approval answers any file, typed or sent. */
+const answersFiles = (input: ApproveInput) => Boolean(input.files?.length || input.acceptFile?.length || input.declineFile?.length);
+
+/** The refusal of a file declined beside answers, budgets or changes: those belong to a yes, and the work goes back with none. */
+function declineAlone(input: ApproveInput) {
+  const declines = input.declineFile?.length || input.files?.some((f) => f.answer === 'decline');
+  const beside = [input.answer, input.answers, input.budget, input.budgets, input.accept, input.accepted, input.decline, input.declined];
+  if (!declines || !beside.some((given) => given?.length)) return null;
+  return {
+    cause: 'FieldValueNotSupported',
+    field: 'payload.files',
+    message: `a file declined sends the work back, so nothing else is answered beside it: nemia approve ${input.runId} ${input.step ?? '<step>'} --decline-file <path>="<what is wrong>". Give the answers, budgets and changes when you approve the rework.`,
+  } satisfies Said;
+}
+
 /** What the next tick files once a step is approved: the step itself, what waits on it, or nothing, so its run can be decided. */
 type Next = 'step' | 'waiting' | 'nothing';
 
@@ -134,7 +152,12 @@ const commandRefused = (runId: string, said: Said) =>
 /** The refusal of `--budget` on ending a loop out of rounds, which sets no cap, or null. */
 function budgetsLoopRefusal(input: ApproveInput) {
   const { runId, step } = input;
-  return budgetsTyped(input).length || input.decline?.length || input.declined?.length || input.accept?.length || input.accepted?.length
+  return answersFiles(input) ||
+    budgetsTyped(input).length ||
+    input.decline?.length ||
+    input.declined?.length ||
+    input.accept?.length ||
+    input.accepted?.length
     ? ({
         cause: 'FieldValueInvalid',
         field: 'payload.budgets',
@@ -165,6 +188,7 @@ const offGiven = (input: ApproveInput) => {
   if (input.message !== undefined) return 'payload.message';
   if (input.answers?.length) return 'payload.answers';
   if (input.declined?.length || input.accepted?.length) return 'payload.declined';
+  if (answersFiles(input)) return 'payload.files';
   return input.budgets?.length ? 'payload.budgets' : null;
 };
 
@@ -183,7 +207,7 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
       commandRefused(runId, {
         cause: 'FieldValueNotSupported',
         field: given,
-        message: `--off takes back an approval and gives none, so it takes no message, answers, budgets or declines: nemia approve ${runId} ${step ?? '<step>'} --off.`,
+        message: `--off takes back an approval and gives none, so it takes no message, answers, budgets, files or declines: nemia approve ${runId} ${step ?? '<step>'} --off.`,
       }),
     );
   if (step === undefined)
@@ -196,9 +220,11 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
     );
   const door = yield* RunDoor;
   const run = (yield* door.runs.exists(RunId.read(runId))) ? yield* door.runs.read(RunId.read(runId)) : undefined;
+  const back = run === undefined || approvalOf(run, step) ? undefined : yield* sentBackAsk(run, step);
+  if (run !== undefined && back !== undefined) return yield* sendBackTaken(run, step, back, caller);
   const of = run === undefined || approvalOf(run, step) ? undefined : yield* otherAsk(run, step);
   if (run === undefined || of === undefined) {
-    const { approval, file, takenBack: back } = yield* takeBackRun(runId, step, caller);
+    const { approval, file, takenBack: taken } = yield* takeBackRun(runId, step, caller);
     return {
       step,
       try: approval.try,
@@ -208,16 +234,39 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
       ...(approval.actor ? { actor: approval.actor } : {}),
       loop: false,
       caps: [],
-      takenBack: back,
+      takenBack: taken,
     };
   }
-  return yield* askTakenBack(run, of, step, whoActs(caller));
+  return yield* askTakenBack(run, of, step, caller);
+});
+
+/** A send-back from a gate of files, not filed yet, taken back (`takeBackAsk`): the gate waits again, and no file of it was accepted. */
+const sendBackTaken = Effect.fnUntraced(function* (
+  run: Run,
+  step: string,
+  back: { of: 'base' | 'try'; step: string; to: { step: string; try: number } },
+  caller: ApproveInput['caller'],
+) {
+  const taken = yield* takeBackAsk(run.id, back.of, back.step, caller);
+  const said = taken.ask ?? taken.round;
+  return {
+    step,
+    try: tryOf(run, step),
+    at: said?.at ?? taken.takenBack.at,
+    message: taken.ask?.message ?? taken.round?.merge?.message ?? null,
+    file: taken.file,
+    ...(said?.actor ? { actor: said.actor } : {}),
+    loop: false,
+    caps: [],
+    takenBack: taken.takenBack,
+    sentBack: back.to,
+  };
 });
 
 /** An acceptance, or a stray at the gate's key, taken back (`takeBackAsk`), answered in an approval's shape. */
-const askTakenBack = Effect.fnUntraced(function* (run: Run, of: 'loop' | 'gate', step: string, actor: Actor | undefined) {
+const askTakenBack = Effect.fnUntraced(function* (run: Run, of: 'loop' | 'gate', step: string, caller: ApproveInput['caller']) {
   const accepted = of === 'loop' ? acceptanceOf(run, step) : undefined;
-  const taken = yield* takeBackAsk(run.id, of, step, actor);
+  const taken = yield* takeBackAsk(run.id, of, step, caller);
   return {
     step: taken.step,
     try: taken.key.n,
@@ -247,6 +296,69 @@ const otherAsk = Effect.fnUntraced(function* (run: Run, step: string) {
   return accept ? ('loop' as const) : undefined;
 });
 
+/** The answers of files an approval gives, typed and sent; the run is read only where one was typed. */
+const filesGiven = Effect.fnUntraced(function* (input: ApproveInput, gated: string) {
+  if (!answersFiles(input)) return [];
+  const run = yield* (yield* RunDoor).runs.read(RunId.read(input.runId));
+  return filesSaid(run, gated, { accept: input.acceptFile ?? [], decline: input.declineFile ?? [], sent: input.files ?? [] });
+});
+
+/** A file declined at the gate of `gated` (`declineAtGate`), answered in an approval's shape: nothing approved, and where the work went. */
+const workSentBack = Effect.fnUntraced(function* (input: ApproveInput, gated: string, files: readonly FileSaid[]) {
+  const alone = declineAlone(input);
+  if (alone !== null) return yield* Effect.fail(commandRefused(input.runId, alone));
+  const { run, to, at, message, file, actor } = yield* declineAtGate(input.runId, gated, files, input.message, input.caller);
+  const by = actor === undefined ? {} : { actor };
+  return { step: gated, try: tryOf(run, gated), at, message, file, ...by, loop: false, caps: [], sentBack: to };
+});
+
+/** A step approved at its gate (`approveRun`), with the words, answers, caps, changes and files given; and what the next tick files. */
+const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: string, yeses: Parameters<typeof approveRun>[6]) {
+  const { runId, caller, message: words } = input;
+  const home = yield* StoreRoot;
+  const actor = whoActs(caller);
+  const given = givenBudgets(input);
+  if (typeof given === 'string')
+    return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.budgets', message: given }));
+  const changes = givenChanges(input);
+  if (typeof changes === 'string')
+    return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.declined', message: changes }));
+  const typed = input.answer ?? [];
+  const message =
+    input.answers !== undefined
+      ? yield* givenAnswers(runId, gated, input.answers, { note: words, approval: true, home, actor })
+      : typed.length
+        ? yield* typedAnswers(runId, gated, typed, { note: words, approval: true, actor })
+        : words;
+  const { approval, file, caps, above, hold } = yield* approveRun(runId, gated, message, given, caller, changes, yeses);
+  const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
+  const ceilings = yield* stepsOf(after);
+  const next: Next = !after.steps[gated]?.taskId
+    ? 'step'
+    : (yield* stepsOf(after)).some((s) => s.after.includes(gated))
+      ? 'waiting'
+      : 'nothing';
+  const capped = caps.map((c) => ({
+    ...c,
+    above: above.includes(c.step),
+    workflow: ceilings.find((s) => s.name === c.step)?.budget ?? null,
+  }));
+  return {
+    step: gated,
+    try: approval.try,
+    at: approval.at,
+    message: approval.message ?? null,
+    file,
+    ...(approval.actor ? { actor: approval.actor } : {}),
+    next,
+    loop: false,
+    caps: capped,
+    hold: hold === null ? null : { runs: [...hold.until], cards: [...(hold.cards ?? [])] },
+    ...(approval.declined?.length ? { declined: approval.declined } : {}),
+    ...(approval.accepted?.length ? { accepted: approval.accepted } : {}),
+  };
+});
+
 /**
  * `nemia approve`: a step's try approved at its gate, or a loop out of rounds ended as it stands; what the next tick files because of it,
  * and the file the approval is written to, and who gave it (`actor`) where the caller was handed. `loop` says which. With `off`, the
@@ -267,60 +379,29 @@ export const APPROVE: Served<
     hold?: { runs: string[]; cards: string[] } | null;
     takenBack?: { at: string; actor?: Actor };
     stray?: true;
+    sentBack?: { step: string; try: number };
   },
   ApproveInput
 > = {
   ...APPROVE_WORDS,
   input: ApproveInput,
   handler: Effect.fnUntraced(function* (input: ApproveInput) {
-    const home = yield* StoreRoot;
-    const { answers: _answers, budgets: _budgets, declined: _declined, accepted: _accepted, caller, ...flags } = input;
-    const actor = whoActs(caller);
+    const {
+      answers: _answers,
+      budgets: _budgets,
+      declined: _declined,
+      accepted: _accepted,
+      files: _files,
+      caller: _caller,
+      ...flags
+    } = input;
     yield* checked(approveRefusal(flags));
     const { runId, step } = input;
     if (input.off === true) return yield* takenBack(input);
-    const words = input.message;
     if ((yield* approveForm(runId, step)) === 'loop') return yield* loopAccepted(input);
     const gated = step ?? '';
-    const given = givenBudgets(input);
-    if (typeof given === 'string')
-      return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.budgets', message: given }));
-    const changes = givenChanges(input);
-    if (typeof changes === 'string')
-      return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.declined', message: changes }));
-    const typed = input.answer ?? [];
-    const message =
-      input.answers !== undefined
-        ? yield* givenAnswers(runId, gated, input.answers, { note: words, approval: true, home, actor })
-        : typed.length
-          ? yield* typedAnswers(runId, gated, typed, { note: words, approval: true, actor })
-          : words;
-    const { approval, file, caps, above, hold } = yield* approveRun(runId, gated, message, given, caller, changes);
-    const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
-    const ceilings = yield* stepsOf(after);
-    const next: Next = !after.steps[gated]?.taskId
-      ? 'step'
-      : (yield* stepsOf(after)).some((s) => s.after.includes(gated))
-        ? 'waiting'
-        : 'nothing';
-    const capped = caps.map((c) => ({
-      ...c,
-      above: above.includes(c.step),
-      workflow: ceilings.find((s) => s.name === c.step)?.budget ?? null,
-    }));
-    return {
-      step: gated,
-      try: approval.try,
-      at: approval.at,
-      message: approval.message ?? null,
-      file,
-      ...(approval.actor ? { actor: approval.actor } : {}),
-      next,
-      loop: false,
-      caps: capped,
-      hold: hold === null ? null : { runs: [...hold.until], cards: [...(hold.cards ?? [])] },
-      ...(approval.declined?.length ? { declined: approval.declined } : {}),
-      ...(approval.accepted?.length ? { accepted: approval.accepted } : {}),
-    };
+    const files = yield* filesGiven(input, gated);
+    const yeses = files.flatMap((f) => (f.answer === 'accept' ? [{ ...f, answer: f.answer }] : []));
+    return files.length === yeses.length ? yield* stepApproved(input, gated, yeses) : yield* workSentBack(input, gated, files);
   }),
 };

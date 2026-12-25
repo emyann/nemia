@@ -35,6 +35,8 @@ import {
 } from '../record/record.ts';
 import type { OwnStatus, WhereAStepStands } from '../../contracts/standing.contract.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
+import { noFileOwed } from '../gate-files/gate-files.ts';
+import type { FileAt } from '../../contracts/gate-files.contract.ts';
 import { isJoin, partsJoined } from '../joined/index.ts';
 import { waitFiled } from '../wait-node/index.ts';
 import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
@@ -116,12 +118,14 @@ export const approvedBefore = (run: Run, step: string) => Boolean(run.approvedFi
  * approved for the try it is on (`approvalOf`). A looping step that asked for another round (`again: true`) hands nothing on, so no gate
  * holds it: the round is its loop's, and the gate is on what comes after. A step of the old ending approved before it was filed
  * (`approvedBefore`) is not held again: a later try of it is that act again, though its approval names a try it is past. A join signs
- * nothing off, so no gate holds it. Pure.
+ * nothing off, so no gate holds it. A gate that asks a yes for files holds nothing once a pass read them and none is owed one
+ * (`noFileOwed`), and holds until it has. Pure.
  */
 function atGate(step: StepSpec, run: Run, own: StepStatus, closeoutOf: (step: string) => Closeout | undefined) {
   if (own === 'joined' || !satisfiesAfter(own) || !hasGate(step, run)) return false;
   if (approvedBefore(run, step.name)) return false;
   if (askedAgain(step, run, closeoutOf)) return false;
+  if (noFileOwed(step, run)) return false;
   return !approvalOf(run, step.name);
 }
 
@@ -781,7 +785,12 @@ export type MergeOf = {
   message?: string;
   /** The commit the target's branch was at when it was sent back, which the looping step had read: absent where it was not read. */
   head?: string;
+  /** On work sent back from a gate that lists files: the gated step, and the files accepted there, kept as the ask is honoured. */
+  files?: FilesSentBack;
 };
+
+/** What a no at a gate of files keeps of it: the gated step, and each file accepted beside the ones declined, at its content. */
+export type FilesSentBack = { readonly gate: string; readonly accepted: readonly FileAt[] };
 
 /**
  * A person's `nemia retry --round`, as its ask file says it: the looping step, the round it asks for, the cap `--budget` raises, and when.

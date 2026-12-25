@@ -6,6 +6,7 @@
  */
 import type { GateWait, HoldWait, ReleaseWait, WaitFacts, WaitState, WaitStateOf, WaitToken } from '../../contracts/wait-point.contract.ts';
 import { tryOf, type Approval, type Hold, type Released, type Run } from '../record/record.ts';
+import { approvalOutrun } from '../gate-files/gate-files.ts';
 
 /** The names of the waits a run's reconcile asks after; a glossary row's type. @public */
 export type { WaitPointName } from '../../contracts/wait-point.contract.ts';
@@ -79,11 +80,11 @@ export const gateApproval = (run: Waited, token: GateWait) =>
 export const approvalOf = (run: Run, step: string) => gateApproval(run, gateWait(run, step, tryOf(run, step)));
 
 /**
- * The approvals a later try of their step has spent: each names a try the step is past. The tick consumes these, as it does a spent ask.
- * Pure.
+ * The approvals that are over: each names a try its step is past, or no longer covers the files its gate lists, the branch having moved
+ * since (`approvalOutrun`). The tick consumes these, as it does a spent ask. Pure.
  * @param run The run's record.
  */
-export const spentApprovals = (run: Run) => (run.approvals ?? []).filter((a) => a.try < tryOf(run, a.step));
+export const spentApprovals = (run: Run) => (run.approvals ?? []).filter((a) => a.try < tryOf(run, a.step) || approvalOutrun(run, a));
 
 /**
  * Every approval standing on a run, whatever its try. Pure.

@@ -28,6 +28,7 @@ import { routeAsk } from '../route/index.ts';
 import { conditionAsk, personConditions } from '../condition/condition.ts';
 import { spentAcceptances, type RoundAsk } from '../status/status.ts';
 import { spentApprovals } from '../wait-point/wait-point.ts';
+import { approvalsKept } from '../gate-files/gate-files.ts';
 import { paused } from '../record/files.store.ts';
 import { approvalHoldOffIn, holdPutIn, markerMethods, ownKey, prunedPutIn, raced, racedOn, type Held, type Opened } from './marks.store.ts';
 import {
@@ -39,6 +40,7 @@ import {
   approvalIn,
   approvalsIn,
   asksIn,
+  FilesAt,
   composedRun,
   heldText,
   readAs,
@@ -131,6 +133,7 @@ const MergeAskSchema = Schema.StructWithRest(
     conflicts: Schema.optional(Schema.Array(Schema.String)),
     message: Schema.optional(Schema.String),
     head: Schema.optional(Schema.String),
+    files: Schema.optional(Schema.Struct({ gate: Schema.NonEmptyString, accepted: FilesAt })),
     actor: Schema.optional(Actor),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
@@ -152,7 +155,7 @@ function mergeAskIn(text: string, step: string, n: number) {
     return (read.refused === 'at' ? 'it says no time it was given' : 'it is not an ask nemia refresh --base wrote') satisfies
       | RoundAsk
       | string;
-  const { loop, round, onto, sha, at, conflicts, message, head, actor } = read.read;
+  const { loop, round, onto, sha, at, conflicts, message, head, files, actor } = read.read;
   const merge = {
     target: step,
     try: n,
@@ -161,6 +164,7 @@ function mergeAskIn(text: string, step: string, n: number) {
     ...(conflicts ? { conflicts } : {}),
     ...(message === undefined ? {} : { message }),
     ...(head === undefined ? {} : { head }),
+    ...(files === undefined ? {} : { files }),
   };
   return { step: loop, round, at, merge, ...(actor === undefined ? {} : { actor }) } satisfies RoundAsk | string;
 }
@@ -186,7 +190,7 @@ function allAsksIn(asks: readonly AskEntry[]) {
 function askHeld(person: PersonRequest) {
   if (person.of !== 'base') return person.ask;
   const { step, round, at, merge, actor } = person.ask;
-  const { onto, sha, conflicts, message, head } = merge;
+  const { onto, sha, conflicts, message, head, files } = merge;
   return {
     loop: step,
     round,
@@ -196,6 +200,7 @@ function askHeld(person: PersonRequest) {
     ...(conflicts ? { conflicts } : {}),
     ...(message === undefined ? {} : { message }),
     ...(head === undefined ? {} : { head }),
+    ...(files === undefined ? {} : { files }),
     ...(actor === undefined ? {} : { actor }),
   };
 }
@@ -219,6 +224,12 @@ function strayOf(person: PersonRequest, text: string, step: string, n: number) {
 const heldAs = (key: AskKey, text: string | undefined) => {
   const held: AskHeld = text === undefined ? 'none' : typeof ASK_READERS[key.of](text, key.step, key.n) === 'string' ? 'stray' : 'ask';
   return held;
+};
+
+/** `run` with the files kept that the approvals waiting among `waiting` accepted and that are over: `run` itself where none did. */
+const filesKeptOf = (run: Run, waiting: readonly AskEntry[]) => {
+  const steps = approvalsKept(run, spentApprovals({ ...run, approvals: approvalsIn(waiting).approvals }));
+  return steps === run.steps ? run : { ...run, steps };
 };
 
 /** The names of the asks a run's record answers: tries, rounds, approvals and acceptances it spent, merges it took, and the void. */
@@ -640,23 +651,24 @@ function runWrites(home: string, open: Opened, held: Held) {
           ),
         ),
       ),
-    settle: (run, spent) =>
+    settle: (judged, spent) =>
       Effect.flatMap(open, (ks) =>
         racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
               const [row] = yield* tx.rows.all<{ readonly cancelled: string | null; readonly doc: string; readonly open: number }>(
                 "SELECT cancelled, doc, open FROM runs WHERE namespace = '' AND name = ?",
-                [run.id],
+                [judged.id],
               );
               if (row === undefined) return false;
-              const made = spent.write ? pointing({ doc: bareValue(run, row.cancelled !== null) }, run) : undefined;
+              const waiting = waitingOf(judged.id, yield* asksOf(tx, judged.id));
+              const run = filesKeptOf(judged, waiting);
+              const made = spent.write || run !== judged ? pointing({ doc: bareValue(run, row.cancelled !== null) }, run) : undefined;
               if (made !== undefined && !(row.open === 1 && row.doc === made.doc)) {
                 yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
                 yield* triesFiled(tx, run);
               }
               if (spent.rows !== undefined) yield* triesSettled(tx, run.id, spent.rows);
-              const waiting = waitingOf(run.id, yield* asksOf(tx, run.id));
               yield* asksSetAside(tx, run.id, spentNames(run, spent.asks, spent.rounds, spent.voided ?? [], waiting));
               return true;
             }),

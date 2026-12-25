@@ -593,6 +593,7 @@ const askedHow = (ask: RetryAsk) => ({
   ...(ask.model ? { model: ask.model } : {}),
   ...(ask.message !== undefined ? { message: ask.message } : {}),
   ...(ask.check !== undefined ? { check: ask.check } : {}),
+  ...(ask.files !== undefined ? { files: ask.files } : {}),
 });
 
 /** Who asked for a try by its ask: `nemia pause --now`, where the ask names the task it stopped, else a person. */

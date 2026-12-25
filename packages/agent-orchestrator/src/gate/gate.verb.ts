@@ -8,6 +8,7 @@ import type { CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
 import { actorOf, type ProposalCaller } from '../caller/index.ts';
+import { filesAnsweredAt, type FileSaid } from '../gate-files/answers.verb.ts';
 import { answerJudged } from './answer.verb.ts';
 import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
@@ -215,6 +216,10 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
  * refused before anything is written (`answersRefused`): `Invalid` for an unlisted, doubled or unanswered one, `Forbidden` for one
  * an agent accepts. Every item not named and widening nothing stands as a yes, and declining all of them still approves the step.
  *
+ * At a gate that asks a yes for files (`gate: { files }`) the approval carries each file it accepts at its content: every one listed where
+ * `files` names none. Refused while the files are not read, or for an answer `fileAnswersRefused` refuses. A file declined is no approval:
+ * it sends the work back (`declineAtGate`).
+ *
  * Where the step asks waits that are open (`x-shape: asks`), the approval puts a hold on the run until they are met, in its own
  * transaction (`holdFor`), so no pass falls between the two and a crash leaves both or neither; an ask never refuses the approval.
  *
@@ -231,16 +236,14 @@ export const approveRun = Effect.fn('approve')(function* (
   given: readonly StepBudget[] = [],
   caller?: ProposalCaller,
   answers: { readonly accepted: readonly ChangeAnswer[]; readonly declined: readonly ChangeAnswer[] } = { accepted: [], declined: [] },
+  files: readonly (FileSaid & { readonly answer: 'accept' })[] = [],
 ) {
   const { accepted, declined } = answers;
   const actor = caller && actorOf(caller);
   const run = yield* runToApprove(id);
   const steps = yield* stepsOf(run);
-  yield* answerJudged(
-    run,
-    steps.find((s) => s.name === stepName),
-    caller,
-  );
+  const gated = steps.find((s) => s.name === stepName);
+  yield* answerJudged(run, gated, caller);
   const { views, phaseOf } = yield* taskPhasesRead(run);
   const door = yield* RunDoor;
   const asksNow = () => Effect.map(door.asks.read(RunId.read(id)), (read) => read.asks);
@@ -260,10 +263,8 @@ export const approveRun = Effect.fn('approve')(function* (
   const asksThen = yield* asksNow();
   const refused = yield* tried(() => refusal(run, asksThen));
   if (refused) return yield* Effect.fail(approvalRefused(id, refused));
-  const proposed = proposedBudgets(
-    steps.find((s) => s.name === stepName),
-    closeoutReader(views, run, steps)(stepName),
-  ).map((p) => ({ step: p.step, usd: p.usd }));
+  const filesSaid = yield* filesAnsweredAt(run, steps, gated, files, message);
+  const proposed = proposedBudgets(gated, closeoutReader(views, run, steps)(stepName)).map((p) => ({ step: p.step, usd: p.usd }));
   const set = approvedCaps(proposed, given, laterSteps(steps, stepName));
   if ('refused' in set) {
     return yield* Effect.fail(
@@ -283,6 +284,7 @@ export const approveRun = Effect.fn('approve')(function* (
     ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
     ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(accepted.length ? { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) } : {}),
+    ...(filesSaid?.accepted.length ? { files: filesSaid.accepted } : {}),
     ...(actor ? { actor } : {}),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };

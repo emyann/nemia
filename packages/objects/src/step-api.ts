@@ -360,6 +360,25 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
     OpenApi.Description,
     "Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it from the files directory.",
   ),
+  HttpApiEndpoint.get('gateFile', '/api/runs/:runId/steps/:step/gate/files/:file', {
+    params: {
+      ...stepParams,
+      file: Schema.String.annotate({
+        description:
+          "The file's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F`. One that climbs out (`..`) or is absolute is refused.",
+      }),
+    },
+    query: {
+      at: Schema.String.annotate({
+        description: "The commit to read the file at: the base or the head of the step's gate.files, and no other.",
+      }),
+    },
+    success: ServedFile,
+    error: [BadRequest, NotFound, Invalid, ReadFailed],
+  }).annotate(
+    OpenApi.Description,
+    "Reads one file a step's gate asks a yes for, as it is at one of the two commits the gate compared, so a person sees it before and after: the bytes as they were committed, with the headers that serve a repository's file safely, never cached. The before and after of each file in the step's gate.files are these addresses. NotFound, its cause naming which, where the gate has no files read, does not list the file, or did not read at that commit since the branch moved, where the commit can no longer be read, and where it has no file at the path; Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
+  ),
   HttpApiEndpoint.get('transcript', '/api/runs/:runId/steps/:step/transcript', {
     params: stepParams,
     query: transcriptQuery,

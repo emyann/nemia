@@ -101,6 +101,17 @@ export const Fifty: Story = {
   },
 };
 
+/** Files a person answered: a check or a cross beside the number, which the plate's name says too, and none on the one left. */
+export const Answered: Story = {
+  args: { files: [{ ...KINDS[0], answered: 'accepted' }, { ...KINDS[1], answered: 'declined' }, KINDS[2]], shown: 'phone' },
+  play: async ({ canvas, canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll('img')).toHaveLength(3));
+    await expect(canvas.getByRole('button', { name: 'page.png, accepted' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'page at rest, declined' })).toBeVisible();
+    await expect(canvasElement.querySelectorAll('[data-plate-answered]')).toHaveLength(2);
+  },
+};
+
 /** A picture that could not be read: its extension in its place. */
 export const PlateFailed: Story = {
   args: { files: [KINDS[0], { id: 'gone', kind: 'picture', name: 'gone.png', src: NO_PICTURE, says: null }] },

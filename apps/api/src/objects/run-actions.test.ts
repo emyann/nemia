@@ -58,15 +58,22 @@ for (const name of ['plan', 'implement', 'nudged', 'talk', 'review'])
   write(path.join(FLOW, `${name}.md`), `---\nkind: step\nplace: git\n---\n${name} it.\n`);
 
 /** The `gate: { files }` of a step whose gate asks about files, none for one that asks about none. */
-const gateFilesOf = (files: readonly string[] | undefined) =>
+const gateFilesOf = (files: readonly unknown[] | undefined) =>
   files === undefined ? {} : { gateFiles: { paths: ['docs/**'], changes: ['modified'] } };
 
-/** What a pass read for a gate that asks about `files`, each modified. */
-const filesRead = (taskId: string | null, files: readonly string[]) => ({
+/** A file a gate lists, as a record is planted with it: modified where its path stands alone. */
+type Listed = string | { path: string; change: 'removed' | 'added' };
+
+/** What a pass read for a gate that asks about `files`. */
+const filesRead = (taskId: string | null, files: readonly Listed[]) => ({
   taskId,
   base: 'abc123',
   head: 'def456',
-  owed: files.map((file) => ({ path: file, change: 'modified', content: `100644:${file}` })),
+  owed: files.map((file) =>
+    typeof file === 'string'
+      ? { path: file, change: 'modified', content: `100644:${file}` }
+      : { ...file, content: file.change === 'removed' ? null : `100644:${file.path}` },
+  ),
   asked: JSON.stringify([['docs/**'], ['modified']]),
 });
 
@@ -80,7 +87,7 @@ const record = (
   more: {
     gated?: string;
     role?: string;
-    files?: readonly string[];
+    files?: readonly Listed[];
     factory?: string;
     card?: string;
     loop?: { step: string; to: string };
@@ -561,7 +568,9 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     const id = 'ra-files-served';
     task(`t-${id}`, 'succeeded', DONE);
     record(id, { plan: `t-${id}`, implement: null }, { gated: 'plan', files: ['docs/a.md'] });
-    const item = { path: 'docs/a.md', change: 'modified', content: '100644:docs/a.md' };
+    const read = `/api/runs/${id}/steps/plan/gate/files/docs%2Fa.md`;
+    const at = { before: `${read}?at=abc123`, after: `${read}?at=def456` };
+    const item = { path: 'docs/a.md', change: 'modified', content: '100644:docs/a.md', kind: 'text', ...at };
     const files = (accepted: boolean) => ({ base: 'abc123', head: 'def456', items: [{ ...item, accepted }], message: null });
     assert.deepEqual((await gateOf(id))?.files, files(false));
     const decided = await answered(await send('GET', `/api/runs/${id}/decision`));
@@ -572,6 +581,23 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     );
     assert.equal((await answer(id, {})).status, 202, 'approving whole is a yes to each file');
     assert.deepEqual((await gateOf(id))?.files, files(true));
+  });
+
+  test('a removed file is listed with nothing to read after it, and an added one with nothing before', async () => {
+    const id = 'ra-files-ends';
+    task(`t-${id}`, 'succeeded', DONE);
+    const ends = [
+      { path: 'docs/gone.png', change: 'removed' },
+      { path: 'docs/new.png', change: 'added' },
+    ] as const;
+    record(id, { plan: `t-${id}`, implement: null }, { gated: 'plan', files: ends });
+    assert.deepEqual(
+      (await gateOf(id))?.files?.items.map((f) => [f.kind, f.before !== null, f.after !== null]),
+      [
+        ['image', true, false],
+        ['image', false, true],
+      ],
+    );
   });
 
   test('REFUSED: answers that name no listed file, a content it no longer has, or a no beside what belongs to a yes, writing nothing', async () => {

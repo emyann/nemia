@@ -75,6 +75,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'steps.file': { shape: 'bytes', why: 'a file a step wrote, served as its bytes, never as JSON' },
   'runs.baseFile': { shape: 'bytes', why: "a file of the run's repository at its base, served as its bytes, never as JSON" },
   'files.content': { shape: 'bytes', why: 'a kept file, served as its bytes, never as JSON' },
+  'steps.gateFile': { shape: 'bytes', why: 'a file a gate asks about, served as its bytes at one commit, never as JSON' },
   'steps.transcript': { shape: 'cursor', narrow: ['after', 'limit', 'last', 'kinds'] },
   'steps.transcriptStream': { shape: 'stream', why: 'sent one event at a time, never built as one answer' },
   'cards.listAll': LIST_BY_FIELD,

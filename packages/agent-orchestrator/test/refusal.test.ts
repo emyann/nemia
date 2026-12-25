@@ -256,10 +256,14 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * It is one more for `gate-files/gate-files.ts`, which files a gate still asks a yes for, which `status/status.ts` and
  * `workflow/validate.ts` read: pure, importing
  * nothing but types, `record/record.ts` and `workspace/index.ts`, which it loads already, and touching no disk.
+ *
+ * It is three more for the kind a gate's file is served with: `resource/index.ts`, `resource/file-type.ts`, the types by extension, and
+ * `resource/usage.ts`, which that face re-exports beside it: pure, touching no disk. `agent-orchestrator/workflow`, which reads
+ * `gate-files/gate-files.ts` too, is five more: those, and the `usage/usage.ts` and `money/money.ts` the run entry loaded already.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 365, effect: 15 },
-  'agent-orchestrator/workflow': { all: 291, effect: 15 },
+  'agent-orchestrator/run': { all: 368, effect: 15 },
+  'agent-orchestrator/workflow': { all: 296, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

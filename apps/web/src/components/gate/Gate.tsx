@@ -1,8 +1,8 @@
 /**
  * A step waiting at its gate, as the one component every place draws it with: who asks and what it cost, the step's one line, the files
- * it handed on, what there is to do, the questions, what it hands on, the budgets, the person's earlier answer, what the steps after it
- * wait for, then their word and the one press, with Send back beside it. The place says only which of those sections it draws
- * (`SECTIONS`), so no page composes a gate of its own.
+ * the gate asks a yes for, those the step handed on, what there is to do, the questions, what it hands on, the budgets, the person's
+ * earlier answer, what the steps after it wait for, then their word and the one press, with Send back beside it. The place says only which
+ * of those sections it draws (`SECTIONS`), so no page composes a gate of its own.
  *
  * Approve files the steps after the gate, each handed the words under `## Approved` (the CLI's `approve --message`), with the answers to
  * what the step asks, the caps the person changed and the changes they declined or, of those that widen access, accepted
@@ -12,7 +12,13 @@
  *
  * The recommended option of each question is chosen as the gate opens, so a person who agrees answers with the press; a question that
  * recommends none holds it. A send-back carries the answers once the person has changed one, and none until then: what they never touched
- * is not their word on a try they refuse. What was typed belongs to one try: the next one opens a gate of its own.
+ * is not their word on a try they refuse.
+ *
+ * At a gate that asks a yes for files the one press sends every answer together, and this alone says when it goes: it waits while a file
+ * is left, approves where each is accepted, and sends the work back where one is declined, with the words and no answer, budget or change
+ * beside them. Send back, until a file is declined or all are accepted, declines each not accepted. A viewer who cannot hold the gate's
+ * role reads all it asks and is given nothing to press (`useFileAnswers`). What was typed belongs to one try: the next one opens a gate
+ * of its own.
  */
 import { useContext, useState, type ReactNode } from 'react';
 import { type Question } from '../../lib/api/tries.ts';
@@ -29,7 +35,8 @@ import { QuestionSeries } from './Questions';
 import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import { when } from '../step/Facts';
 import { useApprove } from '../../lib/useApprove';
-import type { AskPlace, AskView } from '../../lib/askStands';
+import { useFileAnswers } from '../../lib/useFileAnswers';
+import { thingsNote, type AskPlace, type AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';
 import { budgetsGiven, GateBudgetRows, GateBudgetTable, type Amounts, type GateBudgets, type GivenBudget } from './GateBudgets';
 import { acceptedOf, declinedOf, GateChangeRows, keyOf, unansweredOf, widens, type GateChanges, type Unchecked } from './GateChanges';
@@ -38,6 +45,7 @@ import { GateAnswer } from './GateAnswer';
 import { GateFiles } from './GateFiles';
 import { GateHandsOn } from './GateHandsOn';
 import { GateHead } from './GateHead';
+import { GateOwed } from './GateOwed';
 import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateToDo } from './GateToDo';
@@ -87,12 +95,20 @@ export function Gate(props: GateProps) {
 const nextOf = (run: RunDetail, step: string) =>
   run.graph.edges.filter((e) => (e.kind === 'after' || e.kind === 'route') && e.from === step).map((e) => e.to);
 
-/** Why Approve waits, a line each: the questions not answered, the caps with no amount, and the changes that widen access unanswered. */
-const approveWaits = (left: readonly string[], unread: readonly string[], open: readonly string[]) => [
+/**
+ * Why Approve waits, a line each: the files left or not read, the questions not answered, the caps with no amount, and the changes that
+ * widen access unanswered.
+ */
+const approveWaits = (files: FileAnswers, left: readonly string[], unread: readonly string[], open: readonly string[]) => [
+  ...(files.left > 0 ? [`Files left: ${files.left}`] : []),
+  ...(files.files && files.files.message !== null ? ['Files not read yet'] : []),
   ...(left.length > 0 ? [`Not answered: ${left.join(' · ')}`] : []),
   ...(unread.length > 0 ? [`No amount above $0 for: ${unread.join(' · ')}`] : []),
   ...(open.length > 0 ? [`Say yes or no to what widens access: ${open.join(' · ')}`] : []),
 ];
+
+/** What the person has answered of the gate's files. */
+type FileAnswers = ReturnType<typeof useFileAnswers>;
 
 /** What the questions' section says beside its heading. */
 const decideNote = (questions: readonly Frozen<Question>[]) => {
@@ -101,8 +117,11 @@ const decideNote = (questions: readonly Frozen<Question>[]) => {
   return questions.some((q) => recommendedOf(q).length > 0) ? `${count} · its picks are marked` : count;
 };
 
-/** The questions the step asks, or that it asks none. */
-function Decide({ questions, draft, onDraft }: { questions: readonly Frozen<Question>[]; draft: Draft; onDraft: (next: Draft) => void }) {
+type DecideProps = { questions: readonly Frozen<Question>[]; asksFiles: boolean; draft: Draft; onDraft: (next: Draft) => void };
+
+/** The questions the step asks, or that it asks none: said of a gate that asks a yes for no file, since one that does asks something. */
+function Decide({ questions, asksFiles, draft, onDraft }: DecideProps) {
+  if (asksFiles && questions.length === 0) return null;
   return (
     <GateSection name="decide" title="Decide" note={decideNote(questions)}>
       {questions.length > 0 && (
@@ -112,6 +131,67 @@ function Decide({ questions, draft, onDraft }: { questions: readonly Frozen<Ques
       )}
     </GateSection>
   );
+}
+
+/** What hears a person's answers; none for a viewer who may not answer the gate, who reads what it asks. */
+type Hears = {
+  onChanges: (unchecked: Unchecked, accepted: Unchecked) => void;
+  onDraft: (next: Draft) => void;
+  onAmounts: (next: Amounts) => void;
+} | null;
+
+/** What the gate asks to be done and changed, and its questions: each with its answer, or read only with no control. */
+function Asked({ run, step, so, hears, asksFiles }: { run: string; step: StepView; so: AnswersSoFar; hears: Hears; asksFiles: boolean }) {
+  const { questions, draft, changes, unchecked, accepted } = so;
+  const things = asksOf(step.stepAsks, 'do');
+  if (hears === null)
+    return (
+      <>
+        {things.length > 0 && (
+          <GateSection name="to-do" title="To do" note={thingsNote(things) ?? undefined}>
+            <ul className="space-y-4">
+              {things.map((ask) => (
+                <li key={ask.name} className="min-w-0">
+                  <DoRow ask={ask} />
+                </li>
+              ))}
+            </ul>
+          </GateSection>
+        )}
+        {changes.length > 0 && (
+          <div className="pb-5">
+            <GateChangeRows step={step.name} changes={changes} proposed />
+          </div>
+        )}
+        {questions.length > 0 && (
+          <GateSection name="decide" title="Questions">
+            <QuestionSeries questions={questions} headed={false} />
+          </GateSection>
+        )}
+      </>
+    );
+  return (
+    <>
+      {changes.length + things.length > 0 && (
+        <GateToDo
+          things={things}
+          at={{ run, step: step.name, try: step.current?.try ?? 1 }}
+          changes={changes}
+          unchecked={unchecked}
+          accepted={accepted}
+          onAnswer={hears.onChanges}
+        />
+      )}
+      <Decide questions={questions} asksFiles={asksFiles} draft={draft} onDraft={hears.onDraft} />
+    </>
+  );
+}
+
+/** The budgets the step proposes, in fields, or read only with no control; nothing where it proposes none. */
+function Budgets({ step, so, hears }: { step: string; so: AnswersSoFar; hears: Hears }) {
+  if (so.budgets === null) return null;
+  if (hears === null) return <GateBudgetRows step={step} budgets={so.budgets} />;
+  return <GateBudgetTable budgets={so.budgets} amounts={so.amounts} onAmounts={hears.onAmounts} />;
 }
 
 /** The changes as the press reads them: what each does, and how it stands as the person has answered so far. */
@@ -156,83 +236,140 @@ function GateWaits({ waits }: { waits: readonly AskView[] }) {
   );
 }
 
-/** The gate of one try: what the person has answered so far, and what each press sends of it. */
+/** What a person answers with, each its own request, and what the api has taken of them, null while it has taken none. */
+function useSending(run: string, step: string) {
+  const answered = useContext(Answered);
+  const approval = useApprove(run, step, { onApproved: () => answered?.() });
+  const declining = useApprove(run, step, { onApproved: () => answered?.() });
+  const sendBack = useAsk(run, step, () => undefined);
+  const answer = approval.data ?? declining.data;
+  const taken = answer
+    ? takenOf(answer.sentBack ?? { approved: answer.try }, step)
+    : sendBack.data
+      ? takenOf({ asked: sendBack.data, step }, step)
+      : null;
+  return { approval, declining, sendBack, taken };
+}
+
+/** What the gate asks and what the person has answered so far, its files apart. */
+type AnswersSoFar = {
+  questions: readonly Frozen<Question>[];
+  draft: Draft;
+  /** Whether the person changed an answer, so a send-back carries them. */
+  touched: boolean;
+  budgets: Frozen<GateBudgets> | null;
+  amounts: Amounts;
+  changes: Frozen<GateChanges>;
+  unchecked: Unchecked;
+  accepted: Unchecked;
+  waits: readonly AskView[];
+};
+
+/** Send back, as the gate offers it: none once its files are answered so that the press says all. */
+function backOf(step: string, { questions, draft, touched }: AnswersSoFar, owed: FileAnswers, sending: ReturnType<typeof useSending>) {
+  const { files } = owed.body;
+  if (files === undefined) {
+    const said = { step, to: step, questions, draft: touched ? draft : {} };
+    return {
+      waits: sendBackWaits(said),
+      bare: sendBackBody({ ...said, mode: 'continue', objection: '' }).answers !== undefined,
+      modes: true,
+      sending: sending.sendBack,
+      onSend: (objection: string, mode: RetryMode) => sending.sendBack.mutate(sendBackBody({ ...said, mode, objection })),
+    };
+  }
+  if (owed.press === 'approve' || owed.declined) return null;
+  return {
+    waits: owed.writing,
+    bare: false,
+    modes: false,
+    sending: sending.declining,
+    onSend: (objection: string) => sending.declining.mutate({ files, message: objection }),
+  };
+}
+
+/** The person's word and the one press: what it says, what it waits on and what it sends of all they answered. */
+function GateSays({
+  step,
+  so,
+  owed,
+  sending,
+}: {
+  step: string;
+  so: AnswersSoFar;
+  owed: FileAnswers;
+  sending: ReturnType<typeof useSending>;
+}) {
+  const { questions, draft, changes, unchecked, accepted } = so;
+  const { given, unread } = budgetsGiven(so.budgets, so.amounts);
+  const open = new Set(unansweredOf(changes, unchecked, accepted));
+  const titles = (which: ReadonlySet<string>) => changes.filter((c) => which.has(keyOf(c))).map((c) => c.title);
+  const declines = owed.press === 'send-back';
+  return (
+    <GateWord
+      step={step}
+      press={pressOf(questions.length > 0, pressChanges(changes, unchecked, accepted), so.waits)}
+      files={owed.press}
+      waits={declines ? [] : approveWaits(owed, unanswered(questions, draft), unread, titles(open))}
+      declined={declines ? [] : titles(unchecked)}
+      sending={declines ? sending.declining : sending.approval}
+      onPress={(words) => {
+        if (declines) return sending.declining.mutate({ ...owed.body, ...(words.trim() ? { message: words } : {}) });
+        const body = approvalBody(questions, draft, words, given, declinedOf(changes, unchecked), acceptedOf(changes, accepted));
+        return sending.approval.mutate({ ...body, ...owed.body });
+      }}
+      back={backOf(step, so, owed, sending)}
+    />
+  );
+}
+
+/** The gate of one try: what the person has answered so far, and what the api has taken of it. */
 function GateOfTry({ run, step, place, onClose, now }: GateProps) {
   const questions = askedIn(step.closeout);
   const budgets = step.gate?.budgets?.from === 'proposed' ? step.gate.budgets : null;
   const changes = step.gate?.changes ?? [];
-  const things = asksOf(step.stepAsks, 'do');
   const waits = asksOf(step.stepAsks, 'wait');
   const [draft, setDraft] = useState<Draft>(() => recommendedDraft(questions, {}));
   const [touched, setTouched] = useState(false);
   const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
   const [accepted, setAccepted] = useState<Unchecked>(new Set());
   const [amounts, setAmounts] = useState<Amounts>({});
-  const answered = useContext(Answered);
-  const approval = useApprove(run.id, step.name, { onApproved: () => answered?.() });
-  const sendBack = useAsk(run.id, step.name, () => undefined);
+  const sending = useSending(run.id, step.name);
+  const owed = useFileAnswers(step);
   const ticking = useNow(30_000);
   const part = stepPartOf(run, step.name, now ?? new Date(ticking), undefined, useUnchecked());
-  if (approval.isSuccess) return <GateTaken step={step.name} taken={takenOf({ approved: approval.data.try }, step.name)} />;
-  if (sendBack.isSuccess) return <GateTaken step={step.name} taken={takenOf({ asked: sendBack.data, step: step.name }, step.name)} />;
+  if (sending.taken) return <GateTaken step={step.name} taken={sending.taken} />;
 
   const shows = SECTIONS[place];
-  const { given, unread } = budgetsGiven(budgets, amounts);
-  const press = pressOf(questions.length > 0, pressChanges(changes, unchecked, accepted), waits);
-  const open = new Set(unansweredOf(changes, unchecked, accepted));
-  const said = { step: step.name, to: step.name, questions, draft: touched ? draft : {} };
+  const so = { questions, draft, touched, budgets, amounts, changes, unchecked, accepted, waits };
+  const hears: Hears =
+    owed.may === 'yes'
+      ? {
+          onChanges: (no, yes) => {
+            setUnchecked(no);
+            setAccepted(yes);
+          },
+          onDraft: (next) => {
+            setDraft(next);
+            setTouched(true);
+          },
+          onAmounts: setAmounts,
+        }
+      : null;
   return (
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
         <GateTop run={run} step={step} place={place} head={part.head} onClose={onClose} />
+        {owed.files && <GateOwed files={owed.files} answers={owed.answers} onAnswers={hears && owed.setAnswers} />}
         {shows.has('files') && <GateFiles run={run.id} step={step} />}
-        {changes.length + things.length > 0 && (
-          <GateToDo
-            things={things}
-            at={{ run: run.id, step: step.name, try: step.current?.try ?? 1 }}
-            changes={changes}
-            unchecked={unchecked}
-            accepted={accepted}
-            onAnswer={(no, yes) => {
-              setUnchecked(no);
-              setAccepted(yes);
-            }}
-          />
-        )}
-        <Decide
-          questions={questions}
-          draft={draft}
-          onDraft={(next) => {
-            setDraft(next);
-            setTouched(true);
-          }}
-        />
+        <Asked run={run.id} step={step} so={so} hears={hears} asksFiles={owed.files !== null} />
         {shows.has('hands-on') && part.gave !== 'none' && (
           <GateHandsOn run={run.id} step={step} gave={part.gave} next={nextOf(run, step.name)} />
         )}
-        {budgets && <GateBudgetTable budgets={budgets} amounts={amounts} onAmounts={setAmounts} />}
+        <Budgets step={step.name} so={so} hears={hears} />
         {shows.has('answer') && <GateAnswer step={step} />}
         <GateWaits waits={waits} />
-        <GateWord
-          step={step.name}
-          press={press}
-          waits={approveWaits(
-            unanswered(questions, draft),
-            unread,
-            changes.filter((c) => open.has(keyOf(c))).map((c) => c.title),
-          )}
-          declined={changes.filter((c) => unchecked.has(keyOf(c))).map((c) => c.title)}
-          approving={approval}
-          onApprove={(words) =>
-            approval.mutate(approvalBody(questions, draft, words, given, declinedOf(changes, unchecked), acceptedOf(changes, accepted)))
-          }
-          back={{
-            waits: sendBackWaits(said),
-            bare: sendBackBody({ ...said, mode: 'continue', objection: '' }).answers !== undefined,
-            sending: sendBack,
-            onSend: (objection, mode) => sendBack.mutate(sendBackBody({ ...said, mode, objection })),
-          }}
-        />
+        {hears && <GateSays step={step.name} so={so} owed={owed} sending={sending} />}
       </section>
     </Body>
   );
@@ -340,11 +477,16 @@ function GateTaken({ step, taken }: { step: string; taken: { named: string; said
  *
  * An approval is about the gated step, and what follows it is filed. A send-back is about the step whose try was asked for.
  *
- * @param taken what the api took: an approval, or an ask for a try of some step
+ * @param taken what the api took: an approval, an ask for a try of some step, or the step and try declined files sent the work back to
  * @param step the gated step
  */
-export const takenOf = (taken: { approved: number } | { asked: { try: number; stopFirst: boolean }; step: string }, step: string) =>
-  'approved' in taken ? { named: step, said: `approved try ${taken.approved}` } : { named: taken.step, said: askedSaid(taken.asked) };
+export const takenOf = (
+  taken: { approved: number } | { asked: { try: number; stopFirst: boolean }; step: string } | { try: number; step: string },
+  step: string,
+) => {
+  if ('approved' in taken) return { named: step, said: `approved try ${taken.approved}` };
+  return { named: taken.step, said: askedSaid('asked' in taken ? taken.asked : { try: taken.try, stopFirst: false }) };
+};
 
 /**
  * A gated step's gate as a word, for its facts: approved, awaiting approval, or where it holds — once the step has signed off.

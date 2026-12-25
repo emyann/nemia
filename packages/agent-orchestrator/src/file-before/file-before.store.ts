@@ -15,7 +15,8 @@ import type { PathAt } from '../place/place.ts';
 import type { Place } from '../place/place.store.ts';
 import { artifactsDir } from '../record/record.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
-import { typeOf, type StepArtifact } from '../resource/files.store.ts';
+import { typeOf } from '../resource/index.ts';
+import type { StepArtifact } from '../resource/files.store.ts';
 import { beforeBy, beforeNameOf, beforesTaken } from './file-before.ts';
 
 /** How long the place is given to say what the base holds, each time it is asked, in ms: past it a picture has no before at the base. */

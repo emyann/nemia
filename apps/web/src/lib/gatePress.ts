@@ -4,6 +4,7 @@
  * (`pressWords`).
  */
 import type { GatePress, PressOf, StandingOf } from '../../contracts/gate-press.contract.ts';
+import type { FilesPress } from './gateOwed.ts';
 
 export type { GatePress } from '../../contracts/gate-press.contract.ts';
 
@@ -39,9 +40,12 @@ const listed = (acts: readonly string[]) => (acts.length > 1 ? `${acts.slice(0, 
 /**
  * The words of the press, around the count it carries out, which rolls when an answer changes it: `Approve and file`, 2, `cards`, and
  * `Approve, file`, 2, `cards and hold` where it holds what comes next. A press that carries out nothing has no count and no words after it.
+ * One that declines a file sends the work back, and does nothing else.
  * @param press What the press does (`pressOf`).
+ * @param files What it does of the files the gate asks about (`filesPress`).
  */
-export const pressWords = (press: GatePress) => {
+export const pressWords = (press: GatePress, files: FilesPress = 'approve') => {
+  if (files === 'send-back') return { before: 'Send back', count: null, after: '' };
   const approves = press.answers ? ['Answer', 'approve'] : ['Approve'];
   if (press.act === 'none') return { before: listed([...approves, ...(press.holds ? ['hold'] : [])]), count: null, after: '' };
   const [act, one] = press.act === 'file' ? ['file', 'card'] : ['make', 'change'];

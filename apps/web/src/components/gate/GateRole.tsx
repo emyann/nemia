@@ -15,6 +15,7 @@ import { ACCESS_KEY, bindRole, roleBindingQuery, usersQuery } from '@/lib/api/ro
 import { whoamiQuery } from '@/lib/api/tokens';
 import { namespaceOf } from '@/lib/factories';
 import type { Frozen } from '@/lib/frozen';
+import { mayAnswer } from '@/lib/gateOwed';
 import { runsMoved } from '@/lib/runWrites';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { cn } from '@/lib/utils';
@@ -224,7 +225,7 @@ export function GateRole({
   const keepFocus = () => {
     if (document.activeElement === document.body) line.current?.focus({ preventScroll: true });
   };
-  const holds = me !== undefined && holders?.some((one) => one.kind === 'Group' || (one.kind === 'User' && one.name === me)) === true;
+  const holds = me !== undefined && holders !== undefined && mayAnswer(holders, me) === 'yes';
   return (
     <div
       ref={line}

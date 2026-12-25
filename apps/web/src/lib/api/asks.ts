@@ -112,6 +112,9 @@ export const askSendBack = (namespace: string, runId: string, step: string, mess
  * from the proposal, each `{ step, usd }`: the api hands them to the package's `approve()`, which writes the proposal's caps with these
  * over them into the approval, or refuses one, and nothing is approved. Left out where the person changed none.
  *
+ * With `files`, an answer to each file the gate asks about, at the content it was seen at: a declined one approves nothing and sends the
+ * work back, and `sentBack` says to which step and try.
+ *
  * On a loop out of rounds it takes the loop's work as it stands, as the CLI's `approve` of a loop does: `message` is then required, why
  * the work is good enough with its findings open, and the package refuses it missing or empty.
  *
@@ -119,7 +122,7 @@ export const askSendBack = (namespace: string, runId: string, step: string, mess
  * @param namespace The namespace of the run: its factory's, `default` for a run of none.
  * @param runId The run's id.
  * @param step The step waiting at its gate, or the loop's step out of rounds.
- * @param how The approval's words, the answers to the step's questions, and the caps changed at the gate.
+ * @param how The approval's words, the answers to the step's questions, the caps changed at the gate, and the answers to its files.
  */
 export const approveStep = (
   namespace: string,
@@ -131,11 +134,12 @@ export const approveStep = (
     budgets?: readonly { step: string; usd: number }[];
     declined?: readonly { node: string; name: string }[];
     accepted?: readonly { node: string; name: string }[];
+    files?: RunApprove['files'];
   },
 ) =>
   runs
     .approve(namespace, runId, step, how, "The approval may be written: look at the step on the run's page before approving again.")
-    .then(({ try: n, at, message, file }) => ({ try: n, at, message, file }));
+    .then(({ try: n, at, message, file, sentBack }) => ({ try: n, at, message, file, ...(sentBack === undefined ? {} : { sentBack }) }));
 
 /**
  * Say that a thing a step asks a person to do is done, or open it again, as the CLI's `condition` does (`PUT …/conditions/:ask`): the api

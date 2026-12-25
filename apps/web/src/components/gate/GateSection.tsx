@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
  * @param props.quiet Whether the heading is said to a screen reader alone, for a section whose lines speak for themselves.
  * @param props.yours Whether the heading is in the ink of what waits on a person.
  * @param props.note The words beside its heading.
+ * @param props.action What stands at the end of the heading's row, under it where the two do not fit.
  */
 export function GateSection({
   name,
@@ -20,6 +21,7 @@ export function GateSection({
   quiet = false,
   yours = false,
   note,
+  action,
   children,
 }: {
   name: string;
@@ -27,6 +29,7 @@ export function GateSection({
   quiet?: boolean;
   yours?: boolean;
   note?: ReactNode;
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -44,6 +47,7 @@ export function GateSection({
             {note}
           </Body>
         )}
+        {action !== undefined && <div className="ml-auto">{action}</div>}
       </div>
       {children}
     </section>

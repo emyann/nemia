@@ -1227,7 +1227,7 @@
     },
     {
       "term": "File owed",
-      "meaning": "a file the run's branch changed that its gate asks about and nobody accepted at its present content (`filesOwed`, `packages/agent-orchestrator/src/gate-files/gate-files.ts`).",
+      "meaning": "a file the run's branch changed that its gate asks about and nobody accepted at its present content (`filesOwed`, `packages/agent-orchestrator/src/gate-files/gate-files.ts`); served with the addresses it is read at `before` and `after`, at the two commits the gate compared (`packages/agent-orchestrator/src/gate-files/gate-file.verb.ts`).",
       "type": "FileOwed"
     },
     {

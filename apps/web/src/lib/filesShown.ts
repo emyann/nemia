@@ -1,5 +1,6 @@
 /**
- * What the look's files frame is handed of a step's files, in the step's panel, at its gate and in the viewer's sheet: how each file is
+ * What the look's files frame is handed of a step's files, in the step's panel, at its gate and in the viewer's sheet, and of the files
+ * a gate asks about (`owedFiles`, `lib/gateOwed.ts`): how each file is
  * shown (`fileShown`, proved by `contracts/files-shown.contract.ts`), their order, which one an address names, a pair's name and the
  * line that counts them. Which picture is the before of which is the api's answer (`before`, `beforeOf`), never read from a name here.
  * Pure.
@@ -11,6 +12,12 @@ import { extensionOf, viewerOf } from './viewers.ts';
 
 /** A file the api serves: its name, its link and its kind. */
 export type ServedFile = Extract<StepArtifact, { url: string }>;
+
+/** What is read of a file served to say how it is shown: its size is only its reader's, so a file listed with none is shown too. */
+type ServedFacts = Omit<ServedFile, 'size'>;
+
+/** What is read of any file. */
+type FileFacts = ServedFacts | StepArtifact;
 
 /** A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read. */
 export type FramedFile = {
@@ -39,14 +46,14 @@ export const fileShown: FileShownOf = (file, place) => {
 };
 
 /** The viewer that draws a file: by the kind the api serves it as and its name's extension; none for one it does not serve. */
-const viewerOfFile = (file: StepArtifact) => viewerOf({ kind: 'url' in file ? file.kind : null, extension: extensionOf(fileKey(file)) });
+const viewerOfFile = (file: FileFacts) => viewerOf({ kind: 'url' in file ? file.kind : null, extension: extensionOf(fileKey(file)) });
 
 /** Where the api serves the before of a picture, or null where it serves none. */
-const beforeOfFile = (file: StepArtifact) =>
+const beforeOfFile = (file: FileFacts) =>
   viewerOfFile(file) === 'picture' && file.before !== undefined && 'url' in file.before ? file.before : null;
 
 /** The file whose pair shows `file`, its before, or undefined where none of `files` does. */
-const afterOf = (files: readonly StepArtifact[], file: StepArtifact) =>
+const afterOf = <F extends FileFacts>(files: readonly F[], file: F) =>
   file.beforeOf === undefined || beforeOfFile(file) !== null || viewerOfFile(file) !== 'picture'
     ? undefined
     : files.find((other) => fileKey(other) === file.beforeOf && beforeOfFile(other) !== null);
@@ -74,13 +81,13 @@ export function pairNameOf(after: string, before: string) {
 const RANK = { picture: 0, text: 1, json: 2 } as const;
 
 /** Where a file stands in that order. */
-const rankOf = (file: ServedFile) => {
+const rankOf = (file: ServedFacts) => {
   const viewer = viewerOfFile(file);
   return viewer === 'picture' || viewer === 'json' ? RANK[viewer] : RANK.text;
 };
 
 /** A served file as the frame takes it. */
-function framedOf(file: ServedFile) {
+function framedOf(file: ServedFacts) {
   const said = { id: fileKey(file), name: file.name, says: file.says ?? null };
   const before = beforeOfFile(file);
   if (before)
@@ -91,13 +98,14 @@ function framedOf(file: ServedFile) {
 /**
  * A step's files as they are drawn: those in the frame, pictures first and then texts, each kind in the order given; the served ones the
  * frame cannot show there, each a chip; and those the api does not serve, each a line.
- * @param files The files, in the closeout's order.
+ * @param files The files, in the closeout's order, or the gate's.
  * @param place Where they are drawn: a panel leaves JSON to a chip, the viewer reads it last.
  */
-export function filesShown(files: readonly StepArtifact[], place: FilesPlace) {
-  const framed: ServedFile[] = [];
-  const chips: ServedFile[] = [];
-  const lines: StepArtifact[] = [];
+export function filesShown<F extends FileFacts>(files: readonly F[], place: FilesPlace) {
+  type Served = Extract<F, { url: string }>;
+  const framed: Served[] = [];
+  const chips: Served[] = [];
+  const lines: F[] = [];
   for (const file of files) {
     const shown = fileShown(
       {
@@ -110,8 +118,8 @@ export function filesShown(files: readonly StepArtifact[], place: FilesPlace) {
     );
     if (shown === 'in-its-pair') continue;
     if (!('url' in file)) lines.push(file);
-    else if (shown === 'chip') chips.push(file);
-    else framed.push(file);
+    else if (shown === 'chip') chips.push(file as Served);
+    else framed.push(file as Served);
   }
   return { framed: framed.sort((a, b) => rankOf(a) - rankOf(b)).map(framedOf) as readonly FramedFile[], chips, lines };
 }

@@ -4,18 +4,28 @@
  */
 import type { DecisionFile } from 'objects';
 
-/** Where a file's before is, in words after its path: nothing more for a file the closeout named too. */
+/**
+ * Where a file's before is, in words after its path: nothing more for a file the closeout named too. A path alone made no pair, whether it
+ * could not be read or another file has it.
+ */
 const whereOf = (before: NonNullable<DecisionFile['before']>) => {
-  if (!('from' in before)) return ' (not found)';
+  if (!('from' in before)) return ' (not paired)';
   return before.from === 'base' ? " at the run's base" : '';
 };
 
-/** A before the closeout named too is printed under its after, by the path its step named it by and with its own sentence. */
+/**
+ * A before the closeout named too is printed under its after, by the path its step named it by, with its own sentence and the before its
+ * step wrote of it, which made no pair.
+ */
 function beforeLines(file: DecisionFile, files: readonly DecisionFile[]) {
   const { before } = file;
   if (before === undefined) return [];
   const named = files.find((f) => f.beforeOf !== undefined && f.beforeOf === file.relativePath);
-  return [`  before: ${named?.path ?? before.path}${whereOf(before)}`, ...(named?.says === undefined ? [] : [`    ${named.says}`])];
+  return [
+    `  before: ${named?.path ?? before.path}${whereOf(before)}`,
+    ...(named?.says === undefined ? [] : [`    ${named.says}`]),
+    ...(named?.before === undefined ? [] : [`    before: ${named.before.path}${whereOf(named.before)}`]),
+  ];
 }
 
 /**

@@ -703,7 +703,7 @@ const CLOSEOUT_PRINTED: readonly {
     said: ['values:', '  pull request: https://example.test/pr/1'],
   },
   {
-    what: 'each file it handed on with its sentence under it, then its before: at the base, not found, or a file it named, said there and not again',
+    what: 'each file it handed on with its sentence under it, then its before: at the base, not paired, or a file it named, said there and not again',
     read: {
       try: 2,
       unreadable: null,
@@ -726,11 +726,34 @@ const CLOSEOUT_PRINTED: readonly {
     under: [
       ['  web/card.png', '    The title wraps.'],
       ['    The title wraps.', "    before: web/card.png at the run's base"],
-      ['  lone.png', '    before: gone.png (not found)'],
+      ['  lone.png', '    before: gone.png (not paired)'],
       ['  /f/x-after.png', '    before: /f/x-before.png'],
       ['    before: /f/x-before.png', '      As it was.'],
     ],
     lines: 11,
+  },
+  {
+    what: 'a before another file already has as not paired, and the before of a file that is itself a before under that one',
+    read: {
+      try: 2,
+      unreadable: null,
+      closeout: {
+        ...bare,
+        artifacts: [
+          { path: 'c.png', relativePath: 'c.png', before: { path: 'b.png', from: 'closeout', url: '/b' } },
+          { path: 'b.png', relativePath: 'b.png', says: 'The second cut.', before: { path: 'a.png' }, beforeOf: 'c.png' },
+          { path: 'a.png', relativePath: 'a.png' },
+          { path: 'd.png', relativePath: 'd.png', before: { path: 'b.png' } },
+        ],
+      },
+    },
+    said: ['artifacts:', '  a.png'],
+    under: [
+      ['  c.png', '    before: b.png'],
+      ['      The second cut.', '      before: a.png (not paired)'],
+      ['  d.png', '    before: b.png (not paired)'],
+    ],
+    lines: 10,
   },
   {
     what: "each reply to a finding, its answer on the finding's line and its why on the line under it",

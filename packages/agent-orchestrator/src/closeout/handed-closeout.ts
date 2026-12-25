@@ -9,8 +9,8 @@ import type { BeforeFrom, Outcome } from 'objects';
 
 /**
  * A file as a later step reads it in `closeout.json`: its absolute path, the sentence its step said of it, and its before. A `before` of
- * the `closeout` is by absolute path, one at the `base` by its path from the repository's root, and one that could not be read is the path
- * its step wrote alone.
+ * the `closeout` is by absolute path, one at the `base` by its path from the repository's root, and one that made no pair, since it could
+ * not be read or another file has it, is the path its step wrote alone.
  */
 export type HandedFile = { path: string; says: string | null; before: { path: string; from?: BeforeFrom } | null };
 

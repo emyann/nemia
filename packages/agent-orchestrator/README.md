@@ -1316,7 +1316,7 @@ refused: the picture stays single and shows the path as the step wrote it, and n
 absolute path in the step's files directory has no path in the repository, so no before at the base but one its step names.
 
 One function reads the facts and lays the pairs, `filesPaired`, and every reader takes them from it: `before` on the after (`path`,
-`from`, which is `closeout` or `base`, and `url`; `path` alone where it could not be read) and `beforeOf` on a before the closeout named.
+`from`, which is `closeout` or `base`, and `url`; `path` alone, as the step wrote it, where it could not be read or another file has it) and `beforeOf` on a before the closeout named.
 They are the step's read of the api where its files are asked (`pairedTries`), `nemia step`, `nemia decide` and the `closeout.json`
 handed to the next step. It asks the run's place once for the sizes at the base, and once more for the bytes of the pictures whose size
 is the same there, whatever their number; the run object, the lists and the watches ask nothing for it. A place that is not heard within

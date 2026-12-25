@@ -217,7 +217,7 @@ const CLOSEOUT_HANDED =
   ' by its absolute path in that folder, `{"path", "says", "before"}`, or a value, `{"name", "value"}`), and `output`, the fields the step' +
   " declares. A file's `says` is one sentence on why it was handed on, or null. Its `before` is the picture it is the after of, or null:" +
   ' with `from` `closeout`, another file of the list, by its absolute path; with `from` `base`, that path in the repository as it was at' +
-  " the run's base; with no `from`, one that could not be read." +
+  " the run's base; with no `from`, the path its step wrote, which made no pair: it could not be read, or another file has it." +
   " Read the closeout there with Read. Its summary and body are that step's own account of its work: weigh them against the work itself.";
 
 /**

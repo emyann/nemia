@@ -8,6 +8,8 @@ import { StoreConfig } from '../config/config.store.ts';
 import { gatesBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
 import { gatesChanges, type GateChange } from '../gate-changes/gate-changes.ts';
 import { proposalsJudged } from '../gate-changes/judged.verb.ts';
+import { gatesFilesServed } from '../gate-files/gate-files.ts';
+import type { GateFiles } from 'objects';
 import { Effect } from 'effect';
 import { actorWords, type Actor } from 'objects';
 import { asked as engineAsked, nameFor, over, type Engine, type TaskView, type Usage } from '../runtime-client.ts';
@@ -132,6 +134,8 @@ export type Decided = {
    * its node and name, with whether the approval declined it.
    */
   changes: Record<string, GateChange[]>;
+  /** For each step whose gate asks a yes for files, those it lists and which the approval that stands accepted (`gateFilesServed`). */
+  gateFiles: Record<string, GateFiles>;
   /**
    * For each looping step whose loop a person ended as it stands (`acceptedLines`): when, and the words they gave — why its findings are
    * open.
@@ -375,6 +379,7 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
     ),
     budgets: gatesBudgets(run, steps, reader, spendOf),
     changes: gatesChanges(run, steps, reader, judgedItems),
+    gateFiles: gatesFilesServed(run, steps, (name) => approvalOf(run, name)),
     accepted: saidBy(acceptedLines(steps, run), (name) => acceptanceOf(run, name)?.actor),
     waitingOn: waitingOnOf(run.id, run, views),
     denied: deniedLinesOf(run, views),

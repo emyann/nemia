@@ -8,6 +8,7 @@
 import { Invalid } from '../refusal/refusal.ts';
 import type { StatusCause } from 'objects';
 import type { HarnessPrompt } from '../agents/agents.ts';
+import type { GateFiles } from '../../contracts/gate-files.contract.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
 import type { CausePlaced, CausesAnswered } from '../../contracts/file-causes.contract.ts';
 import type {
@@ -315,6 +316,11 @@ export type StepSpec = {
    * and never without it. Absent: a gate whoever may approve a run's step answers, or no gate.
    */
   gateRole?: string;
+  /**
+   * The files the step's gate asks a yes for, each, off `gate: { files: { paths, changes } }`: beside `gate`, which is then `true`, with or
+   * without `gateRole`. The gate then holds the run only while a file its branch changed is not accepted at its present content.
+   */
+  gateFiles?: GateFiles;
   /**
    * The handoffs this node reads, each by the name of the thing and never the node that made it, handed in its brief under
    * `## From <producer>`, as data. Only what the producer's `output:` declares travels — never its summary, needs or artifacts. The

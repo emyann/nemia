@@ -6,6 +6,7 @@ import { readable } from './asked.ts';
 import { declared } from './declared.ts';
 import { answered, answeredNow, type Asking, type Reply } from './git.ts';
 import { beside } from './verbs/beside.ts';
+import { changed } from './verbs/changed.ts';
 import { clone } from './verbs/clone.ts';
 import { exported } from './verbs/export.ts';
 import { follow } from './verbs/follow.ts';
@@ -35,6 +36,7 @@ const VERBS: { readonly [V in PlaceVerb]: (request: PlaceRequests[V]) => Asking<
   handoff,
   read,
   report,
+  changed,
   standing,
   trial,
   inventory,

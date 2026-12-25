@@ -182,6 +182,8 @@ is moved behind with `cause: 'merge'` and runs again once the loop is verified a
 said with it, pointed to `nemia decide`, which says how the branch merges by hand. With words (`--message`), the work is sent back even then: the target is
 handed them under `## Sent back`, and the reviewer the commits since the head it read (`mergeTaken`, `contracts/merge-taken.contract.ts`). While a merge is asked, `nemia retry --round` and
 `nemia approve` of its loop out of rounds are refused, since either would drop it; `nemia decide` offers the merge wherever the verb would take it.
+A no at a gate that asks for files (`gate: { files }`) sends the work back by the same ask, which then carries the gate and the files accepted (`src/gate-files/answers.verb.ts`). The files are
+the place's to read: its `changed` answers each one the branch changed since the commit it shares with its base, with its content.
 A check that waits on a condition is judged again by the tick once that condition is written again (`conditionRejudged`,
 `contracts/condition-rejudged.contract.ts`): the program that writes it never asks a try, which is a person's.
 

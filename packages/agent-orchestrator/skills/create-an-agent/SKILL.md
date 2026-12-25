@@ -135,7 +135,8 @@ own `skills:`: the session gets the agent's, then the step's, each once. The age
 A step is a job on the Agent SDK: it cannot wait inside a conversation. To ask, it signs off `blocked` with its questions; the person
 answers on the board or with `wf retry <run> <step> --message "…"`, and the same session continues with the answers as its next turn.
 Say so in the body of an agent that interviews, and gate the step whose closeout a person must accept (`gate: true`, or
-`gate: { role: <name> }` where only who holds that role may accept it). A job's last
+`gate: { role: <name> }` where only who holds that role may accept it, or `gate: { files: { paths, changes } }` where a person
+says yes to each file the branch changed, and to nothing else). A job's last
 turn is its sign-off: an agent that runs long commands (the e2e) is told to run them in the foreground or wait on them, never to sign
 off with one running (an engineer's first web build once signed off before its e2e ended). A closeout signed `blocked` is read on its
 own, so an agent that asks in rounds carries everything settled so far in each one: an interviewer's third round once dropped its earlier

@@ -161,6 +161,10 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     return asked.length ? [{ step, asks: asked }] : [];
   });
   const changes = judged.waitingOnYou.flatMap((step) => (decided.changes[step] ? [{ step, changes: decided.changes[step] }] : []));
+  const gateFiles = judged.waitingOnYou.flatMap((step) => {
+    const files = decided.gateFiles[step];
+    return files === undefined ? [] : [{ step, files }];
+  });
   const home = yield* StoreRoot;
   const files = yield* filesWaiting(home, run, decided, judged.waitingOnYou);
   const loaded = skillsDecided(home, at, decided);
@@ -184,6 +188,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     ...(questions.length ? { questions } : {}),
     ...(asks.length ? { asks } : {}),
     ...(changes.length ? { changes } : {}),
+    ...(gateFiles.length ? { gateFiles } : {}),
   };
   return { run, decision, decided, touched: read.touched, results: read.results } satisfies DecisionRead;
 });

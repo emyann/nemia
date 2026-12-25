@@ -121,16 +121,19 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
   });
 
 /**
- * The steps of `next`, for a run that has started, with each gate that names a role as the run froze it: an edit of the workflow takes no
- * run past an answer that is the role's to give, whether its step was filed, is a condition nobody files, or is still to come. A gate that
+ * The steps of `next`, for a run that has started, with each gate that names a role as the run froze it, the files it asks about or that it
+ * asks about none among it: an edit of the workflow takes no run past an answer that is the role's to give, whether its step was filed, is
+ * a condition nobody files, or is still to come. A gate that
  * names no role takes the new content.
  * @param frozen The steps the run froze.
  * @param next The steps the run would hold next.
  */
 export const gatesKept = (frozen: readonly StepSpec[], next: readonly StepSpec[]) =>
   next.map((step) => {
-    const gateRole = frozen.find((was) => was.name === step.name)?.gateRole;
-    return gateRole !== undefined ? { ...step, gate: true as const, gateRole } : step;
+    const was = frozen.find((held) => held.name === step.name);
+    if (was?.gateRole === undefined) return step;
+    const { gateFiles: _, ...rest } = step;
+    return { ...rest, gate: true as const, gateRole: was.gateRole, ...(was.gateFiles === undefined ? {} : { gateFiles: was.gateFiles }) };
   });
 
 /**

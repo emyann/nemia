@@ -3286,6 +3286,30 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   `dev-planned-build` gate their plan at nothing: a folder decides for every run of it, and a plan that reads one way should start
   implement at once. Say `--gate plan`, or `gate: plan` on the card, for the run that should wait. Their `ship` is gated, as every
   `dev*` folder's is: the run's end is a person's every time.
+- **A gate of files asks a yes for each file the run's branch changed**, and stops nothing where none is owed. `gate: { files: { paths:
+  [docs/**], changes: [modified, removed] } }` names globs from the root of the repository and any of `modified`, `removed` and `added`,
+  each a list or one text split on spaces, beside a `role` or without one. The pass reads the branch itself (`readGateFiles`,
+  `src/gate-files/gate-files.verb.ts`), through the place's `changed`, from the commit the branch shares with its base, so neither a
+  closeout nor a merge of the base adds to the list. It reads once the step is done on its own work, and again when the branch moves. Where
+  the place does not answer, the gate holds and says why, and no answer is taken until it does. Which files are owed, which answers stand
+  and whether an approval still covers the branch are proved by `contracts/gate-files.contract.ts`. `--gate <step>` at a start asks for the
+  closeout too, so it always stops.
+  - *The answers.* `wf approve <run> <step>` is a yes to every file listed. `--accept-file <path>` answers one, and then each listed file needs
+    an answer; `--decline-file <path>=<words>` alone is a no to that one and a yes to the rest. `wf retry <run> <step> --message
+    "<words>"` is a no to every file listed. One no approves nothing: the work goes back by the ask `wf refresh --base --message` writes, to the
+    step the loop before the gate goes back to, or to the gated step where no loop stands before it. No round is spent. Until a pass files it, `wf approve <run>
+    <step> --off` takes it back, the yeses given with it too. A no is taken while the gate waits: of an approved one, take the approval back first.
+  - *Which branch.* The gated step's own, or, for a `command` node, the branch of the step whose workspace it runs in. A pass that cannot
+    read where the branches stand asks for the files again.
+  - *What is kept.* A yes is of a path and its content, a removal being one, and is kept on the gated step's record (`filesAccepted`) once
+    its approval is spent or its send-back filed. After a rework the gate lists only what is not accepted at its present content.
+  - *A branch that moves after the yes.* An approval that covers what the branch holds now stands; one that does not is spent, and the gate
+    opens again for the rest.
+  - *What it does not do yet.* **It does not stop a merge already under way**: a landing that does not check the commit the gate judged
+    (`head`, on the gate as it is served) can merge a file changed between two passes. **A rename is a removal and an addition**: with `added`
+    left out, the new path is not asked about, and lands unasked.
+  - *Where it may stand.* On a `step` or a `command` node that works on the run's branch, outside every loop; a `command` node needs a loop
+    before it to send work back to. Anything else is refused as the workflow is read (`validateGateFiles`).
 - **What it holds, on every pass.** A gated step that signs off — verified by its check first, where it has one — reads `awaiting
   approval`, and nothing after it is filed, whatever its closeout says, until an approval of the try it is on is on disk. It stops
   what follows as a step signed off `blocked` does: the run's outcome is `waiting`; `wf get runs` names it waiting on you as `approve
@@ -5435,6 +5459,7 @@ holding a concurrency slot forever.
 | `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the teardown sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
+| `src/gate-files/gate-files.ts` | a gate that asks a yes for files — pure: which are owed, which answers are refused, what they accept and decline, and whether an approval still covers the branch; read off the branch by `gate-files.verb.ts`, answered by `answers.verb.ts` |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/base-file/base-file.ts` | what a read of a file at a run's base comes to — pure, proved by `contracts/base-file.contract.ts`: the file served, or the one reason it is not (`baseFileVerdict`) |
 | `src/file-before/file-before.ts` | which file is the before of a picture a closeout named — pure, proved by `contracts/file-before.contract.ts`: what decides it (`beforeBy`), which claims are kept, one before for one after (`beforesTaken`), and the `x-before` name of an `x-after` (`beforeNameOf`) |

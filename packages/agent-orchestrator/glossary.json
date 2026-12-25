@@ -106,6 +106,18 @@
             {
               "path": "packages/agent-orchestrator/src/trust/trust.ts",
               "why": "the word's own sense: a person accepts a prompt of trust"
+            },
+            {
+              "path": "packages/agent-orchestrator/contracts/gate-files.contract.ts",
+              "why": "the answer to one file a gate lists, `accept` beside `decline`: not the former verb"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/gate-files/gate-files.ts",
+              "why": "the answer to one file a gate lists, `accept` beside `decline`: not the former verb"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/gate-files/answers.verb.ts",
+              "why": "`--accept-file` and `--decline-file` answer one file a gate lists: not the former verb"
             }
           ]
         }
@@ -251,7 +263,7 @@
     },
     {
       "term": "Gate",
-      "meaning": "a property of a step: nothing after it is started until it is approved, by whoever may approve a run's step, or, where the gate names a role, by who holds that role alone.",
+      "meaning": "a property of a step: nothing after it is started until it is approved, by whoever may approve a run's step, or, where the gate names a role, by who holds that role alone. A gate that names files stops only while one is owed a yes.",
       "see": {
         "label": "A gate",
         "href": "/workflows/#a-gate"
@@ -1207,6 +1219,21 @@
       "term": "Gate's role",
       "meaning": "the role a step's gate names (`gate: { role }`): who holds it is whoever a binding gives a rule that lets it answer the gate and names the role, and always the owner, by the built-in `system:gates`; never a holder of admin for being one. Read as each answer comes, never frozen with the run (`gateAnswerOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
       "type": "GateAnswerOf"
+    },
+    {
+      "term": "Gate's files",
+      "meaning": "the files a step's gate asks a yes for (`gate: { files }`): path globs, and which changes of a file need one, modified, removed or added. The list is read from the run's branch, never from a closeout (`packages/agent-orchestrator/src/gate-files/gate-files.verb.ts`).",
+      "type": "GateFiles"
+    },
+    {
+      "term": "File owed",
+      "meaning": "a file the run's branch changed that its gate asks about and nobody accepted at its present content (`filesOwed`, `packages/agent-orchestrator/src/gate-files/gate-files.ts`).",
+      "type": "FileOwed"
+    },
+    {
+      "term": "Accepted file",
+      "meaning": "a path and the content it had when a person said yes to it at a gate, a removal being a content of its own; kept on the gated step for the run (`filesAccepted`, `packages/agent-orchestrator/src/record/record.model.ts`), so it is asked again only once its content changes.",
+      "type": "FileAt"
     },
     {
       "term": "Gate reach",

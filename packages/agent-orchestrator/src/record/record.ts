@@ -6,6 +6,7 @@
  * (`RunStore`). Pure: `record.store.ts` reads and writes the record.
  */
 import type { JoinedPart } from '../../contracts/parts-joined.contract.ts';
+import type { FileAt, GateFilesRead } from '../../contracts/gate-files.contract.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
 import type { PictureHeld } from '../filed/pictures/pictures.ts';
 import type { Verdict } from '../check/index.ts';
@@ -186,7 +187,7 @@ export type PrunedFiles = { at: string; bytes: number };
  * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
  * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`answersFor`); absent where it
  * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where
- * none. `actor`: who
+ * none. `files`: at a gate that lists files, each it accepts at its content; absent at any other. `actor`: who
  * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote.
  *  */
 export type Approval = {
@@ -197,6 +198,7 @@ export type Approval = {
   budgets?: Record<string, number>;
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];
+  files?: readonly FileAt[];
   actor?: Actor;
 };
 
@@ -492,6 +494,15 @@ export type StepRecord = {
    * dropped with it. A step with one reads `unsigned`.
    */
   asksRead?: { taskId: string; refused: Readonly<Record<string, string>> };
+  /**
+   * The files the step's gate still asks a yes for, as a pass last read them off the run's branch (`readGateFiles`): the task and the
+   * commit they were read for, and what the gate asked then (`asked`). Read again once any of the three is another. Gone with the try.
+   */
+  gateFiles?: GateFilesRead & { readonly asked: string };
+  /** Why the run's place did not say what the branch changed, for the task the step is on: the gate holds until it does. */
+  gateFilesUnread?: { taskId: string; message: string };
+  /** The files a person accepted at the step's gate, each at its content: kept for the run, whatever try the step is on. */
+  filesAccepted?: readonly FileAt[];
   /**
    * The agent and skill revisions the step's current try was filed on (`stepPins`): what a step that has landed says it ran on, which the
    * board reads beside the run's own pins once a refresh has moved those past it. Written at each filing, so a try filed again says the

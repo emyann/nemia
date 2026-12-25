@@ -804,7 +804,7 @@ export function renderStep(step: StepDraft) {
 
 /**
  * The pair a key whose value is a map writes, or `undefined` for a key that is not one (`routes`, `route`, `checks`, `checkFailurePolicy`,
- * and a `gate` that names a role).
+ * and a `gate` that names a role or files).
  * @param step The step to write.
  * @param key The key.
  */
@@ -817,10 +817,16 @@ function mapPairOf(step: StepDraft, key: NodeKey) {
   if (key === 'checkFailurePolicy') return pair(policyDrafted(step.name, step.checkFailurePolicy), checkFailurePolicyWritten);
   if (key === 'gate') {
     const gate = gateDrafted(step.name, step.gate);
-    return typeof gate === 'object' ? pair(gate, ({ role }) => ({ role })) : undefined;
+    return typeof gate === 'object' ? pair(gate, gateWritten) : undefined;
   }
   return undefined;
 }
+
+/** A gate's map as a file writes it: its role, the files it asks a yes for, or both. */
+const gateWritten = ({ role, files }: Exclude<ReturnType<typeof gateDrafted>, true | undefined>) => ({
+  ...(role === undefined ? {} : { role }),
+  ...(files === undefined ? {} : { files: { paths: files.paths, changes: files.changes } }),
+});
 
 /** The value of `key` the step's own file holds: its own denies alone for `disallowedTools`, its agent's left to it (`ownDenies`). */
 const ownValue = (step: StepDraft, key: NodeKey) =>
@@ -1025,11 +1031,16 @@ function checksDrafted(step: string, drafted: unknown) {
   return checksOf(step, undefined, typeof read === 'string' ? read : JSON.stringify(read), true);
 }
 
-/** The keys a step's `gate:` line gives it: its gate, and the role that answers it where the line names one. */
+/** The keys a step's `gate:` line gives it: its gate, and the role that answers it and the files that need a yes, where it names them. */
 function gateKeysOf(step: string, line: string | undefined) {
   const gate = gateOf(step, line);
   if (gate === undefined) return {};
-  return (gate === true ? { gate } : { gate: true, gateRole: gate.role }) satisfies Pick<StepSpec, 'gate' | 'gateRole'>;
+  if (gate === true) return { gate } satisfies Pick<StepSpec, 'gate'>;
+  return {
+    gate: true,
+    ...(gate.role === undefined ? {} : { gateRole: gate.role }),
+    ...(gate.files === undefined ? {} : { gateFiles: gate.files }),
+  } satisfies Pick<StepSpec, 'gate' | 'gateRole' | 'gateFiles'>;
 }
 
 /**

@@ -755,6 +755,61 @@ const REPORT: readonly Walk[] = [
   },
 ];
 
+const CHANGED: readonly Walk[] = [
+  {
+    name: 'a branch changed one file, removed one, added one and moved one: each path once with its content, a move as two, by path',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area, { 'a.txt': 'one\n', 'gone.txt': 'g\n', 'old name.txt': 'moved\n', 'same.txt': 's\n' });
+      side.world.branch(root, 'work', {
+        'a.txt': 'two\n',
+        'gone.txt': null,
+        'old name.txt': null,
+        'new/é name.txt': 'moved\n',
+        'z.txt': 'z\n',
+      });
+      return side.place.askNow('changed', { repo: root, onto: 'main', branch: 'work' });
+    },
+    says: {
+      answer: {
+        base: 'commit-1',
+        files: [
+          { change: 'modified', content: '100644:commit-2', path: 'a.txt' },
+          { change: 'removed', content: null, path: 'gone.txt' },
+          { change: 'added', content: '100644:commit-3', path: 'new/é name.txt' },
+          { change: 'removed', content: null, path: 'old name.txt' },
+          { change: 'added', content: '100644:commit-4', path: 'z.txt' },
+        ],
+        tip: 'commit-5',
+      },
+    },
+  },
+  {
+    name: 'a file the base brought in by a merge is no change of the branch, and a branch at its base changed nothing',
+    walk: (side, area) => {
+      const { root, work } = forked(side, area);
+      const merged = cut(side, area, root, 'merged', 'work', ['main']);
+      const ask = (branch: string) => {
+        const { files } = answerOf(side.place.askNow('changed', { repo: root, onto: 'main', branch }));
+        return files.map(({ path, change }) => `${change} ${path}`);
+      };
+      return { work: work !== '', merged: ask(merged.name), base: ask('main') };
+    },
+    says: { base: [], merged: ['added b.txt'], work: true },
+  },
+  {
+    name: 'a branch or a base the repository lacks, and a folder that is no directory, are refused',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area);
+      return [
+        side.place.askNow('changed', { repo: root, onto: 'main', branch: 'nowhere' }),
+        side.place.askNow('changed', { repo: root, onto: 'nowhere', branch: 'main' }),
+        side.place.askNow('changed', { repo: path.join(area, 'none'), onto: 'main', branch: 'main' }),
+      ];
+    },
+    says: [{ refused: true }, { refused: true }, { refused: true }],
+  },
+];
+
 const STANDING: readonly Walk[] = [
   {
     name: 'every branch and its commit; a branch at its base is on it, with no work past it',
@@ -1395,6 +1450,7 @@ export const WALKS: { readonly [V in PlaceVerb]: readonly Walk[] } = {
   handoff: HANDOFF,
   read: READ,
   report: REPORT,
+  changed: CHANGED,
   standing: STANDING,
   trial: TRIAL,
   inventory: INVENTORY,

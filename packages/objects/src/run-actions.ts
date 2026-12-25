@@ -15,6 +15,7 @@ import { Actor } from './token.ts';
 import { describedNumber } from './meta.ts';
 import { ChatSpeaker } from './nemia.ts';
 import { RunDrift } from './run.ts';
+import { Answers, TakenBack } from './run-approve.ts';
 import { Paused } from './server-api.ts';
 import { ConditionReason, StepCondition } from './run-step.ts';
 import {
@@ -39,31 +40,6 @@ const NotBlank = Schema.String.check(NOT_BLANK);
 
 /** A text that is not blank, saying what it is: its description before its check, which drops one set after it. */
 const notBlank = (description: string) => Schema.String.annotate({ description }).check(NOT_BLANK);
-
-/**
- * A person's answers to the questions a step's closeout asks: the question, the options chosen, their own words, and whether none of its
- * options fits (`none`), the way out every question offers, which no agent writes. Its description says
- * what each key is matched against, for a caller that reads the schema alone (the MCP port's tools): the questions as the run's decision
- * lists them (`Decidable`'s `questions`, decide.ts).
- */
-const Answers = Schema.Array(
-  Schema.Struct({
-    question: Schema.String.annotate({ description: "The question's title, word for word, as the run's decision lists it." }),
-    chose: Strings.annotate({
-      description: 'The labels of the options chosen, never their letters; several only where the question takes several.',
-    }),
-    own: Schema.optionalKey(Schema.String.annotate({ description: "The person's own words, beside a choice or instead of one." })),
-    none: Schema.optionalKey(
-      Schema.Boolean.annotate({ description: "True where none of the question's options fits: chose stays empty, own may say why." }),
-    ),
-  }),
-).annotate({
-  description:
-    "One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): " +
-    "question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where " +
-    'the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its ' +
-    'options fits, with chose empty and own, if given, saying why.',
-});
 
 /**
  * The identifier of a start's input in a JSON Schema's definitions (`$defs`), by which a reader of a tool's input finds each key that hands
@@ -340,12 +316,6 @@ export const RunRetry = Schema.Struct({
 }).annotate({ identifier: 'RunRetry' });
 export type RunRetry = typeof RunRetry.Type;
 
-/** When and by whom a person took an ask back (`--off`): it is set aside under the run's asks' done/, never deleted. */
-const TakenBack = Schema.Struct({
-  at: Schema.String.annotate({ description: 'When the ask was taken back.' }),
-  actor: Schema.optionalKey(Actor),
-});
-
 /**
  * What an ask of a try answers, taken and not yet done: the try asked for, the ask's file and whether the tick stops a blocked session
  * first; or, of a round, the looping step and the round. `hint` names the spelling to send where the body said a former one.
@@ -354,7 +324,11 @@ export const RunAsked = Schema.Struct({
   try: Schema.optionalKey(Schema.Finite.annotate({ description: 'The try asked for; absent for a round.' })),
   file: Schema.String.annotate({ description: "The ask's name in its run, runs/<id>/asks/<name>; the next pass acts on it." }),
   stopFirst: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether the tick stops a blocked session first.' })),
-  step: Schema.optionalKey(Schema.String.annotate({ description: 'The looping step, for a round.' })),
+  step: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The looping step, for a round; or the step the work went back to, for a retry at a gate that lists files.',
+    }),
+  ),
   round: Schema.optionalKey(Schema.Finite.annotate({ description: 'The round asked for, for a round.' })),
   budget: Schema.optionalKey(Schema.Finite.annotate({ description: 'The raise of the cap the ask carries, in dollars; absent for none.' })),
   hint: Schema.optionalKey(Schema.String.annotate({ description: 'The spelling to send, where the body said a former one (nudge).' })),
@@ -370,128 +344,6 @@ export const RunAsked = Schema.Struct({
   ),
 }).annotate({ identifier: 'RunAsked' });
 export type RunAsked = typeof RunAsked.Type;
-
-/** The changes an approval answers by name, each by its applying node and its name in that node's list. */
-const ChangesNamed = Schema.Array(
-  Schema.Struct({
-    node: Schema.String.annotate({ description: 'The applying node whose list holds the item.' }),
-    name: Schema.String.annotate({ description: "The item's name in that list." }),
-  }),
-).annotate({
-  description:
-    'The changes the person names at the gate, each by its applying node and its name in that list; each one named is listed behind the gate.',
-});
-
-/**
- * An approval of a step at its gate, as `nemia approve` makes one: the words with it, the answers to its questions, the caps it sets, the
- * changes it declines. Or,
- * with `off: true` and none of those, the approval of a step that stands approved while nothing it approved has been filed, taken back
- * (`nemia approve <run> <step> --off`).
- */
-export const RunApprove = Schema.Struct({
-  off: Schema.optionalKey(
-    Schema.Boolean.annotate({
-      description:
-        'Takes back the approval of a step that stands approved while nothing it approved has been filed (--off), with none of the keys below.',
-    }),
-  ),
-  message: Schema.optionalKey(
-    Schema.String.annotate({ description: 'The words given with the approval, which the steps after it are told.' }),
-  ),
-  answers: Schema.optionalKey(Answers),
-  budgets: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        step: Schema.String.annotate({ description: 'The step the cap is set on.' }),
-        usd: Schema.Finite.annotate({ description: "The step's cap, in dollars." }),
-      }),
-    ).annotate({
-      description: 'The caps the approval sets on the steps after it, each a step and its dollars.',
-    }),
-  ),
-  declined: Schema.optionalKey(
-    ChangesNamed.annotate({
-      description: 'The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.',
-    }),
-  ),
-  accepted: Schema.optionalKey(
-    ChangesNamed.annotate({
-      description:
-        'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.',
-    }),
-  ),
-}).annotate({ identifier: 'RunApprove' });
-export type RunApprove = typeof RunApprove.Type;
-
-/**
- * What an approval answers: the step, the try approved, when, the words, and the approval's file; and, as `nemia approve` prints it,
- * whether it ended a loop out of rounds (`loop`), what the next tick files because of it (`next`), and each cap it set (`caps`), above
- * the step's own budget in the workflow or not. Of an approval taken back (`off`), the approval as it was given, its file where it was
- * set aside in the run's `done/`, and when and by whom it was taken back (`takenBack`).
- */
-export const RunApproved = Schema.Struct({
-  step: Schema.String.annotate({ description: 'The step approved.' }),
-  try: Schema.Finite.annotate({ description: 'The try approved.' }),
-  at: Schema.String.annotate({ description: 'When it was approved.' }),
-  message: Schema.NullOr(Schema.String).annotate({ description: 'The words given with it; null for none.' }),
-  file: Schema.String.annotate({
-    description:
-      "The approval's name in its run, runs/<id>/asks/<name>; of one taken back, its name among the run's spent asks, runs/<id>/asks/done/<name>.",
-  }),
-  actor: Schema.optionalKey(Actor),
-  loop: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether it ended a loop out of rounds.' })),
-  next: Schema.optionalKey(
-    Schema.Literals(['step', 'waiting', 'nothing']).annotate({
-      description: 'What the next tick files because of it: a step, nothing yet while it waits, or nothing.',
-    }),
-  ),
-  caps: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        step: Schema.String.annotate({ description: 'The step the cap was set on.' }),
-        usd: Schema.Finite.annotate({ description: "The step's cap, in dollars." }),
-        above: Schema.Boolean.annotate({ description: "Whether the cap is above the step's own budget in the workflow." }),
-        workflow: Schema.NullOr(Schema.Finite).annotate({
-          description: "The step's own budget in the workflow, in dollars; null where it has none.",
-        }),
-      }),
-    ).annotate({
-      description:
-        "Each cap it set: the step, its dollars, and whether that is above the step's own budget in the workflow (null where it has none).",
-    }),
-  ),
-  declined: Schema.optionalKey(
-    ChangesNamed.annotate({
-      description: 'The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.',
-    }),
-  ),
-  accepted: Schema.optionalKey(
-    ChangesNamed.annotate({
-      description:
-        'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.',
-    }),
-  ),
-  hold: Schema.optionalKey(
-    Schema.Struct({
-      runs: Strings.annotate({ description: 'The runs it waits for, each until it succeeds.' }),
-      cards: Strings.annotate({ description: 'The cards it waits for, each until its work succeeds.' }),
-    }).annotate({
-      description:
-        'The hold the approval put on the run, until every wait the step asks is met: nemia hold <run> --off lifts it by hand; absent where it put none.',
-    }),
-  ),
-  takenBack: Schema.optionalKey(
-    TakenBack.annotate({
-      description: "When and by whom the approval, or a loop's acceptance, was taken back (--off); absent for one given.",
-    }),
-  ),
-  stray: Schema.optionalKey(
-    Schema.Literal(true).annotate({
-      description: "Of a take-back, true where what was set aside at the gate's key read as no approval: a stray record, kept as it was.",
-    }),
-  ),
-}).annotate({ identifier: 'RunApproved' });
-export type RunApproved = typeof RunApproved.Type;
 
 /**
  * Words said to a step's running session, as `nemia say` says them, and `from`, retired: who wrote them is the caller the request's

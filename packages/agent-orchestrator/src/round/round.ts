@@ -5,6 +5,7 @@
  */
 import { filedOn } from '../pinned/pinned.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
+import { filesKept } from '../gate-files/gate-files.ts';
 import { DEFAULT_ROUNDS, type StepSpec } from '../step/step.ts';
 import {
   andList,
@@ -148,7 +149,8 @@ const sentBackBy = ({ merge, actor }: Round) => {
  * Every step of the loop moves its try behind it, `cause: 'round'` — `cause: 'merge'` on a merge, which spends no round — and keeps its
  * workspace and branch. The target's place is taken
  * by the task just filed, which continues its session. Every other step's is left unfiled, for `assess` to file once what it waits on is
- * verified — a new session, under its next try's id (`stepTaskId`). So the looping step's closeout that asked for the round is behind it,
+ * verified — a new session, under its next try's id (`stepTaskId`). On work sent back from a gate that lists files, each accepted there is
+ * kept on the gated step (`filesKept`). So the looping step's closeout that asked for the round is behind it,
  * and a pass that reads the record after this files no second round. A cap a person raised with the round is kept on each step it was
  * raised for, in force from its next try (`budgetOf`).
  *
@@ -168,7 +170,16 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
   const next = { ...run.steps };
   const cause: TryCause = r.by === 'merge' ? 'merge' : 'round';
   for (const name of looping ? loopSpan(steps, looping) : []) {
-    const { check, tries = [], handedOff: _, filesRead: __, asksRead: ___, ...rest } = run.steps[name] ?? { taskId: null };
+    const {
+      check,
+      tries = [],
+      handedOff: _,
+      filesRead: __,
+      asksRead: ___,
+      gateFiles: ____,
+      gateFilesUnread: _____,
+      ...rest
+    } = run.steps[name] ?? { taskId: null };
     const raised = r.budget !== undefined && r.raise?.includes(name) ? { budget: r.budget } : {};
     const over: EarlierTry[] = rest.taskId
       ? [{ taskId: rest.taskId, ...(check ? { check } : {}), cause, ...sentBackBy(r), ...raised }]
@@ -178,8 +189,20 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
   if (r.by === 'merge' && looping) {
     for (const { step, act } of followersOf(steps, run, looping, () => false)) {
       if (act !== 'moved') continue;
-      const { check, tries = [], handedOff: _, filesRead: __, asksRead: ___, taskId, ...rest } = run.steps[step.name] ?? { taskId: null };
-      next[step.name] = { ...rest, taskId: null, tries: [...tries, { taskId, ...(check ? { check } : {}), cause, ...sentBackBy(r) }] };
+      const {
+        check,
+        tries = [],
+        handedOff: _,
+        filesRead: __,
+        asksRead: ___,
+        gateFiles: ____,
+        gateFilesUnread: _____,
+        taskId,
+        ...rest
+      } = run.steps[step.name] ?? { taskId: null };
+      const over: EarlierTry = { taskId, ...(check ? { check } : {}), cause, ...sentBackBy(r) };
+      const yes = r.merge?.files?.gate === step.name ? r.merge.files.accepted : [];
+      next[step.name] = filesKept({ ...rest, taskId: null, tries: [...tries, over] }, yes);
     }
   }
   return { ...next, [r.target]: { ...(next[r.target] ?? { taskId: null }), ...filed } } satisfies Run['steps'] as Run['steps'];
@@ -213,6 +236,7 @@ export const roundBriefed = (r: Round, looping: StepSpec) => ({
           sha: r.merge.sha,
           ...(r.merge.conflicts ? { conflicts: r.merge.conflicts } : {}),
           ...(r.merge.message === undefined ? {} : { message: r.merge.message }),
+          ...(r.merge.files === undefined ? {} : { gate: r.merge.files.gate }),
         },
       }
     : {}),

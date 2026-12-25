@@ -15,6 +15,7 @@ import { loopSpan } from '../src/workflow/validate.ts';
 import { declaredOutput } from '../src/closeout/closeout.ts';
 import { closeoutRefusals } from '../src/question/question.ts';
 import { checksPhase } from '../src/check/checks-due.ts';
+import type { GateFiles, GateFilesRead } from './gate-files.contract.ts';
 import { approved, approvedBefore, gated } from './laws.ts';
 
 /** Where a step stands, as `standing` takes and answers it: its own status, and the one a person reads. */
@@ -64,6 +65,17 @@ const TRIED_FROM: readonly string[] = ['unsigned', 'failed (check)', 'failed', '
 /** The word of a step whose task the engine has no record of, as a list of strings for the reason `TRIED_FROM` is one. */
 const LOST: readonly string[] = ['lost'];
 
+/**
+ * Whether a step's gate asks a yes for files alone (`gate: { files }`, `gateFiles`), and not for the whole closeout besides, as a run
+ * started with a gate at the step does.
+ */
+const asksFilesAlone = (step: StepSpec & { readonly gateFiles?: GateFiles }, run: Run) =>
+  step.gateFiles !== undefined && !(run.gates ?? []).includes(step.name);
+
+/** Whether a pass read the files the gate asks about for the task the step is on, and none is owed a yes. */
+const noFileOwed = (record: { readonly taskId: string | null; readonly gateFiles?: GateFilesRead } | undefined) =>
+  record?.gateFiles !== undefined && record.gateFiles.taskId === record.taskId && record.gateFiles.owed.length === 0;
+
 export const overItsCap = assume(overBudget, { pure: true });
 export const askedForARound = assume(askedAgain, { pure: true });
 export const theLoopsSteps = assume(loopSpan, { pure: true });
@@ -111,15 +123,21 @@ const standingSpec = spec<Stands>({
     },
     aGateHoldsASignedStep: {
       description:
-        'A gated step that signed off on its own work awaits approval until the try it is on is approved, but where it asked for a round, was approved before it was filed, or is held at its budget',
+        'A gated step that signed off on its own work awaits approval until the try it is on is approved, but where its gate asks for files alone and none is owed a yes, it asked for a round, was approved before it was filed, or is held at its budget. Files not read yet hold it',
       condition: ({ input: [step, run, , c], output }) =>
         !gated(step, run) ||
         (output.own !== 'verified' && output.own !== 'unverified') ||
         approved(run, step.name) ||
         approvedBefore(run, step.name) ||
         askedAgain(step, run, c) ||
+        (asksFilesAlone(step, run) && noFileOwed(run.steps[step.name])) ||
         output.status === 'awaiting approval' ||
         output.status === 'over budget',
+    },
+    aGateOfFilesHoldsNothingWhereNoneIsOwed: {
+      description: 'A gate that asks for files alone holds nothing where a pass read them for the try and none is owed a yes: no stop',
+      condition: ({ input: [step, run], output }) =>
+        !asksFilesAlone(step, run) || !noFileOwed(run.steps[step.name]) || output.status !== 'awaiting approval',
     },
     anOldEndingIsNotHeldAfter: {
       description:

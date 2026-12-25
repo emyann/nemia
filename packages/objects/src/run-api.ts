@@ -16,8 +16,6 @@ import { Run, RunList } from './run.ts';
 import { RunResend, RunResent } from './card.ts';
 import { RunDecision } from './decide.ts';
 import {
-  RunApprove,
-  RunApproved,
   RunAsked,
   RunCancelled,
   RunConditionWrite,
@@ -44,6 +42,7 @@ import {
   RunStart,
   RunStarted,
 } from './run-actions.ts';
+import { RunApprove, RunApproved } from './run-approve.ts';
 
 /**
  * The query of a list of runs: a list's (`listQuery`), and `fieldSelector`, the runs in one state, in Kubernetes' spelling:
@@ -200,7 +199,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     params: runParams,
     payload: RunRefresh,
     success: takenLater(RunRefreshed),
-    error: runActionErrors,
+    error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
     "Brings the run onto its workflow's newest revision, or merges its base into its branch, as the RunRefresh body asks. Answers RunRefreshed with a 202: the drift it found, or the merge it asked of the looping step.",
@@ -283,7 +282,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Asks for another try or round of the step, written as a file the next pass acts on. Answers RunAsked with a 202: the ask's file and what it asked for.",
+    "Asks for another try or round of the step, written as a file the next pass acts on. Of a step waiting at a gate that lists files, past a loop, it declines each with the message and sends the loop's work back. Answers RunAsked with a 202: the ask's file and what it asked for.",
   ),
   HttpApiEndpoint.post('approve', '/api/namespaces/:namespace/runs/:name/steps/:step/approve', {
     params: runStepParams,
@@ -292,7 +291,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. Answers RunApproved with a 202: the approval written, its file and what follows it.',
+    'Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. At a gate that lists files, files answers each by name: any decline approves nothing and sends the work back. Answers RunApproved with a 202: the approval written, its file and what follows it, or where the work was sent back to.',
   ),
   HttpApiEndpoint.post('route', '/api/namespaces/:namespace/runs/:name/steps/:step/route', {
     params: runStepParams,

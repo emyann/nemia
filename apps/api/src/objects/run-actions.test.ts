@@ -25,7 +25,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { askText, cardText, keepSteps, markerText, plantAsk, plantRun, testPlace } from 'agent-orchestrator/testing';
-import { TABLE_ACCEPT } from 'objects';
+import { type Decidable, TABLE_ACCEPT } from 'objects';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { OBJECT_BODY_LIMIT } from './serve.ts';
@@ -57,6 +57,19 @@ const FLOW = path.join(root, 'ra-flow');
 for (const name of ['plan', 'implement', 'nudged', 'talk', 'review'])
   write(path.join(FLOW, `${name}.md`), `---\nkind: step\nplace: git\n---\n${name} it.\n`);
 
+/** The `gate: { files }` of a step whose gate asks about files, none for one that asks about none. */
+const gateFilesOf = (files: readonly string[] | undefined) =>
+  files === undefined ? {} : { gateFiles: { paths: ['docs/**'], changes: ['modified'] } };
+
+/** What a pass read for a gate that asks about `files`, each modified. */
+const filesRead = (taskId: string | null, files: readonly string[]) => ({
+  taskId,
+  base: 'abc123',
+  head: 'def456',
+  owed: files.map((file) => ({ path: file, change: 'modified', content: `100644:${file}` })),
+  asked: JSON.stringify([['docs/**'], ['modified']]),
+});
+
 /**
  * A run's record: its steps, each its task or none, `gate: true` on `gated`'s, in `factory` where one is named, started from the inbox card
  * `card` where one is named, and `loop`'s step looping back to the step it names, after it.
@@ -64,7 +77,14 @@ for (const name of ['plan', 'implement', 'nudged', 'talk', 'review'])
 const record = (
   id: string,
   steps: Record<string, string | null>,
-  more: { gated?: string; role?: string; factory?: string; card?: string; loop?: { step: string; to: string } } = {},
+  more: {
+    gated?: string;
+    role?: string;
+    files?: readonly string[];
+    factory?: string;
+    card?: string;
+    loop?: { step: string; to: string };
+  } = {},
 ) =>
   plantRun(
     root,
@@ -85,11 +105,18 @@ const record = (
           name,
           after: more.role !== undefined && name !== more.gated ? [more.gated ?? ''] : [],
           body: `${name} it.`,
-          ...(name === more.gated ? { gate: true, ...(more.role === undefined ? {} : { gateRole: more.role }) } : {}),
+          ...(name === more.gated
+            ? { gate: true, ...(more.role === undefined ? {} : { gateRole: more.role }), ...gateFilesOf(more.files) }
+            : {}),
           ...(name === more.loop?.step ? { after: [more.loop.to], loop: more.loop.to } : {}),
         })),
       ),
-      steps: Object.fromEntries(Object.entries(steps).map(([name, taskId]) => [name, { taskId }])),
+      steps: Object.fromEntries(
+        Object.entries(steps).map(([name, taskId]) => [
+          name,
+          { taskId, ...(name === more.gated && more.files !== undefined ? { gateFiles: filesRead(taskId, more.files) } : {}) },
+        ]),
+      ),
       ...(more.factory ? { factory: more.factory } : {}),
       ...(more.card ? { from: { inbox: more.card } } : {}),
     }),
@@ -482,6 +509,89 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     assert.equal((await answer('ra-signed', { message: 'Go.' })).status, 202, 'the owner is taken with nobody bound');
     await refused(await answer('ra-signed', { off: true }, admin));
     assert.equal((await gateOf('ra-signed'))?.approval?.actor?.user, 'owner', 'the approval still stands');
+  });
+
+  test('at a gate that lists files, a caller without the role accepts, declines, sends back and takes back nothing, and a holder is taken', async () => {
+    const id = 'ra-files-signed';
+    task(`t-${id}`, 'succeeded', DONE);
+    record(id, { plan: `t-${id}`, implement: null }, { gated: 'plan', role: 'signer', files: ['docs/a.md', 'docs/b.md'] });
+    const accept = { files: ['docs/a.md', 'docs/b.md'].map((file) => ({ path: file, answer: 'accept' })) };
+    const decline = { files: [{ path: 'docs/b.md', answer: 'decline', message: 'no' }] };
+    await refused(await answer(id, accept, admin));
+    await refused(await answer(id, decline, admin));
+    await refused(await answer(id, { mode: 'continue', message: 'Again.' }, admin, 'retry'));
+    assert.deepEqual([askText(root, id, 'approve-plan-1'), askText(root, id, 'retry-plan-2')], [undefined, undefined]);
+    await bind();
+    const back = await answered(await answer(id, decline, signer));
+    assert.deepEqual([back.status, back.body.sentBack], [202, { step: 'plan', try: 2 }]);
+    assert.equal(askText(root, id, 'approve-plan-1'), undefined, 'a file declined approves nothing');
+    await refused(await answer(id, { off: true }, admin));
+    await refused(await answer(id, { off: true }, admin, 'retry'));
+    assert.equal((await answer(id, { off: true }, signer)).status, 202);
+    assert.equal(askText(root, id, 'retry-plan-2'), undefined);
+    assert.equal((await answer(id, accept, signer)).status, 202);
+    assert.equal((await send('DELETE', binding)).status, 200);
+  });
+
+  test('REFUSED: a caller without the role takes back no send-back of a loop that a gate of files asked, by any verb that takes it back', async () => {
+    const id = 'ra-files-merge';
+    for (const step of ['plan', 'implement', 'review']) task(`t-${id}-${step}`, 'succeeded', DONE);
+    record(
+      id,
+      { plan: `t-${id}-plan`, implement: `t-${id}-implement`, review: `t-${id}-review` },
+      { gated: 'plan', role: 'signer', files: ['docs/a.md'], loop: { step: 'review', to: 'implement' } },
+    );
+    const files = { gate: 'plan', accepted: [] };
+    plantAsk(
+      root,
+      id,
+      'merge-implement-2',
+      JSON.stringify({ loop: 'review', round: 1, onto: 'main', sha: 'a'.repeat(40), at: at(1), message: 'no', files }),
+    );
+    const refresh = (token?: string) =>
+      send('POST', `${run(id)}/refresh`, { step: 'review', base: true, off: true }, token === undefined ? BOARD : as(token));
+    await refused(await refresh(admin));
+    await refused(await answer(id, { off: true }, admin));
+    await refused(await send('POST', `${run(id)}/steps/implement/retry`, { off: true }, as(admin)));
+    assert.ok(askText(root, id, 'merge-implement-2'), 'the send-back still stands');
+    assert.equal((await refresh()).status, 202, 'the owner takes it back');
+  });
+
+  test('the run and its decision list the files a gate asks about, each marked once the approval that stands accepts it', async () => {
+    const id = 'ra-files-served';
+    task(`t-${id}`, 'succeeded', DONE);
+    record(id, { plan: `t-${id}`, implement: null }, { gated: 'plan', files: ['docs/a.md'] });
+    const item = { path: 'docs/a.md', change: 'modified', content: '100644:docs/a.md' };
+    const files = (accepted: boolean) => ({ base: 'abc123', head: 'def456', items: [{ ...item, accepted }], message: null });
+    assert.deepEqual((await gateOf(id))?.files, files(false));
+    const decided = await answered(await send('GET', `/api/runs/${id}/decision`));
+    assert.deepEqual(
+      (decided.body as unknown as Decidable).gateFiles,
+      [{ step: 'plan', files: files(false) }],
+      JSON.stringify(decided.body),
+    );
+    assert.equal((await answer(id, {})).status, 202, 'approving whole is a yes to each file');
+    assert.deepEqual((await gateOf(id))?.files, files(true));
+  });
+
+  test('REFUSED: answers that name no listed file, a content it no longer has, or a no beside what belongs to a yes, writing nothing', async () => {
+    const id = 'ra-files-refused';
+    task(`t-${id}`, 'succeeded', DONE);
+    record(id, { plan: `t-${id}`, implement: null }, { gated: 'plan', files: ['docs/a.md'] });
+    const no = { path: 'docs/a.md', answer: 'decline', message: 'no' };
+    for (const body of [
+      { files: [{ path: 'docs/z.md', answer: 'accept' }] },
+      { files: [{ path: 'docs/a.md', answer: 'accept', content: '100644:older' }] },
+      { files: [{ path: 'docs/a.md', answer: 'decline' }] },
+      { files: [no], budgets: [{ step: 'implement', usd: 5 }] },
+      { files: [no], declined: [{ node: 'file', name: 'card' }] },
+    ]) {
+      const res = await answered(await answer(id, body));
+      assert.deepEqual([res.status, causeOf(res.body)?.field], [422, 'payload.files'], JSON.stringify(res.body));
+    }
+    assert.deepEqual([askText(root, id, 'approve-plan-1'), askText(root, id, 'retry-plan-2')], [undefined, undefined]);
+    waiting('ra-files-none');
+    assert.equal((await answer('ra-files-none', { files: [no] })).status, 422, 'a gate that asks about no file takes no answer of one');
   });
 
   test('a user bound to the role is taken and recorded, served among its holders, and refused once unbound, on one waiting run', async () => {

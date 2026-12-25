@@ -34,6 +34,7 @@ export {
   tokensOf,
   wordOf,
   PLACES,
+  GATE_FILE_CHANGES,
   placeNamed,
   placeRequired,
 } from './keys.ts';

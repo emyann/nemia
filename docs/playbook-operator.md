@@ -588,6 +588,18 @@ then says a user for each, the old `operator` one signing in the user `operator`
 The owner's own tokens (the board's, the laptop's, `local`) are not touched: each signs in `owner`, held by the built-in binding
 `system:owner`, which nothing writes or removes.
 
+## Answering a gate that lists files
+
+`nemia decide <run>` lists each file the branch changed that needs a yes. Show the person the files, not only their names.
+
+- **All good:** `nemia approve <run> <step>` accepts every one.
+- **Some not:** `nemia approve <run> <step> --decline-file "<path>=<what is wrong>"`, once for each. The rest are accepted, and the work goes back
+  with the words. After the rework the gate lists only what changed since.
+- **None:** `nemia retry <run> <step> --message "<what is wrong>"`.
+
+Until the landing checks the commit the gate judged, a merge already under way is not stopped by such a gate: do not push to the branch
+after the yes.
+
 ## Handing on a gate's role
 
 A step whose gate names a role (`gate: { role: signer }`) is answered by who holds that role and by the owner, never by a user for holding

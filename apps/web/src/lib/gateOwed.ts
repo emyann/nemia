@@ -132,5 +132,5 @@ export type FileAnswers = { drafts: readonly FileDraft[]; writing: readonly File
  * The answers that stand: a file whose words are still being written is unanswered until they are given, whatever was said of it before.
  * @param answers What the person said so far.
  */
-export const answersStanding = ({ drafts, writing }: FileAnswers) =>
-  drafts.filter((one) => !writing.some((open) => open.path === one.path && open.content === one.content));
+export const answersStanding = (answers: FileAnswers) =>
+  answers.drafts.filter((one) => !answers.writing.some((open) => open.path === one.path && open.content === one.content));

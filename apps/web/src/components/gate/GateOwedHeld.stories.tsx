@@ -31,7 +31,7 @@ const left = (root: HTMLElement, count: number) =>
 /** Opens the words of a no on the file shown and writes them, without giving them. */
 const writes = async (root: HTMLElement, words: string) => {
   await userEvent.click(answer(root, 'Decline'));
-  const box = await gateIn(root).findByRole('textbox', { name: 'What is wrong' });
+  const box = await waitFor(() => gateIn(root).getByRole('textbox', { name: 'What is wrong' }));
   await waitFor(() => expect(box).toHaveFocus());
   await userEvent.type(box, words);
   return box;
@@ -48,7 +48,7 @@ export const WordsOpen: Story = {
     await left(canvasElement, 1);
     await expect(pressIn(canvasElement)).toBeDisabled();
     await userEvent.click(gate.getByRole('button', { name: 'Send back' }));
-    await expect(await gate.findByText(`Not answered: ${OWED.home.path}`)).toBeVisible();
+    await waitFor(() => expect(gate.getByText(`Not answered: ${OWED.home.path}`)).toBeVisible());
     await userEvent.click(within(box.closest('form')!).getByRole('button', { name: 'Decline' }));
     await saysPress(canvasElement, 'Send back');
     await expect(gate.getByRole('textbox', { name: 'A word for the next try' })).toBeVisible();

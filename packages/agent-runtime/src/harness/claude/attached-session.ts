@@ -21,8 +21,8 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
-import { claudeFolderPrepared, claudeOwn, claudeReads } from './folder.ts';
-import { claudeTranscriptCarried } from './transcript.ts';
+import { claudeReads } from './folder.ts';
+import { claudeFolderReady } from './taken.ts';
 import { alive } from '../../process/alive.ts';
 import {
   appendAsk,
@@ -706,12 +706,13 @@ const spawnerOf =
 
 /**
  * Where the session `r` runs on `backend`: its scope, where the backend makes one (an argv), and the wall's wrap of Claude Code's
- * command, where it walls. A `Refusal` where the backend refuses the request.
+ * command, where it walls, given the session's own config folder to write and no other of the store. A `Refusal` where the backend refuses
+ * the request.
  * @param backend Where the session runs.
  * @param r The spawn asked for.
  */
 const placedOn = (backend: Backend, r: SpawnRequest) => {
-  const placed = backend.place(r, claudeOwn(r.config), claudeReads(r));
+  const placed = backend.place(r, r.sessionFolder === undefined ? [] : [r.sessionFolder], claudeReads(r));
   if (placed !== undefined && 'refused' in placed) throw new Refusal(placed.refused);
   return { scope: placed !== undefined && placed.argv.length > 0 ? placed : undefined, wrap: placed?.wrap };
 };
@@ -738,7 +739,8 @@ const firstWritten = (root: string, run: AttachedFacts, takenUp: boolean) => {
  * The session's options are built before its run file is written: `attachedOptions` refuses a task whose prompt file cannot be read,
  * whose `config.claude` flag is given two values or whose checkout's `.mcp.json` is not JSON, and a spawn refused that way must leave
  * nothing behind — a run file saying `state: 'working'` with this holder's pid would be read by every later pass as a held, open
- * sighting of a session `query()` never started, which `releaseFinished` never takes because it never finishes.
+ * sighting of a session `query()` never started, which `releaseFinished` never takes because it never finishes. Its config folder is made
+ * ready next (`claudeFolderReady`), before it is placed, since a wall gives a session only a folder that is there.
  * @param root The engine's store root, where the session's files are.
  * @param r The spawn request the session runs.
  * @param run The session's run file, as first written: its state is the move's (`started`, or `taken-up` for a session taken up), and
@@ -782,6 +784,7 @@ export const startSession = (
     ...(options.pushed ? { pushed: options.pushed } : {}),
   };
   const given = attachedOptions(r);
+  claudeFolderReady(r, options.resume ?? r.resumeFrom);
   const { scope, wrap } = placedOn(options.backend ?? hostBackend(), r);
   if (scope) live.scoped = true;
   if (scope?.memoryLimit !== undefined) live.limited = true;
@@ -794,9 +797,6 @@ export const startSession = (
   }
   live.run = firstWritten(root, run, options.takenUp === true);
   live.unanswered.add(live.input.push(opening));
-  claudeFolderPrepared(r.config?.harnessFolder, Object.keys(r.mcpTokenFiles ?? {}));
-  const resumed = options.resume ?? r.resumeFrom;
-  if (resumed) claudeTranscriptCarried(r.config?.harnessFolder, resumed);
   const q = query({
     prompt: live.input,
     options: {

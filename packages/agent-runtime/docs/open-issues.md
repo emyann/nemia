@@ -697,6 +697,18 @@ Task the agent no longer has). Everything else a remote agent sends is bounded w
 GetTask needs it whole, so its only bound would be a refusal, a Task whose id is over some length read as a failed send. Left as it
 is on the owner's decision: an id is the agent's own key, and an agent that floods it gains nothing.
 
+### 42. Every Codex session shares, and may write, its whole home (2026-12-24)
+
+**What.** A walled Codex session is granted the whole of `CODEX_HOME`, or `~/.codex` (`src/harness/codex/codex.ts`): its configuration, its
+transcripts and `auth.json`. So what one session writes there, a setting or a server, is obeyed by the next, as Claude Code's was before each
+session had a config folder of its own.
+
+**Why it is not the same fix.** Codex renews the refresh token of `auth.json` and writes it back itself, so two copies of the sign-in would
+each renew it, and one would be signed out.
+
+**To close.** The card *A Codex session has its own home*: a home inside the run's own folder, made ready by the host, which renews the
+sign-in and takes the transcript back. Its row in `packages/agent-orchestrator/test/walled-grants.boundary.test.ts` goes with it.
+
 ## Verified live, once
 
 An entry below on `--bg`, `claude -p` or `claude-detached` is the record of a road removed on 2026-10-24, kept for what it

@@ -143,23 +143,6 @@ const onMac = (tmp: string) =>
     ? [{ path: tmp, why: 'every program of the user writes it', owed: 'card: A walled session on macOS has its own temp folder' }]
     : []) satisfies Row[];
 
-/**
- * The Claude Code folder of a session of no factory: one of the engine's, or on macOS, where the sign-ins are in the Keychain and no folder
- * has to be kept from a session for them, the person's own (`claudeKeepsFile`, agent-runtime's `src/harness/claude/store.ts`).
- */
-const unhomed = (root: string) =>
-  (process.platform === 'darwin'
-    ? {
-        path: fs.realpathSync(process.env.CLAUDE_CONFIG_DIR ?? ''),
-        why: "the person's own Claude Code reads its settings and writes there too",
-        owed: 'part harness',
-      }
-    : {
-        path: path.join(root, 'engine', 'claude-folder'),
-        why: "every session of no factory's shares its settings and transcripts",
-        owed: 'part harness',
-      }) satisfies Row;
-
 /** What each session of `filed` may write. The list: a new row is a new way out of a session's own files, and says why it is none. */
 const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
   const shared = path.join(at.repo, '.git');
@@ -179,7 +162,6 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         why: "its own worktree's index and HEAD; what says where the repository is, is read-only in it",
       },
     ] satisfies Row[];
-  const harnessOf = (name: string) => path.join(at.root, 'factories', 'team', 'harness', name);
   return {
     'a step on Claude Code in a frozen home': {
       runFile: `${at.homed}.json`,
@@ -188,7 +170,6 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: path.join(at.artifacts, 'homed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.homed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
         ...cloneFor('homed'),
-        { path: harnessOf('claude'), why: "every session of the factory's shares its settings and transcripts", owed: 'part harness' },
         ...onMac(at.tmp),
       ],
     },
@@ -199,7 +180,11 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: path.join(at.artifacts, 'placed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.placed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
         ...cloneFor('placed'),
-        { path: at.codexHome, why: 'every session on Codex shares its settings and sign-in', owed: 'part harness' },
+        {
+          path: at.codexHome,
+          why: 'every session on Codex shares its settings and sign-in',
+          owed: 'card: A Codex session has its own home',
+        },
         ...onMac(at.tmp),
       ],
     },
@@ -208,7 +193,6 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
       rows: [
         { path: path.join(at.root, 'turns', at.turn), why: "the turn's own folder, which holds no record" },
         { path: `${at.turned}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
-        unhomed(at.root),
         ...onMac(at.tmp),
       ],
     },

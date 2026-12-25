@@ -722,7 +722,7 @@ engine's own Claude folder (`claudeFolderEnv`, `src/harness/claude/folder.ts`). 
 Claude Code does not document, places `.credentials.json` apart from the config folder, an empty value meaning `~/.claude`, and the file is
 opened with `O_NOFOLLOW`, so a symlinked credentials file is refused. So the login and every MCP credential stay in the one file they are in
 today, and no refresh token is held twice (a walled session is given copies with none: *Claude Code's credentials file*); the needs-auth cache, `.claude.json` (trust of folders, a local-scope server) and `projects/`
-(transcripts) are the folder's. **Measured:** `test/claude-folder.boundary.test.ts`, on the bundled binary, that `claude auth status` finds a login
+(transcripts) are the folder's. Since 2026-12-24 a walled session runs under a folder of its own instead (*A config folder per walled session*). **Measured:** `test/claude-folder.boundary.test.ts`, on the bundled binary, that `claude auth status` finds a login
 planted in the store only when it is given. A bump that drops the variable fails that test, and the folder per factory waits until it is designed
 again; on macOS the variable also changes the keychain item's name, so this is declared and measured for Linux only.
 
@@ -736,6 +736,26 @@ keeps the folder (`RunFile.harnessFolder`, an attached session's `request.config
 needs-auth cache (`forgetHeldNeedsAuth`), since a read made before the sign-in wrote them. A state read hands the helper of a held token
 (`withTokenHelpers`, after `mcpServerOf`) as a step's session is handed it: before 2026-12-03 it dropped it, so a server signed in by a code never
 read `connected` there, though the line above says it did.
+
+## A config folder per walled session (2026-12-24)
+
+What a walled session wrote in its factory's folder was there for the next session and for each `claude` the engine runs. Measured on the
+bundled Claude Code **2.1.354** with a scratch folder, `settingSources: ['project']` and strict servers: a session obeys no `settings.json`,
+no server and no instructions of its config folder, but sources the shell snapshot of a session still running and runs an installed plugin the
+project enables; and `claude auth status` reads the folder's `settings.json`, so an `apiKeyHelper` planted there runs outside the wall. With
+the folder read-only Claude Code runs but writes no transcript, so nothing could be read or resumed. A resume needs only
+`projects/<project>/<id>.jsonl` in a new folder: the id and the cost carry on, and the file begins with the carried bytes.
+
+So the folder has two roles. The host's (`harnessFolder`) holds the trust, what is remembered of a server's sign-in, and the transcripts; a
+session's own (`sessionFolder`, `src/harness/claude/taken.ts`) is made for one run and removed after it. A transcript is looked for in the
+session's folder, then the host's, then the engine's own, so a follow or a cursor goes on across the take-back. The needs-auth cache is not
+given to a session, which has none to read. A run started before this has no `sessionFolder` in its run file and is read in its
+`harnessFolder` to its end; a held one taken up is given a folder of its own then. A plugin installed in the factory's folder is found by no
+walled session: the task names it (`config.claude.pluginDir`).
+
+The credentials folder follows the SDK's own order (read in `sdk.mjs` 0.3.354): `CLAUDE_SECURESTORAGE_CONFIG_DIR`, else
+`CLAUDE_CONFIG_DIR`, else empty, which alone names the default Keychain item on macOS, any path giving one of another name. Not measured on a
+Mac: a server signed in through a browser under a named factory may ask for its sign-in once more there.
 
 ## Claude Code's credentials file (2026-12-23)
 

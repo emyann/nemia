@@ -14,7 +14,8 @@ import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.
 import type { Backend, Placed } from '../src/harness/backend.ts';
 import { hostBackend } from '../src/harness/host.ts';
 import { until } from '../src/waits/index.ts';
-import { holder, kept, run } from './attached-held.ts';
+import { filesOf } from '../src/harness/claude/attached-file.ts';
+import { holder, kept, NAME, run } from './attached-held.ts';
 
 /** What a backend was asked to give back beside the session's folder. */
 type Given = { own: readonly string[] | undefined; reads: readonly string[] | undefined };
@@ -47,11 +48,12 @@ test('a detached run starts the wrapped command, with its harness folders, and n
   assert.equal(run.scoped, undefined);
 });
 
-test("a held session starts Claude Code's command wrapped, with Claude Code's own folders", async (t: TestContext) => {
+test("a held session starts Claude Code's command wrapped, with the config folder of its own and no other", async (t: TestContext) => {
   const { root, dir, request } = kept({});
   const plugin = path.join(dir, 'plugin');
   fs.mkdirSync(plugin);
   request.config = { ...request.config, claude: { ...request.config?.claude, pluginDir: [plugin] } };
+  const sessionFolder = path.join(filesOf(root, NAME).own, 'claude');
   const marker = path.join(dir, 'walled');
   const seen: Given[] = [];
   const h = await holder(root, undefined, undefined, { backend: marking(marker, seen) });
@@ -59,10 +61,8 @@ test("a held session starts Claude Code's command wrapped, with Claude Code's ow
     fs.writeFileSync(path.join(dir, 'end'), '');
     await h.close();
   });
-  await Effect.runPromise(h.attached.ops.spawn(request));
+  await Effect.runPromise(h.attached.ops.spawn({ ...request, sessionFolder }));
   await until(t, () => run(root)?.state === 'idle', 'the wrapped session idle after its first turn', { everyMs: 50 });
   assert.equal(fs.existsSync(marker), true);
-  assert.equal(seen.length, 1);
-  assert.ok((seen[0]?.own ?? []).length > 0, 'Claude Code was handed its own folders to write');
-  assert.deepEqual(seen[0]?.reads, [plugin], 'and the plugin its task names to read');
+  assert.deepEqual(seen, [{ own: [sessionFolder], reads: [plugin] }], 'its config folder to write, and the plugin its task names to read');
 });

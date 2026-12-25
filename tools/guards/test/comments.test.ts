@@ -587,7 +587,6 @@ const OTHER_PROGRAMS = new Set([
   'agentCardHandler',
   'crossSessionInbound',
   'claudeInChromeDefaultEnabled',
-  '$CLAUDE_CONFIG_DIR',
   'dragTo',
   'changeOrigin',
   'pid_max',

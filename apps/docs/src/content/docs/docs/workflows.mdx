@@ -156,7 +156,8 @@ Every step ends by signing off with a structured answer, its closeout, in a vers
 - an `outcome`: `done` or `blocked`;
 - a one-line `summary` for the person who decides;
 - a Markdown `body` for everything else;
-- the `artifacts` it made: files, or named values such as a pull request's URL;
+- the `artifacts` it made: files, or named values such as a pull request's URL. A file can say in one sentence why it is there, and
+  a picture which other picture is its before;
 - what it `needs`, only when blocked.
 
 A workflow can ask a step for more fields with `output`, on top of its agent's own, each field declared once. A later step reads them

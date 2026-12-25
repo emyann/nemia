@@ -132,7 +132,7 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
     await until(sub, () => fs.existsSync(seen) && fs.readFileSync(seen, 'utf8').endsWith('}'), 'the session started', { everyMs: 50 });
     const given = JSON.parse(fs.readFileSync(seen, 'utf8')) as NodeJS.ProcessEnv;
     assert.equal(given.CLAUDE_SECURESTORAGE_CONFIG_DIR, path.join(own, 'claude-login'));
-    assert.equal(given.CLAUDE_CONFIG_DIR, path.join(own, 'claude-folder'));
+    assert.equal(given.CLAUDE_CONFIG_DIR, path.join(own, 'runs', 'claude', `ae_${id.replaceAll('-', '_')}_1.own`, 'claude'));
     const copy = fs.readFileSync(path.join(own, 'claude-login', '.credentials.json'), 'utf8');
     assert.deepEqual([copy.includes('login-1'), copy.includes('planted-refresh')], [true, false]);
   });

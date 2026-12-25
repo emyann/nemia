@@ -1159,8 +1159,6 @@ const THEMIS_NEVER: Call[] = [
     'claude -n x --background "p"',
     'claude remote-control',
   ].map(bash),
-  { tool: 'Edit', path: '/home/u/.claude.json' },
-  { tool: 'Edit', path: '/home/u/.claude/settings.json' },
   { tool: 'Edit', path: '/wt/run/.claude/settings.local.json' },
   ...['merge_pull_request', 'pull_request_review_write', 'push_files', 'create_or_update_file', 'delete_file', 'actions_run_trigger'].map(
     (tool) => ({ tool: `mcp__github__${tool}` }),

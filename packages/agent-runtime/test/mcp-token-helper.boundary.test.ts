@@ -152,6 +152,14 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
     ]);
     assert.deepEqual(provider.asked, [REFRESH_1], 'one refresh, with the refresh token held');
 
+    const settled = async () => {
+      await Effect.runPromise(engine.tick());
+      return (await Effect.runPromise(engine.view(taskId))).state.settled;
+    };
+    await until(t, async () => (await settled()) === 'succeeded', 'the job settled, so nothing writes a file while they are read', {
+      everyMs: 50,
+    });
+
     const argv = fs.readFileSync(path.join(dir, 'argv.jsonl'), 'utf8');
     const initialize = fs.readFileSync(path.join(dir, 'initialize.jsonl'), 'utf8');
     assert.ok(

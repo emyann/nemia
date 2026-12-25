@@ -104,11 +104,22 @@ export function claudeTrustText(text: string, key: string) {
  */
 const acceptedIn = (file: string) => {
   try {
-    const projects = Option.getOrUndefined(projectsIn(fs.readFileSync(file, 'utf8')))?.projects ?? {};
+    const projects = Option.getOrUndefined(projectsIn(regularBytes(file)?.toString('utf8')))?.projects ?? {};
     return Object.fromEntries(Object.entries(projects).filter(([, entry]) => accepted(entry)));
   } catch {
     return {};
   }
+};
+
+/**
+ * Writes the new `.claude.json` `to`, in a config folder the host has just made for one session, holding the accepted trust of the file
+ * `from` and no other key: no server, nor anything else a `projects` entry there says. Throws where it cannot be written.
+ * @param from The `.claude.json` of the host's folder, whose trust the session is given.
+ * @param to The session's own, which is not there yet.
+ */
+export const claudeTrustGiven = (from: string, to: string) => {
+  const projects = Object.fromEntries(Object.keys(acceptedIn(from)).map((key) => [key, { hasTrustDialogAccepted: true }]));
+  fs.writeFileSync(to, `${JSON.stringify({ projects }, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
 };
 
 /** The bytes of `file`, a link followed, or null where there is none. Throws for what is no regular file. */
@@ -251,9 +262,9 @@ const claudeFollowedText = (text: string, keys: readonly string[]) => {
 
 /**
  * Makes the `.claude.json` at `file`, in a config folder of the runtime's own, trust the folders the engine's own file trusts now and no
- * other: what a trust given or taken back there asks of the folder walled sessions with none of their own run under. An entry of a folder
- * the engine's file does not trust is removed whole. The sessions can write the folder, so what is no regular file there is
- * replaced: a link never followed, a FIFO never waited on, a folder removed first.
+ * other: what a trust given or taken back there asks of the folder walled sessions whose task names none are given theirs from. An entry of
+ * a folder the engine's file does not trust is removed whole. Sessions once ran under the folder and one started then may still, so what is
+ * no regular file there is replaced: a link never followed, a FIFO never waited on, a folder removed first.
  * Left as it is where the engine's file does not read. Never throws.
  * @param file The `.claude.json` to write.
  */

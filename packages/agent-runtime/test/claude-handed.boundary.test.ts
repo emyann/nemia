@@ -3,7 +3,8 @@
  * file*), none of it documented, so a bump that moves one fails here and not as a session signed out: the bundled Claude Code finds a
  * server's browser sign-in under `mcpKeyOf`, refreshes it as it connects once it lapses within the margin, and writes the new refresh token
  * in its own file; and it finds a login in a copy that holds no refresh token. Beside them, that nothing a walled session leaves in its
- * config folder holds the host that makes it ready, asked of a child so that one held is ended and fails.
+ * config folder holds the host that makes it ready, asked of a child so that one held is ended and fails; and a job's conversation
+ * through the runner, on the stand-in Claude Code: read while it runs, taken back once nothing of it does, resumed by the next.
  *
  * A boundary test: the real bundled `claude` child against a provider and an MCP server on this machine, over `node:http` because a child
  * process is out of MSW's reach; no account and no outside network.
@@ -15,13 +16,17 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { Effect, Exit } from 'effect';
 import { scratch } from 'test-kit/scratch';
+import { claudeCodeOps } from '../src/harness/claude/code.ts';
 import { withClaudeHanded } from '../src/harness/claude/handed.ts';
 import { authStatusOf } from '../src/harness/claude/sign-in.ts';
 import { mcpKeyOf } from '../src/harness/claude/store.ts';
 import { readHanded } from '../src/harness/mcp-handed.ts';
 import { claudeExecutableOf } from '../src/harness/mcp-sign-in.ts';
+import { hostBackend } from '../src/harness/host.ts';
 import type { RemoteMcpServer } from '../src/harness/seam.ts';
+import { until, WAITED } from '../src/waits/index.ts';
 
 /** A JSON-RPC message, of which the server reads what it answers by. */
 type Message = { id?: number; method: string; params?: { protocolVersion?: string } };
@@ -156,5 +161,133 @@ describe('what a walled session left in the config folder the host makes ready',
       const { projects } = JSON.parse(fs.readFileSync(path.join(dir, '.claude.json'), 'utf8')) as { projects: object };
       assert.deepEqual(projects, { '/srv/a': { hasTrustDialogAccepted: true } }, plant);
     }
+  });
+});
+
+/** The session id the stand-in answers under. */
+const ID = '5e551011-0000-4000-8000-0000000000d1';
+
+/** The stand-in Claude Code, which speaks the SDK’s protocol. */
+const STAND_IN = path.join(import.meta.dirname, 'fixtures', 'stand-in-claude.ts');
+
+/** The runner on a backend said to wall, over the stand-in started by a script that leaves a process in the session's group. */
+const runner = (t: TestContext) => {
+  const [root, dir, harnessFolder] = [scratch('ae-record-root-'), scratch('ae-record-dir-'), scratch('ae-record-factory-')];
+  vi.stubEnv('CLAUDE_CONFIG_DIR', scratch('ae-record-engine-'));
+  t.onTestFinished(() => void vi.unstubAllEnvs());
+  const program = path.join(dir, 'claude');
+  const leaves = `[ "$1" = auth ] || sh -c "trap '' TERM; while [ ! -e '${dir}/over' ]; do sleep 0.1; done" >/dev/null 2>&1 </dev/null &`;
+  fs.writeFileSync(program, `#!/bin/sh\n${leaves}\nexec '${process.execPath}' '${STAND_IN}' "$@"\n`, { mode: 0o755 });
+  t.onTestFinished(() => fs.writeFileSync(path.join(dir, 'over'), ''));
+  const host = hostBackend();
+  const backend = { ...host, declared: { ...host.declared, walls: true } };
+  const ops = claudeCodeOps({ root, claudeExecutable: program, backend, holdPollMs: 20 });
+  const env = { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify({ id: ID, transcript: true, hold: true }) };
+  const spawn = (name: string, resumeFrom?: string) =>
+    Effect.runPromise(ops.spawn({ name, brief: 'x', cwd: dir, config: { harnessFolder, env }, ...(resumeFrom ? { resumeFrom } : {}) }));
+  const state = async (name: string) => (await Effect.runPromise(ops.observeFor!([{ name }]))).seen.get(name)?.state;
+  const read = (name: string, after?: string) => Effect.runPromise(ops.transcript!(name, after));
+  const said = async (name: string) => (await read(name)).events.length;
+  const release = (name: string) => Effect.runPromise(Effect.exit(ops.release!({ sessionId: name, state: 'completed' }, {})));
+  const own = (name: string) => path.join(root, 'runs', 'claude', `${name.replaceAll('/', '_')}.own`, 'claude');
+  const recordIn = (folder: string) => path.join(folder, 'projects', 'stand-in', `${ID}.jsonl`);
+  return { root, dir, harnessFolder, ops, spawn, state, read, said, release, own, recordIn };
+};
+
+describe('the conversation of a walled job, through its runner', () => {
+  test(
+    'it is read as it runs and after with one cursor, taken back once no process of the job is left, and resumed by the next',
+    WAITED,
+    async (t) => {
+      const { dir, harnessFolder, spawn, state, read, said, release, own, recordIn } = runner(t);
+      const [first, second] = ['ae/t/1', 'ae/t/2'];
+      await spawn(first);
+      await until(t, async () => (await said(first)) === 1, 'the live transcript read', { everyMs: 50 });
+      const live = await read(first);
+      await release(first);
+      assert.deepEqual([fs.existsSync(recordIn(harnessFolder)), fs.existsSync(recordIn(own(first)))], [false, true], 'none while it works');
+      fs.appendFileSync(recordIn(own(first)), fs.readFileSync(recordIn(own(first)), 'utf8').replaceAll('said-', 'more-'));
+      fs.writeFileSync(path.join(dir, 'end'), '');
+      await until(t, async () => (await state(first)) === 'completed', 'the job completed', { everyMs: 50 });
+      assert.equal(Exit.isFailure(await release(first)), true, 'a process it left still runs');
+      assert.deepEqual(
+        [fs.existsSync(recordIn(harnessFolder)), fs.existsSync(own(first))],
+        [false, true],
+        'and its record is not taken yet',
+      );
+      const bytes = fs.readFileSync(recordIn(own(first)), 'utf8');
+      fs.writeFileSync(path.join(dir, 'over'), '');
+      await until(t, async () => Exit.isSuccess(await release(first)), 'the job released', { everyMs: 50 });
+      assert.deepEqual([fs.readFileSync(recordIn(harnessFolder), 'utf8'), fs.existsSync(own(first))], [bytes, false]);
+      const after = await read(first, live.cursor);
+      assert.deepEqual(
+        [live.events, after.events].map((events) => events.length),
+        [1, 1],
+        'nothing lost and nothing read again',
+      );
+      await spawn(second, ID);
+      await until(t, async () => (await said(second)) === 3, 'the resumed session wrote on', { everyMs: 50 });
+      assert.equal(fs.readFileSync(recordIn(own(second)), 'utf8').startsWith(bytes), true);
+      fs.writeFileSync(path.join(dir, 'end'), '');
+      await until(t, async () => (await state(second)) === 'completed', 'the second job completed', { everyMs: 50 });
+      await until(t, async () => Exit.isSuccess(await release(second)), 'the second job released', { everyMs: 50 });
+      assert.equal((await read(first)).events.length, 3, 'the host’s record is grown');
+    },
+  );
+
+  test('one that ended and was not released yet is resumed whole, and forgotten with its record kept', WAITED, async (t) => {
+    const { dir, harnessFolder, ops, spawn, state, said, own, recordIn } = runner(t);
+    fs.writeFileSync(path.join(dir, 'over'), '');
+    fs.writeFileSync(path.join(dir, 'end'), '');
+    await spawn('ae/t/1');
+    await until(t, async () => (await state('ae/t/1')) === 'completed', 'the job completed', { everyMs: 50 });
+    await spawn('ae/t/2', ID);
+    await until(t, async () => (await said('ae/t/2')) === 2, 'the resumed session wrote on', { everyMs: 50 });
+    assert.equal(fs.existsSync(own('ae/t/1')), true, 'its own folder stays for its release');
+    fs.rmSync(harnessFolder, { recursive: true });
+    fs.mkdirSync(harnessFolder);
+    const dry = await Effect.runPromise(ops.forget({ name: 'ae/t/1' }, { dry: true }));
+    assert.deepEqual([fs.existsSync(recordIn(harnessFolder)), fs.existsSync(own('ae/t/1')), dry.files.length > 0], [false, true, true]);
+    await Effect.runPromise(ops.forget({ name: 'ae/t/1' }, { dry: false }));
+    assert.deepEqual([fs.existsSync(recordIn(harnessFolder)), fs.existsSync(own('ae/t/1'))], [true, false]);
+    fs.writeFileSync(path.join(dir, 'end'), '');
+  });
+
+  for (const verb of ['release', 'forget'] as const)
+    test(`a job whose session took the modes off its folders and its transcript has it taken back at its ${verb}`, WAITED, async (t) => {
+      const { dir, harnessFolder, ops, spawn, state, release, own, recordIn } = runner(t);
+      for (const file of ['over', 'end']) fs.writeFileSync(path.join(dir, file), '');
+      await spawn('ae/t/1');
+      await until(t, async () => (await state('ae/t/1')) === 'completed', 'the job completed', { everyMs: 50 });
+      const record = recordIn(own('ae/t/1'));
+      const shut = [record, path.dirname(record), path.dirname(path.dirname(record)), own('ae/t/1'), path.dirname(own('ae/t/1'))];
+      for (const at of shut) fs.chmodSync(at, 0);
+      if (verb === 'release') await until(t, async () => Exit.isSuccess(await release('ae/t/1')), 'the job released', { everyMs: 50 });
+      else await Effect.runPromise(ops.forget({ name: 'ae/t/1' }, { dry: false }));
+      assert.deepEqual([fs.existsSync(recordIn(harnessFolder)), fs.existsSync(own('ae/t/1'))], [true, false]);
+    });
+
+  test('a job started before it had a folder of its own is read to its end in the host’s, and its release leaves that be', async (t) => {
+    const { root, harnessFolder, said, release, recordIn } = runner(t);
+    const file = path.join(root, 'runs', 'claude', 'ae_t_1.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const now = new Date().toISOString();
+    const run = {
+      name: 'ae/t/1',
+      state: 'done',
+      exitCode: 0,
+      pid: 999_999,
+      logFile: '/dev/null',
+      nativeId: ID,
+      startedAt: now,
+      heartbeatAt: now,
+    };
+    fs.writeFileSync(file, JSON.stringify({ ...run, harnessFolder }));
+    fs.mkdirSync(path.dirname(recordIn(harnessFolder)), { recursive: true });
+    const message = { id: 'm', role: 'assistant', content: [{ type: 'text', text: 'before' }] };
+    fs.writeFileSync(recordIn(harnessFolder), `${JSON.stringify({ type: 'assistant', uuid: 'u', timestamp: now, message })}\n`);
+    assert.equal(await said('ae/t/1'), 1);
+    assert.equal(Exit.isSuccess(await release('ae/t/1')), true);
+    assert.equal(await said('ae/t/1'), 1);
   });
 });

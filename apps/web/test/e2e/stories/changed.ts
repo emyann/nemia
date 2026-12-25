@@ -17,9 +17,9 @@
  * naming each and the story file to write beside it (`storiesTouched`, `touched.ts`): a story is touched when a file its imports reach,
  * through every import of the board's own (`src` and `.storybook`), is one of them, or a file every story is drawn in.
  *
- * Of the changed paths, each approved picture is `added` (the base has none), `changed`, or `removed`, and one put back to the base's
- * bytes is none of them, by its name: the story's id, and
- * `<id>-light` for a canary's light picture, and each candidate is named the same way. With `--list` it prints
+ * Of the changed paths, each approved picture is `added` (the base has none), `changed`, or `removed`, by its name: the story's id, and
+ * `<id>-light` for a canary's light picture, and each candidate is named the same way. One put back to the base's bytes is none of them.
+ * With `--list` it prints
  * `{ "stories", "bare", "added", "changed", "removed", "candidates" }` as JSON,
  * `stories` the ids of the stories the
  * change reaches, (and `matches`
@@ -28,7 +28,8 @@
  * `removed-<name>.png`, as it was at the base; the same three for each candidate (`after-` its candidate, `before-` and `diff-` where an
  * approved picture exists), and last `approved.json`: `{ head, base, stories, bare, added, changed, removed, candidates, matched, matches
  * }`. With `--targets <dir>`, each `target-<id>[-light|-dark].png` there (`targets.ts`) is set beside its story's approved picture at the
- * head, as `match-<id>-<theme>.png`; a target naming no story, or the light theme of a story that is no canary, is refused, exit 1. 
+ * head, as `match-<id>-<theme>.png`; a target naming no story, or the light theme of a story that is no canary, is refused, exit 1.
+ *
  * Before it writes, it clears from `--out` what an earlier pass of it wrote there (`clearEarlier`): each `before-`, `after-`, `diff-`,
  * `removed-` and `match-*.png` and `approved.json`, no other file and no folder, so a step running it again removes nothing by hand.
  */

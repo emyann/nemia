@@ -315,6 +315,12 @@ export const ARTIFACT_KINDS = ['image', 'text', 'other'] as const;
 /** One of `ARTIFACT_KINDS`. */
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
+/** Where the before of a file a closeout named is read: another file the same `closeout` named, or the repository at the run's `base`. */
+export const BEFORE_FROM = ['closeout', 'base'] as const;
+
+/** One of `BEFORE_FROM`. */
+export type BeforeFrom = (typeof BEFORE_FROM)[number];
+
 /** How a step was handed a run's section of its task: waited for, or read. */
 export const HANDED_HOW = ['waited', 'read'] as const;
 

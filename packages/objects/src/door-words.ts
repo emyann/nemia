@@ -5,6 +5,8 @@ export {
   type ArtifactKind,
   ATTEMPT_ENDS,
   type AttemptEnd,
+  BEFORE_FROM,
+  type BeforeFrom,
   CHECK_RESULTS,
   CHECK_UNBLOCKS,
   DEFINITION_ORIGINS,

@@ -100,6 +100,7 @@ export {
   Decidable,
   DecideCommand,
   DecisionOption,
+  DecisionFile,
   DecisionQuestion,
   StepQuestions,
   decisionNarrowed,

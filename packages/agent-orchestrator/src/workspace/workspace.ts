@@ -9,7 +9,7 @@
  *   one link to main's whole tree would have a worktree's apps import main's packages, and a branch's
  *   change be tested against main's. `depsPlan` gives the worktree a `node_modules` of its own: a
  *   workspace package is a link to the worktree's own copy, and every other package is main's,
- *   hardlinked file by file into a directory of the worktree's — and so is each workspace's own
+ *   copied file by file into a directory of the worktree's — and so is each workspace's own
  *   `node_modules`, where npm nests a package one workspace needs a copy of (`workspaceModules`). When
  *   the branch's lockfile asks for a tree main has not installed, main's would lie, and the runner runs
  *   `npm ci` instead (`lockfileParting`).
@@ -20,11 +20,10 @@
  *   cut gave it, so before the run files a step, a try, a round or a check in one of its worktrees, it reads the tree against the
  *   lockfile again and provisions it anew where they part (`worktreeDeps`, proved by `contracts/worktree-deps.contract.ts`).
  *
- *   Hardlinked, not linked, because a link out of the worktree is a path out of the step's working
- *   directory: Claude Code allows a read through a symlink only when the link and its target both
- *   match, so a `dontAsk` job is denied `Read`, `Grep` and `ls` under a linked `node_modules` with no
- *   prompt. A hardlink is no path anywhere else: every file's path is inside the worktree, and no data
- *   is copied.
+ *   Copied, not hardlinked, because a hardlinked file is one inode with main's: a session that may write its worktree would change
+ *   the file every other worktree and the checkout run. Not linked, because a link out of the worktree is a path out of the step's
+ *   working directory: Claude Code allows a read through a symlink only when the link and its target both match, so a `dontAsk` job is
+ *   denied `Read`, `Grep` and `ls` under a linked `node_modules` with no prompt.
  *
  * The same file says where a step works (`workspacePlan`, `givenPlan`), what the cut it works in is called (`cutName`, `LINE_NAME`) and
  * which finished steps hand their work off on a pass (`handOffDue`).
@@ -54,7 +53,7 @@ export type DepsListing = {
 
 /**
  * One thing to make in the worktree: a directory of its own, a link — its target written as given — or a `tree`, main's entry at `from`
- * made again at `path` with every file hardlinked and every link inside it copied as written, never followed.
+ * made again at `path` with every file copied and every link inside it copied as written, never followed.
  */
 type DepsAction =
   | { kind: 'dir'; path: string }
@@ -64,17 +63,14 @@ type DepsAction =
 /**
  * What a worktree's `node_modules` turned out to be. `worktree.store.ts`'s `provisionDeps` returns it.
  *
- * - `hardlinked`: made from `depsPlan`, main's packages hardlinked; `made` is how many entries this call added, so 0 on a second call.
- * - `linked`: made from `depsPlan` with main's packages linked, not hardlinked, where a hardlink to main's files cannot be made (another
- *   filesystem); `why` is what the hardlink met. A fenced step's reads through those links leave its working directory, and are denied.
+ * - `copied`: made from `depsPlan`, main's packages copied; `made` is how many entries this call added, so 0 on a second call.
  * - `own`: a tree npm installed here, because the lockfile asks for one main has not installed; `installed`: a task just ran `npm ci`.
- * - `failed`: it could not be made: `npm ci` ended badly, or a link could not be written.
+ * - `failed`: it could not be made: `npm ci` ended badly, or a package could not be copied.
  * - `absent`: the main checkout has no `node_modules`, and the lockfiles agree: nothing to provision.
  * - `shared`: `node_modules` is one link to a whole tree: left as it is.
  */
 export type Provisioned =
-  | { tree: 'hardlinked'; made: number }
-  | { tree: 'linked'; made: number; why?: string }
+  | { tree: 'copied'; made: number }
   | { tree: 'own'; installed: boolean }
   | { tree: 'failed'; error: string }
   | { tree: 'absent' }
@@ -124,12 +120,12 @@ export const inside = (root: string, p: string) => {
  *   relative link npm writes. That is the whole point: the worktree resolves its own copy. A package the
  *   branch does not have becomes a link to nothing, which is true of the branch.
  * - **Every other package** is main's, as a `tree`: a directory of the worktree's whose files are main's,
- *   hardlinked — one inode each, no install, and every path inside the worktree. A package main has as a
+ *   copied — no install, no inode shared, and every path inside the worktree. A package main has as a
  *   link that leads elsewhere (`npm link`) is linked where main's leads.
  * - **An `@scope` directory is the worktree's own**, holding a package each, and so is **`.bin`**, whose
  *   links are written as npm wrote them (`../vite/bin/vite.js`), so each resolves in the worktree: a bin
  *   of a workspace package through its link to the branch's file, every other bin to the worktree's
- *   hardlinks of main's. Linked whole, either would let `npm install` in the worktree write main's tree.
+ *   copies of main's. Linked whole, either would let `npm install` in the worktree write main's tree.
  * - **Every other dot entry is left out** — `.package-lock.json`, `.vite-temp`, `.cache` — because it
  *   belongs to the tree it is in, and a tool writing it through a link would write main's. That is also
  *   how the runner tells a tree npm installed (it has `.package-lock.json`) from one this plan made.
@@ -292,7 +288,7 @@ export function lockfileParting(
 
 /**
  * What a step is told of its `node_modules`, under `## Where to look` — only when the run did more than
- * link it: a tree of its own that `npm ci` installed, or one it could not make.
+ * copy it: a tree of its own that `npm ci` installed, or one it could not make.
  * @param deps What the run made of the step's `node_modules`; undefined where it made nothing.
  */
 export function depsLines(deps: Provisioned | undefined) {

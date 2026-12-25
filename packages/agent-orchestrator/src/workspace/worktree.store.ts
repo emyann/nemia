@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { Effect, Option, Schema } from 'effect';
+import { Effect, Option, Schema, Semaphore } from 'effect';
 import { isCloneFolder } from '../factory/clones/index.ts';
 import {
   checkoutInstall,
@@ -52,13 +52,13 @@ export const realRepoOf = (run: Run) => {
 
 /**
  * Where the worktree's `package-lock.json` asks for a tree the main checkout does not have on disk, or
- * null when links will do: `lockfileParting`, over a look at each package path the lockfile names. A package path that climbs out of the
- * repository (a `file:../` dependency's packages) parts: the plan never makes one in the worktree.
+ * null when main's packages will do: `lockfileParting`, over a look at each package path the lockfile names. A package path that climbs
+ * out of the repository (a `file:../` dependency's packages) parts: the plan never makes one in the worktree.
  *
- * A main checkout with no `node_modules` has no tree to part from and none to link — a clone Nemia keeps is installed before this is
+ * A main checkout with no `node_modules` has no tree to part from and none to copy — a clone Nemia keeps is installed before this is
  * asked (`checkoutDue`), so that is a person's checkout nobody installed, or a clone whose install failed — so its lockfile is
  * compared byte for byte instead: a different one is installed in the worktree, and the same one leaves nothing to provision. A worktree
- * without a lockfile parts only from a main checkout that has one — a repository without one is not npm's, and links are all there is.
+ * without a lockfile parts only from a main checkout that has one — a repository without one is not npm's, and main's tree is all there is.
  * @param mainRoot The main checkout's root folder.
  * @param worktree The worktree's root folder.
  */
@@ -113,10 +113,9 @@ export type CheckoutKept =
 
 /**
  * Whether the checkout of a clone Nemia keeps for the store `home` is due an install (`checkoutInstall`), read from the disk at each call,
- * so the worktrees cut from it are hardlinked from a current tree rather than each paying an `npm ci`. The install itself is a task the
+ * so the worktrees cut from it are given copies of a current tree rather than each paying an `npm ci`. The install itself is a task the
  * pass files (`install.verb.ts`): `npm install --no-save` (`INSTALL_ARGS`), never `npm ci`, which would empty the tree under a check or a
- * session running in the clone; npm replaces packages by rename, so a worktree cut before keeps the files it was cut with. A person's
- * checkout is never due one.
+ * session running in the clone. A person's checkout is never due one.
  * @param home The store's root folder.
  * @param repo The repository's checkout folder.
  */
@@ -157,20 +156,15 @@ function parsedLock(text: string) {
 /**
  * What `root` has on disk at each package path a lockfile names: a link and where it leads from `root`, a package and its version (none
  * for a package without a manifest that reads), or null.
- *
- * `through`, for a worktree's own tree read against its lockfile: a link that leads out of `root` where the lockfile names a package, not
- * a link, is read as the package it leads to — a tree provisioned `linked` (main's packages linked where they could not be hardlinked) is
- * judged by what its links give, not taken to part at its first one.
  */
-function installedAt(root: string, lock: unknown, through = false) {
+function installedAt(root: string, lock: unknown) {
   const installed: Record<string, Installed | null> = {};
   const packages = lockfilePackages(lock) ?? {};
-  const real = through ? realOr(root) : root;
   for (const key of Object.keys(packages).filter(isModuleKey)) {
     const at = path.join(root, key);
     const st = lstatOf(at);
     if (!st) installed[key] = null;
-    else if (st.isSymbolicLink() && !(through && !packages[key]?.link && leadsOut(real, at))) {
+    else if (st.isSymbolicLink()) {
       installed[key] = {
         link: true,
         resolved: path
@@ -195,15 +189,6 @@ function realOr(p: string) {
     return fs.realpathSync(p);
   } catch {
     return p;
-  }
-}
-
-/** Whether the link at `at` leads, resolved, to a path outside `realRoot`; a link that leads nowhere does not. */
-function leadsOut(realRoot: string, at: string) {
-  try {
-    return !fs.realpathSync(at).startsWith(realRoot + path.sep);
-  } catch {
-    return false;
   }
 }
 
@@ -258,61 +243,96 @@ function isOwnDirectory(p: string, real: string) {
   }
 }
 
-/**
- * What a hardlink to main's files meets where it cannot be made: another filesystem (`EXDEV`), or one that refuses them. On any of these,
- * provisioning links main's packages instead; any other failure is a failure.
- */
-const HARDLINK_REFUSED = new Set(['EXDEV', 'EPERM', 'ENOTSUP']);
+/** How many names of packages are listed, made or copied at once, over every worktree being given its own: a file at work is in memory. */
+const COPIES_AT_ONCE = 16;
+
+const COPYING = Semaphore.makeUnsafe(COPIES_AT_ONCE);
+
+/** One ask of the disk, off the event loop and one of `COPIES_AT_ONCE`: once begun it ends, so an interruption leaves none writing. */
+const onDisk = <A>(ask: () => Promise<A>) =>
+  COPYING.withPermit(Effect.uninterruptible(Effect.tryPromise({ try: ask, catch: (err) => err as Error })));
+
+/** One name of a package to copy: main's, the worktree's, and what it is. */
+type Copied = { readonly from: string; readonly to: string; readonly is: Pick<fs.Stats, 'isDirectory' | 'isFile' | 'isSymbolicLink'> };
+
+/** `name` made at its place, and what is in it, still to copy, where it is a directory. */
+const copyName = Effect.fnUntraced(function* ({ from, to, is }: Copied) {
+  const none: readonly Copied[] = [];
+  if (is.isSymbolicLink()) {
+    yield* onDisk(async () => fs.promises.symlink(await fs.promises.readlink(from), to));
+    return none;
+  }
+  if (is.isFile()) {
+    yield* onDisk(() => fs.promises.copyFile(from, to, fs.constants.COPYFILE_FICLONE));
+    return none;
+  }
+  if (!is.isDirectory()) return none;
+  yield* onDisk(() => fs.promises.mkdir(to));
+  const entries = yield* onDisk(() => fs.promises.readdir(from, { withFileTypes: true }));
+  return entries.map((entry) => ({ from: path.join(from, entry.name), to: path.join(to, entry.name), is: entry }) satisfies Copied);
+});
 
 /**
- * Main's entry at `from`, made again at `to`: each directory made, each file hardlinked, each link copied as written and never followed —
- * so no loop, and nothing outside `from` is read. What it made, counted; a socket or a pipe is nobody's dependency, and left out.
+ * Main's entry at `from`, made again at `to`, a folder's names at a time: each directory made, each file copied, its mode with it, each
+ * link copied as written and never followed — so no loop, and nothing outside `from` is read. A file is cloned copy-on-write where the
+ * filesystem does that, and its bytes are copied where it does not or where `to` is on another one (`COPYFILE_FICLONE`): an inode of its
+ * own either way. A socket or a pipe is nobody's dependency, and left out.
  */
-function hardlinkTree(from: string, to: string) {
-  const st = fs.lstatSync(from);
-  if (st.isSymbolicLink()) {
-    fs.symlinkSync(fs.readlinkSync(from), to);
-    return 1;
-  }
-  if (st.isDirectory()) {
-    fs.mkdirSync(to);
-    let made = 1;
-    for (const name of fs.readdirSync(from)) made += hardlinkTree(path.join(from, name), path.join(to, name));
-    return made;
-  }
-  if (st.isFile()) {
-    fs.linkSync(from, to);
-    return 1;
-  }
-  return 0;
+const copyTree = Effect.fnUntraced(function* (from: string, to: string) {
+  let left: readonly Copied[] = [{ from, to, is: yield* onDisk(() => fs.promises.lstat(from)) }];
+  while (left.length > 0) left = (yield* Effect.forEach(left, copyName, { concurrency: COPIES_AT_ONCE })).flat();
+});
+
+/**
+ * Main's package at `from` put at `at`: copied under a dot name beside its place, and renamed into it once whole. A copy that fails or is
+ * interrupted is removed; one its daemon died making is removed by the next.
+ */
+const packagePut = Effect.fnUntraced(function* (from: string, at: string) {
+  const making = path.join(path.dirname(at), `.wf-making-${path.basename(at)}`);
+  const unmade = onDisk(() => fs.promises.rm(making, { recursive: true, force: true }));
+  yield* unmade;
+  yield* copyTree(from, making).pipe(
+    Effect.andThen(onDisk(() => fs.promises.rename(making, at))),
+    Effect.onError(() => Effect.ignore(unmade)),
+  );
+});
+
+/** The directories and links of a worktree's plan, made in its order where they are not there: how many, and the packages still to copy. */
+function depsLaid(mainRoot: string, worktree: string, listing: DepsListing) {
+  const missing = depsPlan(mainRoot, worktree, listing, nestedListings(mainRoot, worktree)).filter((action) => {
+    if (lstatOf(action.path)) return false;
+    if (action.kind === 'dir') fs.mkdirSync(action.path);
+    else if (action.kind === 'link') fs.symlinkSync(action.target, action.path);
+    return true;
+  });
+  return { made: missing.length, packages: missing.flatMap((action) => (action.kind === 'tree' ? [action] : [])) };
 }
 
 /**
- * Give a worktree a `node_modules` of its own: `depsPlan`'s links and hardlinked packages, or the answer that an install is `due` when its
+ * Give a worktree a `node_modules` of its own: `depsPlan`'s links and copied packages, or the answer that an install is `due` when its
  * lockfile differs, which this never runs: an install runs the branch's own scripts, so the pass files it behind the wall
  * (`install.verb.ts`).
  *
  * A worktree holds tracked files only, so without this a step that runs the tests fails on its first
  * command through no fault of its own. It is never one link to the main checkout's whole tree, which would
- * test a branch against main's workspace packages and hide a dependency the branch added. Hardlinks cost
- * no install, and keep every path inside the worktree, where a fenced step may read it; when the worktree's
+ * test a branch against main's workspace packages and hide a dependency the branch added. Every file is a
+ * copy, an inode of the worktree's own, so what a session writes in a package is seen by no other worktree and
+ * not by main, and every path is inside the worktree, where a fenced step may read it. When the worktree's
  * `package-lock.json` asks for packages main has not installed they would be the wrong tree, so nothing
- * is made and `because` names the first package path they part at. Where a hardlink cannot be made — the store on
- * another filesystem — main's packages are linked, and the answer is `linked` with why: met by this call,
- * or read off a link an earlier pass left, after which every package left to make is linked too.
+ * is made and `because` names the first package path they part at.
  *
  * Idempotent, so a pass that died halfway can run it again and a second call changes nothing: a tree npm
  * installed (it has `.package-lock.json`, which the plan never makes) is left alone here, and so is a
  * `node_modules` that is one link — a tree whose lockfile has moved past it is cleared first, before a filing, by
  * the pass (`clearDeps`), and then provisioned here as a new one; a tree the plan made gains only what it lacks, and
- * nothing already there is replaced or added to. A package is made under a dot name beside its place and
- * renamed into it whole, so one a pass died making is never taken for a package, and is made again. It
- * writes nothing under the main checkout. It does not throw: a tick that threw here would throw on every
+ * nothing already there is replaced or added to. A package is at its name only once whole (`packagePut`), so one
+ * a pass died making is never taken for a package, and is made again. It
+ * writes nothing under the main checkout. It does not fail: a tick that failed here would fail on every
  * pass after, and a step can run `npm ci` itself.
- * @param mainRoot The main checkout's root folder, whose packages are linked.
+ * @param mainRoot The main checkout's root folder, whose packages are copied.
  * @param worktree The worktree's root folder, whose `node_modules` is made.
  */
-export function provisionDeps(mainRoot: string, worktree: string) {
+export const provisionDeps = Effect.fn('provisionDeps')(function* (mainRoot: string, worktree: string) {
   const modules = path.join(worktree, 'node_modules');
   if (lstatOf(modules)?.isSymbolicLink()) return { tree: 'shared' } satisfies Provisioned;
   if (lstatOf(path.join(modules, '.package-lock.json'))) return { tree: 'own', installed: false } satisfies Provisioned;
@@ -322,59 +342,30 @@ export function provisionDeps(mainRoot: string, worktree: string) {
 
   const listing = listDeps(path.join(mainRoot, 'node_modules'));
   if (!listing) return { tree: 'absent' } satisfies Provisioned;
-  let made = 0;
-  let why: string | undefined;
-  try {
-    for (const action of depsPlan(mainRoot, worktree, listing, nestedListings(mainRoot, worktree))) {
-      const there = lstatOf(action.path);
-      if (there) {
-        if (action.kind === 'tree' && there.isSymbolicLink() && fs.readlinkSync(action.path) === action.from)
-          why ??= 'an earlier pass linked them';
-        continue;
-      }
-      if (action.kind === 'dir') fs.mkdirSync(action.path);
-      else if (action.kind === 'link') fs.symlinkSync(action.target, action.path);
-      else if (why) fs.symlinkSync(action.from, action.path);
-      else {
-        const making = path.join(path.dirname(action.path), `.wf-making-${path.basename(action.path)}`);
-        fs.rmSync(making, { recursive: true, force: true });
-        try {
-          hardlinkTree(action.from, making);
-          fs.renameSync(making, action.path);
-        } catch (err) {
-          fs.rmSync(making, { recursive: true, force: true });
-          const { code, syscall } = err as NodeJS.ErrnoException;
-          if (syscall !== 'link' || !code || !HARDLINK_REFUSED.has(code)) throw err;
-          why = (err as Error).message;
-          fs.symlinkSync(action.from, action.path);
-        }
-      }
-      made++;
-    }
-  } catch (err) {
-    return { tree: 'failed', error: (err as Error).message } satisfies Provisioned;
-  }
-  return (why ? { tree: 'linked', made, why } : { tree: 'hardlinked', made }) satisfies Provisioned;
-}
+  return yield* Effect.try({ try: () => depsLaid(mainRoot, worktree, listing), catch: (err) => err as Error }).pipe(
+    Effect.tap(({ packages }) =>
+      Effect.forEach(packages, ({ from, path: at }) => packagePut(from, at), { concurrency: COPIES_AT_ONCE, discard: true }),
+    ),
+    Effect.match({
+      onSuccess: ({ made }) => ({ tree: 'copied', made }) satisfies Provisioned,
+      onFailure: (err) => ({ tree: 'failed', error: err.message }) satisfies Provisioned,
+    }),
+  );
+});
 
-/** The notes a step's `node_modules` gives the run's log: installed with `npm ci`, not provisioned, or linked, not hardlinked. */
+/** The notes a step's `node_modules` gives the run's log: installed with `npm ci`, or not provisioned. */
 function depsNotes(deps: Provisioned) {
   if (deps.tree === 'own' && deps.installed)
     return ['node_modules: installed with npm ci — package-lock.json asks for packages the main checkout has not installed'];
   if (deps.tree === 'failed') return [`node_modules: not provisioned — ${deps.error.split('\n').at(-1)}`];
-  if (deps.tree === 'linked')
-    return [
-      `node_modules: main's packages linked, not hardlinked — ${deps.why ?? 'unknown'}; a fenced step's reads under it leave its worktree and are denied`,
-    ];
   return [];
 }
 
 /**
  * Where a worktree's `package-lock.json` asks for a package its own `node_modules` does not have on disk, as named: the first package path
  * they part at (`lockfileParting`), or null; a package path that climbs out of the repository parts, since it resolves into the store's
- * folder and not to the sibling. Read through each link that leaves the worktree (`installedAt`'s `through`), so a tree whose
- * packages are main's, linked, parts only where main's do. Null for a worktree with no lockfile, and for one with no `node_modules` of its
- * own: there is no tree of its own to part.
+ * folder and not to the sibling. A package that is a link where the lockfile names none parts, wherever it leads. Null for a worktree
+ * with no lockfile, and for one with no `node_modules` of its own: there is no tree of its own to part.
  * @param worktree The worktree's root folder.
  */
 export function worktreeParts(worktree: string) {
@@ -386,7 +377,7 @@ export function worktreeParts(worktree: string) {
     return null;
   }
   const lock = parsedLock(text);
-  return lockfileParting(lock, installedAt(worktree, lock, true), 'worktree');
+  return lockfileParting(lock, installedAt(worktree, lock), 'worktree');
 }
 
 /** Where a worktree's cleared `node_modules` wait to be removed, under the store's `worktrees/`: a rename into it is atomic. */
@@ -417,7 +408,7 @@ export function depsFolders(worktree: string) {
 /**
  * A worktree's `node_modules` cleared, to be provisioned again (`depsFolders`): each is renamed whole into `<home>/worktrees/.clearing/`,
  * which is atomic, so a filing that comes in at that moment finds none and provisions a new tree, and then removed, off the event loop.
- * Removing unlinks: a file hardlinked from the checkout keeps its content there, and a link is never followed. A removal that was cut
+ * A link is never followed. A removal that was cut
  * short is finished by `emptyClearing`. Answers how many it cleared.
  * @param home The store's root folder, whose `worktrees/.clearing` takes what is cleared.
  * @param worktree The worktree's root folder.

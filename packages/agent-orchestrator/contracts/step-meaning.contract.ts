@@ -8,9 +8,10 @@
  * comparisons), and a word added to the status had to be found in each. `lost` is a step whose task the engine has no record of: it
  * broke, it stops what follows, and only a fresh session takes it on, since the session to continue was the engine's.
  *
- * A join has three words of its own: `joining` while it waits for the runs its split started, `part waiting` while one of them waits on a
- * person, and `joined` once every one succeeded or was released. A person is asked at `part waiting`, and it breaks nothing: the part's
- * own run is what a try takes on, so no try of the join is the way on.
+ * A join has three words of its own: `joining` while it waits for the runs its split started, one that asks a person on its own account
+ * among them; `part stopped` while one of them failed, was called off or is missing, and is over; and `joined` once every one succeeded or
+ * was released. The join asks a person at `part stopped` alone, and it breaks nothing: the part's own run is what a try takes on, so no
+ * try of the join is the way on.
  *
  * The laws name the words through `is`, over plain strings, so they hold a word before objects' `STEP_STATUSES` carries it.
  */
@@ -93,7 +94,7 @@ const STOPPING: readonly string[] = [
   'failed',
   'stopped',
   'lost',
-  'part waiting',
+  'part stopped',
 ];
 
 const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
@@ -108,7 +109,7 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
     },
     stopsExactlyWhenItBrokeOrAwaitsAPerson: {
       description:
-        'A step after it is stopped exactly when it broke, was lost, or waits on a person: a question, a refused closeout, a gate, its rounds, its budget, a denied call, a failed check, a part of its split',
+        'A step after it is stopped exactly when it broke, was lost, or waits on a person: a question, a refused closeout, a gate, its rounds, its budget, a denied call, a failed check, a stopped part of its split',
       condition: ({ input: [s], output }) => (output.follows === 'stops') === is(s, STOPPING),
     },
     breaksExactlyWhenNoPersonIsAsked: {

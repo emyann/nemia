@@ -4,7 +4,7 @@
  * person's own move — something is asked and nobody has the run in hand (`assignee`); and `kindOf`, the state the board's list, `nemia
  * ls` and the bell read. An ask someone has in hand leaves "waiting on you" and is listed in flight; it is still asked, and anyone who
  * could answer it still can. A run idle at a join, waiting on the runs it split its work into, is listed apart (`onParts`): nothing of it
- * is a person's, and nothing of it is at work.
+ * is a person's, and nothing of it is at work. A part that waits on a person is listed for itself, and its parent stays on its parts.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { RunState } from 'objects';

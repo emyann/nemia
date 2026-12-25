@@ -29,7 +29,7 @@ const CHECKED: ReadonlySet<StepWord> = new Set<StepWord>(['checking', 'verified'
 const is = (word: string, words: readonly string[]) => words.includes(word);
 
 /** The words a join alone reads. */
-const JOIN: readonly string[] = ['joining', 'part waiting', 'joined'];
+const JOIN: readonly string[] = ['joining', 'part stopped', 'joined'];
 
 const stepMoveSpec = spec<(from: StepWord, to: StepWord) => StepTransition>({
   /**

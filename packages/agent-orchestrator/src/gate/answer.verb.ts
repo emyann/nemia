@@ -8,7 +8,7 @@ import type { RoleSubject } from 'objects';
 import { grantCallerOf, type ProposalCaller } from '../caller/index.ts';
 import type { Run } from '../record/record.ts';
 import { Forbidden } from '../refusal/refusal.ts';
-import { gateAnswerOf, gateHoldersOf, subjectSaid } from '../role/gate-role.ts';
+import { gateAnswerOf, gateHoldersOf, subjectSaid } from '../role/index.ts';
 import { boundGrantsFor } from '../role/grant.verb.ts';
 import type { StepSpec } from '../step/step.ts';
 

@@ -12,7 +12,7 @@ import type { ExecEnded, ExecStreamName } from 'objects';
 import type { ExecRefusal } from '../../contracts/exec-refusal.contract.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS } from '../check/index.ts';
 import { checkMounts } from '../check/check-mounts/check-mounts.ts';
-import { CallerGiven } from '../caller/index.ts';
+import { CallerGiven } from '../caller/caller.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
 import { pauseStands } from '../pause/pause.store.ts';

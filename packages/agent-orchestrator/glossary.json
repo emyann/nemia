@@ -1205,7 +1205,7 @@
     },
     {
       "term": "Gate's role",
-      "meaning": "the role a step's gate names (`gate: { role }`): who holds it is whoever a binding gives a rule of `create` on `gates/answer` that names it, and always the owner, by the built-in `system:gates`; never a holder of admin for being one. Read as each answer comes, never frozen with the run (`gateAnswerOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
+      "meaning": "the role a step's gate names (`gate: { role }`): who holds it is whoever a binding gives a rule that lets it answer the gate and names the role, and always the owner, by the built-in `system:gates`; never a holder of admin for being one. Read as each answer comes, never frozen with the run (`gateAnswerOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
       "type": "GateAnswerOf"
     },
     {

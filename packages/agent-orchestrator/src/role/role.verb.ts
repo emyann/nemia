@@ -40,7 +40,8 @@ import {
 } from './builtin.ts';
 import { credentialVerdictOf, escalationOf, userGrantsOf, type Escalation, type GrantedRules } from './escalation.ts';
 import { gateRulesOf } from './gate-role.ts';
-import { boundGrantsEverywhere, gatesHeldBy, rulesOfRoleRef } from './grant.verb.ts';
+import { boundGrantsEverywhere, gatesHeldBy } from './grant.verb.ts';
+import { rulesOfRoleRef } from './role-ref.store.ts';
 import { ROLE_WHAT, RoleDoor, type RoleCollection, type RoleKind, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** When Nemia's built-in roles are said to have been made: the epoch, since they are code and no record. */

@@ -2,14 +2,15 @@
  * What a template folder says of the gates that name a role, checked with the rest of it (`check.ts`): it may carry a role that answers
  * one, never a binding that hands it to someone, and a step's gate names a role that some role it carries answers for.
  */
-import { Option, Schema } from 'effect';
-import { RoleSpec } from 'objects';
+import type { RoleRule } from 'objects';
 import { gateOf } from '../keys/index.ts';
-import { GATES_NAME } from '../role/builtin.ts';
-import { gateReachOf } from '../role/gate-role.ts';
+import { GATES_NAME, gateReachOf } from '../role/index.ts';
 import { documentFile, isMap, type ReadFolder, type Refusal } from './layout.ts';
 
-const roleSpecOf = Schema.decodeUnknownOption(RoleSpec);
+/** Whether a rule of a role document is written as one; what is wrong with one that is not, the folder's check says. */
+const isRule = (rule: unknown): rule is RoleRule =>
+  isMap(rule) &&
+  [rule.resources, rule.verbs, rule.resourceNames ?? []].every((list) => Array.isArray(list) && list.every((v) => typeof v === 'string'));
 
 /**
  * Which gates each Role document of the folder answers, by the role's name; a document that is no role yet answers none.
@@ -19,8 +20,8 @@ const gatesAnswered = (folder: ReadFolder) =>
   new Map(
     [...folder.documents].flatMap(([file, doc]) => {
       const at = documentFile(file, folder.name);
-      const spec = at?.kind === 'Role' && isMap(doc) ? Option.getOrUndefined(roleSpecOf(doc.spec)) : undefined;
-      return at?.name !== undefined && spec !== undefined ? [[at.name, gateReachOf(spec.rules)] as const] : [];
+      const rules = at?.kind === 'Role' && isMap(doc) && isMap(doc.spec) && Array.isArray(doc.spec.rules) ? doc.spec.rules : [];
+      return at?.name === undefined ? [] : [[at.name, gateReachOf(rules.filter(isRule))] as const];
     }),
   );
 

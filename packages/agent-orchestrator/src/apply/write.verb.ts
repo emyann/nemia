@@ -40,7 +40,7 @@ import { ownAgentRefusal } from '../factory/wiring/own-agent.store.ts';
 import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
 import type { ProposalCaller } from '../caller/index.ts';
-import { rulesOfRoleRef } from '../role/grant.verb.ts';
+import { rulesOfRoleRef } from '../role/role-ref.store.ts';
 import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propose/current.verb.ts';

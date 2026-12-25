@@ -32,7 +32,7 @@ import { tryOf, type Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
-import { CallerGiven } from '../caller/index.ts';
+import { CallerGiven } from '../caller/caller.model.ts';
 import { conditionSaidRefusal, conditionWriteRefusal } from './condition.ts';
 
 /**

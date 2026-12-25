@@ -17,7 +17,7 @@ import { RunId } from '../record/record.model.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { CallerGiven } from '../caller/index.ts';
+import { CallerGiven } from '../caller/caller.model.ts';
 import { programDeclared, saidAllowed } from './condition.verb.ts';
 
 /** What an answer to a duty takes: the run, the duty's name, its status, the asking it answers, the writer's words, and who writes. */

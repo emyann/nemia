@@ -10,7 +10,7 @@ import type { AccessKind, AccessRef, HeldAccess } from '../../contracts/access-a
 import type { Condition } from '../factory/applied/applied.store.ts';
 import { accessApplied, canonical, pinnedSpec, shippedOf, storedName, type AccessDocument } from './applied.ts';
 import { gateReachOf, treeAccessOf } from './gate-role.ts';
-import { rulesOfRoleRef } from './grant.verb.ts';
+import { rulesOfRoleRef } from './role-ref.store.ts';
 import { RoleDoor, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** The access documents of a factory's tree as read (`accessIn`), or the first file that does not read and why. */

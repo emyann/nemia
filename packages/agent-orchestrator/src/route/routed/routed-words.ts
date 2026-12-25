@@ -10,7 +10,7 @@ import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.t
 import { conditionOf, producerOf, routesTo, routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
-import { downstreamOf } from '../../workspace/workspace.ts';
+import { downstreamOf } from '../../workspace/index.ts';
 import { nodeFate, tableRoute } from '../route.ts';
 
 /**
@@ -122,7 +122,13 @@ const roleGateOpen = (step: StepSpec, run: Run) => typeof step.gate === 'object'
  * its table or by a person before its parents are done, and what follows it would start past that gate. A step skipped holds nothing.
  */
 const behindRoleGate = (step: StepSpec, steps: readonly StepSpec[], run: Run, wordOf: (step: string) => StepStatus) =>
-  steps.some((s) => roleGateOpen(s, run) && wordOf(s.name) !== 'skipped' && downstreamOf(steps, s.name).has(step.name) && s !== step);
+  steps.some(
+    (s) =>
+      roleGateOpen(s, run) &&
+      stepMeaningOf(wordOf(s.name)).follows !== 'passes' &&
+      downstreamOf(steps, s.name).has(step.name) &&
+      s !== step,
+  );
 
 /** One node's routing word, off the words of the nodes before it, or `undefined` where its own standing says it. */
 function routedWord(

@@ -4,7 +4,8 @@
  */
 import { Effect, Schema } from 'effect';
 import { type Actor, RunRetry, RETRY_WORDS } from 'objects';
-import { actorOf, CallerGiven } from '../caller/index.ts';
+import { CallerGiven } from '../caller/caller.model.ts';
+import { actorOf } from '../caller/index.ts';
 import { givenAnswers, recheckAnswerRefusal, typedAnswers, typedOf } from '../question/asked.verb.ts';
 import { messageRefusal, type RetryHow } from './index.ts';
 import { retryRun, takeBackTry } from './retry.verb.ts';

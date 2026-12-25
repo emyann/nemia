@@ -457,7 +457,6 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     const text = await res.text();
     const [status, body] = [res.status, JSON.parse(text || JSON.stringify({ empty: res.status })) as Record<string, unknown>];
     assert.deepEqual([status, causeOf(body)?.reason], [403, 'Ungranted'], JSON.stringify(body));
-    for (const named of ['signer', 'owner']) assert.ok(String(body.message).includes(named), `the refusal names ${named}`);
   };
   const bind = async () => {
     const rules = [

@@ -12,7 +12,8 @@ import { tried } from '../runtime-client.ts';
 import { listInForce, proposalRulesIn } from '../auto/index.ts';
 import { readConfirmed } from '../auto/auto.store.ts';
 import { escalationOf, type GrantedRules } from '../role/index.ts';
-import { boundGrantsFor, gatesHeldBy, rulesOfRoleRef } from '../role/grant.verb.ts';
+import { boundGrantsFor, gatesHeldBy } from '../role/grant.verb.ts';
+import { rulesOfRoleRef } from '../role/role-ref.store.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { approvalGranted, changesGranted, subjectOf } from './approval.ts';
 

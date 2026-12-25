@@ -7,7 +7,7 @@ import type { RoleSpec } from 'objects';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { splitFrontmatter } from '../step/step.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { gateReachOf } from '../role/gate-role.ts';
+import { gateReachOf } from '../role/index.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { tried } from '../runtime-client.ts';
 import { gateDrafted } from '../workflow/index.ts';

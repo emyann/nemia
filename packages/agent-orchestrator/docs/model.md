@@ -216,7 +216,7 @@ erDiagram
     StepName name PK
     list after FK
     StepName loop PK "optional"
-    boolean gate "optional"
+    unknown gate "optional"
     string check "optional"
   }
   Inbox {

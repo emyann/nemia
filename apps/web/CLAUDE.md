@@ -507,7 +507,7 @@ here.
 - The files a gate asks a yes for are drawn and answered by `components/gate/GateOwed.tsx`, in every place, through `FilesFrame`: what is
   left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `lib/gateOwed.ts`, proved by
   `contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
-  for, and only the gate's press sends them, whole; a viewer who may not answer is drawn the files with no answer, press or words.
+  for, and only the gate's press sends them, whole: a decline whose words are still being written leaves its file unanswered; a viewer who may not answer is drawn the files with no answer, press or words.
 - A step her message links to (`/runs/<run>?step=<step>`, read by `broughtOf` in `lib/stepLink.ts`) is drawn under her words by
   `components/nemia/chat/ChatBrought.tsx` from the run's page's own parts, never a copy: `Gate`, Decide's `AnswerRow`, `Continue`,
   `AskedRow`. Which one is `broughtPart` (`lib/brought.ts`, proved by `contracts/brought.contract.ts`), off the run's page's own reads.

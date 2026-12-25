@@ -141,6 +141,24 @@ function WhyWaits({ waits }: { waits: readonly string[] }) {
   );
 }
 
+/** What the section says of its words and its press: who reads the words, which a send-back hands to the next try and to no later step. */
+const saysOf = (step: string, declines: boolean) =>
+  declines
+    ? {
+        note: 'Optional; its next try is told it',
+        form: `Send ${step} back`,
+        box: 'A word for the next try',
+        busy: 'Sending back…',
+        refused: 'Not sent back',
+      }
+    : {
+        note: 'Optional; every later step is told it',
+        form: `Approve ${step}`,
+        box: `A word for the steps after ${step}`,
+        busy: 'Approving…',
+        refused: 'Not approved',
+      };
+
 /**
  * The gate's last section.
  * @param props.step The gated step's name.
@@ -183,22 +201,22 @@ export function GateWord({
   const [objection, setObjection] = useState<string | null>(null);
   const [mode, setMode] = useState<RetryMode>('continue');
   const busy = sending.isPending || back?.sending.isPending === true;
-  const declines = files === 'send-back';
+  const says = saysOf(step, files === 'send-back');
   return (
-    <GateSection name="word" title="Your word" note="Optional; every later step is told it">
+    <GateSection name="word" title="Your word" note={says.note}>
       <form
         id={`approve-${step}`}
-        aria-label={`Approve ${step}`}
+        aria-label={says.form}
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
           onPress(words);
         }}
       >
-        <TextField aria-label={`A word for the steps after ${step}`} multiline value={words} onChange={setWords} />
+        <TextField aria-label={says.box} multiline value={words} onChange={setWords} />
         <div className="flex flex-wrap items-center gap-3">
           <CutPress data-gate-press wraps pending={sending.isPending} type="submit" isDisabled={busy || waits.length > 0}>
-            {sending.isPending ? declines ? 'Sending back…' : 'Approving…' : <PressWords press={press} files={files} />}
+            {sending.isPending ? says.busy : <PressWords press={press} files={files} />}
           </CutPress>
           {back && (
             <Button variant="outlined" data-send-back aria-expanded={opened} onPress={() => setOpened(!opened)}>
@@ -209,7 +227,7 @@ export function GateWord({
         </div>
         <WhyWaits waits={waits} />
       </form>
-      {sending.error && <Refusal error={sending.error} not={declines ? 'Not sent back' : 'Not approved'} />}
+      {sending.error && <Refusal error={sending.error} not={says.refused} />}
       <Disclosure isExpanded={opened && back !== null} onExpandedChange={setOpened} data-fold="send-back">
         <DisclosurePanel isUnstyled>
           {opened && back && (

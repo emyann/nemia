@@ -124,3 +124,13 @@ export const filesBody = (sent: readonly FileDraft[]) =>
     answer,
     ...(words.trim() ? { message: words } : {}),
   })) satisfies RunApprove['files'];
+
+/** What a person said of a gate's files so far: the answers given, and the declines whose words are still being written. */
+export type FileAnswers = { drafts: readonly FileDraft[]; writing: readonly FileDraft[] };
+
+/**
+ * The answers that stand: a file whose words are still being written is unanswered until they are given, whatever was said of it before.
+ * @param answers What the person said so far.
+ */
+export const answersStanding = ({ drafts, writing }: FileAnswers) =>
+  drafts.filter((one) => !writing.some((open) => open.path === one.path && open.content === one.content));

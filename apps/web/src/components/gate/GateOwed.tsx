@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Choice, ChoiceGroup, FilesFrame, RollingCount } from '@/components/look';
 import { Body, Button, Chip, Disclosure, DisclosurePanel, TextField } from '@/components/ui/ds';
 import { filesShown } from '@/lib/filesShown';
-import { draftOf, type FileDraft, fileNext, filesLeft, type OwedFiles, owedFiles } from '@/lib/gateOwed';
+import { answersStanding, draftOf, type FileAnswers, type FileDraft, fileNext, filesLeft, type OwedFiles, owedFiles } from '@/lib/gateOwed';
 import { useFileRead } from '@/lib/useFileRead';
 import { Markdown } from '../markdown/Markdown';
 import { GateSection } from './GateSection';
@@ -23,7 +23,7 @@ type OnSay = (answer: Answer, words: string) => void;
 const IN_FRAME = 'frame';
 const rowOf = (path: string) => `row:${path}`;
 
-/** The words of a no, in a box that takes the focus: Decline gives them, once there are some. */
+/** The words of a no, in a box: Decline gives them, once there are some. */
 function Declining({
   path,
   words,
@@ -37,11 +37,8 @@ function Declining({
   onSay: () => void;
   onCancel: () => void;
 }) {
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => form.current?.querySelector('textarea')?.focus(), []);
   return (
     <form
-      ref={form}
       aria-label={`Decline ${path}`}
       className="space-y-3 pt-3"
       onSubmit={(event) => {
@@ -62,22 +59,38 @@ function Declining({
   );
 }
 
-/** Accept or Decline for one file, and the words of its no: written in place, and said under the choice once given. */
-function FileAnswer({ path, place, draft, onSay }: { path: string; place: string; draft: FileDraft | undefined; onSay: OnSay }) {
+/** One file's answers: what was said of it, the words of a no being written, and what hears each. */
+type Answering = {
+  path: string;
+  place: string;
+  draft: FileDraft | undefined;
+  words: string | undefined;
+  onWords: (words: string | null) => void;
+  onSay: OnSay;
+};
+
+/**
+ * Accept or Decline for one file, and the words of its no: written in place, and said under the choice once given. The box takes the
+ * focus from the press that opens it, and not when its file is shown again.
+ */
+function FileAnswer({ path, place, draft, words, onWords, onSay }: Answering) {
   const root = useRef<HTMLDivElement>(null);
-  const [writing, setWriting] = useState<{ path: string; words: string } | null>(null);
-  const open = writing?.path === path;
-  const write = () => setWriting(open ? null : { path, words: draft?.answer === 'decline' ? draft.words : '' });
+  const pressed = useRef(false);
+  const open = words !== undefined;
+  useEffect(() => {
+    if (open && pressed.current) root.current?.querySelector('textarea')?.focus();
+    pressed.current = false;
+  }, [open]);
+  const write = () => {
+    pressed.current = !open;
+    onWords(open ? null : draft?.answer === 'decline' ? draft.words : '');
+  };
   return (
     <div ref={root} data-file-answer={place} className="min-w-0">
       <ChoiceGroup
         aria-label={`Answer for ${path}`}
-        value={draft?.answer ?? null}
-        onChange={(answer: Answer) => {
-          if (answer === 'decline') return write();
-          setWriting(null);
-          onSay('accept', '');
-        }}
+        value={open ? null : (draft?.answer ?? null)}
+        onChange={(answer: Answer) => (answer === 'decline' ? write() : onSay('accept', ''))}
       >
         <Choice id="accept" data-answer="accept">
           Accept
@@ -96,19 +109,16 @@ function FileAnswer({ path, place, draft, onSay }: { path: string; place: string
           </Button>
         </div>
       )}
-      <Disclosure isExpanded={open} onExpandedChange={(next) => !next && setWriting(null)} data-fold="decline">
+      <Disclosure isExpanded={open} onExpandedChange={(next) => !next && onWords(null)} data-fold="decline">
         <DisclosurePanel isUnstyled>
           {open && (
             <Declining
               path={path}
-              words={writing.words}
-              onWords={(words) => setWriting({ path, words })}
-              onSay={() => {
-                setWriting(null);
-                onSay('decline', writing.words);
-              }}
+              words={words}
+              onWords={onWords}
+              onSay={() => onSay('decline', words)}
               onCancel={() => {
-                setWriting(null);
+                onWords(null);
                 root.current?.querySelector<HTMLElement>('[data-answer="decline"]')?.focus();
               }}
             />
@@ -122,33 +132,45 @@ function FileAnswer({ path, place, draft, onSay }: { path: string; place: string
 /** What the section is handed: see `GateOwed`. */
 type Owed = {
   files: OwedFiles;
-  drafts: readonly FileDraft[];
-  onDrafts: ((drafts: readonly FileDraft[]) => void) | null;
+  answers: FileAnswers;
+  onAnswers: ((answers: FileAnswers) => void) | null;
 };
 
 /** The files in the order they are drawn, the one the frame shows, and what an answer does: it goes on to the next one left. */
-function useJudging({ files: { items }, drafts, onDrafts }: Owed) {
+function useJudging({ files: { items }, answers, onAnswers }: Owed) {
   const section = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const said = (path: string, among = drafts) => {
+  const { drafts, writing } = answers;
+  const standing = answersStanding(answers);
+  const said = (path: string, among: readonly FileDraft[] = standing) => {
     const file = items.find((one) => one.path === path);
     return file && draftOf(file, among);
   };
   const { framed, chips } = filesShown(owedFiles(items), 'viewer');
-  const left = filesLeft(items, drafts);
+  const left = filesLeft(items, standing);
+  const free = left.filter((file) => draftOf(file, writing) === undefined);
   const order = [...framed.map((file) => file.id), ...chips.map((file) => file.path)];
   const placeOf = (path: string) => (framed.some((file) => file.id === path) ? IN_FRAME : rowOf(path));
 
   const focusOn = (place: string, answer: Answer) =>
     section.current?.querySelector<HTMLElement>(`[data-file-answer="${CSS.escape(place)}"] [data-answer="${answer}"]`)?.focus();
 
+  const others = (all: readonly FileDraft[], path: string) => all.filter((one) => one.path !== path);
+
+  const write = (path: string, words: string | null) => {
+    const file = items.find((one) => one.path === path);
+    if (!file || !onAnswers) return;
+    const open = words === null ? [] : [{ path, content: file.content, answer: 'decline' as const, words }];
+    onAnswers({ drafts, writing: [...others(writing, path), ...open] });
+  };
+
   const say = (path: string, answer: Answer, words: string) => {
     const file = items.find((one) => one.path === path);
-    if (!file || !onDrafts) return;
-    const next = [...drafts.filter((d) => d.path !== path), { path, content: file.content, answer, words }];
-    onDrafts(next);
+    if (!file || !onAnswers) return;
+    const next = { drafts: [...others(drafts, path), { path, content: file.content, answer, words }], writing: others(writing, path) };
+    onAnswers(next);
     const to = fileNext(
-      order.map((one) => said(one, next) === undefined),
+      order.map((one) => said(one, answersStanding(next)) === undefined),
       order.indexOf(path),
     );
     const goes = (to === null ? undefined : order[to]) ?? path;
@@ -158,14 +180,20 @@ function useJudging({ files: { items }, drafts, onDrafts }: Owed) {
 
   const acceptAll = () => {
     const [first] = order;
-    if (!onDrafts || first === undefined) return;
-    const yes = left.map(({ path, content }) => ({ path, content, answer: 'accept' as const, words: '' }));
-    onDrafts([...drafts.filter((d) => !yes.some((y) => y.path === d.path)), ...yes]);
+    if (!onAnswers || first === undefined) return;
+    const yes = free.map(({ path, content }) => ({ path, content, answer: 'accept' as const, words: '' }));
+    onAnswers({ drafts: [...drafts.filter((d) => !yes.some((y) => y.path === d.path)), ...yes], writing });
     focusOn(placeOf(first), 'accept');
   };
 
   const shown = framed.find((file) => file.id === picked) ?? framed[0];
-  return { section, framed, chips, left, shown, show: setPicked, said, say, acceptAll };
+  const answering = (path: string) => ({
+    draft: said(path, drafts),
+    words: said(path, writing)?.words,
+    onWords: (words: string | null) => write(path, words),
+    onSay: (answer: Answer, words: string) => say(path, answer, words),
+  });
+  return { section, framed, chips, left, free, shown, show: setPicked, said, answering, acceptAll };
 }
 
 /** What a plate says of an answer. */
@@ -199,19 +227,17 @@ function OwedRow({ path, url, says, children }: { path: string; url: string; say
 /**
  * The section of the files a gate asks about: how many are left, the frame, and a row for each file with no preview.
  * @param props.files The files the gate lists, and why they are not read where they are not.
- * @param props.drafts What the person said so far.
- * @param props.onDrafts Told what they said, each answer in place of the one before of its file; null for a viewer who may not answer,
- *   who sees the files alone.
+ * @param props.answers What the person said so far, and the words they are still writing.
+ * @param props.onAnswers Told both each time one changes; null for a viewer who may not answer, who sees the files alone.
  */
-export function GateOwed({ files, drafts, onDrafts }: Owed) {
-  const { section, framed, chips, left, shown, show, said, say, acceptAll } = useJudging({ files, drafts, onDrafts });
+export function GateOwed({ files, answers, onAnswers }: Owed) {
+  const { section, framed, chips, left, free, shown, show, said, answering, acceptAll } = useJudging({ files, answers, onAnswers });
   const read = useFileRead(shown);
   const marked = framed.map((file) => {
     const draft = said(file.id);
     return draft === undefined ? file : { ...file, answered: ANSWERED[draft.answer] };
   });
-  const answerOf = (path: string, place: string) =>
-    onDrafts && <FileAnswer path={path} place={place} draft={said(path)} onSay={(answer, words) => say(path, answer, words)} />;
+  const answerOf = (path: string, place: string) => onAnswers && <FileAnswer path={path} place={place} {...answering(path)} />;
 
   return (
     <GateSection
@@ -225,7 +251,7 @@ export function GateOwed({ files, drafts, onDrafts }: Owed) {
         )
       }
       action={
-        onDrafts && left.length > 1 ? (
+        onAnswers && left.length > 1 && free.length > 0 ? (
           <Button variant="outlined" size="xsmall" data-accept-all onPress={acceptAll}>
             Accept all
           </Button>

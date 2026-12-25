@@ -12,8 +12,9 @@ import { clientFor } from './fixtures/runPage';
 import { NOW } from './fixtures/steps';
 import { signedIn } from './gateRole';
 
-/** What a story draws: what its gate asks, the place that draws it, the width it has, and who looks: the owner unless it says. */
-export type GateArgs = GateAsks & { place: GatePlace; width: number; viewer?: string };
+/** What a story draws: what its gate asks, the place that draws it, the width it has, and who looks: the owner unless it says, and null
+ * where the api is still to be asked. */
+export type GateArgs = GateAsks & { place: GatePlace; width: number; viewer?: string | null };
 
 /** The gate in the frame its place gives it; a step's part draws it in its own, so here in none. */
 export function Placed({ place, width, viewer = 'owner', ...told }: GateArgs) {
@@ -21,7 +22,7 @@ export function Placed({ place, width, viewer = 'owner', ...told }: GateArgs) {
   const run = gateRun({ ...told, asks: askedAgain(told.asks ?? [], done) });
   const [client] = useState(() => {
     const made = clientFor(run);
-    made.setQueryData(whoamiQuery.queryKey, signedIn(viewer));
+    if (viewer !== null) made.setQueryData(whoamiQuery.queryKey, signedIn(viewer));
     made.setQueryData(stepFileQuery(owedAt(OWED.text.path)).queryKey, OWED_TEXT);
     return made;
   });

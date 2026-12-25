@@ -22,7 +22,7 @@ import {
 import { ASSIGN_WORDS } from './commands-runs-assign.ts';
 import { CONDITION_WORDS } from './commands-runs-condition.ts';
 import { EXEC_WORDS } from './commands-runs-exec.ts';
-import { APPROVE_WORDS, approveRefusal, RETRY_WORDS, retryRefusal, SAY_WORDS } from './commands-runs-answer.ts';
+import { APPROVE_WORDS, approveRefusal, declineTyped, RETRY_WORDS, retryRefusal, SAY_WORDS } from './commands-runs-answer.ts';
 import { PRUNE_WORDS } from './commands-runs-forget.ts';
 import {
   BARE_WORDS,
@@ -58,6 +58,7 @@ export {
   WAIT_WORDS,
   WHY_CAP,
   approveRefusal,
+  declineTyped,
   holdRefusal,
   pauseRefusal,
   pauseTimeoutCheck,

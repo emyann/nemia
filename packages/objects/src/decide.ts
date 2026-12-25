@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { RunHolding, RunWaiting, StepUsed } from './run.ts';
-import { GateChanges, LoadedSkill, relativePath, saidOfFile, StepAsk } from './run-step.ts';
+import { GateChanges, GateFiles, LoadedSkill, relativePath, saidOfFile, StepAsk } from './run-step.ts';
 import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -303,6 +303,13 @@ export const StepChangesAtGate = Schema.Struct({
 }).annotate({ identifier: 'StepChangesAtGate' });
 export type StepChangesAtGate = typeof StepChangesAtGate.Type;
 
+/** The files the gate of a step waiting on a person asks a yes for, each answered by name or all at once. */
+export const StepGateFiles = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The step waiting at its gate.' }),
+  files: GateFiles.annotate({ description: 'The files its gate lists, and why where they are not read yet.' }),
+}).annotate({ identifier: 'StepGateFiles' });
+export type StepGateFiles = typeof StepGateFiles.Type;
+
 /**
  * What there is to decide about a run: where each result branch stands, what each branch read touched, the lesson, the check-affecting
  * diffs, what each filed step consumed and their total, the run's cost and OVER BUDGET line (each the package's words without a screen's
@@ -372,6 +379,12 @@ export const Decidable = Schema.Struct({
     List(StepChangesAtGate).annotate({
       description:
         'The changes behind the gate of each step waiting on a person, which the approval carries out unless declined with --decline; absent where none is listed.',
+    }),
+  ),
+  gateFiles: Schema.optionalKey(
+    List(StepGateFiles).annotate({
+      description:
+        'The files the gate of each step waiting on a person asks about, accepted or declined one by one; absent where no gate asks about files.',
     }),
   ),
 }).annotate({ identifier: 'Decidable' });

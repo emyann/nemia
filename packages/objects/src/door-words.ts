@@ -55,6 +55,8 @@ export {
   PEAK_MARKS,
   type PeakMark,
   PLACE_KINDS,
+  GATE_FILE_ANSWERS,
+  GATE_FILE_CHANGES,
   type RaiseBy,
   RETRY_MODES,
   type RetryMode,

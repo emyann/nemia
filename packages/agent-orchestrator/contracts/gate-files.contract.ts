@@ -51,7 +51,8 @@ const filesOwedSpec = spec<
       description: 'Every file the branch changed that the gate asks about and nobody accepted at its present content is listed',
       condition: ({ input: [changed, changes, accepted], output }) =>
         changed.every(
-          (c) => !asksOf(c, changes) || accepted.some((a) => oneContent(a, c)) || output.some((o) => oneContent(o, c) && o.change === c.change),
+          (c) =>
+            !asksOf(c, changes) || accepted.some((a) => oneContent(a, c)) || output.some((o) => oneContent(o, c) && o.change === c.change),
         ),
     },
     anAcceptedContentIsNotAskedAgain: {
@@ -113,8 +114,7 @@ const fileAnswersRefusedSpec = spec<(listed: readonly FileOwed[], answers: reado
     takenOnlyWhereEachAnswerStands: {
       description: 'Answers are taken only where each names a listed file, at the content it has where one is given, a decline with words',
       condition: ({ input: [listed, answers], output }) =>
-        output !== null ||
-        answers.every((a) => isListed(listed, a.path) && !isMoved(listed, a) && (a.answer === 'accept' || a.worded)),
+        output !== null || answers.every((a) => isListed(listed, a.path) && !isMoved(listed, a) && (a.answer === 'accept' || a.worded)),
     },
     takenOnlyWhereEachFileIsAnsweredOnce: {
       description: 'Answers are taken only where no file is answered twice',

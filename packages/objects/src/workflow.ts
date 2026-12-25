@@ -15,23 +15,11 @@ import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
 import { WriteMeta, definitionStatus } from './definition.ts';
 import { StepOutputServed, WorkflowSetting } from './workflow-output.ts';
+import { NodeGate } from './node-gate.ts';
 import { FIX_KINDS, NEED_SCOPES, NODE_KINDS, type NodeKind, PLACE_KINDS } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
 const Text = Schema.NullOr(Schema.String);
-
-/**
- * A step's `gate:`, as written: `true`, answered by whoever may approve a run's step; or `{ role }`, answered only by who holds the role,
- * by a rule on `gates/answer` (`GATE_RESOURCES`) that names it.
- */
-const NodeGate = Schema.Union([
-  Schema.Literal(true),
-  Schema.Struct({
-    role: Schema.String.annotate({
-      description: 'The role whose holders alone answer the gate: the name a rule on gates/answer carries in its resourceNames.',
-    }),
-  }),
-]);
 
 /**
  * Every key a step has, in the order a step's file writes them and a refusal names them: the one list of them. The orchestrator's parser
@@ -451,7 +439,7 @@ const stepKeyFields = {
   gate: Schema.optionalKey(
     Schema.NullOr(NodeGate).annotate({
       description:
-        "The step's closeout waits for an approval before anything after it is filed: true, from whoever may approve a run's step; or a map naming the role, from who holds that role alone.",
+        "The step's closeout waits for an approval before anything after it is filed: true, from whoever may approve a run's step; or a map: role, from who holds that role alone; files, only while a file the branch changed is still to be accepted.",
     }),
   ),
   produces: Schema.optionalKey(

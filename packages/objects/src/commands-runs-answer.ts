@@ -37,6 +37,9 @@ const typedOf = (args: Args) => {
   return (Array.isArray(value) ? value : typeof value === 'string' ? [value] : []) satisfies readonly string[] as readonly string[];
 };
 
+/** The values typed of a flag given many times, in the order given: none where none were. */
+const manyOf = (given: Args[string]) => (Array.isArray(given) ? given : typeof given === 'string' ? [given] : []);
+
 /** The text under `key`, or undefined where none was given. */
 const textOf = (args: Args, key: string) => {
   const value = args[key];
@@ -205,13 +208,32 @@ export const approveRefusal = (args: Args): string | null => {
       args.answer !== undefined ||
       args.budget !== undefined ||
       args.decline !== undefined ||
-      args.accept !== undefined
-      ? `--off takes back an approval and gives none, so it takes no --message, --answer, --budget, --accept or --decline: ${commandLine(APPROVE_WORDS, args, { off: true })}.`
+      args.accept !== undefined ||
+      args.acceptFile !== undefined ||
+      args.declineFile !== undefined
+      ? `--off takes back an approval and gives none, so it takes no --message, --answer, --budget, --accept, --decline, --accept-file or --decline-file: ${commandLine(APPROVE_WORDS, args, { off: true })}.`
       : null;
+  const wordless = message === undefined ? manyOf(args.declineFile).find((typed) => !/=\s*\S/.test(typed)) : undefined;
+  if (wordless !== undefined)
+    return `--decline-file ${wordless} says nothing of what is wrong, and the work goes back on your words. Say it after the path — ${commandLine(APPROVE_WORDS, args)} --decline-file "<path>=<words>" — or once for every file with --message "<words>".`;
   return message !== undefined && !message.trim()
     ? `--message is empty, and an approval's words are handed to every step after the gate: empty, they tell them nothing. Say what you approve, or on what terms — ${commandLine(APPROVE_WORDS, args)} --message "<words>" — or leave --message out.`
     : null;
 };
+
+/**
+ * A `--decline-file` as typed, read as the path of a listed file and the words after its `=`: the longest listed path it starts with, since
+ * a path may hold `=`; else cut at the first.
+ * @param typed What was typed.
+ * @param listed The paths the gate lists.
+ */
+export function declineTyped(typed: string, listed: readonly string[]) {
+  const [named] = listed.filter((p) => typed === p || typed.startsWith(`${p}=`)).sort((a, b) => b.length - a.length);
+  const cut = typed.indexOf('=');
+  const path = named ?? (cut < 0 ? typed : typed.slice(0, cut));
+  const message = typed.slice(path.length + 1).trim();
+  return { path, ...(message === '' ? {} : { message }) };
+}
 
 /** `nemia approve`: a step's try approved at its gate, or a loop out of rounds ended as it stands. */
 export const APPROVE_WORDS = {
@@ -219,7 +241,7 @@ export const APPROVE_WORDS = {
   port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.approve' }],
   usage:
-    '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off',
+    '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off',
   help: [
     'let a step waiting at its gate hand on: what waits on it is filed on',
     'the next tick, and every step after the gate is handed your words',
@@ -245,6 +267,13 @@ export const APPROVE_WORDS = {
     'decide lists them), by the node that applies it and its name; once for',
     'each. Every change not declined stands as a yes; declining all of them',
     'still approves the step.',
+    '--accept-file <path>: say yes to one file a gate lists (nemia decide',
+    'lists them), once for each; then every listed file needs an answer.',
+    'With no file named, approving is a yes to every file listed.',
+    '--decline-file <path>=<words>: say no to one file, with what is wrong;',
+    'once for each, the words of --message where it has none. Any no',
+    'approves nothing: the work goes back to the step that made it, and the',
+    'files you accepted are not asked again until their content changes.',
     'A step may ask you to wait on other work: approving it while a wait is',
     'open holds the run until that work succeeds, as nemia hold --until',
     'does; the changes you accepted are filed at once. nemia hold <runId>',
@@ -291,6 +320,24 @@ export const APPROVE_WORDS = {
           '--decline takes the node that applies a change and its name, as nemia decide lists them: nemia approve <runId> <step> --decline <node>/<name>',
       },
       {
+        flag: '--accept-file',
+        kind: 'text',
+        key: 'acceptFile',
+        many: true,
+        port: { keys: ['files'] },
+        takes:
+          '--accept-file takes the path of a file the gate lists, as nemia decide prints it: nemia approve <runId> <step> --accept-file <path>',
+      },
+      {
+        flag: '--decline-file',
+        kind: 'text',
+        key: 'declineFile',
+        many: true,
+        port: { keys: ['files'] },
+        takes:
+          '--decline-file takes the path of a file the gate lists and what is wrong with it: nemia approve <runId> <step> --decline-file "<path>=<words>"',
+      },
+      {
         flag: '--message',
         kind: 'text',
         key: 'message',
@@ -300,7 +347,7 @@ export const APPROVE_WORDS = {
       { flag: '--off', kind: 'switch', key: 'off' },
     ],
     unknown: (arg) =>
-      `nemia approve does not take ${arg}. It takes the run, the step, --answer <n>=<letter>, --budget <step>=<amount>, --accept <node>/<name>, --decline <node>/<name> and --message "<words>", or --off: nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"], or nemia approve <runId> <step> --off.`,
+      `nemia approve does not take ${arg}. It takes the run, the step, --answer <n>=<letter>, --budget <step>=<amount>, --accept <node>/<name>, --decline <node>/<name>, --accept-file <path>, --decline-file <path>=<words> and --message "<words>", or --off: nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"], or nemia approve <runId> <step> --off.`,
   },
   check: approveRefusal,
   writes: true,

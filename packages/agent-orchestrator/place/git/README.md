@@ -42,6 +42,11 @@ and no process between. What each takes and answers:
   what it holds uncommitted stays there.
 - `report` — what each result branch changed against a run's base, from git's object store: `{ "repo", "baseRef", "onto", "branches",
   "diffOf", "present", "atBase" }` answers `{ "at", "files", "diffs", "present", "atBase" }`.
+- `changed` — the files a branch changed since the commit it shares with its base, from git's object store: `{ "repo", "onto", "branch" }`
+  answers `{ "base", "tip", "files" }`, each file's `{ "path", "change", "content" }`: `modified`, `removed` or `added`, and its mode and
+  object id, null for one removed. A rename is a removal and an addition, a link and a mode are contents like any other. The shared commit
+  is found against `onto` and the branch it follows, so what a merge of the base brought in is no change of the branch, though the local
+  base be behind its remote.
 - `read` — what commits hold at paths, from git's object store: `{ "repo", "at", "paths", "most" }` answers `{ "at" }`, for each commit
   asked null where git has none, else each path's `{ "kind" }`: `file`, `directory`, `link`, `other` (a repository recorded inside this one)
   or `absent`. A path is from the repository's root, taken as written and never as a pattern; a link is never followed, so a path through

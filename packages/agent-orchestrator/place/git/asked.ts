@@ -113,6 +113,7 @@ const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[
   handoff: [each(text, 'workspace', 'step', 'why')],
   read: [each(text, 'repo'), each(texts, 'at', 'paths'), most],
   report: [each(text, 'repo', 'baseRef', 'onto'), each(texts, 'branches', 'diffOf', 'present', 'atBase')],
+  changed: [each(text, 'repo', 'onto', 'branch')],
   standing: [each(text, 'repo', 'base'), branches],
   trial: [each(text, 'repo'), pairs],
   inventory: [each(text, 'repo', 'under', 'run', 'base')],

@@ -24,7 +24,7 @@ export {
   isConditionReason,
   isConditionSubject,
 } from './run-step.ts';
-export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
+export { CheckOutput, GateFiles, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
 export { askingWords, byHandWords, ConditionByHand, StepAsk, StepAsking } from './run-step.ts';
 export { waitShownOf } from './wait-shown.ts';
 export {
@@ -46,8 +46,6 @@ export {
   BranchWhy,
   CardStarted,
   RETRY_ASKED_MODES,
-  RunApprove,
-  RunApproved,
   RunAsked,
   RunCancelled,
   RUN_INPUT_REF,
@@ -67,6 +65,7 @@ export {
   RunStartedFacts,
 } from './run-actions.ts';
 export { ExecEnded, ExecOutput, ExecStreamEvent, RunExec } from './run-actions.ts';
+export { RunApprove, RunApproved } from './run-approve.ts';
 export {
   RunAssign,
   RunAssigned,

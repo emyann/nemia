@@ -164,6 +164,13 @@ test('a join says its count and names the part that needs the person, linked to 
   assert.equal(nowOf(stopped)?.step, 'join');
   const waits = summary([], { steps: [joinStep('waiting')], on: 'parts', joining: joiningOf(JOINS.waiting) });
   assert.deepEqual([nowOf(waits)?.step, nowOf(waits)?.words], ['join', ['3 of 5 done']]);
+  const docs = { ...summary([['docs', 'working']]).steps[0], now: 'writing the index' };
+  const beside = summary([], { steps: [joinStep('waiting'), docs], moving: true, joining: joiningOf(JOINS.waiting) });
+  assert.deepEqual(
+    [nowOf(beside)?.step, nowOf(beside)?.words],
+    ['docs', ['writing the index']],
+    'a step at work beside an open join is said',
+  );
   assert.match(railSaid([joinStep('failed')], false, false), /3 of 5 done, chapter-4 failed/);
   for (const said of [nowOf(stopped)?.words.map(pieceWords).join(' '), railSaid([joinStep('failed')], false, false)])
     assert.doesNotMatch(said ?? '', /nemia/);

@@ -66,14 +66,14 @@ const written = (dir: string, texts: Readonly<Record<string, string>>) => {
 const HEAD = '---\ndescription: A test workflow.\n---\n';
 
 /** plan, then the split `ship`, then `gather`, the join, then `judge`. */
-const folder = (dir = fs.mkdtempSync(path.join(ROOT, 'wf-'))) =>
+const folder = (dir = fs.mkdtempSync(path.join(ROOT, 'wf-')), judge = '') =>
   written(dir, {
     'WORKFLOW.md': HEAD,
     'plan.md': '---\nkind: step\nplace: git\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
     'ship.md': '---\nkind: workflow\nplace: git\nworkflow: deliver\nforEach: plan.parts\n---\nsend each on\n',
     'gather.md': '---\nkind: join\nafter: ship\n---\n',
-    'judge.md': '---\nkind: step\nplace: git\nafter: gather\n---\njudge the whole\n',
+    'judge.md': `---\nkind: step\nplace: git\nafter: gather\n${judge}---\njudge the whole\n`,
   });
 
 /** The card every run of a story is started from, all of whose work is that run and the runs of its parts. */
@@ -99,9 +99,9 @@ const signed = (summary: string, more: object = {}) => ({ outcome: 'done', summa
 
 /**
  * A run in an empty store, started from the card `CARD`, whose split started a run for each of `parts`, each of whose steps carries the
- * `keys` and whose workflow holds `more` files; its id.
+ * `keys` and whose workflow holds `more` files, the step after the join carrying the keys `judge`; its id.
  */
-const split = async (parts: readonly ReturnType<typeof part>[], keys = '', more: Readonly<Record<string, string>> = {}) => {
+const split = async (parts: readonly ReturnType<typeof part>[], keys = '', more: Readonly<Record<string, string>> = {}, judge = '') => {
   emptyRuns(ROOT);
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
@@ -110,7 +110,7 @@ const split = async (parts: readonly ReturnType<typeof part>[], keys = '', more:
     'implement.md': `---\nkind: step\nplace: git\n${keys}---\nbuild it\n`,
     ...more,
   });
-  folder(path.join(repo, 'workflows', 'cut'));
+  folder(path.join(repo, 'workflows', 'cut'), judge);
   plantCard(ROOT, CARD, '---\nworkflow: cut\n---\nCut it.\n');
   const { run } = await stage.runPlaced(startFromInbox({ name: CARD, callerRepo: repo }));
   await tick();
@@ -615,6 +615,19 @@ describe('REFUSED at load: a join written as something it is not', () => {
     ],
   ] satisfies Array<[string, [string, string], Record<string, string>]>)
     test(why, () => assert.deepEqual(refused(texts), [[reason, `steps[gather].${key}`]]));
+});
+
+test('the card of a run whose own check was refused reads waiting, as the runs list does, and names that run', async () => {
+  const id = await split([part('first')], '', {}, 'check: npm test\n');
+  await end(id, 'first', 'succeeded');
+  stage.board().settle(`${id}-judge`, 'succeeded', signed('judged'));
+  await tick();
+  stage.board().settle(`${id}-judge-check`, 'failed', undefined, 1);
+  await tick();
+  await tick();
+  const { state, phase } = await served(id);
+  assert.deepEqual([state, phase], ['waiting', 'failed']);
+  assert.deepEqual(await card(), { state: 'waiting', asks: [{ run: id, part: null }] });
 });
 
 test('the count a pure entry says is the one the objects say, for every split of up to four parts', () => {

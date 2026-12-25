@@ -720,11 +720,11 @@ const joinAsksRead = Effect.fnUntraced(function* (runs: CardRun[]) {
 });
 
 /**
- * Each run of a card's work (`cardWorkRuns`) with its phase, read from the `runs` table's columns alone: no run is listed or read
- * whole but the status of one that waits on a person, for what its join asks (`joinAsksRead`). A part of a split whose check was refused
- * reads `failed` while its run waits on a person and its parent goes on, so it reads `waiting` here, as its join counts it. A run whose
- * row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id. Answers the rows too, which
- * the waits walk.
+ * Each run of a card's work (`cardWorkRuns`) with its phase, read from the `runs` table's columns alone: no run is listed or read whole
+ * but the status of one that waits on a person, for what its join asks (`joinAsksRead`). A run whose check was refused has the phase
+ * `failed` while it still waits on a person, so it reads `waiting` here, as the runs list and a join count it. A run whose row says no
+ * phase (a record of a run left unjudged, written before records kept one) is judged now, by id. Answers the rows too, which the waits
+ * walk.
  * @param e The engine, which a phase judged now is read through.
  * @param how The store's root, which a phase judged now is read at.
  */
@@ -737,7 +737,7 @@ const cardRunsObserved = Effect.fnUntraced(function* (e: Engine, how: SummaryHow
   const runs: CardRun[] = [];
   for (const row of cardWorkRuns(rows)) {
     const { phase: observed, ...rest } = row;
-    const phase = row.startedBy?.part !== undefined && onAPerson.has(row.id) ? 'waiting' : observed;
+    const phase = onAPerson.has(row.id) ? 'waiting' : observed;
     if (phase !== undefined) {
       runs.push({ ...rest, phase });
       continue;

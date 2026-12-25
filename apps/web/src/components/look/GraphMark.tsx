@@ -130,7 +130,7 @@ function markPaint(mark: StepMark) {
 }
 
 /**
- * An outline with no inside (two chevrons)takes its mark's hue as a stroke of two pixels, and a hollow mark's line as it is.
+ * An outline with no inside (two chevrons) takes its mark's hue as a stroke of two pixels, and a hollow mark's line as it is.
  * A join that waits is drawn whole, in the page's ink: by its corners alone two small chevrons are no shape at all.
  */
 const openPaint = (mark: StepMark, kind: NodeKind) => {

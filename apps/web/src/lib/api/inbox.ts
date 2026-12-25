@@ -104,10 +104,11 @@ export type InboxEntry = {
   labelsMissing?: CardLabelMissing[];
 };
 
-/** The history a card serves: the runs that sent it back, where any did. */
+/** The runs a card serves to go to for what waits on the person, where any does. */
 const asksOf = ({ asks }: { readonly asks: readonly { readonly run: string; readonly part: string | null }[] }) =>
   asks.length > 0 ? { asks: asks.map(({ run, part }) => ({ run, part })) } : {};
 
+/** The history a card serves: the runs that sent it back, where any did. */
 const sentBackOf = (status: { readonly sentBackBy?: readonly string[] | undefined }) =>
   status.sentBackBy?.length ? { sentBackBy: [...status.sentBackBy] } : {};
 

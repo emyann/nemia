@@ -15,6 +15,7 @@ import { useSeat } from '../nav/useSeat';
 import { factoryLevel, inboxLevel, Trail } from '../nav/Trail';
 import { CardActions } from './CardActions';
 import { CardAside, asideShown } from './CardAside';
+import { CardAsks } from './CardAsks';
 import { CardFile } from './CardFile';
 import { CardFilesTab } from './CardFilesTab';
 import { LabelsMissingTag, StateTag, stuckOf } from './InboxCard';
@@ -53,7 +54,7 @@ function CardLabels({ card }: { card: InboxCardPage }) {
   );
 }
 
-/** The card's head: its title with the inbox glyph on the title's first line, its action and menu, a line of what it is, and its labels. */
+/** The card's head: its title with the inbox glyph on the title's first line, its action and menu, a line of what it is, the runs that need the person, and its labels. */
 function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refusal: Omit<CardRefusal, 'entry'> | null) => void }) {
   const title = card.title ?? card.name;
   return (
@@ -84,6 +85,7 @@ function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refu
         )}
         <CopyId id={card.name} of="card" wrap />
       </Body>
+      <CardAsks asks={card.asks} />
       {card.error === null && <CardLabels card={card} />}
       <LabelsMissingTag entry={card} />
     </header>

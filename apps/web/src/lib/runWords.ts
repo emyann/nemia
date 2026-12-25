@@ -214,6 +214,7 @@ type NowRow = Omit<WaitingRow, 'steps'> & {
   assignee?: RunView['assignee'];
   asking?: RunView['asking'];
   joining?: RunView['joining'];
+  on?: RunView['on'];
   steps: ReadonlyArray<CodedStep & Partial<Pick<RunView['steps'][number], 'spec' | 'current' | 'budget' | 'spent'>>>;
 };
 
@@ -336,12 +337,31 @@ const namedAt = (states: ReturnType<typeof railStates>, name: string | null | un
   name ? states.findIndex((step) => step.name === name) : -1;
 
 /**
- * What a run does now: the step its wait on a person names, else the join it waits at, else its first step not done, with the colour of
- * its chip (`chipTone` of where it stands, `nowStandsOf`, and whether the row waits on a person), its budget and what it spent, and the
- * few words of its wait: on a person, the wait's tag (`yoursWords`), a hold's being the held words every held row says, and who has it
- * where someone has the run in hand (`assignee`), its chip then outlined, not yellow; on no person, `waitWords`. A step that waits on a
- * condition gives the condition (`awaitedNow`) in place of those words, who has the run in hand still said. None for a run whose every
- * step is done. It says no duration: the row's clock says how long the run has been at work.
+ * Where among `states` stands the step a row draws: the one its wait on a person names; else, where a join of it is open, the join on
+ * which alone the run waits (`on: 'parts'`), or the step still at work or queued beside it; else the first not done. -1 for none.
+ * @param row The run's row: what it waits on, and the join of it that is open.
+ * @param states Its steps, as the rail states them.
+ * @param wait What it waits on a person for (`waitOf`), null where nothing does.
+ */
+function drawnAt(row: NowRow, states: ReturnType<typeof railStates>, wait: Wait | null) {
+  const named = namedAt(states, wait?.step);
+  if (named >= 0) return named;
+  const join = wait === null ? namedAt(states, row.joining?.step) : -1;
+  const beside =
+    join < 0 || row.on === 'parts'
+      ? -1
+      : states.findIndex(({ state, on }) => state === 'queued' || nowStandsOf(state, on, false, false) === 'atWork');
+  if (beside >= 0) return beside;
+  return join >= 0 ? join : states.findIndex((step) => !PAST.includes(step.state));
+}
+
+/**
+ * What a run does now: the step its row draws (`drawnAt`), with the colour of its chip (`chipTone` of where it stands, `nowStandsOf`, and
+ * whether the row waits on a person), its budget and what it spent, and the few words of its wait: on a person, the wait's tag
+ * (`yoursWords`), a hold's being the held words every held row says, and who has it where someone has the run in hand (`assignee`), its
+ * chip then outlined, not yellow; on no person, `waitWords`. A step that waits on a condition gives the condition (`awaitedNow`) in place
+ * of those words, who has the run in hand still said. None for a run whose every step is done. It says no duration: the row's clock says
+ * how long the run has been at work.
  * @param row The run's row: its steps with their codes, spec, try, budget and spend, its calling off, its hold and its waits.
  */
 export function nowOf(row: NowRow) {
@@ -349,8 +369,7 @@ export function nowOf(row: NowRow) {
   const cancelled = Boolean(row.cancelledAt);
   const states = railStates(row.steps, cancelled, held);
   const wait = waitOf(row);
-  const named = namedAt(states, wait === null ? row.joining?.step : wait.step);
-  const at = named >= 0 ? named : states.findIndex((step) => !PAST.includes(step.state));
+  const at = drawnAt(row, states, wait);
   const drawn = states[at];
   const step = row.steps[at];
   if (!drawn || !step) return null;

@@ -1,7 +1,7 @@
 import { Children } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { Run, StepPhase } from 'objects';
+import type { Run } from 'objects';
 import { Reading, ReadingLines } from '@/components/look';
 import { Body, Skeleton, Title } from '@/components/ui/ds';
 import { ReadRefusal } from '@/lib/api/read';
@@ -9,7 +9,7 @@ import { runObjectQuery } from '@/lib/api/run';
 import { chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { startedCard } from '@/lib/inbox';
-import { joinAt, joinSaid } from '@/lib/joinSays';
+import { runPlace } from '@/lib/cardRun';
 import { Instant } from '../time/Instant';
 import { CardStateChip, SentBackBy } from './InboxParts';
 
@@ -28,24 +28,10 @@ const retryRun = (count: number, error: unknown) =>
 const unreadWords = (error: unknown) =>
   error instanceof ReadRefusal && error.status === 404 ? 'no longer kept' : error instanceof Error ? error.message : String(error);
 
-/** Which step phases are a step at work, so no reader compares a phase with a word. */
-const STEP_AT_WORK = {
-  pending: false,
-  running: true,
-  waiting: false,
-  succeeded: false,
-  failed: false,
-  stopped: false,
-} satisfies Record<StepPhase, boolean>;
-
 /** Where a run is, when it started and what it has cost: the line under its id. */
 function RunLine({ run }: { run: Run }) {
   const { status } = run;
-  const waiting = status.waitingOnYou.at(0);
-  const working = status.steps.find((step) => STEP_AT_WORK[step.phase])?.name;
-  const join = joinAt(status);
-  const at = waiting !== undefined ? `waits on you at ${waiting}` : working === undefined ? null : `at ${working}`;
-  const where = join ? joinSaid(join) : at;
+  const where = runPlace(status);
   return (
     <Body size="small" colorRole="on-surface-variant" component="p" className="flex flex-wrap gap-x-1.5">
       {where !== null && <span>{where}</span>}

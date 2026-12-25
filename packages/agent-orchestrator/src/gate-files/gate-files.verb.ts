@@ -35,6 +35,13 @@ const unreadRecord = ({ gateFiles: _, ...record }: StepRecord, taskId: string, m
 const readRecord = ({ gateFilesUnread: _, ...record }: StepRecord, gateFiles: NonNullable<StepRecord['gateFiles']>) =>
   ({ ...record, gateFiles }) satisfies StepRecord as StepRecord;
 
+/**
+ * Whether a branch is known to be where it was read: at that commit, or gone. Tips the place did not answer say nothing of it, and the
+ * files are asked of the place again, which answers them or holds the gate.
+ */
+const tipStands = (tips: Readonly<Record<string, string>> | undefined, branch: string, head: string) =>
+  tips !== undefined && (tips[branch] === undefined || tips[branch] === head);
+
 /** The files of the branch of one gate, as the place answers them, or why it does not. */
 const branchRead = Effect.fnUntraced(function* (run: Run, branch: string | undefined) {
   if (!isRepositoryRun(run) || branch === undefined) return { failed: 'the step has no branch of the run to read' };
@@ -56,7 +63,8 @@ function outrunDropped(run: Run) {
 
 /**
  * Read the files of each gate of `run` that asks about them, once its step did its own work: where no pass read them for the step's
- * task, and again where the branch's tip is no longer the commit last read. What is still owed a yes is kept on the step's record, and an
+ * task, and again where the branch's tip is no longer the commit last read, or could not be read. What is still owed a
+ * yes is kept on the step's record, and an
  * approval that no longer covers it is over, the files it accepted kept. Where the place does not answer, the gate holds and says why,
  * and the next pass asks again. Changes `run` in place, and answers the notes to say and whether anything changed.
  * @param run The run's record, as the pass holds it.
@@ -69,9 +77,9 @@ export const readGateFiles = Effect.fnUntraced(function* (run: Run, r: RunRead, 
   for (const { step, files, record, taskId } of gatesReady(run, r)) {
     const branch = gateBranchOf(r.steps, run, step);
     const had = filesReadOf(record);
-    const tip = had === undefined || branch === undefined ? undefined : heads()?.[branch];
     const asked = askedOf(step);
-    if (had !== undefined && had.asked === asked && (tip === undefined || tip === had.head)) continue;
+    const kept = had?.asked === asked ? had : undefined;
+    if (kept !== undefined && branch !== undefined && tipStands(heads(), branch, kept.head)) continue;
     const { read, failed } = yield* branchRead(run, branch);
     if (read === undefined) {
       const message = `The files ${branch ?? step.name} changed could not be read, so the gate of ${step.name} holds: ${failed}. The next pass asks again.`;
@@ -81,6 +89,7 @@ export const readGateFiles = Effect.fnUntraced(function* (run: Run, r: RunRead, 
       dropApprovals(run, (approval) => approval.step === step.name);
       continue;
     }
+    if (kept !== undefined && read.tip === kept.head && read.base === kept.base) continue;
     const changed = read.files.map((f) => ({ ...f, named: matches(f.path, files.paths) }));
     const accepted: readonly FileAt[] = record.filesAccepted ?? [];
     const owed = filesOwed(changed, files.changes, accepted);

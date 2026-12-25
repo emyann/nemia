@@ -117,7 +117,12 @@ test('settling an approval that is over keeps the files it accepted on its step,
     return done(door.runs.settle({ ...run, steps }, { asks: [], rounds: [], write: true }));
   };
   settle('docs/a.md');
-  const ask = { step: name, try: 1, at: '2026-12-25T00:00:00.000Z', files: accepted };
+  const whole = { step: name, try: 1, at: '2026-12-25T00:00:00.000Z' };
+  done(door.asks.write(id, { kind: 'approve', of: 'gate', ask: whole }));
+  settle('docs/a.md');
+  const settled = done(door.runs.read(id));
+  assert.deepEqual([settled.approvals ?? [], settled.steps[name]?.filesAccepted], [[], undefined], 'over, and it names no file to keep');
+  const ask = { ...whole, files: accepted };
   done(door.asks.write(id, { kind: 'approve', of: 'gate', ask }));
   settle('docs/a.md');
   assert.equal(done(door.runs.read(id)).steps[name]?.filesAccepted, undefined, 'the approval stands, and holds its files itself');

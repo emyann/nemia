@@ -97,14 +97,20 @@ export const loopBefore = (steps: readonly StepSpec[], name: string) =>
   steps.filter((s) => s.loop !== undefined && s.name !== name && downstreamOf(steps, s.name).has(name)).at(-1);
 
 /**
- * The branch whose files a gate asks about: the step's own, or, for a step that has none (a command), its loop's target's.
+ * The branch whose files a gate asks about: the step's own, or, for one that has none (a command, which runs in its first parent's
+ * workspace), that of the nearest step before it, by first parents, that has one. Undefined where none has.
  * @param steps The workflow's steps.
  * @param run The run's record.
  * @param step The gated step.
  */
 export function gateBranchOf(steps: readonly StepSpec[], run: Run, step: StepSpec) {
-  const target = loopBefore(steps, step.name)?.loop;
-  return run.steps[step.name]?.branch ?? (target === undefined ? undefined : run.steps[target]?.branch);
+  for (let at: StepSpec | undefined = step; at !== undefined;) {
+    const branch = run.steps[at.name]?.branch;
+    if (branch !== undefined) return branch;
+    const [parent]: readonly string[] = at.after;
+    at = steps.find((s) => s.name === parent);
+  }
+  return undefined;
 }
 
 /**

@@ -533,6 +533,30 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     assert.equal((await send('DELETE', binding)).status, 200);
   });
 
+  test('REFUSED: a caller without the role takes back no send-back of a loop that a gate of files asked, by any verb that takes it back', async () => {
+    const id = 'ra-files-merge';
+    for (const step of ['plan', 'implement', 'review']) task(`t-${id}-${step}`, 'succeeded', DONE);
+    record(
+      id,
+      { plan: `t-${id}-plan`, implement: `t-${id}-implement`, review: `t-${id}-review` },
+      { gated: 'plan', role: 'signer', files: ['docs/a.md'], loop: { step: 'review', to: 'implement' } },
+    );
+    const files = { gate: 'plan', accepted: [] };
+    plantAsk(
+      root,
+      id,
+      'merge-implement-2',
+      JSON.stringify({ loop: 'review', round: 1, onto: 'main', sha: 'a'.repeat(40), at: at(1), message: 'no', files }),
+    );
+    const refresh = (token?: string) =>
+      send('POST', `${run(id)}/refresh`, { step: 'review', base: true, off: true }, token === undefined ? BOARD : as(token));
+    await refused(await refresh(admin));
+    await refused(await answer(id, { off: true }, admin));
+    await refused(await send('POST', `${run(id)}/steps/implement/retry`, { off: true }, as(admin)));
+    assert.ok(askText(root, id, 'merge-implement-2'), 'the send-back still stands');
+    assert.equal((await refresh()).status, 202, 'the owner takes it back');
+  });
+
   test('the run and its decision list the files a gate asks about, each marked once the approval that stands accepts it', async () => {
     const id = 'ra-files-served';
     task(`t-${id}`, 'succeeded', DONE);

@@ -199,7 +199,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     params: runParams,
     payload: RunRefresh,
     success: takenLater(RunRefreshed),
-    error: runActionErrors,
+    error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
     "Brings the run onto its workflow's newest revision, or merges its base into its branch, as the RunRefresh body asks. Answers RunRefreshed with a 202: the drift it found, or the merge it asked of the looping step.",

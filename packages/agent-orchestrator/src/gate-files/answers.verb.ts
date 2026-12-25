@@ -22,6 +22,7 @@ import { satisfiesAfter } from '../step-meaning/step-meaning.ts';
 import type { StepSpec } from '../step/step.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, spendReader, taskPhasesRead } from '../views/views.verb.ts';
+import { waitFiled } from '../wait-node/index.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { declinedWords, fileAnswersRefused, filesAnswered, filesReadOf, loopBefore, type FileDeclined } from './gate-files.ts';
 
@@ -181,15 +182,21 @@ export const sentBackWith = Effect.fnUntraced(function* (
   return { run, to: { step: ask.step, try: ask.try }, at: ask.at, message, ...by, file } satisfies SentBack;
 });
 
-/** Whether a step did its own work, whose gate then takes an answer. */
-const workDone = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], step: StepSpec) {
+/**
+ * Whether a step's gate takes a no: its work is done, and it waits at its gate, or is approved with nothing after it filed yet.
+ */
+const takesNo = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], step: StepSpec) {
+  const followers = steps.filter((s) => s.after.includes(step.name));
+  const handedOn = followers.length === 0 || followers.some((s) => waitFiled(s, run.steps[s.name]));
+  if (handedOn && approvalOf(run, step.name) !== undefined) return false;
   const { views, phaseOf } = yield* taskPhasesRead(run);
   return satisfiesAfter(ownStatus(step, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, spendReader(views)));
 });
 
 /**
  * Files declined at a gate, and those accepted beside them: no approval is written, and the work goes back to the step that made it
- * (`sentBackWith`). Refused of a step whose work is not done, and for what `filesAnsweredAt` refuses.
+ * (`sentBackWith`). Refused of a step that does not wait at its gate, of one approved until that is taken back, and for
+ * what `filesAnsweredAt` refuses.
  * @param id The run's id.
  * @param name The gated step.
  * @param said The answers, one a no at least.
@@ -207,9 +214,17 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
   const steps = yield* stepsOf(run);
   const step = steps.find((s) => s.name === name);
   yield* answerJudged(run, step, caller);
-  if (step === undefined || run.cancelledAt || !(yield* workDone(run, steps, step)))
+  if (step === undefined || run.cancelledAt || !(yield* takesNo(run, steps, step)))
     return yield* Effect.fail(
       notNow(run, name, `${name} does not wait at its gate, so nothing is sent back. See where the run stands: nemia get runs ${id}.`),
+    );
+  if (approvalOf(run, name) !== undefined)
+    return yield* Effect.fail(
+      notNow(
+        run,
+        name,
+        `${name} is approved, which accepts the files it lists. Take that back, then decline: nemia approve ${id} ${name} --off.`,
+      ),
     );
   const answered = yield* filesAnsweredAt(run, steps, step, said, message);
   return yield* sentBackWith(run, steps, name, { message, declined: answered?.declined ?? [], accepted: answered?.accepted ?? [] }, caller);
@@ -231,7 +246,7 @@ export const retryAtGate = Effect.fnUntraced(function* (id: string, name: string
   const steps = yield* stepsOf(run);
   const step = steps.find((s) => s.name === name);
   if (step?.gateFiles === undefined || run.cancelledAt || !filesReadOf(run.steps[name])?.owed.length) return undefined;
-  if (!(yield* workDone(run, steps, step))) return undefined;
+  if (!(yield* takesNo(run, steps, step))) return undefined;
   yield* answerJudged(run, step, caller);
   const other = how.mode === 'recheck' ? 'check' : how.model !== undefined ? 'model' : how.budget !== undefined ? 'budget' : undefined;
   if (other !== undefined || !how.message?.trim())

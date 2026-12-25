@@ -50,6 +50,8 @@
 import { modelsOf, modelsText } from '../start/index.ts';
 import path from 'node:path';
 import { CARD_KEY_MEANINGS, CARD_KEYS, CARD_NAME_MOST, CARD_STATES, DEFAULT_NAMESPACE, headline, type CardPhase } from 'objects';
+import type { CardAsk } from '../../contracts/card-asks.contract.ts';
+import { asksRead, cardAsks, type JoinAsks } from './card-asks.ts';
 import { cardPhase } from './card-phase.ts';
 import { chainOf } from './card-chain.ts';
 import { bodyOf, frontmatterKeys, type PlanFile } from '../plan/plan.ts';
@@ -495,8 +497,10 @@ export type InboxListing = {
   labels: Labels;
   /** The files the card carries (`files:`): absent on a card that carries none and on an entry that does not read as a card. */
   files?: CardFiles;
-  /** Where the card is in its life (`cardState`): computed here once, its run's phase once started, and read as is above. */
+  /** Where the card is in its life (`cardState`): computed here once, its runs' phase once started, and read as is above. */
   state: CardState;
+  /** The runs of its work to go to for what waits on a person (`cardAsks`), in the order they were started. */
+  asks: readonly CardAsk[];
   /** Where the card stands as a person sorts cards (`cardPhase`), worked out from its state and its waits. */
   phase: CardPhase;
   /** When the card was filed, as an ISO time; empty on an entry that does not read as a card, which has none. */
@@ -556,18 +560,22 @@ export type MissedStart = { at: string; text: string; repo: string; why: string;
 export { CARD_STATES };
 export type CardState = (typeof CARD_STATES)[number];
 
-/** A run as the inbox reads it: its id, the card it was started from, and its phase as the runs list judges it, read now. */
-export type CardRun = Pick<Run, 'id' | 'from'> & Partial<Pick<Run, 'startedBy' | 'createdAt'>> & { phase: RunPhase };
+/**
+ * A run as the inbox reads it: its id, the card it was started from, its phase as the runs list judges it, read now, and what it asks at
+ * its join (`joinAsks`), on a run that waits on a person there.
+ */
+export type CardRun = Pick<Run, 'id' | 'from'> & Partial<Pick<Run, 'startedBy' | 'createdAt'>> & { phase: RunPhase; joinAsks?: JoinAsks };
 
 /**
- * A listed entry's state, from what the listing read of it: the phase of its run when a record names it, whatever the card carries — the
- * first of its runs still in play where several do, else the first that ended without succeeding, else (every run succeeded) the first's;
- * else `refused` when it is queued and its try as it stands was refused; else `queued` when it is queued; else `filed` — an entry that
- * does not read as a card among them, its `error` saying why. Pure.
+ * A listed entry's state, from what the listing read of it: the phase of its run when a record names it, whatever the card carries —
+ * `waiting` while any of its runs waits on a person, else the first of its runs still in play where several do, else the first that ended
+ * without succeeding, else (every run succeeded) the first's; else `refused` when it is queued and its try as it stands was refused; else
+ * `queued` when it is queued; else `filed` — an entry that does not read as a card among them, its `error` saying why. Pure.
  * @param card The entry: whether it is queued, whether its last try was refused, and the phases of the runs that name it, in the order
  * they were started.
  */
 export const cardState: CardStateOf = (card) =>
+  card.phases.find((phase) => phase === 'waiting') ??
   card.phases.find((phase) => CARD_IN_PLAY[phase]) ??
   card.phases.find((phase) => phase !== 'succeeded') ??
   card.phases.at(0) ??
@@ -616,7 +624,7 @@ export type Waiting = {
 };
 
 /** An entry as the inbox lists it before its runs' phases are read: everything but its `state` (`cardsListed`). */
-export type CardListing = Omit<InboxListing, 'state' | 'phase' | 'filedAt' | 'followedBy' | 'chained'>;
+export type CardListing = Omit<InboxListing, 'state' | 'asks' | 'phase' | 'filedAt' | 'followedBy' | 'chained'>;
 
 /**
  * The keys of a listing a card's own text decides: its title, workflow, repo, factory, gate, model, `from:`, `after:`, labels and files,
@@ -839,6 +847,7 @@ export function inboxListing(
   claims: ReadonlyMap<string, CardClaim>,
 ) {
   const phases = new Map(runs.map((r) => [r.id, r.phase] as const));
+  const byId = new Map(runs.map((r) => [r.id, r] as const));
   const phased = waiting && { look: waiting.look, phaseOf: (id: string) => phases.get(id) ?? waiting.phaseOf(id) };
   const filed = new Map(files.map((f) => [f.file, f.filedAt ?? ''] as const));
   const stated = cardsListed(files, runs, tries, factories, triggering, phased, claims).map((l) => {
@@ -847,7 +856,7 @@ export function inboxListing(
       refused: l.tried?.refused === true,
       phases: l.startedAs.flatMap((id) => phases.get(id) ?? []),
     });
-    return { ...l, state };
+    return { ...l, state, asks: cardAsks(asksRead(l.startedAs.flatMap((id) => byId.get(id) ?? []))) };
   });
   const linked = stated.map((l) => ({ name: l.name, after: l.after, inPlay: CARD_IN_PLAY[l.state] }));
   return stated.map((l, i) => {

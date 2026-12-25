@@ -54,6 +54,7 @@ import { cardFilesAt, workflowPlace } from './place.store.ts';
 import { filedNames, inboxCards, readableFactories, triggeringOf } from './inbox.store.ts';
 import { startRun, startedSteps, type StartedRun } from '../start/start.verb.ts';
 import { cardWorkRuns, judgedNow, type SummaryHow } from '../summary/summary.verb.ts';
+import { runStatusesHeld, type StatusHeld } from '../run-status/run-status.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { contextRefusal } from '../start/index.ts';
@@ -706,10 +707,24 @@ export const startQueued = Effect.fn('startQueued')(function* (
     : ({ card: next.name, failed: why, again: false, ...where } satisfies QueueStarted);
 });
 
+/** What each of `runs` that waits on a person asks at its join, laid on it: the statuses of those runs are read, and no other's. */
+const joinAsksRead = Effect.fnUntraced(function* (runs: CardRun[]) {
+  const waiting = runs.filter((r) => r.phase === 'waiting');
+  const held = waiting.length ? yield* runStatusesHeld(waiting.map((r) => r.id)) : new Map<string, StatusHeld>();
+  for (const run of waiting) {
+    const status = held.get(run.id)?.record.status;
+    const joining = status?.joining;
+    if (!joining?.stopped.length) continue;
+    run.joinAsks = { stopped: joining.stopped, besides: (status?.waitingOnYou ?? []).some((step) => step !== joining.step) };
+  }
+});
+
 /**
  * Each run of a card's work (`cardWorkRuns`) with its phase, read from the `runs` table's columns alone: no run is listed or read
- * whole. A run whose row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id.
- * Answers the rows too, which the waits walk.
+ * whole but the status of one that waits on a person, for what its join asks (`joinAsksRead`). A part of a split whose check was refused
+ * reads `failed` while its run waits on a person and its parent goes on, so it reads `waiting` here, as its join counts it. A run whose
+ * row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id. Answers the rows too, which
+ * the waits walk.
  * @param e The engine, which a phase judged now is read through.
  * @param how The store's root, which a phase judged now is read at.
  */
@@ -718,9 +733,11 @@ const cardRunsObserved = Effect.fnUntraced(function* (e: Engine, how: SummaryHow
     (a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
   const door = (yield* RunDoor).runs;
+  const onAPerson = new Set((yield* runRefs({ waiting: true })).map((r) => r.id));
   const runs: CardRun[] = [];
   for (const row of cardWorkRuns(rows)) {
-    const { phase, ...rest } = row;
+    const { phase: observed, ...rest } = row;
+    const phase = row.startedBy?.part !== undefined && onAPerson.has(row.id) ? 'waiting' : observed;
     if (phase !== undefined) {
       runs.push({ ...rest, phase });
       continue;
@@ -729,6 +746,7 @@ const cardRunsObserved = Effect.fnUntraced(function* (e: Engine, how: SummaryHow
     const [judged] = run === undefined ? [] : yield* judgedNow(e, how.home, [run]);
     if (judged !== undefined) runs.push({ ...rest, phase: judged.phase });
   }
+  yield* joinAsksRead(runs);
   return { runs, rows } satisfies { runs: readonly CardRun[]; rows: readonly Worked[] };
 });
 

@@ -295,8 +295,16 @@ const partStandingOf = ({ standing }: JoinPart) => {
 const joinOf = (run: Run, name: string) => {
   const join = run.steps[name]?.join;
   if (join === undefined) return {};
-  const { done, released, of } = partsJoined(join.parts);
-  const parts = join.parts.map((p) => ({ part: p.part, run: p.run, standing: partStandingOf(p), state: p.state, needs: p.needs ?? null }));
+  const { done, released, of, stopped, asking } = partsJoined(join.parts);
+  const parts = join.parts.map((p) => ({
+    part: p.part,
+    run: p.run,
+    standing: partStandingOf(p),
+    state: p.state,
+    needs: p.needs ?? null,
+    needsYou: stopped.includes(p.run) || asking.includes(p.run),
+    phase: p.phase ?? null,
+  }));
   return { join: { split: join.split, done, released, of, words: joinWords(join.parts, run.id), parts, passedAt: join.passedAt ?? null } };
 };
 

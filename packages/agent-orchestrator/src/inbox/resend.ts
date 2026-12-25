@@ -28,9 +28,10 @@ export const resendRefusal: ResendRefusalOf = (ask) => {
 export const resentCardName = (run: string) => `${run}-resent`;
 
 /**
- * The run a card is sent on from, of the runs it was started as with their phases in the order they were started, as its state reads
- * (`cardState`): the first still in play, else the first that ended without succeeding, else the first; undefined for a card no run
- * was started from.
+ * The run a card is sent on from, of the runs it was started as with their phases in the order they were started: the first
+ * still in play, which is the run a card is refused on while it goes, else the first that ended without succeeding, else the first;
+ * undefined for a card no run was started from. A card can read `waiting` for another run of its work (`cardState`): the one sent on
+ * from is this one, judged by its own phase.
  * @param runs The runs the card was started as, each with its phase as read now, in the order they were started.
  */
 export const resentFrom = (runs: readonly { readonly id: string; readonly phase: RunPhase }[]) =>

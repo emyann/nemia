@@ -3,6 +3,7 @@
  * released by a person. It runs nothing and files nothing. A pass reads its parts' runs (`joined.verb.ts`) and writes what it saw on the
  * join's record; everything here reads that record. Pure.
  */
+import { joinCountWords } from 'objects';
 import type { JoinedPart, PartsJoined } from '../../contracts/parts-joined.contract.ts';
 import type { JoinPart, Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -34,13 +35,6 @@ export const partsJoined: PartsJoined = (parts) => {
     asking: parts.filter(asksItself).map((p) => p.run),
   };
 };
-
-/**
- * How far a join is: `3 of 5 done`, and `4 of 5 done, 1 released`.
- * @param standing The parts done, released and in all.
- */
-export const joinCount = (standing: { readonly done: number; readonly released: number; readonly of: number }) =>
-  `${standing.done} of ${standing.of} done${standing.released ? `, ${standing.released} released` : ''}`;
 
 /**
  * Whether a try of its own run can still bring a part to its end: it failed. A run called off takes no try, and a missing one none either.
@@ -76,9 +70,11 @@ const askingWords = (p: JoinPart) => `part ${p.part} waits on you itself (${p.ru
 export function joinWords(parts: readonly JoinPart[], parent: string) {
   const standing = partsJoined(parts);
   const named = (runs: readonly string[], say: (p: JoinPart) => string) => parts.filter((p) => runs.includes(p.run)).map(say);
-  return [joinCount(standing), ...named(standing.stopped, (p) => stoppedWords(p, parent)), ...named(standing.asking, askingWords)].join(
-    '; ',
-  );
+  return [
+    joinCountWords(standing),
+    ...named(standing.stopped, (p) => stoppedWords(p, parent)),
+    ...named(standing.asking, askingWords),
+  ].join('; ');
 }
 
 /**

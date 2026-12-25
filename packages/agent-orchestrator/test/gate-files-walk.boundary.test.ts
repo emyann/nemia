@@ -179,10 +179,16 @@ async function started(other: Files = {}) {
     const asked = 'decision' in read && 'gateFiles' in read.decision ? read.decision.gateFiles?.find((g) => g.step === gate) : undefined;
     return asked?.files.items.map((f) => `${f.change} ${f.path}`);
   };
+  const kept = async () => {
+    const read = await runWith(e, decisionRead(id));
+    const asked =
+      'decision' in read && 'gateFiles' in read.decision ? read.decision.gateFiles?.find((g) => g.step === 'publish') : undefined;
+    return asked?.files.kept?.map((f) => f.path);
+  };
   const approve = (given: Partial<Parameters<typeof APPROVE.handler>[0]> = {}) =>
     runWith(e, APPROVE.handler({ runId: id, step: 'publish', ...given }));
   await tick();
-  return { repo, id, e, tasks, settle, record, tick, work, done, rework, listed, approve };
+  return { repo, id, e, tasks, settle, record, tick, work, done, rework, listed, kept, approve };
 }
 
 /** A run whose `implement` committed `change`, reviewed, with `publish` done: at its gate, or past it. `rework` does it all again. */
@@ -223,6 +229,7 @@ test('one file accepted and one declined: the no goes to the step that made it w
   await run.rework({ 'docs/b.md': 'b3\n' });
   assert.equal(run.record().steps.review.taskId, `${run.id}-review-try2`, 'the review reads the rework first');
   assert.deepEqual(await run.listed(), ['modified docs/b.md']);
+  assert.deepEqual(await run.kept(), ['docs/a.md'], 'the file accepted before is served apart');
   assert.equal(roundOf(run.record(), 'review'), round);
   await run.approve();
   assert.deepEqual((await run.tick()).filed, ['land'], 'approving whole is a yes to each file listed');

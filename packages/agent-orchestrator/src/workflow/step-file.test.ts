@@ -26,6 +26,7 @@ import {
 } from '../workflow.ts';
 import { readsMounts } from '../filed/filed.ts';
 import { FILED_AS } from '../keys/filed-as.ts';
+import { readFrontmatter } from '../frontmatter/frontmatter.ts';
 
 /** `lines` with `place: git` before them, unless they say a place already, as every step file must. */
 const placed = (lines: string) => (/^(place:|workspace: folder)/m.test(lines) ? lines : `place: git\n${lines}`);
@@ -317,6 +318,23 @@ const reads = (row: string, name: string, lines: string, is: Partial<Record<keyo
 const refuses = (row: string, name: string, lines: string) => ({
   row: `REFUSED: ${row}`,
   run: () => fm(name, lines),
+});
+
+test("an edit keeps a gate's role, paths and changes that hold a setting's expression, for the load to fill, and refuses a word beside them", () => {
+  const gate = {
+    role: 'signer',
+    files: { paths: '${{ settings.paths }}', changes: "modified removed ${{ case(settings.added, 'added', '') }}" },
+  };
+  const step = fm('plan', 'gate: true');
+  const written = (drafted: unknown) => {
+    const block = splitFrontmatter('plan', renderStep({ ...step, gate: drafted } as Parameters<typeof renderStep>[0])).block;
+    return readFrontmatter('plan', block ?? '').entries.find(({ key }) => key === 'gate')?.value;
+  };
+  assert.deepEqual(written(gate), gate);
+  assert.deepEqual(written(JSON.stringify(gate)), gate);
+  const mixed = { files: { paths: ['a', '${{ settings.paths }}'], changes: ['modified'] } };
+  assert.deepEqual(written(mixed), mixed);
+  assert.throws(() => written({ files: { ...gate.files, changes: 'renamed' } }), WorkflowError);
 });
 
 describe('each key a step has: read as written, and refused blank, twice or with a word it does not take', () => {

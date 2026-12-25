@@ -63,15 +63,19 @@ export function RoleLine({ holders, viewer, width, tall = false }: RoleArgs) {
   );
 }
 
-/** The api's answers: the binding as it stands, the users there are, and a write, kept, or refused in the words `refused`. */
-export const roleHandlers = (users: readonly string[], refused?: string) => [
+/**
+ * The api's answers: the binding as it stands, the users there are, and a write, kept, or refused in the words `refused`. The users read
+ * again after a write wait on `again`, where a story holds them.
+ */
+export const roleHandlers = (users: readonly string[], refused?: string, again?: () => Promise<void>) => [
   http.get('/api/namespaces/:namespace/rolebindings/:name', () =>
     bound === null
       ? HttpResponse.json(refusal(404, 'there is no role binding signer in nemia'), { status: 404 })
       : HttpResponse.json(bound),
   ),
-  http.get('/api/users', () =>
-    HttpResponse.json({
+  http.get('/api/users', async () => {
+    if (puts.length > 0) await again?.();
+    return HttpResponse.json({
       apiVersion: 'nemia/v1',
       kind: 'UserList',
       metadata: { resourceVersion: '7' },
@@ -84,8 +88,8 @@ export const roleHandlers = (users: readonly string[], refused?: string) => [
             status: { tokens: [], roles: [] },
           }) satisfies User,
       ),
-    }),
-  ),
+    });
+  }),
   http.put<{ name: string }, RoleBinding['spec']>('/api/namespaces/:namespace/rolebindings/:name', async ({ request }) => {
     const spec = await request.json();
     if (refused !== undefined) return HttpResponse.json(refusal(403, refused, 'Escalates'), { status: 403 });

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { binds, puts, roleHandlers, RoleLine, type RoleArgs, user } from '../../../.storybook/gateRole';
+import { holding } from '../../../.storybook/held';
 import { phone } from '../../../.storybook/phone';
 import { grown, settled } from '../../../.storybook/play';
 
@@ -113,19 +114,28 @@ export const HandedOn: Story = {
   },
 };
 
-/** Taken back: the binding is put without the user, and the form stays, their row gone. */
+/** The reads after a write, which the story below holds. */
+const reading = holding();
+
+/** Taken back: the binding is put without the user and the form stays, their row gone; the focus is the form's, its suggestions shut. */
 export const TakenBack: Story = {
   args: { holders: [user('owner'), user('kim'), user('sam')] },
-  beforeEach: binds([user('owner'), user('kim'), user('sam')]),
+  parameters: { msw: roleHandlers(['kim', 'lee', 'sam'], undefined, reading.wait) },
+  beforeEach: () => {
+    binds([user('owner'), user('kim'), user('sam')])();
+    return reading.beforeEach();
+  },
   play: async ({ canvasElement }) => {
     const plate = await open();
     await userEvent.click(within(plate).getByRole('button', { name: 'Take back from kim' }));
-    await waitFor(() => expect(within(plate).queryByRole('button', { name: 'Take back from kim' })).toBeNull());
+    await reading.reached();
+    await waitFor(() => expect(plate.querySelector('[data-hand-on-holder="kim"]')).toBeNull());
+    reading.letGo();
+    await waitFor(() => expect(within(plate).getByRole('button', { name: 'Take back from sam' })).toBeEnabled());
     await expect(puts).toEqual([{ roleRef: { kind: 'Role', name: 'signer' }, subjects: [user('owner'), user('sam')] }]);
     await waitFor(() => expect(named(canvasElement)).toEqual(['owner', 'sam']));
-    await expect(within(plate).getByRole('button', { name: 'Take back from sam' })).toBeEnabled();
-    await expect(plate.contains(document.activeElement), 'the keyboard stays in the form').toBe(true);
-    await suggestionsShut();
+    await expect(plate.querySelector('[data-hand-on]'), 'the keyboard stays in the form').toHaveFocus();
+    await expect(screen.queryByRole('listbox')).toBeNull();
   },
 };
 

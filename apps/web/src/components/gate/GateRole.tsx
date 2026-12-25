@@ -4,7 +4,7 @@
  * factory's Roles page lists what is done here; who may is the api's to judge, and its refusal is said in the form.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { type BindWay, type RoleSubject } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutComboBox, CutPress, Glyph, Moving, MovingGroup, PendingButton, TextLink } from '@/components/look';
@@ -72,6 +72,7 @@ function HandOnForm({
   holders,
   asked,
   error,
+  form,
   onAsk,
 }: {
   factory: string;
@@ -80,6 +81,8 @@ function HandOnForm({
   /** The press still out, null where none is. */
   asked: Asked | null;
   error: { of: Error; way: BindWay } | null;
+  /** The form, which takes the focus of a row about to go. */
+  form: RefObject<HTMLFormElement | null>;
   onAsk: (asked: Asked) => void;
 }) {
   const [user, setUser] = useState('');
@@ -95,8 +98,11 @@ function HandOnForm({
   };
   return (
     <form
+      ref={form}
+      tabIndex={-1}
+      aria-label={`Hand on ${role}`}
       data-hand-on
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-4 outline-none"
       onSubmit={(event) => {
         event.preventDefault();
         handOn();
@@ -141,7 +147,8 @@ function HandOnForm({
 
 /**
  * Hand on, for `me`, who holds the role: it grows into the form and stays while a write is out. Handing on folds it once the gate names
- * the new holder; taking back leaves it open, but where the viewer took the role from themselves, and Hand on goes with it.
+ * the new holder; taking back leaves it open, the focus on the form as the row goes, but where the viewer took the role from themselves,
+ * and Hand on goes with it.
  */
 function HandOn({
   run,
@@ -158,10 +165,12 @@ function HandOn({
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const ask = useMutation({
     mutationFn: ({ user, way }: Asked) => bindRole(factory, role, user, way),
     onSuccess: async (_done, { user, way }) => {
       if (way === 'off' && user === me) setOpen(false);
+      else if (way === 'off') form.current?.focus({ preventScroll: true });
       await Promise.all([queryClient.invalidateQueries({ queryKey: ACCESS_KEY }), runsMoved(queryClient, run)]);
       if (way === 'on') setOpen(false);
     },
@@ -185,6 +194,7 @@ function HandOn({
           holders={holders}
           asked={ask.isPending ? ask.variables : null}
           error={ask.error ? { of: ask.error, way: ask.variables.way } : null}
+          form={form}
           onAsk={(asked) => ask.mutate(asked)}
         />
       </GrowSurface>

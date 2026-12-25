@@ -305,8 +305,9 @@ export type StepSpec = {
    * `gate: true`: the step's closeout waits for a person before anything after it is filed. Verified first, where it has a `check:`, then
    * held — `awaiting approval` — until `nemia approve` is on disk for the try it is on. Not control flow: the run files nothing on a
    * condition, it waits for a person's word, as it does at the run boundary. Absent: no gate, as `nemia start --gate <step>` can still set
-   * one for a run. `gate: { role: <name> }` is the same gate, its role in `gateRole`, answered only by who holds it: a caller a binding lets `create`
-   * `gates/answer` of that name (`gateAnswerOf`, src/role/gate-role.ts), read at the answer and never frozen. The name alone is frozen.
+   * one for a run. `gate: { role: <name> }` is the same gate, its role in `gateRole`, answered only by who holds it: a caller a
+   * binding lets `create` `gates/answer` of that name (`gateAnswerOf`, src/role/gate-role.ts), read at the answer and never frozen. The
+   * name alone is frozen.
    */
   gate?: true;
   /**

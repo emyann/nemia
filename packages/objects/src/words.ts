@@ -253,6 +253,15 @@ export const RETRY_MODES = ['continue', 'fresh', 'recheck'] as const;
 /** One of `RETRY_MODES`. */
 export type RetryMode = (typeof RETRY_MODES)[number];
 
+/**
+ * What a person's ask of a step asks for, by the word its record is named with: a gate's approval, an acceptance of a loop's work as it is,
+ * another try, another round, or a merge of the base.
+ */
+export const PENDING_ASK_ACTS = ['approve', 'accept', 'retry', 'round', 'merge'] as const;
+
+/** One of `PENDING_ASK_ACTS`. */
+export type PendingAskAct = (typeof PENDING_ASK_ACTS)[number];
+
 /** Where a task stands on the clock. */
 export const SPAN_AT = ['unknown', 'queued', 'starting', 'running', 'ended', 'unspawned'] as const;
 
@@ -1397,7 +1406,7 @@ export type StatsInsightAction = (typeof STATS_INSIGHT_ACTIONS)[number];
 
 /**
  * The events of the feed's stream: `opened`, the first, sent the moment it opens so a proxy hands its head on, which every reader skips; a
- * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); where it has read to (`bookmark`); a label query's
+ * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); a person's ask of a run the run has not picked up (`asked`), which is no line; where it has read to (`bookmark`); a label query's
  * hint (`hint`); a read that failed and the read after it (`unreadable`, `readable`); and a cursor that expired, the stream
  * starting again from the feed's end (`expired`).
  */
@@ -1409,6 +1418,7 @@ export const FEED_STREAM_EVENTS = [
   'step',
   'removed',
   'run',
+  'asked',
   'bookmark',
   'hint',
   'unreadable',

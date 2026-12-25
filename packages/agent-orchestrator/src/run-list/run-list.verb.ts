@@ -32,6 +32,7 @@ import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { listOf, selectorsRefused } from '../object/listed.verb.ts';
 import { badLimit, continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
+import { ASKS_OF, stepsAsked } from '../run-status/pending-ask.store.ts';
 import { recordIn } from '../run-status/run-status.store.ts';
 import { servedStatus } from '../run-status/index.ts';
 import {
@@ -88,6 +89,7 @@ type PageRow = {
   readonly teardown: string | null;
   readonly duties: string | null;
   readonly owes: string;
+  readonly asks: string | null;
 };
 
 /**
@@ -118,7 +120,7 @@ const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Sche
 
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
- * is given) with where its teardown stands and what it owes laid over it, or a run left unjudged named with why.
+ * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named with why.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
  * @param told What the duties of its factory's programs are told against.
@@ -143,6 +145,7 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       spec: record.spec,
       status: {
         ...servedStatus(record, asOf),
+        steps: [...stepsAsked(record.status.steps, row.asks)],
         teardown: teardownOf(
           {
             ended: row.ended === 1,
@@ -234,7 +237,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (names.length > 0)
     rows.push(
       ...(yield* keyspace.rows.all<PageRow>(
-        `SELECT runs.name, runs.revision, runs.run_namespace, runs.state, runs.status, runs.finished_ms, ${ENDED} AS ended, runs.teardown, ${DUTIES_OF}, ${OWES_OF} FROM runs WHERE runs.namespace = '' AND runs.name IN (${names.map(() => '?').join(', ')})`,
+        `SELECT runs.name, runs.revision, runs.run_namespace, runs.state, runs.status, runs.finished_ms, ${ENDED} AS ended, runs.teardown, ${DUTIES_OF}, ${OWES_OF}, ${ASKS_OF} FROM runs WHERE runs.namespace = '' AND runs.name IN (${names.map(() => '?').join(', ')})`,
         names,
       )),
     );

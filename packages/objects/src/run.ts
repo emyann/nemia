@@ -43,6 +43,7 @@ import {
   FIELD_SHAPES,
   OUTCOMES,
   PLACE_KINDS,
+  PENDING_ASK_ACTS,
   RAISE_BY,
   CARD_ACTS,
   PROPOSAL_ACTS,
@@ -304,6 +305,16 @@ export const QueuedFor = Schema.Union([
 });
 export type QueuedFor = typeof QueuedFor.Type;
 
+/** A person's ask of a step the api has accepted and the run has not picked up yet. */
+export const PendingAsk = Schema.Struct({
+  act: Schema.Literals(PENDING_ASK_ACTS).annotate({
+    description:
+      "What was asked: approve, a gate's approval; accept, a loop's work taken as it is; retry, another try; round, another round; merge, a merge of the base.",
+  }),
+  at: NullString.annotate({ description: 'When it was asked; null where its record does not say.' }),
+}).annotate({ identifier: 'PendingAsk' });
+export type PendingAsk = typeof PendingAsk.Type;
+
 /**
  * A step now: where it stands as codes and in its word, the raise of its cap the package takes (null where none),
  * the short of its current try (null while it has none); then all the board shows of it but its tries whole and what
@@ -467,6 +478,12 @@ export const RunStepStatus = Schema.Struct({
     description:
       'A try asked of the step (nemia retry) and not yet filed: its number, its mode, the model and message it was asked with, and whether its session is stopped first; null where none is asked.',
   }),
+  pendingAsk: Schema.optionalKey(
+    PendingAsk.annotate({
+      description:
+        "A person's ask the api has accepted and the run has not picked up yet: the step still reads as it did before the ask, so offer it no act until this goes; absent where none waits.",
+    }),
+  ),
   check: Schema.NullOr(StepCheck).annotate({
     description: 'The check its current try is judged by, the first that refused else the first not passed; null for a step with no check.',
   }),

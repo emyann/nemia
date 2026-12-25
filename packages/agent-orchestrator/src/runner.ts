@@ -644,6 +644,7 @@ export {
 } from './rest/informer.verb.ts';
 export type { InformerMemo } from './rest/informer.verb.ts';
 export { runRowOf } from './run-status/run-status.store.ts';
+export { asksMovedSince } from './run-status/asks-moved.store.ts';
 export { frozenConverted } from './frozen/converted.verb.ts';
 export { runStatusesPassed } from './run-status/run-status.verb.ts';
 export { proposalLinesLayer } from './approval/lines.verb.ts';

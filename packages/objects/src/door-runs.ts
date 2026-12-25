@@ -1,5 +1,6 @@
 /** A run, its steps, tries, actions, reads, decisions and codes. */
 export {
+  PendingAsk,
   Run,
   RunDrift,
   RunGate,

@@ -53,6 +53,8 @@ export {
   OUTCOMES,
   type Outcome,
   PEAK_MARKS,
+  PENDING_ASK_ACTS,
+  type PendingAskAct,
   type PeakMark,
   PLACE_KINDS,
   GATE_FILE_ANSWERS,

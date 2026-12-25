@@ -161,6 +161,7 @@ function SideTag({ side }: { side: PairSide }) {
  * in the other's place, swapped by a press (`blink`). Two pictures of different sizes are drawn at one scale from one top left corner, in
  * the box they share (`pairBox`). It waits for both, and where one could not be read it draws the other alone and says so. Nothing is
  * drawn over the pictures but the line and their two tags. It fills what holds it, a `TickedFrame`.
+ * @param props The pair's name and its two addresses, how it is compared, and what its caller is told.
  */
 export function PairCompare(props: PairCompareProps) {
   return <Pair key={`${props.before} ${props.after}`} {...props} />;

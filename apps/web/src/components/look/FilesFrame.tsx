@@ -134,7 +134,9 @@ function TextFile({ name, read, markdown }: { name: string; read: FileRead | nul
     );
   return (
     <Reading label={`Reading ${name}…`} className="absolute inset-0 overflow-hidden p-2">
-      <ReadingLines widths={HELD} className="gap-2 text-body-small" />
+      <Body size="small" component="div">
+        <ReadingLines widths={HELD} className="gap-2" />
+      </Body>
     </Reading>
   );
 }

@@ -54,7 +54,10 @@ function CardLabels({ card }: { card: InboxCardPage }) {
   );
 }
 
-/** The card's head: its title with the inbox glyph on the title's first line, its action and menu, a line of what it is, the runs that need the person, and its labels. */
+/**
+ * The card's head: its title with the inbox glyph on the title's first line, its action and menu, a line of what it is, the runs that
+ * need the person, and its labels.
+ */
 function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refusal: Omit<CardRefusal, 'entry'> | null) => void }) {
   const title = card.title ?? card.name;
   return (

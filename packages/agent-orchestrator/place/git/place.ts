@@ -14,6 +14,7 @@ import { init } from './verbs/init.ts';
 import { inventory } from './verbs/inventory.ts';
 import { make } from './verbs/make.ts';
 import { open } from './verbs/open.ts';
+import { read } from './verbs/read.ts';
 import { remove } from './verbs/remove.ts';
 import { report } from './verbs/report.ts';
 import { root } from './verbs/root.ts';
@@ -32,6 +33,7 @@ const VERBS: { readonly [V in PlaceVerb]: (request: PlaceRequests[V]) => Asking<
   make,
   beside,
   handoff,
+  read,
   report,
   standing,
   trial,

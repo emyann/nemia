@@ -91,6 +91,8 @@ const PHASE_WORDS: readonly Case[] = [
 
 /** What a step's closeout adds after its word (`listing`), on the words the real feed carries them on. */
 const SAID_WORDS: readonly Case[] = [
+  { kind: 'Step', word: 'This step filed no card.', reason: 'Sent' },
+  { kind: 'Step', word: 'This step started no run.', reason: 'Sent' },
   { kind: 'Step', word: 'succeeded · done', reason: 'Succeeded' },
   { kind: 'Step', word: 'unverified · done', reason: 'Succeeded' },
   { kind: 'Step', word: 'input-required · done', reason: 'Succeeded' },

@@ -1586,7 +1586,7 @@
     },
     {
       "term": "Split",
-      "meaning": "a workflow node with a `forEach:`: it starts a run for each part of a list, or none for a list of none (`sent → 0 runs`). Its run ends there, unless a join waits for the runs it started.",
+      "meaning": "a workflow node with a `forEach:`: it starts a run for each part of a list, or none for a list of none, which it says. Its run ends there, unless a join waits for the runs it started.",
       "retired": []
     },
     {

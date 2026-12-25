@@ -28,6 +28,7 @@ import { SLOT_WAIT } from '../cap/cap.ts';
 import { PAUSE_WAIT } from '../list/list.ts';
 import { PERSON_WAITS, type AnswerVia, type WaitOn } from '../phase/phase.ts';
 import { firstPiece } from '../piece/piece.ts';
+import { SENT_NONE } from '../route/routed/index.ts';
 import type { EventSource, EventType, InvolvedKind } from 'objects';
 
 /**
@@ -298,6 +299,8 @@ const STEP_WORDS: readonly Rule[] = [
   { is: 'joining', reason: 'Waiting', on: 'parts' },
   { is: 'part stopped', reason: 'AwaitingPart' },
   { is: 'joined', reason: 'Succeeded' },
+  { is: SENT_NONE.cards, reason: 'Sent' },
+  { is: SENT_NONE.runs, reason: 'Sent' },
   { is: 'unsigned', reason: 'Unsigned' },
   { is: LINE_WORDS.Approved, reason: 'Approved' },
   { is: LINE_WORDS.SpawnFailed, reason: 'SpawnFailed' },

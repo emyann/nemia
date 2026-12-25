@@ -18,6 +18,7 @@ import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startRun,
 import { artifactsDir } from '../src/record/record.store.ts';
 import { cardState } from '../src/inbox/inbox.ts';
 import { hold } from '../src/wait/wait.verb.ts';
+import { SENT_NONE } from '../src/route/routed/index.ts';
 import { WorkflowError } from '../src/workflow.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { runStatusesHeld } from '../src/run-status/run-status.store.ts';
@@ -341,7 +342,7 @@ describe('a split of no parts', () => {
   });
   const s = story(test);
   s.test('starts no run and says so, and the join hands on an empty list at once', async () => {
-    assert.equal((await rowOf(id, 'ship'))?.message, 'sent → 0 runs');
+    assert.equal((await rowOf(id, 'ship'))?.message, SENT_NONE.runs);
     assert.equal((await rowOf(id, 'gather'))?.message, '0 of 0 done');
     assert.ok(briefOf(`${id}-judge`).includes('ship started no run'));
   });

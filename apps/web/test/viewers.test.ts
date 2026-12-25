@@ -17,6 +17,7 @@ test("extensionOf: the last dot of the name's last segment, lower case; none for
     '',
   ]);
   assert.equal(viewerOf({ kind: 'text', extension: extensionOf('NOTES.Markdown') }), 'markdown');
+  assert.equal(viewerOf({ kind: 'text', extension: extensionOf('check.stdout') }), 'log');
 });
 
 test("fieldReadOf: a schema's type words, its enum and an array's items, each word once", () => {

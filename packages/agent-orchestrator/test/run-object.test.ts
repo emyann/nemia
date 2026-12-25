@@ -21,7 +21,18 @@ import { howOf } from '../src/summary/how.verb.ts';
 import { runsSummarized } from '../src/summary/summary.verb.ts';
 import type { RunSummary } from '../src/summary/run-summary.verb.ts';
 import { EngineService as RunsEngine, engineOf } from '../src/runtime-client.ts';
-import { advanceRun, recordOf, startRun, stepTold, stepTries, stepTry, runWith as runEngine, RunObject, runObject } from '../src/runner.ts';
+import {
+  advanceRun,
+  approveRun,
+  recordOf,
+  startRun,
+  stepTold,
+  stepTries,
+  stepTry,
+  runWith as runEngine,
+  RunObject,
+  runObject,
+} from '../src/runner.ts';
 import { tryShort } from '../src/object/run.verb.ts';
 import { SUMMARY_MAX, summaryLine } from '../src/closeout/envelope.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
@@ -215,6 +226,53 @@ test('a run serves each handoff its steps read, so every consumes edge of its gr
   const edges = answer.status.graph.edges.flatMap((edge) => (edge.kind === 'consumes' ? [edge] : []));
   assert.ok(edges.length > 0);
   for (const edge of edges) assert.ok(served.get(edge.to)?.includes(edge.thing), `${edge.to} serves ${edge.thing}`);
+});
+
+test('a lane into a node that starts a run for each part says how many its maker listed, before the node acts and after', async () => {
+  const properties = { parts: { 'x-shape': 'parts', description: 'The parts to start.' } };
+  const files: Record<string, string> = {
+    'WORKFLOW.md': '---\ndescription: A test workflow.\n---\n',
+    'plan.md': '---\nkind: step\nplace: git\nproduces: scope\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.schema.json': JSON.stringify({ type: 'object', properties, required: ['parts'], additionalProperties: false }),
+    'ship.md': '---\nkind: workflow\nplace: git\nworkflow: deliver\nforEach: scope.parts\n---\nsend each on\n',
+  };
+  const dir = scratch('wf-run-object-parts-');
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+  const repo = scratch('wf-run-object-repo-');
+  stand().world.repository(repo, { 'a.txt': 'one\n' });
+  const deliver = path.join(repo, 'workflows', 'deliver');
+  fs.mkdirSync(deliver, { recursive: true });
+  fs.writeFileSync(path.join(deliver, 'WORKFLOW.md'), files['WORKFLOW.md'] ?? '');
+  fs.writeFileSync(path.join(deliver, 'build.md'), '---\nkind: step\nplace: git\n---\nbuild it\n');
+  const { id } = await runPlaced(startRun({ brief: 'split me', repo, workflowDir: dir, gates: ['plan'] }));
+  await advanced(id);
+
+  /** The lane into `ship`, as the run's page is served it and as a list of runs is. */
+  const lanes = async () =>
+    Promise.all(
+      [false, true].map(async (listed) => {
+        const answer = await viaRoot(runObject(runRecord(ROOT, id), { memo: { said: new Map() }, listed }));
+        assert.ok(!('unjudged' in answer));
+        return answer.status.graph.edges.find((edge) => edge.kind === 'after' && edge.to === 'ship');
+      }),
+    );
+  const lane = { from: 'plan', to: 'ship', kind: 'after', field: 'parts' };
+  assert.deepEqual(await lanes(), [lane, lane], 'no count before the maker signs off');
+
+  const part = (name: string) => ({ name, title: `area: ${name}`, brief: `Do ${name}.`, after: [] });
+  engine().settle(`${id}-plan`, 'succeeded', { closeout: { ...SIGNED, parts: [part('first'), part('second')] } });
+  await advanced(id);
+  assert.equal((await statusOf(id, 'ship')).sent, undefined, 'the gate holds the node');
+  assert.deepEqual(await lanes(), [
+    { ...lane, count: 2 },
+    { ...lane, count: 2 },
+  ]);
+
+  await runWith(e(), approveRun(id, 'plan'));
+  await advanced(id);
+  const sent = (await statusOf(id, 'ship')).sent;
+  assert.ok(sent && 'runs' in sent && sent.runs.length === 2);
+  assert.deepEqual((await lanes())[0], { ...lane, count: 2 });
 });
 
 test('the sub-resources of a step: its tries, one, its closeout and what it was told; an unknown step or try refused', async () => {

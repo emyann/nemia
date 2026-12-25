@@ -44,6 +44,7 @@ import {
   memoryOf,
   checkMemoryOf,
   memoryRequestOf,
+  gateDraftOf,
   gateOf,
   harnessOf,
   outputOf,
@@ -1045,13 +1046,14 @@ function gateKeysOf(step: string, line: string | undefined) {
 
 /**
  * A draft's `gate:` where it is a map, read and refused as a file's would be: the map itself, or the JSON text a Workflow's keys keep of
- * it. Undefined for any other value, which is written as given.
+ * it. A role, `paths` or `changes` that hold an expression are kept for the load to fill. Undefined for any other value, which is written
+ * as given.
  * @param step The step's name, which a refusal names.
  * @param drafted The draft's value of the key.
  */
 export function gateDrafted(step: string, drafted: unknown) {
   const text = typeof drafted === 'object' && drafted !== null ? JSON.stringify(drafted) : drafted;
-  return typeof text === 'string' && text.startsWith('{') ? gateOf(step, text) : undefined;
+  return typeof text === 'string' && text.startsWith('{') ? gateDraftOf(step, text) : undefined;
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The two ways sdlc lands, as add-ons beside it (`add-ons/github-landing`, `add-ons/local-landing`): a factory starts with the one its
- * first volume names, the two clash where both insert `land`, the approval of candidates goes before the landing listed ahead of it and is
- * refused where none is, and sdlc itself holds nothing of either: no `github` setting, none of the
+ * first volume names, the two clash where both insert `land`, accept-files goes before the landing listed ahead of it, with security-review
+ * attached too, and is refused where none is, and sdlc itself holds nothing of either: no `github` setting, none of the
  * settings, programs or scripts only GitHub's landing reads. What each does in a repository is `land.boundary.test.ts`,
  * `pull-request.boundary.test.ts` and `ci-watch.boundary.test.ts`, and the rendered checks are `sdlc.test.ts`.
  */
@@ -21,8 +21,9 @@ const TREES = await rendered([
   {
     name: 'github-first',
     template: COPY,
-    upgrades: [['--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'approve-candidates']],
+    upgrades: [['--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'accept-files', '--add-on', 'security-review']],
   },
+  { name: 'local-first', template: COPY, upgrades: [['--add-on', 'security-review', '--add-on', 'accept-files']] },
 ]);
 
 /** The steps of `workflow` in the factory `name`, loaded as a start loads them. */
@@ -108,17 +109,22 @@ test('REFUSED: local-landing beside github-landing, both inserting land, and swa
   assert.ok(await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing'), 'and the other way');
 });
 
-test('the approval of candidates goes before the landing it is listed after, and is refused where it is listed first or none comes before it', async () => {
-  for (const name of ['github-first'])
+test('accept-files goes after the review and before either landing it is listed after, and is refused where it is listed first or none comes before it', async () => {
+  for (const name of ['github-first', 'local-first'])
     for (const workflow of ['build', 'quick']) {
       const steps = loaded(name, workflow);
       const after = (step: string) => steps.find((one) => one.name === step)?.after;
-      assert.deepEqual([after('approve-candidates'), after('land')], [['review'], ['approve-candidates']], `${name}: ${workflow}`);
+      assert.deepEqual(
+        [after('security-review'), after('accept-files'), after('land')],
+        [['implement'], ['review'], ['accept-files']],
+        `${name}: ${workflow}`,
+      );
+      assert.ok(after('review')?.includes('security-review'), `${name}: ${workflow}`);
     }
-  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates'));
-  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates', '--add-on', 'github-landing'));
+  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'accept-files'));
+  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'accept-files', '--add-on', 'github-landing'));
   assert.ok(
-    await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'approve-candidates'),
+    await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'accept-files'),
     'listed after the landing, it is a plan',
   );
 });

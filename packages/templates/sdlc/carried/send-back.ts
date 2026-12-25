@@ -42,8 +42,9 @@ export function forwarded(repo: string | null, onto: string) {
 
 /**
  * What the landing met that the work can mend: a conflict with the base, in the files named, or a red ci, in the words a refusal says it.
+ * A merge git would make as text, with nothing to resolve, says what it is for (`said`): it is asked only with words.
  */
-export type Met = { cause: 'conflict'; conflicts: readonly string[] } | { cause: 'red'; said: string };
+export type Met = { cause: 'conflict'; conflicts: readonly string[]; said?: string } | { cause: 'red'; said: string };
 
 /** What a conflict or a red at the landing comes to: the work sent back to the implementer, or a person's refusal with the words it had. */
 export type Sent<R extends string> =
@@ -148,11 +149,11 @@ export function sentBack<R extends string>(id: string, step: string, met: Met, r
   const sent = sentSoFar(id, step);
   const person = (message: string) =>
     ({ status: 'False' as const, message, unblock: 'person' as const, reason: refused.reason }) satisfies Sent<R>;
-  const words = met.cause === 'red' ? ['--message', met.said] : [];
+  const words = met.said === undefined ? [] : ['--message', met.said];
   if (sendBackWrite({ cause: met.cause, sent: sent.length }) === 'refuse')
     return person(
       `${refused.message}\nThe landing sent this run back ${sent.length} times already, the most: ${triedSaid(sent)}.\n` +
-        `Send it back once more: nemia refresh ${id} --base${met.cause === 'red' ? ' --message "<what to fix>"' : ''}\n` +
+        `Send it back once more: nemia refresh ${id} --base${words.length ? ' --message "<what to fix>"' : ''}\n` +
         `Or check again, once it is mended: nemia retry ${id} ${step} --recheck`,
     );
   const ran = run('nemia', ['refresh', id, '--base', ...words]);
@@ -167,8 +168,8 @@ export function sentBack<R extends string>(id: string, step: string, met: Met, r
 
 /** What the landing met, in one sentence. */
 const metSaid = (met: Met) =>
-  met.cause === 'red'
-    ? met.said.split('\n')[0].replace(/\.$/, '')
+  met.cause === 'red' || met.said !== undefined
+    ? (met.said ?? '').split('\n')[0].replace(/\.$/, '')
     : `the work conflicts with the base${met.conflicts.length ? ` in ${met.conflicts.join(', ')}` : ''}`;
 
 /** What a conflict on a step with a session of its own comes to: its next try asked to merge the base, or a person's refusal. */

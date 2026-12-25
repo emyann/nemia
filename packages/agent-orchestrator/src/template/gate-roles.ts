@@ -3,7 +3,7 @@
  * one, never a binding that hands it to someone, and a step's gate names a role that some role it carries answers for.
  */
 import type { RoleRule } from 'objects';
-import { gateOf } from '../keys/index.ts';
+import { gateDraftOf } from '../keys/index.ts';
 import { GATES_NAME, gateReachOf } from '../role/index.ts';
 import { documentFile, isMap, type ReadFolder, type Refusal } from './layout.ts';
 
@@ -27,6 +27,7 @@ const gatesAnswered = (folder: ReadFolder) =>
 
 /**
  * A step's gate that names a role no Role the folder carries answers for: the factory made from it would leave its owner alone to answer.
+ * A role that is itself an expression names none yet, so it is not judged.
  * @param step The step as read.
  * @param folder The template folder as read.
  */
@@ -35,11 +36,12 @@ export function gateRoleRefusals(
   folder: ReadFolder,
 ) {
   const gate = step.keys.gate;
-  if (gate === undefined || !gate.startsWith('{') || gate.includes('${{')) return [];
+  if (gate === undefined || !gate.startsWith('{')) return [];
   try {
-    const read = gateOf(step.name, gate);
+    const read = gateDraftOf(step.name, gate);
     const role = typeof read === 'object' ? read.role : undefined;
-    if (role === undefined || [...gatesAnswered(folder).values()].some(({ roles }) => roles.includes(role))) return [];
+    if (role === undefined || role.includes('${{') || [...gatesAnswered(folder).values()].some(({ roles }) => roles.includes(role)))
+      return [];
     return [
       {
         file: step.file,

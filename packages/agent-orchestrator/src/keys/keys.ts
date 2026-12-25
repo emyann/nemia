@@ -357,14 +357,19 @@ function gateKeyRefused(step: string, at: string, map: Readonly<Record<string, u
   });
 }
 
-/** What a gate's map asks: the role that answers it, the files that need a yes, or both; or refused. */
-function gateAsked(step: string, map: Readonly<Record<string, unknown>>) {
+/**
+ * What a gate's map asks: the role that answers it, the files that need a yes, or both; or refused.
+ * @param step The step's name, which a refusal starts with.
+ * @param map The gate's map.
+ * @param read How its role and its files are read: a file's as the load filled them, or a draft's.
+ */
+function gateAsked<F>(step: string, map: Readonly<Record<string, unknown>>, read: GateReaders<F>) {
   gateKeyRefused(step, 'gate:', map, ['role', 'files']);
   const asked = {
-    ...(map.role === undefined && map.files !== undefined ? {} : gateRoleOf(step, map)),
-    ...(map.files === undefined ? {} : { files: gateFilesOf(step, map.files) }),
+    ...(map.role === undefined && map.files !== undefined ? {} : read.role(step, map)),
+    ...(map.files === undefined ? {} : { files: read.files(step, map.files) }),
   };
-  return asked satisfies { readonly role?: string; readonly files?: GateFiles };
+  return asked satisfies { readonly role?: string; readonly files?: F };
 }
 
 /** A list of a gate's files, written as a list or as one text split on spaces, empty where the text is; undefined for anything else. */
@@ -396,6 +401,30 @@ function gateFilesOf(step: string, files: unknown) {
   return { paths: [...paths], changes: [...new Set(known)] } satisfies GateFiles;
 }
 
+/** Whether a value a draft writes holds an expression, which only a load fills: a text that does, or a list with one that does. */
+const holdsExpression = (written: unknown): written is string | readonly string[] =>
+  typeof written === 'string'
+    ? written.includes('${{')
+    : Array.isArray(written) && written.every((one) => typeof one === 'string') && written.some((one) => one.includes('${{'));
+
+/**
+ * The files a draft's gate asks a yes for, read as a file's are (`gateFilesOf`), but for `paths` or `changes` that hold an expression,
+ * kept as written: the load fills it, and refuses there a value the gate cannot take.
+ */
+function gateFilesDrafted(step: string, files: unknown) {
+  const map = (typeof files === 'object' && files !== null ? files : {}) as Readonly<Record<string, unknown>>;
+  const kept = {
+    ...(holdsExpression(map.paths) ? { paths: map.paths } : {}),
+    ...(holdsExpression(map.changes) ? { changes: map.changes } : {}),
+  };
+  const filled = Object.fromEntries(Object.keys(kept).map((key) => [key, '']));
+  const read: { readonly paths: string | readonly string[]; readonly changes: string | readonly string[] } = {
+    ...gateFilesOf(step, Object.keys(kept).length ? { ...map, ...filled } : files),
+    ...kept,
+  };
+  return read;
+}
+
 /** The role a gate's map names, or refused: a role that is no name. */
 function gateRoleOf(step: string, map: Readonly<Record<string, unknown>>) {
   const { role } = map;
@@ -408,6 +437,12 @@ function gateRoleOf(step: string, map: Readonly<Record<string, unknown>>) {
   return { role };
 }
 
+/** How a gate's map is read: the role it names, and the files it asks about. */
+type GateReaders<F> = {
+  readonly role: (step: string, map: Readonly<Record<string, unknown>>) => { readonly role: string };
+  readonly files: (step: string, files: unknown) => F;
+};
+
 /**
  * `gate:` as written: `true`; a map naming the role whose holders alone answer it, `{ role: <name> }`, the files that need a yes each,
  * `{ files: { paths, changes } }`, or both; or refused. `false` is what a step
@@ -415,12 +450,13 @@ function gateRoleOf(step: string, map: Readonly<Record<string, unknown>>) {
  * read from a bare word. A gate at a step the folder does not gate is said at start: `nemia start --gate <step>`.
  * @param step The step's name, which a refusal starts with.
  * @param gate The `gate:` line's value, a map as its JSON text, undefined where the step has none.
+ * @param read How a map's role and files are read.
  */
-export function gateOf(step: string, gate: string | undefined) {
+function gateRead<F>(step: string, gate: string | undefined, read: GateReaders<F>) {
   if (gate === undefined) return undefined;
   if (gate === 'true') return true;
   const map = gateMap(gate);
-  if (map !== undefined) return gateAsked(step, map);
+  if (map !== undefined) return gateAsked(step, map, read);
   if (gate === 'false') {
     refuse({
       reason: 'FieldValueInvalid',
@@ -434,6 +470,25 @@ export function gateOf(step: string, gate: string | undefined) {
     message: `${step}: \`gate: ${gate}\` is not \`true\`. \`gate: true\` holds the step's closeout for a person — nemia approve — before anything after it is filed; \`gate: { role: <name> }\` holds it for who holds that role; ${GATE_FILES_EXAMPLE} holds it while a file the branch changed needs a yes; without the line the step has no gate. To gate one run of the workflow and not every run, delete the line and start it with --gate ${step}.`,
   });
 }
+
+/**
+ * `gate:` of a step file as a load filled it (`gateRead`).
+ * @param step The step's name, which a refusal starts with.
+ * @param gate The `gate:` line's value, a map as its JSON text, undefined where the step has none.
+ */
+export const gateOf = (step: string, gate: string | undefined) => gateRead(step, gate, { role: gateRoleOf, files: gateFilesOf });
+
+/**
+ * `gate:` of a draft, whose setting expressions no load has filled yet: read and refused as `gateOf` does, but for a role, `paths` or
+ * `changes` that hold an expression, each kept as written.
+ * @param step The step's name, which a refusal starts with.
+ * @param gate The `gate:` line's value, a map as its JSON text, undefined where the step has none.
+ */
+export const gateDraftOf = (step: string, gate: string | undefined) =>
+  gateRead(step, gate, {
+    role: (name, map) => (typeof map.role === 'string' && holdsExpression(map.role) ? { role: map.role } : gateRoleOf(name, map)),
+    files: gateFilesDrafted,
+  });
 
 /**
  * The words `place:` takes: where a step works. `git`: on branches of a repository. `folder`: in a folder the run makes, in a run that

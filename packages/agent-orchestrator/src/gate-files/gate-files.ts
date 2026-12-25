@@ -210,7 +210,8 @@ const gateFileUrl = (run: string, step: string, path: string, at: string) =>
 
 /**
  * The files a gate asks about, as the Run object and `nemia decide` serve them: each still owed a yes or accepted by the approval that
- * stands, with where it is read before and after, or why they are not read. Undefined for a gate that asks about no file.
+ * stands, with where it is read before and after, those accepted earlier in the run (`kept`), or why they are not read. Undefined for a
+ * gate that asks about no file.
  * @param run The run's record.
  * @param step The gated step.
  * @param approval The approval of the try the step is on, undefined where none stands.
@@ -232,6 +233,7 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
       after: f.change === 'removed' ? null : readAt(f.path, read?.head),
       accepted: yes.some((a) => a.path === f.path && a.content === f.content),
     })),
+    ...(record?.filesAccepted?.length ? { kept: record.filesAccepted } : {}),
     message:
       read !== undefined
         ? null

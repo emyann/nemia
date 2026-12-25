@@ -1,0 +1,27 @@
+apiVersion: nemia.dev/v1alpha1
+kind: AddOn
+metadata:
+  name: accept-files
+  description: Holds a run of build or quick before its landing until a person accepts each file it changed under the paths the factory names.
+spec:
+  version: 1.0.0
+  needs: { template: { name: sdlc, version: ">=20.12 <21" } }
+  hires: { build/accept-files: grace, quick/accept-files: grace }
+  settings:
+    acceptPaths:
+      type: string
+      description: "The files a person accepts before a run lands, globs from the repository's root apart by spaces, such as assets/** *.lock. A run of build or quick whose branch modifies or removes one waits before its landing, and nemia decide lists each file. Write a path that holds a space with ? in its place. Empty, the default, holds no run."
+      default: ""
+      group: Review
+    acceptAdded:
+      type: boolean
+      description: "Whether a file a run adds under acceptPaths waits for a yes too. false, the default, asks only about files modified or removed: a renamed file is one removed and one added, so its new path lands without being asked about."
+      default: false
+      group: Review
+  insert:
+    - { workflow: [build, quick], node: accept-files, before: land }
+  extend:
+    build/implement: { instructions: { path: implement.md } }
+    build/review: { instructions: { path: review.md } }
+    quick/implement: { instructions: { path: implement.md } }
+    quick/review: { instructions: { path: review.md } }

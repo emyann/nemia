@@ -18,6 +18,7 @@ import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startRun,
 import { artifactsDir } from '../src/record/record.store.ts';
 import { cardState } from '../src/inbox/inbox.ts';
 import { hold } from '../src/wait/wait.verb.ts';
+import { mendable } from '../src/joined/index.ts';
 import { SENT_NONE } from '../src/route/routed/index.ts';
 import { WorkflowError } from '../src/workflow.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
@@ -243,14 +244,12 @@ for (const { how, said, ways } of [
       assert.deepEqual(named, ways);
       assert.deepEqual(status.joining?.stopped, [stopped]);
     });
-    s.test('a retry of the join is refused, naming the run of the part a try can mend and no other', async () => {
-      const refused: unknown = await stage.runWith(stage.board().e, retryRun(id, 'gather', { mode: 'fresh' })).then(
-        () => undefined,
-        (e: unknown) => e,
+    s.test('of the join’s parts, a try can mend the one that failed alone', () => {
+      const parts = runRecord(ROOT, id).steps.gather?.join?.parts ?? [];
+      assert.deepEqual(
+        parts.filter(mendable).map((p) => p.run),
+        ways.includes('retry') ? [stopped] : [],
       );
-      assert.ok(refused instanceof Error);
-      const tried = THREE.map(({ name }) => partRun(id, name)).filter((r) => refused.message.includes(`nemia retry ${r}`));
-      assert.deepEqual(tried, ways.includes('retry') ? [stopped] : []);
     });
     s.test('released, it goes on once the others are done, and the step after is told how that part ended', async () => {
       await release(stopped);

@@ -13,6 +13,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
+import { runEndingOf } from '../run-ending/run-ending.ts';
 import { runPutIfThere } from '../runs/rows.store.ts';
 import { statusColumns } from './run-row.ts';
 import { comparedText, fingerprintOf, stateOfDoc, servedStatus, type StatusDoc, type StatusRecord } from './run-status.ts';
@@ -142,7 +143,7 @@ export type PartState = { readonly state: RunState; readonly failed: boolean; re
 const partStateOf = (doc: StatusDoc) => {
   const state = stateOfDoc(doc);
   if ('unjudged' in doc) return { state, failed: false } satisfies PartState;
-  const failed = doc.status.status === 'failed';
+  const failed = runEndingOf(doc.status.status) === 'broken';
   if (state !== 'waiting') return { state, failed } satisfies PartState;
   const needs = doc.status.waitingOnYouWords?.join('; ');
   return { state, failed, ...(needs ? { needs } : {}) } satisfies PartState;

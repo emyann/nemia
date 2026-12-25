@@ -57,8 +57,8 @@ const ONE_STEP = (() => {
 
 /**
  * A run that is over, merged into `main`: its one step filed in a worktree, `work` committed on its branch, signed off and handed off by
- * a pass — with a `node_modules` in the worktree that git ignores, holding a link out of it and a megabyte of main's, hardlinked as the
- * run provisions a package, which removing the worktree does not free.
+ * a pass — with a `node_modules` in the worktree that git ignores, holding a link out of it and a megabyte of main's, hardlinked from
+ * outside the worktree, which removing the worktree does not free.
  */
 const aFinished = async (repo = aRepo(), work = 'fix.ts') => {
   const e = engineOf(engine().layer);

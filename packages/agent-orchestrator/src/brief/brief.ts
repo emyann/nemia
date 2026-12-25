@@ -191,7 +191,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  * closeout, last, because it says to give it last. A loop's target past its first round answers the findings it was handed. A folder
  * run's steps are told of folders and never of git (`placeOf`). A try or a round that continues the last session is told only what
  * became of it and the contracts; a step that continues another (`resume`) is told what it reads and a tree the run installed, never the
- * spec again. How the run provisioned the tree is said only when it did more than link it (`depsLines`). What was asked for carries the
+ * spec again. How the run provisioned the tree is said only when it did more than copy it (`depsLines`). What was asked for carries the
  * folders the run mounts (`mountsLine`), only when there are any; the files given with it stand after it under a heading of their own
  * (`INPUTS_HEADING`, `inputsLine`), likewise, as part of what was asked and outside the request's own sections.
  *

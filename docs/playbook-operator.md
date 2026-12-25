@@ -348,6 +348,11 @@ rm "$S"/node_modules; git worktree remove "$S"
   (`nemia get runs` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the setting
   `landingCheckMemory`, which sdlc no longer has, and keep `landingRefresh`, `landingDerives` and `landingInstall` (the program reads them). The
   `localCheck` the program is handed holds no single quote.
+- **Upgrade the daemon before a factory goes to sdlc 20.9.0, github-landing 2.6.0 or local-landing 2.3.0.** From these the landing programs have
+  `landingInstall`, `landingRefresh` and `localCheck` run by `nemia exec`, which an older daemon lacks. No setting changes its name. The three
+  commands now run inside the wall: they write the worktree and a cache of the run's own and reach the network, but have no `gh`, git or npm
+  sign-in and an empty home, so a command that read `~/.npmrc` or pushed something must stop. Try one on a run first: `nemia exec <run> '<command>'`.
+  A run started before the upgrade keeps the programs' files it started with.
 - **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
   credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
   `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then
@@ -582,7 +587,8 @@ The owner's own tokens (the board's, the laptop's, `local`) are not touched: eac
   (`context-is-not-a-wait-a-run-zovw`).
 - **Pace by the harness quota.** Before running work side by side instead of waiting, read `nemia daemon --include quota` (its tool on the port: `daemon`): the week's use against the
   share of the window elapsed, the last day's burn, the idle slots. Size a dollar against the week (2026-10-05: about $1,200 of runs was
-  67%), spend when on or under pace, wait when ahead of it, and say the numbers.
+  67%), spend when on or under pace, wait when ahead of it, and say the numbers. A reading said to be old (`stale`) misses what
+  ran since: find why it is no longer renewed before you pace by it.
 - **Park, don't widen:** a reviewer's finding "not worth a round", an architect's out-of-scope item, a follow-up the person agreed to,
   all become inbox cards (`nemia inbox add`) with enough context to start cold. Name the run they came from.
 - **Write a brief for the level it acts at:** a build card's brief fences its scope ("Build this card and no more", an Out: list, the

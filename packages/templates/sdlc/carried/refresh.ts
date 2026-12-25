@@ -5,11 +5,12 @@
  * the factory names a command that derives files of its own (`--refresh <cmd>`, the paths it owns `--derives <paths>`): CI must judge the
  * tree that lands, and two runs that change one derived file side by side (a version, a digest) would otherwise meet at the landing as a
  * conflict no review can answer. So the base is merged into the run's branch here, in the worktree that has the branch checked out (a
- * scratch one, removed after, where none has), the factory's install is run in it by `sh -c` where it names one (`--install <cmd>`), so
- * the dependencies are the merged tree's and not the branch's (or none, in a scratch worktree), then the factory's command by `sh -c`
- * where it names one, to derive its files again from the merged tree, the two sharing one bound, and the result is pushed for CI to
- * judge; the condition `ci` waits on it, and the program merges it once the condition `landed` is due. It imports `exec.ts` alone, as a
- * carried script may import a sibling the run froze with it.
+ * scratch one, removed after, where none has), the factory's install is run in it where it names one (`--install <cmd>`), so the
+ * dependencies are the merged tree's and not the branch's (or none, in a scratch worktree), then the factory's command where it names
+ * one, to derive its files again from the merged tree, and the result is pushed for CI to judge. Both run what the branch holds, so
+ * each runs behind the wall (`walled`, `exec.ts`), with no sign-in; the commit and the push are this program's. Where one could not
+ * be run (`Unread`), the merge is taken back and the next pass asks again; the condition `ci` waits on it, and the program merges it once
+ * the condition `landed` is due. It imports `exec.ts` alone, as a carried script may import a sibling the run froze with it.
  *
  * The bound is mechanical, since the review read a head that no longer lands as is: the head pushed is git's plain merge of the reviewed
  * head and the base (`git merge-tree --write-tree`), differing from it only in the paths `--derives` names. An install or a command that
@@ -19,14 +20,15 @@
  * the branch with no force and no git hook run (`pushTo`, `exec.ts`), even where the command changed nothing: CI must judge the tree
  * that lands, and a head that lacks the base is not that tree.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Refusal, git, pushTo, run } from './exec.ts';
+import { ENTERS_NONE, Refusal, git, pushTo, run, walled } from './exec.ts';
 
 /** What the program hands the refresh: the pull request at the reviewed tip of `branch`, the base, the factory's command and paths. */
 type Asked = {
+  /** The run's id, which the factory's commands are run for. */
+  run: string;
   pr: number;
   branch: string;
   tip: string;
@@ -54,11 +56,8 @@ function unmergedAt(files: readonly string[], message: string) {
   return refusal;
 }
 
-/** How long the factory's install and command may run together, in milliseconds. */
-const COMMAND_BOUND = 300_000;
-
-/** The most bytes the command may print before it is cut off. */
-const OUTPUT_BYTES = 16 * 1024 * 1024;
+/** How long the factory's install, and its command, may each run, in seconds. */
+const COMMAND_SECONDS = 300;
 
 /** `git -C at args`, trimmed; refuses, saying what could not be told, when it fails. */
 const gitAt = (at: string, what: string, ...args: string[]) => git(what, '-C', at, ...args);
@@ -87,9 +86,26 @@ function checkedOut(branch: string) {
     ?.slice('worktree '.length);
 }
 
-/** The worktree `at` read as a refresh needs it: clean, with no merge in progress. Refuses one a person is working in, naming it. */
+/** The repositories inside the worktree `at` that its index records and that are there, each by its path. */
+const nestedIn = (at: string) =>
+  gitAt(at, `which repositories ${at} holds`, 'ls-files', '-s', '-z')
+    .split('\0')
+    .filter((entry) => entry.startsWith('160000 '))
+    .map((entry) => path.join(at, entry.slice(entry.indexOf('\t') + 1)))
+    .filter((dir) => fs.existsSync(path.join(dir, '.git')));
+
+/**
+ * The worktree `at` read as a refresh needs it: clean, with no merge in progress, and no repository of its own inside it, which a merge
+ * would enter and run by that repository's configuration. Refuses one a person is working in, and one that holds a repository, naming it.
+ */
 function quiet(at: string, branch: string, retry: string) {
-  const dirty = gitAt(at, `whether ${at} is clean`, 'status', '--porcelain', '--untracked-files=no');
+  const nested = nestedIn(at);
+  if (nested.length)
+    throw new Refusal(
+      `${nested.join(', ')} is a repository inside the worktree \`${branch}\` is checked out in, and git would run what its configuration ` +
+        `names as the landing merges the base there: a person moves it away, then the step is retried. Nothing is merged or pushed.\n${retry}`,
+    );
+  const dirty = gitAt(at, `whether ${at} is clean`, 'status', '--porcelain', '--untracked-files=no', ENTERS_NONE);
   if (dirty || merging(at))
     throw new Refusal(
       `\`${at}\` has \`${branch}\` checked out with ${dirty ? `uncommitted changes:\n${dirty}\n ` : 'a merge in progress, and'} the ` +
@@ -105,53 +121,41 @@ const excluded = (derives: string) =>
     .filter(Boolean)
     .map((it) => `:(exclude,glob)${it}`);
 
-/** `command` run by `sh -c` at the root of the worktree `at`, for at most `bound` milliseconds. */
-const shell = (at: string, command: string, bound: number) =>
-  spawnSync('sh', ['-c', command], {
-    cwd: at,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: bound,
-    maxBuffer: OUTPUT_BYTES,
-  });
-
 /** What a command that ran said of its end: that it did not finish, or its exit. */
 const ended = (status: number | null) => (status === null ? 'did not finish' : `exited ${status}`);
 
 /**
  * The factory's install of `a` run in the worktree `at`, a merge of the base in progress there, so the refresh reads the dependencies
- * the merged tree names: the milliseconds it took, none where `a` names no install. Refuses, its stderr quoted, where it failed.
+ * the merged tree names. Refuses, its stderr quoted, where it failed.
  */
 function install(at: string, a: Asked) {
-  if (!a.install) return 0;
-  const started = performance.now();
-  const ran = shell(at, a.install, COMMAND_BOUND);
+  if (!a.install) return;
+  const ran = walled(a.run, at, a.install, COMMAND_SECONDS);
   if (ran.status !== 0)
     throw new Refusal(
       `the factory's install (\`${a.install}\`) ${ended(ran.status)} on the base merged into \`${a.branch}\`, so the refresh was not ` +
-        `run, the landing took the merge back and pushed nothing. It said:\n${(ran.stderr || ran.error?.message || '').trim()}\n` +
+        `run, the landing took the merge back and pushed nothing. It said:\n${ran.err}\n` +
         `  Fix what it names (the factory's \`landingInstall\`, or the dependencies on the base), or run it by hand in \`${at}\` after ` +
         `\`git merge --no-ff --no-commit origin/${a.onto}\`.\n${a.retry}`,
     );
-  return performance.now() - started;
 }
 
 /**
- * The trial in the worktree `at`, a merge of the base in progress there and the factory's install run, which took `spent`
- * milliseconds of the bound: the factory's command run, and the index it left read against git's plain merge. Refuses where the
- * command failed, left a path unmerged or a change out of the index, or changed anything outside the derived paths. With no command
- * named, none is run, and a path left unmerged or a difference from git's plain merge still refuses.
+ * The trial in the worktree `at`, a merge of the base in progress there and the factory's install run: the factory's command run, and the
+ * index it left read against git's plain merge. Refuses where the command failed, left a path unmerged or a change out of the index, or
+ * changed anything outside the derived paths. With no command named, none is run, and a path left unmerged or a difference from git's
+ * plain merge still refuses.
  */
-function tried(at: string, a: Asked, spent: number) {
-  const ran = a.command ? shell(at, a.command, Math.max(1, Math.round(COMMAND_BOUND - spent))) : undefined;
+function tried(at: string, a: Asked) {
+  const ran = a.command ? walled(a.run, at, a.command, COMMAND_SECONDS) : undefined;
   if (ran && ran.status !== 0)
     throw new Refusal(
       `the factory's refresh (\`${a.command}\`) ${ended(ran.status)} on the base merged ` +
-        `into \`${a.branch}\`, so the refresh took the merge back and pushed nothing. It said:\n${(ran.stderr || ran.error?.message || '').trim()}\n` +
+        `into \`${a.branch}\`, so the refresh took the merge back and pushed nothing. It said:\n${ran.err}\n` +
         `  Fix what it names on the branch, or run it by hand in \`${at}\` after \`git merge --no-ff --no-commit origin/${a.onto}\`` +
         `${a.install ? '' : ": a refresh that needs what the base added to the dependencies names the factory's install in `landingInstall`"}.\n${a.retry}`,
     );
-  const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U');
+  const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U', ENTERS_NONE);
   if (unmerged)
     throw unmergedAt(
       unmerged.split('\n'),
@@ -159,7 +163,7 @@ function tried(at: string, a: Asked, spent: number) {
         `resolves only the paths it derives (${a.derives || 'none'}): the work merges its base and goes round again, the landing ` +
         `sending it back. Nothing is pushed.\n${a.retry}`,
     );
-  const unstaged = gitAt(at, 'what the refresh left out of the index', 'diff', '--name-only');
+  const unstaged = gitAt(at, 'what the refresh left out of the index', 'diff', '--name-only', ENTERS_NONE);
   if (unstaged)
     throw new Refusal(
       `the factory's ${a.install ? 'install or refresh' : 'refresh'} changed ${unstaged.split('\n').join(', ')} and left ${unstaged.includes('\n') ? 'them' : 'it'} out of the ` +
@@ -218,7 +222,8 @@ export function refresh(a: Asked) {
     const merged = run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', `origin/${a.onto}`]);
     if (!merging(at)) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in \`${at}\`: ${merged.err}\n${a.retry}`);
     try {
-      tried(at, a, install(at, a));
+      install(at, a);
+      tried(at, a);
       return pushed(at, a);
     } catch (err) {
       if (merging(at)) run('git', ['-C', at, 'merge', '--abort']);

@@ -548,6 +548,9 @@ export const RUN_CAUSES = [
   'ByPerson',
   'NotInstalled',
   'TryRunning',
+  'NotAllowed',
+  'OutsideRun',
+  'Busy',
 ] as const;
 
 /** One of `RUN_CAUSES`. */
@@ -1480,6 +1483,22 @@ export const FIX_STREAM_EVENTS = ['output', 'ended'] as const;
 
 /** One of `FIX_STREAM_EVENTS`. */
 export type FixStreamEventName = (typeof FIX_STREAM_EVENTS)[number];
+
+/** One event of a command run in a run's folder (`nemia exec`): `output`, a piece of what it printed; `ended`, its end, the last. */
+export const EXEC_STREAM_EVENTS = ['output', 'ended'] as const;
+
+/** Which of a command's two streams a piece of its output is of. */
+export const EXEC_STREAMS = ['stdout', 'stderr'] as const;
+
+/** One of `EXEC_STREAMS`. */
+export type ExecStreamName = (typeof EXEC_STREAMS)[number];
+
+/**
+ * How a command run in a run's folder ended: with an exit code (`Exited`); past its time (`DeadlineExceeded`); stopped, by a person or by
+ * its caller's going (`Stopped`); by a signal, the machine's memory among them (`Killed`); lost by the runtime (`Lost`); or never started
+ * (`NotStarted`), as where the machine has no wall. Only the first says anything of the work.
+ */
+export const EXEC_ENDS = ['Exited', 'DeadlineExceeded', 'Stopped', 'Killed', 'Lost', 'NotStarted'] as const;
 
 /**
  * Where an upgrade started from the board or the MCP port stands (`Upgrade.phase`), as the runtime's task that runs `nemia upgrade <tag>`

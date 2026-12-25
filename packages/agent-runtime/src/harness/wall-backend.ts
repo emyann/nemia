@@ -305,6 +305,23 @@ const aboveIn = (paths: readonly string[], denied: readonly string[]) => {
   return [...new Set(above)];
 };
 
+/** The folders from the one above a read-only grant up to the writable grant that holds it: moved, one takes the read-only path away. */
+const aroundReads = (grants: readonly Grant[]) => {
+  const pathsOf = (mode: Grant['mode']) => grants.filter((g) => g.mode === mode).map((g) => g.path);
+  return aboveIn(pathsOf('read'), pathsOf('write'));
+};
+
+/**
+ * `grants` with each folder around a read-only one bound on itself where the grant nearest above it is written: a folder something is
+ * bound on cannot be moved, and one with a bind inside it can.
+ */
+const bound = (grants: readonly Grant[]) => {
+  const nearest = (p: string) => grants.filter((g) => holds(g.path, p)).at(-1);
+  const around = aroundReads(grants).filter((p) => nearest(p)?.mode === 'write' && !grants.some((g) => g.path === p));
+  const all = [...grants, ...around.map((p) => ({ path: p, mode: 'write' }) satisfies Grant)];
+  return all.sort((a, b) => (a.path < b.path ? -1 : 1));
+};
+
 /**
  * The nearest folder above this file whose `node_modules` holds `effect`, which the runtime's own bins import: a workspace's own
  * `node_modules` may hold a tool's cache and nothing else, its packages being installed above it.
@@ -339,18 +356,18 @@ const machineOf = (r: SpawnRequest, own: readonly string[], told: readonly strin
 };
 
 /**
- * What a harness's command names, as grants: each path there as itself, and one to read that is not left out. One to write that is not
- * there is refused, never widened to the folder it would be made in, which may be every session's.
+ * What a harness's command names, as grants: each path as itself. One that is not there is refused: one to write is never widened to the
+ * folder it would be made in, which may be every session's, and one to read is never left out, since the session would miss it in silence.
  */
 const filesOf = (files: readonly WrapFile[] = []) => {
-  const missing = files.find((f) => f.write === true && !exists(f.path));
+  const missing = files.find((f) => !exists(f.path));
   if (missing !== undefined)
     throw new Error(
-      `The wall cannot give a session \`${missing.path}\` to write: it is not there, and the folder around it is not the session's. The runner that names it makes it first.`,
+      `The wall cannot give a session \`${missing.path}\` to ${missing.write === true ? 'write' : 'read'}: it is not there, and the folder around it is not the session's. The runner that names it makes it first.`,
     );
   return {
     writes: files.flatMap((f) => (f.write === true ? [f.path] : [])),
-    reads: files.flatMap((f) => (f.write === true ? [] : [f.path])).filter(exists),
+    reads: files.flatMap((f) => (f.write === true ? [] : [f.path])),
   };
 };
 
@@ -382,9 +399,9 @@ const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\
 
 /**
  * The argv bubblewrap is run with for a walled session: its own pid namespace, `/proc`, `/dev`, an empty `/tmp` and an empty home, each
- * grant bound in order (parents first, so a read-only mount inside the session's folder stays read-only), the session's folder its
- * working directory, and the harness's command after `--`. No `--unshare-net`: the network is open, and no `--new-session`: the process
- * group is kept.
+ * grant bound in order (parents first, so a read-only mount inside the session's folder stays read-only, the folders around it bound too,
+ * so none is moved from around it), the session's folder its working directory, and the harness's command after `--`. No `--unshare-net`:
+ * the network is open, and no `--new-session`: the process group is kept.
  * @param grants What the session may reach, parents first (`wallOf`).
  * @param home The home folder, which the session finds empty.
  * @param cwd The session's working directory.
@@ -409,7 +426,7 @@ export const bwrapArgvOf = (
   '/tmp',
   '--tmpfs',
   home,
-  ...grants.flatMap((g) => [g.mode === 'read' ? '--ro-bind' : '--bind', g.path, g.path]),
+  ...bound(grants).flatMap((g) => [g.mode === 'read' ? '--ro-bind' : '--bind', g.path, g.path]),
   ...links.flatMap(([real, entry]) => ['--symlink', real, entry]),
   '--chdir',
   cwd,
@@ -420,8 +437,10 @@ export const bwrapArgvOf = (
 /**
  * The Seatbelt profile of a walled session: everything allowed but what is taken away. The denied folders are unreadable and nothing is
  * writable but the null device and the terminal; then each grant in order gives a path back, to read alone (its writes denied again) or to
- * read and write, the later rule winning. Of each denied folder above a grant or a link the metadata alone is given: a program that
- * resolves its paths folder by folder, as git does, reads that and nothing in the folder. No network rule: the network is open.
+ * read and write, the later rule winning. Last, no folder between a writable grant and a read-only path inside it may be moved or removed:
+ * Seatbelt judges a path by its name, so the path would be another's after. Of each denied folder above a grant or a link the metadata
+ * alone is given: a program that resolves its paths folder by folder, as git does, reads that and nothing in the folder. No network
+ * rule: the network is open.
  * @param grants What the session may reach, parents first (`wallOf`).
  * @param denied The folders the session may not read: the home, the stores and the client config.
  * @param links Each mount that is a link, as the path it names and its own, whose own path is given to read beside the grant.
@@ -445,6 +464,7 @@ export const seatbeltProfileOf = (
     ...aboveIn([...grants.map((g) => g.path), ...links.map(([, entry]) => entry)], denied).map(
       (folder) => `(allow file-read-metadata (literal ${quoted(folder)}))`,
     ),
+    ...aroundReads(grants).map((folder) => `(deny file-write-unlink (literal ${quoted(folder)}))`),
   ].join('\n');
 
 /**

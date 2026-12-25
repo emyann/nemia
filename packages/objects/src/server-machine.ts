@@ -262,6 +262,10 @@ export const Quota = Schema.Struct({
     }),
     'The last answer that had windows, where the state is not fresh; null where there is none.',
   ),
+  stale: Schema.Boolean.annotate({
+    description:
+      'Whether the windows shown, or those of the last answer, are old: read or heard more than an hour ago, while sessions ran since.',
+  }),
   keepMs: describedNumber('How long an answer is kept before the quota is asked again, in milliseconds.'),
   markAt: describedNumber('The percent of a window at which the board marks it.'),
   said: OrNull(Schema.String, 'The sentence that says the case and what to do, for every state but fresh; null for fresh.'),

@@ -95,10 +95,10 @@ import {
   rejudgeWrite,
   waitState,
 } from './ci-write.ts';
-import { Refusal, pushTo, run, seconds } from './exec.ts';
+import { Refusal, Unread, pushTo, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { dispatchStuck, runsAt, stuckIn } from './dispatch.ts';
-import { Unread, gh, hinted, jobsOf, parsed, read } from './github.ts';
+import { gh, hinted, jobsOf, parsed, read } from './github.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { judgePushed } from './pushed.ts';
 import { Unmerged, lacksBase, refresh } from './refresh.ts';
@@ -475,7 +475,8 @@ const conflictSaid = (pr: Pr, check: string) =>
  * \`Unknown\` where GitHub's word is stale (the head holds the base) or the merge changed nothing; \`False\` with the refusal's words where
  * the refresh refuses, but a path left unmerged: on the land step sent back to the implementer (\`sentBack\`), as \`land.ts\` sends it, and
  * on a step with a session of its own written \`False\` for its retry, asked to merge the base, or for a person once the run was asked two
- * merges (\`retriedBack\`, the check \`served\` read for the merges asked before). A fetch that fails is an unread, said on stderr.
+ * merges (\`retriedBack\`, the check \`served\` read for the merges asked before). A fetch that fails, and a command that could not be
+ * run, is an unread, said on stderr: the branch is as it was, and the next pass asks again.
  */
 function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
   const cwd = a.step.workspace ?? a.cwd;
@@ -496,6 +497,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
       };
     try {
       const head = refresh({
+        run: a.id,
         pr: pr.number,
         branch: pr.headRefName,
         tip: pr.headRefOid,
@@ -511,7 +513,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         message: `#${pr.number} conflicted with \`${pr.baseRefName}\` only in files the factory derives: the base is merged into \`${pr.headRefName}\` and refreshed (\`${given.refresh}\`), ${short(head)} is pushed, and CI judges it`,
       };
     } catch (err) {
-      if (!(err instanceof Refusal)) throw err;
+      if (!(err instanceof Refusal) || err instanceof Unread) throw err;
       const message = `#${pr.number} at ${short(pr.headRefOid)} did not take its base in: ${err.message}`;
       if (err instanceof Unmerged && waitNode(a.step)) {
         forwarded(a.repo, pr.baseRefName);

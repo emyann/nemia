@@ -59,7 +59,6 @@
  * a run is said on stderr and the pass goes on. Each False names what a person does, or the `nemia retry <run> land --recheck` that
  * makes the step's next try.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 import {
@@ -83,7 +82,7 @@ import {
   type Queued,
 } from './landing.ts';
 import { conditionDue } from './ci-write.ts';
-import { Refusal, base, git, pushTo, run, seconds } from './exec.ts';
+import { ENTERS_NONE, Refusal, Unread, base, git, pushTo, run, seconds, walled } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { type Checkout, landWrite, localWrite, turnWrite } from './land-write.ts';
@@ -164,12 +163,6 @@ const BACKSTOP_SECONDS = 30;
 
 /** How many seconds the local check may run on a merged tree; `WF_LAND_CHECK_SECONDS` sets it. */
 const CHECK_SECONDS = 1800;
-
-/** The most bytes the local check may print before it is cut off. */
-const OUTPUT_BYTES = 64 * 1024 * 1024;
-
-/** The refusal where the world could not be read: said on stderr for the run and the pass goes on. */
-class Unread extends Refusal {}
 
 /** The folder the program was started in, which every pass begins in: a run's worktree it read in may be gone by the next. */
 const HOME = process.cwd();
@@ -497,7 +490,8 @@ function pushedTip(r: ReturnType<typeof readGithub>) {
 
 /**
  * The base merged into the run's head that lacks it, the factory's install and refresh run where it names them, and pushed (`refresh.ts`):
- * `status` with the words `said` gives of the head pushed, or False with the refusal's words, nothing pushed.
+ * `status` with the words `said` gives of the head pushed, or False with the refusal's words, nothing pushed. Where a command could not
+ * be run, an unread: nothing is written, and the next pass asks again.
  * @param r What the pass read of the run's pull request.
  * @param pr The run's own open pull request.
  * @param given What the program was started with.
@@ -513,6 +507,7 @@ function broughtUp<S extends 'True' | 'Unknown'>(
 ) {
   try {
     const head = refresh({
+      run: r.id,
       pr: pr.number,
       branch: pr.headRefName,
       tip: pr.headRefOid,
@@ -524,7 +519,7 @@ function broughtUp<S extends 'True' | 'Unknown'>(
     });
     return { status, message: said(head), reason: 'Refreshed' as const };
   } catch (err) {
-    if (!(err instanceof Refusal)) throw err;
+    if (!(err instanceof Refusal) || err instanceof Unread) throw err;
     if (err instanceof Unmerged) return sentBackOnGithub(r, err.files, { message: err.message, reason: 'RefreshRefused' });
     return personal(err.message, 'RefreshRefused');
   }
@@ -793,7 +788,7 @@ function checkoutOf(repo: string, onto: string, named: readonly Branch[]) {
   }
   const on = here('symbolic-ref', '--short', 'HEAD').out.trim();
   if (on !== onto) return { checkout: 'busy' as Checkout, why: `it is on \`${on || 'no branch'}\`, not on the base branch \`${onto}\`` };
-  const dirty = here('status', '--porcelain', '--untracked-files=no').out.trim();
+  const dirty = here('status', '--porcelain', '--untracked-files=no', ENTERS_NONE).out.trim();
   if (dirty) return { checkout: 'busy' as Checkout, why: `it has uncommitted changes:\n${dirty}` };
   return { checkout: 'ready' as Checkout, why: '' };
 }
@@ -805,24 +800,26 @@ function readHeads(repo: string) {
   return fs.existsSync(path) ? fs.readFileSync(path, 'utf8').split('\n').filter(Boolean) : [];
 }
 
-/** The local check run by `sh -c` on the tree staged in `repo`: its exit and the end of what it printed. */
-function judged(repo: string, command: string) {
-  const ran = spawnSync('sh', ['-c', command], {
-    cwd: repo,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: seconds('WF_LAND_CHECK_SECONDS', CHECK_SECONDS) * 1000,
-    maxBuffer: OUTPUT_BYTES,
-  });
-  const said = `${ran.stdout ?? ''}${ran.stderr ?? ''}${ran.error?.message ?? ''}`.trim().split('\n').slice(-30).join('\n');
-  return { ok: ran.status === 0, status: ran.status, said };
-}
-
 /** The merge in progress in `repo` taken back, and what the check wrote of the tree. */
 const taken = (repo: string) => {
   run('git', ['merge', '--abort'], repo);
   run('git', ['reset', '-q', '--hard'], repo);
 };
+
+/**
+ * The local check run on the tree staged in `repo` for the run `id`, behind the wall, since the tree is the branch's: its exit and the
+ * end of what it printed. Where it could not be run the merge is taken back, and the unread is the pass's.
+ */
+function judged(id: string, repo: string, command: string) {
+  try {
+    const ran = walled(id, repo, command, seconds('WF_LAND_CHECK_SECONDS', CHECK_SECONDS));
+    const said = `${ran.out}${ran.err}`.trim().split('\n').slice(-30).join('\n');
+    return { ok: ran.status === 0, status: ran.status, said };
+  } catch (err) {
+    taken(repo);
+    throw err;
+  }
+}
 
 /** Every result branch staged in one merge in `repo`, judged by the local check and committed; or taken back and False. */
 function mergedHere(served: ServedRun, repo: string, onto: string, named: readonly Branch[], given: Given) {
@@ -835,7 +832,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
       `\`git merge\` of ${named.map((it) => it.branch).join(', ')} did not start in ${repo}: ${staged.err}\nNothing is merged.\n${retryLine(id)}`,
       'Unstarted',
     );
-  const conflicts = run('git', ['diff', '--name-only', '--diff-filter=U'], repo).out.trim();
+  const conflicts = run('git', ['diff', '--name-only', '--diff-filter=U', ENTERS_NONE], repo).out.trim();
   if (conflicts || staged.status !== 0) {
     taken(repo);
     if (conflicts)
@@ -854,7 +851,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
     );
   }
   if (given.localCheck) {
-    const checked = judged(repo, given.localCheck);
+    const checked = judged(id, repo, given.localCheck);
     if (!checked.ok) {
       taken(repo);
       return personal(

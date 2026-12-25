@@ -7,6 +7,7 @@ import type { RunCommand } from 'objects';
 import type { Runner } from '../runner.ts';
 import { cancel, condition, hold, refresh, release, resend, route, wait } from './act.ts';
 import { assign } from './assign.ts';
+import { exec } from './exec.ts';
 import { approve, retry, say } from './answer.ts';
 import { prune } from './forget.ts';
 import { bare } from './bare.ts';
@@ -20,6 +21,7 @@ export const RUN_RUNNERS: Readonly<Record<RunCommand, Runner>> = {
   approve,
   route,
   condition,
+  exec,
   refresh,
   say,
   cancel,

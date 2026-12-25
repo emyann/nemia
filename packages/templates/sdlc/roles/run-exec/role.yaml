@@ -1,0 +1,10 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: run-exec
+  description: "Run one line in a run's folder behind the wall, as the landing programs do for the factory's install, refresh and local check."
+spec:
+  rules:
+    - resources: [runs/exec]
+      resourceNames: []
+      verbs: [create]

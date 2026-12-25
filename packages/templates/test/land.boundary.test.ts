@@ -493,6 +493,19 @@ test('with no remote, a local check that fails writes False, takes the merge bac
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });
 
+test('REFUSED: the program never runs the local check itself: where `nemia exec` cannot, nothing is written and the merge is taken back', () => {
+  const w = world('held');
+  const before = gitIn(w.repo, 'rev-parse', 'main').trim();
+  const marker = path.join(scratch('wf-land-checked-'), 'ran');
+  const flags = { github: false, localCheck: `touch '${marker}'` } as const;
+  const unread = pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execExit: 125 });
+  assert.deepEqual([unread.code, unread.written], [0, []], unread.err);
+  const slow = only(pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execExit: 124 }));
+  assert.deepEqual([...stateOf(slow), slow.unblock], ['landed', 'False', 'Failed', 'person']);
+  assert.equal(fs.existsSync(marker), false);
+  assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
+});
+
 test('with no remote, a conflict is taken back and sent back to the implementer, naming the path', () => {
   const w = world('other');
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
@@ -547,11 +560,10 @@ test('with no remote, a merge git does not start and a commit it refuses are eac
   fs.writeFileSync(path.join(held.repo, 'r-1.ts'), 'a file of the person’s, tracked by nobody\n');
   assert.deepEqual(refused(held), ['landed', 'False', 'Unstarted', 'person']);
 
-  const hooked = world('held');
-  const hooks = path.join(hooked.repo, '.git', 'hooks');
-  fs.mkdirSync(hooks, { recursive: true });
-  fs.writeFileSync(path.join(hooks, 'prepare-commit-msg'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-  assert.deepEqual(refused(hooked), ['landed', 'False', 'Uncommitted', 'person']);
+  const unsigned = world('held');
+  gitIn(unsigned.repo, 'config', 'commit.gpgsign', 'true');
+  gitIn(unsigned.repo, 'config', 'gpg.program', 'false');
+  assert.deepEqual(refused(unsigned), ['landed', 'False', 'Uncommitted', 'person']);
 });
 
 test('with no remote, a checkout that is a person’s is waited on and left as it is: another merge in progress, or another branch', () => {

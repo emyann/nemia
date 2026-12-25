@@ -1,14 +1,20 @@
 /**
  * What `land.ts`, `ci-watch.ts` and the scripts beside them all do to run a command, said once: the refusal they are refused by, a bounded
- * call of `git` or `gh`, the push of a run's branch, a sleep, and the two reads of `gh` they make the same way. Each script
- * keeps beside its own code what it does differently on purpose (its `gh`, how it parses a read, its `origin`, its pull requests). It
- * imports `node:child_process` alone: the run freezes the carried folder whole (`$WF_CARRIED_FILES`), so it is beside them wherever
- * they run.
+ * call of `git` or `gh`, a line of the branch's own code run behind the wall, the push of a run's branch, a sleep, and the two reads of
+ * `gh` they make the same way. Every git they start, and every git `gh` starts, runs no hook and is told which folder the repository is
+ * in, since a session may have written what git would run. Each script keeps beside its own code what it does differently on purpose (its
+ * `gh`, how it parses a read, its `origin`, its pull requests). It imports Node's built-ins alone: the run freezes the carried folder
+ * whole (`$WF_CARRIED_FILES`), so it is beside them wherever they run.
  */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /** A reason the verb is refused: said on stderr, exit 1, under the script's own tag. */
 export class Refusal extends Error {}
+
+/** The refusal where the world could not be read, or a line not be run: said on stderr for the run, and the next pass asks again. */
+export class Unread extends Refusal {}
 
 /** How long a call of `git` or `gh` may take, in milliseconds. */
 export const BOUND = 120_000;
@@ -19,11 +25,118 @@ const OUTPUT_BYTES = 64 * 1024 * 1024;
 /** What a command printed: its exit, its streams, and whether there was no such command on the PATH. */
 export type Ran = { status: number | null; out: string; err: string; missing: boolean };
 
-/** Run `cmd` with `args`, bounded in time and in what it prints, reading nothing from stdin, in `cwd` where one is given. */
-export function run(cmd: string, args: string[], cwd?: string) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: BOUND, maxBuffer: OUTPUT_BYTES, cwd });
+/**
+ * What git is configured with here, over every file it reads: no hook, no file monitor, and no command that goes on into a repository
+ * inside this one, whose configuration may name programs.
+ */
+const GIT_CONFIG = [
+  ['core.hooksPath', '/dev/null'],
+  ['core.fsmonitor', 'false'],
+  ['submodule.recurse', 'false'],
+  ['fetch.recurseSubmodules', 'false'],
+] as const;
+
+/** What a `status` or a `diff` of a worktree is given, so it enters no repository inside it. */
+export const ENTERS_NONE = '--ignore-submodules=dirty';
+
+/** Whether `dir` is a folder git keeps a repository in. */
+const keepsRepository = (dir: string) => ['HEAD', 'objects', 'refs'].every((name) => fs.existsSync(path.join(dir, name)));
+
+/** The folder git keeps the repository in whose top is `dir`, the one its worktrees share; undefined where `dir` is no top. */
+function keptAt(dir: string) {
+  const at = path.join(dir, '.git');
+  const found = fs.statSync(at, { throwIfNoEntry: false });
+  if (found?.isDirectory() && keepsRepository(at)) return at;
+  if (!found?.isFile()) return keepsRepository(dir) ? dir : undefined;
+  const named = /^gitdir: (.+)$/m.exec(fs.readFileSync(at, 'utf8'))?.[1];
+  if (named === undefined) return undefined;
+  const own = path.resolve(dir, named);
+  const shared = path.dirname(path.dirname(own));
+  return path.basename(path.dirname(own)) === 'worktrees' && keepsRepository(shared) ? shared : own;
+}
+
+/** The folder git keeps the repository of `cwd` in, the one its worktrees share, found as git finds it; undefined where there is none. */
+function sharedOf(cwd: string) {
+  for (let at = path.resolve(cwd); ; at = path.dirname(at)) {
+    const kept = keptAt(at);
+    if (kept !== undefined || path.dirname(at) === at) return kept;
+  }
+}
+
+/** The folder `args` have git work in from `cwd`: each `-C` they open with, in turn. */
+function workedIn(args: readonly string[], cwd: string) {
+  let at = cwd;
+  for (let i = 0; args[i] === '-C'; i += 2) at = path.resolve(at, args[i + 1] ?? '.');
+  return at;
+}
+
+/**
+ * The environment of a git, or of a `gh` that starts one, working in `cwd`: this process's, what it already configures git with kept and
+ * `GIT_CONFIG` after it. Refuses, naming the file, where the repository's shared folder was given a `commondir`, which git makes in none:
+ * git would read its configuration in the folder it names.
+ */
+function gitEnv(cwd: string) {
+  const shared = sharedOf(cwd);
+  const planted = shared && path.join(shared, 'commondir');
+  if (planted && fs.lstatSync(planted, { throwIfNoEntry: false }))
+    throw new Refusal(
+      `${planted} is there, which sends git to another folder for its configuration, and git makes no such file: a session may have left ` +
+        'it. No git is run there: read what it names, remove it, and the next pass goes on.',
+    );
+  const from = Number(process.env.GIT_CONFIG_COUNT) || 0;
+  const pairs = GIT_CONFIG.flatMap(([key, value], i) => [
+    [`GIT_CONFIG_KEY_${from + i}`, key],
+    [`GIT_CONFIG_VALUE_${from + i}`, value],
+  ]);
+  return {
+    ...process.env,
+    ...(shared && !keepsRepository(cwd) ? { GIT_COMMON_DIR: shared } : {}),
+    ...Object.fromEntries(pairs),
+    GIT_CONFIG_COUNT: String(from + GIT_CONFIG.length),
+  };
+}
+
+/**
+ * Run `cmd` with `args`, bounded in time and in what it prints, reading nothing from stdin, in `cwd` where one is given; git and `gh` in
+ * the environment `gitEnv` gives, which may refuse.
+ */
+export function run(cmd: string, args: string[], cwd?: string, timeout = BOUND) {
+  const env = cmd === 'git' || cmd === 'gh' ? gitEnv(workedIn(args, cwd ?? process.cwd())) : process.env;
+  const r = spawnSync(cmd, args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout,
+    maxBuffer: OUTPUT_BYTES,
+    cwd,
+    env,
+  });
   const missing = r.error !== undefined && 'code' in r.error && r.error.code === 'ENOENT';
   return { status: r.status, out: r.stdout ?? '', err: (r.stderr ?? '').trim() || (r.error?.message ?? ''), missing };
+}
+
+/** How long a line may wait for its turn on the machine before it starts, in seconds, past the time it may run. */
+const QUEUE_SECONDS = 600;
+
+/** What `nemia exec` exits with where the line did not run to its end, and where it ran past its time. */
+const NOT_RUN = 125;
+const PAST_ITS_TIME = 124;
+
+/**
+ * A line of the factory's that runs what a run's branch holds (an install, a refresh, a check), run in `folder` behind the wall by
+ * `nemia exec` and never by this program, which has the machine's sign-in: what it printed, and its exit, null where it ran past its
+ * time. An unread where it was not run or not to its end, so nobody takes that for the line's word.
+ * @param id The run whose branch the folder holds.
+ * @param folder The run's worktree, or the repository's checkout, the line runs at the root of.
+ * @param line The line, for `sh -c`.
+ * @param secs How many seconds it may run.
+ */
+export function walled(id: string, folder: string, line: string, secs: number) {
+  const bound = Math.max(1, Math.ceil(secs));
+  const args = ['exec', id, '--workdir', folder, '--timeout', String(bound), line];
+  const ran = run('nemia', args, undefined, (bound + QUEUE_SECONDS) * 1000);
+  if (ran.status === null || ran.status === NOT_RUN)
+    throw new Unread(`\`${line}\` was not run to its end in ${folder}, so the next pass asks again: ${ran.err}`);
+  return ran.status === PAST_ITS_TIME ? { ...ran, status: null } : ran;
 }
 
 /** What git printed for `args`, trimmed; refuses, saying what could not be told, when git fails. */
@@ -35,18 +148,13 @@ export function git(what: string, ...args: string[]) {
 
 /**
  * The commit `commit` pushed to `branch` of `origin`, never forced: that branch alone, no tag and no submodule with it whatever the
- * repository's settings ask. It runs no git hook, since the program that pushes has the machine's sign-in and a session may have written
- * one in the worktree, or named a folder of them in its configuration (`core.hooksPath`).
+ * repository's settings ask. It runs no git hook, as no git here does (`run`).
  * @param cwd The folder of the repository, or of a worktree of it.
  * @param commit The commit to push, by its hash.
  * @param branch The run's branch, the one ref written.
  */
 export const pushTo = (cwd: string, commit: string, branch: string) =>
-  run(
-    'git',
-    ['-c', 'core.hooksPath=/dev/null', 'push', '--no-follow-tags', '--no-recurse-submodules', 'origin', `${commit}:refs/heads/${branch}`],
-    cwd,
-  );
+  run('git', ['push', '--no-follow-tags', '--no-recurse-submodules', 'origin', `${commit}:refs/heads/${branch}`], cwd);
 
 /** The number of seconds `name` holds, or `fallback` where it holds no number. */
 export function seconds(name: string, fallback: number) {

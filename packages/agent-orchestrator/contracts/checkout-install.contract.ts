@@ -1,6 +1,6 @@
 /**
  * Whether the run installs the dependencies of a repository's own checkout before it hardlinks a worktree's `node_modules` from it
- * (agent-orchestrator, `checkoutInstall` in src/workspace/workspace.ts; applied by `keepCheckoutInstalled` in
+ * (agent-orchestrator, `checkoutInstall` in src/workspace/workspace.ts; applied by `checkoutDue` in
  * src/workspace/worktree.store.ts, which reads the disk this never touches).
  *
  * A checkout Nemia cloned (`cloned`: it lies under the store's `clones/`, where `cloneFolder` keeps a factory's repository named by its

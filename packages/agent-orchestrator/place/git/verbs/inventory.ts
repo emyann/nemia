@@ -3,14 +3,14 @@
  * branches }`: each worktree git lists inside `under` — never `under` itself — as the contract's `Held`: its HEAD as `tip`, its branch,
  * whether it may be removed (`removable`: `held` when it is locked, the lock's reason in `heldBy`; `gone` when git could prune it, its
  * folder no longer there; else `yes`), whether it is clean and the paths it holds uncommitted, `clean` null where it is locked, prunable or
- * its status does not read; and whether its work is on a branch (`onBranch`): its HEAD is not detached, or it is clean and its HEAD's
- * commit is on a branch already. Then each branch of the run (under `refs/heads/`, `runBranches`) and no other run's, and whether it is
- * merged into `base` — false where `base` names nothing. A `repo` that is no directory left nothing there: it answers empty. A repository
- * git cannot list throws, which is no answer, never an empty one.
+ * its status does not read, a repository inside it read by its commit alone; and whether its work is on a branch (`onBranch`): its HEAD
+ * is not detached, or it is clean and its HEAD's commit is on a branch already. Then each branch of the run (under `refs/heads/`,
+ * `runBranches`) and no other run's, and whether it is merged into `base` — false where `base` names nothing. A `repo` that is no
+ * directory left nothing there: it answers empty. A repository git cannot list throws, which is no answer, never an empty one.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { git, gitSays, isDirectory, printed, runBranches } from '../git.ts';
+import { ENTERS_NONE, git, gitSays, isDirectory, printed, runBranches } from '../git.ts';
 import type { Held, PlaceRequests } from '../../../src/place/place.ts';
 
 /** A worktree as `git worktree list --porcelain` lists it. */
@@ -57,7 +57,7 @@ function inside(dir: string, p: string) {
 /** The paths `git status --porcelain` lists in `worktree`, untrimmed so a first line's leading space stays; undefined when git fails. */
 function* changesIn(worktree: string) {
   try {
-    const said = yield* printed({ cmd: 'git', cwd: worktree, args: ['status', '--porcelain'] });
+    const said = yield* printed({ cmd: 'git', cwd: worktree, args: ['status', '--porcelain', ENTERS_NONE] });
     return said
       .split('\n')
       .filter(Boolean)

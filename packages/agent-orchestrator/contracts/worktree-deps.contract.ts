@@ -1,6 +1,6 @@
 /**
  * What the run does with a worktree's `node_modules` before it files a step, a try, a round or a check in it (agent-orchestrator,
- * `worktreeDeps` in src/workspace/workspace.ts; applied by `keepWorktreeInstalled` in src/workspace/worktree.store.ts, which reads the
+ * `worktreeDeps` in src/workspace/workspace.ts; applied by `worktreeDue` in src/workspace/worktree.store.ts, which reads the
  * disk this never touches).
  *
  * A step merges its base, a person or a landing moves the base, and the branch's `package-lock.json` moves with it while the worktree's

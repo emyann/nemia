@@ -162,7 +162,7 @@ export const checkEnvOf = (
 });
 
 /**
- * The install a clone Nemia keeps gets before its worktrees are cut (`keepCheckoutInstalled`, `worktree.store.ts`). `npm install` rather
+ * The install a clone Nemia keeps gets before its worktrees are cut (`treeFor`, `install.verb.ts`). `npm install` rather
  * than `npm ci`, which empties `node_modules` under a check or a session that may be running in it; `--no-save`, so npm writes neither
  * `package.json` nor `package-lock.json`, and `follow` fast-forwards a working tree npm left clean.
  */
@@ -187,7 +187,7 @@ export type CheckFirst = 'unprovisioned';
  * - **The command on a line of its own**, last, so `exit 3` is the script's status and a command ending in a `# comment` comments out
  *   nothing after it.
  * - **No command at all, when `first` is `unprovisioned`**: the pass could not install the worktree's `node_modules` from its lockfile
- *   (`keepWorktreeInstalled`), so a verdict there would judge the workspace, not the work. The script holds no command: it says so
+ *   (`treeFor`), so a verdict there would judge the workspace, not the work. The script holds no command: it says so
  *   (`UNPROVISIONED`) and kills itself the same way, so the check ends unfinished, and the step's next session is told.
  *
  * The text is fixed here: nothing of the checkout's reaches the script.

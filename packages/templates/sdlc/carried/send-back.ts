@@ -14,7 +14,7 @@
  * moves the try behind, and the new try is judged afresh. Imports `exec.ts` and `land-write.ts`, beside it: the run freezes the carried
  * folder whole.
  */
-import { Refusal, run } from './exec.ts';
+import { ENTERS_NONE, Refusal, run } from './exec.ts';
 import { SEND_BACKS, sendBackWrite } from './land-write.ts';
 
 /** What the programs write of a condition they sent back: `Unknown` and this code, which they leave alone until the try is moved behind. */
@@ -32,7 +32,7 @@ export function forwarded(repo: string | null, onto: string) {
   const hold = (...args: string[]) => run('git', args, repo);
   if (hold('fetch', 'origin').status !== 0) return `\`git fetch origin\` failed in ${repo}: the checkout is brought up by the next landing`;
   const on = hold('symbolic-ref', '--short', 'HEAD').out.trim();
-  const dirty = hold('status', '--porcelain', '--untracked-files=no').out.trim();
+  const dirty = hold('status', '--porcelain', '--untracked-files=no', ENTERS_NONE).out.trim();
   if (on !== onto || dirty || hold('rev-parse', '-q', '--verify', 'MERGE_HEAD').status === 0)
     return `the checkout ${repo} is not clean on \`${onto}\`, so it was not fast-forwarded: the next landing brings it up`;
   if (hold('merge', '--ff-only', `origin/${onto}`).status !== 0)

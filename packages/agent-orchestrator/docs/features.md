@@ -194,9 +194,8 @@ message*).
 
 What it leaves:
 
-- **`npm ci` runs inside the tick.** It is awaited, so `wf up` files nothing else for that minute, and a
-  slow registry makes every run wait. If that hurts, the fix is an install filed as an engine task, the
-  way the check is.
+- **`npm ci` ran inside the tick, until 2026-12-24.** It was awaited, so a slow registry made every run wait, and
+  it ran the branch's scripts in the daemon. An install is now a walled task of the engine, the way the check is.
 - **A workspace's nested `node_modules` parted, until 2026-10-02.** Once `apps/web/node_modules` held a
   package (`@rolldown/plugin-babel`, with the React Compiler), every cut ran `npm ci`: 139 times in
   `wf-up.log` by 2026-10-01. Each workspace's own `node_modules` is now planned and hardlinked as the
@@ -1931,8 +1930,10 @@ What was decided, and why:
   nothing says whose worktrees are in a directory with no record, so it is named and left.
 - **The hand-off commits leftovers as the tick does**, including a check's untracked litter. Keeping a failed step's work outweighs a
   commit a person can see on the line and on the branch.
-- **A hand-off git refuses is reported, not bypassed.** Committing with `--no-verify` and signing off would keep the work, but a hook may be
-  what keeps a secret off a branch, and the tick's hand-off honours it too. The work stays in the worktree, staged, and the line says so.
+- **A hand-off git refuses is reported, not bypassed.** The commit is signed where the person's git signs, and one that cannot be is not made
+  another way. The work stays in the worktree, staged, and the line says so. The repository's hooks are not run by it, nor by any git
+  outside the wall (the owner, 2026-12-24): a session writes the worktree, and a hook may be a file of it. A pre-commit check then reads a
+  session's own commits, inside the wall, and CI and the review read the rest.
 - **A detached worktree that loses nothing is removed.** Clean, with its HEAD's commit on some branch, it holds only a rebase's or a bisect's
   state, and its commits are where they were.
 - **Merged means git's `merge-base --is-ancestor` against the run's base branch**, and `git branch -D` only after that answer. `git branch -d`
@@ -1975,9 +1976,8 @@ What was measured:
   nothing back; asks removed as a pass reaches them; a record gone between listing and reading. An unfrozen record whose folder is gone,
   and a run with no record whose files are left. Round 2's: a pass held inside `npm ci` by an `npm` first on PATH that waits, while
   `wf cancel` and `wf rm` run, filing nothing and making nothing of the run again; the same with `wf cancel` alone, the worktree then
-  forgotten; a step filed and never written down on a cancelled run, refused, stopped by the next pass, then forgotten; a pre-commit hook
-  refusing the hand-off, in its words (on stderr, on stdout, and silent), the work staged in place, then forgotten once a person committed
-  it; a detached worktree with a commit held, the same with uncommitted work at a commit on a branch, forgotten once on a branch that keeps
+  forgotten; a step filed and never written down on a cancelled run, refused, stopped by the next pass, then forgotten; a signature that fails
+  refusing the hand-off, in git's words, the work staged in place, then forgotten once a person committed it; a detached worktree with a commit held, the same with uncommitted work at a commit on a branch, forgotten once on a branch that keeps
   the commit, and a clean detached one at a branch's commit removed. Round 3's: `wf rm <id>.json`, `.cancelled` and `.asks` on a live run,
   and ids with uppercase, an underscore or a dot, refused with exit 2 and the record, cancellation and ask left; `wf rm <id>-implement`
   leaving the live run's check log; a pass held across `wf rm` of a `--no-worktree` run, making no `runs/<id>/` and committing no edit.

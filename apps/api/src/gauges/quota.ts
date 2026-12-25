@@ -49,6 +49,13 @@ export const QUOTA_LAST_MS = 6 * 60 * 60 * 1000;
  */
 export const QUOTA_WAIT_MS = 2_000;
 
+/**
+ * How old a reading is before it is said to be old, where sessions ran since: an hour. An ask renews its reading every ten minutes, so only
+ * one that stopped being renewed gets there; a token's comes with a session's turn, and not with every session's, so a shorter bound would
+ * call old a reading that is only between two of them.
+ */
+export const QUOTA_OLD_MS = 60 * 60 * 1000;
+
 /** A window used this much or more, in percent, is marked. */
 export const QUOTA_MARK_PERCENT = 80;
 
@@ -301,6 +308,17 @@ export function quotaOf(held: Held | null, last: Held | null, now: number, keepM
     ...heardOn,
     said: `${read.said} ${left >= 60_000 ? `Asked again in ${ageWord(left)}.` : 'Asked again on the next read.'}`,
   } satisfies Quota as Quota;
+}
+
+/**
+ * When the reading `q` shows was taken — the turn that heard it, the ask that read it, or the last good one's ask — where that is more than
+ * `QUOTA_OLD_MS` before `now`; null for a younger one, and where there is none. It is old if a session ran since, which the caller reads.
+ * @param q The quota, as quotaOf judges it.
+ * @param now The wall time, in milliseconds since the epoch, the reading's age is judged at.
+ */
+export function pastBound(q: Quota, now: number) {
+  const at = q.heard?.at ?? (q.state === 'fresh' ? q.askedAt : (q.last?.askedAt ?? null));
+  return at !== null && now - Date.parse(at) > QUOTA_OLD_MS ? at : null;
 }
 
 /** A length of time from `env[name]`, in ms: a number 0 or more, or `fallback` for anything else. */

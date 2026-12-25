@@ -643,11 +643,14 @@ const walledOf = <C extends { cmd: string; args: string[] }>(wrap: Wrap | undefi
 
 /**
  * What the runner named for a harness's command, which a wall gives back: the files it reads, and the run's own folder (`own`), the one
- * path it writes.
+ * path it writes. The sessions' drain is given by its folder, which holds it alone: a bound file stays the one that was there at the
+ * start, and a file the host renames into a bound folder, or removes from it, is seen.
  */
 const walledFilesOf = (io: HarnessIO, own: string) =>
   [
-    ...[io.closeoutSchemaFile, io.mcpConfigFile, io.requestFile, io.drainFile].flatMap((p) => (p === undefined ? [] : [{ path: p }])),
+    ...[io.closeoutSchemaFile, io.mcpConfigFile, io.requestFile, io.drainFile && path.dirname(io.drainFile)].flatMap((p) =>
+      p === undefined ? [] : [{ path: p }],
+    ),
     { path: own, write: true },
   ] satisfies WrapFile[];
 

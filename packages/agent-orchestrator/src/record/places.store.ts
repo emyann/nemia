@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FolderRun } from './record.ts';
-import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/workspace.ts';
+import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/index.ts';
 import { Conflict } from '../refusal/refusal.ts';
 
 /**
@@ -46,6 +46,21 @@ export const workRoot = (runs: string, id: string) => path.join(runs, id, 'work'
  * @param id The run's id.
  */
 export const inputsRoot = (runs: string, id: string) => path.join(runs, id, 'inputs');
+
+/**
+ * What the walled commands of a run keep between two of them, npm's cache first: `runs/<id>/cache`, one a run, since what one run's branch
+ * writes there must reach no other, and gone with the run's folder.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const runCache = (home: string, id: string) => path.join(home, 'runs', id, 'cache');
+
+/**
+ * What the installs of a clone's own checkout keep: `caches/<name>`, apart from every run's.
+ * @param home The store's root folder.
+ * @param name The clone's name there, its folder's digest (`folderHash`).
+ */
+export const cloneCache = (home: string, name: string) => path.join(home, 'caches', name);
 
 /**
  * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`

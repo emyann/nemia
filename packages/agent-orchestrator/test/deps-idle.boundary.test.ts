@@ -18,6 +18,8 @@ import { clearIdleDeps, DEPS_A_SWEEP, DEPS_IDLE, freshDepsMemory } from '../src/
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import { RunId } from '../src/record/record.model.ts';
+import { runCache } from '../src/record/places.store.ts';
+import { installTaskId } from '../src/workspace/install.ts';
 import type { Answered } from '../src/forget/prune/prune.ts';
 import type { Run } from '../src/run.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -130,6 +132,27 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     assert.equal(hasModules(worktree), false);
     assert.ok(fs.existsSync(path.join(worktree, 'package.json')), 'the checkout is kept');
     assert.deepEqual(fs.readdirSync(path.join(ROOT, 'worktrees', '.clearing')), [], 'what was moved aside is removed');
+  });
+
+  test("the run's cache goes with its dependencies, and a run whose install is at work keeps both", async () => {
+    const memory = freshDepsMemory();
+    const time = { now: 0 };
+    const [idle, waiting] = ['d-cached', 'd-installing'].map((id) => {
+      const worktree = planted(id);
+      const cache = runCache(ROOT, id);
+      fs.mkdirSync(path.join(cache, 'npm'), { recursive: true });
+      return { id, worktree, cache };
+    });
+    assert.ok(idle && waiting);
+    const installs = {
+      [waiting.worktree]: { task: installTaskId(waiting, waiting.worktree, 1), filed: 1, told: false, because: 'node_modules' },
+    };
+    plantRun(ROOT, waiting.id, JSON.stringify({ ...aRun(waiting.id), installs }));
+    await sweep([idle.id, waiting.id], memory, time);
+    time.now = HOUR;
+    assert.deepEqual(await sweep([idle.id, waiting.id], memory, time), [idle.id]);
+    assert.deepEqual([hasModules(idle.worktree), fs.existsSync(idle.cache)], [false, false]);
+    assert.deepEqual([hasModules(waiting.worktree), fs.existsSync(waiting.cache)], [true, true]);
   });
 
   test('a run not at rest keeps its dependencies at any time, and no clock', async () => {

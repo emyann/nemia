@@ -80,10 +80,12 @@ bridge and what it heard of the plan: nothing else of `runs/`, which holds every
 Claude Code its prompt's file, its plugins' folders and a settings file), the system's folders and the file that names its name servers, the folders of `PATH`, the program's, the runtime's install, the
 folder of each of its own remote servers' tokens, the folder of its login's copy and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
 token and its expiry; the refresh token stays in the runtime's store, outside the wall, and only the host spends it (`mcp-token.ts`). It is the folder
-and not the file, since a bound file stays the one that was there at the start and a file the host renames into a bound folder is seen. It keeps the rest of the home, the runtime's store and the engine's
+and not the file, since a bound file stays the one that was there at the start and a file the host renames into a bound folder is seen. For the same
+reason a Claude Code job is given to read the folder of the store's sessions' drain, `sessions-drain/`, which holds the drain alone
+(`src/core/engine/drain.ts`): a pause put or lifted while the job runs is seen, and the job cannot write it. It keeps the rest of the home, the runtime's store and the engine's
 `wall.denied` (the orchestrator hands its store root and Nemia's client config), and the folder Claude Code keeps every sign-in in. What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
-**refused** with words naming both, never started with a weaker wall. A file or folder the runner names to write is one it has made: one that is
-not there refuses the start, and is never widened to the folder around it. A read-only mount may name the session's own folder, which it then
+**refused** with words naming both, never started with a weaker wall. A file or folder the runner names, to read or to write, is one it has made: one that is
+not there refuses the start, never left out and never widened to the folder around it. A read-only mount may name the session's own folder, which it then
 reads and does not write: the orchestrator mounts so the frozen home a step starts in. `readOnly` is the system's for every process the session starts.
 
 **Claude Code's own sign-ins are copied, not granted.** Claude Code keeps the account's login and every server's browser sign-in, refresh
@@ -104,7 +106,8 @@ cannot be written the spawn is refused, naming the folder. On macOS the sign-ins
   detached session has no terminal to inject into, and without it the walled processes keep the worker's process group, so its SIGTERM to
   the group still reaches them.
 - **macOS.** `sandbox-exec -p <profile>`: everything allowed, the denied folders unreadable, nothing writable, then each grant read or read
-  and written, the later rule winning. Seatbelt has no pid namespace, so a session still sees the host's processes
+  and written, the later rule winning. A folder between a writable grant and a read-only path inside it can be neither moved nor removed,
+  since a rule holds a path by its name; bubblewrap binds each such folder on itself, which a move refuses too. Seatbelt has no pid namespace, so a session still sees the host's processes
   (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
 - **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install

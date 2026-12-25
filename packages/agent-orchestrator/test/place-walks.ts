@@ -1279,20 +1279,20 @@ const SNAPSHOT: readonly Walk[] = [
   },
 ];
 
-/** What `beside` of `workspace` answers to write: whether each path is there and outside it, since each place names its own. */
+/** What `beside` of `workspace` answers to write: whether each path is there, and any lies outside it, since each place names its own. */
 function writtenBeside({ place }: Side, workspace: string) {
   const outcome = place.askNow('beside', { workspace });
   if (!('answer' in outcome)) return outcome satisfies unknown;
   const written = outcome.answer.beside.filter((b) => b.access === 'write').map((b) => b.path);
-  return written.map((p) => ({
-    there: path.isAbsolute(p) && fs.existsSync(p),
-    outside: path.relative(fs.realpathSync(workspace), fs.realpathSync(p)).startsWith('..'),
-  })) satisfies unknown;
+  return {
+    there: written.every((p) => path.isAbsolute(p) && fs.existsSync(p)),
+    outside: written.some((p) => path.relative(fs.realpathSync(workspace), fs.realpathSync(p)).startsWith('..')),
+  } satisfies unknown;
 }
 
 const BESIDE: readonly Walk[] = [
   {
-    name: 'a workspace writes one path outside it, which is there; the main checkout and a folder in no repository write none',
+    name: 'a workspace writes outside it, each path there; the main checkout and a folder in no repository write nothing outside',
     walk: (side, area) => {
       const { root } = repoIn(side, area);
       const { at } = cut(side, area, root, 'one');
@@ -1303,7 +1303,7 @@ const BESIDE: readonly Walk[] = [
         plain: side.place.askNow('beside', { workspace: path.join(area, 'plain') }),
       };
     },
-    says: { workspace: [{ outside: true, there: true }], main: [], plain: { answer: { beside: [] } } },
+    says: { workspace: { outside: true, there: true }, main: { outside: false, there: true }, plain: { answer: { beside: [] } } },
   },
   {
     name: 'REFUSED: a path that is no directory has nothing beside it',

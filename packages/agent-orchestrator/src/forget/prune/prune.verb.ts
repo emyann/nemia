@@ -6,6 +6,7 @@
  * the runtime through the client (`runtime-client.ts`); it never stops anything.
  */
 import { RunId } from '../../record/record.model.ts';
+import { runCache } from '../../record/places.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -249,14 +250,17 @@ type SettledBeside = { readonly beside?: Beside; readonly left: Pruning['left'] 
 /**
  * The folder of worktrees `within` of the run `id` settled, once its place has answered that it lists no worktree there: what is still in
  * it moved into the run's files and the folder removed (`keepBeside`), or left whole where a process works in it or something would not
- * move.
+ * move. The cache its walled commands kept (`runCache`) goes first: with no worktree the sweep of idle dependencies never finds it.
  */
 const settledBeside = Effect.fnUntraced(function* (id: string, within: string) {
   const door = (yield* RunDoor).runs;
   const settled: SettledBeside = yield* Effect.gen(function* () {
-    if (!fs.existsSync(within)) return { left: [] };
-    const working = workingIn(within);
+    const stands = fs.existsSync(within);
+    const working = stands ? workingIn(within) : null;
     if (working !== null) return { left: [{ path: within, beside: working }] };
+    const cache = runCache(yield* StoreRoot, id);
+    yield* Effect.tryPromise(() => fs.promises.rm(cache, { recursive: true, force: true }));
+    if (!stands) return { left: [] };
     const beside = yield* door.keepBeside(RunId.read(id), within, new Date().toISOString());
     return beside.entries > 0 ? { beside, left: [] } : { left: [] };
   }).pipe(

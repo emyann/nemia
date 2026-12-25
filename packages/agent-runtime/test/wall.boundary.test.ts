@@ -1,6 +1,7 @@
 /**
  * The wall on real processes (`wallBackend`, `src/harness/wall-backend.ts`): a walled session's shell and a child it starts are
- * refused a write into a read-only mount, read it, write the session's folder, and find a denied folder unreadable; on Linux a walled
+ * refused a write into a read-only mount, read it, write the session's folder, and find a denied folder unreadable; neither moving the
+ * folder above a read-only mount nor a hard link writes what is in it; on Linux a walled
  * process can neither list nor signal a process outside its wall; and a child shaped as a harness's, a node process writing its config
  * folder under the home, reading a `PATH` entry that links into the system and writing its worktree, runs inside the wall. A session that
  * runs on while the host refreshes its MCP server's token, against a stub provider that takes each refresh token once, reads the new one,
@@ -8,8 +9,10 @@
  * reads that one's token, and neither Claude Code's credentials file nor the other's. A read-only mount that is not there is left out; one
  * the session could make, and a writable one, refuse the start of a session and of a command alike, and the attempt names the path. A
  * harness that ends before its session starts leaves its last words on the attempt. A run of the runtime's writes its own folder of the
- * store's run files and neither reads nor writes another run's: its closeout, its hold and its bridge are still said. Skipped, with the
- * probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ * store's run files and neither reads nor writes another run's: its closeout, its hold and its bridge are still said. A job told of the
+ * store's pause holds its call while the pause stands and goes on once it is lifted, whether it was put before the job started or after,
+ * and can neither lift it nor reach the attached sessions' files. A file the runner names that is not there refuses the start. Skipped,
+ * with the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -32,8 +35,10 @@ import { pathWithWall } from 'test-kit/unwalled';
 import { Effect } from 'effect';
 import { commandHarness } from '../src/harness/command/command.ts';
 import { CODEX_START } from '../src/harness/codex/stream.ts';
+import { liftSessionDrain, putSessionDrain, sessionDrainFile } from '../src/core/engine/drain.ts';
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
 import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.ts';
+import type { HarnessIO } from '../src/harness/detached/harness-io.ts';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 import { Engine } from '../src/service/engine.ts';
 import { until, WAITED } from '../src/waits/index.ts';
@@ -120,6 +125,19 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.equal(written.status, 0, written.said);
     assert.equal(fs.existsSync(path.join(dirs.inner, 'new.txt')), false);
     assert.equal(fs.existsSync(path.join(dirs.work, 'new.txt')), true);
+  });
+
+  test('a read-only mount is not had by moving the folder above it, nor by a hard link to its file', (t) => {
+    const dirs = planted(t);
+    const outer = path.join(dirs.work, 'outer');
+    const given = { ...dirs, inner: path.join(outer, 'sub') };
+    fs.mkdirSync(given.inner, { recursive: true });
+    const kept = path.join(given.inner, 'inner.txt');
+    fs.writeFileSync(kept, 'inner');
+    walled(given, `mv ${outer} ${dirs.work}/was; mkdir -p ${given.inner}; echo x > ${kept}`);
+    assert.equal(fs.readFileSync(kept, 'utf8'), 'inner', 'the folder above is where it was');
+    walled(given, `ln ${kept} ${dirs.work}/linked; echo x > ${dirs.work}/linked`);
+    assert.equal(fs.readFileSync(kept, 'utf8'), 'inner', 'no link writes it');
   });
 
   test('a folder of the home is unreadable, and the session refused a folder that holds the home', (t) => {
@@ -354,20 +372,109 @@ describe.skipIf(cannot !== undefined && !process.env.CI)("the runtime's own file
     assert.equal(ended.state, 'completed', JSON.stringify(ended));
   });
 
-  test('REFUSED: a path to write that is not there, never widened to its folder, and no worker starts', async (t) => {
-    const dirs = planted(t);
-    const spec: HarnessSpec = {
-      ...sh('', CODEX_START),
-      command: (_r, io) => {
-        fs.rmSync(path.dirname(io?.closeoutFile ?? ''), { recursive: true });
-        return { cmd: 'true', args: [] };
-      },
-    };
-    const ops = detachedOps(spec, dirs.root, { backend: wallBackend({ root: dirs.root }) });
-    const refused = await Effect.runPromise(Effect.flip(ops.spawn(asked(dirs, 'ae/t/1'))));
-    assert.equal(refused.refused, true);
-    assert.equal(fs.existsSync(path.join(dirs.root, 'runs', 'sh', 'ae_t_1.json')), false, 'no run file, so no worker');
+  for (const [name, gone] of [
+    ['to write, never widened to its folder', (io) => path.dirname(io?.closeoutFile ?? '')],
+    ['to read, never left out in silence', (io) => io?.closeoutSchemaFile ?? ''],
+  ] satisfies [string, (io?: HarnessIO) => string][])
+    test(`REFUSED: a path ${name}, that is not there, and no worker starts`, async (t) => {
+      const dirs = planted(t);
+      const spec: HarnessSpec = {
+        ...sh('', CODEX_START),
+        command: (_r, io) => {
+          fs.rmSync(gone(io), { recursive: true });
+          return { cmd: 'true', args: [] };
+        },
+      };
+      const ops = detachedOps(spec, dirs.root, { backend: wallBackend({ root: dirs.root }) });
+      const refused = await Effect.runPromise(Effect.flip(ops.spawn(asked(dirs, 'ae/t/1'))));
+      assert.equal(refused.refused, true);
+      assert.equal(fs.existsSync(path.join(dirs.root, 'runs', 'sh', 'ae_t_1.json')), false, 'no run file, so no worker');
+    });
+});
+
+/** A grace no test reaches: a call ends because the test lets it, never because the grace ran out. */
+const LONG_GRACE_MS = 600_000;
+
+/** A walled Claude Code job in `dirs.work` that calls Bash, then Edit, each held until `release` or `release-next` lets it end. */
+const twoCalls = async (t: TestContext, dirs: ReturnType<typeof planted>) => {
+  const ops = claudeCodeOps({ root: dirs.root, claudeExecutable: STAND_IN, holdPollMs: 20, backend: wallBackend({ root: dirs.root }) });
+  const lets = (...files: string[]) => files.forEach((file) => fs.writeFileSync(path.join(dirs.work, file), ''));
+  t.onTestFinished(() => {
+    liftSessionDrain(dirs.root);
+    lets('release', 'next', 'release-next');
   });
+  const plan = JSON.stringify({ id: '5e551011-0000-4000-8000-0000000000e2', call: 'Bash', next: 'Edit' });
+  const config = { env: { STANDIN_DIR: dirs.work, STANDIN_PLAN: plan, STANDIN_NO_BRIDGE: '1' } };
+  await Effect.runPromise(ops.spawn({ name: 'ae/t/1', brief: 'x', cwd: dirs.work, config }));
+  const seen = (ready: (s: Sighting) => boolean) => sighted(t, ops, 'ae/t/1', (s) => ready(s) || s.state !== 'working');
+  return { lets, seen };
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)("the store's pause, behind the wall", () => {
+  test('put after a job started: its next call is held, and goes on once the pause is lifted', WAITED, async (t) => {
+    const dirs = planted(t);
+    const { lets, seen } = await twoCalls(t, dirs);
+    const first = await seen((s) => s.calling !== undefined);
+    assert.equal(first.calling?.tool, 'Bash', JSON.stringify(first));
+    putSessionDrain(dirs.root, { graceMs: LONG_GRACE_MS });
+    lets('release', 'next');
+    const held = await seen((s) => s.heldBack !== undefined || s.calling?.tool === 'Edit');
+    assert.deepEqual([held.state, held.heldBack?.after?.tool, held.calling], ['working', 'Bash', undefined], JSON.stringify(held));
+    liftSessionDrain(dirs.root);
+    const on = await seen((s) => s.calling?.tool === 'Edit');
+    assert.deepEqual([on.calling?.tool, on.heldBack], ['Edit', undefined], JSON.stringify(on));
+    lets('release-next');
+    const ended = await seen(() => false);
+    assert.equal(ended.state, 'completed', JSON.stringify(ended));
+  });
+
+  test('standing when a job starts: its first call is held, and goes on once the pause is lifted', WAITED, async (t) => {
+    const dirs = planted(t);
+    putSessionDrain(dirs.root, { graceMs: LONG_GRACE_MS });
+    const { lets, seen } = await twoCalls(t, dirs);
+    const held = await seen((s) => s.heldBack !== undefined || s.calling !== undefined);
+    assert.deepEqual([held.state, held.calling], ['working', undefined], JSON.stringify(held));
+    liftSessionDrain(dirs.root);
+    const on = await seen((s) => s.calling !== undefined);
+    assert.deepEqual([on.calling?.tool, on.heldBack], ['Bash', undefined], JSON.stringify(on));
+    lets('release', 'next', 'release-next');
+    const ended = await seen(() => false);
+    assert.equal(ended.state, 'completed', JSON.stringify(ended));
+  });
+
+  test(
+    "REFUSED: a session told of it neither writes nor lifts it, and reaches nothing of the attached sessions' folder",
+    WAITED,
+    async (t) => {
+      const dirs = planted(t);
+      const drainFile = sessionDrainFile(dirs.root);
+      const attached = path.join(dirs.root, 'runs', 'attached');
+      putSessionDrain(dirs.root, { graceMs: LONG_GRACE_MS });
+      fs.writeFileSync(path.join(attached, 'planted.json'), 'their words');
+      const before = fs.readFileSync(drainFile, 'utf8');
+      const folder = path.dirname(drainFile);
+      const listed = fs.readdirSync(folder);
+      const script = [
+        `cat '${drainFile}'`,
+        `cat '${attached}'/*.json`,
+        `ls '${attached}'`,
+        `echo mine > '${drainFile}'`,
+        `echo mine > '${folder}/made'`,
+        `echo mine > '${dirs.work}/made' && mv -f '${dirs.work}/made' '${drainFile}'`,
+        `rm -rf '${drainFile}'`,
+        'echo over',
+      ].join('; ');
+      const spec = sh(script, CODEX_START, { prepare: () => ({ drainFile }) });
+      const ops = detachedOps(spec, dirs.root, { backend: wallBackend({ root: dirs.root }) });
+      await Effect.runPromise(ops.spawn(asked(dirs, 'ae/t/1')));
+      await sighted(t, ops, 'ae/t/1', (s) => s.state !== 'working');
+      const said = await Effect.runPromise(ops.logs('ae/t/1'));
+      assert.ok(said.includes(before) && said.includes('over'), said);
+      assert.equal(said.includes('their words') || said.includes('planted.json'), false, said);
+      assert.equal(fs.readFileSync(drainFile, 'utf8'), before, 'the drain is as it was put');
+      assert.deepEqual(fs.readdirSync(folder), listed, 'and nothing was added beside it');
+    },
+  );
 });
 
 /** A token endpoint that takes each refresh token once, as a provider that rotates them does, writing down those it was shown. */

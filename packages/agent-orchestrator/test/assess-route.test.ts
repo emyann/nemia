@@ -227,24 +227,21 @@ test("a person's route wins over the table's", () => {
 
 describe('a gate that names a role holds whatever a route says, until its approval; one that names none does as before', () => {
   const person = { triage: { route: { route: 'backend', try: 1, by: 'person' as const } } };
-  const gatedAt = (name: string, gate: StepSpec['gate'], more: Partial<StepSpec> = {}) =>
-    TRIAGE.map((s) => (s.name === name ? { ...s, ...more, gate } : s));
+  const gatedAt = (name: string, more: Partial<StepSpec> = {}) =>
+    TRIAGE.map((s) => (s.name === name ? { ...s, gate: true as const, ...more } : s));
   const approved = (steps: StepSpec[], name: string, filed: Record<string, TaskPhase>) =>
     passOf({ filed, steps, records: person, approvals: [{ step: name, try: 1, at: '2026-12-25T00:00:00.000Z' }] }).a.ready;
 
   test("a person's route on a table after the gate starts nothing behind it", () => {
-    const steps = gatedAt('plan', { role: 'signer' });
+    const steps = gatedAt('plan', { gateRole: 'signer' });
     const held = passOf({ filed: { plan: 'succeeded' }, steps, records: person });
     assert.deepEqual([held.words.plan, held.a.ready], ['awaiting approval', []]);
     assert.deepEqual(approved(steps, 'plan', { plan: 'succeeded' }), ['build-backend', 'log']);
-    assert.deepEqual(passOf({ filed: { plan: 'succeeded' }, steps: gatedAt('plan', true), records: person }).a.ready, [
-      'build-backend',
-      'log',
-    ]);
+    assert.deepEqual(passOf({ filed: { plan: 'succeeded' }, steps: gatedAt('plan'), records: person }).a.ready, ['build-backend', 'log']);
   });
 
   test("a person's route on a filed condition at such a gate leaves it at the gate", () => {
-    const steps = gatedAt('triage', { role: 'signer' }, { route: { kind: 'script', script: 'route.sh' } });
+    const steps = gatedAt('triage', { gateRole: 'signer', route: { kind: 'script', script: 'route.sh' } });
     const filed = { plan: 'succeeded', triage: 'succeeded' } as const;
     const held = passOf({ filed, steps, records: person });
     assert.deepEqual([held.words.triage, held.a.ready], ['awaiting approval', []]);
@@ -253,7 +250,7 @@ describe('a gate that names a role holds whatever a route says, until its approv
 
   test('a gate further up holds a table whose own producer has signed off', () => {
     const steps = [
-      { ...step('sign'), gate: { role: 'signer' } },
+      { ...step('sign'), gate: true as const, gateRole: 'signer' },
       ...TRIAGE.map((s) => (s.name === 'triage' ? { ...s, after: ['plan', 'sign'] } : s)),
     ];
     assert.deepEqual(passOf({ filed: { plan: 'succeeded', sign: 'succeeded' }, steps }).a.ready, []);

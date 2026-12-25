@@ -82,7 +82,7 @@ const StepAgentSchema = Schema.StructWithRest(
 );
 
 /** A field for every key a step has (`NODE_KEYS`), with its name and body: a key added there and not here fails the typecheck. */
-export type FrozenStepFields = { readonly [K in NodeKey | 'name' | 'body']: Schema.Top };
+export type FrozenStepFields = { readonly [K in NodeKey | 'name' | 'body' | 'gateRole']: Schema.Top };
 
 /** A view as it is frozen with its step: the file it was read from, and its json-render spec. */
 const FrozenView = Schema.Struct({
@@ -161,7 +161,8 @@ const frozenStepFields = {
     ),
   ),
   produces: Schema.optionalKey(Schema.String),
-  gate: Schema.optionalKey(Schema.Union([Schema.Literal(true), Schema.StructWithRest(Schema.Struct({ role: Schema.String }), Rest)])),
+  gate: Schema.optionalKey(Schema.Literal(true)),
+  gateRole: Schema.optionalKey(Schema.String),
   output: Schema.optionalKey(
     Schema.StructWithRest(
       Schema.Struct({

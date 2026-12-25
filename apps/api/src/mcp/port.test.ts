@@ -127,7 +127,7 @@ const askingAtGate = (id: string, { checked = false, role }: { checked?: boolean
       createdAt: '2026-11-11T09:00:00.000Z',
       gates: ['design'],
       stepsFiles: keepSteps(root, [
-        { ...design, after: [], ...(role === undefined ? {} : { gate: { role } }) },
+        { ...design, after: [], ...(role === undefined ? {} : { gate: true as const, gateRole: role }) },
         { name: 'implement', after: ['design'], body: 'Implement it.' },
       ]),
       steps: {

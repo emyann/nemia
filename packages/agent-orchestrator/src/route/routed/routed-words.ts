@@ -115,7 +115,7 @@ export function routedWords(
  * Whether the gate of `step` names a role and its current try has no approval: only a holder of the role lets anything past it, so no
  * route a person gives does.
  */
-const roleGateOpen = (step: StepSpec, run: Run) => typeof step.gate === 'object' && !approvalOf(run, step.name);
+const roleGateOpen = (step: StepSpec, run: Run) => step.gateRole !== undefined && !approvalOf(run, step.name);
 
 /**
  * Whether a step before `step`, however far, stands at a gate that names a role with no approval: a condition nobody files is answered off

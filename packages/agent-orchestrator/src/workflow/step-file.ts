@@ -669,7 +669,7 @@ export function stepFrom(
     checkMemory: g(() => checkMemoryOf(name, meta.checkMemory, meta.check ?? meta.checks)),
     retries: g(() => countOf(name, 'retries', meta.retries)),
     checkFailurePolicy: g(() => checkPolicyOf(name, meta.checkFailurePolicy, meta.check ?? meta.checks ?? meta.run)),
-    gate: g(() => gateOf(name, meta.gate)),
+    ...g(() => gateKeysOf(name, meta.gate)),
     consumes: g(() => consumesOf(name, meta.consumes)),
     produces: g(() => producesOf(name, meta.produces)),
     output,
@@ -1022,6 +1022,13 @@ function checksDrafted(step: string, drafted: unknown) {
     read = drafted;
   }
   return checksOf(step, undefined, typeof read === 'string' ? read : JSON.stringify(read), true);
+}
+
+/** The keys a step's `gate:` line gives it: its gate, and the role that answers it where the line names one. */
+function gateKeysOf(step: string, line: string | undefined) {
+  const gate = gateOf(step, line);
+  if (gate === undefined) return {};
+  return (gate === true ? { gate } : { gate: true, gateRole: gate.role }) satisfies Pick<StepSpec, 'gate' | 'gateRole'>;
 }
 
 /**

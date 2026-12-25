@@ -6,7 +6,7 @@
  * run's judgement; it reads the record alone.
  */
 import { checkedWord, checksPhase, type Verdict } from '../check/index.ts';
-import { DEFAULT_ROUNDS, declaresGate, hasChecks, JUDGE_ROUTE, LOOP_REPLIES, type StepSpec } from '../step/step.ts';
+import { DEFAULT_ROUNDS, hasChecks, JUDGE_ROUTE, LOOP_REPLIES, type StepSpec } from '../step/step.ts';
 import type { RefusedCalls } from '../keys/index.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { isJudge } from '../route/index.ts';
@@ -39,13 +39,13 @@ import { waitFiled } from '../wait-node/index.ts';
 import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
 
 /**
- * Whether a step's closeout waits for a person before anything after it is filed: its own `gate:`, in either form, or a gate the run
+ * Whether a step's closeout waits for a person before anything after it is filed: its own `gate:`, whoever answers it, or a gate the run
  * was started with.
  * @param step The step, its name and its `gate:`.
  * @param run The run, the gates it was started with among it.
  */
 export const hasGate = (step: Pick<StepSpec, 'name' | 'gate'>, run: Pick<Run, 'gates'>) =>
-  declaresGate(step) || Boolean(run.gates?.includes(step.name));
+  step.gate === true || Boolean(run.gates?.includes(step.name));
 
 /**
  * The steps a run is gated at, in the order they run: those its workflow gates, and those it was started with. Pure.

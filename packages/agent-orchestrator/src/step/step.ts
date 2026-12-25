@@ -305,10 +305,15 @@ export type StepSpec = {
    * `gate: true`: the step's closeout waits for a person before anything after it is filed. Verified first, where it has a `check:`, then
    * held — `awaiting approval` — until `nemia approve` is on disk for the try it is on. Not control flow: the run files nothing on a
    * condition, it waits for a person's word, as it does at the run boundary. Absent: no gate, as `nemia start --gate <step>` can still set
-   * one for a run. `gate: { role: <name> }` is the same gate, answered only by who holds the role: a caller a binding lets `create`
+   * one for a run. `gate: { role: <name> }` is the same gate, its role in `gateRole`, answered only by who holds it: a caller a binding lets `create`
    * `gates/answer` of that name (`gateAnswerOf`, src/role/gate-role.ts), read at the answer and never frozen. The name alone is frozen.
    */
-  gate?: true | { readonly role: string };
+  gate?: true;
+  /**
+   * The role whose holders alone answer the step's gate, off `gate: { role: <name> }`: beside `gate`, which is then `true`,
+   * and never without it. Absent: a gate whoever may approve a run's step answers, or no gate.
+   */
+  gateRole?: string;
   /**
    * The handoffs this node reads, each by the name of the thing and never the node that made it, handed in its brief under
    * `## From <producer>`, as data. Only what the producer's `output:` declares travels — never its summary, needs or artifacts. The
@@ -1081,9 +1086,3 @@ export const resourcesOf = (step: Pick<StepSpec, 'memory' | 'memoryRequest'>) =>
           ...(step.memoryRequest === undefined ? {} : { requests: { memory: step.memoryRequest } }),
         },
       };
-
-/**
- * Whether a step's file gives it a gate, in either form: the one read of `gate:` that means it has one.
- * @param step The step, its `gate:`.
- */
-export const declaresGate = (step: Pick<StepSpec, 'gate'>) => step.gate !== undefined;

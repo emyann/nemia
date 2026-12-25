@@ -471,7 +471,7 @@ export const specOf = (step: StepSpec, steps: readonly StepSpec[] = [step]) => (
   remote: step.remote ?? null,
   ...boundsOf(step),
   ...checkingOf(step),
-  gate: step.gate ?? null,
+  gate: step.gateRole === undefined ? (step.gate ?? null) : { role: step.gateRole },
   ...filesOf(step),
   loop: step.loop ?? null,
   rounds: step.rounds ?? null,
@@ -529,7 +529,7 @@ const objectLine = (step: StepSpec, key: NodeKey) => {
   if (key === 'routes' && step.routes) return routesLine(step.routes);
   if (key === 'route' && step.route) return routeLine(step.route);
   if (key === 'checkFailurePolicy' && step.checkFailurePolicy) return checkFailurePolicyLine(step.checkFailurePolicy);
-  if (key === 'gate' && typeof step.gate === 'object') return `{ role: ${step.gate.role} }`;
+  if (key === 'gate' && step.gateRole !== undefined) return `{ role: ${step.gateRole} }`;
   return null;
 };
 

@@ -85,7 +85,7 @@ const record = (
           name,
           after: more.role !== undefined && name !== more.gated ? [more.gated ?? ''] : [],
           body: `${name} it.`,
-          ...(name === more.gated ? { gate: more.role === undefined ? true : { role: more.role } } : {}),
+          ...(name === more.gated ? { gate: true, ...(more.role === undefined ? {} : { gateRole: more.role }) } : {}),
           ...(name === more.loop?.step ? { after: [more.loop.to], loop: more.loop.to } : {}),
         })),
       ),

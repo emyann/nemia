@@ -494,7 +494,7 @@ describe('each key a step has: read as written, and refused blank, twice or with
     reads('gate: true', 'plan', 'gate: true', { gate: true }),
     refuses('gate: false', 'plan', 'gate: false'),
     ...['yes', 'True', 'plan', '1'].map((word) => refuses(`gate: ${word}`, 'plan', `gate: ${word}`)),
-    reads('gate: { role: signer }', 'plan', 'gate: { role: signer }', { gate: { role: 'signer' } }),
+    reads('gate: { role: signer }', 'plan', 'gate: { role: signer }', { gate: true, gateRole: 'signer' }),
     refuses('gate: a role with no name', 'plan', "gate: { role: '' }"),
     refuses('gate: a role beside another key', 'plan', 'gate: { role: signer, paths: src }'),
     refuses('gate: blank', 'plan', 'gate:'),

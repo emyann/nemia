@@ -2,18 +2,14 @@
  * What the gate's and `standing`'s specs both say in their laws: whether a step is gated, the try it is on, and whether a
  * person approved that try, each written once, in the record's words.
  */
-import { assume } from '@emyann/tsverify';
 import type { Run } from '../src/record/record.ts';
-import { declaresGate, type StepSpec } from '../src/step/step.ts';
+import type { StepSpec } from '../src/step/step.ts';
 import { reposNamed, type Factory } from '../src/factory/factory.ts';
 import { hiresInto, type WiringChange } from '../src/factory/wiring/wiring.ts';
 import { triggersOn } from '../src/factory/wiring/dictionaries.ts';
 
-/** Taken as pure, since the verifier models no union of `true` and a record: `gate.test.ts` holds that either form is a gate. */
-export const aGateOfItsOwn = assume(declaresGate, { pure: true });
-
 /** Whether a step is gated: by its workflow, or by the run (`--gate`). */
-export const gated = (step: StepSpec, run: Run) => declaresGate(step) || (run.gates ?? []).includes(step.name);
+export const gated = (step: StepSpec, run: Run) => step.gate === true || (run.gates ?? []).includes(step.name);
 /** The try a step is on, from 1: one past the tries its record keeps. */
 export const tryNow = (run: Run, name: string) => {
   const tries = run.steps[name]?.tries;

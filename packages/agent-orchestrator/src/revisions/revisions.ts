@@ -131,8 +131,8 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
  */
 export const gatesKept = (run: Pick<Run, 'steps'>, frozen: readonly StepSpec[], next: readonly StepSpec[]) =>
   next.map((step) => {
-    const gate = frozen.find((was) => was.name === step.name)?.gate;
-    return typeof gate === 'object' && run.steps[step.name]?.taskId ? { ...step, gate } : step;
+    const gateRole = frozen.find((was) => was.name === step.name)?.gateRole;
+    return gateRole !== undefined && run.steps[step.name]?.taskId ? { ...step, gate: true as const, gateRole } : step;
   });
 
 /**

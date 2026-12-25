@@ -19,7 +19,7 @@ const NO_FACTORY = 'default';
  * The role the gate of `step` names, or null where it has no gate or its gate names none.
  * @param step The step, undefined where the run has none by the name asked.
  */
-export const gateRoleNamed = (step: Pick<StepSpec, 'gate'> | undefined) => (typeof step?.gate === 'object' ? step.gate.role : null);
+export const gateRoleNamed = (step: Pick<StepSpec, 'gateRole'> | undefined) => step?.gateRole ?? null;
 
 /**
  * The factory whose bindings say who may answer a gate of `run`.
@@ -49,7 +49,7 @@ export const gateHoldersNow = Effect.fnUntraced(function* (run: Pick<Run, 'facto
  */
 export const answerJudged = Effect.fnUntraced(function* (
   run: Pick<Run, 'id' | 'factory'>,
-  step: Pick<StepSpec, 'name' | 'gate'> | undefined,
+  step: Pick<StepSpec, 'name' | 'gateRole'> | undefined,
   caller: ProposalCaller | undefined,
 ) {
   const role = gateRoleNamed(step);

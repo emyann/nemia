@@ -4,10 +4,11 @@
  * `apps/web`.
  *
  * Every story has an approved picture in the dark theme, and each light canary one in light (`.storybook/approved.ts`); the stories
- * project compares each run against them (`npm run stories`, in the pinned place, `pinned.ts`), and an intended change updates its
- * pictures as candidates (`npm run stories -- --candidates`, `test/candidates`), which a review approves and the factory moves over the
- * approved ones. So the pictures a change hands are the approved pictures it changed, read from git, and each candidate the tree holds,
- * beside the approved picture it replaces: this draws nothing and builds no Storybook.
+ * project compares each run against them (`npm run stories`, in the pinned place, `pinned.ts`), and an intended change redraws its
+ * pictures where they stand (`npm run stories -- --update <file>`), or draws them as candidates (`npm run stories -- --candidates`,
+ * `test/candidates`), which a review approves and the factory moves over the approved ones. So the pictures a change hands are the
+ * approved pictures it changed, read from git, and each candidate the tree holds, beside the approved picture it replaces: this draws
+ * nothing and builds no Storybook.
  *
  * The change's paths are the work's own since the merge base of HEAD and `--base`, as the factory's picture check reads them: its commits
  * along the first parent, and of a merge only its resolution, so a path a merged branch changed is not the work's; `--changed` names
@@ -16,20 +17,20 @@
  * naming each and the story file to write beside it (`storiesTouched`, `touched.ts`): a story is touched when a file its imports reach,
  * through every import of the board's own (`src` and `.storybook`), is one of them, or a file every story is drawn in.
  *
- * Of the changed paths, each approved picture is `added` (the base has none), `changed`, or `removed`, by its name: the story's id, and
+ * Of the changed paths, each approved picture is `added` (the base has none), `changed`, or `removed`, and one put back to the base's
+ * bytes is none of them, by its name: the story's id, and
  * `<id>-light` for a canary's light picture, and each candidate is named the same way. With `--list` it prints
  * `{ "stories", "bare", "added", "changed", "removed", "candidates" }` as JSON,
  * `stories` the ids of the stories the
  * change reaches, (and `matches`
  * with `--targets`) and writes nothing. Without it, it writes into `--out`, for each changed picture, `before-<name>.png` (the base's,
- * from git), `after-<name>.png` (the head's) and `diff-<name>.png` (each pixel that differs red, in Chromium), the same three for each
- * candidate (`after-` its candidate, `before-` and `diff-` where an approved picture exists), and last
- * `approved.json`: `{ head, base, stories, bare, added, changed, removed, candidates, matched, matches }`. With `--targets <dir>`, each
- * `target-<id>[-light|-dark].png` there (`targets.ts`) is set beside its story's approved picture at the head, as
- * `match-<id>-<theme>.png`; a target naming no story, or the light theme of a story that is no canary, is refused, exit 1.
- *
- * Before it writes, it clears from `--out` what an earlier pass of it wrote there (`clearEarlier`): each `before-`, `after-`, `diff-`
- * and `match-*.png` and `approved.json`, no other file and no folder, so a step running it again removes nothing by hand.
+ * from git), `after-<name>.png` (the head's) and `diff-<name>.png` (each pixel that differs red, in Chromium); for each removed picture
+ * `removed-<name>.png`, as it was at the base; the same three for each candidate (`after-` its candidate, `before-` and `diff-` where an
+ * approved picture exists), and last `approved.json`: `{ head, base, stories, bare, added, changed, removed, candidates, matched, matches
+ * }`. With `--targets <dir>`, each `target-<id>[-light|-dark].png` there (`targets.ts`) is set beside its story's approved picture at the
+ * head, as `match-<id>-<theme>.png`; a target naming no story, or the light theme of a story that is no canary, is refused, exit 1. 
+ * Before it writes, it clears from `--out` what an earlier pass of it wrote there (`clearEarlier`): each `before-`, `after-`, `diff-`,
+ * `removed-` and `match-*.png` and `approved.json`, no other file and no folder, so a step running it again removes nothing by hand.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -148,7 +149,7 @@ const matchesIn = (root: string, dir: string) => {
     throw new Refusal(
       `${lightless.join(', ')} ${lightless.length === 1 ? 'names' : 'name'} the light theme of a story with no light picture, ` +
         `since only the light canaries have one (LIGHT_CANARIES, .storybook/approved.ts: ${LIGHT_CANARIES.join(', ')}): ` +
-        'rename it target-<story id>-dark.png, or make the story a canary there and draw its candidate with npm run stories -- --candidates',
+        'rename it target-<story id>-dark.png, or make the story a canary there and draw its picture with npm run stories -- --update <file>, or --candidates <file>',
     );
   return matches satisfies Match[];
 };
@@ -229,9 +230,13 @@ export const candidatesOf = (root: string) => {
 const heldAt = (root: string, commit: string, file: string) =>
   spawnSync('git', ['cat-file', '-e', `${commit}:${file}`], { cwd: root, stdio: 'ignore' }).status === 0;
 
+/** The bytes of `file` at `commit`. */
+const bytesAt = (root: string, commit: string, file: string) =>
+  execFileSync('git', ['show', `${commit}:${file}`], { cwd: root, maxBuffer: 1 << 28 });
+
 /**
  * The approved pictures among `changed`, each by its name and its path from the workspace root, sorted into those `base` has none of,
- * those the head has none of, and the rest.
+ * those the head has none of, and those whose bytes differ; one whose bytes are the base's is in none.
  * @param root The workspace root.
  * @param changed The paths the change touched, from the workspace root.
  * @param base The commit the change is read against; none where the paths were named, and every picture there counts as changed.
@@ -244,6 +249,7 @@ export const picturesOf = (root: string, changed: readonly string[], base: strin
     const now = fs.existsSync(path.join(root, file));
     const was = base === undefined ? now : heldAt(root, base, file);
     if (!was && !now) continue;
+    if (base !== undefined && was && now && bytesAt(root, base, file).equals(fs.readFileSync(path.join(root, file)))) continue;
     sorted[!was ? 'added' : !now ? 'removed' : 'changed'].push({ name, file });
   }
   return sorted;
@@ -298,8 +304,8 @@ async function differ(browser: Browser, before: string, after: string) {
   }
 }
 
-/** A file a pass of this tool writes into `--out`: a picture of the base, of the head, of a difference or of a match, and the report. */
-const EARLIER = /^(?:(?:before|after|diff|match)-.+\.png|approved\.json)$/;
+/** A file a pass writes into `--out`: a picture of the base, the head, a difference, a removal or a match, and the report. */
+const EARLIER = /^(?:(?:before|after|diff|removed|match)-.+\.png|approved\.json)$/;
 
 /**
  * Removes from `out` each file an earlier pass wrote there (`EARLIER`), and no other file, no folder and nothing below it; a folder
@@ -358,11 +364,23 @@ export async function handChanged(
   for (const { name, file } of changed) {
     const before = path.join(out, `before-${name}.png`);
     const after = path.join(out, `after-${name}.png`);
-    fs.writeFileSync(before, execFileSync('git', ['show', `${base}:${file}`], { cwd: root, maxBuffer: 1 << 28 }));
+    fs.writeFileSync(before, bytesAt(root, base, file));
     fs.copyFileSync(path.join(root, file), after);
     fs.writeFileSync(path.join(out, `diff-${name}.png`), await diff(before, after));
   }
 }
+
+/**
+ * Writes into `out`, for each removed approved picture, `removed-<name>.png`, its bytes at `base`, from git: what a step hands of a
+ * picture its change took away.
+ * @param root The repository's root.
+ * @param base The commit the pictures are read before the change at.
+ * @param out The folder the pictures go to.
+ * @param removed The removed pictures, each by its name and its path from the root (`picturesOf`'s `removed`).
+ */
+export const handRemoved = (root: string, base: string, out: string, removed: readonly { name: string; file: string }[]) => {
+  for (const { name, file } of removed) fs.writeFileSync(path.join(out, `removed-${name}.png`), bytesAt(root, base, file));
+};
 
 /**
  * Writes into `out`, for each candidate, `after-<name>.png` (the candidate), and where an approved picture stands in its place its
@@ -430,6 +448,7 @@ async function main() {
       pictures.changed,
       async (before, after) => (await differ(await opened(), before, after)).png,
     );
+    handRemoved(root, mergeBase ?? 'HEAD', out, pictures.removed);
     await handCandidates(root, out, candidates, async (before, after) => (await differ(await opened(), before, after)).png);
     if (targetsDir !== undefined && matches.length > 0) {
       const short = git(root, ['rev-parse', '--short', 'HEAD']).trim();

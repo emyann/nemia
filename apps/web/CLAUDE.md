@@ -198,8 +198,15 @@ here.
   0.1, anti-aliasing ignored, no other pixel), on a clock that stands still, in reduced motion, the pointer moved off and a read
   still out drawn at once. It compares only in the pinned place, Ubuntu 24.04 on x64 with the lockfile's Chromium
   (`test/e2e/stories/pinned.ts`, which `npm run stories` runs), as CI's `e2e-stories` job (`runs-on: ubuntu-24.04`) and the steps' server both
-  are; anywhere else it says so and compares nothing, but under CI, where it refuses (`placeVerdict`). A story that differs fails, its reference, actual and diff left under `.vitest/attachments/approved/`
-  (uploaded by `e2e-stories` on a failure). No run writes an approved picture (`UPDATE_SNAPSHOT=none`, and `--update` is refused, exit 2):
+  are; anywhere else it says so and compares nothing, but under CI, where it refuses. What a run does with the pictures, and why it is refused, exit 2, is `storiesRunOf`'s (`e2e/stories/storiesRun.ts`, proved by
+  `contracts/stories-run.contract.ts`). A story that differs fails, its reference, actual and diff left under `.vitest/attachments/approved/`
+  (uploaded by `e2e-stories` on a failure). Two commands draw a look that moves on purpose, both in the pinned place only.
+  **A run of the nemia factory uses `--candidates` today, never `--update`**, until the factory has crossed to the add-on whose gate accepts a
+  redrawn picture: before that, nothing in a run shows a person an approved picture written over, and only this sentence and the factory's
+  instructions hold a run to it. Until then `--update` is a person's.
+  `npm run stories -- --update <file>.stories.tsx…` redraws the approved pictures of the story files named where they stand
+  (`UPDATE_SNAPSHOT=all`, given to no other run): one that differs is written over, a missing one added, light canaries included, and one that
+  matches keeps its bytes. It is refused under CI, off the pinned place, with no story file named, and while the tree holds a candidate.
   `npm run stories -- --candidates [<file>.stories.tsx…]`, in the pinned place only, draws each story that differs, or has no picture yet, as a
   candidate, `test/candidates/<picture>.png` beside the approved one (the `candidate` browser command, `.storybook/candidates.ts`; no Storybook
   build, the time of a run of the file), to commit with the change. A run compares a story against its candidate where the branch holds one,
@@ -256,9 +263,10 @@ here.
   Nemia's alone is a part of the look, with its stories.
 - `node test/e2e/stories/changed.ts --base main-worktree/HEAD --out <dir>`, from `apps/web`, hands what a change did to the look:
   the approved pictures its own commits added, changed and removed, read from git, and for each changed `before-`, `after-` and
-  `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), the same for each candidate the tree holds (`candidates`
-  in `--list` and `approved.json`), and `approved.json`; it draws no story.
-  Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-` and `match-*.png`, and
+  `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), for each removed `removed-<name>.png`, as the
+  base had it, the same for each candidate the tree holds (`candidates`
+  in `--list` and `approved.json`), and `approved.json`; it draws no story, and leaves out a picture put back to the base's bytes. It reads commits: commit a redrawn picture first.
+  Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-`, `removed-` and `match-*.png`, and
   `approved.json`). A changed part that owes a story (*The ladder*) and that no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
   `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--list` prints the stories the change reaches, the bare parts
   and the pictures as JSON; `--changed <path>…` names the paths instead of git. `--targets <dir>` sets each

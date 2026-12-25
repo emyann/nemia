@@ -230,8 +230,8 @@ waits, the step shows `awaiting approval`, holds no slot, and spends nothing.
 - `nemia retry <run> <step> --message "…"` sends the step back with an objection, and it waits at its gate again.
 
 To choose who may answer, name a role: `gate: { role: signer }`. Then only someone who holds that role can approve the step, take the
-approval back or send the step back. You, the owner, always hold it, and the `admin` role does not include it. To give it to someone
-else, bind them to a role that allows both the command and the answer:
+approval back or send the step back. You, the owner, always hold it, and the `admin` role does not include it. To let someone else hold
+it, write the role once, under the name the gate uses, with `nemia apply -f`:
 
 ```yaml
 apiVersion: nemia/v1
@@ -241,16 +241,20 @@ spec:
   rules:
     - { resources: [runs/approve, runs/retry], resourceNames: [], verbs: [create] }
     - { resources: [gates/answer], resourceNames: [signer], verbs: [create] }
----
-apiVersion: nemia/v1
-kind: RoleBinding
-metadata: { name: signers }
-spec:
-  roleRef: { kind: Role, name: signer }
-  subjects: [{ kind: User, name: sam }]
+    # Optional: whoever holds the role may hand it on too.
+    - { resources: [rolebindings], resourceNames: [signer], verbs: [get, update] }
 ```
 
-The change holds at once, also for a run that already waits. Remove the binding to take the role back.
+Then hand it to a user, and take it back, in one command each:
+
+```sh
+nemia bind signer sam --factory acme
+nemia bind signer sam --factory acme --off
+```
+
+On the board, the gate says who holds its role, and **Hand on** beside it does the same. Without the optional rule, only you can hand
+the role on. With it, a holder can too, and can also take it back from anyone but you. The change holds at once, also for a run that
+already waits, and the factory's Roles page lists it as a binding named `signer`.
 
 To ask for a yes on each file the run changed, name the files:
 

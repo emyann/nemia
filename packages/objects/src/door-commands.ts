@@ -133,5 +133,5 @@ export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './command
 export { PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS, REST_PROPOSAL_WORDS } from './commands-rest-proposals.ts';
 export { AUDIT_WORDS, sinceOf } from './commands-rest-audit.ts';
 export { AUTH_WHOAMI_WORDS, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
-export { ACCESS_WORDS } from './commands-rest-access.ts';
+export { ACCESS_WORDS, BIND_WORDS } from './commands-rest-access.ts';
 export { STATS_KEYS, STATS_MANUAL, STATS_WORDS, statsRefusal } from './commands-rest-stats.ts';

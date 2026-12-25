@@ -11,7 +11,7 @@ const Head = ({ title, width }: { title: string | null; width: number }) => {
   const run = gateRun({});
   return (
     <div style={{ width, maxWidth: '100%' }}>
-      <GateHead step={run.steps[0]} head={stepPartOf(run, 'design', NOW, undefined, () => true).head} title={title} />
+      <GateHead run={run} step={run.steps[0]} head={stepPartOf(run, 'design', NOW, undefined, () => true).head} title={title} />
     </div>
   );
 };

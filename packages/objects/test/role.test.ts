@@ -5,7 +5,17 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { ClusterRoleBinding, ClusterRoleBindingSpec, Role, RoleBinding, RoleBindingSpec, RoleRule, RoleSpec, RoleStatus } from 'objects';
+import {
+  ClusterRoleBinding,
+  ClusterRoleBindingSpec,
+  Role,
+  roleBindOf,
+  RoleBinding,
+  RoleBindingSpec,
+  RoleRule,
+  RoleSpec,
+  RoleStatus,
+} from 'objects';
 
 const decodes = (schema: Schema.Decoder<unknown>, value: unknown) => Schema.decodeUnknownExit(schema)(value)._tag === 'Success';
 
@@ -81,5 +91,19 @@ describe('a status of access', () => {
   test('REFUSED: an origin that is neither, and builtin, which names no record of these kinds', () => {
     assert.ok(!decodes(RoleStatus, { origin: 'person' }));
     assert.ok(!decodes(RoleStatus, { origin: 'builtin' }));
+  });
+});
+
+test('roleBindOf keeps a field of the standing binding and of its other subjects that it does not read, either way', () => {
+  const kim = { kind: 'User', name: 'kim', until: 'noon' } as const;
+  const standing = {
+    roleRef: { kind: 'Role', name: 'signer' },
+    subjects: [kim, { kind: 'User', name: 'sam' }],
+    until: 'midnight',
+  } as const;
+  assert.deepEqual(roleBindOf('off', 'signer', 'Role', 'sam', standing), { kind: 'write', spec: { ...standing, subjects: [kim] } });
+  assert.deepEqual(roleBindOf('on', 'signer', 'Role', 'lee', standing), {
+    kind: 'write',
+    spec: { ...standing, subjects: [...standing.subjects, { kind: 'User', name: 'lee' }] },
   });
 });

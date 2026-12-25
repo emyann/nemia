@@ -3,6 +3,7 @@ import { expect, userEvent } from 'storybook/test';
 import { ANSWERED, CARDS_ASKS, gateIn, narrow, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
 import { settled } from '../../../.storybook/play';
 import { budgets, CARDS, gateHandlers, KEEP } from '../../../.storybook/fixtures/gate';
+import { user } from '../../../.storybook/gateRole';
 
 /** The gate where another place draws it, and with what only some gates have: caps no run measured, an earlier answer. */
 const meta: Meta<GateArgs> = {
@@ -15,6 +16,9 @@ const meta: Meta<GateArgs> = {
 export default meta;
 
 type Story = StoryObj<GateArgs>;
+
+const OWNER = user('owner');
+const KIM = user('kim');
 
 /** On the run's page: the whole gate but the run's title, which the page has. */
 export const OnTheRunPage: Story = {
@@ -43,6 +47,19 @@ export const InAPart: Story = {
     await expect(canvasElement.querySelector('[data-gate-head]')).toBeNull();
   },
 };
+
+/** In a step's part whose gate names a role: who holds it is said first, with no head, and a holder is given Hand on. */
+export const RoleInAPart: Story = {
+  args: { ...CARDS_ASKS, place: 'part', width: 560, role: { name: 'signer', holders: [OWNER, KIM] } },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-gate-head]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-gate-role="signer"]')).toHaveTextContent('kim');
+    await expect(gateIn(canvasElement).getByRole('button', { name: 'Hand on' })).toBeEnabled();
+  },
+};
+
+/** A gate that names a role in a 360 px column: the role is a line of its head. */
+export const RoleNarrow: Story = narrow({ role: { name: 'signer', holders: [OWNER, KIM] } });
 
 /** Questions and cards at once: the press says the three things it does. */
 export const QuestionsAndCards: Story = {

@@ -2266,8 +2266,9 @@ const REGATED_TASKS = [`${REGATED.id}-plan`, `${REGATED.id}-build`] as const;
  * a run without its journals, which it would judge finished.
  * @param root The store's root folder.
  * @param now The time its times are before.
+ * @param named The role build's gate names and the factory the run is of; the run of none, its gate any person's, where it is left out.
  */
-export function writeRegated(root: string, now: number) {
+export function writeRegated(root: string, now: number, named?: { role: string; factory: string }) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const { id, title, planEnded, approved, buildEnded } = REGATED;
   const dir = path.join(root, 'workflow-regated');
@@ -2313,10 +2314,17 @@ export function writeRegated(root: string, now: number) {
         workflowDir: dir,
         stepsFiles: keptStepsAt(root, [
           { name: 'plan', after: [], body: 'Plan it.', harness: 'claude' },
-          { name: 'build', after: ['plan'], body: 'Build the plan.', harness: 'claude' },
+          {
+            name: 'build',
+            after: ['plan'],
+            body: 'Build the plan.',
+            harness: 'claude',
+            ...(named === undefined ? {} : { gate: true, gateRole: named.role }),
+          },
           { name: 'ship', after: ['build'], body: 'Ship what was built.', harness: 'claude' },
         ]),
         gates: ['plan', 'build'],
+        ...(named === undefined ? {} : { factory: named.factory }),
         createdAt: ago(planEnded + 1),
         steps: { plan: record('plan'), build: record('build'), ship: { taskId: null } },
       },

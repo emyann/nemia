@@ -21,7 +21,7 @@ import type { RunDetail, StepView } from '../../lib/runView';
 import { askedIn, askedSaid } from '../../lib/asks';
 import { titleOf } from '../../lib/factory';
 import { pressOf, standingOf } from '../../lib/gatePress.ts';
-import { stepPartOf } from '../../lib/stepPart';
+import { type PartHead, stepPartOf } from '../../lib/stepPart';
 import { useNow } from '../../lib/useNow';
 import { useUnchecked } from '../../lib/useUnchecked';
 import { Answered, useAsk } from './Ask';
@@ -37,6 +37,7 @@ import { WaitRow, DoRow } from './AskRows';
 import { GateAnswer } from './GateAnswer';
 import { GateHandsOn } from './GateHandsOn';
 import { GateHead } from './GateHead';
+import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateToDo } from './GateToDo';
 import { GateWord } from './GateWord';
@@ -136,6 +137,14 @@ function Waits({ waits, place }: { waits: readonly AskView[]; place: AskPlace })
   );
 }
 
+/** What stands above what the gate asks: its head, or, where its place draws one of its own, the role the gate names alone. */
+function GateTop({ run, step, place, head, onClose }: Omit<GateProps, 'now'> & { head: PartHead }) {
+  const shows = SECTIONS[place];
+  if (shows.has('head'))
+    return <GateHead run={run} step={step} head={head} title={shows.has('title') ? titleOf(run) : null} onClose={onClose} />;
+  return step.gate?.role ? <GateRole run={run} role={step.gate.role} className="pb-5" /> : null;
+}
+
 /** The gate of one try: what the person has answered so far, and what each press sends of it. */
 function GateOfTry({ run, step, place, onClose, now }: GateProps) {
   const questions = askedIn(step.closeout);
@@ -164,7 +173,7 @@ function GateOfTry({ run, step, place, onClose, now }: GateProps) {
   return (
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
-        {shows.has('head') && <GateHead step={step} head={part.head} title={shows.has('title') ? titleOf(run) : null} onClose={onClose} />}
+        <GateTop run={run} step={step} place={place} head={part.head} onClose={onClose} />
         {changes.length + things.length > 0 && (
           <GateToDo
             things={things}

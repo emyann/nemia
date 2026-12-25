@@ -1069,6 +1069,8 @@ export const roles = {
   /** Every Role of the factory `namespace`, every page. */
   list: (namespace: string) =>
     everyPage((asked) => call((c) => c.roles.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(RoleList))),
+  /** The Role `name` of the factory `namespace`. */
+  get: (namespace: string, name: string) => call((c) => c.roles.get({ params: { namespace, name } }), read(Role)),
   /** The Role `name` of the factory `namespace` written whole as `spec`: answers it as it then reads. */
   put: (namespace: string, name: string, spec: RoleSpec) =>
     call((c) => c.roles.put({ params: { namespace, name }, query: {}, payload: spec }), write(Role, ROLE_WRITTEN)),
@@ -1082,6 +1084,8 @@ export const clusterRoles = {
   /** Every ClusterRole, every page. */
   list: () =>
     everyPage((asked) => call((c) => c.clusterroles.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(ClusterRoleList))),
+  /** The ClusterRole `name`. */
+  get: (name: string) => call((c) => c.clusterroles.get({ params: { name } }), read(ClusterRole)),
   /** The ClusterRole `name` written whole as `spec`: answers it as it then reads. */
   put: (name: string, spec: RoleSpec) =>
     call((c) => c.clusterroles.put({ params: { name }, query: {}, payload: spec }), write(ClusterRole, ROLE_WRITTEN)),
@@ -1094,6 +1098,8 @@ export const roleBindings = {
     everyPage((asked) =>
       call((c) => c.rolebindings.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(RoleBindingList)),
     ),
+  /** The RoleBinding `name` of the factory `namespace`. */
+  get: (namespace: string, name: string) => call((c) => c.rolebindings.get({ params: { namespace, name } }), read(RoleBinding)),
   /** The RoleBinding `name` of the factory `namespace` written whole as `spec`: answers it as it then reads. */
   put: (namespace: string, name: string, spec: RoleBindingSpec) =>
     call((c) => c.rolebindings.put({ params: { namespace, name }, query: {}, payload: spec }), write(RoleBinding, ROLE_WRITTEN)),

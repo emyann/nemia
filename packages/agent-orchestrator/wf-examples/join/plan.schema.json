@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "parts": {
+      "x-shape": "parts",
+      "description": "The parts to build, a run each."
+    }
+  },
+  "required": [
+    "parts"
+  ],
+  "additionalProperties": false
+}

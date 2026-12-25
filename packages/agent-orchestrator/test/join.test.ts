@@ -16,6 +16,9 @@ import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { advanceRun, approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startRun, tickRun } from '../src/runner.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
+import { cardState } from '../src/inbox/inbox.ts';
+import { hold } from '../src/wait/wait.verb.ts';
+import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { runStatusesHeld } from '../src/run-status/run-status.store.ts';
 import { reconciled } from '../src/tick/reconcile.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
@@ -217,6 +220,7 @@ for (const { how, said } of [
       const status = await served(id);
       assert.equal(status.state, 'waiting');
       assert.deepEqual([status.phase, status.reason], ['waiting', 'AwaitingPart']);
+      assert.equal(cardState({ queued: false, refused: false, phases: [status.phase] }), 'waiting', 'and so does its card');
       assert.deepEqual(status.waitingOnYou, ['gather']);
       const [words = ''] = status.waitingOnYouWords ?? [];
       for (const named of ['first', `nemia retry ${stopped}`, `nemia release ${stopped}`]) assert.ok(words.includes(named), named);
@@ -256,6 +260,7 @@ for (const { asks, keys, settle } of [
       assert.equal(own.state, 'waiting');
       const status = await served(id);
       assert.deepEqual([status.state, status.waitingOnYou], ['onParts', []]);
+      assert.notEqual(cardState({ queued: false, refused: false, phases: [status.phase] }), 'waiting', 'nor does its card');
       assert.deepEqual([status.joining?.asking, status.joining?.stopped], [[asking], []]);
       const row = (await rowOf(id, 'gather'))?.message ?? '';
       for (const named of ['first', asking, own.waitingOnYouWords?.[0] ?? 'nothing asked']) assert.ok(row.includes(named), named);
@@ -350,6 +355,10 @@ describe('a part an open join needs is kept, and its parent alone is called off'
     const { kind } = await stage.runWith(stage.board().e, forgetRun(partRun(id, 'first')));
     assert.equal(kind, 'refused');
   });
+  s.test('REFUSED: a part held until its parent succeeds would wait on it for ever', async () => {
+    await assert.rejects(stage.runWith(stage.board().e, hold(partRun(id, 'third'), [id])));
+    assert.equal(runRecord(ROOT, partRun(id, 'third')).hold, undefined);
+  });
   s.test('nothing of a join is tried again: the retry is refused', async () => {
     await assert.rejects(stage.runWith(stage.board().e, retryRun(id, 'gather', { mode: 'fresh' })));
   });
@@ -379,4 +388,38 @@ test('the conclusions a join keeps replace a link left at their name, and never 
   await tick();
   assert.ok(fs.lstatSync(file).isFile());
   assert.equal(fs.readFileSync(elsewhere, 'utf8'), 'mine');
+});
+
+describe('REFUSED at load: a join written as something it is not', () => {
+  const SPLIT = {
+    'plan.md': '---\nkind: step\nplace: git\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.schema.json': SCHEMA,
+    'ship.md': '---\nkind: workflow\nplace: git\nworkflow: deliver\nforEach: plan.parts\n---\nsend each on\n',
+  };
+  const load = (texts: Readonly<Record<string, string>>) => () =>
+    loadWorkflows(written(fs.mkdtempSync(path.join(ROOT, 'wf-')), { 'WORKFLOW.md': HEAD, ...SPLIT, ...texts }));
+  test('the same folder with its join as it should be loads', () => {
+    assert.equal(load({ 'gather.md': '---\nkind: join\nafter: ship\n---\n' })().find((s) => s.name === 'gather')?.kind, 'join');
+  });
+  for (const [why, texts] of [
+    ['a body, which nothing would read', { 'gather.md': '---\nkind: join\nafter: ship\n---\nwait for them\n' }],
+    ['a key a join does not take', { 'gather.md': '---\nkind: join\nafter: ship\ncheck: npm test\n---\n' }],
+    ['a place, since it cuts no workspace', { 'gather.md': '---\nkind: join\nplace: git\nafter: ship\n---\n' }],
+    ['no after:, so no split to wait for', { 'gather.md': '---\nkind: join\n---\n' }],
+    ['a node that is no split', { 'gather.md': '---\nkind: join\nafter: plan\n---\n' }],
+    [
+      'inside a loop, whose rounds would join again',
+      {
+        'gather.md': '---\nkind: join\nafter: ship\n---\n',
+        'judge.md': '---\nkind: step\nplace: git\nafter: gather\noutput: judge.schema.json\nloop: plan\nrounds: 2\n---\njudge it\n',
+        'judge.schema.json': JSON.stringify({
+          type: 'object',
+          properties: { findings: { type: 'array', items: { type: 'string' } }, again: { type: 'boolean' } },
+          required: ['findings', 'again'],
+          additionalProperties: false,
+        }),
+      },
+    ],
+  ] satisfies Array<[string, Record<string, string>]>)
+    test(why, () => assert.throws(load(texts), (e: Error) => e.message.includes('gather')));
 });

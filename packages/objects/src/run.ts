@@ -765,9 +765,12 @@ export const RunStatus = Schema.Struct({
   waiting: Schema.NullOr(RunWaiting).annotate({
     description: "The runs this run's first steps wait on to succeed (nemia start --after); null where it waits on none.",
   }),
-  joining: Schema.NullOr(RunJoining).annotate({
-    description: 'The join the run waits at for the runs its split started: how far it is, and which of them need a person; null where none waits.',
-  }),
+  joining: Schema.optionalKey(
+    Schema.NullOr(RunJoining).annotate({
+      description:
+        'The join the run waits at for the runs its split started: how far it is, and which of them need a person; null where none waits, absent on a status written before runs had joins.',
+    }),
+  ),
   holding: Schema.NullOr(RunHolding).annotate({
     description:
       'The hold a person put on the run (nemia hold): the runs it waits for and whether it needs a person; null where nobody holds it.',

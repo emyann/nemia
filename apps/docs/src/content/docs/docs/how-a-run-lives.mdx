@@ -89,7 +89,13 @@ taken and the reason its condition gave. The run that started it ends on its own
 
 A workflow node can also start one run for each item of a list that an earlier step handed on (`forEach: spec.parts`). The runs start
 in the order of the list, with no card for any of them, and each one waits for the runs of the items it needs. The run that started them ends
-once every one is started. If one of them fails or is called off, only the runs that need it wait for you, and the others go on.
+once every one is started, unless a join waits for them. If one of them fails or is called off, only the runs that need it wait for you, and the others go on.
+
+A **join** (`kind: join`, with `after` naming that workflow node) waits for all of those runs, then hands what each one concluded to the
+next step, which can judge the whole. While it waits, the run stays open and costs nothing: no session, no slot. It says how far it is, as in
+`3 of 5 done`. A run that needs your approval or an answer asks you itself, and the join only names it. The join asks you when a run is over
+without succeeding: try that run again, or run `nemia release <run>` to go on without it. The next step is then told that part was released,
+and the count reads `4 of 5 done, 1 released`. Calling off the run that waits leaves the runs it started going.
 
 A card follows its work from run to run: its runs, its state and the cards that wait on it all cover the run it started and every run
 that run's nodes started. A card is done, and the cards that wait on it are released, only when every one of those runs has succeeded. If a run went to the wrong

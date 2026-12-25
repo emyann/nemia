@@ -59,8 +59,8 @@ export type Queue = 'none' | 'merge' | 'other';
  * path the factory derives), so no other run waits behind it; `wait`, write `Unknown` with why; `refresh`, bring the head up to its base
  * (merge it in, the factory's install and refresh where it names them, and push the merge whether or not they changed anything, so `ci`
  * judges the tree that lands), then write `True`, or `False` where the merge or the refresh refuses; `push`, push the tip of the run's
- * result branch here to its pull request's branch on `origin`, never forced (a commit made after the head GitHub shows, as the
- * approve-candidates add-on's), then write `Unknown` with the code that says it was pushed, or `False` where git rejects the push;
+ * result branch here to its pull request's branch on `origin`, never forced (a commit made after the head GitHub shows, by a step after
+ * the one that pushed or by a person), then write `Unknown` with the code that says it was pushed, or `False` where git rejects the push;
  * `refuse`, write `False`.
  */
 export type TurnAct = 'nothing' | 'pass' | 'parallel' | 'wait' | 'refresh' | 'push' | 'refuse';
@@ -80,11 +80,13 @@ export type LandAct = 'nothing' | 'pass' | 'wait' | 'refresh' | 'merge' | 'enque
 
 /**
  * What the program does for the condition `landed` with no remote: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why;
+ * `sendBack`, merge nothing and hand the files both sides changed to `sendBackWrite` as a conflict with the base, so the work merges the
+ * base and the gate that accepted them reads what the merge made of them;
  * `abort`, take back the merge of this run's left staged (`git merge --abort`), writing nothing, so the next pass stages it again;
  * `merge`, stage every result branch in one `git merge --no-ff --no-commit`, run the local check on the merged tree and commit it, then
  * write `True`, or take it back and write `False` where it conflicts or the check refuses.
  */
-export type LocalAct = 'nothing' | 'pass' | 'wait' | 'abort' | 'merge';
+export type LocalAct = 'nothing' | 'pass' | 'wait' | 'abort' | 'sendBack' | 'merge';
 
 /** What the program read for the condition `turn` of a land step's try. */
 export type TurnRead = {
@@ -119,7 +121,9 @@ export type TurnRead = {
   readonly queue: boolean;
   /**
    * The run's branch changes a path the factory derives (`--derives`) since it forked from the base: two such runs in one merge group
-   * could merge as text and still disagree on the derived files, so they land one at a time, each refreshed on the base first.
+   * could merge as text and still disagree on the derived files, so they land one at a time, each refreshed on the base first. Or a file
+   * accepted at a gate of the run is `blended` with the base's (as in `LocalRead`): the base is merged into the head first, so the gate
+   * reads what the merge made of it.
    */
   readonly derives: boolean;
 };
@@ -159,6 +163,12 @@ export type LandRead = {
   readonly enqueued: boolean;
   /** The latest merge-queue event on the pull request's timeline is its removal (`RemovedFromMergeQueueEvent`), not its addition. */
   readonly removed: boolean;
+  /**
+   * Each gate before the land step that asks a yes for files (`gate.files`, as the api serves it) read the very head that would land, and
+   * every file it lists there is accepted; true where the run has no such gate. False from the moment the head moves until a pass of
+   * Nemia reads the gate at it, and then until a person accepts what it lists.
+   */
+  readonly accepted: boolean;
 };
 
 /** What the program read for the condition `landed` of a land step's try, with no remote. */
@@ -168,6 +178,13 @@ export type LocalRead = {
   /** Every commit of every result branch of the run has an equivalent patch on the base branch's tip: landed already, or by hand. */
   readonly onBase: boolean;
   readonly checkout: Checkout;
+  /** As in `LandRead`, the head being the tips of the run's result branches: each is the commit the gate read, or held by it. */
+  readonly accepted: boolean;
+  /**
+   * A file accepted at a gate of the run was changed on the base too since the two forked, and the base holds other content than the
+   * branch: git may merge the two into a third that nobody accepted.
+   */
+  readonly blended: boolean;
 };
 
 /** The program may act: the step has reached the condition, and nothing decided is written for its try. */
@@ -263,7 +280,7 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
     },
     mergesOnlyTheRunsOwnGreenWholeCurrentHeadOnABaseWithNoQueue: {
       description:
-        "The pull request is merged by the program exactly where the base has no merge queue and the pull request is open, the run's own, mergeable, green at its head, holding the base so that ci judged the tree that lands, and leaving no result branch out: a base with a queue is never merged past it",
+        "The pull request is merged by the program exactly where the base has no merge queue and the pull request is open, the run's own, mergeable, green at its head, holding the base so that ci judged the tree that lands, leaving no result branch out, and each file a gate asks about accepted at that head: a base with a queue is never merged past it",
       condition: ({ input: [r], output }) =>
         (output === 'merge') ===
         (live(r) &&
@@ -273,11 +290,12 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
           r.mergeable === 'yes' &&
           r.ci === 'green' &&
           r.current &&
+          r.accepted &&
           !r.leftOut),
     },
     queuesOnlyTheRunsOwnGreenWholeHeadOnce: {
       description:
-        "The pull request is added to the base's merge queue exactly where the queue merges with a merge commit, the pull request is open, the run's own, mergeable, green at its head and leaving no result branch out, and it is not in the queue and was not queued on this try: the queue tests it on the base and the entries ahead, so it is never brought up to the base first",
+        "The pull request is added to the base's merge queue exactly where the queue merges with a merge commit, the pull request is open, the run's own, mergeable, green at its head, leaving no result branch out and with each file a gate asks about accepted at that head, and it is not in the queue and was not queued on this try: the queue tests it on the base and the entries ahead, so it is never brought up to the base first",
       condition: ({ input: [r], output }) =>
         (output === 'enqueue') ===
         (live(r) &&
@@ -286,18 +304,24 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
           r.ours &&
           r.mergeable === 'yes' &&
           r.ci === 'green' &&
+          r.accepted &&
           !r.leftOut &&
           !r.entry &&
           !r.enqueued),
     },
+    neverLandsAFileNobodyAccepted: {
+      description:
+        "While a gate asks a yes for a file at the head that would land, or has not read that head, nothing is merged, queued or brought up to the base, whatever ci and GitHub say: what a person accepted is what lands",
+      condition: ({ input: [r], output }) => r.accepted || (output !== 'merge' && output !== 'enqueue' && output !== 'refresh'),
+    },
     bringsUpAHeadTheBaseMovedPastOnlyWithNoQueue: {
       description:
-        "The head is brought up to its base again exactly where the base has no merge queue, the run's own whole pull request is open and the base moved past it after the turn: a base that moves while the landing waits costs a CI run, never a person's retry, and a queued landing pays none",
-      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && r.queue === 'none' && wholeOurs(r) && !r.current),
+        "The head is brought up to its base again exactly where the base has no merge queue, the run's own whole pull request is open, its files are accepted where a gate asks and the base moved past it after the turn: a base that moves while the landing waits costs a CI run, never a person's retry, and a queued landing pays none",
+      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && r.queue === 'none' && wholeOurs(r) && !r.current && r.accepted),
     },
-    waitsForGitHubOrTheQueue: {
+    waitsForGitHubTheQueueOrTheGate: {
       description:
-        "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request; or, with no queue, the run's own whole head holds the base and its ci is neither red nor cancelled but is still to come or GitHub has not computed it mergeable; or, with a queue, the run's own whole pull request stands in it, or is not yet queued on this try and its ci is still to come or GitHub has not computed it mergeable: a head just pushed or queued is waited on, never refused",
+        "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request; or, with no queue, the run's own whole head holds the base and its ci is neither red nor cancelled but is still to come or GitHub has not computed it mergeable or a gate has yet to accept its files; or, with no queue, the base moved past that head and a gate has yet to accept its files; or, with a queue, the run's own whole pull request stands in it, or is not yet queued on this try and its ci is still to come, or is green and GitHub has not computed it mergeable or a gate has yet to accept its files: a head just pushed or queued, or one a person is judging, is waited on, never refused",
       condition: ({ input: [r], output }) =>
         (output === 'wait') ===
         (live(r) &&
@@ -306,14 +330,15 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
               wholeOurs(r) &&
               r.current &&
               !notPassed(r) &&
-              (r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes')) ||
+              (r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' || !r.accepted)) ||
+            (r.queue === 'none' && wholeOurs(r) && !r.current && !r.accepted) ||
             (r.queue !== 'none' &&
               wholeOurs(r) &&
               (queued(r) ||
                 (!r.enqueued &&
                   r.queue === 'merge' &&
                   r.pull === 'open' &&
-                  (r.ci === 'pending' || (r.ci === 'green' && r.mergeable !== 'yes'))))))),
+                  (r.ci === 'pending' || (r.ci === 'green' && (r.mergeable !== 'yes' || !r.accepted)))))))),
     },
     refusesAnEjectedEntryRatherThanQueueingItAgain: {
       description:
@@ -371,12 +396,21 @@ const localWriteSpec = spec<(read: LocalRead) => LocalAct>({
     },
     mergesOnlyInAReadyCheckout: {
       description:
-        "The result is staged exactly where it is not on the base yet and the checkout is on the base branch, clean, with no merge in progress: a person's work is never merged into",
-      condition: ({ input: [r], output }) => (output === 'merge') === (live(r) && !r.onBase && r.checkout === 'ready'),
+        "The result is staged exactly where it is not on the base yet and the checkout is on the base branch, clean, with no merge in progress, each file a gate asks about is accepted at the tips merged, and none of them is blended with the base's: a person's work is never merged into, and what a person accepted is what lands",
+      condition: ({ input: [r], output }) =>
+        (output === 'merge') === (live(r) && !r.onBase && r.checkout === 'ready' && r.accepted && !r.blended),
     },
-    waitsOnABusyCheckout: {
-      description: "The step waits, saying what is in the way, exactly where the result is not on the base and the checkout is a person's",
-      condition: ({ input: [r], output }) => (output === 'wait') === (live(r) && !r.onBase && r.checkout === 'busy'),
+    sendsBackAnAcceptedFileTheBaseChangedToo: {
+      description:
+        'The work is sent back to merge its base, nothing staged, exactly where the result could be staged but for an accepted file the base changed too: the gate then reads the merged file',
+      condition: ({ input: [r], output }) =>
+        (output === 'sendBack') === (live(r) && !r.onBase && r.checkout === 'ready' && r.accepted && r.blended),
+    },
+    waitsOnABusyCheckoutOrAFileNotAccepted: {
+      description:
+        "The step waits, saying what is in the way, exactly where the result is not on the base, no merge of the run is left staged, and the checkout is a person's or a gate has yet to accept the run's files at the tips to merge",
+      condition: ({ input: [r], output }) =>
+        (output === 'wait') === (live(r) && !r.onBase && r.checkout !== 'ours' && (r.checkout === 'busy' || !r.accepted)),
     },
   },
 });

@@ -21,7 +21,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gitIn } from './origin.ts';
 import { scratch } from 'test-kit/scratch';
-import { BASE_RULE, DERIVED, type World, asked, commit, listed, pass, parents, resultOf, served, stands, world } from './land.ts';
+import {
+  BASE_RULE,
+  DERIVED,
+  DOC,
+  type Files,
+  type World,
+  docWith,
+  asked,
+  commit,
+  listed,
+  pass,
+  parents,
+  resultOf,
+  served,
+  stands,
+  world,
+} from './land.ts';
 
 /** The pull request's title and description, which are the merge commit's message on GitHub. */
 const TITLE = { title: 'Add the thing', body: 'With its reasons, said by Grace.' };
@@ -36,8 +52,8 @@ const VIEWS = [
 const REFRESH = { refresh: `printf 'cut\\n' > ${DERIVED} && git add ${DERIVED}`, derives: DERIVED };
 
 /** A served run of the world `w`, started at `at`, its land step on `land`. */
-const run = (w: World, id: string, at: string, land: Parameters<typeof served>[1]['land'] = {}, github = true) =>
-  served(id, { repo: w.repo, workspace: w.runs[id].run, startedAt: `2026-11-27T10:${at}:00Z`, github, land });
+const run = (w: World, id: string, at: string, land: Parameters<typeof served>[1]['land'] = {}, github = true, files?: Files) =>
+  served(id, { repo: w.repo, workspace: w.runs[id].run, startedAt: `2026-11-27T10:${at}:00Z`, github, land, files });
 
 /** The tip of the run's branch in the checkout now. */
 const tipOf = (w: World, id: string) => gitIn(w.repo, 'rev-parse', resultOf(id)).trim();
@@ -336,14 +352,14 @@ test('a pull request that is a draft is refused with False and merged by no one'
 test('a commit made after the pull request’s last push is pushed at the turn, waited on until GitHub shows it, and landed at that head once ci is green', () => {
   const w = world('held');
   const old = w.runs['r-1'].tip;
-  const approved = commit(w.runs['r-1'].run, { 'approved.txt': 'moved\n' }, 'approve the candidates');
+  const later = commit(w.runs['r-1'].run, { 'later.txt': 'moved\n' }, 'a fix made after the push');
   const rules = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), old, 'origin holds the reviewed head only');
 
   const first = pass([run(w, 'r-1', '00')], rules(old));
   const pushedNow = only(first);
   assert.deepEqual(stateOf(pushedNow), ['turn', 'Unknown', 'AwaitingPush'], pushedNow.message);
-  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'the tip is pushed, never forced');
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), later, 'the tip is pushed, never forced');
   assert.equal(asked(first.calls, 'pr', 'merge').length, 0);
 
   const waiting = { turn: { status: 'Unknown' as const, message: pushedNow.message, reason: 'AwaitingPush' } };
@@ -353,38 +369,38 @@ test('a commit made after the pull request’s last push is pushed at the turn, 
     ['turn', 'Unknown', 'AwaitingPush'],
     'GitHub still showing the old head is waited on, not refused',
   );
-  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'nothing is pushed again');
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), later, 'nothing is pushed again');
 
-  const third = only(pass([run(w, 'r-1', '00', waiting)], rules(approved)));
+  const third = only(pass([run(w, 'r-1', '00', waiting)], rules(later)));
   assert.deepEqual(stateOf(third), ['turn', 'True', 'Slot'], third.message);
 
-  const last = pass([run(w, 'r-1', '00', TURNED)], rules(approved));
+  const last = pass([run(w, 'r-1', '00', TURNED)], rules(later));
   assert.deepEqual(stateOf(only(last)), ['landed', 'True', 'Merged'], last.err);
   const merges = asked(last.calls, 'pr', 'merge');
   assert.equal(merges.length, 1);
-  assert.equal(merges[0].argv[5], approved, 'merged at the head ci was read at');
+  assert.equal(merges[0].argv[5], later, 'merged at the head ci was read at');
 });
 
 const AHEAD = (w: World) => {
   const old = w.runs['r-1'].tip;
-  const approved = commit(w.runs['r-1'].run, { 'approved.txt': 'moved\n' }, 'approve the candidates');
+  const later = commit(w.runs['r-1'].run, { 'later.txt': 'moved\n' }, 'a fix made after the push');
   const rules = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
-  return { old, approved, rules };
+  return { old, later, rules };
 };
 
 test('a tip past the pull request head is pushed under landingParallel and a derived path', () => {
   const w = world('held');
-  const { old, approved, rules } = AHEAD(w);
+  const { old, later, rules } = AHEAD(w);
   const r = pass([run(w, 'r-1', '00')], rules(old), { parallel: true, derives: DERIVED });
   const turned = only(r);
   assert.deepEqual([turned.name, turned.status, turned.reason], ['turn', 'Unknown', 'AwaitingPush'], turned.message);
-  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'the tip is pushed, never forced');
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), later, 'the tip is pushed, never forced');
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 });
 
 test('an ancestry read git fails writes nothing and is read again on the next pass, which pushes', () => {
   const w = world('held');
-  const { old, approved, rules } = AHEAD(w);
+  const { old, later, rules } = AHEAD(w);
   const flags = { parallel: true, derives: DERIVED };
   const failed = pass([run(w, 'r-1', '00')], rules(old), { ...flags, ancestryFails: 'merge-base' });
   assert.equal(failed.code, 0, failed.err);
@@ -393,7 +409,7 @@ test('an ancestry read git fails writes nothing and is read again on the next pa
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), old, 'nothing is pushed');
   const next = only(pass([run(w, 'r-1', '00')], rules(old), flags));
   assert.deepEqual([next.status, next.reason], ['Unknown', 'AwaitingPush']);
-  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved);
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), later);
 });
 
 test('an absent-head read git fails, or a folder that is not the repository, writes nothing and says which read', () => {
@@ -730,4 +746,118 @@ test('a condition served with the same words but no subject is written once more
   assert.deepEqual([stateOf(again), aboutOf(again)], [['landed', 'Unknown', 'AwaitingCi'], PULL]);
   const whole = { ...bare, subject: PULL[0], link: PULL[1] };
   assert.deepEqual(pass([run(w, 'r-1', '00', { ...TURNED, landed: whole })], rules).written, []);
+});
+
+/** What a gate serves of its files: read at `head`, asking about `items`, each with whether it is accepted, `kept` accepted before. */
+const asks = (head: string | null, items: Record<string, boolean> = {}, kept: string[] = []) =>
+  ({
+    head,
+    items: Object.entries(items).map(([at, accepted]) => ({ path: at, accepted })),
+    kept: kept.map((at) => ({ path: at })),
+  }) satisfies Files;
+
+/** The world `w` with `r-1`'s doc changed at its first line and the base's at its last, both pushed: the run's new tip. */
+function blendable(w: World) {
+  const tip = commit(w.runs['r-1'].run, { [DOC]: docWith({ 1: 'the branch' }) }, 'change the doc');
+  gitIn(w.runs['r-1'].run, 'push', '-q', 'origin', resultOf('r-1'));
+  const moved = commit(w.repo, { [DOC]: docWith({ 9: 'the base' }) }, 'change the doc on main');
+  gitIn(w.repo, 'push', '-q', 'origin', 'main');
+  return { tip, moved };
+}
+
+/** What the stub `gh` answers for `r-1`'s pull request, green, at `head`. */
+const green = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
+
+test('a green head with a file still to be accepted is not merged and holds no slot, so the next run takes its turn; once accepted it is merged', () => {
+  const w = world('held', ['r-1', 'r-2']);
+  const tip = tipOf(w, 'r-1');
+  const rules = [
+    BASE_RULE,
+    ...VIEWS,
+    { when: 'pr list', out: JSON.stringify([listed('r-1', tip), listed('r-2', tipOf(w, 'r-2'), 'MERGEABLE', { number: 8 })]) },
+  ];
+  const owed = pass([run(w, 'r-1', '00', TURNED, true, asks(tip, { 'other.txt': false })), run(w, 'r-2', '05')], rules);
+  assert.deepEqual(
+    owed.written.map((it) => [it.run, ...stateOf(it)]),
+    [
+      ['r-1', 'landed', 'Unknown', 'AwaitingFiles'],
+      ['r-2', 'turn', 'True', 'Slot'],
+    ],
+    owed.err,
+  );
+  assert.ok(owed.written[0].message.includes('other.txt'), owed.written[0].message);
+  assert.equal(asked(owed.calls, 'pr', 'merge').length, 0);
+
+  const waiting = { ...TURNED, landed: { status: 'Unknown' as const, reason: 'AwaitingFiles', message: owed.written[0].message } };
+  const still = pass([run(w, 'r-1', '00', waiting, true, asks(tip, { 'other.txt': false })), run(w, 'r-2', '05')], rules);
+  assert.deepEqual(
+    still.written.map((it) => [it.run, ...stateOf(it)]),
+    [['r-2', 'turn', 'True', 'Slot']],
+    'served as waiting on files, it holds no slot either',
+  );
+
+  const yes = pass([run(w, 'r-1', '00', waiting, true, asks(tip, { 'other.txt': true }))], rules);
+  assert.deepEqual(stateOf(only(yes)), ['landed', 'True', 'Merged']);
+  assert.equal(asked(yes.calls, 'pr', 'merge').length, 1);
+});
+
+test('a head past the one the gate read, or a gate that read none, is not merged, whatever was accepted there', () => {
+  const w = world('held');
+  for (const head of [w.base, null]) {
+    const r = pass([run(w, 'r-1', '00', TURNED, true, asks(head, { 'other.txt': true }))], green(tipOf(w, 'r-1')));
+    assert.deepEqual(stateOf(only(r)), ['landed', 'Unknown', 'AwaitingFiles']);
+    assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
+  }
+});
+
+test('an accepted file the landing derives again is asked again: the head the refresh pushed is merged only once the gate read it and it is accepted there', () => {
+  const w = world('derived');
+  const accepted = tipOf(w, 'r-1');
+  const turn = pass([run(w, 'r-1', '00', {}, true, asks(accepted, { [DERIVED]: true }))], green(accepted), REFRESH);
+  assert.deepEqual(stateOf(only(turn)), ['turn', 'True', 'Refreshed']);
+  const pushed = tipOf(w, 'r-1');
+  const landed = (files: Files) => pass([run(w, 'r-1', '00', TURNED, true, files)], green(pushed), REFRESH);
+  for (const files of [asks(accepted, { [DERIVED]: true }), asks(pushed, { [DERIVED]: false })]) {
+    const r = landed(files);
+    assert.deepEqual(stateOf(only(r)), ['landed', 'Unknown', 'AwaitingFiles']);
+    assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
+  }
+  assert.deepEqual(stateOf(only(landed(asks(pushed, { [DERIVED]: true })))), ['landed', 'True', 'Merged']);
+});
+
+test('with landingParallel, an accepted text the base changed too, in other lines, takes the slot and is brought up to the base first', () => {
+  const w = world('held');
+  const { tip, moved } = blendable(w);
+  const none = pass([run(w, 'r-1', '00', {}, true, asks(tip))], green(tip), { parallel: true });
+  assert.deepEqual(stateOf(only(none)), ['turn', 'True', 'Parallel'], 'a file no gate asked about is merged as GitHub tests it');
+  const r = pass([run(w, 'r-1', '00', {}, true, asks(tip, {}, [DOC]))], green(tip), { parallel: true });
+  assert.deepEqual(stateOf(only(r)), ['turn', 'True', 'Refreshed']);
+  assert.deepEqual(parents(w.repo, tipOf(w, 'r-1')), [tip, moved]);
+});
+
+test('with no remote, a result with a file still to be accepted, or a branch the gate did not read, is not merged; once accepted it is', () => {
+  const w = world('held');
+  const tip = tipOf(w, 'r-1');
+  const land = (files: Files) => pass([run(w, 'r-1', '00', {}, false, files)], [], { github: false });
+  const before = stands(w.repo);
+  assert.deepEqual(stateOf(only(land(asks(tip, { 'other.txt': false })))), ['landed', 'Unknown', 'AwaitingFiles']);
+  gitIn(w.repo, 'branch', 'wf/r-1/part', gitIn(w.repo, 'commit-tree', `${tip}^{tree}`, '-p', w.base, '-m', 'a part').trim());
+  const unread = only(land(asks(tip, { 'other.txt': true })));
+  assert.deepEqual(stateOf(unread), ['landed', 'Unknown', 'AwaitingFiles']);
+  assert.ok(unread.message.includes('wf/r-1/part'), unread.message);
+  assert.deepEqual(stands(w.repo), before, 'the base is as it was');
+  gitIn(w.repo, 'branch', '-D', 'wf/r-1/part');
+  assert.deepEqual(stateOf(only(land(asks(tip, { 'other.txt': true })))), ['landed', 'True', 'Merged']);
+});
+
+test('with no remote, an accepted text the base changed too is sent back to merge the base, named, with the base as it was', () => {
+  const w = world('held');
+  const { tip } = blendable(w);
+  const before = stands(w.repo);
+  const r = pass([run(w, 'r-1', '00', {}, false, asks(tip, { [DOC]: true }))], [], { github: false });
+  assert.deepEqual(stateOf(only(r)), ['landed', 'Unknown', 'SentBack']);
+  const refresh = r.asked.find(([verb]) => verb === 'refresh') ?? assert.fail('the work is sent back');
+  assert.deepEqual(refresh.slice(0, 4), ['refresh', 'r-1', '--base', '--message'], 'a merge with nothing to resolve is asked with words');
+  assert.ok(refresh[4]?.includes(DOC), refresh[4]);
+  assert.deepEqual(stands(w.repo), before);
 });

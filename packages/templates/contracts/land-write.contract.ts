@@ -218,6 +218,22 @@ const refusedByTheQueue = (r: LandRead) =>
   !queued(r) &&
   (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'cancelled');
 
+/** The run's own whole open pull request on a base with no queue is waited on: for its files, or, holding the base, for ci or GitHub. */
+const waitsDirect = (r: LandRead) =>
+  r.queue === 'none' &&
+  wholeOurs(r) &&
+  (r.current ? !notPassed(r) && (r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' || !r.accepted) : !r.accepted);
+
+/** The run's own whole open pull request on a base with a queue is waited on: in the queue, or before it, for ci, its files or GitHub. */
+const waitsQueued = (r: LandRead) =>
+  r.queue !== 'none' &&
+  wholeOurs(r) &&
+  (queued(r) ||
+    (!r.enqueued &&
+      r.queue === 'merge' &&
+      r.pull === 'open' &&
+      (r.ci === 'pending' || (r.ci === 'green' && (r.mergeable !== 'yes' || !r.accepted)))));
+
 /** The run's open pull request is behind the tip of its result branch here, which `origin` does not hold yet. */
 const unpushed = (r: TurnRead) => isOpen(r) && r.ahead && !r.pushing;
 
@@ -311,34 +327,20 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
     },
     neverLandsAFileNobodyAccepted: {
       description:
-        "While a gate asks a yes for a file at the head that would land, or has not read that head, nothing is merged, queued or brought up to the base, whatever ci and GitHub say: what a person accepted is what lands",
+        'While a gate asks a yes for a file at the head that would land, or has not read that head, nothing is merged, queued or brought up to the base, whatever ci and GitHub say: what a person accepted is what lands',
       condition: ({ input: [r], output }) => r.accepted || (output !== 'merge' && output !== 'enqueue' && output !== 'refresh'),
     },
     bringsUpAHeadTheBaseMovedPastOnlyWithNoQueue: {
       description:
         "The head is brought up to its base again exactly where the base has no merge queue, the run's own whole pull request is open, its files are accepted where a gate asks and the base moved past it after the turn: a base that moves while the landing waits costs a CI run, never a person's retry, and a queued landing pays none",
-      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && r.queue === 'none' && wholeOurs(r) && !r.current && r.accepted),
+      condition: ({ input: [r], output }) =>
+        (output === 'refresh') === (live(r) && r.queue === 'none' && wholeOurs(r) && !r.current && r.accepted),
     },
     waitsForGitHubTheQueueOrTheGate: {
       description:
         "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request; or, with no queue, the run's own whole head holds the base and its ci is neither red nor cancelled but is still to come or GitHub has not computed it mergeable or a gate has yet to accept its files; or, with no queue, the base moved past that head and a gate has yet to accept its files; or, with a queue, the run's own whole pull request stands in it, or is not yet queued on this try and its ci is still to come, or is green and GitHub has not computed it mergeable or a gate has yet to accept its files: a head just pushed or queued, or one a person is judging, is waited on, never refused",
       condition: ({ input: [r], output }) =>
-        (output === 'wait') ===
-        (live(r) &&
-          ((isOpen(r) && !r.ours && r.pushing) ||
-            (r.queue === 'none' &&
-              wholeOurs(r) &&
-              r.current &&
-              !notPassed(r) &&
-              (r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' || !r.accepted)) ||
-            (r.queue === 'none' && wholeOurs(r) && !r.current && !r.accepted) ||
-            (r.queue !== 'none' &&
-              wholeOurs(r) &&
-              (queued(r) ||
-                (!r.enqueued &&
-                  r.queue === 'merge' &&
-                  r.pull === 'open' &&
-                  (r.ci === 'pending' || (r.ci === 'green' && (r.mergeable !== 'yes' || !r.accepted)))))))),
+        (output === 'wait') === (live(r) && ((isOpen(r) && !r.ours && r.pushing) || waitsDirect(r) || waitsQueued(r))),
     },
     refusesAnEjectedEntryRatherThanQueueingItAgain: {
       description:

@@ -11,7 +11,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { gitIn, tip } from './origin.ts';
-import { BASE_RULE, type World, asked, enqueued, listed, pass, queueRead, resultOf, served, world } from './land.ts';
+import { BASE_RULE, type Files, type World, asked, enqueued, listed, pass, queueRead, resultOf, served, world } from './land.ts';
 
 /** `gh pr view`'s answer for the checks: `ci` green at every head. */
 const GREEN = {
@@ -20,8 +20,8 @@ const GREEN = {
 };
 
 /** A served run of the world `w`, started at `at`, its land step on `land`. */
-const run = (w: World, id: string, at: string, land: Parameters<typeof served>[1]['land'] = {}) =>
-  served(id, { repo: w.repo, workspace: w.runs[id].run, startedAt: `2026-12-10T10:${at}:00Z`, land });
+const run = (w: World, id: string, at: string, land: Parameters<typeof served>[1]['land'] = {}, files?: Files) =>
+  served(id, { repo: w.repo, workspace: w.runs[id].run, startedAt: `2026-12-10T10:${at}:00Z`, land, files });
 
 /** The pull requests of the runs, numbered from 7 in the order given, each open at its branch's tip. */
 const pulls = (w: World, ids: string[]) => JSON.stringify(ids.map((id, i) => listed(id, w.runs[id].tip, 'MERGEABLE', { number: 7 + i })));
@@ -152,6 +152,19 @@ test('a red ci on a queued base writes landed Unknown, CiRed, and queues nothing
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, red, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7), enqueued(7)]);
   assert.deepEqual(summary(r), [['r-1', 'landed', 'Unknown', 'CiRed']], r.err);
   assert.equal(enqueues(r.calls).length, 0);
+});
+
+test('a green head with a file still to be accepted is not added to the queue, and is once it is accepted', () => {
+  const w = world('held');
+  const head = w.runs['r-1'].tip;
+  const rules = [BASE_RULE, GREEN, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7), enqueued(7)];
+  const land = (accepted: boolean) => pass([run(w, 'r-1', '00', TURNED, { head, items: [{ path: 'other.txt', accepted }] })], rules);
+  const owed = land(false);
+  assert.deepEqual(summary(owed), [['r-1', 'landed', 'Unknown', 'AwaitingFiles']], owed.err);
+  assert.equal(enqueues(owed.calls).length, 0);
+  const yes = land(true);
+  assert.deepEqual(summary(yes), [['r-1', 'landed', 'Unknown', 'Queued']], yes.err);
+  assert.deepEqual(enqueues(yes.calls), [head]);
 });
 
 test('an enqueue GitHub declines is False for a person', () => {

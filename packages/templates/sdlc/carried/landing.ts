@@ -1,7 +1,7 @@
 /**
  * The reads of a landing on GitHub and in git, which `land.ts`, sdlc's landing program, imports: where this run's pull requests stand
- * (`standing`), the result branches here (`tips`), what a pull request's head leaves out (`leftOut`), the merge that brought the result
- * into the base (`mergeOf`), whether the pull request is the
+ * (`standing`, `pullOf`), the result branches here (`tips`), what a pull request's head leaves out (`leftOut`), the merge that brought
+ * the result into the base (`mergeOf`), whether the pull request is the
  * run's own (`ownWhy`) or a push GitHub has yet to show (`pushedPast`), and how its CI context reads at its head (`ciAt`). A library with
  * no command of its own: it merges nothing and writes nothing, and a read that fails refuses (`Refusal`), which the program says on
  * stderr before its pass goes on. It imports `ci-log.ts`, beside it, for how a check of a commit reads and `exec.ts` for how a command is
@@ -10,7 +10,7 @@
  */
 import { PASSED, declaresCi, latest, pending, verdict } from './ci-log.ts';
 import type { HeadCi, Queue } from './land-write.ts';
-import { Refusal, git, noGh, run } from './exec.ts';
+import { Refusal, Unread, git, noGh, run } from './exec.ts';
 
 /** The one `mergeable` GitHub gives a pull request that can be merged now; `CONFLICTING` and `UNKNOWN` are not. */
 export const MERGEABLE = 'MERGEABLE';
@@ -98,6 +98,9 @@ export function mergeOf(named: readonly Branch[], onto: string) {
 export const withCommits = (left: readonly { branch: string; commits: string[] }[]) =>
   left.map((it) => `\`${it.branch}\` (${it.commits.join(', ')})`).join(', ');
 
+/** The first twelve characters of a commit. @param sha The commit. */
+export const short = (sha: string) => sha.slice(0, 12);
+
 /** The run's result branches in this checkout, each with its tip: `refs/heads/wf/<id>/*`; none where it has none here. */
 export function tips(id: string) {
   const listed = git(`the result branches of ${id}`, 'for-each-ref', '--format=%(refname:short) %(objectname)', `refs/heads/wf/${id}/`);
@@ -122,6 +125,58 @@ export function standing(id: string) {
   const all = parsed<Pr[]>('the pull requests', text).filter((pr) => pr.headRefName?.startsWith(`wf/${id}/`));
   const inState = (state: string) => all.filter((pr) => (pr.state ?? '').toUpperCase() === state);
   return { all, merged: inState('MERGED'), open: inState('OPEN') };
+}
+
+/**
+ * How the run's pull requests stand as `Pull` says, with the one open pull request and the merge commit where there is one; where they
+ * stand as none the program lands, the state that says which, and the merged pull request it is `about` where there is one alone.
+ * @param id The run.
+ */
+export function pullOf(id: string) {
+  const { merged, open } = standing(id);
+  if (merged.length > 1 || open.length > 1 || (merged.length === 1 && open.length === 1))
+    return {
+      pull: 'other' as const,
+      reason: 'SeveralPullRequests' as const,
+      why: `the run has ${merged.length} merged and ${open.length} open pull requests, and a run lands one`,
+    };
+  if (merged.length === 1) {
+    const oid = merged[0].mergeCommit?.oid;
+    if (!oid)
+      return {
+        pull: 'other' as const,
+        reason: 'Missing' as const,
+        about: merged[0],
+        why: `#${merged[0].number} is merged but names no merge commit: read ${merged[0].url}`,
+      };
+    run('git', ['fetch', 'origin']);
+    const parents = run('git', ['rev-list', '--parents', '-n', '1', oid]);
+    if (parents.status !== 0)
+      throw new Unread(`${short(oid)}, the merge commit of #${merged[0].number}, is not in this repository after a fetch`);
+    if (parents.out.trim().split(' ').length - 1 < 2)
+      return {
+        pull: 'other' as const,
+        reason: 'Squashed' as const,
+        about: merged[0],
+        why: `#${merged[0].number} landed as ${short(oid)}, which is not a merge commit: it was squashed or rebased`,
+      };
+    return { pull: 'merged' as const, pr: merged[0], oid };
+  }
+  if (open.length === 1) {
+    const conflicts = (open[0].mergeable ?? '').toUpperCase() === 'CONFLICTING';
+    return { pull: conflicts ? ('conflicting' as const) : ('open' as const), pr: open[0] };
+  }
+  return { pull: 'none' as const };
+}
+
+/**
+ * What a condition written on GitHub is about: the run's one pull request, opened at its own page, or nothing where it has none or
+ * several.
+ * @param found How the run's pull requests stand.
+ */
+export function aboutOf(found: ReturnType<typeof pullOf>) {
+  const pr = 'pr' in found ? found.pr : 'about' in found ? found.about : undefined;
+  return pr ? { subject: `#${pr.number}`, link: pr.url } : {};
 }
 
 /**
@@ -160,7 +215,7 @@ const workflowsAt = (rev: string) =>
  * @param head The commit the pull request shows.
  * @param tip The tip of the run's branch here.
  */
-function descends(head: string, tip: string) {
+export function descends(head: string, tip: string) {
   return ancestry(head, tip) === 'descends';
 }
 

@@ -231,13 +231,26 @@ export const CardWait = Schema.Struct({
 }).annotate({ description: 'One card a card waits on that has not succeeded, and where its work stands.' });
 export type CardWait = typeof CardWait.Type;
 
+/** One run of a card's work that waits on a person, and the part of a split it was started for. */
+const CardAsk = Schema.Struct({
+  run: Schema.String.annotate({ description: 'The id of the run to go to.' }),
+  part: Schema.NullOr(Schema.String).annotate({
+    description: 'The name of the part of a split the run was started for; null where it was started for none.',
+  }),
+}).annotate({ description: "One run of the card's work that waits on a person, and the part it was started for." });
+
 /**
  * What Nemia read of the card: its `state`, the runs it was started as (`runs`), the tick's last missed start (`lastStart`), the first
  * line of its body (`title`, absent where it has none), and why the entry does not read as a card (`error`, absent on a card).
  */
 export const CardStatus = Schema.Struct({
   state: Schema.Literals(CARD_STATES).annotate({
-    description: "Where the card is in its life: its own word until it starts, and its run's phase from then on.",
+    description:
+      "Where the card is in its life: its own word until it starts, and its runs' phase from then on: waiting while any run of its work waits on a person.",
+  }),
+  asks: Schema.Array(CardAsk).annotate({
+    description:
+      "The runs of the card's work to go to for what waits on a person, in the order they were started, each once: a part of a split that stopped is named in place of the run whose join asks about it. Empty where nothing waits.",
   }),
   runs: Schema.Array(Schema.String).annotate({
     description:

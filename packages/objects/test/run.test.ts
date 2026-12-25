@@ -12,6 +12,7 @@ import {
   API_VERSION,
   GATE_BUDGETS_FROM,
   RUN_PHASES,
+  joinCountWords,
   Run,
   RunList,
   RunRecordRead,
@@ -354,12 +355,22 @@ test('a condition a check waits on decodes with the command that writes it by ha
   assert.throws(() => read(check({ ...offer, reason: 'Late' })));
 });
 
+test('how far a join is, in words: the parts done, then those released, and no part where its split started none', () => {
+  const said = [
+    [{ done: 0, released: 0, of: 5 }, '0 of 5 done'],
+    [{ done: 3, released: 0, of: 5 }, '3 of 5 done'],
+    [{ done: 4, released: 1, of: 5 }, '4 of 5 done, 1 released'],
+    [{ done: 0, released: 0, of: 0 }, 'no part'],
+  ] as const;
+  for (const [standing, words] of said) assert.equal(joinCountWords(standing), words);
+});
+
 test('a run at a join serves how far it is and each part by its run, at the step and at the run, and encodes back equal', () => {
   const run = judged as Run;
   const counted = { done: 1, released: 0, of: 2, words: '1 of 2 done' };
   const parts = [
-    { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null },
-    { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan' },
+    { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null, needsYou: false, phase: 'succeeded' },
+    { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan', needsYou: true, phase: 'waiting' },
   ];
   const [first, ...rest] = run.status.steps;
   const joined = {

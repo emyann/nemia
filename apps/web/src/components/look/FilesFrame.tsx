@@ -226,7 +226,7 @@ function Modes({ compared, onCompared }: { compared: Compared; onCompared: (next
 
 /**
  * What is said under the frame: the file's place in the list (null for one alone), its whole name, its size and the step's sentence; and
- * the caller's `action` at the line's end.
+ * the caller's `action` at the line's end, held off the edge by the 4 px a small button's press target reaches past what it draws.
  */
 function FileLine({ place, file, fact, action }: { place: string | null; file: FrameFile; fact: string | null; action: ReactNode }) {
   return (
@@ -246,7 +246,7 @@ function FileLine({ place, file, fact, action }: { place: string | null; file: F
           <span aria-hidden="true" className="hidden h-px min-w-6 flex-1 bg-outline-variant @md/files:block" />
           {fact !== null && <span className="text-on-surface-variant">{fact}</span>}
         </Body>
-        {action}
+        {action !== undefined && <div className="flex shrink-0 pr-1">{action}</div>}
       </div>
       {file.says !== null && (
         <Body size="medium" className="wrap-anywhere">

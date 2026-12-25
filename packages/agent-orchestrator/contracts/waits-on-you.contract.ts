@@ -3,7 +3,8 @@
  * src/run-state/run-state.ts): `asksOfAPerson`, whether anything of the run is a person's to answer; `waitsOnYou`, whether that is the
  * person's own move — something is asked and nobody has the run in hand (`assignee`); and `kindOf`, the state the board's list, `nemia
  * ls` and the bell read. An ask someone has in hand leaves "waiting on you" and is listed in flight; it is still asked, and anyone who
- * could answer it still can.
+ * could answer it still can. A run idle at a join, waiting on the runs it split its work into, is listed apart (`onParts`): nothing of it
+ * is a person's, and nothing of it is at work.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { RunState } from 'objects';
@@ -21,8 +22,11 @@ export type WaitFacts = {
   readonly assignee: { readonly at: string } | null;
 };
 
-/** What the list's state reads of a run besides its waits: the status `assess` says, and whether anything of it moves. */
-export type StateFacts = WaitFacts & { readonly status: string; readonly moving: boolean };
+/**
+ * What the list's state reads of a run besides its waits: the status `assess` says, whether anything of it moves, and whether a join of it
+ * waits on the runs its split started (`joining`; left out, none does).
+ */
+export type StateFacts = WaitFacts & { readonly status: string; readonly moving: boolean; readonly joining?: boolean };
 
 /** Something of the run is a person's to answer, whoever has it in hand: a step, a run waited on that never lands, a hold. */
 const asks = (run: WaitFacts) =>
@@ -30,6 +34,12 @@ const asks = (run: WaitFacts) =>
 
 /** A person's hold stands on the run, and nobody called it off: it goes on once the hold lifts, so it has not ended. */
 const held = (run: WaitFacts) => run.holding !== null && !run.cancelledAt;
+
+/** A join of the run waits on its parts, and nobody called the run off: it goes on once they end, so it has not ended. */
+const joins = (run: StateFacts) => run.joining === true && !run.cancelledAt;
+
+/** Whether a state is `word`: over plain strings, so a law may name a word objects' `RUN_STATES` does not carry yet. */
+const is = (state: string, word: string) => state === word;
 
 /** The run's ask is the person's own move: asked, and nobody has the run in hand. */
 const yours = (run: WaitFacts) => asks(run) && run.assignee === null;
@@ -82,10 +92,16 @@ const kindOfSpec = spec<(run: StateFacts) => RunState>({
         'A run a person holds, that nobody called off and that asks nothing of a person, is listed in flight whatever its status says, never finished: it only waits for its hold to lift',
       condition: ({ input: [run], output }) => !held(run) || asks(run) || output === 'inFlight',
     },
-    whatNeitherAsksMovesRunsNorIsHeldIsFinished: {
+    onPartsExactlyWhenOnlyItsPartsAreAtWork: {
       description:
-        'A run that asks nothing of a person, of which nothing moves, that is not running and that no hold stands on is listed finished',
-      condition: ({ input: [run], output }) => asks(run) || run.moving || run.status === 'running' || held(run) || output === 'finished',
+        'A run is listed on its parts exactly when a join of it waits on them, nobody called it off, it asks nothing of a person, nothing of it moves and no hold stands on it, whatever its status says',
+      condition: ({ input: [run], output }) => is(output, 'onParts') === (joins(run) && !asks(run) && !run.moving && !held(run)),
+    },
+    whatNeitherAsksMovesRunsJoinsNorIsHeldIsFinished: {
+      description:
+        'A run that asks nothing of a person, of which nothing moves, that is not running, that waits on no part and that no hold stands on is listed finished',
+      condition: ({ input: [run], output }) =>
+        asks(run) || run.moving || run.status === 'running' || held(run) || joins(run) || output === 'finished',
     },
     aRunningRunCalledOffIsInFlightUntilItsWaitNeedsAPerson: {
       description:
@@ -97,8 +113,9 @@ const kindOfSpec = spec<(run: StateFacts) => RunState>({
         output === (run.waiting?.waitingOnYou === true || run.holding?.waitingOnYou === true ? 'finished' : 'inFlight'),
     },
     aRunningRunThatAsksNothingIsInFlight: {
-      description: 'A running run nobody called off that asks nothing of a person is listed in flight',
-      condition: ({ input: [run], output }) => run.status !== 'running' || Boolean(run.cancelledAt) || asks(run) || output === 'inFlight',
+      description: 'A running run nobody called off that asks nothing of a person is listed in flight, or on its parts',
+      condition: ({ input: [run], output }) =>
+        run.status !== 'running' || Boolean(run.cancelledAt) || asks(run) || output === 'inFlight' || is(output, 'onParts'),
     },
   },
 });

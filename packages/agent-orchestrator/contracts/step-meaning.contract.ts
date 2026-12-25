@@ -8,7 +8,11 @@
  * comparisons), and a word added to the status had to be found in each. `lost` is a step whose task the engine has no record of: it
  * broke, it stops what follows, and only a fresh session takes it on, since the session to continue was the engine's.
  *
- * The laws name the words through `is`, over plain strings, so they hold the word `lost` before objects' `STEP_STATUSES` carries it.
+ * A join has three words of its own: `joining` while it waits for the runs its split started, `part waiting` while one of them waits on a
+ * person, and `joined` once every one succeeded or was released. A person is asked at `part waiting`, and it breaks nothing: the part's
+ * own run is what a try takes on, so no try of the join is the way on.
+ *
+ * The laws name the words through `is`, over plain strings, so they hold a word before objects' `STEP_STATUSES` carries it.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StepStatus } from '../src/record/record.ts';
@@ -26,8 +30,11 @@ export type StepFollows = 'satisfies' | 'passes' | 'stops' | 'waits';
  */
 export type StepTried = 'session' | 'fresh' | 'check' | 'question';
 
-/** What a step not yet done is busy with: nothing filed yet (`unfiled`), its session (`session`), or its check (`check`). */
-export type StepWork = 'unfiled' | 'session' | 'check';
+/**
+ * What a step not yet done is busy with: nothing filed yet (`unfiled`), its session (`session`), its check (`check`), or, for a join, the
+ * runs its split started (`parts`), which are at work while nothing of its own run is.
+ */
+export type StepWork = 'unfiled' | 'session' | 'check' | 'parts';
 
 /** Where a step stands to its budget: its tries cost its cap or more (`over`), or its harness cut its session at the cap (`cut`). */
 export type StepBudget = 'over' | 'cut';
@@ -86,13 +93,14 @@ const STOPPING: readonly string[] = [
   'failed',
   'stopped',
   'lost',
+  'part waiting',
 ];
 
 const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
   ensures: {
     satisfiesExactlyWhenDone: {
-      description: 'A step after it is filed on it exactly when it was verified, done on its own word, or sent its card',
-      condition: ({ input: [s], output }) => (output.follows === 'satisfies') === is(s, ['verified', 'unverified', 'sent']),
+      description: 'A step after it is filed on it exactly when it was verified, done on its own word, sent its card, or joined its parts',
+      condition: ({ input: [s], output }) => (output.follows === 'satisfies') === is(s, ['verified', 'unverified', 'sent', 'joined']),
     },
     passesExactlyWhenSkipped: {
       description: 'A step after it passes it by exactly when its route was not taken: it neither satisfies nor stops',
@@ -100,7 +108,7 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
     },
     stopsExactlyWhenItBrokeOrAwaitsAPerson: {
       description:
-        'A step after it is stopped exactly when it broke, was lost, or waits on a person: a question, a refused closeout, a gate, its rounds, its budget, a denied call, a failed check',
+        'A step after it is stopped exactly when it broke, was lost, or waits on a person: a question, a refused closeout, a gate, its rounds, its budget, a denied call, a failed check, a part of its split',
       condition: ({ input: [s], output }) => (output.follows === 'stops') === is(s, STOPPING),
     },
     breaksExactlyWhenNoPersonIsAsked: {
@@ -132,7 +140,7 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
       condition: ({ output }) => output.tried === null || output.follows === 'stops',
     },
     atWorkExactlyWhileItWaits: {
-      description: 'A step is at work — unfiled, in its session, or at its check — exactly while what follows waits on it',
+      description: 'A step is at work — unfiled, in its session, at its check, or on its parts — exactly while what follows waits on it',
       condition: ({ output }) => (output.atWork !== null) === (output.follows === 'waits'),
     },
     unfiledIsPending: {
@@ -146,6 +154,10 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
     atItsCheckIsChecking: {
       description: 'At its check exactly when it is checking',
       condition: ({ input: [s], output }) => (output.atWork === 'check') === is(s, ['checking']),
+    },
+    onItsPartsIsJoining: {
+      description: 'On its parts exactly when it is joining: the runs of its split are at work, and nothing of its own run is',
+      condition: ({ input: [s], output }) => (output.atWork === 'parts') === is(s, ['joining']),
     },
     aGateIsAwaitingApproval: {
       description: 'At its gate exactly when it awaits approval, which stops what follows and breaks nothing',

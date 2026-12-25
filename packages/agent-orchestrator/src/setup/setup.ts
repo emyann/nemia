@@ -12,6 +12,7 @@ import type { DutyStanding, SetupFailure, SetupFound, SetupHolds, WorkspaceMoved
 import { dutiesHolding, dutiesIn, dutyAt, dutyServed, dutyWords, isOwed, type DutyTold, type RunDuty } from '../duty/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { retryDelay } from '../workqueue/workqueue.ts';
+import { installsWaited } from '../workspace/index.ts';
 
 /**
  * Where a duty stands, and why: failed while its last failure stands, else done once what it makes is there. Pure.
@@ -53,6 +54,12 @@ const DUTY_NAMES = Object.keys(DUTIES) as DutyName[];
 
 /** The wait after a first failure, doubled for each failure after it. */
 const SETUP_RETRY_MS = 5000;
+
+/**
+ * How soon a pass comes again while a step waits for an install: the engine's feed wakes the run whose install it is, and nothing wakes
+ * another that waits on the same clone's.
+ */
+const INSTALL_WAKE_MS = 5000;
 
 /** The longest wait between two attempts at a duty. */
 const SETUP_RETRY_MAX_MS = 5 * 60_000;
@@ -121,18 +128,20 @@ const askedHolding = (run: Pick<Run, 'duties'>) => dutiesHolding(dutiesIn(run, '
  * When a pass must come again for the setup of steps it was due to file, or null where nothing of it is left to look at: the earliest next
  * attempt at a worktree that failed, or the longest wait from now where that moment is behind and the pass could not take it (a run the
  * limit holds); the moment a program's duty is late; and, while one keeps a step from being filed, the longest wait, since the program that
- * holds it may be gone by then. Pure.
+ * holds it may be gone by then; and soon, while a step waits for an install. Pure.
  * @param run The run, as the pass leaves it.
  * @param due The steps due on the pass.
  * @param now The time now, in milliseconds.
  * @param lateMs How long after its asking a program's duty is late, in milliseconds.
+ * @param installing Whether the pass left something out to wait for an install.
  */
-export const setupWake = (run: Run, due: readonly string[], now: number, lateMs: number) => {
+export const setupWake = (run: Run, due: readonly string[], now: number, lateMs: number, installing: boolean) => {
   const at = due
     .filter((step) => failureOf(run, 'worktree', step) !== undefined)
     .map((step) => nextAttempt(run, step))
     .map((next) => (next > now ? next : now + SETUP_RETRY_MAX_MS));
   if (due.length && askedHolding(run).length) at.push(now + SETUP_RETRY_MAX_MS);
+  if (installing) at.push(now + INSTALL_WAKE_MS);
   const late = dutyAt(dutiesIn(run, 'setup'), now, [lateMs]);
   if (late !== null) at.push(late);
   return at.length ? Math.min(...at) : null;
@@ -170,6 +179,8 @@ export const SETUP_WAIT = 'waiting on setup';
 /** What a person reads of a duty that is not done and did not fail, by why. */
 const pendingWords = (run: Run, duty: DutyName, found: SetupFound) => {
   if (run.cancelledAt) return 'it was cancelled, so nothing more of it runs. Start a new run for more work on it: nemia start';
+  const [install] = duty === 'dependencies' && !run.pruned ? installsWaited(run) : [];
+  if (install) return `its packages are being installed, and its next step waits for them: ae logs ${install.task}`;
   const it = duty === 'worktree' ? 'its worktree' : 'its dependencies';
   if (found === 'yet') return `${it} ${duty === 'worktree' ? 'is' : 'are'} made when its first step starts`;
   if (run.pruned?.artifacts)
@@ -202,9 +213,13 @@ export const setupOf = (run: Run, stands: (workspace: string) => boolean, told: 
 const ownSetup = (run: Run, stands: (workspace: string) => boolean) => {
   if (!isRepositoryRun(run) || !run.isolate) return [];
   const found = foundOf(run, stands);
+  const installing = !run.pruned && !run.cancelledAt && installsWaited(run).length > 0;
   return DUTY_NAMES.map((name) => {
     const failure = run.pruned ? undefined : Object.values(run.setup?.[name] ?? {})[0];
-    const { state, reason } = dutyStanding({ found, failed: failure?.reason ?? null });
+    const { state, reason } = dutyStanding({
+      found: installing && name === 'dependencies' ? 'yet' : found,
+      failed: failure?.reason ?? null,
+    });
     const message = state === 'done' ? null : (failure?.message ?? pendingWords(run, name, found));
     return { name, ...DUTIES[name], state, reason, message } satisfies SetupDuty;
   });

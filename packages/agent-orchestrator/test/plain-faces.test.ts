@@ -18,10 +18,10 @@ const PACKAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRIES = ['src/runner.ts', 'src/run.ts', 'src/workflow.ts'];
 
 /**
- * The functions an entry may export that answer a Promise: `runWith` runs a program over an engine, `runMain` runs the daemon's program
- * until the process stops, and `provisionDeps` is a store's install into a worktree, which reads no engine.
+ * The functions an entry may export that answer a Promise: `runWith` runs a program over an engine, and `runMain` runs the daemon's
+ * program until the process stops.
  */
-const PROMISED = new Set(['runWith', 'runMain', 'provisionDeps']);
+const PROMISED = new Set(['runWith', 'runMain']);
 
 /** The names of the functions each entry in `files` exports whose call answers a Promise, or methods that do, as `entry: name`. */
 const promisedExports = (files: string[]) => {

@@ -5,7 +5,7 @@
  * (`apps/api/src/objects/runs.ts`).
  */
 import { Schema } from 'effect';
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Forbidden, Invalid, listQuery, NotFound, Unjudged, WriteFailed } from './api-errors.ts';
 import { PartialAnswer } from './partial.ts';
 import { Table } from './table.ts';
@@ -21,8 +21,10 @@ import {
   RunCancelled,
   RunConditionWrite,
   RunConditionWritten,
+  ExecStreamEvent,
   RunDutyWrite,
   RunDutyWritten,
+  RunExec,
   RunAssign,
   RunAssigned,
   RunHeld,
@@ -317,6 +319,15 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   }).annotate(
     OpenApi.Description,
     "Answers a duty a program holds in the run's setup or teardown, for the asking it is on: True says it is done, False that it failed and Unknown that it is under way. Taken from the program that declares the duty now and from a person, whose True skips it; refused to anyone else (403), for a duty the run has not (422), and before it is asked or for another asking (409). Answers RunDutyWritten: the duty as it stands.",
+  ),
+  HttpApiEndpoint.post('exec', '/api/namespaces/:namespace/runs/:name/exec', {
+    params: runParams,
+    payload: RunExec,
+    success: HttpApiSchema.StreamSse({ events: ExecStreamEvent }),
+    error: [...runActionErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    "Runs one shell line in a folder of the run, as its checks run: walled, writing that folder alone, with the network and no sign-in. Taken from a person and from a program of the run's factory whose role allows it; refused to anyone else (403), for a folder that is not the run's (422), and while another is at work in the folder or the store is paused (409). Answers server-sent events, each an ExecStreamEvent: what the line prints as it comes, then how it ended. Closing the connection stops it.",
   ),
   HttpApiEndpoint.post('say', '/api/namespaces/:namespace/runs/:name/steps/:step/say', {
     params: runStepParams,

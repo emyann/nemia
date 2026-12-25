@@ -1,7 +1,7 @@
 /**
  * A repository run's step workspaces: the workspace a step runs in, cut by the run's place (`make`, asked off the event loop) and read
  * back only where it was asked for, and the `node_modules` it is given (`workspace.ts` decides, this applies) — after the install of a
- * checkout Nemia cloned is brought current, which nobody else would do (`keepCheckoutInstalled`).
+ * checkout Nemia cloned is brought current, which nobody else would do (`checkoutDue`).
  *
  * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports what the
  * package exports of it. What reads a branch once the run has one — its standing, its diff — is `branches.store.ts`'s, and a step's
@@ -10,10 +10,7 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { Effect, Option, Schema } from 'effect';
-import { INSTALL_ARGS, lastLines } from '../check/index.ts';
 import { isCloneFolder } from '../factory/clones/index.ts';
 import {
   checkoutInstall,
@@ -36,7 +33,6 @@ import { folderPlace, inputsRoot } from '../record/places.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { lstatOf, runsDir } from '../record/record.store.ts';
-import { countSpawn } from '../meter/tally.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { Followed, PlaceRequests } from '../place/place.ts';
 
@@ -54,18 +50,13 @@ export const realRepoOf = (run: Run) => {
   }
 };
 
-/** How long `npm ci` may take in a worktree before the run stops waiting and tells the step. */
-const NPM_CI_TIMEOUT_MS = 10 * 60_000;
-
-const execFileAsync = promisify(execFile);
-
 /**
  * Where the worktree's `package-lock.json` asks for a tree the main checkout does not have on disk, or
  * null when links will do: `lockfileParting`, over a look at each package path the lockfile names. A package path that climbs out of the
  * repository (a `file:../` dependency's packages) parts: the plan never makes one in the worktree.
  *
  * A main checkout with no `node_modules` has no tree to part from and none to link — a clone Nemia keeps is installed before this is
- * asked (`keepCheckoutInstalled`), so that is a person's checkout nobody installed, or a clone whose install failed — so its lockfile is
+ * asked (`checkoutDue`), so that is a person's checkout nobody installed, or a clone whose install failed — so its lockfile is
  * compared byte for byte instead: a different one is installed in the worktree, and the same one leaves nothing to provision. A worktree
  * without a lockfile parts only from a main checkout that has one — a repository without one is not npm's, and links are all there is.
  * @param mainRoot The main checkout's root folder.
@@ -121,49 +112,36 @@ export type CheckoutKept =
   | { readonly kept: 'failed'; readonly because: string; readonly error: string };
 
 /**
- * A checkout Nemia cloned for the store `home`, installed when `checkoutInstall` says it is due — read from the disk at each call, never
- * remembered — so the worktrees cut from it are hardlinked from a current tree rather than each paying an `npm ci`, and one cut from a
- * clone nobody installed is not left with none. `npm install --no-save` (`INSTALL_ARGS`), never `npm ci`, which would empty the tree
- * under a check or a session running in the clone; npm replaces packages by rename, so a worktree cut before keeps the files it was cut
- * with. A person's checkout is never written. It does not throw: a failed install is said, and tried again at the next cut.
+ * Whether the checkout of a clone Nemia keeps for the store `home` is due an install (`checkoutInstall`), read from the disk at each call,
+ * so the worktrees cut from it are hardlinked from a current tree rather than each paying an `npm ci`. The install itself is a task the
+ * pass files (`install.verb.ts`): `npm install --no-save` (`INSTALL_ARGS`), never `npm ci`, which would empty the tree under a check or a
+ * session running in the clone; npm replaces packages by rename, so a worktree cut before keeps the files it was cut with. A person's
+ * checkout is never due one.
  * @param home The store's root folder.
  * @param repo The repository's checkout folder.
  */
-export async function keepCheckoutInstalled(home: string, repo: string) {
+export function checkoutDue(home: string, repo: string) {
   const tree = fs.statSync(path.join(repo, 'node_modules'), { throwIfNoEntry: false })?.isDirectory() ?? false;
-  const due = checkoutInstall({
+  return checkoutInstall({
     cloned: isCloneFolder(home, repo),
     lockfile: fs.statSync(path.join(repo, 'package-lock.json'), { throwIfNoEntry: false })?.isFile() ?? false,
     tree,
     parting: tree ? checkoutParts(repo) : null,
   });
-  if (!due.due) return { kept: 'untouched' } satisfies CheckoutKept;
-  try {
-    countSpawn();
-    await execFileAsync('npm', [...INSTALL_ARGS], { cwd: repo, timeout: NPM_CI_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
-    return { kept: 'installed', because: due.because } satisfies CheckoutKept;
-  } catch (err) {
-    const { stderr, message } = err as { stderr?: string; message?: string };
-    return {
-      kept: 'failed',
-      because: due.because,
-      error: lastLines(stderr?.trim() ? stderr : (message ?? String(err)), 10),
-    } satisfies CheckoutKept;
-  }
 }
 
 /**
  * What the run's log says of a checkout's own install: nothing where it was left as it was. Pure.
  * @param repo The repository's checkout folder, said in the note.
- * @param kept What came of the checkout's install (`keepCheckoutInstalled`).
+ * @param kept What came of the checkout's install.
  */
-function keptNotes(repo: string, kept: CheckoutKept) {
+export function keptNotes(repo: string, kept: CheckoutKept) {
   const why = (because: string) =>
     because === 'node_modules' ? 'it had no node_modules' : `its package-lock.json asks for ${because}, which its node_modules lacks`;
   if (kept.kept === 'installed') return [`node_modules: ${repo} installed with npm install --no-save — ${why(kept.because)}`];
   if (kept.kept === 'failed')
     return [
-      `node_modules: ${repo} not installed — ${why(kept.because)}, and npm said: ${kept.error.split('\n').at(-1)}; the next cut tries again`,
+      `node_modules: ${repo} not installed — ${why(kept.because)}, and npm said: ${kept.error.split('\n').at(-1)}; the next filing that needs it tries again`,
     ];
   return [];
 }
@@ -310,21 +288,23 @@ function hardlinkTree(from: string, to: string) {
 }
 
 /**
- * Give a worktree a `node_modules` of its own: `depsPlan`'s links and hardlinked packages, or `npm ci` when its lockfile differs.
+ * Give a worktree a `node_modules` of its own: `depsPlan`'s links and hardlinked packages, or the answer that an install is `due` when its
+ * lockfile differs, which this never runs: an install runs the branch's own scripts, so the pass files it behind the wall
+ * (`install.verb.ts`).
  *
  * A worktree holds tracked files only, so without this a step that runs the tests fails on its first
  * command through no fault of its own. It is never one link to the main checkout's whole tree, which would
  * test a branch against main's workspace packages and hide a dependency the branch added. Hardlinks cost
  * no install, and keep every path inside the worktree, where a fenced step may read it; when the worktree's
- * `package-lock.json` asks for packages main has not installed they would be the wrong tree, so `npm ci`
- * installs one here, which the step is told (`depsLines`). Where a hardlink cannot be made — the store on
+ * `package-lock.json` asks for packages main has not installed they would be the wrong tree, so nothing
+ * is made and `because` names the first package path they part at. Where a hardlink cannot be made — the store on
  * another filesystem — main's packages are linked, and the answer is `linked` with why: met by this call,
  * or read off a link an earlier pass left, after which every package left to make is linked too.
  *
  * Idempotent, so a pass that died halfway can run it again and a second call changes nothing: a tree npm
  * installed (it has `.package-lock.json`, which the plan never makes) is left alone here, and so is a
  * `node_modules` that is one link — a tree whose lockfile has moved past it is cleared first, before a filing, by
- * `keepWorktreeInstalled`, and then provisioned here as a new one; a tree the plan made gains only what it lacks, and
+ * the pass (`clearDeps`), and then provisioned here as a new one; a tree the plan made gains only what it lacks, and
  * nothing already there is replaced or added to. A package is made under a dot name beside its place and
  * renamed into it whole, so one a pass died making is never taken for a package, and is made again. It
  * writes nothing under the main checkout. It does not throw: a tick that threw here would throw on every
@@ -332,25 +312,13 @@ function hardlinkTree(from: string, to: string) {
  * @param mainRoot The main checkout's root folder, whose packages are linked.
  * @param worktree The worktree's root folder, whose `node_modules` is made.
  */
-export async function provisionDeps(mainRoot: string, worktree: string) {
+export function provisionDeps(mainRoot: string, worktree: string) {
   const modules = path.join(worktree, 'node_modules');
   if (lstatOf(modules)?.isSymbolicLink()) return { tree: 'shared' } satisfies Provisioned;
   if (lstatOf(path.join(modules, '.package-lock.json'))) return { tree: 'own', installed: false } satisfies Provisioned;
 
-  if (lockfileParts(mainRoot, worktree)) {
-    try {
-      countSpawn();
-      await execFileAsync('npm', ['ci', '--no-audit', '--no-fund'], {
-        cwd: worktree,
-        timeout: NPM_CI_TIMEOUT_MS,
-        maxBuffer: 64 * 1024 * 1024,
-      });
-      return { tree: 'own', installed: true } satisfies Provisioned;
-    } catch (err) {
-      const { stderr, message } = err as { stderr?: string; message?: string };
-      return { tree: 'failed', error: lastLines(stderr?.trim() ? stderr : (message ?? String(err)), 10) } satisfies Provisioned;
-    }
-  }
+  const because = lockfileParts(mainRoot, worktree);
+  if (because) return { tree: 'due', because } as const;
 
   const listing = listDeps(path.join(mainRoot, 'node_modules'));
   if (!listing) return { tree: 'absent' } satisfies Provisioned;
@@ -478,7 +446,7 @@ export async function emptyClearing(home: string) {
 }
 
 /**
- * What a filing in a worktree did to its `node_modules` (`keepWorktreeInstalled`): provisioned where it had none, or cleared and
+ * What a filing in a worktree did to its `node_modules` (`install.verb.ts`): provisioned where it had none, or cleared and
  * provisioned again where its lockfile parted from it (`because`, where), with the checkout's own install beside it and what the tree
  * turned out to be.
  */
@@ -491,15 +459,11 @@ export type Reinstalled = {
 };
 
 /**
- * One of run `runId`'s worktrees, its `node_modules` brought to what its `package-lock.json` names before a step, a try, a round or a
- * check is filed in it: read from the disk at each call, never from what the cut left (`worktreeParts`), and decided by `worktreeDeps`.
- * Where it is due, a tree it has is cleared, and the worktree is provisioned as a cut provisions one: the checkout of a clone Nemia keeps
- * brought current first (`keepCheckoutInstalled`), then hardlinked from it, or `npm ci` where it does not have what the lockfile asks for
- * (`provisionDeps`). Undefined where nothing was due.
+ * What is due to the `node_modules` of one of run `runId`'s worktrees before a step, a try, a round or a check is filed in it: read from
+ * the disk at each call, never from what the cut left (`worktreeParts`), and decided by `worktreeDeps`. Undefined where nothing is.
  *
- * Only a worktree under the store's `worktrees/<run>/`, and neither the repository's checkout nor a folder inside it, is ever written; a
- * `node_modules` that is one link (`shared`) is left as it is. It does not throw: a failed install is said in `deps`, and tried again
- * at the next filing.
+ * Only a worktree under the store's `worktrees/<run>/`, and neither the repository's checkout nor a folder inside it, is ever due
+ * anything; a `node_modules` that is one link (`shared`) is left as it is.
  * @param home The store's root folder.
  * @param runId The run's id, whose `worktrees/<run>/` alone is written.
  * @param repo The repository's checkout folder.
@@ -507,34 +471,17 @@ export type Reinstalled = {
  * @param absentOnly Whether to act only where the worktree has no `node_modules`, as for a session held open that is answered: a tree it
  *   has is never cleared under it, and one a daemon's sweep cleared is provisioned again.
  */
-export async function keepWorktreeInstalled(home: string, runId: string, repo: string, worktree: string, absentOnly = false) {
+export function worktreeDue(home: string, runId: string, repo: string, worktree: string, absentOnly = false) {
   const modules = lstatOf(path.join(worktree, 'node_modules'));
   const tree = !modules ? 'none' : modules.isSymbolicLink() ? 'shared' : 'own';
-  if (absentOnly && tree !== 'none') return undefined satisfies Reinstalled | undefined;
+  if (absentOnly && tree !== 'none') return undefined;
   const due = worktreeDeps({
     ours: isRunWorktree(home, runId, repo, worktree),
     lockfile: fs.statSync(path.join(worktree, 'package-lock.json'), { throwIfNoEntry: false })?.isFile() ?? false,
     tree,
     parting: tree === 'own' ? worktreeParts(worktree) : null,
   });
-  if (due.act === 'keep') return undefined satisfies Reinstalled | undefined;
-  const began = Date.now();
-  if (due.act === 'reprovision') {
-    try {
-      await clearDeps(home, worktree);
-    } catch (err) {
-      return {
-        ...due,
-        kept: { kept: 'untouched' },
-        deps: { tree: 'failed', error: (err as Error).message },
-        ms: Date.now() - began,
-      } satisfies Reinstalled | undefined;
-    }
-  }
-  const kept = await keepCheckoutInstalled(home, repo);
-  const provisioned = await provisionDeps(repo, worktree);
-  const deps: Provisioned = kept.kept === 'failed' && provisioned.tree === 'absent' ? { tree: 'failed', error: kept.error } : provisioned;
-  return { ...due, kept, deps, ms: Date.now() - began } satisfies Reinstalled | undefined;
+  return due.act === 'keep' ? undefined : due;
 }
 
 /** Whether `worktree` lies, by real path, under the store's `worktrees/<runId>/`, and is neither `repo` nor inside it. */
@@ -549,26 +496,31 @@ function isRunWorktree(home: string, runId: string, repo: string, worktree: stri
 }
 
 /**
- * What the run's log says of a worktree's `node_modules` brought to its lockfile before a filing (`keepWorktreeInstalled`): that it was
- * provisioned again and where its lockfile parted from it, or that it had none; in each, the seconds it took, then the checkout's own
- * install and the tree's notes as a cut says them. Pure.
+ * What the run's log says of a worktree's `node_modules` brought to its lockfile before a filing: that it was provisioned again and where
+ * its lockfile parted from it, or that it had none, which goes unsaid of one just cut; in each, the seconds it took, then the checkout's
+ * own install and the tree's notes; the tree's notes alone where nothing was due. Pure.
  * @param repo The repository's checkout folder, said in the notes.
- * @param r What came of the worktree's `node_modules` (`keepWorktreeInstalled`).
+ * @param tree What was done to the tree (`again`), and what it turned out to be.
+ * @param cut Whether the worktree was cut on this pass's way to the filing, so that having no tree is no news.
  */
-export function reinstalledNotes(repo: string, r: Reinstalled) {
-  const seconds = (r.ms / 1000).toFixed(1);
-  return [
-    ...(r.act === 'reprovision'
-      ? [`node_modules: provisioned again in ${seconds} s — its package-lock.json asks for ${r.because}, which its node_modules lacked`]
-      : [`node_modules: provisioned in ${seconds} s — it had none`]),
-    ...keptNotes(repo, r.kept),
-    ...depsNotes(r.deps),
-  ];
+export function provisionedNotes(repo: string, tree: { readonly again?: Reinstalled; readonly deps?: Provisioned }, cut = false) {
+  const { again, deps } = tree;
+  if (again === undefined) return deps === undefined ? [] : depsNotes(deps);
+  const seconds = (again.ms / 1000).toFixed(1);
+  const first =
+    again.deps.tree === 'failed' || again.deps.tree === 'absent' || (cut && again.act === 'provision')
+      ? []
+      : again.act === 'reprovision'
+        ? [
+            `node_modules: provisioned again in ${seconds} s — its package-lock.json asks for ${again.because}, which its node_modules lacked`,
+          ]
+        : [`node_modules: provisioned in ${seconds} s — it had none`];
+  return [...first, ...keptNotes(repo, again.kept), ...depsNotes(again.deps)];
 }
 
 /**
  * A step's workspace as it was made: where, on what line of work, the paths its merge left conflicted with the place's words for seeing
- * them (`say.conflicts`), only where there are some, its dependencies, and notes.
+ * them (`say.conflicts`), only where there are some, its dependencies once the pass has read them (`treeFor`), and notes.
  */
 export type Cut = {
   readonly workspace: string;
@@ -656,6 +608,20 @@ const followedBy = Effect.fn('followedBy')(function* (place: Place, repo: string
 });
 
 /**
+ * Where a ready step will work once its workspace is made: the workspace it continues in, or the path its own is cut at; undefined where
+ * the parent it continues has none.
+ * @param home The store's root folder.
+ * @param run The run.
+ * @param frozen The run's steps.
+ * @param routed The ready step.
+ */
+export const workspaceAt = (home: string, run: Run, frozen: readonly StepSpec[], routed: StepSpec) => {
+  const { steps, step } = ranShape(run, frozen, routed);
+  const plan = workspacePlan(steps, step);
+  return plan.kind === 'inherit' ? run.steps[plan.from]?.workspace : path.join(home, 'worktrees', run.id, cutName(frozen, routed));
+};
+
+/**
  * The workspace a step runs in, made real: `{ cut }`, or `{ uncut }` with why, for the run's log, when the place made none.
  *
  * A folder run's steps work in folders the run makes, and nothing here is git's (`places.store.ts`). Without
@@ -669,11 +635,8 @@ const followedBy = Effect.fn('followedBy')(function* (place: Place, repo: string
  * concurrent steps from editing the same directory. A workspace already cut is taken up where it stands, by the place. Where the run was
  * handed files or cards (`inputsGiven`), the place is asked to copy the run's `inputs/` into the workspace too, at `given/inputs`, anew on
  * every cut, a take-up included, out of what a hand-off commits; a step that continues a worktree finds the copy its cut made. A merge that
- * conflicts is left conflicted, its paths answered (`conflicts`) for the step's brief: resolving it is the job. The dependencies are
- * provisioned after, in the workspace the place made, on the merged tree and its lockfile — once a checkout Nemia cloned has its own
- * install brought current (`keepCheckoutInstalled`), so they are hardlinked from it; a clone whose install failed and has no tree to
- * link gives the step `failed`, which its brief says, rather than nothing. A workspace already cut, and one a step inherits, is read
- * against its lockfile first, and provisioned again where they part (`keepWorktreeInstalled`).
+ * conflicts is left conflicted, its paths answered (`conflicts`) for the step's brief: resolving it is the job. Its dependencies are the
+ * caller's to give, on the merged tree and its lockfile (`treeFor`).
  *
  * Before any of it, a run that cuts worktrees has its place bring the repository's checkout up to its remote (`follow`): the base a step
  * merges (`main-worktree/HEAD` in git's words) is then the remote's, whoever merged into it, and a checkout that cannot be moved is left
@@ -703,17 +666,10 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
   const followed = yield* followedBy(place, run.repo);
   if (plan.kind === 'inherit') {
     const parent = of(plan.from);
-    const again = yield* Effect.promise(() => keepWorktreeInstalled(home, run.id, run.repo, parent.workspace));
-    return cut({
-      workspace: parent.workspace,
-      branch: parent.branch,
-      ...(again ? { deps: again.deps } : {}),
-      notes: [...followed, ...(again ? reinstalledNotes(run.repo, again) : [])],
-    });
+    return cut({ workspace: parent.workspace, branch: parent.branch, notes: followed });
   }
   const to = inputsGiven(run);
   const cutAt = path.join(home, 'worktrees', run.id, cutName(frozen, routed));
-  const tookUp = fs.existsSync(cutAt);
   const asked = yield* madeBy(place, {
     repo: run.repo,
     at: cutAt,
@@ -725,22 +681,11 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
   });
   if (!('made' in asked)) return asked;
   const { made } = asked;
-  const again = yield* Effect.promise(() => keepWorktreeInstalled(home, run.id, run.repo, made.workspace));
-  const kept = again?.kept ?? (yield* Effect.promise(() => keepCheckoutInstalled(home, run.repo)));
-  const provisioned = again?.deps ?? (yield* Effect.promise(() => provisionDeps(run.repo, made.workspace)));
-  const deps: Provisioned = kept.kept === 'failed' && provisioned.tree === 'absent' ? { tree: 'failed', error: kept.error } : provisioned;
   return cut({
     workspace: made.workspace,
     branch: made.branch,
     ...(made.conflicts.length ? { merge: { conflicts: made.conflicts, say: place.declared.say.conflicts } } : {}),
-    deps,
-    notes: [
-      ...followed,
-      ...made.notes,
-      ...(again && (again.act === 'reprovision' || tookUp)
-        ? reinstalledNotes(run.repo, again)
-        : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
-    ],
+    notes: [...followed, ...made.notes],
   });
 });
 

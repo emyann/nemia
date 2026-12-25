@@ -273,6 +273,12 @@ const Unassigned = Schema.Struct({
 });
 
 /**
+ * An install a run waited on: its task, which another run may have filed for a clone both need; how many of that folder the run filed
+ * itself, which numbers the next one; whether a pass has told its end; and what made it due.
+ */
+const Install = Schema.Struct({ task: Schema.String, filed: Schema.Finite, told: Schema.Boolean, because: Schema.String });
+
+/**
  * The last failure of a duty of a run's setup, by the step it was done for: why, in words, when, how many times in a row, and the worktree
  * it was done on, absent where none was made yet.
  */
@@ -558,6 +564,11 @@ const runFields = {
    * stands is worked out on each read and never written. Absent where nothing failed.
    */
   setup: Schema.optional(Schema.Struct({ worktree: Schema.optional(SetupFailures), dependencies: Schema.optional(SetupFailures) })),
+  /**
+   * The last install of each folder's dependencies the run waited on (`src/workspace/install.ts`), by the folder: its worktrees, and its
+   * repository's checkout where Nemia keeps the clone. Written by the pass that filed or read it. Absent where none was ever due.
+   */
+  installs: Schema.optional(Schema.Record(Schema.String, Install)),
   /**
    * The approvals whose gate wait the tick has put into the metrics (`gateWaits`), by step and try: each written by the pass that read the
    * approval first, so a pass after a restart, which reads the same approval, emits none again. `[]` on a run started with it; absent on a

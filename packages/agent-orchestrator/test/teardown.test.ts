@@ -19,6 +19,7 @@ import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { clockAt, steeredClock } from './steered.ts';
+import { runCache } from '../src/record/places.store.ts';
 import type { PlaceOutcome, PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, CONDITION, decideRun, OWNER, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';
@@ -343,6 +344,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     const tip = world().tip(repo, branch);
     const result = await resultOf(id);
     assert.ok(fs.existsSync(wt), 'landed, its worktree is still there: no pass removes it');
+    fs.mkdirSync(path.join(runCache(ROOT, id), 'npm'), { recursive: true });
     assert.deepEqual((await served(id))?.duties, [
       { name: 'worktree', holder: 'nemia', required: true, state: 'pending', reason: 'NotAsked', message: null },
     ]);
@@ -350,6 +352,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     const done = await sweep();
 
     assert.deepEqual([done.freed, gone(id)], [[id], true]);
+    assert.equal(fs.existsSync(runCache(ROOT, id)), false, 'what its walled commands cached goes with it');
     assert.deepEqual(
       runRecord(ROOT, id).pruned?.worktrees.map((w) => [w.path, w.bytes > 0]),
       [[wt, true]],

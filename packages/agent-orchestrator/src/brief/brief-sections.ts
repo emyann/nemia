@@ -27,7 +27,7 @@ import { modeWord, type Retry, type RetryAsk, type RetryMode } from '../retry/in
 import { refusalSection, refusalsSection, type CheckRefusal, type Verdict } from '../check/index.ts';
 import { saidBy, type Said } from '../say/say.ts';
 import { loopSpan, upstreamOf } from '../workflow/index.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { gateChanges, NOT_JUDGED, widensOf, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { heldLater } from '../round/round.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';

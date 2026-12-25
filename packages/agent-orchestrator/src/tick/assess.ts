@@ -23,7 +23,7 @@ import { hasStarted } from '../wait/wait.ts';
 import { needsWaited, type NeedHeld, type NeedWaited } from '../needs/index.ts';
 import { gateChanges } from '../gate-changes/gate-changes.ts';
 import { sentUnderHold } from '../step-asks/step-asks.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { stepChecksDue } from '../check/index.ts';
 
 export type Assessment = {

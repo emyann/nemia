@@ -4,8 +4,8 @@ metadata:
   name: github-landing
   description: Lands each change of build and quick on GitHub. A program pushes the implement step's branch and opens its pull request with gh's sign-in on the host, CI judges it, and a landing program merges it, with no session.
 spec:
-  version: 2.5.1
-  needs: { template: { name: sdlc, version: ">=20.5 <21" } }
+  version: 2.6.0
+  needs: { template: { name: sdlc, version: ">=20.9 <21" } }
   settings:
     ciCheck:
       type: string
@@ -19,7 +19,7 @@ spec:
       group: Landing
     landingRefresh:
       type: string
-      description: "A command of the factory's own that derives files of its own from the tree (a version, a digest), which the ci-watch program also runs where an implement step's pull request conflicts with its base (a conflict only in landingDerives costs the try nothing), and which the landing program runs where the run's branch lacks the base (it merges the base into a branch that lacks it and pushes the merge whether or not this is set, so CI judges the tree that lands, and runs this on top of that merge): the landing merges the base into the branch in the run's worktree, runs it there from the worktree's root with the merge in progress, and pushes the result for CI to judge, the condition ci then judging that head, and the landing program merging it once CI is green there. It resolves and git adds each file it derives, changes nothing else, and exits non-zero naming the fix where it cannot. A merge that differs from git's plain merge outside landingDerives is refused. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) derives nothing: the base is still merged into a branch that lacks it and pushed, and a conflict outside landingDerives goes back to the implementer to merge the base, twice at most counted with the reds sent back, then to a person."
+      description: "A command of the factory's own that derives files of its own from the tree (a version, a digest), which the ci-watch program also runs where an implement step's pull request conflicts with its base (a conflict only in landingDerives costs the try nothing), and which the landing program runs where the run's branch lacks the base (it merges the base into a branch that lacks it and pushes the merge whether or not this is set, so CI judges the tree that lands, and runs this on top of that merge): the landing merges the base into the branch in the run's worktree, runs it there from the worktree's root with the merge in progress, and pushes the result for CI to judge, the condition ci then judging that head, and the landing program merging it once CI is green there. It resolves and git adds each file it derives, changes nothing else, and exits non-zero naming the fix where it cannot. It runs what the branch holds, so it runs behind the wall by nemia exec, never as the program: it writes the worktree and a cache of the run's own, reaches the network, and has no sign-in and an empty home, so a private registry's sign-in must be in the repository or the worktree. A merge that differs from git's plain merge outside landingDerives is refused. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) derives nothing: the base is still merged into a branch that lacks it and pushed, and a conflict outside landingDerives goes back to the implementer to merge the base, twice at most counted with the reds sent back, then to a person."
       default: ""
       group: Landing
     landingDerives:
@@ -29,7 +29,7 @@ spec:
       group: Landing
     landingInstall:
       type: string
-      description: "A command of the factory's own that installs the repository's dependencies as the merged tree names them, which the landing program and the ci-watch program run where it refreshes a branch that lacks the base: from the worktree's root, with the merge of the base in progress, after the merge and before landingRefresh, on every refresh, the two sharing one time bound. Without it the refresh runs on what the worktree had installed, the branch's dependencies, or none at all in a scratch worktree where no worktree has the branch checked out. It changes no tracked file, and exits non-zero naming the fix where it cannot: a failed install is refused and the merge taken back, nothing pushed. Read only where landingRefresh is set. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) installs nothing."
+      description: "A command of the factory's own that installs the repository's dependencies as the merged tree names them, which the landing program and the ci-watch program run where it refreshes a branch that lacks the base: from the worktree's root, with the merge of the base in progress, after the merge and before landingRefresh, on every refresh, for five minutes at most. It runs what the branch holds, so it runs behind the wall by nemia exec, never as the program: it writes the worktree and a cache of the run's own, reaches the network, and has no sign-in and an empty home, so a private registry's sign-in must be in the repository or the worktree. Without it the refresh runs on what the worktree had installed, the branch's dependencies, or none at all in a scratch worktree where no worktree has the branch checked out. It changes no tracked file, and exits non-zero naming the fix where it cannot: a failed install is refused and the merge taken back, nothing pushed. Read only where landingRefresh is set. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) installs nothing."
       default: ""
       group: Landing
     landingParallel:

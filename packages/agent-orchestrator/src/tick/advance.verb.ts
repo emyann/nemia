@@ -10,7 +10,7 @@ import { RunId } from '../record/record.model.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';
 import { Clock, Effect } from 'effect';
-import { EngineService, denialText, over, type Engine, type TaskView } from '../runtime-client.ts';
+import { asked, EngineService, denialText, over, type Engine, type TaskView } from '../runtime-client.ts';
 import { wordFeed } from '../feed/word-feed.verb.ts';
 import type { StepSpec } from '../workflow.ts';
 import { folderPlace } from '../record/places.store.ts';
@@ -24,13 +24,13 @@ import { readAsks } from '../step-asks/asks-read.verb.ts';
 import { stepStatus } from '../status/status.ts';
 import { cardKey, hasStarted, heldFor, holdLifts, runReady, waitsOf, type ParentRun, type Wait } from '../wait/wait.ts';
 import { behindNow, followPass, passRevisions, pinPass, pinsWritten, type PinnedPass } from '../revisions/pin.verb.ts';
-import { handOffDue } from '../workspace/workspace.ts';
+import { handOffDue, installsWaited, ownInstallTasks } from '../workspace/index.ts';
 import { filesDue } from '../artifacts/artifacts.ts';
 import { inParts } from '../brief/index.ts';
 import { assess, setupSteps, type Assessment } from './assess.ts';
 import { dutyLateMs } from '../duty/duty.verb.ts';
 import { setupWake } from '../setup/index.ts';
-import { setUp } from '../setup/setup.verb.ts';
+import { installsAwaited, setUp } from '../setup/setup.verb.ts';
 import type { FeedWords } from '../feed/index.ts';
 import { pauseAsksVoid } from '../retry/index.ts';
 import { runsDir } from '../record/record.store.ts';
@@ -226,9 +226,8 @@ export const advancePass = Effect.fn('advancePass')(
     );
     const { followed, pinned, ...due } = yield* followedDue(ran, took, assessed, admission, revisions);
 
-    const notes: string[] = [...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes, ...lift.notes, ...closeNotes];
-    notes.unshift(...took.notes);
-    notes.push(...followed.notes);
+    const notes: string[] = [...took.notes, ...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes];
+    notes.push(...lift.notes, ...closeNotes, ...followed.notes);
     const f: Filing = {
       e: { ...e, file: (spec) => e.file(inParts(spec)) },
       run: ran,
@@ -237,10 +236,11 @@ export const advancePass = Effect.fn('advancePass')(
       mayFile: mayFileOf(ran),
       maySend: maySendOf(ran),
       notes,
+      trees: new Map(),
       heads,
       home,
     };
-    const setupBefore = ran.setup;
+    const before = [ran.setup, ran.installs];
     const set = yield* setUp(f, { tries: due.retry, rounds: due.round, checks: assessed.check, ready: due.ready });
     const { tried, rechecked } = yield* fileTries(f, set.tries);
     const looped = yield* fileRounds(f, set.rounds);
@@ -252,7 +252,7 @@ export const advancePass = Effect.fn('advancePass')(
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, marked.length, timed].some(Boolean) ||
       Boolean(settled.marks.settlesCounted) ||
-      ran.setup !== setupBefore;
+      [ran.setup, ran.installs].some((now, i) => now !== before[i]);
     yield* pinsWritten(ran, pinned, wrote, {
       asks,
       rounds: roundAsks,
@@ -266,7 +266,7 @@ export const advancePass = Effect.fn('advancePass')(
       acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
       tipped,
       openWait: [...asking.values()].some((gate) => gate.waits > 0),
-      setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis, yield* dutyLateMs),
+      setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis, yield* dutyLateMs, installsAwaited(f)),
     });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
@@ -387,19 +387,32 @@ const maySendOf = (run: Run) => {
   return held?.gate ? mayFileOf(run, held) : mayFileOf(run);
 };
 
+/** Stop each install a cancelled run filed itself and still waits on; one another run filed is that run's. Whether any was asked. */
+const stopInstalls = Effect.fnUntraced(function* (e: Engine, run: Run) {
+  const own = new Set(ownInstallTasks(run));
+  let stopped = false;
+  for (const { task } of installsWaited(run).filter((install) => own.has(install.task))) {
+    const { state } = yield* asked('view', e.view(task));
+    if (!state.brief || state.settled || state.stopRequested) continue;
+    yield* stopAsked(e, task);
+    stopped = true;
+  }
+  return stopped;
+});
+
 /**
  * Stop a cancelled run's tasks in flight, those a pass filed and never wrote down included (`readAndAdopt` put them on the record): none
  * the engine was already asked to stop. A
  * stop the engine refuses (`stopAsked`) is one of a task that settled or was asked to stop since this pass read it: nothing left to do.
  */
 const stopCancelled = Effect.fnUntraced(function* (e: Engine, run: Run, r: RunRead) {
-  let asked = false;
+  let stopped = yield* stopInstalls(e, run);
   for (const { taskId } of inFlight(run, r.phaseOf)) {
     if (r.views.get(taskId)?.state.stopRequested) continue;
     yield* stopAsked(e, taskId);
-    asked = true;
+    stopped = true;
   }
-  return asked;
+  return stopped;
 });
 
 /**

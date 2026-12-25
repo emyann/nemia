@@ -12,7 +12,7 @@ import type { Run } from '../record/record.ts';
 import { hasGate } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { producerOf, type StepSpec } from '../step/step.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
+import { downstreamOf } from '../workspace/index.ts';
 import { changesOf, type ChangeEntry, type ProposalItem } from '../changes/index.ts';
 
 /**

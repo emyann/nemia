@@ -14,7 +14,7 @@ import { standing, type Round, type RoundAsk, type SpendOf } from '../status/sta
 import { gated, heldOn, holdWord } from '../wait/wait.ts';
 import { assess, type Assessment } from '../tick/assess.ts';
 import { spentRoundAsks } from '../round/round.ts';
-import { inside } from '../workspace/workspace.ts';
+import { inside } from '../workspace/index.ts';
 import path from 'node:path';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Held } from '../place/place.ts';

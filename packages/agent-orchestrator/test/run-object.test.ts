@@ -247,8 +247,7 @@ test('a lane into a node that starts a run for each part says how many its maker
   const { id } = await runPlaced(startRun({ brief: 'split me', repo, workflowDir: dir, gates: ['plan'] }));
   await advanced(id);
 
-  /** The lane into `ship`, as the run's page is served it and as a list of runs is. */
-  const lanes = async () =>
+  const pageAndListLanes = async () =>
     Promise.all(
       [false, true].map(async (listed) => {
         const answer = await viaRoot(runObject(runRecord(ROOT, id), { memo: { said: new Map() }, listed }));
@@ -257,13 +256,13 @@ test('a lane into a node that starts a run for each part says how many its maker
       }),
     );
   const lane = { from: 'plan', to: 'ship', kind: 'after', field: 'parts' };
-  assert.deepEqual(await lanes(), [lane, lane], 'no count before the maker signs off');
+  assert.deepEqual(await pageAndListLanes(), [lane, lane], 'no count before the maker signs off');
 
   const part = (name: string) => ({ name, title: `area: ${name}`, brief: `Do ${name}.`, after: [] });
   engine().settle(`${id}-plan`, 'succeeded', { closeout: { ...SIGNED, parts: [part('first'), part('second')] } });
   await advanced(id);
   assert.equal((await statusOf(id, 'ship')).sent, undefined, 'the gate holds the node');
-  assert.deepEqual(await lanes(), [
+  assert.deepEqual(await pageAndListLanes(), [
     { ...lane, count: 2 },
     { ...lane, count: 2 },
   ]);
@@ -272,7 +271,7 @@ test('a lane into a node that starts a run for each part says how many its maker
   await advanced(id);
   const sent = (await statusOf(id, 'ship')).sent;
   assert.ok(sent && 'runs' in sent && sent.runs.length === 2);
-  assert.deepEqual((await lanes())[0], { ...lane, count: 2 });
+  assert.deepEqual((await pageAndListLanes())[0], { ...lane, count: 2 });
 });
 
 test('the sub-resources of a step: its tries, one, its closeout and what it was told; an unknown step or try refused', async () => {

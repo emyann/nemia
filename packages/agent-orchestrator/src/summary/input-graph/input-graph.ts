@@ -88,7 +88,9 @@ export const laneField: LaneField = (read, lane) => {
   return !lane.waitsOnMaker && lane.followsMaker ? read.field : null;
 };
 
-/** The field a node reads from another's closeout, by its `forEach:` or its table's `from:` (`<thing>.<field>`); null where it reads none. */
+/**
+ * The field a node reads from another's closeout, by its `forEach:` or its table's `from:` (`<thing>.<field>`); null where it reads none.
+ */
 const fieldReadBy = (step: GraphStep, steps: readonly GraphStep[]) => {
   const ref = step.forEach ?? (step.route?.kind === 'table' ? step.route.from : undefined);
   if (ref === undefined || !ref.includes('.')) return null;
@@ -141,7 +143,8 @@ const loopEdge = (step: GraphStep, to: string) =>
  *
  * `roots` are the steps with no `after`, in the workflow's order. An `after` edge per step a step waits on (a `route` edge per route
  * of the condition it waits on that starts it), a `consumes` edge per handoff it is handed, a `loop` edge from each looping
- * step back to its target, in that order per step, the `after` and `route` edges with what they hand on (`handedTo`); and `nodes`, every step with its kind (`nodeOf`). Only
+ * step back to its target, in that order per step, the `after` and `route` edges with what they hand on (`handedTo`); and `nodes`,
+ * every step with its kind (`nodeOf`). Only
  * between the steps given: an `after`, `consumes:` or `loop:` naming anything else, or the step itself, draws nothing and makes no
  * root of the step — which on a workflow `validate` accepts never happens, and on a record edited by hand keeps every step
  * reachable from the card. A loop that does not say how many rounds runs the default (`DEFAULT_ROUNDS`), as `capOf` in

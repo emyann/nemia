@@ -238,7 +238,6 @@ test('a condition: a route edge per route that starts a node in place of the aft
 });
 
 describe('a lane says the field its node reads, and on a run how many items the list holds', () => {
-  /** A step that hands on a word, a list of cards and a list of parts, the parts through the condition its word routes. */
   const cutting = [
     { name: 'outline', kind: 'step' as const, after: [], produces: 'spec' },
     { name: 'shelve', kind: 'card' as const, after: ['outline'], forEach: 'spec.cards' },

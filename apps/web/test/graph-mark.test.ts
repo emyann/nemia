@@ -45,6 +45,12 @@ const FRONT_DOOR = {
   edges: ['a', 'b', 'c', 'd', 'e'].map((to) => ({ from: 'door', to, kind: 'route' as const })),
 };
 
+/** A graph that ends on a node that starts a run for each item of a list. */
+const SPLIT = {
+  nodes: [...nodes(['outline', 'step']), { name: 'chapters', kind: 'workflow' as const, word: 'chapter', forEach: 'spec.parts' }],
+  edges: [{ from: 'outline', to: 'chapters', kind: 'after' }] satisfies MarkEdge[],
+};
+
 const ALPHABET = {
   nodes: nodes(
     ['step', 'step'],
@@ -92,7 +98,7 @@ const segmentsOf = (path: string) => {
   return found;
 };
 
-const GRAPHS = [BUILD, FRONT_DOOR, ALPHABET];
+const GRAPHS = [BUILD, FRONT_DOOR, SPLIT, ALPHABET];
 
 const laws = Object.entries(markLayoutTestedSpec.ensures).map(
   ([name, law]) => [name, holds(law as never) as (run: { input: unknown[]; output: unknown }) => boolean] as const,

@@ -53,7 +53,7 @@ export const GEOMETRY = {
   m: { px: 168, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, gap: 14, near: 40, lane: 20 },
 } as const satisfies Record<MarkSize, object>;
 
-/** The room kept in a name at a card node's side for the count of the cards it filed, two figures wide, in pixels. */
+/** The room kept in a name at its node's side for the count of what the node makes or is handed, two figures wide, in pixels. */
 const COUNT_ROOM = 18;
 
 const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'route';
@@ -112,7 +112,8 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size, under = 0) => {
     y: top + one.row * pitch,
     label: !named ? 'none' : sides.at(i) ? 'side' : 'below',
   }));
-  const wordW = (node: MarkNode) => node.word.length * (node.kind === 'workflow' ? 8 : 7) + 4 + (node.kind === 'card' ? COUNT_ROOM : 0);
+  const wordW = (node: MarkNode) =>
+    node.word.length * (node.kind === 'workflow' ? 8 : 7) + 4 + (node.kind === 'card' || node.forEach !== undefined ? COUNT_ROOM : 0);
   const sideRights = placed.flatMap((one, i) =>
     sides.at(i) ? [g.pad + h + 4 + g.lead + one.column * g.px + h + 6 + wordW(one.node) + g.pad] : [],
   );
@@ -157,7 +158,7 @@ export const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undef
  */
 export const markNodesOf = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined, steps: ReadonlyArray<{ name: string }>) => {
   const served = (graph as Partial<Frozen<ObjectGraph>> | undefined)?.nodes;
-  const nodes: Array<MarkNode & { forEach?: string }> = Array.isArray(served)
+  const nodes: MarkNode[] = Array.isArray(served)
     ? served.map((node) => ({ name: node.name, kind: node.kind, word: node.workflow ?? node.name, forEach: node.forEach }))
     : steps.map((step) => ({ name: step.name, kind: 'step' as const, word: step.name }));
   return nodes;

@@ -9,7 +9,7 @@ import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
 import { actorWords, askingWords, type CheckUnblock, type WaitOn } from 'objects';
-import { cardsSaid } from './cardWords.ts';
+import { sentSaid } from './sentWords.ts';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
@@ -396,7 +396,7 @@ export const railSaid = (
   held: boolean,
 ) =>
   railStates(steps, cancelled, held)
-    .map((step, i) => `${step.name} ${cardsSaid(steps[i]?.sent) ?? stateWordsOf(step.state, step.on, held).rail}`)
+    .map((step, i) => `${step.name} ${sentSaid(steps[i]?.sent) ?? stateWordsOf(step.state, step.on, held).rail}`)
     .join(', ');
 
 /**
@@ -409,7 +409,7 @@ export const railSaid = (
  * @param sent What the step sent; undefined for one that sent nothing.
  */
 export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean, sent?: RunView['steps'][number]['sent']) =>
-  `${name}, ${cardsSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
+  `${name}, ${sentSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
 
 /**
  * The parts of a date as a person reads it in `timeZone`, theirs by default: its year, its month in three letters and its day; each

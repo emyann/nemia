@@ -11,7 +11,7 @@ const NARROW = { width: 360, height: 844 };
 /** What the join says at each stage: its count under its name, how its run stands, and the part that needs the person. */
 const SAYS = {
   split: { count: '0 of 5 done', needs: [] },
-  asks: { count: '3 of 5 done', needs: [`${JOIN.asks}waits on you`] },
+  asks: { count: '3 of 5 done', needs: [`${JOIN.asks}needs you`] },
   joined: { count: '5 of 5 done', needs: [] },
 } as const satisfies Record<JoinStage, { count: string; needs: readonly string[] }>;
 

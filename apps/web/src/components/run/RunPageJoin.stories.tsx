@@ -37,7 +37,7 @@ const stands = async (canvasElement: HTMLElement, standing: string, needs: strin
   if (needs !== null) await expect(within(join).getByRole('link')).toHaveAttribute('href', '/runs/chapter-4-r4');
   await expect(canvasElement.querySelector('[data-step-row="join"]')).toHaveTextContent('3 of 5 done');
   await expect(canvasElement.querySelector('[data-run-ask]')).toBeNull();
-  await expect(canvasElement.textContent).not.toContain('nemia retry');
+  await expect(canvasElement.textContent).not.toContain('--recheck');
   if (standing === 'joining')
     await expect(canvasElement.querySelector('[data-run-line]')).toHaveTextContent('Where it stands: joining, join.');
   const page = canvasElement.querySelector<HTMLElement>('article')!;
@@ -59,13 +59,13 @@ export const JoiningNarrow: Story = {
 /** A part waits on the person at its own gate: the run still joins, and names the part in yellow. */
 export const APartWaits: Story = {
   args: { state: 'asks', width: 1280 },
-  play: async ({ canvasElement }) => stands(canvasElement, 'joining', 'chapter-4waits on you'),
+  play: async ({ canvasElement }) => stands(canvasElement, 'joining', 'chapter-4needs you'),
 };
 
 /** The same in a narrow column. */
 export const APartWaitsNarrow: Story = {
   args: { state: 'asks', width: 360 },
-  play: async ({ canvasElement }) => stands(canvasElement, 'joining', 'chapter-4waits on you'),
+  play: async ({ canvasElement }) => stands(canvasElement, 'joining', 'chapter-4needs you'),
 };
 
 /** A part failed: the run itself waits on the person, with no form here, since the part's own run is where it is tried again. */

@@ -90,7 +90,7 @@ export const WaitingOnYou: Story = {
     await expect(canvasElement.querySelector('[data-step="join"]')).toHaveAttribute('data-mark', 'yours');
     const wide = await graphAt(canvasElement, 680, 'm');
     await expect(within(wide).getByRole('link', { name: 'chapter-4' })).toHaveAttribute('href', '/runs/chapter-4-r4');
-    await expect(wide.querySelector('[data-part-needs]')?.textContent).toBe('chapter-4waits on you');
+    await expect(wide.querySelector('[data-part-needs]')?.textContent).toBe('chapter-4needs you');
   },
 };
 

@@ -54,7 +54,7 @@ export const partsNeeding = (join: JoinRead | undefined) =>
 export const joinFigure = (join: Pick<JoinRead, 'done' | 'of'>) => (join.of === 0 ? '0' : `${join.done}/${join.of}`);
 
 /**
- * How far a join is, then each part that needs the person: `3 of 5 done, api waits on you`, as a reader hears it.
+ * How far a join is, then each part that needs the person: `3 of 5 done, api needs you`, as a reader hears it.
  * @param join The join, as its step serves it.
  */
 export const joinSaid = (join: JoinRead) =>

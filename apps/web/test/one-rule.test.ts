@@ -77,7 +77,7 @@ test('one question asked by one part is one entry in every total, whatever its p
     inFlight: [],
     onParts: [listed(parent)],
   };
-  const need = { part: 'chapter-4', words: 'waits on you', run: part.id };
+  const need = { part: 'chapter-4', words: 'needs you', run: part.id };
   assert.deepEqual(nowOf(parent)?.words, ['3 of 5 done', '·', need], "the parent's row names the part");
   assert.deepEqual(card.asks, [{ run: part.id, part: 'chapter-4' }], 'the card names it too');
 

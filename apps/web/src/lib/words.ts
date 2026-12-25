@@ -233,7 +233,7 @@ export const JOINING_HEAD = 'Joining';
 
 /** Why a part of a split needs a person, after its name (`partSays`, lib/joinSays.ts). */
 export const PART_WORDS: Record<PartWhy, string> = {
-  waits: 'waits on you',
+  waits: 'needs you',
   failed: 'failed',
   cancelled: 'was called off',
   missing: 'is missing',

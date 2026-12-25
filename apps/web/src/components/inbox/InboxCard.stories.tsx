@@ -254,7 +254,7 @@ export const APartWaitsOnYou: Story = {
   render: (args) => drawn(args.entry, args.size),
   play: async ({ canvasElement }) => {
     const line = canvasElement.querySelector<HTMLElement>('[data-card-asks="chapter-4-r4"]')!;
-    await expect(line.textContent).toBe('chapter-4waits on you');
+    await expect(line.textContent).toBe('chapter-4needs you');
     await expect(within(line).getByRole('link', { name: 'chapter-4' })).toHaveAttribute('href', '/runs/chapter-4-r4');
   },
 };

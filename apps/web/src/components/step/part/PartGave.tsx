@@ -67,7 +67,7 @@ export function PartGave({
         <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
           {title}
         </Label>
-        <CloseoutDigest step={step} gave={gave} />
+        <CloseoutDigest run={run} step={step} gave={gave} />
         {gave.files.length > 0 && <Artifacts artifacts={gave.files} run={run} step={step.name} />}
         {gave.unnamed > 0 && (
           <Fold name="unnamed" title={`${gave.unnamed} ${gave.unnamed === 1 ? 'file' : 'files'} it did not name`}>

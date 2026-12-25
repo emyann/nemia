@@ -2,14 +2,15 @@
  * Which nodes of a gate's view are drawn for one closeout (`gateDrawnOf`, src/gate-view.ts), by their keys. A gate's view is short on
  * purpose: no field is added to it, as `authoredViewOf` adds one to a closeout's view. A node that reads only fields which hold nothing
  * is left out, and so is a node that holds others once none of them is left, so a heading never stands over nothing. A view that then
- * shows nothing of the output draws nothing at all, and the gate keeps its plain form: a step that hands on one of two things, each in
+ * shows nothing of the closeout draws nothing at all, and the gate keeps its plain form: a step that hands on one of two things, each in
  * fields of its own, has one view for both, and no gate is blank. Pure.
  */
 import { spec } from '@emyann/tsverify';
 
 /**
- * What a node reads of the closeout's output: `none`, a node whose props are all written out; `empty`, one whose every bound prop finds
- * nothing (null, a blank text, an empty list or object); `held`, one that finds something.
+ * What a node reads of the closeout: `none`, a node whose props are all written out; `empty`, one whose every bound prop finds
+ * nothing (null, a blank text, an empty list or object); `held`, one that finds something. The part of the step's files (`Files`) reads
+ * them from the closeout beside its output: `held` where the step handed on a file, `empty` where it handed on none, whatever its title.
  */
 export type GateReads = 'none' | 'empty' | 'held';
 

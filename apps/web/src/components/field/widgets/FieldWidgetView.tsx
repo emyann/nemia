@@ -53,6 +53,7 @@ export function FieldWidgetView({
     budgets,
     changes,
     asks,
+    files: null,
     output: { [name]: value },
     headed: named,
     drawn: 'part' as const,

@@ -483,6 +483,13 @@ answer is `no-store` and nothing keeps it. The orchestrator's `BASE_FILE` (`src/
 `FILE_LIMIT` (64 MiB, a 422 past it); a 404 whose cause tells a run in folders, a base that can no longer be read, and a path with no
 file there, a directory or a link; or a 502 where the place was not heard.
 
+**A file a gate asks a yes for is read before and after** at `GET /api/runs/:runId/steps/:step/gate/files/:file?at=<commit>`
+(`apps/api/src/steps/gate-file.ts`), the addresses the gate's own list gives as `before` and `after`. It reads only a file the gate
+lists, and only at the two commits its list was read at (`gateFileAsked`, `contracts/gate-file-asked.contract.ts`), the base the branch
+left and the branch, neither of them the run's recorded base nor a closeout's word: so an address is of one content, and one from before
+the branch moved is a 404 rather than another picture. What the commit holds there is `GATE_FILE`'s
+(`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. The answer is `no-store`, since a file accepted leaves the list.
+
 **Which picture is the before of another is the orchestrator's to say**, once for every reader: `beforeBy` and `beforesTaken`
 (`src/file-before/file-before.ts`, `contracts/file-before.contract.ts`) decide it, and `filesPaired` lays it on the files a closeout named.
 Three reads ask the run's place for it: a step's read where its files are asked, a run's decision for the steps that wait on a person, and

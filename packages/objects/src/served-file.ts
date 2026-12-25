@@ -1,6 +1,6 @@
 /**
- * A file the api serves off a run as its bytes: one a step wrote (`steps.file`), or one of the run's repository as it was at the run's
- * base (`runs.baseFile`).
+ * A file the api serves off a run as its bytes: one a step wrote (`steps.file`), or one of the run's repository, as it was at the run's
+ * base (`runs.baseFile`) or as a step's gate compared it (`steps.gateFile`).
  */
 import { Schema } from 'effect';
 import { HttpApiSchema } from 'effect/http-api';

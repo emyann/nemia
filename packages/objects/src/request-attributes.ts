@@ -64,6 +64,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'steps.checkOutput': at('get', 'runs', 'tries/check/output', 'check-output'),
   'steps.log': at('get', 'runs', 'log', 'logs'),
   'steps.file': at('get', 'runs', 'files', 'step file'),
+  'steps.gateFile': at('get', 'runs', 'gate/files', null),
   'steps.transcript': at('get', 'runs', 'transcript', 'step transcript'),
   'steps.transcriptStream': at('get', 'runs', 'transcript/stream', null),
   'cards.listAll': at('list', 'cards', null, 'get'),

@@ -110,6 +110,8 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
     "every factory's command lines at once, for the board's Home: `nemia factory commands <factory>` reads one factory's, which is the same lines",
   'runs.baseFile':
     "a file of a run's repository at its base, for a page to set beside what the run made of it: a session or a person with the repository reads it there, at the base `nemia record` names",
+  'steps.gateFile':
+    "a file a gate asks a yes for, before or after, for a page to set side by side: a session or a person with the repository reads it there, at the commits the run's `gate.files` names",
   'folders.list': "no kind, the person's alone, as its endpoint says: the board's folder picker",
   'nemia.chat': "Nemia's chat with the person, which her own session is the other side of",
   'skills.files': SKILL_FILES,

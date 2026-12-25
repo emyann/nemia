@@ -52,6 +52,7 @@ import {
 import { partsOf } from '../objects/included.ts';
 import { servedFile } from '../objects/served-file.ts';
 import { keysIn, partialOf } from '../objects/keys.ts';
+import { gateFileOf } from './gate-file.ts';
 import { pathToTurn, tryOfStep } from './path.ts';
 import type { Followings, Relayed, TranscriptEvent } from './following.ts';
 import type { Served, Services } from '../layer.ts';
@@ -611,6 +612,8 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  * - `file` — one file under a folder step's own folder, by its path there encoded whole (`STEP_FILE`), as `files` on the step links it:
  *   what the step made, named in its closeout or not. `BadRequest` for a path `refusedPath` refuses; `NotFound` for a step that works on
  *   a branch, or a file the folder does not have, or one reached through a link.
+ * - `gateFile` — one file the step's gate asks a yes for, at the base or the branch as the gate read them (`gate-file.ts`): refused where
+ *   the gate does not list it or did not read at that commit.
  * - `transcript` — a page of the step's conversation read once from the cursor `after` (an empty one is none, read from the start): the
  *   engine's events for the step's current task — the first `limit`, or the `last`, of the `kinds` asked, `TRANSCRIPT_PAGE`'s default
  *   page where neither count is asked — whether events are left after the page (`more`), whether it is live and whether it may yet say
@@ -661,6 +664,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
     .handle('checkOutput', ({ params: { runId, step, try: tryNo }, query }) => checkOutputOf(runId, step, tryNo, query))
     .handle('log', ({ params: { runId, step }, query }) => logOf(runId, step, query.tail))
     .handle('file', ({ params: { runId, step, file }, query: { from } }) => fileOf(runId, step, file, from))
+    .handle('gateFile', ({ params: { runId, step, file }, query: { at } }) => gateFileOf(runId, step, file, at))
     .handle('transcript', ({ params: { runId, step }, query: { after, limit, last, kinds } }) =>
       transcriptAt(runId, step, after || undefined, { limit, last, kinds }),
     )

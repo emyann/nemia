@@ -758,6 +758,15 @@ export const GateFiles = Schema.Struct({
       content: NullString.annotate({
         description: "What names the file's content on the branch, the same for the same content; null for a removed file.",
       }),
+      kind: Schema.Literals(ARTIFACT_KINDS).annotate({
+        description: 'How a client shows the file, by its extension: image, text or other.',
+      }),
+      before: NullString.annotate({
+        description: 'The address the file is read at as it was on the base (steps.gateFile); null for an added file.',
+      }),
+      after: NullString.annotate({
+        description: 'The address the file is read at as it is on the branch (steps.gateFile); null for a removed file.',
+      }),
       accepted: Schema.Boolean.annotate({ description: 'Whether the approval that stands accepted the file at this content.' }),
     }),
   ).annotate({ description: 'The files the gate lists; empty where none is still to be accepted.' }),

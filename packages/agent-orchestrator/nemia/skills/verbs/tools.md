@@ -820,23 +820,6 @@ Its arguments:
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 - On the port: Sends last=50 where the call gives no last: give it to ask otherwise.
 
-## base_file
-
-```text
-  nemia base file <runId> <file>
-    one file of a run's repository, as it was at the run's base
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads one file of the run's repository as it was at the run's recorded base, whatever the run changed since: the bytes as they were committed, with the headers that serve a repository's file safely. The base is the run's own and no request names another; it moves when a later base is merged into the run, so the answer is never cached. NotFound, its cause naming which, where the run works in folders and has no base, where its base can no longer be read, and where the base has no file at the path (nothing, a directory or a link); Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.
-
-Calls `GET /api/runs/:name/base/files/:file`.
-
-Its arguments:
-
-- name (<name> at a shell): The run's name, found among the runs the store lists in any namespace.
-- file (<file> at a shell): The file's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F` (`docs%2Fbar.png`). One that climbs out (`..`) or is absolute is refused, and a link is never followed.
-
 ## series
 
 ```text

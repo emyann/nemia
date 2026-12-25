@@ -12,7 +12,6 @@ import { AGENT_CARD } from '../roster/commands.verb.ts';
 import { CHECK_OUTPUT, LOGS } from '../object/commands.verb.ts';
 import { STATS } from '../stats/commands.verb.ts';
 import { SERIES } from '../series/commands.verb.ts';
-import { BASE_FILE } from '../base-file/base-file.verb.ts';
 import { PAGES } from '../steps/commands.verb.ts';
 import { CANCEL } from '../cancel/commands.verb.ts';
 import { HOLD, RELEASE } from '../wait/commands.verb.ts';
@@ -71,7 +70,6 @@ export const COMMANDS: readonly (Command | Served)[] = [
   tableEntry(SAY),
   ...READS,
   ...PAGES,
-  BASE_FILE,
   SERIES,
   AGENT_CARD,
   AGENTS_SOURCES,

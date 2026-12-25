@@ -1,12 +1,12 @@
 /**
- * One file of a run's repository as it was at the run's recorded base, an entry of the command table the api alone serves: the run found,
- * its place asked what its base holds at the path (`read`), and what that comes to (`baseFileVerdict`) answered or refused in words of
- * its own. The base is the record's, whichever it is as the read is asked, and no caller names another.
+ * One file of a run's repository as it was at the run's recorded base, which the api calls by its name (`runs.baseFile`) and no command
+ * says: the run found, its place asked what its base holds at the path (`read`), and what that comes to (`baseFileVerdict`) answered or
+ * refused in words of its own. The base is the record's, whichever it is as the read is asked, and no caller names another.
  */
 import { ByteSize, Effect, Schema } from 'effect';
 import { FILE_LIMIT, type StatusCause } from 'objects';
 import type { BaseFileVerdict, BaseLooked } from '../../contracts/base-file.contract.ts';
-import type { Command } from '../command/entry.verb.ts';
+import type { Handled } from '../command/entry.verb.ts';
 import type { PathAt, PlaceOutcome } from '../place/place.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { isRepositoryRun, type RepositoryRun } from '../record/record.ts';
@@ -67,25 +67,7 @@ const REFUSING: {
  * place's words where it gave no answer in time, to be asked again. `NotFound` for no such run, a run in folders, a base that can no longer
  * be read, and a path with no file there, each told by its cause; `Invalid` for a file past `FILE_LIMIT`.
  */
-export const BASE_FILE: Command<{ file: Uint8Array } | { unheard: string }, BaseFileInput> = {
-  name: 'base file',
-  served: [{ endpoint: 'runs.baseFile' }],
-  usage: '<runId> <file>',
-  help: ["one file of a run's repository, as it was at the run's base"],
-  spec: {
-    positionals: [
-      { key: 'name', takes: 'required', kind: 'name' },
-      { key: 'file', takes: 'required', kind: 'name' },
-    ],
-    flags: [],
-    unknown: (arg) => `the read of a file at a run's base takes no ${arg}.`,
-  },
-  writes: false,
-  class: 'read',
-  only: {
-    side: 'api',
-    why: 'a page shows what a changed file was before the run; at the command line a person reads it in the repository, at the base nemia decide names',
-  },
+export const BASE_FILE: Handled<{ file: Uint8Array } | { unheard: string }, BaseFileInput> = {
   input: BaseFileInput,
   handler: Effect.fnUntraced(function* ({ name, file }: BaseFileInput) {
     const run = yield* runFound(name);
@@ -109,5 +91,4 @@ export const BASE_FILE: Command<{ file: Uint8Array } | { unheard: string }, Base
     const details = { kind: 'Run', name, causes: [cause] } as const;
     return yield* Effect.fail(verdict === 'too-large' ? new Invalid({ message: why, details }) : new NotFound({ message: why, details }));
   }),
-  print: () => [],
 };

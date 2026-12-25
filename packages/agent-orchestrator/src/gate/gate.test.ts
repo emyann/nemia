@@ -176,6 +176,9 @@ describe('gateRefusal', () => {
   test('REFUSED a step given twice', () => {
     names(gateRefusal(['plan', 'plan'], PLANNED), '--gate plan', 'twice', 'one --gate');
   });
+  test('REFUSED a join, which signs nothing off', () => {
+    names(gateRefusal(['gather'], [...PLANNED, { ...step('gather', ['plan']), kind: 'join' }]), '--gate gather', 'the step after it');
+  });
   test('REFUSED in the words of what gave it: a card', () => {
     const refusal = gateRefusal(['desing'], PLANNED, (s) => `idea.md: \`gate: ${s}\``);
     names(refusal, 'no step "desing"');

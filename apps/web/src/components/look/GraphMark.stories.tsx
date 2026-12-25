@@ -87,6 +87,7 @@ const GRAPHS: Record<string, Shape> = {
       { name: 'command', kind: 'command' },
       { name: 'wait', kind: 'wait' },
       { name: 'once-each', kind: 'workflow', workflow: 'chapter', forEach: 'step.parts' },
+      { name: 'join', kind: 'join' },
     ],
     edges: [
       { from: 'step', to: 'condition', kind: 'after' },
@@ -95,6 +96,7 @@ const GRAPHS: Record<string, Shape> = {
       { from: 'card', to: 'command', kind: 'after' },
       { from: 'command', to: 'wait', kind: 'after' },
       { from: 'wait', to: 'once-each', kind: 'after' },
+      { from: 'once-each', to: 'join', kind: 'after' },
       { from: 'command', to: 'step', kind: 'loop', rounds: 5 },
       { from: 'wait', to: 'card', kind: 'loop', rounds: 3 },
     ],
@@ -194,10 +196,10 @@ export const States: Story = {
   args: { size: 's' },
   render: ({ size }) => {
     const marks: Mark[] = ['done', 'alive', 'yours', 'failure', 'waits', 'todo', 'off'];
-    const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     const all = {
       roots: ['a'],
-      nodes: GRAPHS.alphabet.nodes.slice(0, 6).map((node, i) => ({ ...node, name: names[i] })),
+      nodes: GRAPHS.alphabet.nodes.filter((node) => node.name !== 'once-each').map((node, i) => ({ ...node, name: names[i] })),
       edges: [],
     } satisfies Shape;
     const rows = [...marks, 'rest'] as const;
@@ -220,8 +222,8 @@ export const States: Story = {
     );
   },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(6);
-    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(48);
+    await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(7);
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(56);
   },
 };
 
@@ -428,19 +430,30 @@ export const LongChain: Story = {
   },
 };
 
-/** An M graph in a 360 pixel column: the page does not scroll sideways, the graph scrolls inside its own box. */
+/**
+ * An M graph in a 360 pixel column, a run's and a workflow's of every kind of node: the page does not scroll sideways, each graph scrolls
+ * inside its own box, and its last node, the join, is reached there.
+ */
 export const WideAtNarrow: Story = {
   args: { size: 'm' },
   render: ({ size }) => (
     <div data-column style={{ width: 360, background: 'var(--md-sys-color-surface-container-low)', padding: 16 }}>
       <GraphMark size={size} run={runOf('main', { outline: 'done', sort: 'done', draft: 'alive', chapters: 'off' })} />
+      <GraphMark size={size} workflow={workflowOf('alphabet')} />
     </div>
   ),
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-run-steps]')!.parentElement!;
     await expect(box.scrollWidth, 'wider than its room').toBeGreaterThan(box.clientWidth);
     await expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(window.innerWidth);
-    await expect(canvasElement.querySelector('[data-column]')!.getBoundingClientRect().width).toBe(360);
+    const column = canvasElement.querySelector('[data-column]')!.getBoundingClientRect();
+    await expect(column.width).toBe(360);
+    const join = canvasElement.querySelector('[data-node][data-kind="join"]')!;
+    const scrolls = [...canvasElement.querySelectorAll('[data-column] *')].find(
+      (el) => el.scrollWidth > el.clientWidth && el.contains(join),
+    );
+    if (scrolls) scrolls.scrollLeft = scrolls.scrollWidth;
+    await expect(join.getBoundingClientRect().right, 'the join is reached').toBeLessThanOrEqual(column.right);
   },
 };
 

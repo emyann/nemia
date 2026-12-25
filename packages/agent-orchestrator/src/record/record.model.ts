@@ -4,7 +4,7 @@
  */
 import type { HeldReason } from '../filed/pictures/pictures.ts';
 import { Schema } from 'effect';
-import { Actor, CARD_ACTS, CHECK_UNBLOCKS, ConditionReason, PROPOSAL_ACTS, SKILL_HELD_IN } from 'objects';
+import { Actor, CARD_ACTS, CHECK_UNBLOCKS, ConditionReason, PROPOSAL_ACTS, RUN_STATES, SKILL_HELD_IN } from 'objects';
 import { foreignId, brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
@@ -114,6 +114,29 @@ const ConditionWritten = Schema.Struct({
   link: Schema.optionalKey(Schema.String),
 });
 
+/** Where a wait on a part's run stood when its join last read it (`WaitStanding`). */
+const PartStanding = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('released'), by: Schema.Literals(['succeeded', 'hand']) }),
+  Schema.Struct({ kind: Schema.Literal('waiting'), on: Schema.Literals(['running', 'awaiting approval', 'waiting', 'unread']) }),
+  Schema.Struct({ kind: Schema.Literal('yours'), why: Schema.Literals(['missing', 'failed', 'cancelled']) }),
+]);
+
+/** What a join last read of the runs it waits for (`JoinRecord`, record.ts). */
+const JoinRecord = Schema.Struct({
+  split: Schema.String,
+  parts: Schema.Array(
+    Schema.Struct({
+      part: Schema.String,
+      run: Schema.String,
+      standing: PartStanding,
+      state: Schema.NullOr(Schema.Literals(RUN_STATES)),
+      needs: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  since: Schema.String,
+  passedAt: Schema.optionalKey(Schema.String),
+});
+
 export const Step = Schema.Struct({
   taskId: Schema.NullOr(TaskId.OnRead),
   conditions: Schema.optional(Schema.Record(Schema.String, ConditionWritten)),
@@ -141,6 +164,7 @@ export const Step = Schema.Struct({
       }),
     ]),
   ),
+  join: Schema.optional(JoinRecord),
   refused: Schema.optional(Schema.Struct({ message: Schema.String, at: Schema.String })),
   pinned: Schema.optional(Schema.Array(Pin)),
   workspace: Schema.optional(Schema.String),

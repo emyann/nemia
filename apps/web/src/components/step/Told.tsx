@@ -145,11 +145,11 @@ export function StepBody({ body, layers }: { body: string | null; layers: Frozen
 }
 
 /** How a run was handed to the step, as its block's heading says it. */
-const HANDED = { read: 'Read as context', waited: 'Waited on, succeeded' } as const;
+const HANDED = { read: 'Read as context', waited: 'Waited on, succeeded', joined: 'Joined' } as const;
 
 /**
  * A task in its parts: its own text as `Words`, and each run it was handed a block headed by how it was handed and the first line that
- * run was asked, linked to the run's page, over the section's body. A run the record names as neither waited on nor read is a plain
+ * run was asked, linked to the run's page, over the section's body. A run the record names as neither waited on, joined nor read is a plain
  * block, its section as it was written. Each block's heading stands one under the layer's.
  */
 function TaskParts({ parts }: { parts: Frozen<TaskPart[]> }) {

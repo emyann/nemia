@@ -41,7 +41,7 @@ import {
   triedFrom,
   type Round,
 } from '../status/status.ts';
-import { composeBrief, remoteBrief, type ParentCloseout, type RetryBriefing } from '../brief/index.ts';
+import { composeBrief, remoteBrief, type Handed, type RetryBriefing } from '../brief/index.ts';
 import type { Provisioned } from '../workspace/index.ts';
 import { handedOf } from '../brief/handed.verb.ts';
 import { roundBriefed, roundFiled, roundFiledNote } from '../round/round.ts';
@@ -76,6 +76,8 @@ import { sessionTokenFor, stepToken } from '../token/token.store.ts';
 import { sendCards, type Due } from '../send/send.verb.ts';
 import { answerTables, fileScripts } from '../script/script.verb.ts';
 import { fileCommand, fileCommands } from '../command-node/command-node.verb.ts';
+import { isJoin } from '../joined/index.ts';
+import { joinedHanded } from '../joined/conclusions.store.ts';
 import { isWaitNode, waitCheck, waitFiled, waitRecord } from '../wait-node/index.ts';
 import { isCommandNode } from '../command-node/index.ts';
 import { isScript } from '../script/script.store.ts';
@@ -360,7 +362,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const deps = remote ? undefined : depsGiven(f, record.workspace ?? run.workspace);
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
   const composed = remote
-    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status), undefined, reads.answers)
+    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status), joinedFor(f, step), reads.answers)
     : composeBrief(
         told.step,
         run,
@@ -370,7 +372,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
         deps,
         tryTold(home, f, r, record, { status, resumeFrom, refusal, refusals }),
         undefined,
-        undefined,
+        joinedFor(f, step),
         inputsDir(home, run),
         checked,
         foldersTold(home, run, reads, told.step),
@@ -573,7 +575,7 @@ function roundSpec(
           resumed: Boolean(resumeFrom),
           ...(resumeFrom ? { said: saidIn(record.taskId === null ? undefined : reads.views.get(record.taskId)) } : {}),
         },
-        undefined,
+        joinedFor(f, target),
         inputsDir(home, run),
         undefined,
         foldersTold(home, run, reads, told.step),
@@ -816,6 +818,16 @@ const fileWaits = Effect.fn('fileWaits')(function* (f: Filing, ready: readonly s
   return laid;
 });
 
+/** What a step filed for the first time is handed: a root what its run was, any other step what the joins right before it hand on. */
+const handedFirst = (f: Filing, step: StepSpec, parents: readonly Handed[] | undefined) =>
+  step.after.length ? joinedFor(f, step) : parents;
+
+/** What the joins right before a step hand it, on every try of it (`joinedHanded`); undefined for a step after none. */
+function joinedFor(f: Filing, step: StepSpec) {
+  const joins = f.reads.steps.filter((s) => isJoin(s) && step.after.includes(s.name));
+  return joins.length ? joins.flatMap((join) => joinedHanded(f.home, f.run, join.name)) : undefined;
+}
+
 /** The card nodes of `send` carried out, where the pass may still send (`maySend`): the names of those done. */
 const sentNow = Effect.fnUntraced(function* (f: Filing, send: Due['send']) {
   if (!send.length || !(yield* f.maySend)) return [];
@@ -859,7 +871,7 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
     const checked = isRemoteHarness(step.harness) ? [] : yield* checksHandedRead(run, f.reads.steps, step).pipe(over(asRead(f)));
     const said = {
       beside,
-      parents,
+      parents: handedFirst(f, step, parents),
       checked,
       closeoutOf: yield* closeoutsAfterMerge(e, run, step, f.reads.signedOff),
       costs: yield* costsFor(f, step, false),
@@ -938,7 +950,7 @@ function readySpec(
   files: string,
   told: StepTold,
   said: PlacedStep & {
-    parents: ParentCloseout[] | undefined;
+    parents: readonly Handed[] | undefined;
     checked: readonly CheckHanded[];
     closeoutOf: (step: string) => Closeout | undefined;
     costs: WorkflowCosts | undefined;
@@ -959,7 +971,7 @@ function readySpec(
      * nothing of this machine (`remoteBrief`).
      */
     brief: isRemoteHarness(step.harness)
-      ? remoteBrief(step, run, reads.steps, closeoutOf, undefined, step.after.length ? undefined : parents, reads.answers)
+      ? remoteBrief(step, run, reads.steps, closeoutOf, undefined, parents, reads.answers)
       : composeBrief(
           told.step,
           run,
@@ -969,7 +981,7 @@ function readySpec(
           place.deps,
           undefined,
           undefined,
-          step.after.length ? undefined : parents,
+          parents,
           inputsDir(home, run),
           said.checked,
           foldersTold(home, run, reads, told.step),

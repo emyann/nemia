@@ -72,7 +72,7 @@ describe("runsMoved: a write that changes a run reads the frame's answer and eac
     apiAnswers(async (input) => {
       asked.push(String(input));
       rang.ring();
-      const metadata = { asOf: '2026-10-12T12:00:00.000Z', counts: { waiting: 0, inFlight: 0, finished: asked.length } };
+      const metadata = { asOf: '2026-10-12T12:00:00.000Z', counts: { waiting: 0, inFlight: 0, onParts: 0, finished: asked.length } };
       return new Response(JSON.stringify(runList([], metadata)), { status: 200, headers: { 'content-type': 'application/json' } });
     });
     const client = new QueryClient();
@@ -105,7 +105,7 @@ describe("runsMoved: a write that changes a run reads the frame's answer and eac
       asked.push(String(input));
       const waiting = asked.filter((url) => url === String(input)).length === 1 ? 2 : 1;
       rang.ring();
-      const metadata = { asOf: '2026-10-12T12:00:00.000Z', counts: { waiting, inFlight: 0, finished: 0 } };
+      const metadata = { asOf: '2026-10-12T12:00:00.000Z', counts: { waiting, inFlight: 0, onParts: 0, finished: 0 } };
       return new Response(JSON.stringify(runList([], metadata)), { status: 200, headers: { 'content-type': 'application/json' } });
     });
     const client = new QueryClient();

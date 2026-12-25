@@ -27,7 +27,7 @@ const finished = (id: string, createdAt: string) =>
 const openOf = (waiting: OpenRuns['waiting'], inFlight: OpenRuns['inFlight']) =>
   ({
     asOf: AS_OF,
-    counts: { waiting: waiting.length, inFlight: inFlight.length, finished: 0 },
+    counts: { waiting: waiting.length, inFlight: inFlight.length, onParts: 0, finished: 0 },
     waiting,
     inFlight,
   }) satisfies OpenRuns;

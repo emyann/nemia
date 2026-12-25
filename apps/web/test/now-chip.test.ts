@@ -51,6 +51,7 @@ describe('nowStandsOf: where a step stands, by its state, what it waits on and t
       pause: 'atRest',
       hold: 'held',
       setup: 'toCome',
+      parts: 'waitsOnARun',
     };
     for (const [thing, stands] of Object.entries(on) as Array<[WaitOn, NowStands]>)
       assert.equal(nowStandsOf('waiting', thing, false), stands, thing);

@@ -310,7 +310,7 @@
     },
     {
       "term": "Handed run",
-      "meaning": "a run another is handed as context (`nemia start --from`, a card's `from:`, the caller a route's card names), frozen on the record as `context`: what it concluded is a `## From run` section on the roots' briefs, and its artifacts and inputs folders, as found on disk at each filing, are mounted read-only on every local step. So are those of the runs it was handed (saved as `handedThrough`), back to the first of the chain; their files are named under the brief's files section, and their pictures are shown to the first step. Never waited on.",
+      "meaning": "a run another is handed as context (`nemia start --from`, a card's `from:`, the caller a route's card names), frozen on the record as `context`: what it concluded is a `## From run` section on the roots' briefs, and its artifacts and inputs folders, as found on disk at each filing, are mounted read-only on every local step. So are those of the runs it was handed (saved as `handedThrough`), back to the first of the chain; their files are named under the brief's files section, and their pictures are shown to the first step. Never waited on. A run a wait names (`--after`) is told under the same heading, and so is each part of a join, under `## From join` on the steps right after it (`HANDED_HOW`, `packages/objects/src/words.ts`).",
       "type": "HandedRunFolders",
       "retired": []
     },
@@ -1080,7 +1080,7 @@
     },
     {
       "term": "Waiting",
-      "meaning": "only a wait on a person: the phase of a step or a run that a person must act on, at a gate, a question, a loop out of rounds, a condition left Unknown past `CONDITION_PATIENCE` (`conditionOverdue`), a budget, an unsigned or refused try; its reasons are `AwaitingApproval`, `AwaitingAnswer` (`via` session or closeout), `AwaitingRound`, `AwaitingCondition` (the check keeps waiting, and a verdict written later still decides it) and the stops beside them. A run a person stops at no gate alone has the status `waiting` (`stoppedOnWord`), and its decision the outcome `waiting`; both said `blocked` before card 4c, which a feed line of then still reads as. Reason `Waiting` is a wait on a thing, phase pending. A try of a step needs the person's word where its reason says so (`WAITS_ON_PERSON`, keyed by reason, a session asking through its harness standing as `AwaitingAnswer` via session), and a step holds its run where its reason waits on a person and is no `Failed` (`holdsTheRun`).",
+      "meaning": "only a wait on a person: the phase of a step or a run that a person must act on, at a gate, a question, a loop out of rounds, a condition left Unknown past `CONDITION_PATIENCE` (`conditionOverdue`), a stopped part a join asks about, a budget, an unsigned or refused try; its reasons are `AwaitingApproval`, `AwaitingAnswer` (`via` session or closeout), `AwaitingRound`, `AwaitingCondition` (the check keeps waiting, and a verdict written later still decides it), `AwaitingPart` (a part's own retry or its release moves it) and the stops beside them. A run a person stops at no gate alone has the status `waiting` (`stoppedOnWord`), and its decision the outcome `waiting`; both said `blocked` before card 4c, which a feed line of then still reads as. Reason `Waiting` is a wait on a thing, phase pending. A try of a step needs the person's word where its reason says so (`WAITS_ON_PERSON`, keyed by reason, a session asking through its harness standing as `AwaitingAnswer` via session), and a step holds its run where its reason waits on a person and is no `Failed` (`holdsTheRun`).",
       "type": "StepPhase",
       "retired": [
         {
@@ -1099,7 +1099,7 @@
     },
     {
       "term": "Waiting on",
-      "meaning": "a wait on a thing, reason `Waiting` with what it waits on (`on`: a run, the limit, the pause or the run's setup), phase pending; an assessment names the steps waiting on the store's pause (`waitingOnPause`). Never called held, which is a person's hold alone.",
+      "meaning": "a wait on a thing, reason `Waiting` with what it waits on (`on`: a run, the limit, the pause, the run's setup or the parts a join waits for), phase pending; an assessment names the steps waiting on the store's pause (`waitingOnPause`). Never called held, which is a person's hold alone.",
       "type": "WaitOn",
       "retired": [
         {
@@ -1583,6 +1583,17 @@
           ]
         }
       ]
+    },
+    {
+      "term": "Split",
+      "meaning": "a workflow node with a `forEach:`: it starts a run for each part of a list, or none for a list of none, which it says. Its run ends there, unless a join waits for the runs it started.",
+      "retired": []
+    },
+    {
+      "term": "Join",
+      "meaning": "a node (`kind: join`, `after:` one split) that waits for the runs that split started, holding no session, slot or worktree, and hands each part's last closeout to the steps right after it (`packages/agent-orchestrator/src/joined/joined.ts`). It counts a part once its own run succeeded, or a person released it. It asks a person only about a stopped part, whose run is over without succeeding (`part stopped`, reason `AwaitingPart`); a part whose run asks a person for itself is only named, and that run is what waits on them. While it waits its run is `onParts`; once it passed, nothing a part does undoes it.",
+      "type": "JoinRecord",
+      "retired": []
     },
     {
       "term": "Part",

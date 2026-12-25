@@ -53,7 +53,7 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'apps/web/src/components/look/RunPanel.tsx': 1,
     'apps/web/src/lib/status.ts': 2,
     'apps/web/src/lib/stepPart.ts': 3,
-    'packages/agent-orchestrator/src/phase/phase.ts': 2,
+    'packages/agent-orchestrator/src/phase/phase.ts': 1,
     'packages/objects/src/codes.ts': 1,
   },
   TaskPhase: {

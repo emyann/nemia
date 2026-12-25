@@ -14,7 +14,7 @@ const names = (items: readonly { name: string }[]) => items.map((item) => item.n
 
 describe("sidebarFactories: the factories the sidebar lists, then the page's own when they leave it out, never twice", () => {
   const factories = [filed('default', { default: true, workflows: null }), filed('nemia'), filed('quay')];
-  const counts = (finished: number) => ({ counts: { waiting: 0, inFlight: 0, finished } });
+  const counts = (finished: number) => ({ counts: { waiting: 0, inFlight: 0, onParts: 0, finished } });
   test("named factories only, in the api's order, the page's appended where they leave it out and a factory has it", () => {
     assert.deepEqual(names(sidebarFactories(factories, undefined, undefined)), ['nemia', 'quay']);
     assert.deepEqual(names(sidebarFactories(factories, undefined, 'quay')), ['nemia', 'quay']);

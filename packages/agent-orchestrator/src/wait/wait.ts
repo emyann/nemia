@@ -4,6 +4,7 @@
  */
 import { pastPrune, prunedWords, type Hold, type Run } from '../record/record.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
+import { joinedRuns } from '../joined/index.ts';
 import type { HoldLifts, HoldNeedsYou, HoldStop, HoldStopOf } from '../../contracts/hold.contract.ts';
 import type { WaitStanding, WaitStandingOf } from '../../contracts/waited-run.contract.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
@@ -317,13 +318,14 @@ export type WaitEdge = readonly [next: string, words: string];
 
 /**
  * The runs `r` waits on, each beside the edge that says how: its `after` while the gate applies (`gated`), then the runs and the cards it
- * is held until.
+ * is held until, then each part an open join of it waits for.
  */
 const waitsOn = (r: Run) =>
   [
     ...(gated(r) && r.after ? r.after.map((a) => [a, `${r.id} --after ${a}`] as [string, string]) : []),
     ...(holdOf(r)?.until ?? []).map((h) => [h, `${r.id} held until ${h}`] as [string, string]),
     ...(holdOf(r)?.cards ?? []).map((c) => [cardKey(c), `${r.id} held until card ${c}`] as [string, string]),
+    ...joinedRuns(r).map((part) => [part, `${r.id} joins ${part}`] as [string, string]),
   ] satisfies readonly WaitEdge[];
 
 /**

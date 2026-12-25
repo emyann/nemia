@@ -43,7 +43,7 @@ const run = (statuses: readonly Word[], extra: Partial<RunView> = {}) =>
 
 /** A light answer holding `waiting` and `inFlight`, its counts their lengths. */
 const light = (waiting: RunView[], inFlight: RunView[]) => ({
-  counts: { waiting: waiting.length, inFlight: inFlight.length, finished: 0 },
+  counts: { waiting: waiting.length, inFlight: inFlight.length, onParts: 0, finished: 0 },
   waiting: waiting.map((row) => waitingRun(row)),
   inFlight: inFlight.map((row) => listed(row)),
 });
@@ -61,7 +61,7 @@ describe('atWork and atWorkWords: the sessions at work', () => {
   });
   test('at work: REFUSED, the runs in flight are the api’s count, never the rows counted by the board', () => {
     const moving = run(['checking']);
-    assert.equal(atWork({ ...light([], [moving]), counts: { waiting: 0, inFlight: 7, finished: 0 } }).runs, 7);
+    assert.equal(atWork({ ...light([], [moving]), counts: { waiting: 0, inFlight: 7, onParts: 2, finished: 0 } }).runs, 7);
   });
   test('at work: a session of a run that waits on a person still works, and counts, though the run is not in flight', () => {
     const holding = {

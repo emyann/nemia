@@ -32,6 +32,7 @@ import {
 import { RunStepDenied } from './run-denied.ts';
 import { SetupDuty } from './run-setup.ts';
 import { RunTeardown } from './run-teardown.ts';
+import { JoiningHeld, RunStepJoin } from './run-join.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
 import { RunClock, RunListMeta } from './run-frame.ts';
@@ -371,6 +372,11 @@ export const RunStepStatus = Schema.Struct({
     ]).annotate({
       description:
         "What a workflow node started (a run, or a run for each part of its list) or a card node did (sent the run's own card back, or acted on each card of its list), and when; absent on any other step.",
+    }),
+  ),
+  join: Schema.optionalKey(
+    RunStepJoin.annotate({
+      description: 'What a join last read of the runs its split started; absent on any other step, and on a join not yet reached.',
     }),
   ),
   verdict: Schema.NullOr(CheckVerdict).annotate({
@@ -716,6 +722,7 @@ export const RunStatus = Schema.Struct({
   waiting: Schema.NullOr(RunWaiting).annotate({
     description: "The runs this run's first steps wait on to succeed (nemia start --after); null where it waits on none.",
   }),
+  joining: JoiningHeld,
   holding: Schema.NullOr(RunHolding).annotate({
     description:
       'The hold a person put on the run (nemia hold): the runs it waits for and whether it needs a person; null where nobody holds it.',
@@ -821,7 +828,7 @@ export const RunStatus = Schema.Struct({
   state: Schema.optionalKey(
     Schema.Literals(RUN_STATES).annotate({
       description:
-        "The run's state in a list asked by fieldSelector: waiting (on a person), inFlight, or finished. Present on such a list alone.",
+        "The run's state in a list asked by fieldSelector: waiting (on a person), inFlight, onParts (its join waits on the runs it started, and nothing of it runs), or finished. Present on such a list alone.",
     }),
   ),
   wallMs: Schema.optionalKey(

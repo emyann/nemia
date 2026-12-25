@@ -23,6 +23,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { thawed } from '../runs/kept-runs.store.ts';
 import { unloadedFolder } from '../steps/steps.ts';
 import { hasStarted } from '../wait/wait.ts';
+import { joinsMoved } from '../joined/joined.verb.ts';
 import { runEnded } from '../run-ending/run-ending.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { dropInformed, Informer, informedJudgements, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
@@ -253,8 +254,9 @@ type Reconciled = {
    */
   wakes: Map<string, number | null>;
   /**
-   * Where a run's status changed, the runs of the working set held out of rest by a hold or a wait on another run (`hold`, `waiting`),
-   * which only another run's status lifts: the controller reconciles them, so they come back at once and not by the clock.
+   * Where a run's status changed, the runs of the working set held out of rest by a hold or a wait on another run (`hold`, `waiting`,
+   * `join`), which only another run's status lifts, and each run whose join last saw a part otherwise than it stands now (`joinsMoved`):
+   * the controller reconciles them, so they come back at once and not by the clock.
    */
   waiters: string[];
   /** Whether something moved that the store step reads: a run filed, finished, started or changed in flight, or one waits under the cap. */
@@ -262,7 +264,7 @@ type Reconciled = {
 };
 
 /** The blockers of rest that only another run's status lifts: what a reconcile wakes the runs held by when a status changes. */
-const WAITS_ON_A_RUN = new Set(['hold', 'waiting', 'ask']);
+const WAITS_ON_A_RUN = new Set(['hold', 'waiting', 'ask', 'join']);
 
 /**
  * Each of `ids` read from the store, its stamp first, so a write between the two is read as changed next time: the runs found, and
@@ -376,9 +378,10 @@ export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: Work
     yield* finishing(ws, judging, started, (run) => finished.has(run.id));
   }
   for (const id of gone) moved.wakes.set(id, null);
+  const joins = started.length > 0 ? yield* joinsMoved(ws.runs.values(), started) : [];
   return {
     wakes: moved.wakes,
-    waiters: moved.waiters,
+    waiters: [...new Set([...moved.waiters, ...joins])],
     signal: moved.signal || batch.length > started.length || gone.size > 0,
   } satisfies Reconciled;
 });

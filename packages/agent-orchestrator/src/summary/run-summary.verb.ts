@@ -5,6 +5,7 @@
  * `home`, where a try's agent is read from.
  */
 import { holdOf } from '../wait-point/wait-point.ts';
+import type { RunJoining } from 'objects';
 import type { Judgement } from './judgement.verb.ts';
 import { runGraph, type RunGraph } from './graph.ts';
 import { atWork, type AtWork, runTokens, type RunTokens } from '../timeline/index.ts';
@@ -70,6 +71,8 @@ export type RunSummary = {
   context: string[];
   /** The runs its roots still wait on, in the package's words (`RunWaiting`); null once there are none, or the run has started. */
   waiting: RunWaiting | null;
+  /** The join it waits at for the runs its split started (`RunJoining`), off its record; null where none waits. */
+  joining: RunJoining | null;
   /**
    * The runs a person holds this one until (`nemia hold <run> --until <run>`), as its hold file names them: none for a run nobody holds, or
    * one called off.
@@ -161,7 +164,10 @@ export type RunSummary = {
       since: string | null;
     } & StepNeeds
   >;
-  /** The steps as a graph, as the run's page has it (`runGraph`): the Factory's card draws its flow off it, with no read of the run. */
+  /**
+   * The steps as a graph (`runGraph`): the Factory's card draws its flow off it, with no read of the run. Its lanes say the field they
+   * hand on and no count: the run object's graph alone (`runInputGraph`) says how many items a list holds.
+   */
   graph: RunGraph;
   /**
    * Steps a person has to act on — blocked, unsigned, refused by their check, awaiting approval at their gate, out of rounds or past their
@@ -193,7 +199,20 @@ export type RunSummary = {
  */
 type JudgedFields = Pick<
   RunSummary,
-  'status' | 'phase' | 'reason' | 'on' | 'via' | 'moving' | 'cost' | 'atWork' | 'tokens' | 'waiting' | 'holding' | 'assignee' | 'toDecide'
+  | 'status'
+  | 'phase'
+  | 'reason'
+  | 'on'
+  | 'via'
+  | 'moving'
+  | 'cost'
+  | 'atWork'
+  | 'tokens'
+  | 'waiting'
+  | 'joining'
+  | 'holding'
+  | 'assignee'
+  | 'toDecide'
 >;
 
 /** What `judgedFields` reads of a run's judgement (`judge`). */
@@ -209,6 +228,7 @@ export type JudgedRun = Omit<JudgedFields, 'atWork' | 'tokens'>;
 export function judgedFields(run: Pick<Run, 'steps'>, judged: JudgedRun, views: Views) {
   return {
     waiting: judged.waiting,
+    joining: judged.joining,
     holding: judged.holding,
     assignee: judged.assignee,
     ...runSaid(judged),
@@ -227,6 +247,7 @@ export function judgedFields(run: Pick<Run, 'steps'>, judged: JudgedRun, views: 
 export function unjudgedFields() {
   return {
     waiting: null,
+    joining: null,
     holding: null,
     assignee: null,
     status: 'running',

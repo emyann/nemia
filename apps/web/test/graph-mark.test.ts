@@ -45,6 +45,12 @@ const FRONT_DOOR = {
   edges: ['a', 'b', 'c', 'd', 'e'].map((to) => ({ from: 'door', to, kind: 'route' as const })),
 };
 
+/** A graph that ends on a node that starts a run for each item of a list. */
+const SPLIT = {
+  nodes: [...nodes(['outline', 'step']), { name: 'chapters', kind: 'workflow' as const, word: 'chapter', forEach: 'spec.parts' }],
+  edges: [{ from: 'outline', to: 'chapters', kind: 'after' }] satisfies MarkEdge[],
+};
+
 const ALPHABET = {
   nodes: nodes(
     ['step', 'step'],
@@ -92,7 +98,7 @@ const segmentsOf = (path: string) => {
   return found;
 };
 
-const GRAPHS = [BUILD, FRONT_DOOR, ALPHABET];
+const GRAPHS = [BUILD, FRONT_DOOR, SPLIT, ALPHABET];
 
 const laws = Object.entries(markLayoutTestedSpec.ensures).map(
   ([name, law]) => [name, holds(law as never) as (run: { input: unknown[]; output: unknown }) => boolean] as const,
@@ -112,6 +118,16 @@ describe('the tested law of graphColumn', () => {
 });
 
 describe('the tested laws of markLayout', () => {
+  test('at xs a node that ends the graph keeps room for a count of two figures, and a plain step none', () => {
+    const roomAfter = (graph: { nodes: MarkNode[]; edges: MarkEdge[] }) => {
+      const { points, width } = markLayout(graph.nodes, graph.edges, 'xs');
+      return width - Math.max(...points.map((point) => point.x));
+    };
+    const plain = { ...SPLIT, nodes: nodes(['outline', 'step'], ['chapters', 'step']) };
+    assert.ok(roomAfter(SPLIT) >= 10.2 * GEOMETRY.xs.k + 3 + 2 * 7.2);
+    assert.ok(roomAfter(plain) < roomAfter(SPLIT));
+  });
+
   test('hold of every graph the board draws, at each size, with and without its edges', () => {
     for (const graph of GRAPHS)
       for (const size of SIZES)

@@ -165,20 +165,32 @@ export const stepPathQuery = (
  */
 const SERVED = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/files\/([^/?]+)(\?from=folder)?$/;
 
+/** The address of a file a step's gate asks about, at the commit it is read at (`…/gate/files/<path>?at=<commit>`); none for another. */
+const AT_GATE = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/gate\/files\/([^/?]+)\?at=([^&]+)$/;
+
+/** The bytes of a file served off a step, by its address: one the step left, or one its gate asks about. */
+const fileServed = (url: string) => {
+  const atGate = AT_GATE.exec(url);
+  const [, runId, step, file, last] = atGate ?? SERVED.exec(url) ?? [];
+  if (runId === undefined || step === undefined || file === undefined)
+    throw new UnreadAnswer(url, `${url} is not a step file's address. ${BUILT_APART}`);
+  const params = { runId: decodeURIComponent(runId), step: decodeURIComponent(step), file: decodeURIComponent(file) };
+  return atGate === null
+    ? call((c) => c.steps.file({ params, query: last === undefined ? {} : { from: 'folder' } }), read(ServedFile))
+    : call((c) => c.steps.gateFile({ params, query: { at: decodeURIComponent(last ?? '') } }), read(ServedFile));
+};
+
 /**
- * The text of a file a step's closeout named or its folder holds, read by the address the api served it under (`url`), for the viewer's
- * sheet: its bytes as UTF-8. Read once a sheet shows it, and again each time one does, since a step that runs again writes it again.
+ * The text of a file a step's closeout named, its folder holds or its gate asks about, read by the address the api
+ * served it under (`url`), for the frame and the viewer's sheet: its bytes as UTF-8. Read once one shows it, and again each time one does,
+ * since a step that runs again writes it again.
  * @param url The address the api served the file under.
  */
 export const stepFileQuery = (url: string) =>
   queryOptions({
     queryKey: ['step-file', url],
     queryFn: async () => {
-      const [, runId, step, file, folder] = SERVED.exec(url) ?? [];
-      if (runId === undefined || step === undefined || file === undefined)
-        throw new UnreadAnswer(url, `${url} is not a step file's address. ${BUILT_APART}`);
-      const params = { runId: decodeURIComponent(runId), step: decodeURIComponent(step), file: decodeURIComponent(file) };
-      const served = await call((c) => c.steps.file({ params, query: folder === undefined ? {} : { from: 'folder' } }), read(ServedFile));
+      const served = await fileServed(url);
       return new TextDecoder().decode(served.body);
     },
     staleTime: 0,

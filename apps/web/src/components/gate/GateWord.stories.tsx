@@ -13,9 +13,10 @@ const meta: Meta<typeof GateWord> = {
     press: { answers: false, act: 'none', count: 0, holds: false },
     waits: [],
     declined: [],
-    approving: AT_REST,
-    onApprove: fn(),
-    back: { waits: [], bare: false, sending: AT_REST, onSend: fn() },
+    files: 'approve',
+    sending: AT_REST,
+    onPress: fn(),
+    back: { waits: [], bare: false, modes: true, sending: AT_REST, onSend: fn() },
   },
 };
 export default meta;
@@ -24,7 +25,7 @@ type Story = StoryObj<typeof GateWord>;
 
 /** On its way: the press says so and takes no second press. */
 export const Approving: Story = {
-  args: { approving: { isPending: true, error: null } },
+  args: { sending: { isPending: true, error: null } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: /Approving/ })).toHaveAttribute('aria-disabled', 'true');
   },

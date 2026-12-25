@@ -7,12 +7,14 @@ import { type StepAsk, defaultViewOf, gateViewOf } from 'objects';
 import type { Question, StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from '../../src/lib/frozen';
 import type { StepView } from '../../src/lib/runView';
+import { PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';
 import { refusal } from './refusal';
 import { TARGET_RUNS } from './runs';
 import { specOf, twoSteps } from './side';
 import { CODES, PLAN, stepOf, tryOf } from './steps';
 
 type Gated = NonNullable<StepView['gate']>;
+type OwedItem = NonNullable<Gated['files']>['items'][number];
 
 /** A card the node behind the gate files. */
 const card = (name: string, title: string) => ({
@@ -320,6 +322,34 @@ export const viewedCloseout = (
   return { ...SPEC, output, artifacts, schema: PLANNED_SCHEMA, gateView } as unknown as StepCloseout;
 };
 
+/** A text a gate asks about, as the api serves it. */
+export const OWED_TEXT = 'accent: ink\ncorner: cut\ngrain: quiet\n';
+
+/** A file a gate asks a yes for, a modified picture unless `over` says otherwise, its content named by `over` or its path. */
+export const owedFile = (path: string, over: Partial<OwedItem> = {}) =>
+  ({ path, change: 'modified', content: `at-${path}`, kind: 'image', before: PAGE_BEFORE, after: PAGE_PICTURE, accepted: false, ...over }) satisfies OwedItem;
+
+/** Where the api serves a file of the gate that is no picture of these stories. */
+export const owedAt = (path: string) => `/api/runs/r-1/steps/design/gate/files/${encodeURIComponent(path)}?at=b2c3`;
+
+/** The files of a gate, read. */
+export const owed = (...items: OwedItem[]) => ({ base: 'a1b2', head: 'b2c3', items, message: null }) satisfies Gated['files'];
+
+/** One of each way a file is changed and shown: three modified pictures, an added one, a removed one, a text and one with no preview. */
+export const OWED = {
+  home: owedFile('board/home.png'),
+  runs: owedFile('board/runs.png', { after: PAGE_GROWN }),
+  phone: owedFile('board/phone.png', { before: PHONE_PICTURE, after: PHONE_PICTURE }),
+  added: owedFile('board/inbox.png', { change: 'added', before: null }),
+  removed: owedFile('board/old-home.png', { change: 'removed', content: null, after: null }),
+  text: owedFile('theme/ink.yaml', { kind: 'text', before: owedAt('theme/ink.yaml'), after: owedAt('theme/ink.yaml') }),
+  font: owedFile('theme/a-face-whose-name-is-as-long-as-a-file-can-reasonably-have.woff2', {
+    kind: 'other',
+    before: owedAt('theme/face.woff2'),
+    after: owedAt('theme/face.woff2'),
+  }),
+};
+
 /** What a story's gate asks: each is none unless it is given, and its step's closeout is the plain one. */
 export type GateAsks = {
   closeout?: StepCloseout;
@@ -328,11 +358,12 @@ export type GateAsks = {
   questions?: readonly Frozen<Question>[];
   budgets?: Gated['budgets'];
   role?: Gated['role'];
+  files?: Gated['files'];
   answered?: string;
 };
 
 /** The run at its gate, asking what `asks` says; with an earlier answer, the gate is of try 2. */
-export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, role, answered, closeout: said = SPEC }: GateAsks) {
+export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, role, files, answered, closeout: said = SPEC }: GateAsks) {
   const closeout = { ...said, questions: questions.length > 0 ? [{ field: 'open', questions }] : [] } as StepCloseout;
   const asked = { ...tryOf(1, CODES.done, true, { ...SPEC, outcome: 'blocked', needs: 'Say what is kept.' }, false) };
   const second = {
@@ -347,7 +378,7 @@ export function gateRun({ asks = [], changes = [], questions = [], budgets: caps
     spent: { usd: 4.4, measured: 1, unmeasured: 0, said: '$4.40' },
     budget: { usd: 12, said: '$12', of: '$4.40 of $12', over: false },
     ...(asks.length > 0 ? { stepAsks: asks } : {}),
-    gate: { awaiting: true, approval: null, changes, ...(caps ? { budgets: caps } : {}), ...(role ? { role } : {}) },
+    gate: { awaiting: true, approval: null, changes, ...(caps ? { budgets: caps } : {}), ...(role ? { role } : {}), ...(files ? { files } : {}) },
   } as unknown as StepView;
   const implement = { ...stepOf(CODES.come, []), name: 'implement', spec: specOf('builder', ['spec'], 'change', null, null) } as StepView;
   return { ...twoSteps(design, implement), brief: 'Drop what a finished run no longer needs', waitingOnYou: ['design'], waitingOnYouWords: ['design'] };
@@ -407,7 +438,10 @@ export const gateHandlers = (refused = false) => [
   http.post('/api/namespaces/:namespace/runs/:name/steps/:step/approve', async ({ request }) => {
     gateSent.approve = await request.json();
     if (refused) return HttpResponse.json(refusal(409, REFUSED), { status: 409 });
-    return HttpResponse.json({ step: 'design', try: 1, at: '2026-10-12T17:11:00.000Z', message: null, file: 'approve-design-1.json' });
+    const declines = (gateSent.approve as { files?: { answer: string }[] }).files?.some((one) => one.answer === 'decline');
+    const sentBack = declines ? { sentBack: { step: 'design', try: 2 } } : {};
+    const at = '2026-10-12T17:11:00.000Z';
+    return HttpResponse.json({ step: 'design', try: 1, at, message: null, file: 'approve-design-1.json', ...sentBack });
   }),
   http.post('/api/namespaces/:namespace/runs/:name/steps/:step/retry', async ({ request }) => {
     gateSent.retry = await request.json();

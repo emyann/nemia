@@ -58,8 +58,7 @@ const fileNextSpec = spec<(left: readonly boolean[], at: number) => number | nul
     },
     onwardFirst: {
       description: 'A file after the one answered is taken before any at or before it, and the nearest of them',
-      condition: ({ input: [left, at], output }) =>
-        output === null || left.every((l, i) => !(l && i > at) || (output > at && output <= i)),
+      condition: ({ input: [left, at], output }) => output === null || left.every((l, i) => !(l && i > at) || (output > at && output <= i)),
     },
     thenFromTheStart: {
       description: 'With none left after it, the first file left from the start is taken',

@@ -5,6 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { StepArtifact } from '../src/lib/api/tries.ts';
+import { owedFiles, type OwedFile } from '../src/lib/gateOwed.ts';
 import { countsSaid, fileNamed, filesShown, pairNameOf } from '../src/lib/filesShown.ts';
 
 /** A file of the step's folder, served; `more` is what its closeout said of it. */
@@ -20,7 +21,7 @@ const pair = (stem: string) => [
   }),
 ];
 
-const FILES = [
+const FILES: StepArtifact[] = [
   served('data.json', 'text'),
   served('notes.md', 'text'),
   ...pair('rest'),
@@ -92,4 +93,39 @@ test('the line counts changes, pictures and texts, and says nothing of one file 
   assert.equal(said([served('a.md', 'text'), served('b.png', 'image')]), '1 picture · 1 text');
   assert.equal(said(pair('a')), null);
   assert.equal(said([]), null);
+});
+
+/** A file a gate asks a yes for, served at the addresses `more` gives. */
+const owed = (path: string, kind: OwedFile['kind'], more: Partial<OwedFile> = {}) =>
+  ({
+    path,
+    change: 'modified',
+    content: `at-${path}`,
+    kind,
+    before: `/b/${path}`,
+    after: `/a/${path}`,
+    accepted: false,
+    ...more,
+  }) satisfies OwedFile;
+
+test("a gate's modified picture is a pair, a removed one the picture that goes, an added one as it is, and an unknown kind a chip", () => {
+  const items = [
+    owed('home.png', 'image'),
+    owed('old.png', 'image', { change: 'removed', after: null }),
+    owed('new.png', 'image', { change: 'added', before: null }),
+    owed('ink.yaml', 'text'),
+    owed('face.woff2', 'other'),
+  ];
+  const { framed, chips } = filesShown(owedFiles(items), 'viewer');
+  const drawn = framed.map((file) => [file.id, file.kind, file.says, file.kind === 'pair' ? [file.before, file.after] : file.src]);
+  assert.deepEqual(drawn, [
+    ['home.png', 'pair', undefined, ['/b/home.png', '/a/home.png']],
+    ['old.png', 'picture', 'Removed', '/b/old.png'],
+    ['new.png', 'picture', 'Added', '/a/new.png'],
+    ['ink.yaml', 'text', undefined, '/a/ink.yaml'],
+  ]);
+  assert.deepEqual(
+    chips.map((chip) => chip.name),
+    ['face.woff2'],
+  );
 });

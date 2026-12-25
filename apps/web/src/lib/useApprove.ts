@@ -2,18 +2,20 @@
  * The board's one approval of a step, wherever a person approves one: the run page's gate, the Factory's card and a loop out of rounds.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { RunApprove } from 'objects';
 import { approveStep, type QuestionAnswer } from './api/asks.ts';
 import { useRunNamespace } from './runNamespace';
 import { runsMoved } from './runWrites';
 
-/** What an approval carries: its words, the answers to what the step asks, the budgets a person changed and the changes they declined
- * and, of those that widen access, accepted. */
+/** What an approval carries: its words, the answers to what the step asks, the budgets a person changed, the changes they declined
+ * and, of those that widen access, accepted, and their answer to each file the gate asks about. */
 type ApprovalBody = {
   message?: string;
   answers?: readonly QuestionAnswer[];
   budgets?: readonly { step: string; usd: number }[];
   declined?: readonly { node: string; name: string }[];
   accepted?: readonly { node: string; name: string }[];
+  files?: RunApprove['files'];
 };
 
 /**

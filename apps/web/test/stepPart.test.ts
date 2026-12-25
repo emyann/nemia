@@ -7,18 +7,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { isConditionReason } from 'objects';
 import type { RunDetail } from '../src/lib/runView.ts';
-import {
-  GOT_ORDER,
-  PART_SLOTS,
-  fileKey,
-  headOf,
-  packetsOfView,
-  slotsOf,
-  stepFilesOf,
-  stepPartOf,
-  viewedFilesOf,
-  type PartSize,
-} from '../src/lib/stepPart.ts';
+import { GOT_ORDER, PART_SLOTS, headOf, packetsOfView, slotsOf, stepFilesOf, stepPartOf, type PartSize } from '../src/lib/stepPart.ts';
 import { coded, detail, step } from './run.fixture.ts';
 
 type Step = RunDetail['steps'][number];
@@ -337,20 +326,20 @@ test("a named file is matched by its path from the step's folder alone, never by
   );
 });
 
-test("the viewer steps through a step's files by their path from its folder, and a file outside every folder is neither stepped to nor addressed", () => {
+test('a file named twice keeps its first entry, which carries the pair the api laid on it', () => {
   const named = design();
-  const step = {
-    ...named,
-    closeout: { ...named.closeout!, artifacts: [{ path: '/elsewhere/x.png' }, { path: 'spec.md', relativePath: 'spec.md' }] },
-  };
-  assert.deepEqual(
-    stepFilesOf(step).named.map(fileKey),
-    ['/elsewhere/x.png', 'spec.md'],
-    'its part still shows the path the closeout gave',
-  );
-  const viewed = viewedFilesOf(step).map(fileKey);
-  assert.deepEqual(viewed, ['spec.md', 'notes.txt', 'shot.png'], 'the sheet holds only files with a path from a folder or a name');
-  assert.ok(!viewed.some((key) => key.startsWith('/')), 'so no Previous or Next carries a path from the disk');
+  const shot = { path: 'shot.png', relativePath: 'shot.png', name: 'shot.png', url: '/api/shot.png', kind: 'image' as const, size: 9 };
+  const before = { path: 'was.png', from: 'closeout' as const, url: '/api/was.png' };
+  const artifacts = [{ ...shot, says: 'The page at rest.', before }, shot];
+  assert.deepEqual(stepFilesOf({ ...named, closeout: { ...named.closeout!, artifacts } }).named, [artifacts[0]]);
+});
+
+test("a named file served by its folder's listing keeps what its step said of it", () => {
+  const named = design();
+  const artifacts = [{ path: '/work/shot.png', relativePath: 'shot.png', says: 'The page at rest.', before: { path: 'was.png' } }];
+  const [file] = stepFilesOf({ ...named, closeout: { ...named.closeout!, artifacts } }).named;
+  assert.ok(file && 'url' in file, 'served by the listing');
+  assert.deepEqual([file.says, file.before], ['The page at rest.', { path: 'was.png' }]);
 });
 
 /** A condition check of a wait node as the api serves it, with what its writer said. */

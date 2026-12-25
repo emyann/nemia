@@ -1,8 +1,8 @@
 /**
- * A step waiting at its gate, as the one component every place draws it with: who asks and what it cost, the step's one line, what there
- * is to do, the questions, what it hands on, the budgets, the person's earlier answer, what the steps after it wait for, then their word
- * and the one press, with Send back beside it. The place says only which of those sections it draws (`SECTIONS`), so no page composes a
- * gate of its own.
+ * A step waiting at its gate, as the one component every place draws it with: who asks and what it cost, the step's one line, the files
+ * it handed on, what there is to do, the questions, what it hands on, the budgets, the person's earlier answer, what the steps after it
+ * wait for, then their word and the one press, with Send back beside it. The place says only which of those sections it draws
+ * (`SECTIONS`), so no page composes a gate of its own.
  *
  * Approve files the steps after the gate, each handed the words under `## Approved` (the CLI's `approve --message`), with the answers to
  * what the step asks, the caps the person changed and the changes they declined or, of those that widen access, accepted
@@ -35,6 +35,7 @@ import { budgetsGiven, GateBudgetRows, GateBudgetTable, type Amounts, type GateB
 import { acceptedOf, declinedOf, GateChangeRows, keyOf, unansweredOf, widens, type GateChanges, type Unchecked } from './GateChanges';
 import { WaitRow, DoRow } from './AskRows';
 import { GateAnswer } from './GateAnswer';
+import { GateFiles } from './GateFiles';
 import { GateHandsOn } from './GateHandsOn';
 import { GateHead } from './GateHead';
 import { GateRole } from './GateRole';
@@ -53,13 +54,13 @@ type StepApproval = NonNullable<StepGate['approval']>;
 export type GatePlace = 'sheet' | 'page' | 'chat' | 'part';
 
 /** The parts of a gate a place may leave out, since it says them already. */
-type Told = 'head' | 'title' | 'hands-on' | 'answer';
+type Told = 'head' | 'title' | 'files' | 'hands-on' | 'answer';
 
-/** What each place draws beside what every gate asks: the run's page has the title, and the step's part all four. */
+/** What each place draws beside what every gate asks: the run's page has the title, and the step's part all five. */
 const SECTIONS: Record<GatePlace, ReadonlySet<Told>> = {
-  sheet: new Set(['head', 'title', 'hands-on', 'answer']),
-  page: new Set(['head', 'hands-on', 'answer']),
-  chat: new Set(['head', 'title', 'hands-on', 'answer']),
+  sheet: new Set(['head', 'title', 'files', 'hands-on', 'answer']),
+  page: new Set(['head', 'files', 'hands-on', 'answer']),
+  chat: new Set(['head', 'title', 'files', 'hands-on', 'answer']),
   part: new Set(),
 };
 
@@ -145,6 +146,16 @@ function GateTop({ run, step, place, head, onClose }: Omit<GateProps, 'now'> & {
   return step.gate?.role ? <GateRole run={run} role={step.gate.role} className="pb-5" /> : null;
 }
 
+/** The section of what the steps after the gate wait for: none where they wait for nothing. */
+function GateWaits({ waits }: { waits: readonly AskView[] }) {
+  if (waits.length === 0) return null;
+  return (
+    <GateSection name="waits" title="What it waits for" quiet>
+      <Waits waits={waits} place="gate" />
+    </GateSection>
+  );
+}
+
 /** The gate of one try: what the person has answered so far, and what each press sends of it. */
 function GateOfTry({ run, step, place, onClose, now }: GateProps) {
   const questions = askedIn(step.closeout);
@@ -174,6 +185,7 @@ function GateOfTry({ run, step, place, onClose, now }: GateProps) {
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
         <GateTop run={run} step={step} place={place} head={part.head} onClose={onClose} />
+        {shows.has('files') && <GateFiles run={run.id} step={step} />}
         {changes.length + things.length > 0 && (
           <GateToDo
             things={things}
@@ -198,11 +210,7 @@ function GateOfTry({ run, step, place, onClose, now }: GateProps) {
         {shows.has('hands-on') && part.gave !== 'none' && <GateHandsOn step={step} gave={part.gave} next={nextOf(run, step.name)} />}
         {budgets && <GateBudgetTable budgets={budgets} amounts={amounts} onAmounts={setAmounts} />}
         {shows.has('answer') && <GateAnswer step={step} />}
-        {waits.length > 0 && (
-          <GateSection name="waits" title="What it waits for" quiet>
-            <Waits waits={waits} place="gate" />
-          </GateSection>
-        )}
+        <GateWaits waits={waits} />
         <GateWord
           step={step.name}
           press={press}

@@ -335,8 +335,8 @@ export default {
         ),
       );
       await expectDrawn(
-        gave.locator('[data-artifacts] [data-artifact="image"]', { hasText: 'runs-light.png' }).locator('img'),
-        'and drawn once, as a thumbnail among the files it named',
+        gave.locator('[data-artifacts] [data-ticked-frame] img[alt="runs-light.png"]'),
+        'and drawn once, in the frame of the files it named',
       );
       await readCloseout(gave, 'replies', async (read) => {
         await expectVisible(

@@ -10,8 +10,6 @@ import { Actor } from '../actor/Actor';
 import type { Frozen } from '../../lib/frozen';
 import { Body } from '@/components/ui/ds';
 
-export { Artifacts } from '../run/Artifacts';
-
 /** A check's verdict: its result, and the code it exited with. */
 type CheckVerdict = NonNullable<StepCheck['verdict']>;
 

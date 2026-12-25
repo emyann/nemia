@@ -121,6 +121,7 @@ export const budgets = (known: boolean, past = false) =>
 /** What the step hands on: a paragraph longer than four lines of a narrow gate, and two lists. */
 const SPEC: StepCloseout = {
   ...PLAN,
+  artifacts: [],
   summary: 'A finished run keeps its closeouts and drops its transcripts after a week.',
   output: {
     goal: 'A finished run keeps what a person reads months later: each closeout, its pictures and what it cost. Its transcripts and its worktrees go a week after it ends, by one pass a night that reads the store as it is and removes what is past its time. A run a person pinned keeps everything. The page of a run says what went and when, so nobody looks for a transcript that is gone.',
@@ -133,6 +134,9 @@ const SPEC: StepCloseout = {
     checks: { type: 'array', items: { type: 'string' } },
   },
 };
+
+/** The same step, which handed on `artifacts` too. */
+export const handing = (artifacts: StepCloseout['artifacts']) => ({ ...SPEC, artifacts }) satisfies StepCloseout;
 
 /** An ask as the api serves it: a thing to do, open, unless `over` says otherwise. */
 const askOf = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>

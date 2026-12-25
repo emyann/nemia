@@ -802,7 +802,8 @@ export function renderStep(step: StepDraft) {
 }
 
 /**
- * The pair a key whose value is a map writes, or `undefined` for a key that is not one (`routes`, `route`, `checks`, `checkFailurePolicy`).
+ * The pair a key whose value is a map writes, or `undefined` for a key that is not one (`routes`, `route`, `checks`, `checkFailurePolicy`,
+ * and a `gate` that names a role).
  * @param step The step to write.
  * @param key The key.
  */
@@ -813,6 +814,10 @@ function mapPairOf(step: StepDraft, key: NodeKey) {
   if (key === 'routes') return pair(routesDrafted(step.name, step.routes), routesWritten);
   if (key === 'checks') return step.waitsFor != null ? [] : pair(checksDrafted(step.name, step.checks), checksWritten);
   if (key === 'checkFailurePolicy') return pair(policyDrafted(step.name, step.checkFailurePolicy), checkFailurePolicyWritten);
+  if (key === 'gate') {
+    const gate = gateDrafted(step.name, step.gate);
+    return typeof gate === 'object' ? pair(gate, ({ role }) => ({ role })) : undefined;
+  }
   return undefined;
 }
 
@@ -1017,6 +1022,15 @@ function checksDrafted(step: string, drafted: unknown) {
     read = drafted;
   }
   return checksOf(step, undefined, typeof read === 'string' ? read : JSON.stringify(read), true);
+}
+
+/**
+ * A draft's `gate:` where it is a map, read and refused as a file's would be: the map itself, or the JSON text a Workflow's keys keep of
+ * it. Undefined for any other value, which is written as given.
+ */
+function gateDrafted(step: string, drafted: unknown) {
+  const text = typeof drafted === 'object' && drafted !== null ? JSON.stringify(drafted) : drafted;
+  return typeof text === 'string' && text.startsWith('{') ? gateOf(step, text) : undefined;
 }
 
 /**

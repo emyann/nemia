@@ -66,7 +66,7 @@ export const settingReads = (template: Template, held: Readonly<Record<string, s
  * Whether a step's `gate` key says the step is a gate.
  * @param keys The step's keys, as the api serves them resolved.
  */
-const waitsOnPerson = (keys: Readonly<Record<string, unknown>>) => keys.gate === true || keys.gate === 'true';
+const waitsOnPerson = (keys: Readonly<Record<string, unknown>>) => keys.gate !== undefined && keys.gate !== null;
 
 /**
  * What each step of the workflow `w` is and who does it: every node of its graph in the workflow's order, its kind, who does it (the

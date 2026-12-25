@@ -9,7 +9,7 @@ import { hiresInto, type WiringChange } from '../src/factory/wiring/wiring.ts';
 import { triggersOn } from '../src/factory/wiring/dictionaries.ts';
 
 /** Whether a step is gated: by its workflow, or by the run (`--gate`). */
-export const gated = (step: StepSpec, run: Run) => step.gate === true || (run.gates ?? []).includes(step.name);
+export const gated = (step: StepSpec, run: Run) => step.gate !== undefined || (run.gates ?? []).includes(step.name);
 /** The try a step is on, from 1: one past the tries its record keeps. */
 export const tryNow = (run: Run, name: string) => {
   const tries = run.steps[name]?.tries;

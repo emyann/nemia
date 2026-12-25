@@ -932,7 +932,7 @@ export function approvedFirstIn(record: {
   approvedFirst?: readonly string[];
 }) {
   const frozen = (record.workflow ?? []).filter(
-    (step) => Reflect.get(step, 'workspace') === 'base' && (step.gate === true || Boolean(record.gates?.includes(step.name))),
+    (step) => Reflect.get(step, 'workspace') === 'base' && (step.gate !== undefined || Boolean(record.gates?.includes(step.name))),
   );
   return [...new Set([...(record.approvedFirst ?? []), ...frozen.map((step) => step.name)])];
 }

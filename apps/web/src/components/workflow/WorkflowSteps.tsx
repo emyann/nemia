@@ -154,7 +154,7 @@ function StepRow({
 }) {
   const kind = node?.kind ?? 'step';
   const tags = stepTags({
-    gate: step.spec.gate ?? null,
+    gate: step.spec.gate == null ? null : true,
     routes: routeWordsOf(step.spec.routes),
     onlyOn: routesTo(workflow.graph, step.name),
     loop: step.spec.loop ?? null,
@@ -166,7 +166,7 @@ function StepRow({
   return (
     <li data-step-row={step.name} className={cn('min-w-0 space-y-1 py-3 @3xl/page:space-y-0', COLUMNS)}>
       <div className="flex min-w-0 items-start gap-2">
-        <MarkOutline kind={kind} gate={step.spec.gate === true} each={node?.forEach !== undefined} />
+        <MarkOutline kind={kind} gate={step.spec.gate != null} each={node?.forEach !== undefined} />
         <div data-step-cell className="flex min-w-0 flex-col gap-0.5 self-baseline">
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <RouteLink {...workflowLink(place, workflow.from, workflow.name, step.name)} className={NAME}>

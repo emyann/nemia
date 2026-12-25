@@ -1,5 +1,6 @@
 /** What a workflow's steps table says of a step, from its keys and the routes that lead to it (`contracts/step-tags.contract.ts`). */
 import type { StepTagKeys, StepTagsOf } from '../../contracts/step-tags.contract';
+import type { WorkflowStepSpec } from './api/library.ts';
 
 /** Whether a list key is set: given, and naming at least one. */
 const listed = (list: readonly string[] | null): list is readonly string[] => list !== null && list.length > 0;
@@ -18,8 +19,9 @@ export const stepTags: StepTagsOf = (keys: StepTagKeys) => [
 ];
 
 /**
- * The steps of a workflow that wait for a person's approval, as the mark draws a gate after each: those whose file sets `gate`.
+ * The steps of a workflow that wait for a person's approval, as the mark draws a gate after each: those whose file sets `gate`,
+ * a role named or not.
  * @param steps The workflow's steps, each with its keys.
  */
-export const gatesOf = (steps: ReadonlyArray<{ name: string; spec: { gate: true | null } }>) =>
-  steps.filter((step) => step.spec.gate === true).map((step) => ({ step: step.name }));
+export const gatesOf = (steps: ReadonlyArray<{ name: string; spec: Pick<WorkflowStepSpec, 'gate'> }>) =>
+  steps.filter((step) => step.spec.gate !== null).map((step) => ({ step: step.name }));

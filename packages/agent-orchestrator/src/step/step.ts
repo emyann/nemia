@@ -305,9 +305,10 @@ export type StepSpec = {
    * `gate: true`: the step's closeout waits for a person before anything after it is filed. Verified first, where it has a `check:`, then
    * held — `awaiting approval` — until `nemia approve` is on disk for the try it is on. Not control flow: the run files nothing on a
    * condition, it waits for a person's word, as it does at the run boundary. Absent: no gate, as `nemia start --gate <step>` can still set
-   * one for a run.
+   * one for a run. `gate: { role: <name> }` is the same gate, answered only by who holds the role: a caller a binding lets `create`
+   * `gates/answer` of that name (`gateAnswerOf`, src/role/gate-role.ts), read at the answer and never frozen. The name alone is frozen.
    */
-  gate?: true;
+  gate?: true | { readonly role: string };
   /**
    * The handoffs this node reads, each by the name of the thing and never the node that made it, handed in its brief under
    * `## From <producer>`, as data. Only what the producer's `output:` declares travels — never its summary, needs or artifacts. The
@@ -780,7 +781,7 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   retries: COUNTS.retries.counts,
   checkFailurePolicy:
     'which exit codes of its check a person answers: `{ rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }`, read in order, the first that holds deciding — on `FailStep` the run tries nothing on its own and waits on you',
-  gate: "`true`: the step's closeout waits for a person — `nemia approve` — before anything after it is filed, verified first where it has a check",
+  gate: "`true`: the step's closeout waits for a person — `nemia approve` — before anything after it is filed, verified first where it has a check; `{ role: <name> }`: the same, answered only by who holds that role",
   produces: 'the one handoff this node produces: a name typed by its `output:`, which other nodes consume by that name',
   output: 'a JSON Schema file beside the step: what its closeout declares, for a node that produces a handoff',
   view: "a json-render spec file beside the step: how its closeout reads on the board, placing the fields its `output:` declares by name; the step's replaces its agent's whole",

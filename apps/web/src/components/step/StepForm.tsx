@@ -295,6 +295,9 @@ function KeyInput({
     case 'flag':
       control = <FlagKey field={field} value={value as boolean | null} given={given} onFlag={(v) => set(key, v as never)} />;
       break;
+    case 'gate':
+      control = <GateKey field={field} value={value as WorkflowStepSpec['gate']} onGate={(v) => set(key, v as never)} />;
+      break;
     case 'schema':
       control = <SchemaInput form={form} label={key} step={step} schemas={schemas} update={update} given={given} />;
       break;
@@ -305,6 +308,29 @@ function KeyInput({
       {control}
       <Meaning>{meaning}</Meaning>
     </div>
+  );
+}
+
+/**
+ * The `gate` key's control: a box, on for a gate in either form. A gate that names a role says it, and keeps it until the box is cleared:
+ * the role is written in the step's file.
+ */
+function GateKey({
+  field,
+  value,
+  onGate,
+}: {
+  field: KeyField;
+  value: WorkflowStepSpec['gate'];
+  onGate: (value: WorkflowStepSpec['gate']) => void;
+}) {
+  const said = value !== null && value !== true ? `{ role: ${value.role} }` : field.choices![0];
+  return (
+    <Checkbox isSelected={value !== null} onChange={(checked) => onGate(checked ? true : null)}>
+      <span className="font-mono text-body-small wrap-anywhere">
+        {field.key}: {said}
+      </span>
+    </Checkbox>
   );
 }
 

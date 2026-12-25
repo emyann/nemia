@@ -161,7 +161,7 @@ const frozenStepFields = {
     ),
   ),
   produces: Schema.optionalKey(Schema.String),
-  gate: Schema.optionalKey(Schema.Literal(true)),
+  gate: Schema.optionalKey(Schema.Union([Schema.Literal(true), Schema.StructWithRest(Schema.Struct({ role: Schema.String }), Rest)])),
   output: Schema.optionalKey(
     Schema.StructWithRest(
       Schema.Struct({

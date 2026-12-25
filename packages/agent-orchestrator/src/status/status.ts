@@ -39,12 +39,13 @@ import { waitFiled } from '../wait-node/index.ts';
 import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
 
 /**
- * Whether a step's closeout waits for a person before anything after it is filed: its own `gate: true`, or a gate the run was started with.
+ * Whether a step's closeout waits for a person before anything after it is filed: its own `gate:`, in either form, or a gate the run
+ * was started with.
  * @param step The step, its name and its `gate:`.
  * @param run The run, the gates it was started with among it.
  */
 export const hasGate = (step: Pick<StepSpec, 'name' | 'gate'>, run: Pick<Run, 'gates'>) =>
-  step.gate === true || Boolean(run.gates?.includes(step.name));
+  step.gate !== undefined || Boolean(run.gates?.includes(step.name));
 
 /**
  * The steps a run is gated at, in the order they run: those its workflow gates, and those it was started with. Pure.

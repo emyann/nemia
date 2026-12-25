@@ -33,7 +33,7 @@ const WorkflowNode = Schema.Struct({
   name: StepName.OnRead,
   after: Schema.Array(StepName.OnRead),
   loop: Schema.optional(Schema.NullOr(StepName.OnRead)),
-  gate: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  gate: Schema.optional(Schema.NullOr(Schema.Union([Schema.Boolean, Schema.Struct({ role: Schema.String })]))),
   check: Schema.optional(Schema.NullOr(Schema.String)),
 }).annotate({ identifier: 'WorkflowNode' });
 /** @public */

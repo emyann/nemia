@@ -326,15 +326,47 @@ export function budgetOf(step: string, budget: string | undefined) {
   });
 }
 
+/** The map `gate:` was written as, off the JSON text the reader kept of it (`MAP_KEYS`), or undefined for a value that is no map. */
+function gateMap(gate: string) {
+  if (!gate.startsWith('{')) return undefined;
+  try {
+    return JSON.parse(gate) as Readonly<Record<string, unknown>>;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The role a gate's map names, or refused: a key it does not take, a role that is no name. */
+function gateRoleOf(step: string, map: Readonly<Record<string, unknown>>) {
+  const other = Object.keys(map).find((key) => key !== 'role');
+  if (other !== undefined)
+    return refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'gate',
+      message: `${step}: \`gate:\` holds \`${other}\`, and a gate's map holds \`role\` alone. Delete it: \`gate: { role: <name> }\`.`,
+    });
+  const { role } = map;
+  if (typeof role !== 'string' || !/^[^\s/]+$/.test(role))
+    return refuse({
+      reason: 'FieldValueInvalid',
+      field: 'gate',
+      message: `${step}: \`gate:\` names no role. Name the one whose holders alone answer it, a name with no space and no \`/\`: \`gate: { role: <name> }\`; or write \`gate: true\`, which whoever may approve a run's step answers.`,
+    });
+  return { role };
+}
+
 /**
- * `gate:` as written: `true`, or refused. `false` is what a step without the line already is, and anything else — `yes`, a step's name — is
- * a word the run would have to interpret. A gate at a step the folder does not gate is said at start: `nemia start --gate <step>`.
+ * `gate:` as written: `true`; a map naming the role whose holders alone answer it, `{ role: <name> }`; or refused. `false` is what a step
+ * without the line already is, and anything else — `yes`, a step's name — is a word the run would have to interpret, so a role is never
+ * read from a bare word. A gate at a step the folder does not gate is said at start: `nemia start --gate <step>`.
  * @param step The step's name, which a refusal starts with.
- * @param gate The `gate:` line's value, undefined where the step has none.
+ * @param gate The `gate:` line's value, a map as its JSON text, undefined where the step has none.
  */
 export function gateOf(step: string, gate: string | undefined) {
   if (gate === undefined) return undefined;
   if (gate === 'true') return true;
+  const map = gateMap(gate);
+  if (map !== undefined) return gateRoleOf(step, map);
   if (gate === 'false') {
     refuse({
       reason: 'FieldValueInvalid',
@@ -345,7 +377,7 @@ export function gateOf(step: string, gate: string | undefined) {
   return refuse({
     reason: 'FieldValueInvalid',
     field: 'gate',
-    message: `${step}: \`gate: ${gate}\` is not \`true\`. \`gate: true\` holds the step's closeout for a person — nemia approve — before anything after it is filed; without the line the step has no gate. To gate one run of the workflow and not every run, delete the line and start it with --gate ${step}.`,
+    message: `${step}: \`gate: ${gate}\` is not \`true\`. \`gate: true\` holds the step's closeout for a person — nemia approve — before anything after it is filed; \`gate: { role: <name> }\` holds it for who holds that role; without the line the step has no gate. To gate one run of the workflow and not every run, delete the line and start it with --gate ${step}.`,
   });
 }
 

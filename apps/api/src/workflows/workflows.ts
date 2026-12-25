@@ -521,14 +521,15 @@ const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
   );
 
 /**
- * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:` and `checks:`;
- * null for any other.
+ * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:`, `checks:` and
+ * a `gate:` that names a role; null for any other.
  */
 const objectLine = (step: StepSpec, key: NodeKey) => {
   if (key === 'checks' && step.checks) return checksLine(step.checks);
   if (key === 'routes' && step.routes) return routesLine(step.routes);
   if (key === 'route' && step.route) return routeLine(step.route);
   if (key === 'checkFailurePolicy' && step.checkFailurePolicy) return checkFailurePolicyLine(step.checkFailurePolicy);
+  if (key === 'gate' && typeof step.gate === 'object') return `{ role: ${step.gate.role} }`;
   return null;
 };
 

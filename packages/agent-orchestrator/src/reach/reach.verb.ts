@@ -18,6 +18,7 @@ import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
+import type { StepSpec } from '../step/step.ts';
 import { factoryFills } from '../factory/rules/rules.store.ts';
 import { hasGate } from '../status/status.ts';
 import { seenOf } from '../admission/seen.verb.ts';
@@ -50,7 +51,7 @@ export type PolicyReach = {
 };
 
 /** A step as reach reads it off its workflow: its name, its gate and its check. */
-type Gated = { name: string; gate?: true; check?: string };
+type Gated = { name: string; gate?: StepSpec['gate']; check?: string };
 
 /** The gate of `step` in `workflow`. */
 const siteOf = (workflow: string, step: Gated) => ({
@@ -114,7 +115,7 @@ const factorySites = Effect.fnUntraced(function* (home: string, name: string) {
       continue;
     }
     const steps: readonly Gated[] = read.steps;
-    sites.push(...steps.filter((s) => s.gate === true).map((s) => siteOf(workflow, s)));
+    sites.push(...steps.filter((s) => s.gate !== undefined).map((s) => siteOf(workflow, s)));
   }
   return { sites, unloaded };
 });

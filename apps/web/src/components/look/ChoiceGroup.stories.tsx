@@ -9,7 +9,7 @@ import { Choice, ChoiceGroup } from './ChoiceGroup';
 type One = { id: string; word: string; off?: boolean };
 
 /** What a story draws: the choices, the one chosen at first, whether each has an icon, the width of its place, and what is told. */
-type Args = { choices: readonly One[]; chosen: string; icons: boolean; width: number; onChange: (id: string) => void };
+type Args = { choices: readonly One[]; chosen: string | null; icons: boolean; width: number; onChange: (id: string) => void };
 
 /** Three words, as a range is chosen. */
 const RANGE: readonly One[] = [
@@ -129,5 +129,23 @@ export const Wrapping: Story = {
       const box = radio.getBoundingClientRect();
       await expect(box.left >= left - 0.5 && box.right <= right + 0.5, radio.textContent ?? '').toBe(true);
     }
+  },
+};
+
+/** A choice not made yet: none is chosen. */
+export const NotMadeYet: Story = { args: { chosen: null } };
+
+/** The first choice made: from then on one is always chosen. */
+export const FirstMade: Story = {
+  args: { chosen: null },
+  play: async ({ args, canvas, userEvent }) => {
+    const [week, two] = canvas.getAllByRole('radio');
+    await expect(week).not.toBeChecked();
+    await expect(two).not.toBeChecked();
+    await userEvent.click(week);
+    await expect(args.onChange).toHaveBeenCalledWith('7');
+    await userEvent.click(week);
+    await expect(week).toBeChecked();
+    atRest();
   },
 };

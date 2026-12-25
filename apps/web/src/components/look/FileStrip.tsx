@@ -7,6 +7,7 @@ import { laidOutIn } from '@/lib/laidOut';
 import { centredScroll } from '@/lib/lifecyclePath';
 import { markScrolls } from '@/lib/useScrollMark';
 import { extensionOf, viewerOf } from '@/lib/viewers';
+import { CheckIcon, XIcon } from '@/components/ui/ds/icons';
 import { cutShape } from './cut';
 import { PairMark } from './PairMark';
 import { Picture } from './Picture';
@@ -19,6 +20,8 @@ export type FrameFile = {
   readonly name: string;
   /** What the step says of it, in a sentence. */
   readonly says: string | null;
+  /** What the person said of it, where they are asked; none while they have not. */
+  readonly answered?: 'accepted' | 'declined';
 } & (
   | { readonly kind: 'picture'; readonly src: string }
   | { readonly kind: 'pair'; readonly before: string; readonly after: string }
@@ -118,11 +121,17 @@ function Plate({ file, number, chosen, near }: { file: FrameFile; number: string
         component="span"
         data-plate-number={number}
         className={cn(
-          'absolute top-1 left-1 px-1 font-mono transition-colors before:content-[attr(data-plate-number)]',
+          'absolute top-1 left-1 inline-flex items-center gap-0.5 px-1 font-mono transition-colors before:content-[attr(data-plate-number)]',
           MOVES,
           chosen ? 'bg-on-surface text-background' : 'bg-background text-on-surface-variant',
         )}
-      />
+      >
+        {file.answered !== undefined && (
+          <span data-plate-answered={file.answered} className="inline-flex">
+            {file.answered === 'accepted' ? <CheckIcon size={12} /> : <XIcon size={12} />}
+          </span>
+        )}
+      </Label>
       {file.kind === 'pair' && (
         <span className="absolute right-1 bottom-1 flex bg-background p-0.5">
           <PairMark />
@@ -131,6 +140,10 @@ function Plate({ file, number, chosen, near }: { file: FrameFile; number: string
     </span>
   );
 }
+
+/** What a plate is called: its file, what was said of it, and whether it is the one shown. */
+const plateName = ({ name, answered }: FrameFile, shown: boolean) =>
+  [name, ...(answered === undefined ? [] : [answered]), ...(shown ? ['shown'] : [])].join(', ');
 
 /** What scrolls in the strip: the carousel's own scroller. */
 const scrollerOf = (strip: HTMLElement | null) => strip?.querySelector<HTMLElement>('[data-slot="carousel-scroller"]') ?? null;
@@ -182,8 +195,9 @@ function useFollowed(strip: RefObject<HTMLElement | null>, at: number) {
 /**
  * A list of files as a strip of plates that scrolls, one of them shown: the kit's `Carousel`, whose arrows move the focus along it, and
  * here the file shown with it. A plate at rest is dim, and the one shown is full and cut, in ink. A pair's plate shows its after and
- * wears `PairMark`; a text's says its extension. A plate loads its picture only once it is within a strip's width of view, and the strip
- * scrolls to the plate of the file shown. It stands in a `@container/files`, whose room its plates are sized by.
+ * wears `PairMark`; a text's says its extension. One the person answered has a check or a cross beside its number. A plate loads its
+ * picture only once it is within a strip's width of view, and the strip scrolls to the plate of the file shown. It stands in a
+ * `@container/files`, whose room its plates are sized by.
  */
 export function FileStrip({
   files,
@@ -230,7 +244,7 @@ export function FileStrip({
           {files.map((file, index) => (
             <CarouselItem
               key={file.id}
-              aria-label={index === at ? `${file.name}, shown` : file.name}
+              aria-label={plateName(file, index === at)}
               onPress={() => onShow(file.id)}
               className="h-[65px] w-[104px] @3xl/files:h-[100px] @3xl/files:w-40"
             >

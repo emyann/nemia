@@ -15,15 +15,15 @@ const Chosen = createContext<string | null>(null);
 /**
  * A quick choice of one among a few peers, a filter, a view, a sort or a range: the kit's connected button group in the board's look, the
  * chosen one filled with ink, a check before its word and its top right corner cut. One tab stop, the arrow keys moving the focus and
- * Space choosing; one is always chosen. It hugs its words and wraps where its place runs out (`DESIGN.md`, *Choices*). A choice with
- * consequences takes `RadioTileGroup`.
+ * Space choosing; once one is chosen, one always is. It hugs its words and wraps where its place runs out (`DESIGN.md`, *Choices*). A
+ * choice with consequences takes `RadioTileGroup`.
  *
  *   <ChoiceGroup aria-label="Layout" value={layout} onChange={onLayout}>
  *     <Choice id="grid" icon={LayoutGrid}>Grid</Choice>
  *     <Choice id="list" icon={List}>List</Choice>
  *   </ChoiceGroup>
  *
- * `value` is the `id` of the one chosen, and `onChange` is told another; `className` places the group.
+ * `value` is the `id` of the one chosen, null for a choice not made yet, and `onChange` is told another; `className` places the group.
  */
 export function ChoiceGroup<Id extends string>({
   value,
@@ -32,7 +32,7 @@ export function ChoiceGroup<Id extends string>({
   children,
   ...labelling
 }: {
-  value: Id;
+  value: Id | null;
   onChange: (value: Id) => void;
   'aria-label': string;
   className?: string;
@@ -46,7 +46,7 @@ export function ChoiceGroup<Id extends string>({
           variant="connected"
           selectionMode="single"
           disallowEmptySelection
-          selectedKeys={[value]}
+          selectedKeys={value === null ? [] : [value]}
           onSelectionChange={([next]) => {
             if (next !== undefined && next !== value) onChange(next as Id);
           }}

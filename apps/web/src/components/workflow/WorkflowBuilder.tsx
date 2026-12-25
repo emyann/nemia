@@ -417,7 +417,7 @@ async function savedOf(base: WorkflowListing, draft: { steps: DraftStep[]; descr
   const description = descriptionSent(draft.description, base);
   const body = bodySent(draft.body, base);
   const workflow = await saveWorkflow(base.name, {
-    version: base.version,
+    base,
     steps: toPut(draft.steps),
     schemas: schemasOf(draft.steps),
     ...(description === undefined ? {} : { description }),

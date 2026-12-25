@@ -55,30 +55,33 @@ export const fileParts = (name: string, text: string) => {
   return { keys: typeof keys === 'object' && keys !== null ? (keys as Record<string, unknown>) : {}, body };
 };
 
+/** The form a Workflow's spec carries `key` in (objects' `NODE_KEY_FORM`), undefined for a key no step has. */
+const formOf = (key: string) => (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
+
 /**
- * The keys of a step's `block` the loader reads as text though they hold a map (`MAP_KEYS`), or a list of maps (`checks:`), each as the
- * JSON text `readKeys` keeps of it, by the loader's own rule (`keptAsJson`): the block read as the loader reads it (`readFrontmatter`,
- * every scalar the string written), whether the file writes it in flow or as a block. A key written as a line is left out, carried as it
- * reads.
+ * The keys of a step's `block` the loader reads as text though they hold a map (`MAP_KEYS`), or a list of maps (`checks:`), by the
+ * loader's own rule (`keptAsJson`): the block read as the loader reads it (`readFrontmatter`, every scalar the string written), whether
+ * the file writes it in flow or as a block. Each is the JSON text `readKeys` keeps of it, but a `gate:`, which a spec carries as the map
+ * itself, its expressions as written. A key written as a line is left out, carried as it reads.
  */
-const mapTexts = (name: string, block: string | null) =>
+const mapsRead = (name: string, block: string | null) =>
   block === null
     ? {}
     : Object.fromEntries(
         readFrontmatter(name, block).entries.flatMap(({ key, value }) =>
-          keptAsJson(key, value, MAP_KEYS) ? [[key, JSON.stringify(value)]] : [],
+          keptAsJson(key, value, MAP_KEYS) ? [[key, formOf(key) === 'gate' ? value : JSON.stringify(value)]] : [],
         ),
       );
 
 /**
  * A step's keys as its frontmatter reads them put in the form a Workflow's spec carries them (objects' `NODE_KEY_FORM`): a
  * list of steps, of names or of skills, which a file writes `a, b`, as its names; a context window written `200k` as its tokens. Any
- * other value as it reads, the proposal's check judging it; a map on a key the loader reads as text is `mapTexts`'.
+ * other value as it reads, the proposal's check judging it; a map on a key the loader reads as text is `mapsRead`'.
  */
 const servedKeys = (keys: Readonly<Record<string, unknown>>) =>
   Object.fromEntries(
     Object.entries(keys).map(([key, value]) => {
-      const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
+      const form = formOf(key);
       if (typeof value !== 'string') return [key, value];
       if (form === 'steps' || form === 'list' || form === 'skills')
         return [
@@ -119,7 +122,7 @@ export function workflowSpecOf(files: readonly FolderText[]) {
     .map((f) => {
       const name = f.name.slice(0, -'.md'.length);
       const { keys, body } = fileParts(name, f.text);
-      return { name, keys: { ...spelledNow(servedKeys(fenceRead(keys))), ...mapTexts(name, splitFrontmatter(name, f.text).block) }, body };
+      return { name, keys: { ...spelledNow(servedKeys(fenceRead(keys))), ...mapsRead(name, splitFrontmatter(name, f.text).block) }, body };
     });
   const others = byName.filter((f) => !isMarkdown(f.name)).map((f) => ({ path: f.name, text: f.text }));
   return {

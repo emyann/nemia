@@ -206,6 +206,20 @@ export const writtenStepOf = (step: StepWritten) => {
   return { name: step.name, keys: Object.fromEntries(kept), body: step.own === null ? step.body : step.own.body };
 };
 
+/**
+ * A step as a save sends it (`writtenStepOf`), its `gate` as its file writes it where the step still has the gate it was listed with: a
+ * step is listed with what a gate's setting expressions give today, which written back would take the settings out of the file.
+ * @param step The step as the builder holds it.
+ * @param base The folder as listed, its steps resolved and as their files write them.
+ */
+const savedStepOf = (step: StepWritten, base: Pick<WorkflowListing, 'steps' | 'nodes'>) => {
+  const sent = writtenStepOf(step);
+  const listed = base.steps.find(({ name }) => name === step.name)?.spec.gate ?? null;
+  const gate = base.nodes.find(({ name }) => name === step.name)?.keys.gate;
+  const kept = listed !== null && gate !== undefined && JSON.stringify(listed) === JSON.stringify(step.spec.gate);
+  return kept ? { ...sent, keys: { ...sent.keys, gate } } : sent;
+};
+
 /** Every workflow the default namespace serves: the api's repository's and yours. Not polled: it changes when a person edits a folder. */
 export const workflowsQuery = queryOptions({
   queryKey: ['workflows'],
@@ -420,26 +434,33 @@ const refused: Refuse = (words, status, answer) => {
 };
 
 /**
- * Put a folder of yours back from its steps, as their files write them (`writtenStepOf`), the schemas pasted for them and its
+ * Put a folder of yours back from its steps, as their files write them (`savedStepOf`), the schemas pasted for them and its
  * description and body when they changed, as the builder saves it (`PUT /api/namespaces/default/workflows/<name>`), at the `version`
  * it was read at: answers the folder
  * read back from disk. Rejects with a `BuildRefusal`: the package's sentence and the steps it names, a folder changed since it was read
  * (409), or the api's own about the request; and with an `UnreadAnswer` for an answer the board does not read, saying the folder may be
  * written.
  * @param name The folder's name, the workflow's.
- * @param save Its steps, the schemas pasted for them, its description and body where they changed, and the version it was read at.
+ * @param save Its steps, the schemas pasted for them, its description and body where they changed, and `base`, the folder as it was
+ *   read, whose version the save is held to.
  */
 export const saveWorkflow = async (
   name: string,
-  save: { version: string; steps: readonly StepWritten[]; schemas: readonly SchemaFile[]; description?: string; body?: string },
+  save: {
+    base: Pick<WorkflowListing, 'version' | 'steps' | 'nodes'>;
+    steps: readonly StepWritten[];
+    schemas: readonly SchemaFile[];
+    description?: string;
+    body?: string;
+  },
 ) =>
   workflowViewOf(
     await served.replace(
       name,
       {
-        metadata: { resourceVersion: save.version },
+        metadata: { resourceVersion: save.base.version },
         spec: {
-          nodes: save.steps.map(writtenStepOf),
+          nodes: save.steps.map((step) => savedStepOf(step, save.base)),
           ...(save.description === undefined ? {} : { description: save.description }),
           ...(save.body === undefined ? {} : { body: save.body }),
         },

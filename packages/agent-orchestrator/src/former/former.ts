@@ -247,7 +247,7 @@ const LIST_OF_MAPS: readonly string[] = ['checks'];
 /**
  * Whether the loader keeps the value `value` of the key `key` as its JSON text, left to the key's own reader: a map on a key in
  * `maps`, or a list on one of them that holds a list of maps (`checks:`). The one rule for every reading of a step's keys, the
- * loader's and a Workflow's spec (`workflowSpecOf`), so the two never disagree on a key's shape.
+ * loader's and a Workflow's spec (`workflowSpecOf`, which carries a `gate:` as the map itself), so the two never disagree on a key's shape.
  * @param key The frontmatter key.
  * @param value Its value as the frontmatter reads it.
  * @param maps The keys whose value may be a map.

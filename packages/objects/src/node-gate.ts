@@ -5,7 +5,8 @@ import { GATE_FILE_CHANGES } from './words.ts';
 /**
  * A step's `gate:`, as written: `true`, answered by whoever may approve a run's step; or a map of one of these at least: `role`, answered
  * only by who holds the role, by a rule on `gates/answer` (`GATE_RESOURCES`) that names it; and `files`, which holds the run only while a
- * file its branch changed is still owed a yes.
+ * file its branch changed is still owed a yes. `paths` and `changes` are each a list, or one text split on spaces as a file may write it;
+ * a setting's expression in either is kept as written, for the load to fill, and the orchestrator's reader judges the words of a text.
  */
 export const NodeGate = Schema.Union([
   Schema.Literal(true),
@@ -17,11 +18,16 @@ export const NodeGate = Schema.Union([
     ),
     files: Schema.optionalKey(
       Schema.Struct({
-        paths: Schema.Array(Schema.String).annotate({
-          description: 'The path globs, from the root of the repository, of the files the gate asks about; none asks about no file.',
+        paths: Schema.Union([Schema.Array(Schema.String), Schema.String]).annotate({
+          description:
+            'The path globs, from the root of the repository, of the files the gate asks about: a list, or one text split on spaces; none asks about no file.',
         }),
-        changes: Schema.Array(Schema.Literals(GATE_FILE_CHANGES)).annotate({
-          description: 'Which changes of those files need a yes: modified, removed, added. A renamed file is one removed and one added.',
+        changes: Schema.Union([
+          Schema.Array(Schema.Union([Schema.Literals(GATE_FILE_CHANGES), Schema.String.check(Schema.isPattern(/\$\{\{/))])),
+          Schema.String,
+        ]).annotate({
+          description:
+            "Which changes of those files need a yes: modified, removed, added; a list, or one text split on spaces, where a setting's expression may stand for a word. A renamed file is one removed and one added.",
         }),
       }).annotate({
         description:

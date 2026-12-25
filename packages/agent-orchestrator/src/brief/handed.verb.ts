@@ -7,7 +7,7 @@ import { Cause, Effect, Exit, Result } from 'effect';
 import { asked, over, type Engine } from '../runtime-client.ts';
 import type { StepSpec } from '../workflow.ts';
 import type { Run } from '../record/record.ts';
-import { resultSteps } from '../branches/index.ts';
+import { accountSteps } from '../branches/index.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -38,10 +38,11 @@ const stepSaid = Effect.fn('stepSaid')(function* (e: Engine, record: Run, step: 
 /**
  * What each run this one waited on or was handed as context concluded, for its roots' briefs (`## From run <id>` in `composeBrief`), each
  * marked `how` it was given and whether it had succeeded — every run waited on has, and a run read is as `parentRead` reads it now —, asked
- * of each run that reads: the first line of its brief, and the closeout of each step whose work is that run's result (`resultSteps`), on
+ * of each run that reads: the first line of its brief, and the closeout of each step that says what it concluded (`accountSteps`), on
  * the engine's record of its current try, read as `nemia decide` reads one (`closeoutOf`). Read once, on the pass that files the roots.
  *
- * The result's steps (`resultSteps`): what the work said, which is the terminal steps' account, or what a workflow node routed on read.
+ * Those steps are the terminal ones, or what a workflow node routed on read; behind one that signs nothing off, as a wait or a join, the
+ * steps before it.
  *
  * A parent whose record or workflow does not read, a step never filed, a task the engine holds no closeout for — a failed step whose work
  * a person merged all the same — and a closeout that does not parse each say so in the section, and the roots are filed all the same.
@@ -65,7 +66,7 @@ export const parentCloseouts = Effect.fn('parentCloseouts')(function* (e: Engine
     }
     const steps: StepSpec[] = read.success;
     const said: ParentStep[] = [];
-    for (const step of resultSteps(steps, record)) said.push(yield* stepSaid(e, record, step));
+    for (const step of accountSteps(record, steps)) said.push(yield* stepSaid(e, record, step));
     const succeeded = how !== 'read' || (yield* parentRead(id).pipe(over(e))).standing.kind === 'released';
     out.push({ run: id, asked: firstPiece(record.brief, '\n'), steps: said, how, succeeded });
   }

@@ -17,7 +17,7 @@ import {
   type Raise,
   type SpendOf,
 } from '../status/status.ts';
-import { isJoin } from '../joined/index.ts';
+import { isJoin, mendable } from '../joined/index.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { budgetWord } from '../money/money.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
@@ -167,14 +167,17 @@ export function retryRefusal(
   return refused;
 }
 
-/** Why a join is not tried again, naming its parts' own runs to retry in its place; undefined for any other step. */
+/** Why a join is not tried again, naming the run of each part a try can mend, to retry in its place; undefined for any other step. */
 function joinRefusal(step: StepSpec, run: Pick<Run, 'steps'>) {
   if (!isJoin(step)) return undefined;
-  const parts = (run.steps[step.name]?.join?.parts ?? []).map((p) => `nemia retry ${p.run}`).join(', or ');
+  const parts = (run.steps[step.name]?.join?.parts ?? [])
+    .filter(mendable)
+    .map((p) => `nemia retry ${p.run}`)
+    .join(', ');
   return {
     cause: 'FieldValueNotSupported',
     field: `steps[${step.name}]`,
-    message: `${step.name} is a join: it runs nothing, so there is nothing of it to try again.${parts ? ` Retry the part's own run: ${parts}.` : ''}`,
+    message: `${step.name} is a join: it runs nothing, so there is nothing of it to try again.${parts ? ` Retry the run of the part that failed: ${parts}.` : ''}`,
   } satisfies RetryRefused;
 }
 

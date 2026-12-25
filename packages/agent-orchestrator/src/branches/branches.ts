@@ -56,6 +56,32 @@ export function resultBranchesOf(run: Run, steps: readonly StepSpec[]) {
   return [...branches];
 }
 
+/** Whether a step signs off: a session's, or a condition a session answered. A command, and a node that files no task, says nothing. */
+const signsOff = (run: Run, s: StepSpec) =>
+  s.kind === 'step' || (Boolean(run.steps[s.name]?.taskId) && s.kind !== 'command' && s.run === undefined);
+
+/**
+ * The steps whose closeouts say what a run concluded: each step of its result (`resultSteps`), or, for one that signs nothing off (a wait,
+ * a join, a card, a command), the nearest steps before it that do. A step never filed is named only where none of them was: beside one
+ * that signed off it is on a route the run did not take. Pure.
+ * @param run The run.
+ * @param steps Its steps.
+ */
+export function accountSteps(run: Run, steps: readonly StepSpec[]) {
+  const found = new Set<StepSpec>();
+  const seen = new Set<StepSpec>();
+  const left = resultSteps(steps, run);
+  for (let step = left.shift(); step; step = left.shift()) {
+    if (seen.has(step)) continue;
+    seen.add(step);
+    const { after } = step;
+    if (signsOff(run, step)) found.add(step);
+    else left.unshift(...steps.filter((s) => after.includes(s.name)));
+  }
+  const filed = [...found].filter((s) => run.steps[s.name]?.taskId);
+  return filed.length ? filed : [...found];
+}
+
 /** Whether a join waits for the runs `split` starts, so the run goes on after them. */
 const joinedAfter = (steps: readonly StepSpec[], split: StepSpec) => steps.some((s) => isJoin(s) && s.after.includes(split.name));
 

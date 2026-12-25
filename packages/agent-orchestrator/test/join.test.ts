@@ -73,22 +73,32 @@ const part = (name: string) => ({ name, title: `area: ${name} part`, brief: `Do 
 const THREE = [part('first'), part('second'), part('third')];
 
 /** One pass of the tick over every run, the engine's own tick reporting nothing. */
-const tick = () => {
+const tick = (workingSet?: ReturnType<typeof freshWorkingSet>) => {
   const { e } = stage.board();
   const quiet = { tasks: 0, actions: 0, running: {}, views: [], refused: [], unreadable: [], unobserved: [] };
-  return stage.runWith(Object.assign(e, { tick: () => Effect.succeed(quiet) as never, tallied: undefined }), tickRun({ repo: ROOT }));
+  return stage.runWith(
+    Object.assign(e, { tick: () => Effect.succeed(quiet) as never, tallied: undefined }),
+    tickRun({ repo: ROOT, ...(workingSet ? { workingSet } : {}) }),
+  );
 };
+
+/** The daemon stopped and started again: the next pass reads everything afresh, holding nothing the last one kept. */
+const restarted = () => tick(freshWorkingSet());
 
 const signed = (summary: string, more: object = {}) => ({ outcome: 'done', summary, artifacts: [], needs: null, ...more });
 
-/** A run in an empty store whose split started a run for each of `parts`, each of whose steps carries the `keys`; its id. */
-const split = async (parts: readonly ReturnType<typeof part>[], keys = '') => {
+/**
+ * A run in an empty store whose split started a run for each of `parts`, each of whose steps carries the `keys` and whose workflow holds
+ * `more` files; its id.
+ */
+const split = async (parts: readonly ReturnType<typeof part>[], keys = '', more: Readonly<Record<string, string>> = {}) => {
   emptyRuns(ROOT);
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
   written(path.join(repo, 'workflows', 'deliver'), {
     'WORKFLOW.md': HEAD,
     'implement.md': `---\nkind: step\nplace: git\n${keys}---\nbuild it\n`,
+    ...more,
   });
   const run = await stage.runPlaced(startRun({ brief: 'cut it', repo, workflowDir: folder() }));
   await tick();
@@ -200,9 +210,9 @@ describe('a split of three parts, joined', () => {
   });
 });
 
-for (const { how, said } of [
-  { how: 'failed', said: 'its run failed' },
-  { how: 'called off', said: 'its run was called off' },
+for (const { how, said, ways } of [
+  { how: 'failed', said: 'its run failed', ways: ['retry', 'release'] },
+  { how: 'called off', said: 'its run was called off', ways: ['release'] },
 ]) {
   describe(`a part whose run ${how} stops the join until a person releases it`, () => {
     let id!: string;
@@ -221,15 +231,26 @@ for (const { how, said } of [
       return t.end;
     });
     const s = story(test);
-    s.test('the join and the run wait on the person, naming the part and both ways on', async () => {
+    s.test('the join and the run wait on the person, naming the part and each way on that works', async () => {
       const status = await served(id);
       assert.equal(status.state, 'waiting');
       assert.deepEqual([status.phase, status.reason], ['waiting', 'AwaitingPart']);
       assert.equal(cardState({ queued: false, refused: false, phases: [status.phase] }), 'waiting', 'and so does its card');
       assert.deepEqual(status.waitingOnYou, ['gather']);
       const [words = ''] = status.waitingOnYouWords ?? [];
-      for (const named of ['first', `nemia retry ${stopped}`, `nemia release ${stopped}`]) assert.ok(words.includes(named), named);
+      assert.ok(words.includes('first'), words);
+      const named = ['retry', 'release'].filter((verb) => words.includes(`nemia ${verb} ${stopped}`));
+      assert.deepEqual(named, ways);
       assert.deepEqual(status.joining?.stopped, [stopped]);
+    });
+    s.test('a retry of the join is refused, naming the run of the part a try can mend and no other', async () => {
+      const refused: unknown = await stage.runWith(stage.board().e, retryRun(id, 'gather', { mode: 'fresh' })).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      assert.ok(refused instanceof Error);
+      const tried = THREE.map(({ name }) => partRun(id, name)).filter((r) => refused.message.includes(`nemia retry ${r}`));
+      assert.deepEqual(tried, ways.includes('retry') ? [stopped] : []);
     });
     s.test('released, it goes on once the others are done, and the step after is told how that part ended', async () => {
       await release(stopped);
@@ -242,9 +263,21 @@ for (const { how, said } of [
   });
 }
 
-for (const { asks, keys, settle } of [
-  { asks: 'at its own gate', keys: 'gate: true\n', settle: (run: string) => [`${run}-implement`, 'succeeded'] as const },
-  { asks: 'its check refused', keys: 'check: npm test\n', settle: (run: string) => [`${run}-implement-check`, 'failed'] as const },
+for (const { asks, ended, keys, settle, passes } of [
+  {
+    asks: 'at its own gate',
+    ended: 'its run had not ended',
+    keys: 'gate: true\n',
+    settle: (run: string) => [`${run}-implement`, 'succeeded'] as const,
+    passes: async (run: string) => void (await stage.runWith(stage.board().e, approveRun(run, 'implement'))),
+  },
+  {
+    asks: 'its check refused',
+    ended: 'its run failed',
+    keys: 'check: npm test\n',
+    settle: (run: string) => [`${run}-implement-check`, 'failed'] as const,
+    passes: async (run: string) => stage.board().settle(`${run}-implement-check`, 'succeeded', undefined, 0),
+  },
 ]) {
   describe(`a part that asks a person for itself, ${asks}, leaves the join waiting`, () => {
     let id!: string;
@@ -269,6 +302,17 @@ for (const { asks, keys, settle } of [
       assert.deepEqual([status.joining?.asking, status.joining?.stopped], [[asking], []]);
       const row = (await rowOf(id, 'gather'))?.message ?? '';
       for (const named of ['first', asking, own.waitingOnYouWords?.[0] ?? 'nothing asked']) assert.ok(row.includes(named), named);
+    });
+    s.test('released while it asks, it is told to the step after as its run stood', async () => {
+      await release(asking);
+      for (const name of ['second', 'third']) {
+        const other = await end(id, name, 'succeeded');
+        await passes(other);
+        await tick();
+      }
+      await tick();
+      await tick();
+      assert.ok(briefOf(`${id}-judge`).includes(`- first (${asking}): released by a person: ${ended}`));
     });
   });
 }
@@ -319,18 +363,39 @@ describe('a daemon restarted in the middle loses nothing and starts nothing twic
     return t.end;
   });
   const s = story(test);
-  s.test('a pass that died between the conclusions kept and the join passed is made again, and the step after filed once', async () => {
+  const started = () => files.runs.list().filter((r) => r.startedBy?.run === id).length;
+  s.test('restarted once the parts are started, it starts none again and counts from where they are', async () => {
     await end(id, 'first', 'succeeded');
+    await restarted();
+    await restarted();
+    assert.equal(started(), 3);
+    assert.equal((await served(id)).joining?.words, '1 of 3 done');
+  });
+  s.test('restarted between the conclusions kept and the join passed, it passes again and the step after is filed once', async () => {
     await end(id, 'second', 'succeeded');
-    fs.mkdirSync(artifactsDir(ROOT, { id }, 'gather'), { recursive: true });
-    fs.writeFileSync(path.join(artifactsDir(ROOT, { id }, 'gather'), 'parts.json'), '[]');
-    assert.equal(runRecord(ROOT, id).steps.gather?.join?.passedAt, undefined);
+    const before = runRecord(ROOT, id);
     await end(id, 'third', 'succeeded');
+    const kept = path.join(artifactsDir(ROOT, { id }, 'gather'), 'parts.json');
+    assert.ok(runRecord(ROOT, id).steps.gather?.join?.passedAt && fs.existsSync(kept));
+    rewriteRun(ROOT, before);
+    const filed = () => stage.board().filings.filter((task) => task === `${id}-judge`).length;
+    const already = filed();
+    await restarted();
+    await restarted();
     assert.ok(runRecord(ROOT, id).steps.gather?.join?.passedAt);
-    assert.equal(stage.board().filings.filter((task) => task === `${id}-judge`).length, 1);
-    assert.equal(files.runs.list().filter((r) => r.startedBy?.run === id).length, 3);
+    assert.equal(filed() - already, 1);
+    assert.equal(started(), 3);
     for (const { name } of THREE) assert.ok(briefOf(`${id}-judge`).includes(`${name} is built`));
   });
+});
+
+test('a part whose workflow ends on a wait hands on what the step before the wait said', async () => {
+  const id = await split([part('first')], '', { 'land.md': '---\nkind: wait\nplace: git\nafter: implement\nwaitsFor: landed\n---\n' });
+  await release(await end(id, 'first', 'succeeded'));
+  await tick();
+  await tick();
+  const brief = briefOf(`${id}-judge`);
+  assert.ok(brief.includes('first is built'), brief);
 });
 
 describe('a split of no parts', () => {
@@ -368,7 +433,8 @@ describe('a part an open join needs is kept, and its parent alone is called off'
   s.test('nothing of a join is tried again: the retry is refused', async () => {
     await assert.rejects(stage.runWith(stage.board().e, retryRun(id, 'gather', { mode: 'fresh' })));
   });
-  s.test('called off, the parent names the parts still going, which keep running', async () => {
+  s.test('called off, the parent names the parts still going, a released one too, and they keep running', async () => {
+    await release(partRun(id, 'second'));
     const { plan } = await stage.runWith(stage.board().e, cancelRun(id));
     assert.deepEqual(plan.kind === 'cancel' ? plan.parts : [], [partRun(id, 'second'), partRun(id, 'third')]);
     await tick();

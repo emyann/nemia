@@ -132,15 +132,20 @@ export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Ite
   return held;
 });
 
-/** What a join reads of a part's run: its state in the list, and what it asks of a person in words, absent where it asks nothing. */
-export type PartState = { readonly state: RunState; readonly needs?: string };
+/**
+ * What a join reads of a part's run: its state in the list, whether its status is `failed`, as a run whose check was refused reads while
+ * it waits on a person, and what it asks of a person in words, absent where it asks nothing.
+ */
+export type PartState = { readonly state: RunState; readonly failed: boolean; readonly needs?: string };
 
 /** What a status document says of its run as a part (`PartState`). */
 const partStateOf = (doc: StatusDoc) => {
   const state = stateOfDoc(doc);
-  if ('unjudged' in doc || state !== 'waiting') return { state } satisfies PartState;
+  if ('unjudged' in doc) return { state, failed: false } satisfies PartState;
+  const failed = doc.status.status === 'failed';
+  if (state !== 'waiting') return { state, failed } satisfies PartState;
   const needs = doc.status.waitingOnYouWords?.join('; ');
-  return { state, ...(needs ? { needs } : {}) } satisfies PartState;
+  return { state, failed, ...(needs ? { needs } : {}) } satisfies PartState;
 };
 
 /**

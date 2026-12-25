@@ -39,12 +39,15 @@ const partsRead = Effect.fnUntraced(function* (runs: readonly { part: string; ru
   return parts;
 });
 
-/** How the run of a part that is over ended: a run released by hand may have failed, been called off, or still be going. */
-const endedOf = Effect.fnUntraced(function* (part: JoinPart) {
+/**
+ * How the run of a part that is over ended: a run released by hand may have failed, been called off, or still be going. One whose check
+ * was refused has `failed` though it waits on a person, so its status says it and not its state alone.
+ */
+const endedOf = Effect.fnUntraced(function* (part: JoinPart, failed: boolean) {
   if (part.standing.kind === 'released' && part.standing.by === 'succeeded') return 'succeeded' as const;
   const record = yield* (yield* RunDoor).runs.find(RunId.read(part.run));
   if (record?.cancelledAt !== undefined) return 'cancelled' as const;
-  return part.state === 'finished' || part.state === null ? ('failed' as const) : ('going' as const);
+  return failed || part.state === 'finished' || part.state === null ? ('failed' as const) : ('going' as const);
 });
 
 /** What a run concluded, as the join's file keeps it: the account alone, without how it was handed. */
@@ -57,11 +60,12 @@ const conclusionsOf = Effect.fnUntraced(function* (e: Engine, split: string, par
     parts.map((p) => p.run),
     'joined',
   );
+  const states = yield* partStates(parts.map((p) => p.run));
   const out: Conclusions['parts'][number][] = [];
   for (const part of parts) {
     const own = said.find((s) => s.run === part.run);
     const account = own === undefined ? { run: part.run, unreadable: 'it was not read' } : accountIn(own);
-    out.push({ part: part.part, run: part.run, ended: yield* endedOf(part), concluded: account });
+    out.push({ part: part.part, run: part.run, ended: yield* endedOf(part, states.get(part.run)?.failed ?? false), concluded: account });
   }
   return { split, parts: out } satisfies Conclusions;
 });

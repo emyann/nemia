@@ -661,16 +661,16 @@ const costOf = (spent: ReturnType<typeof runSpend>) => (spendKnown(spent) ? { co
  * The row of a join a pass has read, in its words, the join put among the steps `waitingOnYou` where it asks about a part: undefined for
  * any other.
  */
-const joinRow = (run: Pick<Run, 'steps'>, name: string, stands: StepStatus, waitingOnYou: string[]) => {
+const joinRow = (run: Pick<Run, 'id' | 'steps'>, name: string, stands: StepStatus, waitingOnYou: string[]) => {
   const record = run.steps[name];
   if (record?.join === undefined) return undefined;
   if (holdsTheRun(stands)) waitingOnYou.push(name);
-  return { name, message: joinWords(record.join.parts), ...coded(REASON_OF[stands]), branch: record.branch ?? null };
+  return { name, message: joinWords(record.join.parts, run.id), ...coded(REASON_OF[stands]), branch: record.branch ?? null };
 };
 
 /** The row of a step that files nothing of its own: one its run's setup holds, or a join; undefined for any other. */
 const idleRow = (
-  run: Pick<Run, 'steps'>,
+  run: Pick<Run, 'id' | 'steps'>,
   assessed: Assessment,
   name: string,
   dutyWordsOf: ListingInput['dutyWordsOf'],

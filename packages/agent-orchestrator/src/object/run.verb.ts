@@ -297,7 +297,7 @@ const joinOf = (run: Run, name: string) => {
   if (join === undefined) return {};
   const { done, released, of } = partsJoined(join.parts);
   const parts = join.parts.map((p) => ({ part: p.part, run: p.run, standing: partStandingOf(p), state: p.state, needs: p.needs ?? null }));
-  return { join: { split: join.split, done, released, of, words: joinWords(join.parts), parts, passedAt: join.passedAt ?? null } };
+  return { join: { split: join.split, done, released, of, words: joinWords(join.parts, run.id), parts, passedAt: join.passedAt ?? null } };
 };
 
 /**

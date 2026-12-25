@@ -2429,7 +2429,9 @@ and wants it counted has a join of its own. Where the join stands is `partsJoine
 | --- | --- | --- | --- |
 | is at work, or waits on a thing | `joining` | on its parts | `3 of 5 done` |
 | asks a person itself: a gate, a question, a refused check, its budget | `joining` | on its parts | names the part, its run and what it asks |
-| is over without succeeding: failed with no try left, called off, or missing | `part stopped` | waits on you | names the part, `nemia retry` and `nemia release` |
+| failed with no try left | `part stopped` | waits on you | names the part, `nemia retry` and `nemia release` |
+| was called off | `part stopped` | waits on you | names the part and `nemia release`: a run called off takes no try |
+| is missing from the store | `part stopped` | waits on you | names the part and `nemia cancel` of this run |
 | was released by a person | counts it apart | | `4 of 5 done, 1 released` |
 
 A run on its parts is a state of its own in the list (`onParts`): not among what waits on you, nor among the runs at work. Its clock

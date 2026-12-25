@@ -751,6 +751,15 @@ const transcriptRefused = (reason: string) => (e: Error & { _tag?: string; reaso
 };
 
 describe('REFUSED: a read of a transcript, each refusal naming what to fix', () => {
+  test('a folder or a link where the transcript should be refuses the read, and none there reads as nothing said', async () => {
+    const [folder, link, target] = [randomUUID(), randomUUID(), randomUUID()].map(claudeFile);
+    assert.deepEqual((await readTranscript(folder, undefined, claudeTranscriptEvents)).events, []);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(target, '');
+    fs.symlinkSync(target, link);
+    for (const file of [folder, link]) await assert.rejects(readTranscript(file, undefined, claudeTranscriptEvents), file);
+  });
+
   test("a Claude transcript's conversation line that does not decode, a subagent's included, refuses the read by its file, its offset, its field and the fix", async () => {
     const sessionId = randomUUID();
     const text = claudeWith(sessionId, 3, { message: { id: 'msg_1', content: [{ type: 'thinking', thinking: 7 }] } });

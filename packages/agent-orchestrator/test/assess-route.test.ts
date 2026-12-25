@@ -9,7 +9,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { assess } from '../src/tick/assess.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';
-import { listedWords, routedRows } from '../src/route/routed/routed-lines.ts';
+import { listedWords, routedRows, SENT_NONE } from '../src/route/routed/routed-lines.ts';
 import { retryable } from '../src/retry/retry.ts';
 import { ranShape, workspacePlan } from '../src/workspace/workspace.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
@@ -338,6 +338,22 @@ test('a card node on the route taken is due its card like a workflow node, then 
   });
   assert.equal(sent.words['build-backend'], 'sent');
   assert.deepEqual(sent.a.send, []);
+});
+
+test('a node that sent an empty list says so, coded as sent, and never an arrow to nothing', () => {
+  const at = '2026-01-01T00:00:00Z';
+  const messageOf = (sent: StepRecord['sent']) => {
+    const steps = TRIAGE.map((s) => (s.name === 'build-backend' ? { ...s, kind: 'card' as const, card: 'list' as const } : s));
+    const { run: r } = passOf({ filed: { plan: 'succeeded' }, surface: 'backend', steps, records: { 'build-backend': { sent } } });
+    const input = { steps, run: r, phaseOf: phases({ 't-plan': 'succeeded' }), closeoutOf: () => undefined, askedCloseout: () => true };
+    const row = routedRows(input, listedWords(listingInput(input).read)).get('build-backend');
+    assert.ok(row && 'message' in row);
+    assert.equal(row.reason, 'Sent');
+    return row.message;
+  };
+  assert.equal(messageOf({ cards: [], at }), SENT_NONE.cards);
+  assert.equal(messageOf({ runs: [], at }), SENT_NONE.runs);
+  assert.equal(messageOf({ cards: [{ card: 'a', act: 'create' }], at }), 'sent → a');
 });
 
 test('a condition is tried only while none of its followers is filed; a skipped node never', () => {

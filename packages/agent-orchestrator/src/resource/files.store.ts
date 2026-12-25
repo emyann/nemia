@@ -70,14 +70,27 @@ const TYPES: Record<string, { type: string; kind: ArtifactKind }> = {
 export const typeOf = (name: string) =>
   TYPES[path.extname(name).toLowerCase()] ?? { type: 'application/octet-stream', kind: 'other' as const };
 
+/** What each file route says of the path it takes: from where it reads, and where a path it serves is found. */
+const ROUTE_WORDS = {
+  step: {
+    under: "a file under the step's folder",
+    find: "GET /api/runs/<run> lists each step's closeout, whose `artifacts` carry the `url` of every file the api serves.",
+  },
+  base: {
+    under: "a file of the run's repository, from its root",
+    find: 'Ask GET /api/runs/<run>/base/files/<file> with the path as the repository has it, encoded whole as one segment, its `/` as `%2F`.',
+  },
+} as const;
+
 /**
- * Why a path is not one the file routes serve under a step's folder, or null when it is (`isFilePath`): an absolute path, one with a
- * `..`, a backslash or a NUL in it, or an empty part, is refused before the disk is touched.
- * @param rel The path the route was asked for, from the folder.
+ * Why a path is not one the file routes serve, or null when it is (`isFilePath`): an absolute path, one with a `..`, a backslash or a NUL
+ * in it, or an empty part, is refused before the disk is touched or the place is asked.
+ * @param rel The path the route was asked for, from where it reads.
+ * @param route Which route was asked, whose words the refusal says: a step's folder (`step`) or a run's base (`base`).
  */
-export function refusedPath(rel: string) {
+export function refusedPath(rel: string, route: keyof typeof ROUTE_WORDS) {
   if (!isFilePath(rel)) {
-    return `\`${rel}\` is not the path of a file under the step's folder: its parts are split at \`/\`, and none is empty, \`.\`, or has \`..\` or \`\\\` in it. GET /api/runs/<run> lists each step's closeout, whose \`artifacts\` carry the \`url\` of every file the api serves.`;
+    return `\`${rel}\` is not the path of ${ROUTE_WORDS[route].under}: its parts are split at \`/\`, and none is empty, \`.\`, or has \`..\` or \`\\\` in it. ${ROUTE_WORDS[route].find}`;
   }
   return null;
 }

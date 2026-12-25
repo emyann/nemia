@@ -88,6 +88,13 @@ export type SpawnRequest = {
    */
   credentialsFolder?: string;
   /**
+   * The config folder a walled session's harness runs under, inside its run's own folder: the one it writes, made ready by the host and
+   * removed once the host has taken its conversation back into the task's harness folder (`claude/taken.ts`). A path of this machine at one
+   * start, worked out at each spawn and never on `config`, which is journalled. Absent: the harness runs under `config.harnessFolder`, or
+   * its own where the task names none.
+   */
+  sessionFolder?: string;
+  /**
    * The values of the secrets the task names in `config.secretEnv`, by variable: set by an engine at each spawn (`secreted`,
    * `secret-env.ts`), never on `config`, which is journalled. A harness lays them in the session's process and writes them nowhere.
    * Absent: the task names none.

@@ -9,6 +9,7 @@ import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
 import { actorWords, askingWords, type CheckUnblock, type WaitOn } from 'objects';
+import { cardsSaid } from './cardWords.ts';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
@@ -381,31 +382,34 @@ export const railStates = (
 
 /**
  * What the rail says aloud: each step and its word, in the run's order: `design verified, land waiting`, a step a
- * check verified told from one done on its own word.
+ * check verified told from one done on its own word, and a card node by what it did to its cards, `file-cards filed 2 cards`.
  * @param steps The run's steps, each with its name and its codes.
  * @param cancelled Whether the run was called off.
  * @param held Whether a person holds the run.
  */
 export const railSaid = (
   steps: ReadonlyArray<
-    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> & Partial<Pick<RunView['steps'][number], 'queuedFor'>>
+    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> &
+      Partial<Pick<RunView['steps'][number], 'queuedFor' | 'sent'>>
   >,
   cancelled: boolean,
   held: boolean,
 ) =>
   railStates(steps, cancelled, held)
-    .map((step) => `${step.name} ${stateWordsOf(step.state, step.on, held).rail}`)
+    .map((step, i) => `${step.name} ${cardsSaid(steps[i]?.sent) ?? stateWordsOf(step.state, step.on, held).rail}`)
     .join(', ');
 
 /**
- * A bar of the rail as a button says it: its step's name and the rail's word for its state, `implement, working`.
+ * A bar of the rail as a button says it: its step's name and the rail's word for its state, `implement, working`, or, for
+ * a card node, what it did to its cards, `file-cards, filed 2 cards`.
  * @param name The step's name.
  * @param state The step's state.
  * @param on What thing the step waits on (`WaitOn`), or null where it waits on no thing.
  * @param held Whether a person holds the run.
+ * @param sent What the step sent; undefined for one that sent nothing.
  */
-export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean) =>
-  `${name}, ${stateWordsOf(state, on, held).rail}`;
+export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean, sent?: RunView['steps'][number]['sent']) =>
+  `${name}, ${cardsSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
 
 /**
  * The parts of a date as a person reads it in `timeZone`, theirs by default: its year, its month in three letters and its day; each

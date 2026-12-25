@@ -181,6 +181,16 @@ follows the spec.
   and the chosen one alone changes shape, by a cut, where Material rounds the
   group's ends and the chosen one whole
   (m3.material.io/components/button-groups/guidelines, read 2026-12-24).
+- **The files strip** (`FileStrip`), the kit's carousel in its uncontained
+  layout: square plates 104 by 65 pixels, or 160 by 100 where there is the
+  room, where Material rounds an item to 28 and lays one per place; no state
+  layer and no shadow under the pointer, since a layer over a picture tints
+  it. The one shown is cut and in ink (`strip.recipe.ts`).
+- **The wipe's line** (`PairCompare`), the kit's slider: a hairline as tall as
+  the pictures with an 11-pixel cut square at its middle, and no track, where
+  Material has a 16-pixel track and a handle of 4 by 44. It lies over pictures,
+  and a track would hide them. An arrow moves it by a fiftieth, a page key by
+  a tenth.
 - **What the board adds beside the kit,** none of it Material's: the four
   meanings, the cut corner, the sticker, the grain, the scan lines, the
   scroll bar, the navigation's glyphs, the factory mark and the at-work sign.
@@ -528,6 +538,25 @@ Three small rules hold for every page.
 - **A mark beside a title is centred on the title's first line**, at its cap height, however many lines the title takes: the mark's
   box is one line of the title tall and holds the mark in its middle.
 
+### A file in its frame
+
+A step's files are looked at in one frame, one at a time (`FilesFrame`): cut
+at its top right, a tick at each other corner, 16 by 9 and at most 70% of the
+window tall. Under it stand, in mono, the file's place, its whole name and its
+size or its lines, then the step's sentence. A strip of plates follows, and a
+chip for each file that cannot be shown.
+
+- **Nothing is drawn over a picture**: no scan line, glow, tint or state layer.
+  A pair's line and its two tags are the only things that lie on one.
+- **A picture is whole**, never cropped and never enlarged. A plate is a
+  thumbnail and may crop.
+- **A pair is one thing**, compared by Wipe, Side or Blink. Two sizes are drawn
+  at one scale from one top left corner, and both sizes are said.
+- **A text shows its first forty lines, a log its last forty**, and each says
+  how many are left out.
+- **The plate shown is said in ink and by its cut**, never in yellow. The
+  others are dim: a picture at 55%, words in the supporting ink.
+
 ## Shape
 
 Every corner of the kit is square: all six radii are 0. A cut corner and a
@@ -662,13 +691,16 @@ parts: `ListItem` for a line, `Menu` for the account, `NavigationDrawer` for the
 
 ## What the kit owes this look
 
-One thing the theme cannot say today, asked of the kit (the design system
-repository), since a theme change alone cannot say it:
+Two things asked of the kit (the design system repository), the first since a
+theme change alone cannot say it:
 
 1. **Static colours**, as Material's theme builder gives them: a named
    colour of the project's own that the generator turns into its four
    roles in both schemes. The four meanings are written by hand beside the
    theme until then.
+2. **A carousel with one tab stop.** Each item is a tab stop its props cannot
+   change, so Tab passes every plate of a long files strip. Up and Down leave
+   it at once until then.
 
 ## Elevation
 
@@ -740,9 +772,10 @@ yellow. A FAB's yellow turns to the plate's grey as the plate grows.
 of the Stats pages. The frame: the sidebar, the head and the machine bar,
 though a count they hold may roll. A whole new page of results (a pager, a sort
 or a filter): the rows of a table or a grid list never travel. What a page
-shows as it is first read. Nothing loops,
-tilts, drifts behind the page or follows the scroll. A small bounce is a
-matter of judgement, by Material 3's motion guidance.
+shows as it is first read. A picture, and the swap of a pair in Blink: a fade
+over either is a tint. Nothing loops, tilts, drifts behind the page or follows
+the scroll. A small bounce is a matter of judgement, by Material 3's motion
+guidance.
 
 **How much.** One press moves its cause and its result, two things at most,
 besides a gap that closes. No move runs past 350 ms, its delay included.

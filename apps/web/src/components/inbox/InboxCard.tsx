@@ -4,11 +4,23 @@ import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CopyId, CutFrame, CutTag, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Moving, MovingGroup, TableAtCut } from '@/components/look';
+import {
+  CopyId,
+  CutFrame,
+  CutTag,
+  FRAMED_ROW,
+  FRAMED_TABLE,
+  MeaningTag,
+  Moving,
+  MovingGroup,
+  PartNeeds,
+  TableAtCut,
+} from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowNameOf } from '@/lib/api/workflows';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { cardTag, clashWords, factoryRepoOf, labelsMissingSaid, triedShown, waitWords, type CardRefusal } from '@/lib/inbox';
+import { PART_WORDS } from '@/lib/words';
 import { Instant } from '../time/Instant';
 import { CardActions, CardLink } from './CardActions';
 import { Refused, Tried } from './InboxParts';
@@ -116,11 +128,16 @@ export function LabelsMissingTag({ entry }: { entry: InboxEntry }) {
   );
 }
 
-/** What a card says under its title: the runs it reads, and what it waits on. */
+/** What a card says under its title: each run of its work that waits on the person, linked, the runs it reads, and what it waits on. */
 function Facts({ entry, compact }: { entry: InboxEntry; compact: boolean }) {
   const waits = (entry.waits ?? []).length > 0;
   return (
     <>
+      {entry.asks?.map(({ run, part }) => (
+        <Body key={run} size="small" data-card-asks={run} className="flex min-w-0">
+          <PartNeeds need={{ part: part ?? run, words: PART_WORDS.waits, run }} />
+        </Body>
+      ))}
       {entry.from.length > 0 && (
         <Body size="small" colorRole="on-surface-variant" data-card-reads className="inline-flex items-center gap-1">
           <Paperclip aria-hidden size={14} />

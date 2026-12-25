@@ -5,6 +5,7 @@ import { Body, Button, Label, Skeleton, Tag, Title } from '@/components/ui/ds';
 import { CopyId, CutFrame, CutTag, Reading, SectionHead, Sticker } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { agentQuery, readAgent } from '@/lib/api/agents';
+import { openRows } from '@/lib/factory';
 import { keyFormQuery } from '@/lib/api/builder';
 import { modelsQuery } from '@/lib/api/models';
 import { judged } from '@/lib/api/judged';
@@ -176,7 +177,7 @@ function useAgentReads(agent: Listing, factory: string, idle: boolean) {
   const marks = useQuery(agentMarksQuery(agent.name, factory));
   const open = useQuery(openRunsQuery(factory));
   const finished = useQuery({ ...finishedRunsQuery(factory, [], workflowsSelector(agent)), enabled: idle });
-  const runs = [...(open.data ? [...open.data.waiting, ...open.data.inFlight].filter(judged) : []), ...(finished.data?.runs ?? [])];
+  const runs = [...(open.data ? openRows(open.data).filter(judged) : []), ...(finished.data?.runs ?? [])];
   const gives = pages.flatMap((page) =>
     page.data
       ? [

@@ -1,6 +1,7 @@
 import { RunGone } from './RunGone';
 import { RunHeader } from './RunHeader';
 import { RunAsk } from './RunAsk';
+import { RunJoin } from './RunJoin';
 import { RunAtRest } from './RunAtRest';
 import { StepRows } from './StepRows';
 import { Receipts } from './Receipts';
@@ -71,6 +72,8 @@ export function RunOverview({ run }: { run: RunDetail }) {
       <FirstHint run={run} beat="card" />
 
       <RunAsk run={run} />
+
+      <RunJoin run={run} />
 
       <FirstHint run={run} beat="steps" />
 

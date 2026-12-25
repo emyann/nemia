@@ -455,7 +455,7 @@ export function asksOf(step: StepView, state: StepState, waitedOn: boolean) {
     questions: yours ? (step.closeout?.questions ?? []) : [],
     needs: yours ? step.needs : null,
     denied: yours ? step.denied : null,
-    waitingFor: step.waitingFor,
+    waitingFor: step.join ? null : step.waitingFor,
   };
   const asked = yours || asks.gate || asks.questions.length > 0 || asks.needs || asks.denied || asks.waitingFor;
   return asked ? asks : 'none';

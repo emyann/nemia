@@ -6,6 +6,7 @@
 import { stepToldQuery, stepTriesQuery } from '../../src/lib/api/run';
 import { stepStamp } from '../../src/lib/lifecyclePath';
 import type { RunDetail, StepView } from '../../src/lib/runView';
+import { JOIN_GRAPH, joinCodes, joiningOf, JOINS, sentOf, type JoinState } from './join';
 import { seeded } from './proposals';
 import { CODES, PLAN, runOf, stepOf, tryOf, waitNode } from './steps';
 
@@ -174,6 +175,37 @@ export const CHECK_QUEUED = runOfSteps(
   {},
   { status: 'running', phase: 'running', reason: 'Running' },
 );
+
+/**
+ * A run of the book split in chapters, at its join: its plan done, its runs started, its join as `state` says it, its edit to come.
+ * @param state The state the join stands in.
+ */
+export const atJoin = (state: JoinState) => {
+  const join = JOINS[state];
+  const asks = joinCodes(join).reason === 'AwaitingPart';
+  return runOfSteps(
+    [
+      stepNamed('plan', CODES.done, 'Editor', 'chapters'),
+      { ...idleNode('split', 'sent'), ...ENDED_BY('Sent', 'sent'), sent: sentOf(join) },
+      { ...idleNode('join', join.words), ...joinCodes(join), join },
+      idleNode('edit', 'waiting'),
+    ],
+    {},
+    {
+      brief: '# The harbour, in five chapters',
+      status: 'waiting',
+      phase: asks ? 'waiting' : 'pending',
+      reason: asks ? 'AwaitingPart' : 'Waiting',
+      on: asks ? null : 'parts',
+      graph: JOIN_GRAPH,
+      joining: joiningOf(join),
+      moving: !asks,
+      waitingOnYou: asks ? ['join'] : [],
+      waitingOnYouWords: asks ? [join.words] : [],
+      atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' },
+    },
+  );
+};
 
 /** A query client seeded with what `run`'s steps and the agents read, so the story asks the network for none. */
 export const clientFor = (run: RunDetail) =>

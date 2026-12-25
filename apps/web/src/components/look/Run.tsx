@@ -10,7 +10,7 @@ import { titleOf } from '@/lib/factory';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { ink } from '@/lib/meaning';
 import { waitersOf } from '@/lib/nowChip';
-import { asksBesides, assigneeName, nowOf, presentWait, type Now } from '@/lib/runWords';
+import { asksBesides, assigneeName, nowOf, pieceWords, presentWait, type Now } from '@/lib/runWords';
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
 import { stepAnchor } from '@/lib/asks';
 import type { Awaited } from '@/lib/waitLine';
@@ -213,7 +213,7 @@ function CostSaid({ run, size }: { run: PartRun; size?: 'small' | 'medium' }) {
 function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among: readonly PartRun[]; cut?: boolean }) {
   const words = look.now.words;
   if (words.length === 0) return null;
-  const whole = words.map((part) => (typeof part === 'string' ? part : part.run)).join(' ');
+  const whole = words.map(pieceWords).join(' ');
   const said = look.now.cause?.said ?? (run.waiting?.word || run.holding?.word);
   return (
     <span data-wait-ring={look.now.tone === 'yours' ? '' : undefined} {...saying('words')} className={cn('min-w-0', cut && 'truncate')}>
@@ -329,7 +329,10 @@ export function noteColumnWidth(runs: readonly PartRun[]) {
   const widths = runs.map((run) => {
     const { words: parts, wait } = nowOf(run) ?? endedOf(run);
     const line = wait ? conditionWidth(wait) : 0;
-    const words = parts.reduce((sum, part) => sum + (typeof part === 'string' ? part.length * CHAR_MEDIUM : RUN_MARK), 0);
+    const words = parts.reduce(
+      (sum, part) => sum + (typeof part === 'string' || 'part' in part ? pieceWords(part).length * CHAR_MEDIUM : RUN_MARK),
+      0,
+    );
     const hold = run.holding
       ? Math.max(charsOf(run.holding.why ?? NOW_WORDS.noWhy), charsOf(`${NOW_WORDS.by} ${run.holding.by ?? ''}`) + ACTOR)
       : 0;

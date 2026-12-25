@@ -9,6 +9,7 @@ import { runObjectQuery } from '@/lib/api/run';
 import { chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { startedCard } from '@/lib/inbox';
+import { joinAt, joinSaid } from '@/lib/joinSays';
 import { Instant } from '../time/Instant';
 import { CardStateChip, SentBackBy } from './InboxParts';
 
@@ -42,7 +43,9 @@ function RunLine({ run }: { run: Run }) {
   const { status } = run;
   const waiting = status.waitingOnYou.at(0);
   const working = status.steps.find((step) => STEP_AT_WORK[step.phase])?.name;
-  const where = waiting !== undefined ? `waits on you at ${waiting}` : working === undefined ? null : `at ${working}`;
+  const join = joinAt(status);
+  const at = waiting !== undefined ? `waits on you at ${waiting}` : working === undefined ? null : `at ${working}`;
+  const where = join ? joinSaid(join) : at;
   return (
     <Body size="small" colorRole="on-surface-variant" component="p" className="flex flex-wrap gap-x-1.5">
       {where !== null && <span>{where}</span>}

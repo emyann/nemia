@@ -17,21 +17,23 @@ import {
 } from '@/lib/graphMark';
 import { handoffsOf, lanesOf } from '@/lib/handoffs';
 import { graphLanes, laneLabel, lanesSaid, nodeFigure } from '@/lib/laneSays';
-import { sentCount, sentMade, sentNothing, sentSaid } from '@/lib/sentWords';
+import { sentCount, sentMade, sentNothing } from '@/lib/sentWords';
 import { runHandoffsOf } from '@/lib/runHandoffs';
 import { useFrameSize } from '@/lib/useFrameSize';
 import type { HandoffLine } from '../../../contracts/hand-offs.contract';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import type { Frozen } from '@/lib/frozen';
 import { paint } from '@/lib/meaning';
-import { railSaid, railStates } from '@/lib/runWords';
+import { joinFigure, partsNeeding, type JoinRead } from '@/lib/joinSays';
+import { railSaid, railStates, stepSaid } from '@/lib/runWords';
 import type { StepState } from '@/lib/status';
 import { markInHand, stepMark, waitsNow, type StepMark } from '@/lib/stepMark';
 import { EACH_WORD, NODE_WORDS, stateWordsOf } from '@/lib/words';
-import { Body, Focusable, Label, TooltipTrigger } from '@/components/ui/ds';
+import { Body, Label } from '@/components/ui/ds';
 import { CutTag } from './CutTag';
 import { Glyph } from './Glyph';
-import { HeldTooltip } from './HeldTooltip';
+import { Told } from './Told';
+import { JoinBars, JoinLines } from './JoinMark';
 import { cn, focusRing } from '@/components/ui/ds/utils';
 
 /** What a run's graph says under a step's node at M: its agent, and a line of its own, its time and cost. */
@@ -46,8 +48,8 @@ const NAME_INK: Partial<Record<StepMark, string>> = {
   rest: 'text-on-surface-variant',
 };
 
-/** A step of the run as the graph reads it: its name, its codes, its note, whether its next round is due, and what it sent. */
-type GraphStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue' | 'sent'>;
+/** A step of the run as the graph reads it: its name, its codes, its note, whether its next round is due, what it sent, and its join. */
+type GraphStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue' | 'sent' | 'join'>;
 
 /** The run the graph draws: its steps, its graph, its gates, when it was called off, its hold and who has it in hand. */
 export type GraphRun = {
@@ -137,17 +139,24 @@ const openPaint = (mark: StepMark) => {
 const isFilled = (mark: StepMark) => markPaint(mark).fill !== 'none';
 
 /** How far each kind's outline reaches left of its centre at scale 1 (`Outline`): where a line that leads to it meets it. */
-const HALF_WIDTH: Record<NodeKind, number> = { step: 8, condition: 6.6, workflow: 7, card: 7, command: 6.2, wait: 6.8, join: 6.8 };
+const HALF_WIDTH: Record<NodeKind, number> = { step: 8, condition: 6.6, workflow: 7, card: 7, command: 6.2, wait: 6.8, join: 6 };
+
+/** The kinds drawn by two chevrons, with no inside: a workflow's point on to the run it starts, a join's back to the runs it waits for. */
+const CHEVRONS: Partial<Record<NodeKind, string>> = {
+  workflow: 'M-7,-6 L-1,0 L-7,6 M0,-6 L6,0 L0,6',
+  join: 'M7,-6 L1,0 L7,6 M0,-6 L-6,0 L0,6',
+};
 
 /** The shape of each kind of node about the origin, 16 wide at scale 1: a step a diamond, a condition a circle, and so on. */
 function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
   const fill = mark === null ? { fill: 'var(--md-sys-color-surface-container)', stroke: 'currentColor' } : markPaint(mark);
   const base = { 'data-node': '', 'data-kind': kind, strokeWidth: 1.4, vectorEffect: 'non-scaling-stroke', style: fill } as const;
   if (kind === 'condition') return <circle r={6.6} {...base} />;
-  if (kind === 'workflow')
+  const chevrons = CHEVRONS[kind];
+  if (chevrons)
     return (
       <path
-        d="M-7,-6 L-1,0 L-7,6 M0,-6 L6,0 L0,6"
+        d={chevrons}
         {...base}
         strokeLinejoin="miter"
         strokeWidth={1.6}
@@ -170,7 +179,6 @@ function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
     );
   if (kind === 'command') return <path d="M-6.2,-6.2 L3.2,-6.2 L6.2,-3.2 L6.2,6.2 L-6.2,6.2 Z" {...base} strokeLinejoin="miter" />;
   if (kind === 'wait') return <path d="M-6.8,-7.2 L6.8,-7.2 L0,0 L6.8,7.2 L-6.8,7.2 L0,0 Z" {...base} strokeLinejoin="miter" />;
-  if (kind === 'join') return <path d="M-6.8,-6.8 L6.8,0 L-6.8,6.8 Z" {...base} strokeLinejoin="miter" />;
   return <path d={diamond(8)} {...base} strokeLinejoin="miter" />;
 }
 
@@ -229,26 +237,6 @@ export function MarkDiamond({ mark }: { mark: StepMark }) {
   );
 }
 
-/** A node not wrapped: a focusable mark whose words the kit's tooltip says, on hover and on focus. */
-function Told({ said, children }: { said: string; children: ReactNode }) {
-  return (
-    <TooltipTrigger delay={300}>
-      <Focusable>
-        <span
-          role="img"
-          aria-label={said}
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard opens the step's tooltip by focusing it
-          tabIndex={0}
-          className={cn('grid size-full place-items-center outline-none', focusRing())}
-        >
-          {children}
-        </span>
-      </Focusable>
-      <HeldTooltip>{said}</HeldTooltip>
-    </TooltipTrigger>
-  );
-}
-
 /** The round a loop's label says a run is on, 1 before it has gone round. */
 const roundOf = (label: string | null) => Number(/^round (\d+)/.exec(label ?? '')?.[1] ?? 1);
 
@@ -265,12 +253,14 @@ const countLeft = (each: boolean, size: MarkSize) => (each ? 10.2 : 7) * GEOMETR
 const DIGIT = 7.2;
 
 /**
- * A node's figure at S and XS (`nodeFigure`): how many runs it started or cards it filed, or how many items it is about to be handed.
- * Null for none, for a node that acts on no list, at M, where the lane into it and the words under it say it, and for a workflow alone.
+ * A node's figure at S and XS (`nodeFigure`): how many runs it started or cards it filed, or how many items it is about to be handed; a
+ * join's, how many of its parts are done (`joinFigure`). Null for none, for a node that acts on no list, at M, where the lane into it and
+ * the words under it say it, and for a workflow alone.
  */
 const figureOf = (facts: Facts, name: string, size: MarkSize) => {
   const own = facts.at.get(name);
   if (!own) return null;
+  if (own.join) return size === 'm' ? null : joinFigure(own.join);
   const handed = facts.lanes.find((lane) => lane.to === name && lane.count !== null)?.count ?? null;
   const passedBy = own.step.state === 'skipped';
   return nodeFigure({ made: passedBy ? null : own.made, handed, passedBy }, size);
@@ -301,7 +291,7 @@ function Figure({ facts, name, size }: { facts: Facts; name: string; size: MarkS
 }
 
 /** Where a name at its node's side starts, right of the node's centre: past the glyph, and past its figure where it has one. */
-const sideLeft = (h: number, size: MarkSize, figure: number | null, each: boolean) =>
+const sideLeft = (h: number, size: MarkSize, figure: string | number | null, each: boolean) =>
   figure === null ? h + 6 : Math.max(h + 6, countLeft(each, size) + String(figure).length * DIGIT + 4);
 
 /** A name written under its node, centred on `x`, or at its side; a workflow's word is mono and underlined, as a link is. */
@@ -316,6 +306,7 @@ function Written({
   figure,
   ink,
   under,
+  join,
 }: {
   node: { name: string; word: string; kind: NodeKind; forEach?: string };
   x: number;
@@ -324,9 +315,10 @@ function Written({
   size: MarkSize;
   side: boolean;
   pitch: number;
-  figure: number | null;
+  figure: string | number | null;
   ink?: string;
   under: ReadonlyArray<{ text: string; quiet?: boolean }>;
+  join?: JoinRead;
 }) {
   const link = node.kind === 'workflow';
   const style: CSSProperties = side
@@ -353,6 +345,7 @@ function Written({
           {node.word}
         </Label>
       )}
+      {join && <JoinLines join={join} />}
       {under.map((line) => (
         <Body
           key={line.text}
@@ -403,10 +396,13 @@ function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
   const at = new Map(
     drawn.map((step, i) => {
       const sent = run?.steps[i]?.sent;
-      const markAs = (nothing: boolean) => markInHand(stepMark(step.state, waitsNow(drawn, i, held), nothing), run?.assignee != null);
+      const join = run?.steps[i]?.join;
+      const asks = partsNeeding(join).length > 0;
+      const markAs = (nothing: boolean) => markInHand(stepMark(step.state, waitsNow(drawn, i, held), nothing, asks), run?.assignee != null);
+      const said = stepSaid({ sent, join }, wordOf(step, held));
       return [
         step.name,
-        { step, mark: markAs(sentNothing(sent)), ran: markAs(false), made: sentCount(sent), under: sentMade(sent), said: sentSaid(sent) },
+        { step, mark: markAs(sentNothing(sent)), ran: markAs(false), made: sentCount(sent), under: sentMade(sent), said, join },
       ];
     }),
   );
@@ -619,7 +615,7 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
       props.wrap ? (
         <Fragment>{props.wrap(shape, own.step)}</Fragment>
       ) : (
-        <Told said={`${own.step.name} · ${own.said ?? wordOf(own.step, facts.held)}`}>{shape}</Told>
+        <Told said={`${own.step.name} · ${own.said}`}>{shape}</Told>
       )
     ) : props.workflow && props.wrap ? (
       <Fragment>{props.wrap(shape, { name })}</Fragment>
@@ -647,6 +643,7 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
 function underOf(facts: Facts, run: boolean, name: string, named: StepNamed | undefined) {
   const info = facts.nodes.find((node) => node.name === name)!;
   const own = facts.at.get(name);
+  if (own?.join) return [];
   const sub = run
     ? [named?.agent, own?.under ?? wordOf(own?.step, facts.held)].filter(Boolean).join(' · ')
     : (named?.agent ?? kindWord(info));
@@ -972,9 +969,15 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
                   pitch={g.px - 8}
                   figure={figureOf(facts, one.name, size)}
                   ink={own ? NAME_INK[own.mark] : undefined}
+                  join={size === 'm' ? own?.join : undefined}
                   under={size === 'm' ? underOf(facts, run !== undefined, one.name, props.named?.get(one.name)) : []}
                 />
               );
+            })}
+          {size === 'm' &&
+            layout.points.map((one) => {
+              const join = facts.at.get(one.name)?.join;
+              return join && <JoinBars key={one.name} join={join} x={one.x - g.px / 2} y={one.y} />;
             })}
           {layout.points.map((one) => (
             <Figure key={one.name} facts={facts} name={one.name} size={size} />

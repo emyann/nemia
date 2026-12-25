@@ -240,6 +240,25 @@ export const Compact: Story = {
   },
 };
 
+/**
+ * A card whose run waits for its parts while one of them waits on the person: the card reads as waiting on them, and names the part,
+ * linked to its run.
+ */
+export const APartWaitsOnYou: Story = {
+  args: {
+    entry: {
+      ...started('waiting', 'waiting'),
+      asks: [{ run: 'chapter-4-r4', part: 'chapter-4' }],
+    },
+  },
+  render: (args) => drawn(args.entry, args.size),
+  play: async ({ canvasElement }) => {
+    const line = canvasElement.querySelector<HTMLElement>('[data-card-asks="chapter-4-r4"]')!;
+    await expect(line.textContent).toBe('chapter-4waits on you');
+    await expect(within(line).getByRole('link', { name: 'chapter-4' })).toHaveAttribute('href', '/runs/chapter-4-r4');
+  },
+};
+
 /** The list's rows, one of each kind: at work with its tag, filed and not started, one that reads a run, one with a long title. */
 const ROWS: readonly InboxEntry[] = [
   started('running', 'working'),

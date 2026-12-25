@@ -99,10 +99,12 @@ export function FlightTable({
   runs,
   among,
   asOf,
+  label,
 }: {
   runs: readonly (ListedRun | UnjudgedRun)[];
   among: readonly ListedRun[];
   asOf: Date;
+  label: string;
 }) {
   const shown = runs.filter(judged);
   const graphWidth = nowColumnWidth(shown, among);
@@ -116,7 +118,7 @@ export function FlightTable({
         <TableAtCut data-table-box>
           <RunActions runOf={(target) => rowRunOf(runs, target)} className="contents">
             <Table
-              aria-label="Runs in flight"
+              aria-label={label}
               density="dense"
               className={cn('table-fixed', FRAMED_TABLE)}
               style={stacked ? undefined : { minWidth: RUN_ROOM + graphWidth }}

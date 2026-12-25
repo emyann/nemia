@@ -23,6 +23,7 @@ import { storeQuery } from '@/lib/api/store';
 import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { repoName } from '@/lib/factory';
 import { useFactoryLines } from '@/lib/useFactoryLines';
+import { JOINING } from '@/lib/words';
 import { cn } from '@/lib/utils';
 
 /** The hairline between a frame's rows. */
@@ -109,6 +110,11 @@ function FactoryLine({ factory }: { factory: Pick<Factory, 'error' | 'worksOn' |
   );
 }
 
+/** What a factory's open runs are doing: how many are in flight, how many joining, and at rest only where there is neither. */
+const atWorkSaid = (signs: { inFlight: number; onParts: number }) =>
+  [signs.inFlight > 0 && `${signs.inFlight} in flight`, signs.onParts > 0 && `${signs.onParts} ${JOINING}`].filter(Boolean).join(' · ') ||
+  'at rest';
+
 /** Each factory the sidebar lists, in the api's order: its mark, its name, what it holds, its runs in flight, and its two places. */
 function FactoriesFrame() {
   const { lines } = useFactoryLines(undefined);
@@ -136,7 +142,7 @@ function FactoriesFrame() {
                   {own && <Tag data-factory-access={own.access}>Access: {own.access}</Tag>}
                   {signs.alive && <AtWorkSign />}
                   <Body size="medium" component="span" colorRole="on-surface-variant">
-                    {signs.inFlight > 0 ? `${signs.inFlight} in flight` : 'at rest'}
+                    {atWorkSaid(signs)}
                   </Body>
                 </span>
                 <span className="flex items-center gap-4">

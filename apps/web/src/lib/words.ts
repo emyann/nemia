@@ -18,6 +18,7 @@ import type { Hue } from './meaning.ts';
 import type { StepState } from './status.ts';
 import type { WaitVerb } from '../../contracts/wait-action.contract.ts';
 import type { FailedCheck } from '../../contracts/failed-check.contract.ts';
+import type { PartWhy } from '../../contracts/join-says.contract.ts';
 
 /** A wait on a person, as its words read it: the step that waits, none for a wait of the run's own, and how many steps are done. */
 export type Wait = { step: string | null; done: number; failed?: FailedCheck | null };
@@ -224,9 +225,23 @@ export const HELD_TO_COME: Pick<PersonWords, 'rail' | 'meaning'> = {
   meaning: 'Not started; the run is held.',
 };
 
+/** The one word of a run or a join that waits for the runs its split started, wherever a person reads it. */
+export const JOINING = 'joining';
+
+/** That word at the head of a list. */
+export const JOINING_HEAD = 'Joining';
+
+/** Why a part of a split needs a person, after its name (`partSays`, lib/joinSays.ts). */
+export const PART_WORDS: Record<PartWhy, string> = {
+  waits: 'waits on you',
+  failed: 'failed',
+  cancelled: 'was called off',
+  missing: 'is missing',
+};
+
 /** A join `waiting` on the runs its split started: neither to come nor at work itself. */
-const ON_ITS_PARTS: Pick<PersonWords, 'rail' | 'meaning'> = {
-  rail: 'on its parts',
+const JOINING_WORDS: Pick<PersonWords, 'rail' | 'meaning'> = {
+  rail: JOINING,
   meaning: 'Waits for the runs it joins.',
 };
 
@@ -241,7 +256,7 @@ const ON_ITS_PARTS: Pick<PersonWords, 'rail' | 'meaning'> = {
 export const stateWordsOf = (state: StepState, on: WaitOn | null, runHeld: boolean) => {
   if (state === 'waiting' && on === 'pause') return PAUSED;
   if (state === 'waiting' && on === 'setup') return SETTING_UP;
-  if (state === 'waiting' && on === 'parts') return ON_ITS_PARTS;
+  if (state === 'waiting' && on === 'parts') return JOINING_WORDS;
   if (runHeld && (state === 'waiting' || state === 'waiting-for-slot')) return HELD_TO_COME;
   return PERSON[state];
 };
@@ -272,12 +287,13 @@ export function verdictWords({ result, exit }: CheckVerdict) {
  * The words of the waits a run has of its own, which no step's state says: a hold only a person lifts, a run it waits on that never
  * succeeds without a person, and a check that did not finish, which refused nothing.
  */
-export const RUN_WAITS: Record<'hold' | 'after' | 'unfinished' | 'condition', WaitWords> = {
+export const RUN_WAITS: Record<'hold' | 'after' | 'part' | 'unfinished' | 'condition', WaitWords> = {
   hold: {
     tag: () => 'held',
     sentence: () => 'Held until a run succeeds. Lift or release it.',
     open: opens,
   },
+  part: { tag: () => 'a part needs you', sentence: () => 'A part of it stopped and needs you.', open: opens },
   after: { tag: () => 'waits on a run', sentence: () => 'Waits on a run that needs you.', open: opens },
   unfinished: {
     tag: (wait) => (wait.failed ? `${wait.failed.check}: ${wait.failed.cause}` : 'check unfinished'),
@@ -323,9 +339,9 @@ export const NOW_WORDS = {
 
 /**
  * Where a run stands, in a word, as the start form, the run's header and its tag name it (`standingOf`): waiting on a
- * person, running, or finished; a cancelled run says `ENDED.cancelled.word`.
+ * person, joining the runs it started, running, or finished; a cancelled run says `ENDED.cancelled.word`.
  */
-export const STANDING = { waiting: 'waiting', running: 'running', finished: 'finished' } as const;
+export const STANDING = { waiting: 'waiting', joining: JOINING, running: 'running', finished: 'finished' } as const;
 
 /** The tag over an ask of hers in the chat, while it is asked: a permission's `Asks to run` is an action, and says so. */
 export const ASKING = 'asking';

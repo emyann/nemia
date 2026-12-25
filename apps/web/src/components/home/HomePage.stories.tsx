@@ -8,7 +8,7 @@ import { storeQuery } from '@/lib/api/store';
 import { yourStore } from '../../../.storybook/fixtures/agents';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
 import { oneWaits } from '../../../.storybook/fixtures/runs';
-import { DRAWN_RUNS, waits } from '../../../.storybook/fixtures/sidebar';
+import { DRAWN_RUNS, waits, works } from '../../../.storybook/fixtures/sidebar';
 import { HomePage } from './HomePage';
 
 /** What a story of Home draws: the factories the api lists, the runs not finished, and the default factory's own light answer. */
@@ -117,6 +117,23 @@ export const NothingWaits: Story = {
     await expect(page.getByText('Nothing waits on you.')).toBeVisible();
     await expect(canvasElement.querySelectorAll('li[data-home-waiting]')).toHaveLength(0);
     await expect(canvasElement.querySelectorAll('li[data-home-factory]')).toHaveLength(4);
+  },
+};
+
+/** A run of a factory is open on its parts: its line says so beside those in flight, and a factory with neither is at rest. */
+export const Joining: Story = {
+  args: {
+    open: {
+      ...DRAWN_RUNS,
+      counts: { ...DRAWN_RUNS.counts, onParts: 2 },
+      onParts: [works('j-1', 'nemia'), works('j-2', 'design-system')],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(rowOf(canvasElement, 'nemia').getByText('1 in flight · 1 joining')).toBeVisible();
+    await expect(rowOf(canvasElement, 'design-system').getByText('1 joining')).toBeVisible();
+    await expect(rowOf(canvasElement, 'harbour').getByText('at rest')).toBeVisible();
+    await expect(canvasElement.querySelectorAll('li[data-home-waiting]')).toHaveLength(4);
   },
 };
 

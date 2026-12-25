@@ -141,7 +141,7 @@ const cardAnswer = (name: string, namespace = 'default') => ({
   kind: 'Card',
   metadata: { name, namespace, creationTimestamp: '2026-09-16T10:00:00.000Z', resourceVersion: 'v1' },
   spec: { body: 'Cache the views' },
-  status: { state: 'filed', runs: [], inPlay: true, phase: 'notStarted', followedBy: [], chained: false },
+  status: { state: 'filed', runs: [], inPlay: true, phase: 'notStarted', asks: [], followedBy: [], chained: false },
 });
 /** Each request sent: its path, method, content type and body. */
 const asSent = (sent: Array<{ url: string; init: RequestInit | undefined }>) =>
@@ -550,7 +550,7 @@ describe("cardPlace, cardFiling, factoriesOffered: a card's factory and place, t
       cardObject({
         metadata: { name: 'started' },
         spec: { queued: '2026-09-16T09:00:00.000Z' },
-        status: { state: 'running', runs: ['r-9'], inPlay: true, phase: 'working', followedBy: [], chained: false },
+        status: { state: 'running', runs: ['r-9'], inPlay: true, phase: 'working', asks: [], followedBy: [], chained: false },
       }),
     );
     const byName = new Map(entriesOf(whole).map((e) => [e.name, e]));

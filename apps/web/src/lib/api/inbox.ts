@@ -55,6 +55,9 @@ export type InboxEntry = {
   gate?: string;
   /** The runs a record says it was started as, each linked from the card: a started card keeps its file, and stays in the inbox. */
   startedAs: string[];
+  /** The runs of its work that wait on a person, each to be gone to, with the part of a split it was started for (null for none):
+   *  absent where none waits. */
+  asks?: { run: string; part: string | null }[];
   /** The runs that sent the card back to the inbox, oldest first: absent on a card none sent back. */
   sentBackBy?: string[];
   /** Its life, closed (`CardState`): what the page offers on it and how it draws it. */
@@ -102,6 +105,9 @@ export type InboxEntry = {
 };
 
 /** The history a card serves: the runs that sent it back, where any did. */
+const asksOf = ({ asks }: { readonly asks: readonly { readonly run: string; readonly part: string | null }[] }) =>
+  asks.length > 0 ? { asks: asks.map(({ run, part }) => ({ run, part })) } : {};
+
 const sentBackOf = (status: { readonly sentBackBy?: readonly string[] | undefined }) =>
   status.sentBackBy?.length ? { sentBackBy: [...status.sentBackBy] } : {};
 
@@ -124,6 +130,7 @@ export const entryOf = (card: CardList['items'][number]) => {
     from: [...(spec.from ?? [])],
     ...(spec.gate !== undefined ? { gate: spec.gate } : {}),
     startedAs: [...status.runs],
+    ...asksOf(status),
     ...sentBackOf(status),
     state: status.state,
     phase: status.phase,

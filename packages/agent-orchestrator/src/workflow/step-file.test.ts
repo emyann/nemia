@@ -157,6 +157,8 @@ const CAUSES: Record<string, [reason: string, field?: string][]> = {
   'REFUSED: gate: True': [['FieldValueInvalid', 'gate']],
   'REFUSED: gate: plan': [['FieldValueInvalid', 'gate']],
   'REFUSED: gate: 1': [['FieldValueInvalid', 'gate']],
+  'REFUSED: gate: a role with no name': [['FieldValueInvalid', 'gate']],
+  'REFUSED: gate: a role beside another key': [['FieldValueNotSupported', 'gate']],
   'REFUSED: gate: blank': [['FieldValueRequired', 'gate']],
   'REFUSED: gate: twice': [['FieldValueDuplicate', 'gate']],
   'REFUSED: workspace: base': [['FieldValueNotSupported', 'workspace']],
@@ -492,6 +494,9 @@ describe('each key a step has: read as written, and refused blank, twice or with
     reads('gate: true', 'plan', 'gate: true', { gate: true }),
     refuses('gate: false', 'plan', 'gate: false'),
     ...['yes', 'True', 'plan', '1'].map((word) => refuses(`gate: ${word}`, 'plan', `gate: ${word}`)),
+    reads('gate: { role: signer }', 'plan', 'gate: { role: signer }', { gate: { role: 'signer' } }),
+    refuses('gate: a role with no name', 'plan', "gate: { role: '' }"),
+    refuses('gate: a role beside another key', 'plan', 'gate: { role: signer, paths: src }'),
     refuses('gate: blank', 'plan', 'gate:'),
     refuses('gate: twice', 'plan', 'gate: true\ngate: true'),
 

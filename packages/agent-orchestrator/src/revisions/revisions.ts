@@ -8,6 +8,8 @@
  */
 import { createHash } from 'node:crypto';
 import type { RevisionKind } from 'objects';
+import type { Run } from '../record/record.ts';
+import type { StepSpec } from '../step/step.ts';
 import type { FollowedSteps, TakenOnFollow } from '../../contracts/followed-steps.contract.ts';
 
 /** The kinds a run resolves and a revision is kept for: its workflow folder, each step's agent, each skill, and the factory's rules. */
@@ -117,6 +119,19 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
       ...(loop !== undefined ? { loop } : {}),
       ...(forEach !== undefined ? { forEach } : {}),
     };
+  });
+
+/**
+ * The steps of `next` with the gate of each step already filed as the run froze it, where that gate names a role: an edit of the workflow
+ * takes no waiting run past an answer that is the role's to give. A step not filed yet, and a gate that names no role, take the new content.
+ * @param run The run, whose record says which steps are filed.
+ * @param frozen The steps the run froze.
+ * @param next The steps the run would hold next.
+ */
+export const gatesKept = (run: Pick<Run, 'steps'>, frozen: readonly StepSpec[], next: readonly StepSpec[]) =>
+  next.map((step) => {
+    const gate = frozen.find((was) => was.name === step.name)?.gate;
+    return typeof gate === 'object' && run.steps[step.name]?.taskId ? { ...step, gate } : step;
   });
 
 /**

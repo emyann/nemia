@@ -7,6 +7,10 @@
  * and each harness's block against the words the runtime gives
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
+import { Option, Schema } from 'effect';
+import { RoleSpec } from 'objects';
+import { gateReachOf, type GateReach } from '../role/gate-role.ts';
+import { GATES_NAME } from '../role/builtin.ts';
 import { besideRefusals } from './beside-step.ts';
 import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../harness/harness.ts';
@@ -334,11 +338,12 @@ const rolesShipped = (folder: ReadFolder) => new Set(foldersOf(folder.files, 'ro
 
 /**
  * What a document of access (`roles/`, `rolebindings/`, `clusterrolebindings/`) breaks beyond its envelope and its spec's shape (the
- * store's, `accessSpecRefusals`): a subject that names a namespace, which a template's cannot (its subjects are its factory's), and a
- * RoleBinding's Role the template does not carry.
+ * store's, `accessSpecRefusals`): a subject that names a namespace, which a template's cannot (its subjects are its factory's), a
+ * RoleBinding's Role the template does not carry, and a binding to a role that answers a gate which names one.
  */
 function accessRefusals(folder: ReadFolder) {
   const roles = rolesShipped(folder);
+  const answered = gatesAnswered(folder);
   return [...folder.documents].flatMap(([file, doc]) => {
     const kind = documentFile(file, folder.name)?.kind;
     if (kind !== 'Role' && kind !== 'RoleBinding' && kind !== 'ClusterRoleBinding') return [];
@@ -361,8 +366,50 @@ function accessRefusals(folder: ReadFolder) {
         at: ['spec', 'roleRef', 'name'],
         message: `spec.roleRef.name is ${ref.name}, no role of roles/: carry roles/${ref.name}/role.yaml, or bind a ClusterRole there is.`,
       });
+    const reach = typeof ref.name === 'string' && ref.kind === 'Role' ? answered.get(ref.name) : undefined;
+    if (ref.name === GATES_NAME || (reach !== undefined && (reach.every || reach.roles.length > 0)))
+      refusals.push({
+        file,
+        at: ['spec', 'roleRef', 'name'],
+        message: `spec.roleRef.name is ${String(ref.name)}, which answers a gate that names a role, and no template hands that to anyone: remove this binding, and whoever holds the role binds it in the factory.`,
+      });
     return refusals;
   });
+}
+
+/** Which gates each Role document of the folder answers, by the role's name; a document that is no role yet answers none. */
+const gatesAnswered = (folder: ReadFolder) =>
+  new Map(
+    [...folder.documents].flatMap(([file, doc]) => {
+      const at = documentFile(file, folder.name);
+      const spec = at?.kind === 'Role' && isMap(doc) ? Option.getOrUndefined(roleSpecOf(doc.spec)) : undefined;
+      return at?.name !== undefined && spec !== undefined ? [[at.name, gateReachOf(spec.rules)] as const] : [];
+    }),
+  );
+
+const roleSpecOf = Schema.decodeUnknownOption(RoleSpec);
+
+/**
+ * A step's gate that names a role no Role the folder carries answers for: the factory made from it would leave its owner alone to answer.
+ * @param step The step as read.
+ * @param answered Which gates each role of the folder answers (`gatesAnswered`).
+ */
+function gateRoleRefusals(step: ReadStep, answered: ReadonlyMap<string, GateReach>) {
+  const gate = step.keys.gate;
+  if (gate === undefined || !gate.startsWith('{') || gate.includes('${{')) return [];
+  try {
+    const read = gateOf(step.name, gate);
+    if (typeof read !== 'object' || [...answered.values()].some(({ roles }) => roles.includes(read.role))) return [];
+    return [
+      {
+        file: step.file,
+        at: ['gate'],
+        message: `gate names the role ${read.role}, and no role of roles/ answers for it: carry a role whose rules grant create on gates/answer with ${read.role} among its resourceNames, or name one that is carried.`,
+      },
+    ] satisfies Refusal[];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -467,6 +514,7 @@ function blockRefusals(step: ReadStep, runsOn: string) {
 
 /** What each step of each workflow breaks: its file, a sibling it lacks, its words, its schema, its skills and its block. */
 function stepRefusals(folder: ReadFolder, held: Held) {
+  const answered = gatesAnswered(folder);
   return [...held.workflows].flatMap(([workflow, { steps }]) => {
     const names = steps.map((step) => step.name);
     return steps.flatMap((step) => {
@@ -487,6 +535,7 @@ function stepRefusals(folder: ReadFolder, held: Held) {
         ...siblingRefusals(step.file, [], checked, names),
         ...wordRefusals(step.file, [], checked),
         ...valueRefusals(step),
+        ...gateRoleRefusals(step, answered),
         ...blockRefusals(step, harness),
         ...besideRefusals(folder, step, workflow),
         ...skillRefusals(step.file, ['skills'], listOf(step.keys.skills), held),

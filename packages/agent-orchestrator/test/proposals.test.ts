@@ -24,6 +24,7 @@ import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { approveProgram, declineProgram, proposalGet } from '../src/approval/approve.verb.ts';
 import { ProposalLines, proposalsCounted } from '../src/approval/lines.verb.ts';
 import { applyProgram } from '../src/apply/apply.verb.ts';
+import { objectWritten } from '../src/apply/write.verb.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
@@ -1279,4 +1280,64 @@ test("a waiting proposal's lines are counted against the definition as it stands
   assert.notDeepEqual(moved, first);
   assert.deepEqual(await counted(), moved);
   assert.notEqual(memo.get(key), row);
+});
+
+test('REFUSED: an admin user approves no proposal that hands a gate its role, nor one that takes a holder’s binding away; the owner does', async () => {
+  factory('gated');
+  await plantRun('r-gated', 'gated');
+  const signs = { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] } as const;
+  const plain = { resources: ['runs'], resourceNames: [], verbs: ['get'] } as const;
+  const kim: Caller = { kind: 'user', name: 'gated-kim' };
+  await run(
+    clusterRoleBindingPut(OWNER, 'gated-kim', { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects: [{ kind: 'User', name: 'gated-kim' }] }),
+  );
+  await run(rolePut(OWNER, 'gated', 'signer', { rules: [signs] }));
+  await run(rolePut(OWNER, 'gated', 'plain', { rules: [plain] }));
+  const to = (name: string, user: string) => ({ roleRef: { kind: 'Role' as const, name }, subjects: [{ kind: 'User' as const, name: user }] });
+  await run(roleBindingPut(OWNER, 'gated', 'signers', to('signer', 'gated-lee')));
+  const made = (object: ProposedObject) =>
+    run(
+      proposeProgram(
+        agentOf('implementer', 'gated', 'r-gated'),
+        'gated',
+        { title: 'Access', objects: [object], applyAt: 'run-end' },
+        PLACE,
+      ),
+    );
+  const hand = await made({ kind: 'RoleBinding', metadata: { name: 'kim-signs' }, spec: to('signer', 'gated-kim') });
+  assert.equal((await refusalOf(approveProgram(kim, 'gated', hand.metadata.name, PLACE))).reason, 'Escalates');
+  const held = await run(roleBindingGet('gated', 'signers'));
+  const take = await made({
+    kind: 'RoleBinding',
+    metadata: { name: 'signers', resourceVersion: held.metadata.resourceVersion },
+    verb: 'delete',
+  });
+  assert.equal((await refusalOf(approveProgram(kim, 'gated', take.metadata.name, PLACE))).reason, 'Escalates');
+  assert.equal((await run(approveProgram(OWNER, 'gated', take.metadata.name, PLACE))).status.phase, 'approved');
+
+  const widened = await made({ kind: 'RoleBinding', metadata: { name: 'kim-plain' }, spec: to('plain', 'gated-kim') });
+  assert.equal((await run(approveProgram(kim, 'gated', widened.metadata.name, PLACE))).status.phase, 'approved');
+  await run(rolePut(OWNER, 'gated', 'plain', { rules: [plain, signs] }));
+  await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
+  assert.notEqual((await run(proposalGet('gated', widened.metadata.name))).status.phase, 'applied');
+  const names = (await run(roleBindingsList('gated'))).map((b) => b.metadata.name);
+  assert.ok(!names.includes('kim-plain') && !names.includes('signers'), names.join(', '));
+});
+
+test('REFUSED: a write of access that touches a gate’s role with nobody known to have approved it, and a gate that names no role there is', async () => {
+  factory('known');
+  const signs = { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] } as const;
+  const role: ProposedObject = { kind: 'Role', metadata: { name: 'signer' }, spec: { rules: [signs] } };
+  assert.equal((await refusalOf(objectWritten(PLACE, 'known', role))).reason, 'Escalates');
+  const now = await run(currentOf(PLACE, 'known', 'Workflow', 'dev'));
+  const spec = now.spec as { nodes: { name: string; keys: Record<string, unknown>; body: string }[] };
+  const dev = {
+    kind: 'Workflow',
+    metadata: { name: 'dev', resourceVersion: now.version ?? undefined },
+    spec: { ...spec, nodes: spec.nodes.map((s) => (s.name === 'plan' ? { ...s, keys: { ...s.keys, gate: { role: 'signer' } } } : s)) },
+  } satisfies ProposedObject;
+  assert.equal((await refusalOf(objectWritten(PLACE, 'known', dev))).reason, 'FieldValueNotFound');
+  await run(objectWritten(PLACE, 'known', dev, { beside: [{ rules: [signs] }] }));
+  const kept = (await run(currentOf(PLACE, 'known', 'Workflow', 'dev'))).spec as typeof spec;
+  assert.deepEqual(kept.nodes.find((s) => s.name === 'plan')?.keys.gate, JSON.stringify({ role: 'signer' }), 'kept as every map key is');
 });

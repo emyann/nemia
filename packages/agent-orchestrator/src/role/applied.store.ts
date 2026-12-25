@@ -125,10 +125,10 @@ export const accessKept = Effect.fn('accessKept')(function* (factory: string, re
   const rolesFirst = [...plan.write.filter((o) => o.kind === 'Role'), ...plan.write.filter((o) => o.kind !== 'Role')];
   for (const object of rolesFirst) {
     const { collection, namespace }: { collection: Collection; namespace: string | null } = collections[object.kind];
-    if (yield* handsAGate(factory, object, specs.get(`${object.kind}/${object.name}`))) {
-      handing.push({ kind: object.kind, name: object.name });
-      continue;
-    }
+    const hands = yield* Effect.result(handsAGate(factory, object, specs.get(`${object.kind}/${object.name}`)));
+    if (hands._tag === 'Failure') yield* refusal(object)(hands.failure);
+    else if (hands.success) handing.push({ kind: object.kind, name: object.name });
+    if (hands._tag === 'Failure' || hands.success) continue;
     yield* collection
       .write({
         namespace,

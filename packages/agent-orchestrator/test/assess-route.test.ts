@@ -42,12 +42,14 @@ const TRIAGE: StepSpec[] = [
 ];
 
 /** The world of one pass: which steps are filed, the engine's phase of each task, and plan's surface. */
-type Pass = { filed?: Record<string, TaskPhase>; surface?: string; steps?: StepSpec[]; records?: Record<string, Partial<StepRecord>> };
+type Pass = { filed?: Record<string, TaskPhase>; surface?: string; steps?: StepSpec[]; records?: Record<string, Partial<StepRecord>>; approvals?: Run['approvals'] };
 
-const NAMES = ['plan', 'triage', 'build-web', 'build-backend', 'log', 'notes'];
+const NAMES = ['sign', 'plan', 'triage', 'build-web', 'build-backend', 'log', 'notes'];
 
-const passOf = ({ filed = {}, surface = 'web', steps = TRIAGE, records = {} }: Pass) => {
-  const r: Run = run(Object.fromEntries(NAMES.map((n) => [n, n in filed ? `t-${n}` : null])));
+const passOf = ({ filed = {}, surface = 'web', steps = TRIAGE, records = {}, approvals }: Pass) => {
+  const names = NAMES.filter((n) => steps.some((s) => s.name === n));
+  const r: Run = run(Object.fromEntries(names.map((n) => [n, n in filed ? `t-${n}` : null])));
+  if (approvals !== undefined) r.approvals = approvals;
   for (const [name, extra] of Object.entries(records)) r.steps[name] = { taskId: r.steps[name]?.taskId ?? null, ...extra };
   const phaseOf = phases(Object.fromEntries(Object.entries(filed).map(([n, p]) => [`t-${n}`, p])));
   const said = (name: string) =>
@@ -215,6 +217,42 @@ test("a person's route wins over the table's", () => {
   const { a, words } = passOf({ filed: { plan: 'succeeded' }, records: { triage: { route: { route: 'backend', try: 1, by: 'person' } } } });
   assert.deepEqual(a.ready, ['build-backend', 'log']);
   assert.equal(words['build-web'], 'skipped');
+});
+
+describe('a gate that names a role holds whatever a route says, until its approval; one that names none does as before', () => {
+  const person = { triage: { route: { route: 'backend', try: 1, by: 'person' as const } } };
+  const gatedAt = (name: string, gate: StepSpec['gate'], more: Partial<StepSpec> = {}) =>
+    TRIAGE.map((s) => (s.name === name ? { ...s, ...more, gate } : s));
+  const approved = (steps: StepSpec[], name: string, filed: Record<string, TaskPhase>) =>
+    passOf({ filed, steps, records: person, approvals: [{ step: name, try: 1, at: '2026-12-25T00:00:00.000Z' }] }).a.ready;
+
+  test("a person's route on a table after the gate starts nothing behind it", () => {
+    const steps = gatedAt('plan', { role: 'signer' });
+    const held = passOf({ filed: { plan: 'succeeded' }, steps, records: person });
+    assert.deepEqual([held.words.plan, held.a.ready], ['awaiting approval', []]);
+    assert.deepEqual(approved(steps, 'plan', { plan: 'succeeded' }), ['build-backend', 'log']);
+    assert.deepEqual(passOf({ filed: { plan: 'succeeded' }, steps: gatedAt('plan', true), records: person }).a.ready, [
+      'build-backend',
+      'log',
+    ]);
+  });
+
+  test("a person's route on a filed condition at such a gate leaves it at the gate", () => {
+    const steps = gatedAt('triage', { role: 'signer' }, { route: { kind: 'script', script: 'route.sh' } });
+    const filed = { plan: 'succeeded', triage: 'succeeded' } as const;
+    const held = passOf({ filed, steps, records: person });
+    assert.deepEqual([held.words.triage, held.a.ready], ['awaiting approval', []]);
+    assert.deepEqual(approved(steps, 'triage', filed), ['build-backend', 'log']);
+  });
+
+  test('a gate further up holds a table whose own producer has signed off', () => {
+    const steps = [
+      { ...step('sign'), gate: { role: 'signer' } },
+      ...TRIAGE.map((s) => (s.name === 'triage' ? { ...s, after: ['plan', 'sign'] } : s)),
+    ];
+    assert.deepEqual(passOf({ filed: { plan: 'succeeded', sign: 'succeeded' }, steps }).a.ready, []);
+    assert.deepEqual(approved(steps, 'sign', { plan: 'succeeded', sign: 'succeeded' }), ['build-backend', 'log']);
+  });
 });
 
 test("a table's copied route yields to its producer tried again, until a node after it is filed", () => {

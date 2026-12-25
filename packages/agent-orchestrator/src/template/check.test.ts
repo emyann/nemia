@@ -440,6 +440,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(step('rounds: x'), design, ['rounds'], 'rounds');
     assertRefused(step('retries: x'), design, ['retries'], 'retries');
     assertRefused(step('gate: maybe'), design, ['gate'], 'gate');
+    assertRefused(step('gate: { role: signer }'), design, ['gate'], 'signer');
     assertRefused(step('route: vote'), design, ['route'], 'route');
     assertRefused(step('checkFailurePolicy: nope'), design, ['checkFailurePolicy'], 'checkFailurePolicy');
     assertRefused(step('checks: [ { run: x } ]'), design, ['checks'], 'name');
@@ -846,6 +847,22 @@ describe('the check of a template folder: the whole folder passes, and each rule
     });
     assertRefused(bound, 'rolebindings/readers/rolebinding.yaml', ['spec', 'subjects', 0, 'namespace'], 'names a namespace');
     assertRefused(bound, 'rolebindings/readers/rolebinding.yaml', ['spec', 'roleRef', 'name'], 'carry roles/absent/role.yaml');
+  });
+  test('a binding to a role that answers a gate is refused, and a gate that names a role no carried role answers for', () => {
+    const signer = { rules: [{ resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] }] };
+    const bound = refusalsOf((docs) => {
+      docs['roles/signer/role.yaml'] = doc('Role', 'signer', signer);
+      docs['rolebindings/signers/rolebinding.yaml'] = doc('RoleBinding', 'signers', {
+        roleRef: { kind: 'Role', name: 'signer' },
+        subjects: [{ kind: 'Agent', name: 'implementer' }],
+      });
+      docs['clusterrolebindings/all/clusterrolebinding.yaml'] = doc('ClusterRoleBinding', 'all', {
+        roleRef: { kind: 'ClusterRole', name: 'system:gates' },
+        subjects: [{ kind: 'Agent', name: 'implementer' }],
+      });
+    });
+    assertRefused(bound, 'rolebindings/signers/rolebinding.yaml', ['spec', 'roleRef', 'name'], 'signer');
+    assertRefused(bound, 'clusterrolebindings/all/clusterrolebinding.yaml', ['spec', 'roleRef', 'name'], 'system:gates');
   });
   test('a duty of a program is taken as one of its writes: names it, and each that names nothing is refused where it stands', () => {
     const FILE = 'programs/keeper/program.yaml';

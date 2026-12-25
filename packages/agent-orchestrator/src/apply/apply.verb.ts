@@ -7,7 +7,7 @@
  * what was written, and no pass applies it again. Carries nothing between calls.
  */
 import { Effect } from 'effect';
-import { RESOURCE_PLURALS, type Proposal, type ProposedObject } from 'objects';
+import { RESOURCE_PLURALS, type Proposal, type ProposedObject, type RoleSpec } from 'objects';
 import type { ApplyAction } from '../../contracts/proposal-apply.contract.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { proposalApproval } from '../approval/index.ts';
@@ -18,7 +18,7 @@ import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { asSent, currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { factsOf, standingOf } from '../approval/standing.verb.ts';
-import { objectWritten } from './write.verb.ts';
+import { objectWritten, type WriteGiven } from './write.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
 import { resolvedAgain, type ResolvedAgain } from '../factory/upgrade/index.ts';
@@ -175,10 +175,12 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
     const spec = yield* asSent(place, factory, object.kind, object.metadata.name, now.spec, object.spec);
     before.push({ kind: object.kind, metadata: { name: object.metadata.name, resourceVersion: now.version }, spec });
   }
+  const beside = objects.flatMap(({ object }) => (object.kind === 'Role' && object.spec !== undefined ? [object.spec as RoleSpec] : []));
+  const given: WriteGiven = { against, beside, approver: approverOf(factory, proposal) };
   const revisions: string[] = [];
   const written: string[] = [];
   for (const { object } of objects) {
-    const wrote = yield* Effect.result(objectWritten(place, factory, object, against, approverOf(factory, proposal)));
+    const wrote = yield* Effect.result(objectWritten(place, factory, object, given));
     if (wrote._tag === 'Failure')
       return yield* door.move(
         claimed,

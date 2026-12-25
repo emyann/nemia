@@ -47,6 +47,7 @@ import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propos
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import { fillsOf } from '../factory/factory.ts';
+import { gateRolesJudged } from '../workflows/gate-roles.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { settingsJudged, type SettingsSent } from '../factory/settings/judged.verb.ts';
 import { proposedAt } from '../propose/settings.verb.ts';
@@ -129,6 +130,17 @@ const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: 
       );
 
 /**
+ * What a write of a proposal's object is judged by beside the store: the tree whose agents a Workflow is judged against (`against`; absent,
+ * the factory's tree), the Roles the same proposal writes (`beside`), and who approved it (`approver`), whom a write of access is judged
+ * for; absent where nobody is known, who holds no gate's role.
+ */
+export type WriteGiven = {
+  readonly against?: readonly Entry[] | undefined;
+  readonly beside?: readonly RoleSpec[];
+  readonly approver?: ProposalCaller | undefined;
+};
+
+/**
  * A Workflow of the factory's tree written or removed. Its page, WORKFLOW.md, is written as the api's write writes it
  * (`workflowPageOf`): each of its
  * `description`, `needs` and `body` as given and each left out kept, so a Workflow read as served and proposed back writes it byte
@@ -137,7 +149,7 @@ const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: 
  * agents and the hires of `against` where it is given (`agentsFoundIn`, the wiring its `factory.json` holds), the tree an
  * upgrade composes, else against the factory's tree and its hires.
  */
-const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, against?: readonly Entry[]) =>
+const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, { against, beside }: WriteGiven) =>
   Effect.gen(function* () {
     const name = object.metadata.name;
     const holder = yield* treeDir(place.home, factory, 'workflows');
@@ -154,6 +166,7 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
     }
     const spec = object.spec as WorkflowWriteSpec;
     const page = workflowPageOf(dir, spec);
+    yield* gateRolesJudged(factory, name, spec.nodes, beside);
     yield* agentsFoundIn(
       against,
       door.write(
@@ -328,20 +341,13 @@ const factoryWritten = (place: ProposalPlace, factory: string, object: ProposedO
  * @param place Where the proposal is read and applied: the store's root.
  * @param factory The factory's name.
  * @param object The object the proposal names, written by its kind: a workflow, an agent, a skill, a hire, a server or the factory.
- * @param against The tree whose agents a Workflow is judged against; absent, the factory's tree.
- * @param approver Who approved the proposal, whom a write of access is judged for; absent where nobody is known, who holds no gate's role.
+ * @param given What the write is judged by beside the store: `WriteGiven`.
  */
-export const objectWritten = (
-  place: ProposalPlace,
-  factory: string,
-  object: ProposedObject,
-  against?: readonly Entry[],
-  approver?: ProposalCaller,
-) => {
+export const objectWritten = (place: ProposalPlace, factory: string, object: ProposedObject, given: WriteGiven = {}) => {
   const written = (() => {
     switch (object.kind) {
       case 'Workflow':
-        return workflowWritten(place, factory, object, against);
+        return workflowWritten(place, factory, object, given);
       case 'Agent':
         return agentWritten(place, factory, object);
       case 'Skill':
@@ -356,7 +362,7 @@ export const objectWritten = (
         return libraryAddWritten(factory, object);
       case 'Role':
       case 'RoleBinding':
-        return accessWritten(factory, object, approver);
+        return accessWritten(factory, object, given.approver);
     }
   })();
   return Effect.provideService(written, StoreRoot, place.home);

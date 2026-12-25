@@ -1027,8 +1027,10 @@ function checksDrafted(step: string, drafted: unknown) {
 /**
  * A draft's `gate:` where it is a map, read and refused as a file's would be: the map itself, or the JSON text a Workflow's keys keep of
  * it. Undefined for any other value, which is written as given.
+ * @param step The step's name, which a refusal names.
+ * @param drafted The draft's value of the key.
  */
-function gateDrafted(step: string, drafted: unknown) {
+export function gateDrafted(step: string, drafted: unknown) {
   const text = typeof drafted === 'object' && drafted !== null ? JSON.stringify(drafted) : drafted;
   return typeof text === 'string' && text.startsWith('{') ? gateOf(step, text) : undefined;
 }

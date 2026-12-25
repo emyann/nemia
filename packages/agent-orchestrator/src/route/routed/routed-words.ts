@@ -10,6 +10,7 @@ import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.t
 import { conditionOf, producerOf, routesTo, routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
+import { downstreamOf } from '../../workspace/workspace.ts';
 import { nodeFate, tableRoute } from '../route.ts';
 
 /**
@@ -110,6 +111,19 @@ export function routedWords(
   return words;
 }
 
+/**
+ * Whether the gate of `step` names a role and its current try has no approval: only a holder of the role lets anything past it, so no
+ * route a person gives does.
+ */
+const roleGateOpen = (step: StepSpec, run: Run) => typeof step.gate === 'object' && !approvalOf(run, step.name);
+
+/**
+ * Whether a step before `step`, however far, stands at a gate that names a role with no approval: a condition nobody files is answered off
+ * its table or by a person before its parents are done, and what follows it would start past that gate. A step skipped holds nothing.
+ */
+const behindRoleGate = (step: StepSpec, steps: readonly StepSpec[], run: Run, wordOf: (step: string) => StepStatus) =>
+  steps.some((s) => roleGateOpen(s, run) && wordOf(s.name) !== 'skipped' && downstreamOf(steps, s.name).has(step.name) && s !== step);
+
 /** One node's routing word, off the words of the nodes before it, or `undefined` where its own standing says it. */
 function routedWord(
   step: StepSpec,
@@ -126,6 +140,7 @@ function routedWord(
   const answer = answeredRoute(step, run, closeoutOf, wordOf, steps);
   if (answer === undefined) return undefined;
   if (answer.kind === 'unsigned') return 'unsigned';
+  if (behindRoleGate(step, steps, run, wordOf)) return undefined;
   return hasGate(step, run) && !approvalOf(run, step.name) ? 'awaiting approval' : 'unverified';
 }
 
@@ -146,7 +161,7 @@ export const personRouted = (step: StepSpec, run: Run) => {
  * A filed step that is no condition reads its standing's.
  */
 function filedWord(step: StepSpec, run: Run, closeoutOf: (step: string) => Closeout | undefined, wordOf: (step: string) => StepStatus) {
-  if (step.routes !== undefined && personRouted(step, run)) return 'unverified';
+  if (step.routes !== undefined && personRouted(step, run) && !roleGateOpen(step, run)) return 'unverified';
   const meaning = stepMeaningOf(wordOf(step.name));
   const signed = meaning.onItsWord || (step.route?.kind === 'judge' && meaning.atGate);
   if ((step.route?.kind !== 'script' && step.route?.kind !== 'judge') || !signed) return undefined;

@@ -6,34 +6,73 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { originOf, type TranscriptEvent, type TranscriptOriginKind } from '../seam.ts';
-import { isoTime } from '../transcript.ts';
+import { ownOpened } from '../../core/own-bytes.ts';
+import { isoTime, type RecordFolders } from '../transcript.ts';
 import { claudeFolderOf } from './folder.ts';
 import { Attachments, Blocks, type ContentBlock, decodeLine, type Line, lineOf, ResultTexts, writtenAt } from './lines.ts';
 
 /**
- * The folders Claude Code's transcripts of a task are under, each one folder per project (`projects` in a config folder): the task's
- * harness folder first, then the engine's own, where a session filed before the folders was written.
+ * The folders of the host Claude Code's transcripts of a task are under, each one folder per project (`projects` in a config folder): the
+ * task's harness folder first, then the engine's own, where a session filed before the folders was written.
  */
 const projectsOf = (folder: string | undefined) =>
   [...new Set([claudeFolderOf(folder), claudeFolderOf(undefined)])].map((f) => path.join(f, 'projects'));
 
+/** Whether a Claude Code session's id is one to name a file by: it is read off what the session printed, so no other names a path. */
+const isPlainId = (sessionId: string) => /^[A-Za-z0-9_-]+$/.test(sessionId);
+
+/** What is at `at` itself, no link followed: undefined where nothing is, and where a session took the modes off a folder on the way. */
+const itself = (at: string) => {
+  try {
+    return fs.lstatSync(at, { throwIfNoEntry: false });
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether `dir` is a folder itself, a link to one being none, and so is one that cannot be asked about.
+ * @param dir The path asked about.
+ */
+export const isFolder = (dir: string) => itself(dir)?.isDirectory() === true;
+
+/** The projects of a session's config folder `folder`: none where it, the run's own around it or its `projects` is no real folder. */
+const ownProjects = (folder: string) => {
+  const projects = path.join(folder, 'projects');
+  if (![path.dirname(folder), folder, projects].every(isFolder)) return [];
+  return listed(projects)
+    .map((d) => path.join(projects, d))
+    .filter(isFolder);
+};
+
+/**
+ * The transcript of the session `sessionId` in its own config folder `folder`, which the session writes and may have replaced: each folder
+ * on the way is a folder and no link, the run's own around it included, and the transcript a regular file. Undefined where it is not so.
+ * @param folder The session's own config folder (`SpawnRequest.sessionFolder`).
+ * @param sessionId The Claude Code session's id, its transcript's file name.
+ */
+export const claudeOwnTranscript = (folder: string, sessionId: string) => {
+  if (!isPlainId(sessionId)) return undefined;
+  return ownProjects(folder)
+    .map((project) => path.join(project, `${sessionId}.jsonl`))
+    .find((file) => itself(file)?.isFile() === true);
+};
+
 const transcripts = new Map<string, string>();
 
-/** Where a Claude Code session's transcript is, found once and remembered — or `undefined` while no project folder holds it. */
-const transcriptFile = (sessionId: string, folder?: string) => {
-  const known = transcripts.get(sessionId);
-  if (known && fs.existsSync(known)) return known;
+/**
+ * Where the host keeps a Claude Code session's transcript, or `undefined` while none does. Each folder is asked in its order, and what was
+ * found in one is remembered for that one alone: a conversation begun in the engine's folder is taken back into the harness folder.
+ */
+const keptTranscript = (sessionId: string, folder: string | undefined) => {
   for (const projects of projectsOf(folder)) {
-    let dirs: string[];
-    try {
-      dirs = fs.readdirSync(projects);
-    } catch {
-      continue;
-    }
-    for (const d of dirs) {
+    const key = JSON.stringify([projects, sessionId]);
+    const known = transcripts.get(key);
+    if (known && fs.existsSync(known)) return known;
+    for (const d of listed(projects)) {
       const f = path.join(projects, d, `${sessionId}.jsonl`);
       if (fs.existsSync(f)) {
-        transcripts.set(sessionId, f);
+        transcripts.set(key, f);
         return f;
       }
     }
@@ -41,15 +80,22 @@ const transcriptFile = (sessionId: string, folder?: string) => {
   return undefined;
 };
 
+/** Where a Claude Code session's transcript is: in its own folder while it is there, else where the host keeps it. */
+const transcriptFile = (sessionId: string, { sessionFolder, harnessFolder }: RecordFolders = {}) => {
+  if (!isPlainId(sessionId)) return undefined;
+  const own = sessionFolder === undefined ? undefined : claudeOwnTranscript(sessionFolder, sessionId);
+  return own ?? keptTranscript(sessionId, harnessFolder);
+};
+
 /**
- * Carries a session started before its task had a harness folder into that folder, so that Claude Code, which looks for a session it
- * resumes under the config folder it runs in, finds it: the session's transcript and the folder beside it, copied from the engine's own
- * projects to the same project folder of `folder` where it has none there. Never throws.
+ * Carries a session started before its task had a harness folder into that folder, for a session of no wall, which runs under it: Claude
+ * Code, which looks for a session it resumes under the config folder it runs in, finds it: the session's transcript and the folder beside
+ * it, copied from the engine's own projects to the same project folder of `folder` where it has none there. Never throws.
  * @param folder The task's harness folder, or undefined for the engine's own, which needs nothing carried.
  * @param sessionId The Claude Code session to resume.
  */
 export const claudeTranscriptCarried = (folder: string | undefined, sessionId: string) => {
-  if (folder === undefined) return;
+  if (folder === undefined || !isPlainId(sessionId)) return;
   const [own, engines] = [path.join(claudeFolderOf(folder), 'projects'), path.join(claudeFolderOf(undefined), 'projects')];
   if (own === engines) return;
   for (const d of listed(engines)) {
@@ -81,17 +127,19 @@ const listed = (dir: string) => {
  * where it keeps one. Found in one pass over the project folders, each listed once, whatever the count of ids; an id no folder
  * holds has no key, and a record under an id not asked is never named.
  */
-const transcriptRecords = (sessionIds: readonly string[], folders: readonly string[] = []) => {
+const transcriptRecords = (sessionIds: readonly string[], folders: readonly RecordFolders[] = []) => {
   const asked = new Set(sessionIds);
   const found = new Map<string, string[]>();
   if (!asked.size) return found;
-  const all = new Set([...folders.map((f) => path.join(claudeFolderOf(f), 'projects')), ...projectsOf(undefined)]);
-  for (const projects of all) {
-    for (const d of listed(projects)) {
-      for (const name of listed(path.join(projects, d))) {
-        const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
-        if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(projects, d, name)]);
-      }
+  const own = folders.flatMap(({ sessionFolder }) => (sessionFolder === undefined ? [] : ownProjects(sessionFolder)));
+  const hosts = folders.flatMap(({ harnessFolder }) => (harnessFolder === undefined ? [] : [path.join(harnessFolder, 'projects')]));
+  const kept = [...new Set([...hosts, ...projectsOf(undefined)])].flatMap((projects) =>
+    listed(projects).map((d) => path.join(projects, d)),
+  );
+  for (const project of new Set([...own, ...kept])) {
+    for (const name of listed(project)) {
+      const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
+      if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(project, name)]);
     }
   }
   return found;
@@ -106,7 +154,7 @@ const transcriptRecords = (sessionIds: readonly string[], folders: readonly stri
  * @param folder The task's harness folder, or undefined for the engine's own.
  */
 export const transcriptWrittenAt = async (sessionId: string, folder?: string) => {
-  const file = transcriptFile(sessionId, folder);
+  const file = transcriptFile(sessionId, { harnessFolder: folder });
   if (!file) return undefined;
   try {
     return Math.trunc((await fs.promises.stat(file)).mtimeMs);
@@ -123,16 +171,16 @@ type BlockOf<T extends string> = Extract<ContentBlock, { type: T }>;
 /**
  * A Claude Code session's transcript file, for the runners that read one by a spec (`claudeJobSpec`).
  * @param sessionId The Claude Code session's id, its transcript's file name.
- * @param folder The task's harness folder, or undefined for the engine's own.
+ * @param folders The folders its run file names, looked in before the engine's own; absent, the engine's own alone.
  */
-export const claudeTranscriptFile = (sessionId: string, folder?: string) => transcriptFile(sessionId, folder);
+export const claudeTranscriptFile = (sessionId: string, folders?: RecordFolders) => transcriptFile(sessionId, folders);
 
 /**
  * A detached spec's `transcript.records` for Claude Code: `transcriptRecords`.
  * @param sessionIds The Claude Code sessions' ids whose transcript files are looked for.
- * @param folders The harness folders their tasks ran under, searched beside the engine's own.
+ * @param folders The folders their run files name, searched beside the engine's own.
  */
-export const claudeTranscriptRecords = (sessionIds: readonly string[], folders?: readonly string[]) =>
+export const claudeTranscriptRecords = (sessionIds: readonly string[], folders?: readonly RecordFolders[]) =>
   transcriptRecords(sessionIds, folders);
 
 /** A tool result's content as text: a string as it is, a list of blocks as their text, naming any that is not text. */
@@ -547,7 +595,8 @@ export const claudeTranscriptSpent = (file: string, since: number) => {
 const transcriptEnd = (file: string, bytes: number) => {
   let fd: number | undefined;
   try {
-    fd = fs.openSync(file, 'r');
+    fd = ownOpened(file);
+    if (fd === undefined) return undefined;
     const size = fs.fstatSync(fd).size;
     const take = Math.min(size, bytes);
     const buf = Buffer.alloc(take);

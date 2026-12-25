@@ -33,7 +33,7 @@ export function runHandoffsOf(run: Run) {
   const canvas = new Map(edges ? edgesOf({ ...run.graph, edges }, flowSteps(run)).map((edge) => [edge.id, edge]) : []);
   const marks: NodeMark[] = drawn.map((step, i) => ({
     name: step.name,
-    mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run.assignee != null),
+    mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held), false), run.assignee != null),
   }));
   const consumes = (run.graph.handoffs ?? []).map((edge) => ({
     from: edge.from,

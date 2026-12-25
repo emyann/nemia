@@ -546,4 +546,14 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     assert.equal(barSaid('theme', 'waiting', 'pause', false), `theme, ${PAUSED.rail}`, 'a check the pause holds');
     assert.equal(barSaid('review', 'waiting', 'run', true), 'review, pending', 'not started on a held run: pending');
   });
+  test('a card node says what it did to its cards, on the rail and on its button, and any other node its word', () => {
+    const at = '2026-12-24T10:00:00.000Z';
+    const said = (sent: RunView['steps'][number]['sent']) => {
+      const step = { name: 'shelve', phase: 'succeeded', reason: 'Sent', on: null, via: null, sent } as const;
+      return [railSaid([step], false, false), barSaid('shelve', 'sent', null, false, sent)];
+    };
+    assert.deepEqual(said({ cards: [], at }), ['shelve no card', 'shelve, no card']);
+    assert.deepEqual(said({ cards: [{ card: 'a', act: 'create' }], at }), ['shelve filed 1 card', 'shelve, filed 1 card']);
+    assert.deepEqual(said({ run: 'r-2', at }), ['shelve sent', 'shelve, sent']);
+  });
 });

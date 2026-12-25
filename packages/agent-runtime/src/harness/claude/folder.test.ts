@@ -9,7 +9,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { claudeTranscriptCarried } from './transcript.ts';
 import type { ClaudeFlags } from './vocabulary.ts';
-import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, claudeOwn, claudeReads, forgetHeldNeedsAuth } from './folder.ts';
+import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, claudeReads, forgetHeldNeedsAuth } from './folder.ts';
 
 const KEYS = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
 const before = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
@@ -58,11 +58,9 @@ describe("claudeFolderEnv: a task with a folder runs under it and keeps the engi
       assert.equal(claudeFolderOf('/store/f/harness/claude'), '/store/f/harness/claude');
     });
   });
-  test('a walled session is pointed at the folder of its own copy, and writes no folder the credentials are kept in', () => {
+  test('a walled session is pointed at the folder of its own copy', () => {
     withEnv({ CLAUDE_CONFIG_DIR: '/engine/claude', CLAUDE_SECURESTORAGE_CONFIG_DIR: '/engine/store' }, () => {
       assert.equal(claudeFolderEnv('/f', '/root/claude-login')['CLAUDE_SECURESTORAGE_CONFIG_DIR'], '/root/claude-login');
-      assert.deepEqual(claudeOwn({ harnessFolder: '/f' }), ['/f']);
-      assert.deepEqual(claudeOwn({ env: { CLAUDE_CONFIG_DIR: '/x' } }), [], 'a folder the task names itself is a mount of its own');
     });
   });
   test("a folder sets CLAUDE_CONFIG_DIR to it and the credentials' store to the engine's own, in the order the daemon's variables name it", () => {
@@ -77,6 +75,7 @@ describe("claudeFolderEnv: a task with a folder runs under it and keeps the engi
       assert.equal(claudeFolderEnv('/f')['CLAUDE_SECURESTORAGE_CONFIG_DIR'], '/engine/claude');
     });
     withEnv({}, () => {
+      assert.equal(claudeFolderEnv('/f')['CLAUDE_SECURESTORAGE_CONFIG_DIR'], '', 'empty names the default sign-in, and no path does');
       assert.equal(claudeCredentialsHome(), path.join(process.env.HOME ?? '', '.claude'));
     });
   });

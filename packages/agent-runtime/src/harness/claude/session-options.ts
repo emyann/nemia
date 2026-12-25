@@ -226,7 +226,7 @@ const askedOf = (r: SpawnRequest) =>
  *   unasked, with the agent's own prompt appended to it (`promptOf`) and not to nothing;
  * - the model, the effort, the context window as `Settings.autoCompactWindow` in those same settings (`sdk.d.ts:11125`), the closing
  *   statement's schema (`outputFormat`, handed on as it was given, unread), the session to resume, the worktree, and the spend cap;
- * - the environment: the engine's own, its telemetry taken out (`withoutTelemetry`), with the task's harness folder (`claudeFolderEnv`),
+ * - the environment: the engine's own, its telemetry taken out (`withoutTelemetry`), with the session's config folder (`claudeFolderEnv`),
  *   its `env`, the values of its `secretEnv` (`SpawnRequest.secretEnv`), `CLAUDE_JOB_ENV` and the
  *   session's own telemetry laid over it, as a job's.
  *
@@ -279,7 +279,7 @@ export const attachedOptions = (r: SpawnRequest) => {
     },
     env: {
       ...withoutTelemetry(process.env),
-      ...claudeFolderEnv(c?.harnessFolder, r.credentialsFolder),
+      ...claudeFolderEnv(r.sessionFolder ?? c?.harnessFolder, r.credentialsFolder),
       ...c?.env,
       ...r.secretEnv,
       ...CLAUDE_JOB_ENV,

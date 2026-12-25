@@ -5,7 +5,8 @@
  * changed and removed, and launches nothing; a changed part no story reaches is refused, exit 1, named; what every story is drawn in
  * (the preview, what it imports, the stylesheets those import) reaches every story. A person's targets (`--targets`) are read off their
  * folder's names and paired with their stories' approved pictures, a target naming no story, or the light theme of a story that is no
- * canary, refused. Each case a row.
+ * canary, refused. Each case a row. And what `npm run stories` refuses before it starts anything (`e2e/stories/pinned.ts`): the facts it
+ * reads for `storiesRunOf`, whose laws hold which run is refused.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -14,11 +15,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { LIGHT_CANARIES } from '../.storybook/approved.ts';
-import { approvedName, candidatesOf, handCandidates, handChanged, picturesOf } from './e2e/stories/changed.ts';
+import { approvedName, candidatesOf, handCandidates, handChanged, handRemoved, picturesOf } from './e2e/stories/changed.ts';
+import { runStories } from './e2e/stories/pinned.ts';
 import { matchesOf, targetsOf, type Match } from './e2e/stories/targets.ts';
 
 const CHANGED = path.join(import.meta.dirname, 'e2e', 'stories', 'changed.ts');
-import { refusesCandidates } from './e2e/stories/pinned.ts';
 const PINNED = path.join(import.meta.dirname, 'e2e', 'stories', 'pinned.ts');
 
 /** Writes `files` under `root`, each by its path from it. */
@@ -286,6 +287,7 @@ const EARLIER_PASS = [
   'diff-run-card--wide.png',
   'before-look-tag--plain-light.png',
   'match-run-card--wide-dark.png',
+  'removed-run-card--narrow-one.png',
 ];
 
 const NOT_ITS_OWN = [
@@ -350,7 +352,7 @@ test("an approved picture is named by its story, a light canary's with -light, a
   assert.equal(approvedName('apps/web/src/run-card--wide.png'), undefined);
 });
 
-test('a pass whose change adds and removes pictures, and changes none, lists them in approved.json and draws nothing', () => {
+test('a pass whose change adds and removes pictures, and changes none, hands the removed as the base had it and draws nothing', () => {
   const { root, base } = planted();
   write(root, { [NARROW]: 'narrow' });
   fs.unlinkSync(path.join(root, PLAIN));
@@ -362,7 +364,8 @@ test('a pass whose change adds and removes pictures, and changes none, lists the
     env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.join(root, 'no-browsers') },
   });
   assert.equal(ran.status, 0, ran.stderr);
-  assert.deepEqual(fs.readdirSync(out), ['approved.json'], 'no before, after or diff of a picture that did not change');
+  assert.deepEqual(fs.readdirSync(out).sort(), ['approved.json', 'removed-look-tag--plain.png'], 'no before, after or diff');
+  assert.equal(fs.readFileSync(path.join(out, 'removed-look-tag--plain.png'), 'utf8'), 'plain');
   const report = JSON.parse(fs.readFileSync(path.join(out, 'approved.json'), 'utf8')) as Listed & { base: string };
   assert.deepEqual([report.base, report.added, report.changed, report.removed], [base, ['run-card--narrow-one'], [], ['look-tag--plain']]);
 });
@@ -394,6 +397,27 @@ test("a changed picture is handed as its base's bytes, the head's and their diff
   assert.deepEqual([read('before-look-tag--plain-light.png'), read('after-look-tag--plain-light.png')], ['plain light', 'plain, lighter']);
 });
 
+test('a removed light picture is handed under its <id>-light name, as the base had it', () => {
+  const { root, base } = planted();
+  fs.unlinkSync(path.join(root, PLAIN_LIGHT));
+  commit(root, 'a light picture removed');
+  const out = path.join(root, 'files');
+  fs.mkdirSync(out);
+  handRemoved(root, base, out, picturesOf(root, [PLAIN_LIGHT], base).removed);
+  assert.deepEqual(fs.readdirSync(out), ['removed-look-tag--plain-light.png']);
+  assert.equal(fs.readFileSync(path.join(out, 'removed-look-tag--plain-light.png'), 'utf8'), 'plain light');
+});
+
+test("a picture changed in one commit and put back to the base's bytes in the next is none of the change's", () => {
+  const { root, base } = planted();
+  write(root, { [WIDE]: 'wider' });
+  commit(root, 'a picture moved');
+  write(root, { [WIDE]: 'wide' });
+  commit(root, 'and put back');
+  const { said } = listed(root, '--base', base);
+  assert.deepEqual([said?.added, said?.changed, said?.removed], [[], [], []]);
+});
+
 test('a candidate the tree holds is listed by name and handed beside the approved picture it replaces', async () => {
   const { root } = planted();
   const CANDIDATE = 'apps/web/test/candidates/run-card--wide.png';
@@ -421,13 +445,39 @@ test('a candidate the tree holds is listed by name and handed beside the approve
   );
 });
 
-test('REFUSED: --update, which no run takes any more, exit 2, before any story runs', () => {
-  const ran = spawnSync(process.execPath, [PINNED, '--update'], { encoding: 'utf8' });
-  assert.equal(ran.status, 2);
+/** A story file of the board, which a redraw could name. */
+const A_STORY = 'src/components/look/Plate.stories.tsx';
+
+/** `pinned.ts --update` over a real story file with `env`, and no `npx` it could start a Vitest by: its exit and what it printed. */
+const redrawn = (env: Readonly<Record<string, string>>) => {
+  const ran = spawnSync(process.execPath, [PINNED, '--update', A_STORY], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: scratch('no-npx-'), ...env },
+  });
+  return { status: ran.status, started: ran.stdout };
+};
+
+test('REFUSED: --update under CI, and --update off the pinned place, exit 2, before any story runs', () => {
+  assert.deepEqual(redrawn({ CI: '1' }), { status: 2, started: '' }, 'under CI');
+  assert.deepEqual(
+    redrawn({ CI: '', PLAYWRIGHT_BROWSERS_PATH: scratch('no-browsers-') }),
+    { status: 2, started: '' },
+    'no pinned Chromium',
+  );
 });
 
-test("REFUSED: --candidates anywhere but the pinned place, which would draw the machine's pictures", () => {
-  assert.equal(refusesCandidates(true, 'this is macOS, not Ubuntu 24.04'), true);
-  assert.equal(refusesCandidates(true, undefined), false);
-  assert.equal(refusesCandidates(false, 'this is macOS, not Ubuntu 24.04'), false);
+test('REFUSED in the pinned place: --update beside a candidate, with --candidates, of no story file, or naming none; and a flag there is not', () => {
+  const web = scratch('stories-board-');
+  write(web, { 'src/A.stories.tsx': '', 'src/A.tsx': '' });
+  const asked = (...argv: string[]) => runStories(web, argv, { why: undefined, ci: false });
+  for (const [argv, why] of [
+    [['--update', '--candidates', 'src/A.stories.tsx'], 'both ways at once'],
+    [['--update', 'A.stories.tsx'], 'a name Vitest would match loosely'],
+    [['--update', 'src/A.tsx'], 'a file that is no story'],
+    [['--update'], 'no file named'],
+    [['-u', 'src/A.stories.tsx'], 'a flag there is not'],
+  ] as const)
+    assert.equal(asked(...argv), 2, why);
+  write(web, { 'test/candidates/light/a--b.png': 'held' });
+  assert.equal(asked('--update', 'src/A.stories.tsx'), 2, 'a candidate held');
 });

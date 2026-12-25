@@ -89,6 +89,28 @@ describe("a key the loader reads as text though it holds a map is carried as rea
   });
 });
 
+describe('a gate that names a role and files is carried as the map its file writes, flow or block, and written back is that map', () => {
+  const gate = { role: 'signer', files: { paths: ['docs/**', '${{ settings.signed }}'], changes: 'modified ${{ settings.more }}' } };
+  const rows: [string, string][] = [
+    ['a flow map', `gate: ${JSON.stringify(gate)}\n`],
+    [
+      'a block map',
+      'gate:\n  role: signer\n  files:\n    paths:\n      - docs/**\n      - ${{ settings.signed }}\n    changes: modified ${{ settings.more }}\n',
+    ],
+  ];
+  for (const [form, lines] of rows)
+    test(form, () => {
+      const [step] = workflowSpecOf([{ name: 'sign.md', text: `---\nkind: step\nplace: git\n${lines}---\nSign it.\n` }]).nodes;
+      assert.deepEqual(step?.keys.gate, gate);
+      assert.ok(Schema.is(NodeKeys)(step?.keys), "objects' NodeKeys, as it stands");
+      const written = renderStep({ name: 'sign', body: step?.body ?? '', ...step?.keys } as never);
+      assert.deepEqual(workflowSpecOf([{ name: 'sign.md', text: written }]).nodes[0]?.keys.gate, gate);
+    });
+  test("REFUSED by the schema: a list's word that is no change and holds no expression", () => {
+    assert.equal(Schema.is(NodeKeys)({ gate: { files: { paths: 'docs/**', changes: ['renamed'] } } }), false);
+  });
+});
+
 describe("a step's named checks, a list of maps, are carried as readKeys' JSON text, flow or block, and written back run the same checks", () => {
   const rows: [string, string][] = [
     ['a flow list', 'checks: [ { name: test, run: npm test }, { name: lint, run: npm run lint, after: [test] } ]\n'],

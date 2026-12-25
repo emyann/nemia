@@ -43,6 +43,7 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { rulesOfRoleRef } from '../role/role-ref.store.ts';
 import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
+import { rolesAmong } from '../role/tree-access.store.ts';
 import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
@@ -146,8 +147,8 @@ export type WriteGiven = {
  * `description`, `needs` and `body` as given and each left out kept, so a Workflow read as served and proposed back writes it byte
  * for byte. A spec that gives `files` gives the whole set of the folder's other
  * text files, so one it leaves out is removed (`whole`); one that gives none leaves them as they are. Its steps are judged against the
- * agents and the hires of `against` where it is given (`agentsFoundIn`, the wiring its `factory.json` holds), the tree an
- * upgrade composes, else against the factory's tree and its hires.
+ * agents, the hires and the roles of `against` where it is given (`agentsFoundIn`, the wiring its `factory.json` holds, `rolesAmong`),
+ * the tree an upgrade composes, else against the factory's tree, its hires and its roles.
  */
 const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, { against, beside }: WriteGiven) =>
   Effect.gen(function* () {
@@ -166,7 +167,7 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
     }
     const spec = object.spec as WorkflowWriteSpec;
     const page = workflowPageOf(dir, spec);
-    yield* gateRolesJudged(factory, name, spec.nodes, beside);
+    yield* gateRolesJudged(factory, name, spec.nodes, beside, against && rolesAmong(against));
     yield* agentsFoundIn(
       against,
       door.write(

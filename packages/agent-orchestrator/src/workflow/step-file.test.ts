@@ -331,7 +331,6 @@ test("an edit keeps a gate's role, paths and changes that hold a setting's expre
     return readFrontmatter('plan', block ?? '').entries.find(({ key }) => key === 'gate')?.value;
   };
   assert.deepEqual(written(gate), gate);
-  assert.deepEqual(written(JSON.stringify(gate)), gate);
   const mixed = { files: { paths: ['a', '${{ settings.paths }}'], changes: ['modified'] } };
   assert.deepEqual(written(mixed), mixed);
   assert.throws(() => written({ files: { ...gate.files, changes: 'renamed' } }), WorkflowError);

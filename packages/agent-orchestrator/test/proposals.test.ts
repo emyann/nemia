@@ -1345,5 +1345,5 @@ test('REFUSED: a write of access that touches a gate’s role with nobody known 
   assert.equal((await refusalOf(objectWritten(PLACE, 'known', dev))).reason, 'FieldValueNotFound');
   await run(objectWritten(PLACE, 'known', dev, { beside: [{ rules: [signs] }] }));
   const kept = (await run(currentOf(PLACE, 'known', 'Workflow', 'dev'))).spec as typeof spec;
-  assert.deepEqual(kept.nodes.find((s) => s.name === 'plan')?.keys.gate, JSON.stringify({ role: 'signer' }), 'kept as every map key is');
+  assert.deepEqual(kept.nodes.find((s) => s.name === 'plan')?.keys.gate, { role: 'signer' }, 'read back as it was sent');
 });

@@ -311,7 +311,8 @@ function KeyInput({
 /** A `gate` that is a map, as its line in the step's file: the role that answers it, the files that need a yes, or both. */
 function gateText({ role, files }: Exclude<NonNullable<WorkflowStepSpec['gate']>, true>) {
   const named = role === undefined ? [] : [`role: ${role}`];
-  const asked = files === undefined ? [] : [`files: { paths: [${files.paths.join(', ')}], changes: [${files.changes.join(', ')}] }`];
+  const words = (written: string | readonly string[]) => (typeof written === 'string' ? written : `[${written.join(', ')}]`);
+  const asked = files === undefined ? [] : [`files: { paths: ${words(files.paths)}, changes: ${words(files.changes)} }`];
   return `{ ${[...named, ...asked].join(', ')} }`;
 }
 

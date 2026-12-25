@@ -2,8 +2,8 @@
  * The rest of the store's verbs the client holds, typed as a person types them under this machine's context, against one seeded store
  * served by the api (`served.ts`): `nemia record --include concluded`, `logs`, `daemon --include passes`, `series`, `memory`, the retired
  * `chat speakers|allow|disallow`
- * and `say --as`, `token add --user` and `auth whoami`, `status`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser`
- * and `stats`, each its exit code, what it
+ * and `say --as`, `bind`, `token add --user` and `auth whoami`, `status`, `subscribe`, `unsubscribe`, `pairings ls|approve`,
+ * `open --no-browser` and `stats`, each its exit code, what it
  * changed in the store, and the lines it prints. The same verbs under a remote context are `rest-remote.test.ts`'s.
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
@@ -206,4 +206,52 @@ test('`nemia auth whoami` prints the user the context token signs in and its gro
   assert.match((await typed(['token', 'add', 'whoami-bad', '--agent', 'operator'], 2)).err, /--user/);
   assert.match((await typed(['token', 'add', 'whoami-bad'], 2)).err, /--user/);
   await typed(['token', 'rm', 'whoami-ops']);
+});
+
+test('`nemia bind` hands a role to a user and takes it back by the binding named as the role, and whoever else it names stays', async () => {
+  await typed(['factory', 'add', 'forge']);
+  const file = path.join(scratch('nemia-bind-'), 'signer.yaml');
+  const rules = [{ resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] }];
+  const early = await store.nemia(['bind', 'signer', 'sam', '--factory', 'forge']);
+  assert.equal(early.code, 2, 'REFUSED: no Role answers to the name');
+  assert.match(early.err, /FieldValueNotFound spec\.roleRef/);
+  fs.writeFileSync(
+    file,
+    stringify({ apiVersion: 'nemia/v1', kind: 'Role', metadata: { name: 'signer', namespace: 'forge' }, spec: { rules } }),
+  );
+  await typed(['apply', '-f', file]);
+
+  const bound = async () => {
+    const { out } = await typed(['get', 'rolebindings', 'signer', '-n', 'forge', '-o', 'json']);
+    return (JSON.parse(out) as { spec: unknown }).spec;
+  };
+  const naming = (...users: string[]) => ({
+    roleRef: { kind: 'Role', name: 'signer' },
+    subjects: users.map((name) => ({ kind: 'User', name })),
+  });
+  assert.match((await typed(['bind', 'signer', 'sam', '--factory', 'forge'])).out, /names sam$/m);
+  await typed(['bind', 'signer', 'kim', '--factory', 'forge']);
+  assert.deepEqual(await bound(), naming('sam', 'kim'));
+  const version = async () => (await typed(['get', 'rolebindings', 'signer', '-n', 'forge', '-o', 'yaml'])).out;
+  const before = await version();
+  await typed(['bind', 'signer', 'kim', '--factory', 'forge']);
+  assert.equal(await version(), before, 'typed again, it writes nothing');
+  await typed(['bind', 'signer', 'sam', '--factory', 'forge', '--off']);
+  assert.deepEqual(await bound(), naming('kim'));
+  assert.match((await typed(['bind', 'signer', 'sam', '--factory', 'forge', '--off'], 2)).err, /nemia get rolebindings/);
+  assert.match((await typed(['bind', 'signer', 'sam'], 2)).err, /--factory/);
+});
+
+test('`nemia bind` names the ClusterRole where the factory has no Role of the name, and leaves a binding of the name that grants another role', async () => {
+  await typed(['factory', 'add', 'quarry']);
+  await typed(['bind', 'view', 'sam', '--factory', 'quarry']);
+  const read = async () =>
+    (JSON.parse((await typed(['get', 'rolebindings', 'view', '-n', 'quarry', '-o', 'json'])).out) as { spec: { roleRef: unknown } }).spec;
+  assert.deepEqual((await read()).roleRef, { kind: 'ClusterRole', name: 'view' });
+  const file = path.join(scratch('nemia-bind-'), 'view.yaml');
+  const spec = { roleRef: { kind: 'ClusterRole', name: 'edit' }, subjects: [] };
+  fs.writeFileSync(file, stringify({ apiVersion: 'nemia/v1', kind: 'RoleBinding', metadata: { name: 'view', namespace: 'quarry' }, spec }));
+  await typed(['apply', '-f', file]);
+  await typed(['bind', 'view', 'sam', '--factory', 'quarry'], 2);
+  assert.deepEqual(await read(), spec, 'left as it was');
 });

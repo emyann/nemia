@@ -105,6 +105,7 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['skills drop', 'ask'],
       ['library add', 'ask'],
       ['library rm', 'ask'],
+      ['bind', 'ask'],
       ['edit', 'ask'],
       ['channel', 'read'],
       ['config', 'none'],

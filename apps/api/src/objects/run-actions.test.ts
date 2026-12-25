@@ -506,6 +506,53 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     assert.equal(again.status, 403, 'unbound, they reach the gate no more');
   });
 
+  const handed = (users: readonly string[], token?: string) =>
+    send(
+      'PUT',
+      '/api/namespaces/default/rolebindings/warden',
+      { roleRef: { kind: 'Role', name: 'warden' }, subjects: users.map((name) => ({ kind: 'User', name })) },
+      token === undefined ? BOARD : as(token),
+    );
+  const namedBy = async () => {
+    const read = await answered(await send('GET', '/api/namespaces/default/rolebindings/warden'));
+    return (read.body.spec as { subjects: { name: string }[] }).subjects.map((subject) => subject.name);
+  };
+  const writeWarden = async () => {
+    const rules = [
+      { resources: ['runs/approve', 'runs/retry'], resourceNames: [], verbs: ['create'] },
+      { resources: ['gates/answer'], resourceNames: ['warden'], verbs: ['create'] },
+      { resources: ['rolebindings'], resourceNames: ['warden'], verbs: ['get', 'update'] },
+    ];
+    const role = await send('PUT', '/api/namespaces/default/roles/warden', { rules });
+    assert.equal(role.status, 200, await role.text());
+  };
+
+  test('a holder who is not the owner hands the role on and takes it back: the new holder is taken and recorded, then refused', async () => {
+    const giver = userToken('ra-gate-giver', 'ra-gate-giver');
+    const taker = userToken('ra-gate-taker', 'ra-gate-taker');
+    waiting('ra-handover', 'warden');
+    await writeWarden();
+    assert.equal((await handed(['ra-gate-giver'])).status, 200);
+    assert.equal((await answer('ra-handover', { message: 'Go.' }, taker)).status, 403, 'not theirs yet');
+    const given = await handed(['ra-gate-giver', 'ra-gate-taker'], giver);
+    assert.equal(given.status, 200, await given.text());
+    assert.equal((await answer('ra-handover', { message: 'Go.' }, taker)).status, 202);
+    assert.equal((await gateOf('ra-handover'))?.approval?.actor?.user, 'ra-gate-taker', 'the answer reads as who gave it');
+    assert.equal((await answer('ra-handover', { off: true }, taker)).status, 202);
+    assert.equal((await handed(['ra-gate-giver'], giver)).status, 200);
+    assert.equal((await answer('ra-handover', { message: 'Go.' }, taker)).status, 403, 'taken back, the next answer is refused');
+  });
+
+  test('REFUSED: a user holding admin, and not the role, hands it to nobody and takes it from nobody', async () => {
+    await writeWarden();
+    assert.equal((await handed(['ra-gate-giver'])).status, 200);
+    for (const users of [['ra-gate-giver', 'ra-gate-admin'], []]) {
+      const res = await answered(await handed(users, admin));
+      assert.deepEqual([res.status, causeOf(res.body)?.reason], [403, 'Escalates'], JSON.stringify(res.body));
+    }
+    assert.deepEqual(await namedBy(), ['ra-gate-giver'], 'the binding reads as it was');
+  });
+
   test('a gate that names no role is answered by whoever the roles let approve', async () => {
     waiting('ra-plain');
     assert.equal((await answer('ra-plain', { message: 'Go.' }, admin)).status, 202);

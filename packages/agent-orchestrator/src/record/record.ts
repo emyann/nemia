@@ -14,7 +14,18 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { Actor, CardAct, CheckUnblock, ConditionReason, DutyPhase, PlaceKind, ProposalAct, StepStatusWord, TryCause } from 'objects';
+import type {
+  Actor,
+  CardAct,
+  CheckUnblock,
+  ConditionReason,
+  DutyPhase,
+  PlaceKind,
+  ProposalAct,
+  RunPhase,
+  StepStatusWord,
+  TryCause,
+} from 'objects';
 import type { HonoursAsks, SetAside, TakesAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
@@ -415,8 +426,11 @@ export type ConditionWritten = {
   readonly link?: string;
 };
 
-/** A part of a split as its join last read it, and what the part's own run asks of a person (`needs`), absent where it asks nothing. */
-export type JoinPart = JoinedPart & { readonly needs?: string };
+/**
+ * A part of a split as its join last read it: beside where it stands, its own run's phase (`phase`), absent where the store had no status
+ * of it and on a record written before joins kept one, and what that run asks of a person (`needs`), absent where it asks nothing.
+ */
+export type JoinPart = JoinedPart & { readonly phase?: RunPhase; readonly needs?: string };
 
 /**
  * What a join last read, written by the pass only where it differs: the `split` it waits for, each of its parts in the split's order,

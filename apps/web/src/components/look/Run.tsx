@@ -10,7 +10,7 @@ import { titleOf } from '@/lib/factory';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { ink } from '@/lib/meaning';
 import { waitersOf } from '@/lib/nowChip';
-import { asksBesides, assigneeName, nowOf, presentWait, type Now } from '@/lib/runWords';
+import { asksBesides, assigneeName, nowOf, pieceWords, presentWait, type Now } from '@/lib/runWords';
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
 import { stepAnchor } from '@/lib/asks';
 import type { Awaited } from '@/lib/waitLine';
@@ -52,6 +52,8 @@ export type RunProps = {
   still?: string;
   noteWidth?: number;
   stacked?: boolean;
+  /** At md as a stacked row, whether its graph at S is wider than the row: it is then drawn at XS, its names in its nodes' tooltips. */
+  tight?: boolean;
   children?: ReactNode;
   className?: string;
 };
@@ -213,7 +215,7 @@ function CostSaid({ run, size }: { run: PartRun; size?: 'small' | 'medium' }) {
 function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among: readonly PartRun[]; cut?: boolean }) {
   const words = look.now.words;
   if (words.length === 0) return null;
-  const whole = words.map((part) => (typeof part === 'string' ? part : part.run)).join(' ');
+  const whole = words.map(pieceWords).join(' ');
   const said = look.now.cause?.said ?? (run.waiting?.word || run.holding?.word);
   return (
     <span data-wait-ring={look.now.tone === 'yours' ? '' : undefined} {...saying('words')} className={cn('min-w-0', cut && 'truncate')}>
@@ -329,7 +331,10 @@ export function noteColumnWidth(runs: readonly PartRun[]) {
   const widths = runs.map((run) => {
     const { words: parts, wait } = nowOf(run) ?? endedOf(run);
     const line = wait ? conditionWidth(wait) : 0;
-    const words = parts.reduce((sum, part) => sum + (typeof part === 'string' ? part.length * CHAR_MEDIUM : RUN_MARK), 0);
+    const words = parts.reduce(
+      (sum, part) => sum + (typeof part === 'string' || 'part' in part ? pieceWords(part).length * CHAR_MEDIUM : RUN_MARK),
+      0,
+    );
     const hold = run.holding
       ? Math.max(charsOf(run.holding.why ?? NOW_WORDS.noWhy), charsOf(`${NOW_WORDS.by} ${run.holding.by ?? ''}`) + ACTOR)
       : 0;
@@ -355,14 +360,14 @@ export function noteColumnWidth(runs: readonly PartRun[]) {
  * Departures from the design system: the first cell's two-part grid and its third line are hand markup, since the kit has no list row
  * with a sub-column, and the clock glyph (lucide's `Clock`, 14 px, in the ink of a meta line) is hand-placed beside kit text.
  */
-function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false, look }: RunProps & { look: Look }) {
+function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false, tight = false, look }: RunProps & { look: Look }) {
   const waiters = waitersOf(among, run.id).length;
   const navigate = useNavigate();
   const note = look.now.wait !== null || look.now.words.length > 0 || run.holding || run.assignee;
   const now = (
     <span data-now={look.now.tone} className={cn('flex items-start gap-3', stacked && 'flex-wrap')}>
       <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'shrink-0')}>
-        <GraphMark size="s" run={run} wrap={wrap} />
+        <GraphMark size={tight ? 'xs' : 's'} run={run} wrap={wrap} />
       </span>
       <span data-run-marks className="flex shrink-0 flex-col items-start gap-1.5">
         {waiters > 0 && (

@@ -14,6 +14,7 @@ import type { StepUsed } from '../src/lib/api/usage.ts';
 import { runTimelineQuery, type RunLines } from '../src/lib/api/run.ts';
 import type { RunDetail, StepView } from '../src/lib/runView.ts';
 import { stepsStamp, stepStamp } from '../src/lib/lifecyclePath.ts';
+import { joinCodes, JOINS, type JoinState } from '../.storybook/fixtures/join.ts';
 
 type Step = StepView;
 type TimelineTotal = RunDetail['timeline']['run'];
@@ -644,6 +645,15 @@ export const summary = (steps: ReadonlyArray<readonly [string, Word]>, extra: Pa
     toDecide: null,
     ...extra,
   }) satisfies RunView;
+
+/**
+ * The join of the run the stories split in chapters, as the list says a step, in the state `state` (`JOINS`).
+ * @param state The state the join stands in.
+ */
+export const joinStep = (state: JoinState) => {
+  const join = JOINS[state];
+  return { ...listedStep('join', 'waiting', 1), ...joinCodes(join), message: join.words, join } satisfies RunView['steps'][number];
+};
 
 /** `run` as the light answer lists one in flight: its wall time, no end, and no clock but the one `clock` gives. */
 export const listed = (run: RunView, wallMs = 0, clock: ListedRun['clock'] = null) =>

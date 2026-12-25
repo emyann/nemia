@@ -9,12 +9,13 @@ import type { Frozen } from './frozen';
 import { edgesOf } from './canvas';
 import { drawnEdges, flowSteps } from './graphMark';
 import { railStates } from './runWords';
+import { partsNeeding, type JoinRead } from './joinSays';
 import { markInHand, stepMark, waitsNow } from './stepMark';
 
 /** What `runHandoffsOf` reads of a run: its graph, steps and who holds it. */
 type Run = {
   graph: Frozen<RunGraph>;
-  steps: Parameters<typeof railStates>[0] & Parameters<typeof flowSteps>[0]['steps'];
+  steps: Parameters<typeof railStates>[0] & Parameters<typeof flowSteps>[0]['steps'] & ReadonlyArray<{ join?: JoinRead }>;
   cancelledAt: string | null;
   holding?: RunView['holding'];
   assignee?: RunView['assignee'];
@@ -33,7 +34,10 @@ export function runHandoffsOf(run: Run) {
   const canvas = new Map(edges ? edgesOf({ ...run.graph, edges }, flowSteps(run)).map((edge) => [edge.id, edge]) : []);
   const marks: NodeMark[] = drawn.map((step, i) => ({
     name: step.name,
-    mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held), false), run.assignee != null),
+    mark: markInHand(
+      stepMark(step.state, waitsNow(drawn, i, held), false, partsNeeding(run.steps[i]?.join).length > 0),
+      run.assignee != null,
+    ),
   }));
   const consumes = (run.graph.handoffs ?? []).map((edge) => ({
     from: edge.from,

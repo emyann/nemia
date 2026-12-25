@@ -2,7 +2,16 @@ import { Component, Suspense, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { RunsFailed, RunsLoading, RunsPage } from './RunsPage';
-import { everyState, noRuns, nothingWaits, oneWaits, REFUSED_WORDS, refused, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import {
+  everyState,
+  joining,
+  noRuns,
+  nothingWaits,
+  oneWaits,
+  REFUSED_WORDS,
+  refused,
+  TARGET_RUNS,
+} from '../../../.storybook/fixtures/runs';
 import { ENDED, NOW_WORDS } from '@/lib/words';
 import type { RunOutcome } from '@/lib/api/runs';
 import { atRest, tipInRow } from '../../../.storybook/play';
@@ -193,6 +202,42 @@ export const EveryState: Story = {
     await expect(buttons('72wy'), 'the run whose design signed off blocked holds Answer').toEqual(['Answer design', 'Open the run']);
     await expect(buttons('vqvd'), 'vqvd, with nothing to answer from its card, holds Open the run alone').toEqual(['Open the run']);
   },
+};
+
+/** What every width of the joining runs shows: two under Joining, each with its count, one naming the part that waits. */
+const joiningSays: Story['play'] = async ({ canvasElement }) => {
+  const page = await loaded(canvasElement);
+  await waitFor(() =>
+    expect(chipsOf(page)).toEqual({ waiting: '1 yours', 'in-flight': '1 alive', joining: '2 rest', finished: '123 rest' }),
+  );
+  const section = page.querySelector<HTMLElement>('[data-section="joining"]')!;
+  await expect(section.querySelector('[data-count-chip]')).toHaveTextContent(/joining/i);
+  await expect(within(section).getAllByText(/3 of 5 done/)).toHaveLength(2);
+  await expect(within(section).getByRole('link', { name: 'chapter-4' })).toHaveAttribute('href', '/runs/chapter-4-r4');
+  const cards = [...page.querySelectorAll('[data-section="waiting"] article[data-run]')];
+  await expect(cards.map((card) => card.getAttribute('data-run'))).toEqual(['chapter-4-r4']);
+  await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
+};
+
+/** Two runs open on their parts, apart from the one in flight and from what waits on the person, which is the part alone. */
+export const Joining: Story = {
+  tags: ['network'],
+  parameters: { msw: joining },
+  play: joiningSays,
+};
+
+/** The same in a column of 360 pixels: each row is one cell, its count and its part under its title. */
+export const JoiningNarrow: Story = {
+  tags: ['network'],
+  parameters: { msw: joining },
+  render: (args) => (
+    <div className="@container/page" style={{ width: 360, maxWidth: '100%' }}>
+      <Routed>
+        <RunsPage {...args} />
+      </Routed>
+    </div>
+  ),
+  play: joiningSays,
 };
 
 /** No run at all: each section says it holds nothing. */

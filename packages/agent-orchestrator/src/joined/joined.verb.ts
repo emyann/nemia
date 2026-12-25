@@ -5,6 +5,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Effect } from 'effect';
+import { joinCountWords } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { parentCloseouts } from '../brief/handed.verb.ts';
 import type { ParentCloseout } from '../brief/index.ts';
@@ -18,7 +19,7 @@ import { keptParent, type Parents } from '../views/views.verb.ts';
 import { releasedOf } from '../wait-point/wait-point.ts';
 import { over } from '../runtime-client.ts';
 import { concluded, type Conclusions } from './conclusions.store.ts';
-import { isJoin, joinCount, joinedRuns, partsJoined } from './joined.ts';
+import { isJoin, joinedRuns, partsJoined } from './joined.ts';
 
 /** The runs the split of `join` started, or undefined while it has started none. */
 const startedFor = (run: Run, join: StepSpec) => {
@@ -27,14 +28,15 @@ const startedFor = (run: Run, join: StepSpec) => {
   return split !== undefined && sent !== undefined && 'runs' in sent ? { split, runs: sent.runs } : undefined;
 };
 
-/** Each part as its run stands now: where a wait on it stands, its state in the list, and what it asks of a person. */
+/** Each part as its run stands now: where a wait on it stands, its state in the list, its phase, and what it asks of a person. */
 const partsRead = Effect.fnUntraced(function* (runs: readonly { part: string; run: string }[], parents: Parents) {
   const states = yield* partStates(runs.map((r) => r.run));
   const parts: JoinPart[] = [];
   for (const { part, run } of runs) {
     const { standing } = yield* keptParent(run, parents);
     const seen = states.get(run);
-    parts.push({ part, run, standing, state: seen?.state ?? null, ...(seen?.needs ? { needs: seen.needs } : {}) });
+    const said = seen === undefined ? {} : { phase: seen.phase, ...(seen.needs ? { needs: seen.needs } : {}) };
+    parts.push({ part, run, standing, state: seen?.state ?? null, ...said });
   }
   return parts;
 });
@@ -99,7 +101,7 @@ export const readJoins = Effect.fn('readJoins')(function* (e: Engine, run: Run, 
     const standing = partsJoined(parts);
     if (standing.kind === 'joined') {
       concluded(yield* StoreRoot, run, step.name, yield* conclusionsOf(e, started.split, parts));
-      notes.push(`${step.name}: joined, ${joinCount(standing)}`);
+      notes.push(`${step.name}: joined, ${joinCountWords(standing)}`);
     } else if (isDeepStrictEqual(at?.join, next)) continue;
     run.steps[step.name] = { ...at, taskId: null, join: standing.kind === 'joined' ? { ...next, passedAt: now } : next };
     wrote = true;
@@ -107,9 +109,13 @@ export const readJoins = Effect.fn('readJoins')(function* (e: Engine, run: Run, 
   return { wrote, notes };
 });
 
-/** Whether a part reads otherwise now than its join last saw it: its state or what it asks moved, or a person released it since. */
+/**
+ * Whether a part reads otherwise now than its join last saw it: its state, its phase or what it asks moved, or a person released it
+ * since.
+ */
 const movedSince = (part: JoinPart, seen: PartState | undefined, judged: Run) =>
   part.state !== (seen?.state ?? null) ||
+  part.phase !== seen?.phase ||
   part.needs !== seen?.needs ||
   (releasedOf(judged) !== undefined && part.standing.kind !== 'released');
 

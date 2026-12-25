@@ -50,6 +50,7 @@
         "is": "implicit",
         "files": [
           "packages/objects/src/card.ts",
+          "packages/objects/src/phase-reads.ts",
           "packages/agent-orchestrator/src/inbox/inbox.ts"
         ]
       },

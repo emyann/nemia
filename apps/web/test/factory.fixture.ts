@@ -74,6 +74,7 @@ export const cardObject = (over: CardOver = {}) =>
       lastStart: { at: '2026-09-30T05:02:00.000Z', repo: '/work/repo', why: 'the workflow is gone', refused: true },
       title: 'Decode the reads',
       phase: 'done',
+      asks: [],
       followedBy: [],
       chained: false,
       ...over.status,

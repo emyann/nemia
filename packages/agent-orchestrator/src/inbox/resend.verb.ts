@@ -111,13 +111,13 @@ type SendOn = {
 };
 
 /**
- * File `card` again as `<run>-resent` from the run its state reads (`resentFrom`), refused as `resendRefusal` says, then cancel that run
+ * File `card` again as `<run>-resent` from its run (`resentFrom`), refused as `resendRefusal` says, then cancel that run
  * where it waits on a person.
  */
 const sentOn = Effect.fnUntraced(function* ({ of, name, card, runs, workflow, actor }: SendOn) {
   const door = yield* CardDoor;
   const run = resentFrom(runs);
-  const state = cardState({ queued: false, refused: false, phases: runs.map((r) => r.phase) });
+  const state = cardState({ queued: false, refused: false, phases: run === undefined ? [] : [run.phase] });
   const taken = run !== undefined && (yield* door.cards.read(CardName.read(resentCardName(run.id)))) !== null;
   const why = resendRefusal({ state, taken });
   if (why !== null || run === undefined) {

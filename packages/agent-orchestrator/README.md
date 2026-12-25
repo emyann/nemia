@@ -2461,14 +2461,17 @@ and wants it counted has a join of its own. Where the join stands is `partsJoine
 
 | A part's run | The join | The run | Its row |
 | --- | --- | --- | --- |
-| is at work, or waits on a thing | `joining` | on its parts | `3 of 5 done` |
-| asks a person itself: a gate, a question, a refused check, its budget | `joining` | on its parts | names the part, its run and what it asks |
+| is at work, or waits on a thing | `joining` | `onParts` | `3 of 5 done` |
+| asks a person itself: a gate, a question, a refused check, its budget | `joining` | `onParts` | names the part, its run and what it asks |
 | failed with no try left | `part stopped` | waits on you | names the part, `nemia retry` and `nemia release` |
 | was called off | `part stopped` | waits on you | names the part and `nemia release`: a run called off takes no try |
 | is missing from the store | `part stopped` | waits on you | names the part and `nemia cancel` of this run |
 | was released by a person | counts it apart | | `4 of 5 done, 1 released` |
 
-A run on its parts is a state of its own in the list (`onParts`): not among what waits on you, nor among the runs at work. Its clock
+Each part is served with its run's `phase` as the join last read it and `needsYou`, whether a person is asked: by the join about a part
+that is stopped, or by the part's own run. A part that starts work moves its `phase`, which wakes the run that joins it.
+
+A run whose parts are not over is a state of its own in the list (`onParts`, which a person reads as joining): not among what waits on you, nor among the runs at work. Its clock
 counts that time as rest; only while a part is stopped is it the person's time, from when the join turned to them.
 
 Once every part succeeded or was released, the join passes: it writes what each part concluded into its artifacts folder
@@ -2484,8 +2487,10 @@ refused. A join is not retried: retry the part's run, or release it.
 **A card follows its work from run to run** (`cardWork`, proved by `contracts/card-work.contract.ts`): the runs started from the card,
 then each run a node of one of them started, in the order they were made. The card's served `runs`, its `state` and its `phase` cover
 them all, and a card that waits on it (`after:`) is released only when every run of its work has succeeded or been released by a person (the run that started the others
-among them), and its `state` is the first run still in play, else the first that ended without succeeding, else `succeeded`
-(`cardState`, `contracts/card-state.contract.ts`): one part of a cut that failed keeps the card from reading `succeeded`. `nemia inbox resend <card>` sends on the latest run of the work,
+among them), and its `state` is `waiting` while any run of its work waits on a person, else the first run still in play, else the first that ended without succeeding, else `succeeded`
+(`cardState`, `contracts/card-state.contract.ts`): one part of a cut that failed keeps the card from reading `succeeded`.
+Its `asks` names each of those runs a person goes to, with the part it was started for (`cardAsks`, `contracts/card-asks.contract.ts`): a
+part that asks, or that stopped, in place of the run that waits at the join. `nemia inbox resend <card>` sends on the latest run of the work,
 and `nemia resend <run>` sends on a run that has no card behind it.
 
 **A card node** (`kind: card`) acts on cards and runs no agent, check, gate or workspace, as a workflow node does not.

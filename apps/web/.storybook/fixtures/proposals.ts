@@ -128,6 +128,7 @@ export const openRuns = (waiting: number) => ({
   counts: { waiting, inFlight: 0, onParts: 0, finished: 0 },
   waiting: [],
   inFlight: [],
+  onParts: [],
 });
 
 /**

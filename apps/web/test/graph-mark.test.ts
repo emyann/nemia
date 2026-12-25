@@ -98,7 +98,17 @@ const segmentsOf = (path: string) => {
   return found;
 };
 
-const GRAPHS = [BUILD, FRONT_DOOR, SPLIT, ALPHABET];
+/** A graph whose join waits for the runs its split started, a step after it. */
+const JOINED = {
+  nodes: [...SPLIT.nodes, ...nodes(['join', 'join'], ['edit', 'step'])],
+  edges: [
+    ...SPLIT.edges,
+    { from: 'chapters', to: 'join', kind: 'after' },
+    { from: 'join', to: 'edit', kind: 'after' },
+  ] satisfies MarkEdge[],
+};
+
+const GRAPHS = [BUILD, FRONT_DOOR, SPLIT, JOINED, ALPHABET];
 
 const laws = Object.entries(markLayoutTestedSpec.ensures).map(
   ([name, law]) => [name, holds(law as never) as (run: { input: unknown[]; output: unknown }) => boolean] as const,
@@ -128,6 +138,13 @@ describe('the tested laws of markLayout', () => {
     assert.ok(roomAfter(plain) < roomAfter(SPLIT));
   });
 
+  test('a join keeps room for its count: twelve of fifteen before the next node at xs, and two lines under its name at m', () => {
+    const xs = markLayout(JOINED.nodes, JOINED.edges, 'xs').points;
+    const [join, edit] = ['join', 'edit'].map((name) => xs.find((point) => point.name === name)!.x);
+    assert.ok(edit - join >= 7 * GEOMETRY.xs.k + 3 + '12/15'.length * 7.2 + GEOMETRY.xs.h);
+    const m = markLayout(JOINED.nodes, JOINED.edges, 'm');
+    assert.ok(m.height - m.points[0].y - GEOMETRY.m.h >= 3 * 16, 'its name, its count and a part');
+  });
   test('hold of every graph the board draws, at each size, with and without its edges', () => {
     for (const graph of GRAPHS)
       for (const size of SIZES)

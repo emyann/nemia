@@ -40,11 +40,15 @@ export const inFlight = (run: Frozen<Pick<RunView, 'status' | 'moving'> & Held &
   (run.status === 'running' && !run.waiting?.waitingOnYou && !run.holding?.waitingOnYou);
 
 /**
- * The runs of the light answer as one list: those that wait on a person, then those in flight, each run once. Every run the board calls
- * in flight (`inFlight`) is among them, a run at its gate that still moves with the waiting.
- * @param open The light answer's rows: those that wait on a person, and those in flight.
+ * The runs of the light answer as one list: those that wait on a person, those in flight, then those joining, each run once. Every run
+ * the board calls in flight (`inFlight`) is among them, a run at its gate that still moves with the waiting.
+ * @param open The light answer's rows: those that wait on a person, those in flight, and those open on the runs they started.
  */
-export const openRows = <T>(open: { waiting: readonly T[]; inFlight: readonly T[] }) => [...open.waiting, ...open.inFlight];
+export const openRows = <T>(open: { waiting: readonly T[]; inFlight: readonly T[]; onParts: readonly T[] }) => [
+  ...open.waiting,
+  ...open.inFlight,
+  ...open.onParts,
+];
 
 /** What `inFlight` and `waitsOnYou` read beside their own fields, each read as absent where a listing lacks it. */
 type Held = {
@@ -82,11 +86,18 @@ export const waitsOnYou = (run: Frozen<Pick<RunView, 'waitingOnYou' | 'cancelled
 
 /**
  * Where a run stands, in a word (`STANDING`), as the start form offers it to wait on: cancelled; waiting, on you (`waitsOnYou`) — a run
- * that waits on a run that never succeeds is one, though it has filed nothing and is not in flight; running; or finished.
+ * that waits on a run that never succeeds is one, though it has filed nothing and is not in flight; joining, open on the runs it started
+ * (`on` its parts) with nothing of it at work; running; or finished.
  * @param run The run as the api lists it.
  */
-export const standingOf = (run: Pick<RunView, 'cancelledAt' | 'status' | 'moving' | 'waitingOnYou' | 'waiting'>) =>
-  run.cancelledAt ? ENDED.cancelled.word : waitsOnYou(run) ? STANDING.waiting : inFlight(run) ? STANDING.running : STANDING.finished;
+export const standingOf = (
+  run: Pick<RunView, 'cancelledAt' | 'status' | 'moving' | 'waitingOnYou' | 'waiting'> & Partial<Pick<RunView, 'on'>>,
+) => {
+  if (run.cancelledAt) return ENDED.cancelled.word;
+  if (waitsOnYou(run)) return STANDING.waiting;
+  if (run.on === 'parts') return STANDING.joining;
+  return inFlight(run) ? STANDING.running : STANDING.finished;
+};
 
 type Clocked = Frozen<
   Pick<RunView, 'createdAt' | 'startedAt' | 'cancelledAt'> & Held & { waitingOnYou?: RunView['waitingOnYou']; atWork?: AtWork | null }

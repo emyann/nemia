@@ -61,7 +61,7 @@ export type WaitingRun = ListedRun & { stepCosts: StepCost[] | null; waitingSinc
 
 /**
  * The frame, off the list of the runs not finished: the instant it is measured to (`asOf`), the runs that wait on a person (`waiting`)
- * and the runs in flight (`inFlight`), those that wait on the runs they started among them, each in one by its `status.state` — a run the
+ * the runs in flight (`inFlight`) and those open on the runs they started (`onParts`), each in one by its `status.state` — a run the
  * list could not judge by the state the list gives it, in flight where it gives none — and `counts` of each and of the finished runs,
  * which it lists none of.
  */
@@ -70,6 +70,7 @@ export type OpenRuns = {
   counts: { waiting: number; inFlight: number; onParts: number; finished: number };
   waiting: Array<WaitingRun | UnjudgedRun>;
   inFlight: Array<ListedRun | UnjudgedRun>;
+  onParts: Array<ListedRun | UnjudgedRun>;
 };
 
 /** A run's view with the frame's parts its by-state list carries, each none where a plain list answered. */
@@ -113,7 +114,8 @@ export function openOf(list: RunList) {
     asOf: list.metadata.asOf ?? new Date().toISOString(),
     counts: list.metadata.counts ?? NO_COUNTS,
     waiting: stated.flatMap((s) => (s.state === 'waiting' ? [frameOf(waitingOf)(s.run)] : [])),
-    inFlight: stated.flatMap((s) => (s.state === 'waiting' || s.state === 'finished' ? [] : [frameOf(listedOf)(s.run)])),
+    inFlight: stated.flatMap((s) => (s.state === undefined || s.state === 'inFlight' ? [frameOf(listedOf)(s.run)] : [])),
+    onParts: stated.flatMap((s) => (s.state === 'onParts' ? [frameOf(listedOf)(s.run)] : [])),
   };
 }
 
@@ -123,10 +125,15 @@ export function openOf(list: RunList) {
  * @param was The frame the board held; undefined on the first read.
  */
 export function openAfter(open: OpenRuns, was: OpenRuns | undefined) {
-  const before = new Map([...(was?.waiting ?? []), ...(was?.inFlight ?? [])].filter(judged).map((run) => [run.id, run.steps]));
+  const before = new Map((was ? [...was.waiting, ...was.inFlight, ...was.onParts] : []).filter(judged).map((run) => [run.id, run.steps]));
   const follow = <R extends ListedRun>(run: R | UnjudgedRun) =>
     judged(run) ? { ...run, steps: followed(run.steps, before.get(run.id)) } : run;
-  return { ...open, waiting: open.waiting.map(follow), inFlight: open.inFlight.map(follow) } satisfies OpenRuns;
+  return {
+    ...open,
+    waiting: open.waiting.map(follow),
+    inFlight: open.inFlight.map(follow),
+    onParts: open.onParts.map(follow),
+  } satisfies OpenRuns;
 }
 
 /** The field selector of the frame: every run not finished. */

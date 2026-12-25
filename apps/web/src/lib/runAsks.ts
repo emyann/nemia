@@ -97,7 +97,7 @@ export function runAsksOf(run: RunDetail) {
   return [
     ...top,
     ...run.steps.flatMap((step) => {
-      if (step.name === decided) return [] satisfies RunAsk[];
+      if (step.name === decided || step.join) return [] satisfies RunAsk[];
       const asks = asksOf(step, stepState(step, false, held), run.waitingOnYou.includes(step.name));
       if (asks !== 'none') return [{ step: step.name, ...askOf(run, step, asks) }] satisfies RunAsk[];
       const asked = askedOf(run, step.name);

@@ -1,13 +1,14 @@
 /**
- * How the board draws a step on a run's graph (apps/web, src/lib/stepMark.ts): its mark (`stepMark`), from its state and whether it
- * waits on something now — a run, a run slot, a hold — rather than only its turn (`waitsNow`, the rail's rule before it), and, for a
- * node that acts on a list, whether it did nothing (`sentNothing`).
+ * How the board draws a step on a run's graph (apps/web, src/lib/stepMark.ts): its mark (`stepMark`), from its state and whether it waits
+ * on something now — a run, a run slot, a hold — rather than only its turn (`waitsNow`, the rail's rule before it), and, for a node that
+ * acts on a list, whether it did nothing (`sentNothing`), and, for a join, whether a part it waits for needs a person.
  *
- * The meanings are the rail's, as its bars drew them, moved onto a node: a session or its check at work is alive; a state that waits on
- * a person is yours; a failure is failure; a step done, by its check or its own word, or a workflow node that filed its card, is done; a
- * step not started is drawn by its four corners where it waits on something now and hollow where it only waits its turn — a held step
- * among them, drawn as not started (the person's rule of 1 Nov); a node its route passed by is off, and so is a node that ran
- * over an empty list or did nothing to its cards; and the rest (paused, queued for room on the machine, called off, unknown) is at rest.
+ * The meanings are the rail's, as its bars drew them, moved onto a node: a session or its check at work is alive; a state that waits on a
+ * person is yours, and so is a join while one of its parts needs a person; a failure is failure; a step done, by its check or its own
+ * word, or a workflow node that filed its card, is done; a step not started is drawn by its four corners where it waits on something now
+ * and hollow where it only waits its turn — a held step among them, drawn as not started (the person's rule of 1 Nov); a node its route
+ * passed by is off, and so is a node that ran over an empty list or did nothing to its cards; and the rest (paused, queued for room on the
+ * machine, called off, unknown) is at rest.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StepState } from '../src/lib/status.ts';
@@ -48,15 +49,18 @@ const notStarted = (s: StepState) => s === 'waiting' || s === 'waiting-for-slot'
 /** The rest, at rest: paused between two calls, filed and waiting for room to start, called off, or a state the engine does not know. */
 const atRest = (s: StepState) => s === 'paused' || s === 'queued' || s === 'cancelled' || s === 'unknown';
 
-const stepMarkSpec = spec<(state: StepState, waits: boolean, nothing: boolean) => StepMark>({
+/** A join not passed, a part of which needs a person. */
+const partNeeds = (s: StepState, asks: boolean) => s === 'waiting' && asks;
+
+const stepMarkSpec = spec<(state: StepState, waits: boolean, nothing: boolean, asks: boolean) => StepMark>({
   ensures: {
     aliveExactlyWhileWorkMoves: {
       description: 'A step is drawn alive exactly while its session or its check is at work',
       condition: ({ input: [state], output }) => (output === 'alive') === moving(state),
     },
     yoursExactlyWhenItWaitsOnAPerson: {
-      description: 'A step is drawn yours exactly when it waits on a person',
-      condition: ({ input: [state], output }) => (output === 'yours') === onAPerson(state),
+      description: 'A step is drawn yours exactly when it waits on a person, or is a join a part of which needs one',
+      condition: ({ input: [state, , , asks], output }) => (output === 'yours') === (onAPerson(state) || partNeeds(state, asks)),
     },
     failureExactlyWhenItFailed: {
       description: 'A step is drawn as a failure exactly when it failed, and nothing else is',
@@ -67,12 +71,15 @@ const stepMarkSpec = spec<(state: StepState, waits: boolean, nothing: boolean) =
       condition: ({ input: [state, , nothing], output }) => (output === 'done') === doneState(state, nothing),
     },
     cornersExactlyWhereNotStartedAndWaitingNow: {
-      description: 'A step is drawn by its four corners exactly where it has not started and waits on something now',
-      condition: ({ input: [state, waits], output }) => (output === 'waits') === (notStarted(state) && waits),
+      description:
+        'A step is drawn by its four corners exactly where it has not started, waits on something now and no part needs a person',
+      condition: ({ input: [state, waits, , asks], output }) =>
+        (output === 'waits') === (notStarted(state) && waits && !partNeeds(state, asks)),
     },
     hollowExactlyWhereNotStartedAndOnlyItsTurn: {
-      description: 'A step is drawn hollow exactly where it has not started and only waits its turn',
-      condition: ({ input: [state, waits], output }) => (output === 'todo') === (notStarted(state) && !waits),
+      description: 'A step is drawn hollow exactly where it has not started, only waits its turn and no part needs a person',
+      condition: ({ input: [state, waits, , asks], output }) =>
+        (output === 'todo') === (notStarted(state) && !waits && !partNeeds(state, asks)),
     },
     offExactlyWhenNothingHappened: {
       description: 'A node is drawn off exactly when its route passed it by, or it ran and did nothing, its list empty',

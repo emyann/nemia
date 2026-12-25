@@ -8,7 +8,7 @@ export const waits = (id: string, factory: string | null) =>
   waitingRun(summary([['plan', 'awaiting approval']], { id, factory, moving: false, waitingOnYou: ['plan'] }));
 
 /** A run of `factory` a session of which is at work. */
-const works = (id: string, factory: string | null) => listed(summary([['build', 'running (working)']], { id, factory }));
+export const works = (id: string, factory: string | null) => listed(summary([['build', 'running (working)']], { id, factory }));
 
 /** The drawing's runs: three wait in the first factory and one in harbour; a session is at work in the first and in tsverify. */
 export const DRAWN_RUNS: OpenRuns = {
@@ -16,4 +16,5 @@ export const DRAWN_RUNS: OpenRuns = {
   counts: { waiting: 4, inFlight: 2, onParts: 0, finished: 0 },
   waiting: [waits('a-1', 'nemia'), waits('a-2', 'nemia'), waits('a-3', 'nemia'), waits('b-1', 'harbour')],
   inFlight: [works('c-1', 'nemia'), works('d-1', 'tsverify')],
+  onParts: [],
 };

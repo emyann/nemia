@@ -436,6 +436,7 @@ export { PRUNE, RM } from './forget/commands.verb.ts';
 export { CHECK_OUTPUT, LOGS, recordOf } from './object/commands.verb.ts';
 export { stepTold, stepTries, stepTry } from './object/run.verb.ts';
 export { STATS } from './stats/commands.verb.ts';
+export { BASE_FILE } from './base-file/base-file.verb.ts';
 export { STEP_FILE, stepPathOf, STEP_TRANSCRIPT } from './steps/commands.verb.ts';
 export {
   transcriptAskedRead,

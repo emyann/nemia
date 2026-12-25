@@ -7,6 +7,7 @@
  * place words itself, or unread, when it gave neither in time.
  */
 import type { Need } from 'objects';
+import type { PathKind } from '../../contracts/base-file.contract.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 
 /** The verbs a place may answer, in the order a run meets them: `root` first, asked of a folder before any run. */
@@ -17,6 +18,7 @@ export const PLACE_VERBS = [
   'make',
   'beside',
   'handoff',
+  'read',
   'report',
   'standing',
   'trial',
@@ -44,6 +46,7 @@ export const PLACE_DEADLINE_MS: Readonly<Record<PlaceVerb, number>> = {
   make: 600_000,
   beside: 120_000,
   handoff: 120_000,
+  read: 120_000,
   report: 120_000,
   standing: 120_000,
   trial: 120_000,
@@ -112,6 +115,18 @@ type BesideOf = { readonly beside: readonly Beside[] };
 
 /** What `handoff` answers: the commit it made of what a step left, or null when there was nothing to commit. */
 type HandedOff = { readonly commit: string | null };
+
+/**
+ * What a commit holds at a path (`PathKind`). A `file` is given with an `id` that names its content alone, so two files are the same bytes
+ * exactly where their ids are equal, whatever their paths and commits; its `size` in bytes; and its `bytes`, null where none were asked
+ * or it is larger than the most asked. A link is never followed, so a path through one is `absent`.
+ */
+export type PathAt =
+  | { readonly kind: 'file'; readonly id: string; readonly size: number; readonly bytes: Uint8Array | null }
+  | { readonly kind: Exclude<PathKind, 'file'> };
+
+/** What `read` answers: for each commit, by the name it was asked by, what is at each path asked, or null where the place has none. */
+type Read = { readonly at: Readonly<Record<string, Readonly<Record<string, PathAt>> | null>> };
 
 /**
  * How a file changed over a range, in the place's words (GitHub's for a commit's files): `added`, `modified`, `removed`, `renamed` (its
@@ -244,6 +259,7 @@ export type PlaceAnswers = {
   readonly make: Made;
   readonly beside: BesideOf;
   readonly handoff: HandedOff;
+  readonly read: Read;
   readonly report: Changes;
   readonly standing: Standing;
   readonly trial: Trials;
@@ -261,7 +277,8 @@ export type PlaceAnswers = {
  * step's cut, and `inventory` the run, and the place lists that run's branches alone. `make`'s `given`, where the run copies a folder
  * into the workspace: the folder `from`, by its absolute path, written whole at `to`, a path from the workspace, on every ask, a take-up
  * included, and never part of what a hand-off commits. Its `again` asks for a workspace made before and gone since: brought back on its
- * branch as the branch stands, never on a new one.
+ * branch as the branch stands, never on a new one. `read`'s paths are from the repository's root, each as written; its `most` is the
+ * largest file whose bytes are answered, null for none: whether a path is there, and whether two commits hold the same, need no bytes.
  */
 export type PlaceRequests = {
   readonly root: { readonly dir: string };
@@ -279,6 +296,12 @@ export type PlaceRequests = {
   };
   readonly beside: { readonly workspace: string };
   readonly handoff: { readonly workspace: string; readonly step: string; readonly why: string };
+  readonly read: {
+    readonly repo: string;
+    readonly at: readonly string[];
+    readonly paths: readonly string[];
+    readonly most: number | null;
+  };
   readonly report: {
     readonly repo: string;
     readonly baseRef: string;

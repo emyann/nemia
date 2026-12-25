@@ -84,7 +84,6 @@ export {
   LifecycleGraph,
   LifecycleTransition,
   LifecycleVerb,
-  StepFile,
   STEP_FILE_FROM,
   STEP_PARTS,
   StepPath,
@@ -94,6 +93,7 @@ export {
   StepTranscript,
   TranscriptEvent,
 } from './step-api.ts';
+export { ServedFile } from './served-file.ts';
 export { QueuedFor, RunAssignee, RunHolding, RunWaiting } from './run.ts';
 export {
   Collisions,

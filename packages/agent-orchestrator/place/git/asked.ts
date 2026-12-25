@@ -84,6 +84,13 @@ function again(request: Request) {
     throw new Malformed(`the request's \`again\` is ${said(request.again)}, where true, or nothing, is asked`);
 }
 
+/** Refuses a `most` of `request` that is neither a whole number from 0 nor null. */
+function most(request: Request) {
+  const value = request.most;
+  if (value !== null && !(typeof value === 'number' && Number.isInteger(value) && value >= 0))
+    throw new Malformed(`the request's \`most\` is ${said(value)}, where a whole number from 0, or null, is asked`);
+}
+
 /** `check` of each of `keys`, in order. */
 const each =
   (check: (request: Request, key: string) => void, ...keys: string[]) =>
@@ -104,6 +111,7 @@ const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[
   make: [each(text, 'repo', 'at', 'run', 'leaf', 'from'), each(texts, 'also'), given, again],
   beside: [each(text, 'workspace')],
   handoff: [each(text, 'workspace', 'step', 'why')],
+  read: [each(text, 'repo'), each(texts, 'at', 'paths'), most],
   report: [each(text, 'repo', 'baseRef', 'onto'), each(texts, 'branches', 'diffOf', 'present', 'atBase')],
   standing: [each(text, 'repo', 'base'), branches],
   trial: [each(text, 'repo'), pairs],

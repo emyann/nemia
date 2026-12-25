@@ -15,6 +15,7 @@ import { StepTry } from './run-tries.ts';
 import { StepTold } from './run-told.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { PartialAnswer } from './partial.ts';
+import { ServedFile } from './served-file.ts';
 import { LIFECYCLE_STATES, OUTPUT_STREAMS, SAID_AFTER, TRANSCRIPT_ORIGINS, TRANSCRIPT_ROLES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -141,17 +142,6 @@ export const StepPath = Schema.Struct({
   }),
 }).annotate({ identifier: 'StepPath' });
 export type StepPath = typeof StepPath.Type;
-
-/** A file a step wrote, its bytes as they are on disk, under the headers that serve an agent's file on the board's origin. */
-export const StepFile = HttpApiSchema.WithHeaders(Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()), {
-  /** Its type by its name's extension: HTML and other markup a browser would run are served as text. */
-  'content-type': Schema.String,
-  /** Read on each request and never kept: a step that runs again writes its files again. */
-  'cache-control': Schema.Literal('no-store'),
-  'x-content-type-options': Schema.Literal('nosniff'),
-  /** An SVG or an HTML file opened in a tab runs no script of its own. */
-  'content-security-policy': Schema.String,
-});
 
 /** One event of a step's stream, named `event`, its data the JSON of `data`, and the cursor to resume from as its `id` where it has one. */
 const sse = <E extends string, D extends Schema.Top>(event: E, data: D) =>
@@ -364,7 +354,7 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
         }),
       ),
     },
-    success: StepFile,
+    success: ServedFile,
     error: [BadRequest, NotFound, Gone],
   }).annotate(
     OpenApi.Description,

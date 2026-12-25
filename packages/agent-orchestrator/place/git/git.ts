@@ -5,7 +5,7 @@
  * of it, and a command still running at the deadline is stopped with everything it started: SIGTERM, on which git takes its locks away,
  * then SIGKILL after `STOP_GRACE_MS`. Each git is started as `host.ts` says, and a verb whose git may not be is refused in its words.
  */
-import { type ChildProcessWithoutNullStreams, spawn, spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn, spawnSync, type SpawnSyncOptionsWithBufferEncoding } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Exit } from 'effect';
@@ -26,11 +26,14 @@ export type Command = {
   readonly env?: Readonly<Record<string, string>>;
 };
 
-/** How a command ended: its exit status or the signal that ended it, what it printed, and the error that kept it from starting. */
+/**
+ * How a command ended: its exit status or the signal that ended it, what it printed, its stdout as the bytes it wrote, and the error that
+ * kept it from starting.
+ */
 export type Ran = {
   readonly status: number | null;
   readonly signal: NodeJS.Signals | null;
-  readonly stdout: string;
+  readonly stdout: Buffer;
   readonly stderr: string;
   readonly error?: Error;
 };
@@ -58,7 +61,7 @@ export class Failed extends Error {
   constructor(command: Command, ran: Ran) {
     super(ran.error?.message ?? `Command failed: ${command.cmd} ${command.args.join(' ')}\n${ran.stderr}`);
     this.status = ran.error ? null : ran.status;
-    this.stdout = ran.stdout;
+    this.stdout = ran.stdout.toString('utf8');
     this.stderr = ran.stderr;
   }
 }
@@ -73,11 +76,16 @@ export function failedWords(err: unknown, lines = 4) {
   return said.length ? said.slice(-lines).join(' / ') : `it exited ${status ?? 'on a signal'}`;
 }
 
-/** `command` run, and what it printed as it printed it; it throws `Failed` when it does not exit 0. */
-export function* printed(command: Command) {
+/** `command` run, and the bytes it printed; it throws `Failed` when it does not exit 0. */
+export function* printedBytes(command: Command) {
   const ran: Ran = yield command;
   if (ran.error || ran.status !== 0) throw new Failed(command, ran);
   return ran.stdout;
+}
+
+/** `command` run, and what it printed, read as UTF-8 text; it throws `Failed` when it does not exit 0. */
+export function* printed(command: Command) {
+  return (yield* printedBytes(command)).toString('utf8');
 }
 
 /**
@@ -220,10 +228,10 @@ function endedBy<V extends PlaceVerb>(body: Asking<Reply<V>>, words: string) {
 /** How a command run with `spawnSync` in `env` ended, and whether it was stopped at the deadline, and had to be killed. */
 function ranNow(command: Command, env: NodeJS.ProcessEnv, leftMs: number, asked: Asked) {
   asked.started();
-  const options: SpawnSyncOptionsWithStringEncoding & { readonly detached: boolean } = {
+  const options: SpawnSyncOptionsWithBufferEncoding & { readonly detached: boolean } = {
     cwd: command.cwd,
-    input: command.input ?? '',
-    encoding: 'utf8',
+    input: Buffer.from(command.input ?? ''),
+    encoding: 'buffer',
     stdio: ['pipe', 'pipe', 'pipe'],
     timeout: Math.max(1, Math.ceil(leftMs)),
     killSignal: 'SIGTERM',
@@ -233,7 +241,13 @@ function ranNow(command: Command, env: NodeJS.ProcessEnv, leftMs: number, asked:
   };
   const child = spawnSync(command.cmd, command.args, options);
   const timedOut = child.error !== undefined && 'code' in child.error && child.error.code === 'ETIMEDOUT';
-  const ran = { status: child.status, signal: child.signal, stdout: child.stdout ?? '', stderr: child.stderr ?? '', error: child.error };
+  const ran = {
+    status: child.status,
+    signal: child.signal,
+    stdout: child.stdout ?? Buffer.alloc(0),
+    stderr: child.stderr?.toString('utf8') ?? '',
+    error: child.error,
+  };
   return { ran, timedOut, killed: timedOut && child.pid > 0 && stopGroup(child.pid, asked.graceMs) };
 }
 
@@ -296,7 +310,7 @@ const ranLater = (command: Command, env: NodeJS.ProcessEnv, asked: Asked, heard:
     ).pipe(
       Effect.flatMap(ended),
       Effect.scoped,
-      Effect.map((end) => ({ ...end, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(heard.stderr).toString('utf8') })),
+      Effect.map((end) => ({ ...end, stdout: Buffer.concat(out), stderr: Buffer.concat(heard.stderr).toString('utf8') })),
     );
   });
 

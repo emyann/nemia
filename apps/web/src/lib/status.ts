@@ -204,6 +204,7 @@ const STATE_OF: Record<StepReason, StepState> = {
   AwaitingAnswer: 'blocked',
   AwaitingRound: 'exhausted',
   AwaitingCondition: 'blocked',
+  AwaitingPart: 'blocked',
   OverBudget: 'over-budget',
   BudgetExhausted: 'budget-exhausted',
   Denied: 'denied',

@@ -59,7 +59,7 @@ export const listedWords = (read: Pick<AssessRead, 'steps' | 'run' | 'phaseOf' |
 export function routedRows(input: RoutedInput, words: ReadonlyMap<string, StepStatus>) {
   const { steps, run } = input;
   const rows = new Map<string, RoutedRow>();
-  if (!steps.some((s) => s.routes !== undefined)) return rows;
+  if (!steps.some((s) => s.routes !== undefined || s.workflow !== undefined)) return rows;
   const closeoutOf = readableOf(input);
   const wordOf = (name: string) => words.get(name) ?? 'pending';
   const routeOf = (condition: StepSpec) => {

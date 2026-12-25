@@ -29,6 +29,8 @@ export {
   HEADER_MASK,
   HANDED_HOW,
   type HandedHow,
+  PART_STANDINGS,
+  type PartStandingWord,
   INVOLVED_KINDS,
   ACCESS_MODES,
   ACCESS_REFUSALS,

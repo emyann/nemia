@@ -22,7 +22,7 @@ Reach for `nemia` when the task is about a run, a step, a gate, a card, a factor
 flight, what waits on a person, starting or filing work, approving or retrying a step, reading what a step signed off with.
 
 Start with:
-- `nemia get runs` for the state of the runs and their steps; a run's state is one of waiting, inFlight, finished.
+- `nemia get runs` for the state of the runs and their steps; a run's state is one of waiting, inFlight, onParts, finished.
 - `nemia get cards` for the cards in play of the inbox.
 - `nemia get runs/<runId> -o json` for one run as a whole object, `nemia record <runId>` for its record.
 - `nemia decide <runId>` for what a run produced and the choice it leaves a person.

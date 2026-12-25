@@ -1,6 +1,7 @@
 /** What cancelling a run has to do, and what to tell the person who asked (`cancelPlan`). Pure. */
 import { inFlight, type InFlight } from '../cap/cap.ts';
 import { holdsTheRun } from '../phase/phase.ts';
+import { openJoins, partsLeftGoing } from '../joined/index.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import type { RunStatusWord } from 'objects';
 
@@ -19,13 +20,14 @@ export type FinishedStatus = Extract<RunStatusWord, 'succeeded' | 'failed'>;
  *
  *   - **cancel** — mark the run and ask the engine to stop whatever it has in flight. Possibly
  *     nothing: a run cancelled before its first tick has filed no task at all, and marking it is
- *     still the whole point, because that is what stops the next tick filing the first step.
+ *     still the whole point, because that is what stops the next tick filing the first step. The parts of a split its open join waits
+ *     for are runs of their own and keep running: `parts` names those still going, so a person can call each off.
  *   - **already-cancelled** — someone got there first, and the time they did it stands rather than
  *     being re-stamped. Anything STILL in flight is asked to stop again all the same: cancelling
  *     is level-triggered like everything else here, so running it twice is how a person fixes a
  *     step that slipped through the first time rather than something they have to reason about.
  *   - **finished** — it ended on its own, and there is nothing left for anyone to do: no step in
- *     flight, none ready to file, and none waiting on a person. It is deliberately NOT relabelled —
+ *     flight, none ready to file, none waiting on a person, and no join waiting on its parts. It is deliberately NOT relabelled —
  *     a run that succeeded succeeded, and overwriting that would make `nemia get runs` lie about work that
  *     succeeded; a run whose only failure is a task the engine ended on its own stays failed.
  *
@@ -38,7 +40,7 @@ export type FinishedStatus = Extract<RunStatusWord, 'succeeded' | 'failed'>;
  * and it stops being listed as waiting on them.
  */
 export type CancelPlan =
-  | { kind: 'cancel'; stop: InFlight[] }
+  | { kind: 'cancel'; stop: InFlight[]; parts?: string[] }
   | { kind: 'already-cancelled'; at: string; stop: InFlight[] }
   | { kind: 'finished'; status: FinishedStatus };
 
@@ -57,11 +59,14 @@ export function cancelPlan(read: AssessRead, assessed: Assessment = assess(read)
   const { run, phaseOf } = read;
   const stop = inFlight(run, phaseOf);
   if (run.cancelledAt) return { kind: 'already-cancelled', at: run.cancelledAt, stop } satisfies CancelPlan;
-  if (stop.length) return { kind: 'cancel', stop } satisfies CancelPlan;
+  const going = partsLeftGoing(run);
+  const parts = going.length ? { parts: going } : {};
+  if (stop.length) return { kind: 'cancel', stop, ...parts } satisfies CancelPlan;
 
   const { ready, check, due, waitingOnPause, dueOnNeeds, status } = assessed;
   const waits = [...assessed.stepWords.values()].some((w) => holdsTheRun(w.status));
   const moving = [ready, check, due.retry, due.round, (waitingOnPause ?? dueOnNeeds)?.steps ?? []].some((names) => names.length > 0);
-  if (!moving && !waits && (status === 'succeeded' || status === 'failed')) return { kind: 'finished', status } satisfies CancelPlan;
-  return { kind: 'cancel', stop: [] } satisfies CancelPlan;
+  if (!moving && !waits && !openJoins(run).length && (status === 'succeeded' || status === 'failed'))
+    return { kind: 'finished', status } satisfies CancelPlan;
+  return { kind: 'cancel', stop: [], ...parts } satisfies CancelPlan;
 }

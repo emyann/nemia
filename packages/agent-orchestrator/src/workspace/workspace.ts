@@ -29,6 +29,7 @@
  * which finished steps hand their work off on a pass (`handOffDue`).
  */
 import path from 'node:path';
+import { isJoin } from '../joined/index.ts';
 import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
 import type { CheckoutInstallOf } from '../../contracts/checkout-install.contract.ts';
@@ -488,10 +489,14 @@ export const routedApart: RoutedApart = (a, b) =>
     !a.routes.some((route) => b.routes?.includes(route)));
 
 /**
- * Whether a node works in a workspace, as a session and a command do; a card, a workflow and a wait node have none. A node frozen before
- * nodes had kinds is known as a workflow node by the workflow it names.
+ * Whether a node works in a workspace, as a session and a command do; a card, a workflow, a wait node and a join have none. A node frozen
+ * before nodes had kinds is known as a workflow node by the workflow it names.
  */
-const works = (s: StepSpec) => s.kind !== 'card' && s.kind !== 'workflow' && s.kind !== 'wait' && s.workflow === undefined;
+const works = (s: StepSpec) => s.kind !== 'card' && s.kind !== 'workflow' && s.kind !== 'wait' && !isJoin(s) && s.workflow === undefined;
+
+/** Whether a node is a join, or the split a join of `steps` waits for: a step after the join is cut from all the work before the split. */
+const ofAJoin = (steps: readonly StepSpec[], s: StepSpec) =>
+  isJoin(s) || (s.workflow !== undefined && steps.some((j) => isJoin(j) && j.after.includes(s.name)));
 
 /** The leaf a run's own line of work is cut under: `worktrees/<run>/run`, on the branch its place names for that leaf. */
 export const LINE_NAME = 'run';
@@ -521,10 +526,11 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
 
 /**
  * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
- * instead, its own workspace being that parent's; and `step` waiting only on the parents that ran — filed, or a condition's first parent
- * that was — so a skipped one, never filed, is no line of work to merge. A follower that can never work beside `step` (`routedApart`: both
- * run on routes of one condition, sharing none, or one of them has no workspace) is left out too: `step` is then its parent's only
- * follower and continues its worktree and branch. A workflow of steps with no condition is the workflow. Pure.
+ * instead, its own workspace being that parent's, a step after a join on all the work before its split; and `step` waiting only
+ * on the parents that ran — filed, or a condition's first parent that was — so a skipped one, never filed, is no line of work to merge. A
+ * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
+ * workspace) is left out too: `step` is then its parent's only follower and continues its worktree and branch. A workflow of steps with no
+ * condition is the workflow. Pure.
  * @param run The run's steps, which say which were filed.
  * @param steps The run's workflow.
  * @param step The step whose workspace is cut.
@@ -534,9 +540,10 @@ export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], st
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const through = (name: string, seen: ReadonlySet<string> = new Set()): string[] => {
     const s = byName.get(name);
-    if (s?.routes === undefined || seen.has(name)) return [name];
-    const [first] = [...s.after].sort();
-    return first === undefined ? [] : through(first, new Set([...seen, name]));
+    const joined = s !== undefined && ofAJoin(steps, s);
+    if (s === undefined || seen.has(name) || (s.routes === undefined && !joined)) return [name];
+    const before = [...s.after].sort();
+    return (joined ? before : before.slice(0, 1)).flatMap((a) => through(a, new Set([...seen, name])));
   };
   const parents = (s: StepSpec) => [...new Set(s.after.flatMap((a) => through(a)))];
   const routedOf = (s: StepSpec) => {

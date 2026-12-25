@@ -61,12 +61,13 @@ export type WaitingRun = ListedRun & { stepCosts: StepCost[] | null; waitingSinc
 
 /**
  * The frame, off the list of the runs not finished: the instant it is measured to (`asOf`), the runs that wait on a person (`waiting`)
- * and the runs in flight (`inFlight`), each in one by its `status.state` — a run the list could not judge by the state the list gives
- * it, in flight where it gives none — and `counts` of each and of the finished runs, which it lists none of.
+ * and the runs in flight (`inFlight`), those that wait on the runs they started among them, each in one by its `status.state` — a run the
+ * list could not judge by the state the list gives it, in flight where it gives none — and `counts` of each and of the finished runs,
+ * which it lists none of.
  */
 export type OpenRuns = {
   asOf: string;
-  counts: { waiting: number; inFlight: number; finished: number };
+  counts: { waiting: number; inFlight: number; onParts: number; finished: number };
   waiting: Array<WaitingRun | UnjudgedRun>;
   inFlight: Array<ListedRun | UnjudgedRun>;
 };
@@ -87,7 +88,7 @@ const waitingOf = (run: Run) => ({
 });
 
 /** The counts a by-state list carries, none where a list carries none. */
-const NO_COUNTS = { waiting: 0, inFlight: 0, finished: 0 };
+const NO_COUNTS = { waiting: 0, inFlight: 0, onParts: 0, finished: 0 };
 
 /** Each run of a by-state list in its state, judged or not, in name order. */
 const statedOf = (list: RunList) =>

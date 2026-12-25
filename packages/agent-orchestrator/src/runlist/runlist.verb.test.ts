@@ -180,7 +180,7 @@ test('each selector takes exactly the runs kindOf puts in its state; the counts 
   );
   const names = (answer: RunList) => answer.items.map((item) => item.metadata.name);
   const by = (pick: (id: string) => boolean) => all.filter(pick).sort();
-  const counts = { waiting: 2, inFlight: 1, finished: 3 };
+  const counts = { waiting: 2, inFlight: 1, onParts: 0, finished: 3 };
   for (const [fieldSelector, pick] of [
     ['status.state=waiting', (id: string) => kinds.get(id) === 'waiting'],
     ['status.state==inFlight', (id: string) => kinds.get(id) === 'inFlight'],
@@ -276,7 +276,7 @@ test('a run left unjudged is named in unjudged with its state on a list asked by
     answer.unjudged?.map((one) => [one.name, one.state]),
     [[id, 'inFlight']],
   );
-  assert.deepEqual(answer.metadata.counts, { waiting: 0, inFlight: 1, finished: 0 });
+  assert.deepEqual(answer.metadata.counts, { waiting: 0, inFlight: 1, onParts: 0, finished: 0 });
 });
 
 test('REFUSED Invalid, before any record is read: a field that is no state or outcome, a word that is none, a chain of terms', async (t) => {

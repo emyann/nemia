@@ -20,15 +20,16 @@ export type NodeWord = StepStatus;
 /** What a node not yet filed does on this pass. */
 export type Fate = 'ready' | 'waits' | 'skipped' | 'unreachable';
 
-/** A parent a follower may be filed on: work it did, or a card it filed (`sent`). */
-const satisfies = (w: NodeWord) => w === 'verified' || w === 'unverified' || w === 'sent';
+/** A parent a follower may be filed on: work it did, a card it filed (`sent`), or a join whose parts are all over (`joined`). */
+const satisfies = (w: NodeWord) => w === 'verified' || w === 'unverified' || w === 'sent' || w === 'joined';
 
 /** A route not taken: neither satisfies nor stops. */
 const skipped = (w: NodeWord) => w === 'skipped';
 
 /**
- * The machinery's stops (`stopsFollowers`, step-meaning.ts): each a person's, or a break — `lost`, a task the engine has no record of,
- * among them. Over plain strings, so the list holds `lost` before objects' `STEP_STATUSES` carries it.
+ * The machinery's stops (`stopsFollowers`, step-meaning.ts): each a person's, or a break — `lost`, a task the engine has no record of, and
+ * `part stopped`, a join that asks a person about a part, among them. Over plain strings, so the list holds `lost` before objects'
+ * `STEP_STATUSES` carries it.
  */
 const STOPPING: readonly string[] = [
   'blocked',
@@ -42,6 +43,7 @@ const STOPPING: readonly string[] = [
   'failed',
   'stopped',
   'lost',
+  'part stopped',
 ];
 const stops = (w: NodeWord) => STOPPING.includes(w);
 

@@ -179,6 +179,22 @@ const routeNamed = (name: string, route: string, n: number) =>
 const cardSent = (name: string) =>
   [`${name}'s card filed`, (w) => withRecord(w, name, { ...recordOf(w, name), sent: { card: `r-1-${name}`, at: AT } })] satisfies Move;
 
+const PART_STANDINGS = {
+  'at work': { kind: 'waiting', on: 'running' },
+  failed: { kind: 'yours', why: 'failed' },
+  done: { kind: 'released', by: 'succeeded' },
+} as const;
+/** A join read: its split's one part as it stands, its passing written where every part is done. */
+const joinRead = (name: string, part: 'at work' | 'failed' | 'done') =>
+  [
+    `${name} read its part ${part}`,
+    (w) => {
+      const state = part === 'at work' ? 'inFlight' : 'finished';
+      const join = { split: 'ship', since: AT, parts: [{ part: 'one', run: 'r-one', standing: PART_STANDINGS[part], state }] } as const;
+      return withRecord(w, name, { ...recordOf(w, name), join: part === 'done' ? { ...join, passedAt: AT } : join });
+    },
+  ] satisfies Move;
+
 const spent = (usd: number) => ({ usd, measured: 1, unmeasured: 0, budgetEnded: false }) satisfies TaskSpend;
 const done = (output?: Record<string, unknown>) =>
   ({
@@ -195,6 +211,7 @@ const CHECKED: StepSpec[] = [{ ...step('implement'), check: 'npm test' }];
 const WAITING: StepSpec[] = [
   { ...step('ready'), body: '', waitsFor: ['ready'], checks: [{ name: 'ready', condition: 'ready', after: [] }] },
 ];
+const JOINING: StepSpec[] = [{ ...step('gather'), kind: 'join', body: '' }];
 const GATED: StepSpec[] = [{ ...step('implement'), gate: true }];
 const GATED_CHECKED: StepSpec[] = [{ ...step('implement'), gate: true, check: 'npm test' }];
 const DENYING: StepSpec[] = [{ ...step('implement'), denials: 'fail' }];
@@ -505,8 +522,13 @@ const WALKS: Walk[] = [
   ),
 ];
 
+/** A join's walks, each the ways its part is read in turn. */
+const JOIN_WALKS = ([['at work', 'failed', 'done'], ['failed', 'at work', 'done'], ['done']] as const).map((read) =>
+  walk(`a join, its part read ${read.join(', then ')}`, 'gather', JOINING, ...read.map((part) => joinRead('gather', part))),
+);
+
 /** Each walk's words, and the move that made each. */
-const READ = WALKS.map((w) => ({ ...w, words: w.worlds.map(([label, at]) => [label, wordOf(at, w.step)] as const) }));
+const READ = [...WALKS, ...JOIN_WALKS].map((w) => ({ ...w, words: w.worlds.map(([label, at]) => [label, wordOf(at, w.step)] as const) }));
 
 /** Every pair a walk makes, `from → to`, each with the walk and move that made it. */
 const PAIRS = READ.flatMap((w) =>

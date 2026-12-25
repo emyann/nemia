@@ -39,6 +39,9 @@ const STEP_STATES = {
   'over budget': { id: 'over_budget' },
   skipped: { id: 'skipped' },
   sent: { id: 'sent' },
+  joining: { id: 'joining' },
+  'part stopped': { id: 'part_stopped' },
+  joined: { id: 'joined' },
 } satisfies Record<StepStatus, { id: string }>;
 
 const isStepStatus = (word: string): word is StepStatus => word in STEP_STATES;
@@ -52,12 +55,20 @@ const isStepStatus = (word: string): word is StepStatus => word in STEP_STATES;
  *
  * Routing adds a node's moves before it is filed: a table condition answers unfiled (`unverified`, or `unsigned` where its table names no
  * route), a node off the route taken reads `skipped` until a new route takes it, and a workflow node reads `sent` once its card is filed.
+ * A join, which files nothing, moves on its parts' runs alone.
  */
 export const STEP_EDGES: readonly StepEdge[] = [
   { from: 'pending', to: 'running', event: 'filed' },
   { from: 'pending', to: 'unverified', event: 'answered by its table' },
   { from: 'pending', to: 'unsigned', event: 'its table answered no route' },
   { from: 'pending', to: 'skipped', event: 'its route not taken' },
+  { from: 'pending', to: 'joining', event: 'its split started its parts' },
+  { from: 'pending', to: 'part stopped', event: 'a part of its split is stopped' },
+  { from: 'pending', to: 'joined', event: 'its split started no part' },
+  { from: 'joining', to: 'part stopped', event: 'a part failed or was called off' },
+  { from: 'part stopped', to: 'joining', event: 'the part mended or released' },
+  { from: 'joining', to: 'joined', event: 'every part over' },
+  { from: 'part stopped', to: 'joined', event: 'its last part released' },
   { from: 'pending', to: 'sent', event: 'its card filed' },
   { from: 'pending', to: 'checking', event: 'filed with nothing to run: its checks laid' },
   { from: 'skipped', to: 'pending', event: 'a new route, before a follower is filed' },

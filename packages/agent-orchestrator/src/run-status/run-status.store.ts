@@ -8,10 +8,12 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
+import type { RunState } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
+import { runEndingOf } from '../run-ending/run-ending.ts';
 import { runPutIfThere } from '../runs/rows.store.ts';
 import { statusColumns } from './run-row.ts';
 import { comparedText, fingerprintOf, stateOfDoc, servedStatus, type StatusDoc, type StatusRecord } from './run-status.ts';
@@ -98,6 +100,18 @@ export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (obs
 /** A run's observed status as the keyspace holds it, and the revision its row is at. */
 export type StatusHeld = { readonly record: StatusRecord; readonly revision: number };
 
+/** A run's row as its status is read off it. */
+type StatusRow = { readonly name: string; readonly revision: number; readonly status: string };
+
+/** The rows of the runs `ids` that hold a status, in the order asked. */
+const statusRowsOf = (keyspace: Keyspace, ids: readonly string[]) =>
+  Effect.forEach(ids, (id) =>
+    keyspace.rows.all<StatusRow>('SELECT name, revision, status FROM runs WHERE namespace = ? AND name = ? AND status IS NOT NULL', [
+      '',
+      id,
+    ]),
+  ).pipe(Effect.map((rows) => rows.flat()));
+
 /**
  * The observed status the keyspace holds of each of `ids` (every run's where none is given), by the run's id, each read and decoded now:
  * a value that reads as no status, or as a run left unjudged, is left out.
@@ -110,20 +124,43 @@ export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Ite
   const wanted = ids === undefined ? undefined : [...ids];
   const rows =
     wanted === undefined
-      ? yield* keyspace.rows.all<{ readonly name: string; readonly revision: number; readonly status: string }>(
-          'SELECT name, revision, status FROM runs WHERE status IS NOT NULL',
-        )
-      : (yield* Effect.forEach(wanted, (id) =>
-          keyspace.rows.all<{ readonly name: string; readonly revision: number; readonly status: string }>(
-            'SELECT name, revision, status FROM runs WHERE namespace = ? AND name = ? AND status IS NOT NULL',
-            ['', id],
-          ),
-        )).flat();
+      ? yield* keyspace.rows.all<StatusRow>('SELECT name, revision, status FROM runs WHERE status IS NOT NULL')
+      : yield* statusRowsOf(keyspace, wanted);
   for (const { name, status, revision } of rows) {
     const record = recordIn(status);
     if (record !== null && 'status' in record) held.set(name, { record, revision });
   }
   return held;
+});
+
+/**
+ * What a join reads of a part's run: its state in the list, whether its status is `failed`, as a run whose check was refused reads while
+ * it waits on a person, and what it asks of a person in words, absent where it asks nothing.
+ */
+export type PartState = { readonly state: RunState; readonly failed: boolean; readonly needs?: string };
+
+/** What a status document says of its run as a part (`PartState`). */
+const partStateOf = (doc: StatusDoc) => {
+  const state = stateOfDoc(doc);
+  if ('unjudged' in doc) return { state, failed: false } satisfies PartState;
+  const failed = runEndingOf(doc.status.status) === 'broken';
+  if (state !== 'waiting') return { state, failed } satisfies PartState;
+  const needs = doc.status.waitingOnYouWords?.join('; ');
+  return { state, failed, ...(needs ? { needs } : {}) } satisfies PartState;
+};
+
+/**
+ * What the keyspace holds of each of `ids` as a part of a split, by the run's id: a run with no row, or with no status yet, is left out.
+ * @param ids The runs wanted.
+ */
+export const partStates = Effect.fn('partStates')(function* (ids: readonly string[]) {
+  const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
+  const read = new Map<string, PartState>();
+  for (const { name, status } of yield* statusRowsOf(keyspace, [...new Set(ids)])) {
+    const doc = recordIn(status);
+    if (doc !== null) read.set(name, partStateOf(doc));
+  }
+  return read;
 });
 
 /**

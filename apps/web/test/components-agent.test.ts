@@ -341,7 +341,10 @@ const tried = (id: string, fields: Record<string, unknown> = {}) => ({
  */
 const triesRead = (open: unknown[], finished: unknown[] = []) =>
   [
-    [['runs-open'], { asOf: at, counts: { waiting: 0, inFlight: open.length, finished: finished.length }, waiting: [], inFlight: open }],
+    [
+      ['runs-open'],
+      { asOf: at, counts: { waiting: 0, inFlight: open.length, onParts: 0, finished: finished.length }, waiting: [], inFlight: open },
+    ],
     [
       ['runs-finished', null, 'pages'],
       { pages: [{ asOf: at, total: finished.length, runs: finished, continue: null }], pageParams: [null] },

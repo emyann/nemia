@@ -240,6 +240,27 @@ describe('cancelPlan and inFlight: what `nemia cancel` stops, and whether a run 
       ],
     });
   });
+  test('a run idle at its join is called off though another branch of it failed, naming the parts still going', () => {
+    const part = (name: string, state: 'inFlight' | 'finished') =>
+      ({ part: name, run: `r-${name}`, standing: { kind: 'waiting', on: 'running' }, state }) as const;
+    const split = { ...step('ship'), kind: 'workflow', workflow: 'deliver', forEach: 'plan.parts' } as const;
+    const joining = [step('side'), split, { ...step('gather', ['ship']), kind: 'join' } as const];
+    const over = { part: 'two', run: 'r-two', standing: { kind: 'released', by: 'succeeded' }, state: 'finished' } as const;
+    const r = run(
+      {},
+      {
+        steps: {
+          side: { taskId: 't1' },
+          ship: {
+            taskId: null,
+            sent: { runs: ['one', 'two'].map((name) => ({ part: name, run: `r-${name}`, at: '2026-09-13T10:00:00.000Z' })) },
+          },
+          gather: { taskId: null, join: { split: 'ship', since: '2026-09-13T10:00:00.000Z', parts: [part('one', 'inFlight'), over] } },
+        },
+      },
+    );
+    assert.deepEqual(cancelPlan(aRead(joining, r, { phaseOf: phases({ t1: 'failed' }) })), { kind: 'cancel', stop: [], parts: ['r-one'] });
+  });
   test('a sibling still working is stopped even though the run has already failed', () => {
     const fan = [step('a'), step('b'), step('merge', ['a', 'b'])];
     const r = run({ a: 't1', b: 't2', merge: null });

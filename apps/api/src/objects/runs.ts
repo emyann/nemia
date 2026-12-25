@@ -329,7 +329,7 @@ const pruned = (at: At, { preview, ...payload }: RunPrune) =>
  */
 const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
   acted(at, async (s) => {
-    const asked = await s.inRequest(RETRY.handler({ runId: at.name, step: at.step, ...payload, actor: actorOf(s.caller) }));
+    const asked = await s.inRequest(RETRY.handler({ runId: at.name, step: at.step, ...payload, caller: s.caller }));
     return {
       ...given('try', asked.try),
       file: asked.file,
@@ -349,7 +349,7 @@ const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
  */
 const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
   acted(at, async (s) => {
-    const done = await s.inRequest(APPROVE.handler({ runId: at.name, step: at.step, ...payload, actor: actorOf(s.caller) }));
+    const done = await s.inRequest(APPROVE.handler({ runId: at.name, step: at.step, ...payload, caller: s.caller }));
     const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold } = done;
     return {
       step,

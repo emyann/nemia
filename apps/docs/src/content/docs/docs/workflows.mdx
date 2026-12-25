@@ -229,6 +229,29 @@ waits, the step shows `awaiting approval`, holds no slot, and spends nothing.
 - `nemia approve <run> <step> --message "…"` lets the run continue. The message reaches the next step as data.
 - `nemia retry <run> <step> --message "…"` sends the step back with an objection, and it waits at its gate again.
 
+To choose who may answer, name a role: `gate: { role: signer }`. Then only someone who holds that role can approve the step, take the
+approval back or send the step back. You, the owner, always hold it, and the `admin` role does not include it. To give it to someone
+else, bind them to a role that allows both the command and the answer:
+
+```yaml
+apiVersion: nemia/v1
+kind: Role
+metadata: { name: signer }
+spec:
+  rules:
+    - { resources: [runs/approve, runs/retry], resourceNames: [], verbs: [create] }
+    - { resources: [gates/answer], resourceNames: [signer], verbs: [create] }
+---
+apiVersion: nemia/v1
+kind: RoleBinding
+metadata: { name: signers }
+spec:
+  roleRef: { kind: Role, name: signer }
+  subjects: [{ kind: User, name: sam }]
+```
+
+The change holds at once, also for a run that already waits. Remove the binding to take the role back.
+
 You can also add a gate when you start a run (`--gate <step>`), or on a card.
 
 ## The end of a run

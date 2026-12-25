@@ -152,7 +152,7 @@ const succeeds = async (id: string) => {
 };
 
 const approved = (id: string, declined: { node: string; name: string }[] = []) =>
-  stage.runWith(e(), approveRun(id, 'plan', undefined, [], { kind: 'user', user: 'kim' }, { accepted: [], declined }));
+  stage.runWith(e(), approveRun(id, 'plan', undefined, [], { kind: 'user', name: 'kim' }, { accepted: [], declined }));
 
 /** The asks of a run's plan as every door serves them. */
 const served = (id: string) =>

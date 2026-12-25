@@ -166,8 +166,8 @@ export default {
       await expectCount(page.locator('[data-tokens-page] [data-new-token]'), 0, 'the page holds no form');
       await expectCount(page.locator('[data-tokens-page] [data-token-retire]'), 0, 'the table holds no Retire');
       await expectCount(page.locator('[data-tokens-page] header p'), 0, 'the title has no lead line');
-      await rowSays(page, SEAT_TOKEN, ['owner', 'admin']);
-      await rowSays(page, RETIRED, ['owner', 'admin']);
+      await rowSays(page, SEAT_TOKEN, ['owner', 'admin, system:gates']);
+      await rowSays(page, RETIRED, ['owner', 'admin, system:gates']);
       await rowSays(page, OTHER.name, [OTHER.user, 'none']);
       await expectCount(rowOf(page, LAPSED).locator('[data-token-expired]'), 1, `${LAPSED} says it has expired`);
       await settled(page);

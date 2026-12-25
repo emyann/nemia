@@ -670,7 +670,7 @@ export function stepFrom(
     checkMemory: g(() => checkMemoryOf(name, meta.checkMemory, meta.check ?? meta.checks)),
     retries: g(() => countOf(name, 'retries', meta.retries)),
     checkFailurePolicy: g(() => checkPolicyOf(name, meta.checkFailurePolicy, meta.check ?? meta.checks ?? meta.run)),
-    gate: g(() => gateOf(name, meta.gate)),
+    ...g(() => gateKeysOf(name, meta.gate)),
     consumes: g(() => consumesOf(name, meta.consumes)),
     produces: g(() => producesOf(name, meta.produces)),
     output,
@@ -803,7 +803,8 @@ export function renderStep(step: StepDraft) {
 }
 
 /**
- * The pair a key whose value is a map writes, or `undefined` for a key that is not one (`routes`, `route`, `checks`, `checkFailurePolicy`).
+ * The pair a key whose value is a map writes, or `undefined` for a key that is not one (`routes`, `route`, `checks`, `checkFailurePolicy`,
+ * and a `gate` that names a role).
  * @param step The step to write.
  * @param key The key.
  */
@@ -814,6 +815,10 @@ function mapPairOf(step: StepDraft, key: NodeKey) {
   if (key === 'routes') return pair(routesDrafted(step.name, step.routes), routesWritten);
   if (key === 'checks') return step.waitsFor != null ? [] : pair(checksDrafted(step.name, step.checks), checksWritten);
   if (key === 'checkFailurePolicy') return pair(policyDrafted(step.name, step.checkFailurePolicy), checkFailurePolicyWritten);
+  if (key === 'gate') {
+    const gate = gateDrafted(step.name, step.gate);
+    return typeof gate === 'object' ? pair(gate, ({ role }) => ({ role })) : undefined;
+  }
   return undefined;
 }
 
@@ -1018,6 +1023,24 @@ function checksDrafted(step: string, drafted: unknown) {
     read = drafted;
   }
   return checksOf(step, undefined, typeof read === 'string' ? read : JSON.stringify(read), true);
+}
+
+/** The keys a step's `gate:` line gives it: its gate, and the role that answers it where the line names one. */
+function gateKeysOf(step: string, line: string | undefined) {
+  const gate = gateOf(step, line);
+  if (gate === undefined) return {};
+  return (gate === true ? { gate } : { gate: true, gateRole: gate.role }) satisfies Pick<StepSpec, 'gate' | 'gateRole'>;
+}
+
+/**
+ * A draft's `gate:` where it is a map, read and refused as a file's would be: the map itself, or the JSON text a Workflow's keys keep of
+ * it. Undefined for any other value, which is written as given.
+ * @param step The step's name, which a refusal names.
+ * @param drafted The draft's value of the key.
+ */
+export function gateDrafted(step: string, drafted: unknown) {
+  const text = typeof drafted === 'object' && drafted !== null ? JSON.stringify(drafted) : drafted;
+  return typeof text === 'string' && text.startsWith('{') ? gateOf(step, text) : undefined;
 }
 
 /**

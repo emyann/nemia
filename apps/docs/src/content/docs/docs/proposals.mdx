@@ -183,6 +183,7 @@ nemia apply -f ada-approves.yaml
 A role alone approves nothing more than it says. The built-in `admin` role grants the approval of proposals and every write but those on access (`edit` does not answer),
 so an agent bound to it can approve, under a confirmed rule, any proposal that doesn't change a Role or a RoleBinding.
 Only you change roles and bindings, whatever a role says.
+A proposal that gives someone the role a gate names, or takes it from them, needs an approver who holds that role.
 
 The agent approves a proposal only under a rule you confirmed for it, among the rules of its policy. That rule's answer is
 `approve-proposal`. It names the factory, the resources, names, and verbs it covers, whether it accepts a proposal that widens access

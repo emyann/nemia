@@ -4,6 +4,7 @@
  * a name-level difference said as a warning; the kinds behind the files are the orchestrator's (`driftNow`). And what a person
  * said of the try a step is on: its gate's approval, or a loop's acceptance, which is `nemia approve` of a loop (`gateOf`).
  */
+import { gateRoleNamed } from '../gate/answer.verb.ts';
 import { tallyValuesIn } from '../tally/tally.ts';
 import { endWords, type AttemptEnd, type EngineOutcome } from '../views/views-words.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
@@ -571,7 +572,7 @@ export function driftOf(run: Run, workflows: readonly StepSpec[]) {
  * the try it is on — or, for a looping step, the acceptance of that try as it stands (`acceptanceOf`), which `nemia approve` of a loop
  * writes, a gate of its own where the step has none. Off the record as the Run door composes it, with each approval and acceptance its
  * files hold, the step's closeout (`closeoutOf`) and what its tries cost (`spendOf`): no read of its own. The approval says who gave it
- * (`actor`) where its file does.
+ * (`actor`) where its file does. A gate that names a role says its name; who holds it is read on each request (`RunDiskParts`).
  * @param run The run's record.
  * @param step The step's spec.
  * @param reason The step's reason as it stands.
@@ -594,10 +595,12 @@ export function gateOf(
   const accepted = step.loop ? acceptanceOf(run, step.name) : undefined;
   if (!hasGate(step, run) && accepted === undefined) return null;
   const given = approvalOf(run, step.name) ?? accepted;
+  const role = gateRoleNamed(step);
   const budgets = gateBudgets(run, step, steps, closeoutOf(step.name), spendOf, costs);
   const changes = gateChanges(run, step, steps, closeoutOf, judged);
   return {
     awaiting: reason === 'AwaitingApproval',
+    ...(role === null ? {} : { role: { name: role } }),
     approval: given
       ? { try: given.try, at: given.at, message: given.message ?? null, ...(given.actor ? { actor: given.actor } : {}) }
       : null,

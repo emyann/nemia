@@ -1,7 +1,8 @@
 /**
  * What each of Nemia's three built-in store-wide roles grants (agent-orchestrator, src/role/builtin.ts, `builtinGrants`), Kubernetes'
  * user-facing ClusterRoles `view`, `edit` and `admin`: whether the role grants one verb on one resource of the api's vocabulary (a
- * resource as a rule writes it, a plural or `<plural>/<sub-resource>`, and one of `RESOURCE_VERBS`). `admin` grants every pair; `edit`
+ * resource as a rule writes it, a plural or `<plural>/<sub-resource>`, and one of `RESOURCE_VERBS`). None of the three grants answering a
+ * gate that names a role (`gates`), so such a gate is never held through one of them. Of the rest, `admin` grants every pair; `edit`
  * every pair but those on what grants or reveals access (`access`: the role kinds, tokens, the folders of the machine's disk and the
  * like, each a plural, which covers its sub-resources too), those that answer what waits on a person (`answers`: a step approved or tried
  * again, a proposal approved or declined, each a sub-resource), and the writes of what acts on the machine outside every factory
@@ -27,9 +28,9 @@ const isUnder = (resource: string, under: readonly string[]) =>
 /** Whether `resource` is one of `answers`, each a resource as a rule writes it (`runs/approve`), matched whole. */
 const isAnswer = (resource: string, answers: readonly string[]) => answers.includes(resource);
 
-/** Whether `resource` is neither access nor an answer: what `view` reads. */
-const isReadable = (resource: string, access: readonly string[], answers: readonly string[]) =>
-  !isUnder(resource, access) && !isAnswer(resource, answers);
+/** Whether `resource` is neither access, nor an answer, nor the answer of a gate that names a role: what `view` reads. */
+const isReadable = (resource: string, access: readonly string[], answers: readonly string[], gates: readonly string[]) =>
+  !isUnder(resource, access) && !isAnswer(resource, answers) && !gates.includes(resource);
 
 /** Whether `verb` on `resource` is what `edit` grants: neither access nor an answer, and no write of the machine. */
 const isEditable = (
@@ -38,7 +39,8 @@ const isEditable = (
   access: readonly string[],
   answers: readonly string[],
   machine: readonly string[],
-) => isReadable(resource, access, answers) && (reads(verb) || !isUnder(resource, machine));
+  gates: readonly string[],
+) => isReadable(resource, access, answers, gates) && (reads(verb) || !isUnder(resource, machine));
 
 const builtinGrantsSpec = spec<
   (
@@ -48,12 +50,18 @@ const builtinGrantsSpec = spec<
     access: readonly string[],
     answers: readonly string[],
     machine: readonly string[],
+    gates: readonly string[],
   ) => boolean
 >({
   ensures: {
-    adminGrantsEverything: {
-      description: 'admin grants every verb on every resource, access, answers and the machine included',
-      condition: ({ input: [role], output }) => role !== 'admin' || output,
+    noneAnswersAGateThatNamesARole: {
+      description: 'Nothing built in for people, admin included, grants any verb on answering a gate that names a role',
+      condition: ({ input: [, resource, , , , , gates], output }) => !gates.includes(resource) || !output,
+    },
+    adminGrantsTheRest: {
+      description:
+        'admin grants every verb on every resource but answering a gate that names a role: access, answers and the machine included',
+      condition: ({ input: [role, resource, , , , , gates], output }) => role !== 'admin' || gates.includes(resource) || output,
     },
     onlyAdminGrantsAccess: {
       description: 'Nothing built in but admin grants any verb on what grants or reveals access, nor on its sub-resources',
@@ -73,14 +81,14 @@ const builtinGrantsSpec = spec<
       condition: ({ input: [role, , verb], output }) => role !== 'view' || reads(verb) || !output,
     },
     editWritesTheRest: {
-      description: 'edit grants every verb on every resource that is neither access nor an answer, but a write of the machine',
-      condition: ({ input: [role, resource, verb, access, answers, machine], output }) =>
-        role !== 'edit' || !isEditable(resource, verb, access, answers, machine) || output,
+      description: 'edit grants every verb on every resource that is neither access nor any answer, but a write of the machine',
+      condition: ({ input: [role, resource, verb, access, answers, machine, gates], output }) =>
+        role !== 'edit' || !isEditable(resource, verb, access, answers, machine, gates) || output,
     },
     viewReadsTheRest: {
-      description: 'view grants every read of every resource that is neither access nor an answer, the machine’s included',
-      condition: ({ input: [role, resource, verb, access, answers], output }) =>
-        role !== 'view' || !reads(verb) || !isReadable(resource, access, answers) || output,
+      description: 'view grants every read of every resource that is neither access nor any answer, the machine’s included',
+      condition: ({ input: [role, resource, verb, access, answers, , gates], output }) =>
+        role !== 'view' || !reads(verb) || !isReadable(resource, access, answers, gates) || output,
     },
   },
 });

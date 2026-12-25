@@ -194,6 +194,10 @@ const TYPES: Readonly<Record<KeyKind, { is: (value: unknown) => boolean; said: s
     dollars: number,
     tokens: number,
     flag: { is: (v: unknown) => typeof v === 'boolean', said: 'true or false' },
+    gate: {
+      is: (v: unknown) => typeof v === 'boolean' || (typeof v === 'object' && !Array.isArray(v)),
+      said: 'true, or a map naming the role that answers it, such as { "role": "signer" }',
+    },
   };
 })();
 

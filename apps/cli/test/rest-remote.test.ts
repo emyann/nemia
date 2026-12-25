@@ -80,7 +80,7 @@ test("under a remote context, each verb reads and writes that context's store, p
   const made = await typed(['token', 'add', 'ci', '--user', 'owner', '--expires', '30d']);
   assert.match(
     made.out,
-    /token ci minted, for owner, holding admin, minted by owner, expires \d{4}-\d\d-\d\dT/,
+    /token ci minted, for owner, holding admin, system:gates, minted by owner, expires \d{4}-\d\d-\d\dT/,
     'a token with a user and an expiry',
   );
   assert.match((await typed(['token', 'ls'])).out, /^ci {2}.*, expires \d{4}-/m);

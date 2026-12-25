@@ -511,6 +511,7 @@ export const FACTORY_CONDITION_REASONS = [
   'Conflicts',
   'AccessKept',
   'AccessTaken',
+  'AccessHandsAGate',
   'AccessUnread',
 ] as const;
 

@@ -40,7 +40,8 @@ import { waitFiled } from '../wait-node/index.ts';
 import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
 
 /**
- * Whether a step's closeout waits for a person before anything after it is filed: its own `gate: true`, or a gate the run was started with.
+ * Whether a step's closeout waits for a person before anything after it is filed: its own `gate:`, whoever answers it, or a gate the run
+ * was started with.
  * @param step The step, its name and its `gate:`.
  * @param run The run, the gates it was started with among it.
  */

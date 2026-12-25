@@ -36,7 +36,7 @@ export const roleBindingsHandlers = readsBounded(Api, 'rolebindings', (handlers)
       answeredWriteIn(namespace, (s) => s.inRequest(roleBindingPut(s.caller, namespace, name, payload, query.dryRun === 'All'))),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(roleBindingRemove(namespace, name))),
+      answeredWriteIn(namespace, (s) => s.inRequest(roleBindingRemove(s.caller, namespace, name))),
     ),
 );
 
@@ -52,5 +52,5 @@ export const clusterRoleBindingsHandlers = readsBounded(Api, 'clusterrolebinding
     .handle('put', ({ params: { name }, payload, query }) =>
       answeredWrite((s) => s.inRequest(clusterRoleBindingPut(s.caller, name, payload, query.dryRun === 'All'))),
     )
-    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleBindingRemove(name)))),
+    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleBindingRemove(s.caller, name)))),
 );

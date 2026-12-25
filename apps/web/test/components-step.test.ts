@@ -2447,3 +2447,25 @@ test('Check offers a fold that reads all its check printed where the check was f
   const noTry = renderToStaticMarkup(createElement(Check, { check, read: null }));
   assert.ok(!noTry.includes('data-fold="check-output"'), noTry);
 });
+
+test('a gate that names a role is shown on in the step form, with its role, and saved unchanged it is sent whole', async () => {
+  const { StepForm } = await import('../src/components/step/StepForm.tsx');
+  const { UNSET, toPut } = await import('../src/lib/builder.ts');
+  const step = { name: 'plan', spec: { ...UNSET, gate: { role: 'signer' } }, body: 'Plan it.', own: null, schema: null };
+  const form = {
+    keys: [{ key: 'gate' as const, meaning: 'It waits for an approval.', kind: 'gate' as const, choices: ['true'], byHarness: null }],
+    defaultHarness: 'local',
+    harnesses: [],
+    roleKeys: [],
+    policyKeys: [],
+    agents: {},
+    remote: { prefix: 'a2a:', refuses: [] },
+  };
+  const none = () => undefined;
+  const drawn = renderToStaticMarkup(
+    createElement(StepForm, { step, steps: [step], form, schemas: [], refused: null, layers: null, update: none, onRemoved: none }),
+  );
+  assert.match(drawn, /<input[^>]*checked/);
+  assert.ok(drawn.includes('{ role: signer }'), drawn);
+  assert.deepEqual(toPut([step])[0]?.spec.gate, { role: 'signer' });
+});

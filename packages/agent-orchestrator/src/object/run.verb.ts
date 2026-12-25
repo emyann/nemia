@@ -4,6 +4,8 @@
  * (`judgedFields`), so the object and the list say a run alike. The board reads the object, and a step's tries and told layers at their
  * sub-resources, each its own read.
  */
+import type { RoleSubject } from 'objects';
+import { gateHoldersNow } from '../gate/answer.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import type { InputsWatchedBy } from '../rest/index.ts';
@@ -467,8 +469,11 @@ const runObjectOf = Effect.fnUntraced(function* (
   const told = (yield* dutyTelling([run]))({ id: run.id, ended, factory: run.factory });
   const cuts = isRepositoryRun(run) && run.isolate;
   const teardown = teardownOf({ ended, cuts, found: row?.found ?? null, duties: run.duties }, told);
-  const kept = { teardown, owes: owedBy(run.duties, ended), told };
-  return withDiskParts(yield* runObjectCore(run, at, reads), diskPartsOf(run, at.home, at.folder, reads.listed ?? false, kept));
+  const core = yield* runObjectCore(run, at, reads);
+  const roles = reads.listed ? [] : core.status.steps.flatMap(({ gate }) => (gate?.role === undefined ? [] : [gate.role.name]));
+  const holders = yield* gateHoldersNow(run, [...new Set(roles)]);
+  const kept = { teardown, owes: owedBy(run.duties, ended), holders, told };
+  return withDiskParts(core, diskPartsOf(run, at.home, at.folder, reads.listed ?? false, kept));
 });
 
 /** A digest of `value`, as every other kind's `resourceVersion` is taken (`valueVersion`). */
@@ -541,7 +546,8 @@ export const runObjectCore = Effect.fnUntraced(function* (
  * row), the duties of its factory's programs it owes (`owes`, off their rows), where its setup stands (`setup`, which looks for a
  * worktree only of a run still in play, a run that is over being read off its record), each step's files in a folder run's step folder
  * (`files`, `filesError`) and in its artifacts folder (`artifactsFolder`, which a list's item leaves out), and what the workflow folder
- * as it loads now says against the run (`warning`).
+ * as it loads now says against the run (`warning`); and who holds each role its gates name, by the bindings as they stand (`holders`),
+ * none on a list's item.
  */
 export type RunDiskParts = {
   readonly onDisk: RunStatus['onDisk'];
@@ -550,6 +556,7 @@ export type RunDiskParts = {
   readonly owes: RunStatus['owes'];
   readonly warning: RunStatus['warning'];
   readonly files: (step: string) => Pick<RunStepStatus, 'files' | 'filesError' | 'artifactsFolder'>;
+  readonly holders: ReadonlyMap<string, readonly RoleSubject[]>;
 };
 
 /** Whether two types are one. */
@@ -568,20 +575,21 @@ export const diskPartsHeld: Same<keyof RunDiskParts, InputsWatchedBy<'request'>>
  * @param folder The run's workflow folder as it loads now: its steps, or the warning of why it does not load.
  * @param listed Whether the object is a list's item, which reads no step's artifacts folder and lays no `artifactsFolder`.
  * @param kept What its rows say: where its teardown stands (`teardownOf`), null for a status recorded, which each read lays its own over;
- * what it owes (`owedBy`); and what its programs' duties are told against.
+ * what it owes (`owedBy`); who holds each role its gates name (`gateHoldersNow`); and what its programs' duties are told against.
  */
 export const diskPartsOf = (
   run: Run,
   home: string,
   folder: RunReading['folder'],
   listed: boolean,
-  kept: Pick<RunDiskParts, 'teardown' | 'owes'> & { readonly told: DutyTold },
+  kept: Pick<RunDiskParts, 'teardown' | 'owes' | 'holders'> & { readonly told: DutyTold },
 ) =>
   ({
     onDisk: onDiskOf(run, home),
     setup: (over) => setupOf(run, over ? () => true : fs.existsSync, kept.told),
     teardown: kept.teardown,
     owes: kept.owes,
+    holders: kept.holders,
     warning: folder.steps ? driftOf(run, folder.steps) : folder.warning,
     files: (step) => filesOf(run, home, step, listed),
   }) satisfies RunDiskParts;
@@ -604,7 +612,12 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
     owes: parts.owes,
     warning: parts.warning,
     files: laid.map(({ files }) => files),
+    ...(parts.holders.size > 0 && { holders: [...parts.holders] }),
   });
+  const gateWith = (gate: RunStepStatus['gate']) => {
+    const held = gate?.role && parts.holders.get(gate.role.name);
+    return gate?.role && held ? { ...gate, role: { ...gate.role, holders: held } } : gate;
+  };
   return {
     ...object,
     metadata: { ...object.metadata, resourceVersion },
@@ -615,7 +628,7 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
       teardown: parts.teardown,
       owes: parts.owes,
       warning: parts.warning,
-      steps: laid.map(({ step, files }) => ({ ...step, ...files })),
+      steps: laid.map(({ step, files }) => ({ ...step, gate: gateWith(step.gate), ...files })),
     },
   };
 };

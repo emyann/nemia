@@ -7,6 +7,7 @@
  * and each harness's block against the words the runtime gives
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
+import { gateRoleRefusals, handedGateRefusals } from './gate-roles.ts';
 import { besideRefusals } from './beside-step.ts';
 import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../harness/harness.ts';
@@ -334,11 +335,10 @@ const rolesShipped = (folder: ReadFolder) => new Set(foldersOf(folder.files, 'ro
 
 /**
  * What a document of access (`roles/`, `rolebindings/`, `clusterrolebindings/`) breaks beyond its envelope and its spec's shape (the
- * store's, `accessSpecRefusals`): a subject that names a namespace, which a template's cannot (its subjects are its factory's), and a
- * RoleBinding's Role the template does not carry.
+ * store's, `accessSpecRefusals`): a subject that names a namespace, which a template's cannot (its subjects are its factory's), a
+ * RoleBinding's Role the template does not carry, and a binding to a role that answers a gate which names one.
  */
 function accessRefusals(folder: ReadFolder) {
-  const roles = rolesShipped(folder);
   return [...folder.documents].flatMap(([file, doc]) => {
     const kind = documentFile(file, folder.name)?.kind;
     if (kind !== 'Role' && kind !== 'RoleBinding' && kind !== 'ClusterRoleBinding') return [];
@@ -355,12 +355,13 @@ function accessRefusals(folder: ReadFolder) {
         });
     });
     const ref = isMap(spec.roleRef) ? spec.roleRef : {};
-    if (kind === 'RoleBinding' && ref.kind === 'Role' && typeof ref.name === 'string' && !roles.has(ref.name))
+    if (kind === 'RoleBinding' && ref.kind === 'Role' && typeof ref.name === 'string' && !rolesShipped(folder).has(ref.name))
       refusals.push({
         file,
         at: ['spec', 'roleRef', 'name'],
         message: `spec.roleRef.name is ${ref.name}, no role of roles/: carry roles/${ref.name}/role.yaml, or bind a ClusterRole there is.`,
       });
+    refusals.push(...handedGateRefusals(file, ref, folder));
     return refusals;
   });
 }
@@ -487,6 +488,7 @@ function stepRefusals(folder: ReadFolder, held: Held) {
         ...siblingRefusals(step.file, [], checked, names),
         ...wordRefusals(step.file, [], checked),
         ...valueRefusals(step),
+        ...gateRoleRefusals(step, folder),
         ...blockRefusals(step, harness),
         ...besideRefusals(folder, step, workflow),
         ...skillRefusals(step.file, ['skills'], listOf(step.keys.skills), held),

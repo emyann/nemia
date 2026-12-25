@@ -133,7 +133,10 @@ test('the list names each standing token by its user and the roles bound to it, 
   const { tokens } = (await listed.json()) as TokenList;
   const byName = new Map<string, Token>(tokens.map((t) => [t.name, t]));
   assert.equal(byName.get('tokens-laptop')?.user, 'owner');
-  assert.deepEqual(byName.get('tokens-laptop')?.userRoles, [{ kind: 'ClusterRole', name: 'admin' }]);
+  assert.deepEqual(byName.get('tokens-laptop')?.userRoles, [
+    { kind: 'ClusterRole', name: 'admin' },
+    { kind: 'ClusterRole', name: 'system:gates' },
+  ]);
   assert.equal(byName.get('tokens-ops')?.user, 'operator');
   assert.deepEqual(byName.get('tokens-ops')?.userRoles, [{ kind: 'ClusterRole', name: 'admin' }]);
   for (const t of tokens) assert.ok(!('token' in t), `${t.name}: no token in the list`);

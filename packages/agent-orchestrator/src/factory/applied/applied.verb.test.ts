@@ -34,6 +34,7 @@ import { FactoryDoor } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { Effect, Fiber, PubSub } from 'effect';
 import { StoreWrites } from '../../pace/pace.store.ts';
+import { gateRolesJudged } from '../../workflows/gate-roles.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { engineOf } from '../../runtime-client.ts';
@@ -696,6 +697,41 @@ describe("the controller keeps the access a template ships equal to the factory'
     fs.rmSync(path.dirname(file), { recursive: true });
     await reconciled(templated('keeper'));
     assert.equal(await roleOf('keeper', 'reader'), undefined, 'a file the tree ships no more removes its record');
+  });
+
+  test('the tree hands no gate to anyone: a binding to a role that answers one is left out, and so is a bound role that comes to', async () => {
+    vi.spyOn(console, 'log');
+    const signs = { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] };
+    const { dir, repo } = template();
+    planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
+    planted(dir, 'rolebindings/readers/rolebinding.yaml', 'RoleBinding', 'readers', {
+      roleRef: { kind: 'Role', name: 'reader' },
+      subjects: [{ kind: 'Agent', name: 'reviewer' }],
+    });
+    await apply('signed', dir, repo, '--set', 'budget=7');
+    assert.equal(accessOf(await reconciled(templated('signed')))?.status, 'True');
+    const tree = treeDir(ROOT, 'signed');
+    planted(tree, 'roles/signer/role.yaml', 'Role', 'signer', { rules: [signs] });
+    planted(tree, 'rolebindings/signers/rolebinding.yaml', 'RoleBinding', 'signers', {
+      roleRef: { kind: 'Role', name: 'signer' },
+      subjects: [{ kind: 'Agent', name: 'reviewer' }],
+    });
+    planted(tree, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE, signs] });
+    const gated = (role: string) =>
+      Effect.runPromise(
+        Effect.result(Effect.provideService(gateRolesJudged('signed', 'dev', [{ name: 'plan', gate: { role } }]), StoreRoot, ROOT)),
+      );
+    assert.deepEqual(
+      [(await gated('signer'))._tag, (await gated('nobody'))._tag],
+      ['Success', 'Failure'],
+      'a role of the tree not applied yet counts',
+    );
+    const access = accessOf(await reconciled(templated('signed')));
+    assert.deepEqual([access?.status, access?.reason], ['False', 'AccessHandsAGate']);
+    for (const named of ['signers', 'reader']) assert.ok(access?.message?.includes(named), named);
+    assert.deepEqual((await roleOf('signed', 'signer'))?.spec.rules, [signs], 'a role nobody is bound to is written');
+    assert.equal(await door((d) => d.bindings.read('signed', 'signers')), undefined);
+    assert.deepEqual((await roleOf('signed', 'reader'))?.spec.rules, [RULE], 'the bound role is not rewritten');
   });
 
   test("a person's write over a record the template keeps is refused, and a person's record of a shipped name stands, said taken", async () => {

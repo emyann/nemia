@@ -6,9 +6,8 @@
  * written to is the door's: nothing here writes the disk.
  */
 import { Result, Schema } from 'effect';
-import type { AccessKind } from '../../contracts/access-applied.contract.ts';
-import type { AccessDocument } from '../role/index.ts';
-import { ClusterRoleBindingSpec, refusedIn, RoleBindingSpec, RoleSpec } from 'objects';
+import { refusedIn } from 'objects';
+import { ACCESS_SPECS } from '../role/tree-access.store.ts';
 import type { ModelLists } from '../workflow/index.ts';
 import { SHIPPED_PLACE_NEEDS } from '../place/place.ts';
 import fs from 'node:fs';
@@ -95,66 +94,6 @@ function lineOf(parsed: Parsed, at: ReadonlyArray<string | number>) {
   }
   return {} satisfies { line?: number; col?: number } as { line?: number; col?: number };
 }
-
-/** What reading YAML gives: why it does not parse, or its data. */
-type YamlRead = { why: string; data?: undefined } | { why?: undefined; data: unknown };
-
-/**
- * The YAML in `text` as plain data, or why it does not parse: how the tree of a factory's access is read.
- * @param text The file's text.
- */
-function yamlDataOf(text: string) {
-  try {
-    return { data: parse(text) as unknown } satisfies YamlRead as YamlRead;
-  } catch (err) {
-    return { why: err instanceof Error ? err.message : String(err) } satisfies YamlRead as YamlRead;
-  }
-}
-
-/** Where each kind of access sits in a factory's tree, and the Schema of its spec. */
-const ACCESS_FILES = [
-  { kind: 'Role', holder: 'roles', leaf: 'role.yaml' },
-  { kind: 'RoleBinding', holder: 'rolebindings', leaf: 'rolebinding.yaml' },
-  { kind: 'ClusterRoleBinding', holder: 'clusterrolebindings', leaf: 'clusterrolebinding.yaml' },
-] as const;
-
-/** What reading one access document gives: why it does not read, or its spec. */
-type SpecRead = { why: string; spec?: undefined } | { why?: undefined; spec: unknown };
-
-/** The spec of the document `file` of `tree` as `kind`'s Schema decodes it, or why it does not read. */
-function accessSpecIn(tree: string, file: string, kind: AccessKind) {
-  const text = yamlDataOf(fs.readFileSync(path.join(tree, file), 'utf8'));
-  if (text.why !== undefined) return { why: text.why } satisfies SpecRead as SpecRead;
-  const doc = text.data as { spec?: unknown } | null;
-  const decoded = Schema.decodeUnknownResult(ACCESS_SPECS[kind])(doc?.spec);
-  return (Result.isFailure(decoded)
-    ? { why: `its spec is not what a ${kind} holds` }
-    : { spec: decoded.success }) satisfies SpecRead as SpecRead;
-}
-
-/**
- * The documents of access a factory's tree `tree` holds (`roles/<name>/role.yaml`, `rolebindings/<name>/rolebinding.yaml`,
- * `clusterrolebindings/<name>/clusterrolebinding.yaml`), each spec decoded by objects' Schema for its kind; or the first file that does
- * not read, and why.
- * @param tree The factory's tree folder.
- */
-export function accessIn(tree: string) {
-  const documents: AccessDocument[] = [];
-  for (const { kind, holder, leaf } of ACCESS_FILES) {
-    const dir = path.join(tree, holder);
-    const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
-    for (const name of names.filter((n) => fs.existsSync(path.join(dir, n, leaf)))) {
-      const file = `${holder}/${name}/${leaf}`;
-      const read = accessSpecIn(tree, file, kind);
-      if (read.why !== undefined) return { unread: file, why: read.why };
-      documents.push({ kind, name, spec: read.spec });
-    }
-  }
-  return { documents };
-}
-
-/** The Schema of the spec each kind of access document holds: objects' own, which the Role door decodes a write by. */
-const ACCESS_SPECS = { Role: RoleSpec, RoleBinding: RoleBindingSpec, ClusterRoleBinding: ClusterRoleBindingSpec } as const;
 
 /**
  * Each access document (`roles/`, `rolebindings/`, `clusterrolebindings/`) of `folder` whose spec objects' Schema for its kind

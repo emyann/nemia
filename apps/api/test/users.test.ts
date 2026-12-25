@@ -76,7 +76,7 @@ test('REFUSED 403 ungranted: a user bound to view mints no token and lists none'
   assert.equal(await reasonOf(list), 'Ungranted');
 });
 
-test('the owner lists the users: owner under the admin role, and the user a token signs in with that token by name, never its value', async () => {
+test('the owner lists the users: owner under the admin role and the one that answers every gate, and the user a token signs in with that token by name, never its value', async () => {
   const minted = await send('POST', '/api/tokens', PERSON_TOKEN, { name: 'users-listed-token', user: 'users-listed' });
   assert.equal(minted.status, 201);
   const secret = ((await minted.json()) as { token: string }).token;
@@ -86,7 +86,10 @@ test('the owner lists the users: owner under the admin role, and the user a toke
   assert.equal(text.includes(secret), false);
   const list = JSON.parse(text) as UserList;
   const owner = list.items.find((item) => item.metadata.name === 'owner');
-  assert.deepEqual(owner?.status.roles, [{ kind: 'ClusterRole', name: 'admin' }]);
+  assert.deepEqual(owner?.status.roles, [
+    { kind: 'ClusterRole', name: 'admin' },
+    { kind: 'ClusterRole', name: 'system:gates' },
+  ]);
   const listed = list.items.find((item) => item.metadata.name === 'users-listed');
   assert.deepEqual(
     listed?.status.tokens.map((t) => t.name),
@@ -205,4 +208,38 @@ test('the built-in binding system:owner is listed, binding admin to the user own
   const binding = (await res.json()) as { spec: { roleRef: { name: string }; subjects: Array<{ kind: string; name: string }> } };
   assert.equal(binding.spec.roleRef.name, 'admin');
   assert.deepEqual(binding.spec.subjects, [{ kind: 'User', name: 'owner' }]);
+});
+
+test('REFUSED: an admin user takes no role a gate names: it writes, replaces and removes no access that answers one, and mints no holder a token', async () => {
+  const answers = [{ resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] }];
+  const roles = '/api/namespaces/default/roles';
+  const bindings = '/api/namespaces/default/rolebindings';
+  const to = (user: string, role = 'users-signer') => ({ roleRef: { kind: 'Role', name: role }, subjects: [{ kind: 'User', name: user }] });
+  assert.equal((await send('PUT', `${roles}/users-signer`, PERSON_TOKEN, { rules: answers })).status, 200);
+  assert.equal((await send('PUT', '/api/clusterroles/users-signer', PERSON_TOKEN, { rules: answers })).status, 200);
+  assert.equal((await send('PUT', `${bindings}/users-signers`, PERSON_TOKEN, to('users-holder'))).status, 200);
+  const cluster = (name: string) => ({ ...to('users-admin'), roleRef: { kind: 'ClusterRole', name } });
+  const viewed = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: 'users-holder' }] };
+  for (const [method, url, body] of [
+    ['POST', '/api/tokens', { name: 'users-for-holder', user: 'users-holder' }],
+    ['PUT', `${bindings}/users-self`, to('users-admin')],
+    ['PUT', '/api/clusterrolebindings/users-self', cluster('users-signer')],
+    ['PUT', '/api/clusterrolebindings/users-self', cluster('system:gates')],
+    ['PUT', `${roles}/users-other`, { rules: answers }],
+    ['PUT', '/api/clusterroles/users-other', { rules: answers }],
+    ['PUT', `${bindings}/users-signers`, viewed],
+    ['PUT', `${roles}/users-signer`, { rules: [] }],
+    ['DELETE', `${bindings}/users-signers`, undefined],
+    ['DELETE', `${roles}/users-signer`, undefined],
+    ['DELETE', '/api/clusterroles/users-signer', undefined],
+  ] as const) {
+    const res = await send(method, url, ADMIN, body);
+    assert.equal(res.status, 403, `${method} ${url}`);
+    assert.equal(await reasonOf(res), 'Escalates', `${method} ${url}`);
+  }
+  assert.equal((await send('PUT', `${bindings}/users-plain`, ADMIN, viewed)).status, 200);
+  assert.equal((await send('DELETE', `${bindings}/users-plain`, ADMIN)).status, 200, 'any other binding is theirs to remove');
+  const holder = userToken('users-holder-token', 'users-holder', 'admin');
+  assert.equal((await send('PUT', `${bindings}/users-next`, holder, to('users-heir'))).status, 200, 'a holder hands it on');
+  assert.equal((await send('DELETE', `${bindings}/users-signers`, PERSON_TOKEN)).status, 200, 'and the owner takes it back');
 });

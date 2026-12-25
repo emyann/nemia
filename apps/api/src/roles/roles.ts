@@ -36,7 +36,9 @@ export const rolesHandlers = readsBounded(Api, 'roles', (handlers) =>
     .handle('put', ({ params: { namespace, name }, payload, query }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(rolePut(s.caller, namespace, name, payload, query.dryRun === 'All'))),
     )
-    .handle('delete', ({ params: { namespace, name } }) => answeredWriteIn(namespace, (s) => s.inRequest(roleRemove(namespace, name)))),
+    .handle('delete', ({ params: { namespace, name } }) =>
+      answeredWriteIn(namespace, (s) => s.inRequest(roleRemove(s.caller, namespace, name))),
+    ),
 );
 
 export const clusterRolesHandlers = readsBounded(Api, 'clusterroles', (handlers) =>
@@ -51,5 +53,5 @@ export const clusterRolesHandlers = readsBounded(Api, 'clusterroles', (handlers)
     .handle('put', ({ params: { name }, payload, query }) =>
       answeredWrite((s) => s.inRequest(clusterRolePut(s.caller, name, payload, query.dryRun === 'All'))),
     )
-    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleRemove(name)))),
+    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleRemove(s.caller, name)))),
 );

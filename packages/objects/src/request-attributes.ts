@@ -330,8 +330,18 @@ export const ruleVocabularyOf = (table: Readonly<Record<string, RequestAttribute
   return [...found].map(([resource, verbs]) => ({ resource, verbs: RESOURCE_VERBS.filter((verb) => verbs.has(verb)) }));
 };
 
-/** Each resource a rule may name, with its verbs: `ruleVocabularyOf` of the table. */
-export const RULE_VOCABULARY = ruleVocabularyOf();
+/**
+ * What answers a gate that names a role, by that role's name in a rule's `resourceNames`: a permission of the vocabulary no endpoint
+ * serves, as Kubernetes' `approve` on `signers`, judged where a run's step is approved or sent back. No built-in role for people grants
+ * it, `admin` included; the built-in `system:gates` grants it, on every gate, to the user `owner` alone.
+ */
+export const GATE_RESOURCES: readonly string[] = ['gates/answer'];
+
+/** Each resource a rule may name, with its verbs: `ruleVocabularyOf` of the table, then what answers a gate, which no endpoint serves. */
+export const RULE_VOCABULARY = [
+  ...ruleVocabularyOf(),
+  ...GATE_RESOURCES.map((resource) => ({ resource, verbs: ['create'] as ResourceVerb[] })),
+];
 
 /**
  * What answers what waits on a person, each a resource as a rule writes it: a step approved or tried again, a proposal approved or

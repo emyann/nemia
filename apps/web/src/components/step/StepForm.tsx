@@ -170,9 +170,7 @@ function KeyInput({
   update: DraftUpdate;
 }) {
   const { key, kind, meaning } = field;
-  const inherited = step.own !== null && form.roleKeys.includes(key) && !step.own.keys.includes(key);
-  const value = inherited ? (Array.isArray(step.spec[key]) ? [] : null) : step.spec[key];
-  const given = inherited ? givenText(key, step.spec[key], step.spec.agent) : null;
+  const { value, given } = ownValueOf(step, form, key);
   const set = <K extends keyof WorkflowStepSpec>(k: K, v: WorkflowStepSpec[K]) => update((all) => setKey(all, step.name, k, v, form));
   const harness = step.spec.harness ?? form.defaultHarness;
   const unset = value === null || (Array.isArray(value) && value.length === 0);
@@ -295,9 +293,11 @@ function KeyInput({
     case 'flag':
       control = <FlagKey field={field} value={value as boolean | null} given={given} onFlag={(v) => set(key, v as never)} />;
       break;
+    case 'gate':
+      control = <GateKey field={field} value={value as WorkflowStepSpec['gate']} onGate={(v) => set(key, v as never)} />;
+      break;
     case 'schema':
       control = <SchemaInput form={form} label={key} step={step} schemas={schemas} update={update} given={given} />;
-      break;
   }
 
   return (
@@ -305,6 +305,29 @@ function KeyInput({
       {control}
       <Meaning>{meaning}</Meaning>
     </div>
+  );
+}
+
+/**
+ * The `gate` key's control: a box, on for a gate in either form. A gate that names a role says it, and keeps it until the box is cleared:
+ * the role is written in the step's file.
+ */
+function GateKey({
+  field,
+  value,
+  onGate,
+}: {
+  field: KeyField;
+  value: WorkflowStepSpec['gate'];
+  onGate: (value: WorkflowStepSpec['gate']) => void;
+}) {
+  const said = value !== null && value !== true ? `{ role: ${value.role} }` : field.choices![0];
+  return (
+    <Checkbox isSelected={value !== null} onChange={(checked) => onGate(checked ? true : null)}>
+      <span className="font-mono text-body-small wrap-anywhere">
+        {field.key}: {said}
+      </span>
+    </Checkbox>
   );
 }
 
@@ -364,6 +387,13 @@ function StepSkills({
   );
 }
 
+/** What the step itself sets of `key`, and, where its agent gives it instead, what that is in words (`givenText`). */
+function ownValueOf(step: DraftStep, form: KeyForm, key: keyof WorkflowStepSpec) {
+  const held = step.spec[key];
+  if (step.own === null || !form.roleKeys.includes(key) || step.own.keys.includes(key)) return { value: held, given: null };
+  return { value: Array.isArray(held) ? [] : null, given: givenText(key, held, step.spec.agent) };
+}
+
 /** A value a step's agent gives it, as its field shows it in place of none: `opus — implementer's`, or that the agent sets none either. */
 function givenText(key: keyof WorkflowStepSpec, value: WorkflowStepSpec[keyof WorkflowStepSpec], agent: string | null) {
   if (value === null || (Array.isArray(value) && !value.length)) return `not set — nor by ${agent}`;
@@ -371,7 +401,9 @@ function givenText(key: keyof WorkflowStepSpec, value: WorkflowStepSpec[keyof Wo
     ? value.join(', ')
     : key === 'context' && typeof value === 'number'
       ? contextText(value)
-      : String(value);
+      : typeof value === 'object' && 'role' in value
+        ? `{ role: ${value.role} }`
+        : String(value);
   return `${text} — ${agent}'s`;
 }
 

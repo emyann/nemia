@@ -39,11 +39,15 @@ import { FactoryName } from '../factory/factory.model.ts';
 import { ownAgentRefusal } from '../factory/wiring/own-agent.store.ts';
 import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
+import type { ProposalCaller } from '../caller/index.ts';
+import { rulesOfRoleRef } from '../role/role-ref.store.ts';
+import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import { fillsOf } from '../factory/factory.ts';
+import { gateRolesJudged } from '../workflows/gate-roles.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { settingsJudged, type SettingsSent } from '../factory/settings/judged.verb.ts';
 import { proposedAt } from '../propose/settings.verb.ts';
@@ -126,6 +130,17 @@ const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: 
       );
 
 /**
+ * What a write of a proposal's object is judged by beside the store: the tree whose agents a Workflow is judged against (`against`; absent,
+ * the factory's tree), the Roles the same proposal writes (`beside`), and who approved it (`approver`), whom a write of access is judged
+ * for; absent where nobody is known, who holds no gate's role.
+ */
+export type WriteGiven = {
+  readonly against?: readonly Entry[] | undefined;
+  readonly beside?: readonly RoleSpec[];
+  readonly approver?: ProposalCaller | undefined;
+};
+
+/**
  * A Workflow of the factory's tree written or removed. Its page, WORKFLOW.md, is written as the api's write writes it
  * (`workflowPageOf`): each of its
  * `description`, `needs` and `body` as given and each left out kept, so a Workflow read as served and proposed back writes it byte
@@ -134,7 +149,7 @@ const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: 
  * agents and the hires of `against` where it is given (`agentsFoundIn`, the wiring its `factory.json` holds), the tree an
  * upgrade composes, else against the factory's tree and its hires.
  */
-const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, against?: readonly Entry[]) =>
+const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, { against, beside }: WriteGiven) =>
   Effect.gen(function* () {
     const name = object.metadata.name;
     const holder = yield* treeDir(place.home, factory, 'workflows');
@@ -151,6 +166,7 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
     }
     const spec = object.spec as WorkflowWriteSpec;
     const page = workflowPageOf(dir, spec);
+    yield* gateRolesJudged(factory, name, spec.nodes, beside);
     yield* agentsFoundIn(
       against,
       door.write(
@@ -267,10 +283,23 @@ const libraryAddWritten = (factory: string, object: ProposedObject) =>
     return uncounted(object);
   });
 
-/** A Role or a RoleBinding of the factory written or removed through the Role door: the approval already judged who may. */
-const accessWritten = (factory: string, object: ProposedObject) =>
+/**
+ * A Role or a RoleBinding of the factory written or removed through the Role door. The approval already judged who may; what the object
+ * does to a gate that names a role is judged again as it is written (`accessGatesJudged`), since a role may have been given a gate
+ * meanwhile.
+ */
+const accessWritten = (factory: string, object: ProposedObject, approver: ProposalCaller | undefined) =>
   Effect.gen(function* () {
     const door = yield* RoleDoor;
+    const { name } = object.metadata;
+    const kind = object.kind === 'Role' ? 'Role' : 'RoleBinding';
+    const rules =
+      verbOf(object) === 'delete'
+        ? []
+        : kind === 'Role'
+          ? (object.spec as RoleSpec).rules
+          : ((yield* rulesOfRoleRef(door, factory, (object.spec as RoleBindingSpec).roleRef)) ?? []);
+    yield* accessGatesJudged(approver ?? null, factory, { kind, name, rules });
     const collection = object.kind === 'Role' ? door.roles : door.bindings;
     if (verbOf(object) === 'delete') yield* collection.remove(factory, object.metadata.name, 'user');
     else {
@@ -313,13 +342,13 @@ const factoryWritten = (place: ProposalPlace, factory: string, object: ProposedO
  * @param place Where the proposal is read and applied: the store's root.
  * @param factory The factory's name.
  * @param object The object the proposal names, written by its kind: a workflow, an agent, a skill, a hire, a server or the factory.
- * @param against The tree whose agents a Workflow is judged against; absent, the factory's tree.
+ * @param given What the write is judged by beside the store: `WriteGiven`.
  */
-export const objectWritten = (place: ProposalPlace, factory: string, object: ProposedObject, against?: readonly Entry[]) => {
+export const objectWritten = (place: ProposalPlace, factory: string, object: ProposedObject, given: WriteGiven = {}) => {
   const written = (() => {
     switch (object.kind) {
       case 'Workflow':
-        return workflowWritten(place, factory, object, against);
+        return workflowWritten(place, factory, object, given);
       case 'Agent':
         return agentWritten(place, factory, object);
       case 'Skill':
@@ -334,7 +363,7 @@ export const objectWritten = (place: ProposalPlace, factory: string, object: Pro
         return libraryAddWritten(factory, object);
       case 'Role':
       case 'RoleBinding':
-        return accessWritten(factory, object);
+        return accessWritten(factory, object, given.approver);
     }
   })();
   return Effect.provideService(written, StoreRoot, place.home);

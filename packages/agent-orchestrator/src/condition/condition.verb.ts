@@ -32,20 +32,8 @@ import { tryOf, type Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
+import { CallerGiven } from '../caller/caller.model.ts';
 import { conditionSaidRefusal, conditionWriteRefusal } from './condition.ts';
-
-/** Who writes: a user by its name, or an agent by a session's token (its run and step). */
-export const ConditionCaller = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal('user'), name: Schema.String, token: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
-  Schema.Struct({
-    kind: Schema.Literal('agent'),
-    agent: Schema.String,
-    holds: Schema.optionalKey(Schema.Literals(['agent', 'step', 'program'])),
-    factory: Schema.NullOr(Schema.String),
-    run: Schema.optionalKey(Schema.NullOr(Schema.String)),
-    step: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  }),
-]);
 
 /**
  * What the program `agent` of the factory `factory` declares of the conditions it writes: which (`writes:`), and the states it gives them
@@ -208,7 +196,7 @@ export const ConditionInput = Schema.Struct({
   reason: Schema.optionalKey(ConditionReason),
   subject: Schema.optionalKey(Schema.String),
   link: Schema.optionalKey(Schema.String),
-  caller: ConditionCaller,
+  caller: CallerGiven,
 });
 export type ConditionInput = typeof ConditionInput.Type;
 

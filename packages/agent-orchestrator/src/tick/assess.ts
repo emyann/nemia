@@ -18,7 +18,7 @@ import { closeoutRefusals } from '../question/index.ts';
 import type { Verdict } from '../check/index.ts';
 import { roundsDue } from '../round/round.ts';
 import { nodeFate } from '../route/index.ts';
-import { answeredRoute, routedWords } from '../route/routed/index.ts';
+import { routeTaken, routedWords } from '../route/routed/index.ts';
 import type { RunStatusWord } from 'objects';
 import { hasStarted } from '../wait/wait.ts';
 import { needsWaited, type NeedHeld, type NeedWaited } from '../needs/index.ts';
@@ -268,7 +268,7 @@ const dueNodeOf = ({ steps, run, signedOff }: AssessRead, gate: { step: string }
   behind: steps.filter((s) => hasGate(s, run) && downstreamOf(steps, s.name).has(name)).map((s) => s.name),
 });
 
-/** What a node's route and its parents' words make of it (`nodeFate`): the route its condition answered, off the run's closeouts. */
+/** What a node's route and its parents' words make of it (`nodeFate`): the route its condition took, off its closeouts. */
 function fateOf(
   step: StepSpec,
   steps: readonly StepSpec[],
@@ -277,8 +277,7 @@ function fateOf(
   wordOf: (name: string) => StepStatus,
 ) {
   const condition = conditionOf(step, steps);
-  const answered = condition ? answeredRoute(condition, run, closeoutOf, wordOf, steps) : undefined;
-  const taken = answered?.kind === 'route' ? answered.route : undefined;
+  const taken = condition ? routeTaken(condition, run, closeoutOf, wordOf, steps) : undefined;
   return nodeFate(condition ? routesTo(condition, step.name) : undefined, taken, step.after.map(wordOf));
 }
 

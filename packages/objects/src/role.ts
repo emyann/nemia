@@ -2,8 +2,9 @@
  * Roles and their bindings, Kubernetes' RBAC as Nemia serves it before anything judges a request: a `Role` and a `RoleBinding` in a
  * factory's namespace, a `ClusterRole` and a `ClusterRoleBinding` store-wide, four kinds because a Kubernetes object is either namespaced
  * or not, and discovery says each kind's scope. A role is rules, which only add: there is no deny. A binding names a role (`roleRef`) and
- * its subjects, each an agent, one step of a workflow, or a program. Written by the person alone; Nemia ships three ClusterRoles, `view`,
- * `edit` and `admin`, served read-only.
+ * its subjects, each an agent, one step of a workflow, or a program. Written by the person alone; Nemia ships three ClusterRoles for
+ * people, `view`, `edit` and `admin`, served read-only. `admin` grants every request but one: answering a gate that names a role, which a
+ * rule on `gates/answer` grants by the role's name (`GATE_RESOURCES`).
  *
  * Beside each, its list and the body a write is sent. Plain Schemas of JSON, as every object of this package is.
  */
@@ -142,7 +143,8 @@ export type ClusterRoleList = typeof ClusterRoleList.Type;
 
 /**
  * The name of the user that holds everything: an in-process program is this user, and so is any standing token minted for it. Its power
- * is the built-in ClusterRoleBinding `system:owner`, which binds `admin` to it, as Kubernetes binds `cluster-admin` to `system:masters`.
+ * is the built-in ClusterRoleBinding `system:owner`, which binds `admin` to it, as Kubernetes binds `cluster-admin` to `system:masters`,
+ * and beside it `system:gates`, which lets it answer every gate that names a role, since `admin` does not.
  */
 export const OWNER_USER = 'owner';
 

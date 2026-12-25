@@ -5,7 +5,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES, RULE_VOCABULARY } from 'objects';
+import { ACCESS_RESOURCES, ANSWER_RESOURCES, GATE_RESOURCES, MACHINE_RESOURCES, RULE_VOCABULARY } from 'objects';
 import {
   BUILTIN_ROLE_NAMES,
   DISCOVERY_NAME,
@@ -28,7 +28,15 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
     const expected = RULE_VOCABULARY.flatMap((entry) =>
       entry.verbs
         .filter((verb) =>
-          builtinGrants(role.metadata.name as 'view', entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES),
+          builtinGrants(
+            role.metadata.name as 'view',
+            entry.resource,
+            verb,
+            ACCESS_RESOURCES,
+            ANSWER_RESOURCES,
+            MACHINE_RESOURCES,
+            GATE_RESOURCES,
+          ),
         )
         .map((verb) => `${entry.resource} ${verb}`),
     ).sort();

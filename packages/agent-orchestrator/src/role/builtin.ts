@@ -6,6 +6,7 @@
 import {
   ACCESS_RESOURCES,
   ANSWER_RESOURCES,
+  GATE_RESOURCES,
   MACHINE_RESOURCES,
   OWNER_USER,
   RULE_VOCABULARY,
@@ -20,8 +21,9 @@ import type { AdminAlone, BuiltinGrants, BuiltinRoleName } from '../../contracts
 export const BUILTIN_ROLE_NAMES: readonly BuiltinRoleName[] = ['view', 'edit', 'admin'];
 
 /**
- * Whether the built-in role `role` grants `verb` on `resource`: `admin` everything; `edit` everything but what grants or reveals access,
- * what answers what waits on a person and the writes of the machine; `view` the reads of the rest.
+ * Whether the built-in role `role` grants `verb` on `resource`: none the answer of a gate that names a role; `admin` everything else;
+ * `edit` everything but what grants or reveals access, what answers what waits on a person and the writes of the machine; `view` the reads
+ * of the rest.
  * @param role The built-in role.
  * @param resource A resource as a rule writes it: a plural, or `<plural>/<sub-resource>`.
  * @param verb One of the seven verbs.
@@ -29,8 +31,10 @@ export const BUILTIN_ROLE_NAMES: readonly BuiltinRoleName[] = ['view', 'edit', '
  * @param answers The resources that answer what waits on a person, each matched whole.
  * @param machine The resources that act on the machine outside every factory, each a plural covering its sub-resources: only
  * `admin` writes them.
+ * @param gates The resources that answer a gate that names a role, each matched whole.
  */
-export const builtinGrants: BuiltinGrants = (role, resource, verb, access, answers, machine) => {
+export const builtinGrants: BuiltinGrants = (role, resource, verb, access, answers, machine, gates) => {
+  if (gates.includes(resource)) return false;
   if (role === 'admin') return true;
   if (isUnder(resource, access) || answers.includes(resource)) return false;
   const reads = verb === 'get' || verb === 'list' || verb === 'watch';
@@ -61,7 +65,7 @@ export const adminAlone: AdminAlone = (resource, verb, access, machine) =>
 const rulesOf = (role: BuiltinRoleName) =>
   RULE_VOCABULARY.flatMap((entry) => {
     const verbs = entry.verbs.filter((verb) =>
-      builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES),
+      builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES, GATE_RESOURCES),
     );
     return verbs.length === 0 ? [] : [{ resources: [entry.resource], resourceNames: [], verbs } satisfies RoleRule];
   });
@@ -82,15 +86,26 @@ const DISCOVERY_RULES = [
  * (`system:instructions-review`). */
 const INSTRUCTIONS_REVIEW_NAME = 'system:instructions-review';
 
+/** The name of the built-in ClusterRole and ClusterRoleBinding by which the user `owner` answers every gate that names a role
+ * (`system:gates`): a hold of its own, since `admin` grants none. */
+export const GATES_NAME = 'system:gates';
+
+/** What `system:gates` grants: answering every gate that names a role, whichever the role. */
+const GATES_RULES = [{ resources: [...GATE_RESOURCES], resourceNames: [], verbs: ['create'] }] satisfies readonly RoleRule[];
+
 /** The built-in roles served beside `view`, `edit` and `admin`: their names, held for Nemia. */
-export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME];
+export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME, GATES_NAME];
 
 /**
- * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery`, with origin `builtin`.
+ * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery` and `system:gates`, with origin `builtin`.
  * @param at The time they are said to have been made: the one the caller fixes, so the objects do not change between reads.
  */
 export const builtinClusterRoles = (at: string) =>
-  [...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })), { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] }].map(
+  [
+    ...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })),
+    { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] },
+    { name: GATES_NAME, rules: [...GATES_RULES] },
+  ].map(
     ({ name, rules }) =>
       ({
         apiVersion: API_VERSION,
@@ -149,9 +164,9 @@ export const OWNER_BINDING_NAME = 'system:owner';
 
 /**
  * The built-in ClusterRoleBindings: `system:owner`, which binds `admin` to the user `owner`, so the owner is granted as any user is, by a
- * binding; and `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
- * binds its `system:discovery` to `system:authenticated`. No built-in binding names an agent: Nemia is bound as any agent is, in each
- * factory.
+ * binding; `system:gates`, which lets the user `owner` answer every gate that names a role; and `system:discovery`, which grants the role
+ * of that name to the group of every caller, as Kubernetes binds its `system:discovery` to `system:authenticated`. No built-in binding
+ * names an agent: Nemia is bound as any agent is, in each factory.
  * @param at The time they are said to have been made.
  */
 export const builtinClusterRoleBindings = (at: string) =>
@@ -162,6 +177,16 @@ export const builtinClusterRoleBindings = (at: string) =>
       metadata: { name: OWNER_BINDING_NAME, creationTimestamp: at, resourceVersion: '0' },
       spec: {
         roleRef: { kind: 'ClusterRole', name: 'admin' },
+        subjects: [{ kind: 'User', name: OWNER_USER }],
+      },
+      status: { origin: 'builtin' },
+    },
+    {
+      apiVersion: API_VERSION,
+      kind: 'ClusterRoleBinding',
+      metadata: { name: GATES_NAME, creationTimestamp: at, resourceVersion: '0' },
+      spec: {
+        roleRef: { kind: 'ClusterRole', name: GATES_NAME },
         subjects: [{ kind: 'User', name: OWNER_USER }],
       },
       status: { origin: 'builtin' },

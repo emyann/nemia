@@ -471,7 +471,7 @@ export const specOf = (step: StepSpec, steps: readonly StepSpec[] = [step]) => (
   remote: step.remote ?? null,
   ...boundsOf(step),
   ...checkingOf(step),
-  gate: step.gate ?? null,
+  gate: step.gateRole === undefined ? (step.gate ?? null) : { role: step.gateRole },
   ...filesOf(step),
   loop: step.loop ?? null,
   rounds: step.rounds ?? null,
@@ -521,14 +521,15 @@ const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
   );
 
 /**
- * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:` and `checks:`;
- * null for any other.
+ * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:`, `checks:` and
+ * a `gate:` that names a role; null for any other.
  */
 const objectLine = (step: StepSpec, key: NodeKey) => {
   if (key === 'checks' && step.checks) return checksLine(step.checks);
   if (key === 'routes' && step.routes) return routesLine(step.routes);
   if (key === 'route' && step.route) return routeLine(step.route);
   if (key === 'checkFailurePolicy' && step.checkFailurePolicy) return checkFailurePolicyLine(step.checkFailurePolicy);
+  if (key === 'gate' && step.gateRole !== undefined) return `{ role: ${step.gateRole} }`;
   return null;
 };
 

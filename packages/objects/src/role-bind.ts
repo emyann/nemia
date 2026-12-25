@@ -4,7 +4,7 @@
  */
 import type { RoleBindOf } from '../contracts/role-bind.contract.ts';
 
-export type { BindWay, RoleBind } from '../contracts/role-bind.contract.ts';
+export type { BindWay } from '../contracts/role-bind.contract.ts';
 
 /**
  * What the act does, from the binding named as the role is as it stands: the user joins its subjects or leaves them, whoever else it

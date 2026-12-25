@@ -1,6 +1,7 @@
 /**
  * Where a card is in its life (agent-orchestrator, src/inbox/inbox.ts, `cardState`), from the phases of the runs of its work, read now,
- * in the order they were started (`cardWork`): the first still in play while one is; once none is, the first that ended without
+ * in the order they were started (`cardWork`): `waiting` while any of them waits on a person, since a run open on the parts it started
+ * would hide the part that waits; else the first still in play while one is; once none is, the first that ended without
  * succeeding, so a card whose work a workflow node cut into several runs reads `succeeded` only when every one of them did; and its own
  * word before any run of it stands — `refused`, `queued` or `filed`. A run that sent the card back is no run of its work
  * (contracts/card-work.contract.ts, `sentBackIsHistory`): a card sent back reads its own word again, `filed` or `queued`, however its
@@ -23,11 +24,15 @@ const endedUnsucceeded = (phase: RunPhase) => phase === 'failed' || phase === 's
 
 const cardStateSpec = spec<(card: CardStateRead) => CardState>({
   ensures: {
-    theFirstInPlay: {
-      description: 'While a run of its work is in play, the card reads the first such run’s phase',
+    waitingWhileAnyWaits: {
+      description: 'A card reads waiting exactly while a run of its work waits on a person, whichever run was started first',
+      condition: ({ input: [card], output }) => (output === 'waiting') === card.phases.some((p) => p === 'waiting'),
+    },
+    elseTheFirstInPlay: {
+      description: 'With none waiting on a person, a card a run of whose work is in play reads the first such run’s phase',
       condition: ({ input: [card], output }) => {
         const first = card.phases.find(inPlay);
-        return first === undefined || output === first;
+        return card.phases.some((p) => p === 'waiting') || first === undefined || output === first;
       },
     },
     thenTheFirstUnsucceeded: {

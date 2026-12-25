@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -85,15 +86,26 @@ export const Opened: Story = {
   },
 };
 
-/** A second press on an opened folder's row folds it again, and what it holds is drawn no more. */
+/**
+ * A second press on an opened folder's row folds it again, and what it holds is drawn no more. The kit keeps a closed level's rows on
+ * the page, inert, until they have faded: 200 ms, or about a frame under the reduced motion the stories run in. The fade's whole time
+ * is given here, so the rows always outlast the press, and a play that does not wait for them to go fails every time.
+ */
 export const FoldsAgain: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ '--leave-time': 'var(--md3-duration-short-4)' } as CSSProperties}>
+        <Story />
+      </div>
+    ),
+  ],
   play: async ({ canvasElement }) => {
     const tree = within(canvasElement);
     await userEvent.click(tree.getByRole('row', { name: 'e2e' }));
     await expect(tree.getByText('folder-dark.png')).toBeVisible();
     await userEvent.click(tree.getByRole('row', { name: 'e2e' }));
     await expect(tree.getByRole('row', { name: 'e2e' })).toHaveAttribute('aria-expanded', 'false');
-    await expect(tree.queryByText('folder-dark.png'), 'a second press folds it again').toBeNull();
+    await waitFor(() => expect(tree.queryByText('folder-dark.png'), 'a second press folds it again').toBeNull());
   },
 };
 

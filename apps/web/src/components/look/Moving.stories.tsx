@@ -5,7 +5,8 @@ import { atRest } from '../../../.storybook/play';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import type { PageWay } from '@/lib/motion';
 import { CutFrame } from './CutFrame';
-import { Moving, MovingGroup, PageFade } from './Moving';
+import { Choice, ChoiceGroup } from './ChoiceGroup';
+import { Moving, MovingGroup, PageFade, SlideAlong } from './Moving';
 
 /**
  * What moves on the board, by its motion rule: a card that comes or goes while the others close the gap, a row that rises in and folds, and
@@ -226,6 +227,40 @@ export const Page: StoryObj<{ page: number }> = {
     await expect(canvasElement.querySelector('[data-page-name]')).toHaveTextContent('Page 1');
     await userEvent.click(canvas.getByRole('button', { name: 'Next page' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-page-name]')).toHaveTextContent('Page 2'));
+    atRest();
+  },
+};
+
+/** The views the strip of `Along` opens, in its order. */
+const VIEWS = ['spec', 'changes', 'checks'];
+
+/** The view a choice of a strip opens, which comes in along the strip as another is made. */
+export const Along: StoryObj<{ view: string }> = {
+  args: { view: 'spec' },
+  render: ({ view }) => {
+    const [at, setAt] = useState(view);
+    return (
+      <div className="flex flex-col gap-4">
+        <ChoiceGroup aria-label="What is shown" value={at} onChange={setAt} className="gap-2">
+          {VIEWS.map((name) => (
+            <Choice key={name} id={name}>
+              {name}
+            </Choice>
+          ))}
+        </ChoiceGroup>
+        <SlideAlong at={at} strip={VIEWS}>
+          <Body size="medium" className="m-0" data-view-name>
+            The view of {at}
+          </Body>
+        </SlideAlong>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('radio', { name: 'changes' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-view-name]')).toHaveTextContent('The view of changes'));
+    await expect(canvasElement.querySelectorAll('[data-view-name]'), 'the one before goes at once').toHaveLength(1);
     atRest();
   },
 };

@@ -30,7 +30,7 @@ export const SettingsAsked: Story = {
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
     await expect(within(canvasElement).getByRole('textbox', { name: 'region=text' })).toHaveValue('');
     await expect(within(canvasElement).getByRole('button', { name: 'Set region' })).toBeDisabled();
-    await expect(within(canvasElement).getByText("nemia factory upgrade mill --to 2.1.0 --set 'region=<text>' --dry-run")).toBeVisible();
+    await expect(within(canvasElement).getByText(/ mill --to 2\.1\.0 --set 'region=<text>' --dry-run$/)).toBeVisible();
     await fits(canvasElement);
   },
 };

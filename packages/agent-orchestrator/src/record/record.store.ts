@@ -1003,13 +1003,14 @@ export const foldersIn = (at: string) =>
     : [];
 
 /**
- * A run id a person can read.
+ * A run id a person can read, and by the same rule a card's name and a proposal's.
  *
  * The engine lets the caller choose task ids, and a session's name is built from one — so the id
  * IS what a human sees in `claude agents`. `t-mtxvs3nw-f4763a59` tells them nothing;
  * `add-split-workflow-8imz` tells them which piece of work they are looking at, and the step
  * suffix tells them which part of it. The random tail keeps two runs of the same request apart.
- * @param brief The run's brief, whose words the id is made of.
+ * @param brief The run's brief, a card's first line or a proposal's title, whose words the id is made of;
+ * `run` stands where it has no letter or digit.
  */
 export const runId = (brief: string) => {
   const slug = brief

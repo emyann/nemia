@@ -246,8 +246,8 @@ export const ProposalList = listOf('Proposal', ProposalListed);
 export type ProposalList = typeof ProposalList.Type;
 
 /**
- * A proposal made (`POST …/proposals`): its spec, its title held to `PROPOSAL_TITLE_MOST`; the machinery names it and reads who proposed it
- * from the caller.
+ * A proposal made (`POST …/proposals`): its spec, its title held to `PROPOSAL_TITLE_MOST`; the machinery names it from its title and
+ * reads who proposed it from the caller.
  */
 export const ProposalCreate = specOf(PROPOSAL_TITLE_MOST);
 export type ProposalCreate = typeof ProposalCreate.Type;

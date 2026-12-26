@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { Invalid } from '../refusal/refusal.ts';
+import { refusalLine } from '../fixes/fixes.ts';
 import { pageHanding } from '../folder/folder.ts';
 import { handingRefusal, handingWords } from '../workflow/index.ts';
 import type { StepSpec } from '../workflow.ts';
@@ -177,9 +178,9 @@ const whyOf = (run: Run, reads: SendReads, node: StepSpec, wordOf: ReturnType<ty
 /** The note `sendCards` leaves on the pass for the run the node `node` started. */
 const startedNote = (node: StepSpec, child: string) => `${node.name}: started the run ${child} of ${node.workflow ?? ''}.`;
 
-/** What a refusal of the child's start says on the node's row. */
+/** What a refusal of the child's start says on the node's row, which keeps only text: its words, then its ways out. */
 const refusalText = (node: StepSpec, err: unknown) =>
-  `${node.name}: the run of ${node.workflow ?? ''} could not be started — ${err instanceof Error ? err.message : String(err)}`;
+  `${node.name}: the run of ${node.workflow ?? ''} could not be started — ${refusalLine(err)}`;
 
 /**
  * The run the node `name` of `run` started, for its part `part` where it has one, where one stands: found again by its claim's record

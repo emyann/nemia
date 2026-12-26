@@ -105,7 +105,7 @@ export type WorkflowListing = {
   error: string | null;
   /**
    * Why a run of it cannot start in the factory it is listed in, in the package's words (`unfilledRefusal`): the steps its hires leave with
-   * no agent, and the hire that fills each. Null where every step has one, in the default factory, and for a folder that does not load.
+   * no agent. Null where every step has one, in the default factory, and for a folder that does not load.
    */
   unfilled: string | null;
 };

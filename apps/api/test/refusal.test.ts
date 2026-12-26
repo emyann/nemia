@@ -177,6 +177,11 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
       body: JSON.stringify({ metadata: {}, spec: { body: 'An idea' } }),
     });
     assert.equal(res.status, 404);
-    assert.deepEqual(((await res.json()) as objects.Status).details, { kind: 'Card', name: 'no-such-card' });
+    const { remedies, ...about } = ((await res.json()) as objects.Status).details ?? {};
+    assert.deepEqual(about, { kind: 'Card', name: 'no-such-card' });
+    assert.ok(
+      remedies?.some((way) => 'acts' in way && way.acts[0]?.command === 'inbox add'),
+      'served with its ways out',
+    );
   });
 });

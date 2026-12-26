@@ -4,6 +4,11 @@
  */
 
 /**
+ * What `nemia` prints of what `main` threw: its message, then each way out it carries (`refusalWords`).
+ */
+export { refusalWords } from '../fixes/fixes.ts';
+
+/**
  * What `nemia` exits with on what `main` threw: its `exitCode` when that is a whole number from 1 to 255, and 1 otherwise.
  * @param thrown What `main` threw, of any shape.
  */

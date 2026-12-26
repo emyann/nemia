@@ -524,39 +524,42 @@ const runsAnAgent = (s: Pick<StepSpec, 'routes' | 'route' | 'workflow' | 'waitsF
   !isJoin(s) &&
   (s.routes === undefined || s.route?.kind === 'judge');
 
+/** What of a step says whether an agent fills it. */
+type Filled = Pick<StepSpec, 'name' | 'agent' | 'harness' | 'routes' | 'route' | 'workflow' | 'waitsFor'> & Partial<Pick<StepSpec, 'kind'>>;
+
 /**
- * Why a run of `workflow` in the factory `factory` cannot start, or undefined: every step that is left with no agent — its file names none,
- * no hire fills it, and it runs on no remote agent — named, with the hire that fills each: in a factory, hiring is the way to fill a step.
+ * The names of the steps left with no agent: the file names none, no hire fills it, and it runs on no remote agent.
+ * @param steps The workflow's steps, by their names, agents, harnesses and routes.
+ */
+export const unfilledSteps = (steps: readonly Filled[]) =>
+  steps.filter((s) => s.agent === undefined && !isRemoteHarness(s.harness) && runsAnAgent(s)).map((s) => s.name);
+
+/**
+ * Why a run of `workflow` in the factory `factory` cannot start, or undefined: every step left with no agent (`unfilledSteps`), named.
  * @param steps The workflow's steps, by their names, agents, harnesses and routes.
  * @param factory The factory's name.
  * @param workflow The workflow's folder name.
  */
-export function unfilledRefusal(
-  steps: readonly (Pick<StepSpec, 'name' | 'agent' | 'harness' | 'routes' | 'route' | 'workflow' | 'waitsFor'> &
-    Partial<Pick<StepSpec, 'kind'>>)[],
-  factory: string,
-  workflow: string,
-) {
-  const unfilled = steps.filter((s) => s.agent === undefined && !isRemoteHarness(s.harness) && runsAnAgent(s)).map((s) => s.name);
+export function unfilledRefusal(steps: readonly Filled[], factory: string, workflow: string) {
+  const unfilled = unfilledSteps(steps);
   if (!unfilled.length) return undefined;
   const which =
     unfilled.length === 1
       ? `the step ${unfilled[0]} names no agent, and ${factory} hires none into it`
       : `${unfilled.length} steps name no agent, and ${factory} hires none into them: ${unfilled.join(', ')}`;
-  const hires = unfilled.map((s) => `nemia apply -f hire.yaml -n ${factory} (a Hire named ${workflow}.${s})`).join('; ');
-  return `${workflow}: in the factory ${factory}, ${which}. Hire an agent into ${unfilled.length === 1 ? 'it' : 'each'} — ${hires}. Nothing was started.`;
+  return `${workflow}: in the factory ${factory}, ${which}.`;
 }
 
 /**
  * Why a run of `workflow` cannot start in `factory`, or undefined when the factory offers it: a factory offers only the workflows attached
- * to it, and none when none is — named, with the attach that adds it.
+ * to it, and none when none is — named.
  * @param factory The factory, by its name and the workflows it offers.
  * @param workflow The workflow's folder name.
  */
 export function unattachedRefusal(factory: Pick<Factory, 'name' | 'workflows'>, workflow: string) {
   if (factory.workflows.includes(workflow)) return undefined;
   const offers = factory.workflows.length ? `it offers: ${[...factory.workflows].sort().join(', ')}` : 'it offers none yet';
-  return `${workflow}: the factory ${factory.name} does not offer this workflow — ${offers}. Attach it: nemia edit factories/${factory.name}. Nothing was started.`;
+  return `${workflow}: the factory ${factory.name} does not offer this workflow — ${offers}.`;
 }
 
 /**
@@ -781,51 +784,35 @@ export function factoriesHolding(factories: readonly Factory[], at: string) {
   });
 }
 
-/** The fix `fix` — a start's words with `<name>` in them, `--factory <name>` say — for the factory `name`. */
-const fixFor = (fix: string, name: string) => fix.replace('<name>', name);
-
-/** The store's factories, by name, as a refusal names them to choose from, or how to file the first. */
-const choices = (names: readonly string[]) =>
-  names.length ? `one of ${[...names].sort().join(', ')}` : 'once one is filed: nemia factory add <name> --volume <root>:rw';
-
 /**
- * Why a start that names no factory cannot start in the folder `at`: no factory of the store works on it. Names the store's factories
- * (`names`), the start's own fix (`fix`, `--factory <name>` or `?factory=<name>`), the `nemia factory add` that files one on the folder's
- * repository, and the factories whose files do not read (`unread`), which were not looked at.
+ * Why a start that names no factory cannot start in the folder `at`: no factory of the store works on it. Names the
+ * factories whose files do not read (`unread`), which were not looked at.
  * @param at The folder the start is made from.
- * @param names The store's factories, by name.
- * @param fix The start's words for naming a factory, `<name>` in them.
  * @param unread The factories whose files do not read; none by default.
  */
-export function noFactoryRefusal(at: string, names: readonly string[], fix: string, unread: readonly string[] = []) {
-  const skipped = unread.length
-    ? ` These factories' files do not read, and were not looked at: ${[...unread].sort().join(', ')} (nemia get factories).`
-    : '';
-  return `${path.resolve(at)}: no factory works on this folder, and every run is started in a factory. Name the factory — ${fix}, ${choices(names)} — or file one on this repository and attach the workflow to it: nemia factory add <name> --volume <root>:rw, then nemia edit factories/<name>.${skipped} Nothing was started.`;
+export function noFactoryRefusal(at: string, unread: readonly string[] = []) {
+  const skipped = unread.length ? ` These factories' files do not read, and were not looked at: ${[...unread].sort().join(', ')}.` : '';
+  return `${path.resolve(at)}: no factory works on this folder, and every run is started in a factory.${skipped} Nothing was started.`;
 }
 
 /**
  * Why a start that names no factory cannot start in the folder `at`: more than one factory works on it (`holding`), each named with the
- * repository that holds the folder, and a factory is taken from a folder only when one alone does; the fix (`fix`) for each.
+ * repository that holds the folder, and a factory is taken from a folder only when one alone does.
  * @param at The folder the start is made from.
  * @param holding Each factory that works on the folder, with the repository that holds it.
- * @param fix The start's words for naming a factory, `<name>` in them.
  */
-export function ambiguousFactoryRefusal(at: string, holding: readonly Holding[], fix: string) {
+export function ambiguousFactoryRefusal(at: string, holding: readonly Holding[]) {
   const sorted = [...holding].sort((a, b) => a.factory.name.localeCompare(b.factory.name));
   const which = sorted.map((h) => `${h.factory.name} on ${h.repo}`).join(', ');
-  const fixes = sorted.map((h) => fixFor(fix, h.factory.name)).join(', or ');
-  return `${path.resolve(at)}: ${sorted.length} factories work on this folder — ${which} — and a start that names none is started in a factory only when one alone works on its folder. Name the one: ${fixes}. Nothing was started.`;
+  return `${path.resolve(at)}: ${sorted.length} factories work on this folder — ${which} — and a start that names none is started in a factory only when one alone works on its folder. Nothing was started.`;
 }
 
 /**
  * Why a start cannot name the default factory: it holds the history of the runs and cards that named none, and no run is started in it
- * now. Names the fix (`fix`) and the store's factories (`names`).
- * @param fix The start's words for naming a factory, `<name>` in them.
- * @param names The store's factories, by name.
+ * now. Whoever refuses says last what was not done.
  */
-export const defaultStartRefusal = (fix: string, names: readonly string[]) =>
-  `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds the history of the runs and cards that named no factory, and no run is started in it. Name a factory — ${fix}, ${choices(names)}. Nothing was started.`;
+export const defaultStartRefusal = () =>
+  `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds the history of the runs and cards that named no factory, and no run is started in it.`;
 
 /**
  * Why a run in `factory` cannot start: the runtime refuses the step `where` (`<workflow>/<step>`) a folder of the factory, mounted for

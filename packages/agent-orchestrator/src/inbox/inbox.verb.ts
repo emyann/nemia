@@ -61,6 +61,7 @@ import { contextRefusal } from '../start/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { defaultStartRefusal, type Factory } from '../factory/factory.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { cardRunFixes, cardStartCall, noCardFixes, noFactoryFixes, noWorkflowFixes, refusalLine, startedFixes } from '../fixes/fixes.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { passParents } from '../views/views.verb.ts';
 import type { Engine } from '../runtime-client.ts';
@@ -83,11 +84,6 @@ export type InboxStart = {
   callerRepo: string;
   /** The factory it is started in, over the card's `factory:` (`nemia start <card> --factory`). */
   factory?: string;
-  /**
-   * How the start names a factory, in its own words with `<name>` in them — `--factory <name>`, `?factory=<name>` — said in the refusal
-   * of a card that names none. None for the queue's start, which has no such words.
-   */
-  fix?: string;
   /** The runs it waits on (`nemia start --after`): an inbox card has no `after:`, so it is said here, at start. */
   after?: readonly string[];
   /** The runs it is handed as context (`nemia start --from`), after the card's own `from:`; a run both name is handed once. */
@@ -158,12 +154,22 @@ const cardPlace = Effect.fn('cardPlace')(function* (
     const offered =
       filed === undefined ? { by: dir, workflows: workflowsIn(dir) } : { by: `the factory ${filed.name}`, workflows: filed.workflows };
     return yield* Effect.fail(
-      new WorkflowError([
-        { reason: 'FieldValueNotFound', field: 'workflow', message: noWorkflowRefusal(card, card.name, offered, card.workflow) },
-      ]),
+      new Invalid({
+        message: noWorkflowRefusal(card, offered, card.workflow),
+        details: {
+          causes: [{ reason: 'FieldValueNotFound', field: 'workflow' }],
+          remedies: noWorkflowFixes(cardStartCall(card.name), offered.workflows),
+        },
+      }),
     );
   }
-  return yield* workflowPlace({ filed, name, callerRepo: opts.callerRepo, card: opts.workflow === undefined ? card : undefined });
+  return yield* workflowPlace({
+    filed,
+    name,
+    callerRepo: opts.callerRepo,
+    card: opts.workflow === undefined ? card : undefined,
+    call: cardStartCall(card.name),
+  });
 });
 
 /**
@@ -172,7 +178,7 @@ const cardPlace = Effect.fn('cardPlace')(function* (
  * started in.
  */
 const cardFactory = Effect.fn('cardFactory')(function* (
-  opts: Pick<InboxStart, 'factory' | 'fix'>,
+  opts: Pick<InboxStart, 'factory'>,
   named: string | undefined,
   file: string,
   card: string,
@@ -181,19 +187,27 @@ const cardFactory = Effect.fn('cardFactory')(function* (
   if (factory === undefined && !(yield* setting('defaultFactoryStarts')))
     return yield* Effect.fail(
       new Invalid({
-        details: { kind: 'Card', name: card, causes: [{ reason: 'FieldValueRequired', field: 'metadata.namespace' }] },
-        message: unfactoredCardRefusal(file, yield* filedNames(), opts.fix),
+        details: {
+          kind: 'Card',
+          name: card,
+          causes: [{ reason: 'FieldValueRequired', field: 'metadata.namespace' }],
+          remedies: noFactoryFixes(cardStartCall(card), yield* filedNames()),
+        },
+        message: unfactoredCardRefusal(file),
       }),
     );
-  if (factory === DEFAULT_NAMESPACE) {
-    const fix = opts.factory === undefined ? `\`factory: <name>\` in ${file}` : (opts.fix ?? '<name>');
+  if (factory === DEFAULT_NAMESPACE)
     return yield* Effect.fail(
       new Invalid({
-        details: { kind: 'Card', name: card, causes: [{ reason: 'FieldValueNotSupported', field: 'metadata.namespace' }] },
-        message: defaultStartRefusal(fix, yield* filedNames()),
+        details: {
+          kind: 'Card',
+          name: card,
+          causes: [{ reason: 'FieldValueNotSupported', field: 'metadata.namespace' }],
+          remedies: noFactoryFixes(cardStartCall(card), yield* filedNames()),
+        },
+        message: `${defaultStartRefusal()} Nothing was started.`,
       }),
     );
-  }
   return factory;
 });
 
@@ -213,7 +227,7 @@ const cardFactory = Effect.fn('cardFactory')(function* (
  * The record is written first, so taking `queued:` off, should it fail, leaves a card the record keeps out of the queue; it says so in
  * `queueLeft`. A started card is not started again (`startedRefusal`). Refused by name before anything is written, exit 2: a name that is
  * not a card's (`inboxNameRefusal`), a card not there (`NotFound`) — naming the cards there are — a card that does not read, a card already
- * started (`Conflict`), no factory from either — `Invalid`, naming the line to write and `fix` (`unfactoredCardRefusal`), unless
+ * started (`Conflict`), no factory from either — `Invalid` (`unfactoredCardRefusal`), unless
  * `StoreConfig`'s `defaultFactoryStarts` — or the default factory named (`defaultStartRefusal`), what `cardPlace` refuses — no workflow by
  * its name, one the factory does not offer or wires no repository for, one that does not load — a `gate:` naming no step of it, in the
  * card's words, a `from:` naming a run the store does not have or one also waited
@@ -240,8 +254,8 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
   if (text === null) {
     return yield* Effect.fail(
       new NotFound({
-        details: { kind: 'Card', name: opts.name },
-        message: `${noCardLine(opts.name, yield* inboxCards())} Start one of those — nemia start <name> — or park the idea first: nemia inbox add "<idea>".`,
+        details: { kind: 'Card', name: opts.name, remedies: noCardFixes('start') },
+        message: noCardLine(opts.name, yield* inboxCards()),
       }),
     );
   }
@@ -250,7 +264,10 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
   const started = (yield* runRefs({ card: card.name })).filter((r) => holdsItsCard(r, claims)).map((r) => r.id);
   if (started.length)
     return yield* Effect.fail(
-      new Conflict({ details: { kind: 'Card', name: card.name, users: started }, message: startedRefusal(card, file, started) }),
+      new Conflict({
+        details: { kind: 'Card', name: card.name, users: started, remedies: startedFixes(card.name, card.factory) },
+        message: startedRefusal(card, started),
+      }),
     );
 
   const factory = yield* cardFactory(opts, card.factory, file, card.name);
@@ -331,7 +348,7 @@ const cardGates = Effect.fn('cardGates')(function* (
   filed: Factory | undefined,
 ) {
   if (card.gate !== undefined) {
-    const steps = yield* startedSteps(workflowDir, repo, filed);
+    const steps = yield* startedSteps(workflowDir, repo, filed, cardStartCall(card.name));
     const refusedGate = gateRefusal([card.gate], steps, (step) => `${card.file}: \`gate: ${step}\``);
     if (refusedGate)
       return yield* Effect.fail(
@@ -363,7 +380,15 @@ const modelSaid = (card: InboxCard, flags: RunModels | undefined, step: string) 
  * The runs a card's run is handed as context: its `from:`, then `opts.context`, a run both name once — refused as `contextRefusal` says.
  */
 function cardContext(card: InboxCard, opts: InboxStart, exists: (id: string) => boolean) {
-  const refusedFrom = contextRefusal(card.from ?? [], opts.after ?? [], exists, undefined, `${card.file}: from:`, 'spec.from');
+  const refusedFrom = contextRefusal(
+    card.from ?? [],
+    opts.after ?? [],
+    exists,
+    cardRunFixes,
+    undefined,
+    `${card.file}: from:`,
+    'spec.from',
+  );
   if (refusedFrom) throw refusedFrom;
   return [...new Set([...(card.from ?? []), ...(opts.context ?? [])])];
 }
@@ -686,11 +711,7 @@ export const startQueued = Effect.fn('startQueued')(function* (
   }
   const err = Cause.squash(tried.cause);
   const refused = (err as { exitCode?: number }).exitCode === 2;
-  const why = (err instanceof Error ? err.message : String(err))
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(' / ');
+  const why = refusalLine(err);
   const last = next.tried;
   if (!refused && last && !last.refused && last.why === why && last.repo === on)
     return { card: next.name, failed: why, again: true, ...where } satisfies QueueStarted;

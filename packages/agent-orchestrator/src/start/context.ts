@@ -4,6 +4,7 @@
  */
 import { idRefusal } from '../forget/forget.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
+import type { StatusDetails } from 'objects';
 
 /**
  * Why the runs `context` cannot be handed to a run: one that is not a run's id (`idRefusal`, before `exists` is asked of it), one named
@@ -13,6 +14,7 @@ import { Invalid, NotFound } from '../refusal/refusal.ts';
  * @param context The runs to be handed, by id, in the order named.
  * @param after The runs the run waits on (`--after`), by id.
  * @param exists Whether the store has the run of that id.
+ * @param fixes The ways out of a run the store does not have, by its id: only the caller knows what the call named it with.
  * @param self The run itself, by id, or undefined where there is none to name.
  * @param flag How the caller names one, in its refusal: `--from` at a start, `from:` on a card.
  * @param field The key of the caller's request the runs are given in: the start's `payload.context`, a card's `spec.from`.
@@ -21,6 +23,7 @@ export function contextRefusal(
   context: readonly string[],
   after: readonly string[],
   exists: (runId: string) => boolean,
+  fixes: (runId: string) => StatusDetails['remedies'],
   self?: string,
   flag = '--from',
   field = 'payload.context',
@@ -48,8 +51,13 @@ export function contextRefusal(
       });
     if (!exists(id))
       return new NotFound({
-        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field }] },
-        message: `${flag} ${id}: the store has no run ${id}. ${flag} takes a run by its id — nemia get runs lists them.`,
+        details: {
+          kind: 'Run',
+          name: id,
+          causes: [{ reason: 'FieldValueNotFound', field }],
+          remedies: fixes(id),
+        },
+        message: `${flag} ${id}: the store has no run ${id}.`,
       });
   }
   return null;

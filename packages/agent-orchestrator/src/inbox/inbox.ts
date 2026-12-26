@@ -315,17 +315,11 @@ function refuseFactoryKey(file: string, factory: string) {
 
 /**
  * Why the card in `file` cannot start: neither it nor its start names a factory, and a card is started only in the factory named for it —
- * never one inferred from a folder, which can be two factories'. Names the line to write, with the store's factories (`names`), the
- * start's own words for naming one (`fix`, `--factory <name>` say) when it has any, and how a new card names one as it is filed.
+ * never one inferred from a folder, which can be two factories'.
  * @param file The card's file, as the refusal names it.
- * @param names The names of the store's factories, offered to choose from; none where none is filed.
- * @param fix The start's own words for naming a factory, `--factory <name>` say; absent where the start has none.
  */
-export function unfactoredCardRefusal(file: string, names: readonly string[], fix?: string) {
-  const which = names.length ? `one of ${[...names].sort().join(', ')}` : 'once one is filed: nemia factory add <name> --volume <root>:rw';
-  const atStart = fix === undefined ? '' : `, or name it at start: ${fix}`;
-  return `${file}: this card names no factory, and a card is started only in the factory named for it, never one taken from its folder, which can be two factories'. Write \`factory: <name>\` in its frontmatter — ${which}${atStart}; a new card names it as it is filed: nemia inbox add "<idea>" --factory <name>. Nothing was started.`;
-}
+export const unfactoredCardRefusal = (file: string) =>
+  `${file}: this card names no factory, and a card is started only in the factory named for it, never one taken from its folder, which can be two factories'. Nothing was started.`;
 
 /** An inbox card's frontmatter as key → value: each of its keys at most once, to something; any other key refused by name. */
 function inboxKeys(file: string, all: readonly FrontmatterEntry[]) {
@@ -1321,26 +1315,23 @@ export function cardText(card: InboxCard, over: Partial<Record<FlatKey, string |
 }
 
 /**
- * Why `nemia inbox queue` will not queue this card, in words that name the fix — or undefined, when it may. Pure. Refused: a card a run's
- * record names (`startedAs`), which is not started again (`startedRefusal`); a card already queued, with its place, and how to take it
- * back; and a card with no `workflow:` and none given — nothing would say what starts it, and `--workflow <w>` writes both.
+ * Why `nemia inbox queue` will not queue this card, by what refuses it and in words — or undefined, when it may. Pure. Refused: a card a
+ * run's record names (`startedAs`), which is not started again (`startedRefusal`); a card already queued, with its place; and a card with
+ * no `workflow:` and none given — nothing would say what starts it.
  * @param card The card to queue.
- * @param where The card's file, which a refusal of a card started already names for filing the idea again (`startedRefusal`).
  * @param startedAs The runs a record says the card was started as.
  * @param place The card's place in the queue's order, from 1, null where it has none.
  * @param workflow The workflow given to queue it with, absent where none was.
  */
-export function queueRefusal(card: InboxCard, where: string, startedAs: readonly string[], place: number | null, workflow?: string) {
-  if (startedAs.length) return startedRefusal(card, where, startedAs) satisfies string | undefined as string | undefined;
+export function queueRefusal(card: InboxCard, startedAs: readonly string[], place: number | null, workflow?: string) {
+  if (startedAs.length) return { by: 'started', message: startedRefusal(card, startedAs) } as const;
   if (card.queued !== undefined) {
-    return `${card.file}: already queued, at ${card.queued}${place ? `, ${place} in the queue's order` : ''}: the tick starts it when its turn comes and a run slot is free. To queue it again, take it back first: nemia inbox queue ${card.name} --off.` satisfies
-      | string
-      | undefined as string | undefined;
+    const message = `${card.file}: already queued, at ${card.queued}${place ? `, ${place} in the queue's order` : ''}: the tick starts it when its turn comes and a run slot is free.`;
+    return { by: 'queued', message } as const;
   }
   if (card.workflow === undefined && workflow === undefined) {
-    return `${card.file}: no workflow — a queued card starts on its own, and nothing says what runs it. Queue it with its workflow: nemia inbox queue ${card.name} --workflow <w> writes both.` satisfies
-      | string
-      | undefined as string | undefined;
+    const message = `${card.file}: no workflow — a queued card starts on its own, and nothing says what runs it.`;
+    return { by: 'workflow', message } as const;
   }
   return undefined;
 }
@@ -1365,39 +1356,26 @@ export function inboxNameOf(at: string, dir: string) {
 /**
  * Why a card cannot be started on no workflow: it names none by its name — none at all, or an old card's path (`oldPath`), which names no
  * workflow its factory offers — and none was given; with the workflows `offered.by` offers (its factory, or for a card of the default
- * factory the repository's `workflows/`) to name one of, and how. `where` is what `nemia start` is given for the card: its name, as the
- * start takes it on this machine and on another's.
+ * factory the repository's `workflows/`).
  * @param card The card, by its file, which the refusal names.
- * @param where What `nemia start` is given for the card: its name.
  * @param offered Who offers workflows, its factory or the repository's `workflows/`, and the names of those it offers.
  * @param oldPath The old card's `workflow:` that is a path; absent where the card names no workflow at all.
  */
-export function noWorkflowRefusal(
-  card: Pick<InboxCard, 'file'>,
-  where: string,
-  offered: { by: string; workflows: readonly string[] },
-  oldPath?: string,
-) {
+export function noWorkflowRefusal(card: Pick<InboxCard, 'file'>, offered: { by: string; workflows: readonly string[] }, oldPath?: string) {
   const named =
     oldPath === undefined
       ? 'the card names none, and none was given'
       : `the card's \`workflow: ${oldPath}\` is a path, and a card names its workflow by its name; none was given`;
-  const [first] = offered.workflows;
-  return (
-    `${card.file}: no workflow — ${named}, so nothing says what runs it. ` +
-    (first !== undefined
-      ? `${offered.by} offers: ${offered.workflows.join(', ')}. Name one: nemia start ${where} --workflows ${first}, or write \`workflow: ${first}\` in the card.`
-      : `${offered.by} offers none. Name a workflow: nemia start ${where} --workflows <name>, or write \`workflow: <name>\` in the card.`)
-  );
+  const offers = offered.workflows.length ? `: ${offered.workflows.join(', ')}` : ' none';
+  return `${card.file}: no workflow — ${named}, so nothing says what runs it. ${offered.by} offers${offers}.`;
 }
 
 /**
  * Why a card is not started again: a run's record names it (`from`), so it was started — a card is started once, and stays in the inbox
  * as its trace. Started again, the idea would run twice.
  * @param card The card, by its file, which the refusal names.
- * @param where What `nemia inbox add` is told to file the idea again from: the card's file.
  * @param runs The runs a record says the card was started as.
  */
-export function startedRefusal(card: Pick<InboxCard, 'name' | 'file'>, where: string, runs: readonly string[]) {
-  return `${card.file}: this card was started as ${runs.join(', ')} — ${runs.length === 1 ? "that run's record says" : 'their records say'} so — and a card is started once. To run the idea again, file it again under a name of its own: nemia inbox add ${where}.`;
+export function startedRefusal(card: Pick<InboxCard, 'name' | 'file'>, runs: readonly string[]) {
+  return `${card.file}: this card was started as ${runs.join(', ')} — ${runs.length === 1 ? "that run's record says" : 'their records say'} so — and a card is started once.`;
 }

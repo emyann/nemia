@@ -422,6 +422,9 @@ const STAND_INS: readonly string[] = [
 /** The package's files the CLI may import, beside the files of its own folder. */
 const CLI_REACHES = ['src/runner.ts', 'src/workflow.ts'];
 
+/** What the exit file may import besides: a refusal's ways out, pure, since a bin prints them before the package loads. */
+const EXIT_REACHES = ['src/fixes/fixes.ts'];
+
 /** The package's files a bin may import: the CLI, and what it exits with, imported before the package loads. */
 const BIN_REACHES = ['src/cli/main.ts', 'src/cli/exit.ts'];
 
@@ -647,7 +650,9 @@ function cliBreaks(sources: Sources) {
     .filter((f) => isCli(f) && !BINS.includes(f))
     .sort();
   return [
-    ...cli.flatMap((file) => reaching(file, CLI_REACHES, (m) => m.startsWith(CLI_FOLDER))),
+    ...cli.flatMap((file) =>
+      reaching(file, file === 'src/cli/exit.ts' ? [...CLI_REACHES, ...EXIT_REACHES] : CLI_REACHES, (m) => m.startsWith(CLI_FOLDER)),
+    ),
     ...BINS.flatMap((bin) => reaching(bin, BIN_REACHES, () => false)),
   ] satisfies string[];
 }

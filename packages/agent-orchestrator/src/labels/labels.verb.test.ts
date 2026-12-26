@@ -3,6 +3,7 @@
  * `--overwrite` and taken with it, a key removed, an absent one said as no change (the verb reads no status, so a finished run is
  * labelled as any), a card's other keys and body kept, and the refusals — each by its kind, exit 2 and the facts it names.
  */
+import type { RefusalRemedy } from 'objects';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit, Layer } from 'effect';
@@ -114,7 +115,7 @@ describe('REFUSED: an unknown run, an unknown card, a malformed edit, a reserved
     test(row, () => {
       const err = refusal(over(program));
       assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-      assert.deepEqual(err.details, details[row]);
+      assert.deepEqual({ ...err.details, remedies: undefined }, { ...details[row], remedies: undefined });
     });
 });
 
@@ -144,11 +145,10 @@ describe('REFUSED: a label its factory does not take, on a run or a card of it, 
     assert.deepEqual(ran.labels, { work: 'store' }, 'nothing written');
     const overwritten = refusal(inAlpha(labelRun('r-2', ['work=other'], true)));
     assert.deepEqual([overwritten._tag, overwritten.exitCode], ['Invalid', 2]);
-    assert.deepEqual(overwritten.details, {
-      kind: 'Factory',
-      name: 'alpha',
-      causes: [{ reason: 'FieldValueInvalid', field: 'labels' }],
-    });
+    const { remedies, ...about } = overwritten.details as { remedies: Extract<RefusalRemedy, { again?: unknown }>[] };
+    assert.deepEqual(about, { kind: 'Factory', name: 'alpha', causes: [{ reason: 'FieldValueInvalid', field: 'labels' }] });
+    assert.deepEqual(remedies[0].again?.was, { labels: 'work=other' }, 'the label refused is the one another takes the place of');
+    assert.deepEqual(remedies[0].again?.args.labels, { choice: ['work=feature', 'work=fix'] });
     const carded = inAlpha(
       Effect.gen(function* () {
         const refused = yield* Effect.flip(labelCard('cache-a1', ['work=store']));

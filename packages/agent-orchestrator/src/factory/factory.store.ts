@@ -43,6 +43,7 @@ import { volumeOf, volumeRefusal, withVolume } from './volume/volume.ts';
 import { volumesFromRepos, type FileVolume } from './from-repos/from-repos.ts';
 import { firesOf } from './schedule/schedule.store.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { noFactoryFixes, severalFactoriesFixes, START_CALL } from '../fixes/fixes.ts';
 import type { WiringPartOf } from '../../contracts/wiring-part.contract.ts';
 import { firstRefusal, isDirectory } from '../record/record.store.ts';
 import { CardTriggerSchema, readTreeWiring, statusOf, treeDir, treeTriggersOn, type writeTreeWiring } from './applied/applied.store.ts';
@@ -541,47 +542,54 @@ function readable(listing: readonly FactoryListing[]) {
 const factoryNamesOf = (listing: readonly FactoryListing[]) => readable(listing).factories.map((f) => f.name) satisfies string[];
 
 /**
- * The refusal of a start that names the default factory, whatever the environment: `Invalid`, naming the factories there are.
+ * The refusal of a start that names the default factory, whatever the environment: `Invalid`, with the factories there are to name.
  * @param listing The store's factories, each as it reads or with why it does not.
- * @param fix The start's words for naming a factory, `<name>` in them.
  */
-export const defaultNamedRefusal = (listing: readonly FactoryListing[], fix: string) =>
+export const defaultNamedRefusal = (listing: readonly FactoryListing[]) =>
   new Invalid({
-    message: defaultStartRefusal(fix, factoryNamesOf(listing)),
-    details: { kind: 'Factory', name: DEFAULT_NAMESPACE },
+    message: `${defaultStartRefusal()} Nothing was started.`,
+    details: { kind: 'Factory', name: DEFAULT_NAMESPACE, remedies: noFactoryFixes(START_CALL, factoryNamesOf(listing)) },
   });
 
 /**
  * The factory a start of a workflow that names none is made in, found from the folder `at`: the one factory of the store a repository of
  * which holds the folder (`factoriesHolding`), with that repository; none, the default factory, only when none holds it and
- * `defaultStarts` (`StoreConfig`'s `defaultFactoryStarts`). `fix` is the start's words for naming one, `<name>` in them.
+ * `defaultStarts` (`StoreConfig`'s `defaultFactoryStarts`).
  *
  * Refused, `Invalid`, before anything is written: two or more factories holding the folder (`ambiguousFactoryRefusal`); and none holding
  * it (`noFactoryRefusal`). A factory whose record does not read is not looked at, and the refusal of none names it.
  * @param listing The store's factories, each as it reads or with why it does not.
  * @param at The folder the start is made from.
- * @param fix The start's words for naming a factory, `<name>` in them.
  * @param defaultStarts Whether a start that finds no factory goes to the default one.
  */
-export function foundFactory(listing: readonly FactoryListing[], at: string, fix: string, defaultStarts: boolean) {
+export function foundFactory(listing: readonly FactoryListing[], at: string, defaultStarts: boolean) {
   const { factories, unread } = readable(listing);
   const holding = factoriesHolding(factories, at);
   const [only] = holding;
   if (holding.length === 1 && only !== undefined) return only;
   if (holding.length > 1)
     throw new Invalid({
-      message: ambiguousFactoryRefusal(at, holding, fix),
-      details: { kind: 'Factory', causes: [{ reason: 'FieldValueInvalid', field: 'folder' }] },
+      message: ambiguousFactoryRefusal(at, holding),
+      details: {
+        kind: 'Factory',
+        causes: [{ reason: 'FieldValueInvalid', field: 'folder' }],
+        remedies: severalFactoriesFixes(
+          START_CALL,
+          holding.map((h) => h.factory.name),
+        ),
+      },
     });
   if (defaultStarts) return {};
   throw new Invalid({
-    message: noFactoryRefusal(
-      at,
-      factories.map((f) => f.name),
-      fix,
-      unread,
-    ),
-    details: { kind: 'Factory', causes: [{ reason: 'FieldValueNotFound', field: 'folder' }] },
+    message: noFactoryRefusal(at, unread),
+    details: {
+      kind: 'Factory',
+      causes: [{ reason: 'FieldValueNotFound', field: 'folder' }],
+      remedies: noFactoryFixes(
+        START_CALL,
+        factories.map((f) => f.name),
+      ),
+    },
   });
 }
 

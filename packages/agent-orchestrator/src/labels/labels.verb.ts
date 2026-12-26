@@ -9,6 +9,7 @@ import { Effect } from 'effect';
 import { labelEdits, parseLabelEdits, type Labels } from './labels.ts';
 import type { Labelled } from 'objects';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
+import { labelCall, noCardFixes } from '../fixes/fixes.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { idRefusal } from '../forget/forget.ts';
@@ -81,7 +82,7 @@ export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: read
     );
   const was = run.labels ?? {};
   const labels = yield* edited({ kind: 'Run', name: id }, command, was, edits, overwrite);
-  yield* labelValuesJudged(run.factory, changedOf(was, labels), 'Nothing was labelled.');
+  yield* labelValuesJudged(run.factory, changedOf(was, labels), 'Nothing was labelled.', labelCall(`runs/${id}`));
   yield* door.labels.put(RunId.read(id), labels);
   const out: Labelled = { kind: 'Run', name: id, labels, was };
   return out;
@@ -109,14 +110,14 @@ export const labelCard = Effect.fn('labelCard')(function* (name: string, edits: 
   if (text === null)
     return yield* Effect.fail(
       new NotFound({
-        details: { kind: 'Card', name },
-        message: `${command}: ${noCardLine(name, yield* inboxCards())} Label one nemia get cards lists, by its name.`,
+        details: { kind: 'Card', name, remedies: noCardFixes('label') },
+        message: noCardLine(name, yield* inboxCards()),
       }),
     );
   const card = yield* tried(() => parseInboxCard(`${name}.md`, text));
   const was = card.labels ?? {};
   const labels = yield* edited({ kind: 'Card', name }, command, was, edits, overwrite);
-  yield* labelValuesJudged(card.factory, changedOf(was, labels), 'Nothing was labelled.');
+  yield* labelValuesJudged(card.factory, changedOf(was, labels), 'Nothing was labelled.', labelCall(`cards/${name}`));
   yield* door.cards.rewrite(card$, yield* tried(() => labelledText(card, labels)));
   const missing = yield* labelsMissingOf(card.factory, labels);
   const out: Labelled = { kind: 'Card', name, labels, was, ...(missing.length ? { labelsMissing: missing } : {}) };

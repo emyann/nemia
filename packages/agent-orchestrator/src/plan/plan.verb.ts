@@ -12,6 +12,7 @@ import { PlaceService, openPlace } from '../place/place.store.ts';
 import { isFolderTeam } from '../workflow/index.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
+import { remediesOf } from '../fixes/fixes.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { tried as lifted } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -68,7 +69,12 @@ export const startPlan = Effect.fn('startPlan')(function* (opts: { dir: string; 
         const err = Cause.squash(cause);
         return Effect.fail(
           new Invalid({
-            details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueInvalid', field: 'workflow' }] },
+            details: {
+              kind: 'Card',
+              name: card.name,
+              causes: [{ reason: 'FieldValueInvalid', field: 'workflow' }],
+              remedies: remediesOf(err),
+            },
             message: `${card.file}: \`workflow: ${card.workflow}\` — ${err instanceof Error ? err.message : String(err)}`,
           }),
         );

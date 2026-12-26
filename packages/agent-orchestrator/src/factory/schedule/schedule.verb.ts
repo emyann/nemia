@@ -16,18 +16,11 @@ import { schedulesOf } from '../applied/applied.store.ts';
 import { wire } from '../wiring/wire.verb.ts';
 import { unscheduledRefusal } from '../factory.ts';
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
+import { refusalLine } from '../../fixes/fixes.ts';
 import type { Schedule } from '../factory.ts';
 import { startRun, wiredRepoFor } from '../../start/start.verb.ts';
 import { putScheduleTry } from './schedule.store.ts';
 import type { ScheduleStarted, ScheduleTry } from './schedule.ts';
-
-/** A failure in one line, its lines joined by ` / `. */
-const oneLine = (err: unknown) =>
-  (err instanceof Error ? err.message : String(err))
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(' / ');
 
 /**
  * The start of the schedule read `r` for its fire `due`, as a person's `nemia start --factory` is: on the repository the factory's wiring
@@ -94,7 +87,7 @@ export const startDue = Effect.fn('startDue')(function* (runs: readonly Run[], n
     return { ...at, run: exit.value.id } satisfies ScheduleStarted;
   }
   const err = Cause.squash(exit.cause);
-  const why = oneLine(err);
+  const why = refusalLine(err);
   const refused = (err as { exitCode?: number }).exitCode === 2;
   const last = due.kept;
   if (!refused && last && !last.refused && last.run === undefined && last.due === at.due && last.why === why)

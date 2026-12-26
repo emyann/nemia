@@ -107,11 +107,9 @@ describe("context without a wait: a run's concluded section read, a card's from:
       const before = cardText(root, card.name) ?? '';
       const unknown = await put(['nobody-z9']);
       assert.equal(unknown.status, 404);
-      assert.deepEqual(((await unknown.json()) as Status).details, {
-        kind: 'Run',
-        name: 'nobody-z9',
-        causes: [{ reason: 'FieldValueNotFound', field: 'spec.from' }],
-      });
+      const { remedies, ...about } = ((await unknown.json()) as Status).details ?? {};
+      assert.deepEqual(about, { kind: 'Run', name: 'nobody-z9', causes: [{ reason: 'FieldValueNotFound', field: 'spec.from' }] });
+      assert.equal(remedies?.length, 1, 'served with its way out');
       assert.equal(cardText(root, card.name) ?? '', before, 'a refused from: writes nothing');
 
       const off = await put([]);

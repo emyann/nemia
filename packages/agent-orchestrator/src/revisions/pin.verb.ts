@@ -46,7 +46,7 @@ import { hasStarted } from '../wait/wait.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import type { SkillsFound } from '../agents/agents.ts';
 import { setAside, type Run, type Spent } from '../record/record.ts';
-import { repoAllows, type Allows } from '../trust/allows.verb.ts';
+import { repoAllows, untrustedSaid, type Allows } from '../trust/allows.verb.ts';
 import { definitionRevisionsNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { followedSteps, gatesKept, kindsDrift, stepsDrift, takenOnFollow, type Drift, type KindName, type Pin } from './revisions.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -342,7 +342,7 @@ export const resolvedNow = Effect.fn('resolvedNow')(function* (
   const steps = yield* folderNow(run, read);
   if (!steps) return undefined;
   const allows = read.allows(run);
-  const refused = stepSetRefusal(steps, run.isolate ?? true) ?? unallowedRefusal(steps, allows.rules, allows.untrusted);
+  const refused = stepSetRefusal(steps, run.isolate ?? true) ?? unallowedRefusal(steps, allows.rules, () => untrustedSaid(allows));
   return refused ? ({ kept: firstLine(refused) } satisfies Kept) : ({ steps, pins: yield* pinsOf(run, steps, read) } satisfies Resolved);
 });
 

@@ -174,7 +174,6 @@ const cardStart = Effect.fnUntraced(function* (card: string, given: StartInput) 
     ...modelsGiven(given),
     labels: [...(given.label ?? [])],
     ...(factory !== undefined ? { factory } : {}),
-    fix: given.fix ?? '--factory <name>',
     released: requestReleased(yield* EngineService),
   });
   return {
@@ -217,7 +216,6 @@ export const StartInput = Schema.Struct({
   card: Text,
   instead: Text,
   at: Text,
-  fix: Text,
   repoFoundFactory: Text,
 });
 export type StartInput = typeof StartInput.Type;

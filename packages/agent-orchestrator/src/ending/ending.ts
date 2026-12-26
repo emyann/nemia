@@ -100,7 +100,7 @@ export function gateRefusal(
     const node = steps.find((s) => s.name === step);
     if (isJoin(node)) return `${said(step)}: ${step} is a join, which signs nothing off to approve. Gate the step after it instead.`;
     if (!node) {
-      return `${said(step)}: the workflow has no step ${JSON.stringify(step)}, so nothing would ever wait at it. Its steps are: ${steps.map((s) => s.name).join(', ')} — gate one of them by its name.`;
+      return `${said(step)}: the workflow has no step ${JSON.stringify(step)}, so nothing would ever wait at it. Its steps are: ${steps.map((s) => s.name).join(', ')}.`;
     }
   }
   return null;

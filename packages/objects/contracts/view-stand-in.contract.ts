@@ -38,14 +38,13 @@ const standInOfSpec = spec<(node: WrittenPart) => StandIn>({
       condition: ({ input: [node], output }) => node.known || node.drawsField || !node.holds || output === 'column',
     },
     whatItReadIsDrawn: {
-      description: 'A node that read a field the view draws nowhere else, of a part the catalog lacks, is that field as the default draws it',
-      condition: ({ input: [node], output }) =>
-        node.known || node.drawsField || node.holds || !node.bindsUndrawn || output === 'bound',
+      description:
+        'A node that read a field the view draws nowhere else, of a part the catalog lacks, is that field as the default draws it',
+      condition: ({ input: [node], output }) => node.known || node.drawsField || node.holds || !node.bindsUndrawn || output === 'bound',
     },
     onlyWhatShowsNothingGoes: {
       description: 'Only a node of a part the catalog lacks that draws, holds and reads nothing of its own is left out',
-      condition: ({ input: [node], output }) =>
-        node.known || node.drawsField || node.holds || node.bindsUndrawn || output === 'nothing',
+      condition: ({ input: [node], output }) => node.known || node.drawsField || node.holds || node.bindsUndrawn || output === 'nothing',
     },
   },
 });

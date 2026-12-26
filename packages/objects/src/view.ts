@@ -11,6 +11,7 @@
 import { escapeToken, unescapeToken } from 'effect/JsonPointer';
 import { isObject } from 'effect/Predicate';
 import { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
+import { itemKeysOf, keysDeclared } from './item-keys.ts';
 import type { FieldShape, ViewPart } from './words.ts';
 
 /** One part a step cut its work into: its name, its title, and the parts it waits on. */
@@ -21,7 +22,8 @@ type ListedChange = { name: string; action: string; title: string; labels: reado
 
 /**
  * The props each part takes. A stack holds nodes and takes none, a group holds them under a title; `Changes` takes the step's own list
- * where it reads as one, null where it does not; `Count` takes the list it counts and the words for one item and for any other number;
+ * where it reads as one, null where it does not; `Items` takes the list and the keys of its objects that name one (`name`) and tag it
+ * (`tag`, null for none), chosen from the items' schema (`itemKeysOf`, item-keys.ts); `Count` takes the list it counts and the words for one item and for any other number;
  * `First` takes the list's title, the list whole and the most items it shows; `Questions` and `Asks` name the field they were asked
  * under; `Budgets` takes none: the gate holds them; `Files` takes its title alone, and the surface reads the files the step handed on where
  * the closeout serves them, beside its output.
@@ -36,6 +38,7 @@ export type ViewPartProps = {
   List: { items: readonly unknown[] };
   Count: { items: readonly unknown[]; one: string; many: string };
   First: { title: string; items: readonly unknown[]; most: number };
+  Items: { items: readonly Readonly<Record<string, unknown>>[]; name: readonly string[]; tag: string | null };
   Table: { rows: readonly unknown[] };
   Rows: { value: Record<string, unknown> };
   Link: { href: string };
@@ -115,6 +118,11 @@ const READS: { [K in ViewPart]: (given: Readonly<Record<string, unknown>>) => Vi
     Array.isArray(items) && typeof one === 'string' && typeof many === 'string' ? { items, one, many } : null,
   First: ({ title, items, most }) =>
     Array.isArray(items) && typeof title === 'string' && typeof most === 'number' ? { title, items, most } : null,
+  Items: ({ items, name, tag }) => {
+    const objects = each(items, (item) => (isObject(item) ? { ...item } : null));
+    const named = each(name, (key) => (typeof key === 'string' ? key : null));
+    return objects && named && (tag === null || typeof tag === 'string') ? { items: objects, name: named, tag } : null;
+  },
   Table: ({ rows }) => (Array.isArray(rows) ? { rows } : null),
   Rows: ({ value }) => (isObject(value) ? { value: { ...value } } : null),
   Link: ({ href }) => (typeof href === 'string' ? { href } : null),
@@ -166,8 +174,11 @@ export const boundValuesOf = (props: object, output: Readonly<Record<string, unk
     return path === undefined ? [] : [readAt(path, output)];
   });
 
-/** The path a prop is bound to; undefined for a prop written out. */
-const pathOf = (prop: unknown) =>
+/**
+ * The path a prop is bound to; undefined for a prop written out.
+ * @param prop The prop, as the node gives it.
+ */
+export const pathOf = (prop: unknown) =>
   isObject(prop) && '$state' in prop && typeof prop.$state === 'string' && Object.keys(prop).length === 1 ? prop.$state : undefined;
 
 /**
@@ -191,7 +202,7 @@ const PICKS = {
   number: ['Figure', 'value'],
   yesNo: ['YesNo', 'value'],
   list: ['List', 'items'],
-  table: ['Table', 'rows'],
+  items: ['Items', 'items'],
   record: ['Rows', 'value'],
   link: ['Link', 'href'],
   commit: ['CopyId', 'id'],
@@ -207,7 +218,8 @@ const pickedNode = (widget: FieldWidget, { name, schema }: ViewField) => {
   if (widget === 'asks') return { type: 'Asks', props: { field: name }, children: [] } satisfies ViewElement;
   const [type, prop] = PICKS[widget];
   const bound = { [prop]: { $state: `/output/${escapeToken(name)}` } };
-  return { type, props: type === 'YesNo' ? { ...bound, note: noteOf(schema) } : bound, children: [] } as unknown as ViewElement;
+  const beside = type === 'YesNo' ? { note: noteOf(schema) } : type === 'Items' ? itemKeysOf(keysDeclared(schema)) : {};
+  return { type, props: { ...bound, ...beside }, children: [] } as unknown as ViewElement;
 };
 
 /**

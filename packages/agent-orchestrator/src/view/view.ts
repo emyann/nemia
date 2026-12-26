@@ -4,7 +4,9 @@
  * bound to the output is resolved to be checked and served as its binding, so a view repeats no value of the output. The
  * catalog says, in zod, the props each part takes, held to the props objects declares for it (`ViewPartProps`), so a view is refused
  * here, behind the api, and no surface checks one. A view is read-only: a node that acts, one of a part the catalog does not name
- * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. Pure.
+ * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. What stands in for a
+ * node of a part the catalog does not name, in a view frozen by another version, is decided before a view is served (objects'
+ * `knownViewOf`); an author who writes one is refused here (`viewChecked`). Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
 import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
@@ -52,6 +54,7 @@ const PROPS = {
   List: z.object({ items: z.array(z.unknown()) }),
   Count: z.object({ items: z.array(z.unknown()), one: z.string(), many: z.string() }),
   First: z.object({ title: z.string(), items: z.array(z.unknown()), most: z.number().int().min(1) }),
+  Items: z.object({ items: z.array(z.record(z.string(), z.unknown())), name: z.array(z.string()), tag: z.string().nullable() }),
   Table: z.object({ rows: z.array(z.unknown()) }),
   Rows: z.object({ value: z.record(z.string(), z.unknown()) }),
   Link: z.object({ href: z.string() }),
@@ -76,7 +79,9 @@ const SAID: Record<ViewPart, string> = {
   List: 'A list, a line each.',
   Count: 'How many items a list holds, with the word for one and for more.',
   First: 'The first few items of a list, under a title, with how many there are in all.',
-  Table: 'A table of objects.',
+  Items:
+    'A list of objects beside the one picked, read whole: `name` lists the keys that name an item, and `tag` is the key of its tag, or null.',
+  Table: 'A table of objects, a column for each key.',
   Rows: 'Each key of an object and its value.',
   Link: 'A link out.',
   CopyId: 'An id a person copies.',
@@ -226,6 +231,37 @@ const mayList = (schema: unknown): boolean => {
   return schema.type === undefined || [schema.type].flat().includes('array');
 };
 
+/** The keys the items of a list's schema declare, those of each branch where an item may be one of several; none where it declares none. */
+const itemKeysIn = (schema: unknown) => {
+  const branches = (of: unknown) => {
+    const held = isRecord(of) ? (of.anyOf ?? of.oneOf) : undefined;
+    return Array.isArray(held) ? (held as unknown[]) : [of];
+  };
+  const objects = branches(isRecord(schema) ? schema.items : undefined);
+  return [...new Set(objects.flatMap((one) => (isRecord(one) && isRecord(one.properties) ? Object.keys(one.properties) : [])))];
+};
+
+/**
+ * What is wrong with the keys a node of `Items` names and tags its items by, and the fix, each said after the node's name: one the items'
+ * schema does not declare. None where the node is of another part, or the list it is bound to declares no keys.
+ */
+const keyFaults = (node: ReturnType<typeof writtenNodeOf>, properties: StepOutput['schema']['properties']) => {
+  if (node.type !== 'Items') return [];
+  const [, output, token, ...under] = (pathOf(node.props.items) ?? '').split('/');
+  if (output !== 'output' || token === undefined || under.length > 0) return [];
+  const field = token.replaceAll('~1', '/').replaceAll('~0', '~');
+  const declared = itemKeysIn(properties[field]);
+  if (declared.length === 0) return [];
+  const { name, tag } = node.props;
+  return [...(Array.isArray(name) ? (name as unknown[]) : []), tag]
+    .filter((key) => typeof key === 'string')
+    .filter((key) => !declared.includes(key))
+    .map(
+      (key) =>
+        `names or tags its items by \`${key}\`, which the items of \`${field}\` do not declare: write one of ${declared.map((k) => `\`${k}\``).join(', ')}.`,
+    );
+};
+
 /** Throws a `WorkflowError` with a cause on `field` for each of `messages`; nothing for none. */
 const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => {
   const [first, ...rest] = messages.map((message) => ({ reason: 'FieldValueInvalid', field, message }) satisfies FileCause);
@@ -235,7 +271,7 @@ const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => 
 /**
  * Refuses `view`, a step's view, unless it is a view of the step's output: first each element that has not a node's shape, then Nemia's
  * own rules (`viewRefusals`), a node that holds itself, and what the catalog says of each prop (json-render's side, held in zod): a prop
- * is a literal or one `$state` path, so every field a view reads is known here. A bound prop's value is read at serving. Throws a
+ * is a literal or one `$state` path, so every field a view reads is known here, and each key a node of `Items` names is one its list declares. A bound prop's value is read at serving. Throws a
  * `WorkflowError` with a cause per refusal, each naming the step, the view's file, the node and the fix.
  * @param step The step's name, which a refusal starts with.
  * @param view The view and its file.
@@ -263,7 +299,9 @@ export function viewChecked(step: string, view: StepView, output: StepOutput, us
       : [
           `${where}: nodes ${circle.map((node) => `\`${node}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
         ]),
-    ...nodes.flatMap((node) => propFaults(node).map((fault) => `${where}: node \`${node.key}\` ${fault}`)),
+    ...nodes.flatMap((node) =>
+      [...propFaults(node), ...keyFaults(node, output.schema.properties)].map((fault) => `${where}: node \`${node.key}\` ${fault}`),
+    ),
   ]);
 }
 

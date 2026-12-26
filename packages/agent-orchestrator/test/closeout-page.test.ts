@@ -381,6 +381,17 @@ describe("closeoutIn: a step's closeout view", () => {
     assert.deepEqual(view?.elements.root?.children, ['field:extra', 'field:report']);
     assert.deepEqual(view?.elements['field:report']?.props, { text: { $state: '/output/report' } });
   });
+  test('a view frozen with a part this catalog lacks is served with its field drawn by the default, where the node stood', () => {
+    const elements = {
+      root: { type: 'Stack', props: {}, children: ['field:extra', 'chart'] },
+      'field:extra': { type: 'Chart', props: {}, children: [] },
+      chart: { type: 'Chart', props: { of: { $state: '/output/report' } }, children: [] },
+    };
+    const view = viewOf({ ...STEP, output: { ...OUTPUT, view: { file: 'x.view.json', spec: { root: 'root', elements } } } });
+    assert.equal(view?.source, 'authored');
+    assert.deepEqual(view?.elements.root?.children, ['field:extra', 'field:report']);
+    assert.deepEqual(view?.elements['field:extra'], { type: 'Prose', props: { text: { $state: '/output/extra' } }, children: [] });
+  });
   test("a step that wrote none, as every run frozen before views is, is served the default view, source 'default'", () => {
     const view = viewOf({ ...STEP, output: OUTPUT });
     assert.equal(view?.source, 'default');
@@ -454,6 +465,12 @@ describe("closeoutIn: a step's gate view", () => {
     const served = gateOf({ root: root('field:report', 'group'), group, figure }, { report: 'x', cost: 3 });
     assert.deepEqual(Object.keys(served?.gateView?.elements ?? {}).sort(), ['field:report', 'root']);
     assert.equal(gateOf({ root: root('group'), group, figure }, { cost: 3 })?.gateView, undefined);
+  });
+  test('a part this catalog lacks is the field it read, drawn by the default where it stood', () => {
+    const chart = { type: 'Chart', props: { of: { $state: '/output/report' } }, children: [] };
+    const served = gateOf({ root: root('chart', 'risks'), chart, risks: count('risks') }, { report: 'x', risks: ['a'] });
+    assert.deepEqual(served?.gateView?.elements.root?.children, ['field:report', 'risks']);
+    assert.equal(served?.gateView?.elements['field:report']?.type, 'Prose');
   });
   test("a view of the step's files alone is served where the closeout names one, and absent where it names none", () => {
     const view = {

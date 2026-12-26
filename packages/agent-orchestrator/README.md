@@ -1421,6 +1421,14 @@ output, frozen with the step as `output.view`, and served with its `source`: `au
 field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
 whoever draws the node reads (`partPropsOf`, objects).
 
+A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which
+Nemia picks from the items' schema alone (`itemKeysOf`, objects): the first text it declares, with a number declared right after it, and the first
+key with an `enum`. So write first the key an object is known by. A view that writes out an `Items` gives both, and is refused a key the items do
+not declare. `Table` is drawn only where a view names it.
+
+A view is frozen with its run, so it may name a part this Nemia's catalog lacks. Its field is then drawn as the default view draws it, where the node
+stood; a node that held others becomes a column of them (`knownViewOf`, objects). Writing such a view is still refused.
+
 `Files` places the files the step handed on (its closeout's `artifacts`), under a `title`, its one prop. They are not in the output, so no prop
 binds them: whoever draws the node reads them where the closeout serves them, and a field called `files` means nothing to it. The board draws the
 step's panel's own frame, and nothing, not even the title, where the step handed on none. The part has a title of its own, so it needs no

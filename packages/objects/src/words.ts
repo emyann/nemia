@@ -374,7 +374,7 @@ export const STEP_ASK_TARGETS = ['Run', 'Card'] as const;
 
 /**
  * What one node of a closeout's view or its gate's is drawn by (`CloseoutView`, `GateView`, run-tries.ts): a stack of nodes, the part a
- * field's widget picks (`defaultViewOf`, view.ts), or a part an author alone writes: how many items a list holds (`Count`), its first few
+ * field's widget picks (`defaultViewOf`, view.ts), or a part an author alone writes: a table (`Table`), how many items a list holds (`Count`), its first few
  * (`First`), the files the step handed on (`Files`). Each surface draws a part with its own component.
  */
 export const VIEW_PARTS = [
@@ -387,6 +387,7 @@ export const VIEW_PARTS = [
   'List',
   'Count',
   'First',
+  'Items',
   'Table',
   'Rows',
   'Link',

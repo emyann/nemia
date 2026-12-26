@@ -21,7 +21,7 @@ test('the default view is served as it was built: each given field its part, in 
   assert.deepEqual(served?.elements.root?.children, ['field:found', 'field:safe', 'field:rows', 'field:odd']);
   assert.deepEqual(
     Object.values(served?.elements ?? {}).map((node) => node.type),
-    ['Stack', 'Prose', 'YesNo', 'Table', 'Json'],
+    ['Stack', 'Prose', 'YesNo', 'Items', 'Json'],
   );
   assert.deepEqual(served?.elements['field:safe']?.props, { value: { $state: '/output/safe' }, note: 'no change widens access' });
 });
@@ -39,7 +39,10 @@ test('a view names each field and repeats none of what it holds, however long an
   const schemaOf: Record<string, unknown> = {
     'found/all~': { type: 'string' },
     runs: { type: 'integer' },
-    rows: { type: 'array', items: { type: 'object' } },
+    rows: {
+      type: 'array',
+      items: { type: 'object', properties: { said: { type: 'string' }, runs: { type: 'integer' }, kind: { type: 'string', enum: ['a'] } } },
+    },
   };
   const shapes = { changes: 'changes', cut: 'parts' } as const;
   const fields = Object.entries(given).map(([name, value]) => ({
@@ -56,7 +59,7 @@ test('a view names each field and repeats none of what it holds, however long an
     [
       ['Prose', { text: { $state: '/output/found~1all~0' } }],
       ['Figure', { value: { $state: '/output/runs' } }],
-      ['Table', { rows: { $state: '/output/rows' } }],
+      ['Items', { items: { $state: '/output/rows' }, name: ['said', 'runs'], tag: 'kind' }],
       ['Changes', { items: { $state: '/output/changes' } }],
       ['Parts', { parts: { $state: '/output/cut' } }],
       ['Json', { value: { $state: '/output/odd' } }],

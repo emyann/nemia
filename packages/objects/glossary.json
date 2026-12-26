@@ -701,8 +701,13 @@
     },
     {
       "term": "View part",
-      "meaning": "what one node of a closeout's view is drawn by: a stack of nodes, a group of them under a title, or the part a field's widget picks (prose, a tag, a figure, a yes or no, a list, a count of a list, the first few of a list, a table, an object's rows, a link, a copied id, a step's parts, its changes, its questions, its budgets, the files it handed on, or its JSON); a node names its field and holds no copy of its value, which a surface reads from the closeout's `output` (`partPropsOf`, `packages/objects/src/view.ts`) and draws with its own component, the files alone being read from the closeout beside its `output` (`VIEW_PARTS`, `packages/objects/src/words.ts`).",
+      "meaning": "what one node of a closeout's view is drawn by: a stack of nodes, a group of them under a title, or the part a field's widget picks (prose, a tag, a figure, a yes or no, a list, a count of a list, the first few of a list, a list of objects beside the one picked (`Items`), a table, an object's rows, a link, a copied id, a step's parts, its changes, its questions, its budgets, the files it handed on, or its JSON); a node names its field and holds no copy of its value, which a surface reads from the closeout's `output` (`partPropsOf`, `packages/objects/src/view.ts`) and draws with its own component, the files alone being read from the closeout beside its `output` (`VIEW_PARTS`, `packages/objects/src/words.ts`).",
       "type": "ViewPart"
+    },
+    {
+      "term": "View chip",
+      "meaning": "one of the parts a served view is read in, one at a time: in the default view the first holds the texts, the numbers, the yes or no's and the plain lists, named by what the step produces or `report`, and each list of objects and each shaped field has its own with its count; in an authored view each titled group is one, and the rest is on the first (`viewChipsOf`, `packages/objects/src/view-chips.ts`).",
+      "type": "ViewChip"
     },
     {
       "term": "Gate view",

@@ -79,9 +79,19 @@ The first few items of a list, under a title, with how many there are in all. It
 | `items` | list of any | yes |
 | `most` | integer | yes |
 
+## Items
+
+A list of objects beside the one picked, read whole: `name` lists the keys that name an item, and `tag` is the key of its tag, or null. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `items` | list of object | yes |
+| `name` | list of string | yes |
+| `tag` | any | yes |
+
 ## Table
 
-A table of objects. It holds no other node.
+A table of objects, a column for each key. It holds no other node.
 
 | Prop | Takes | Required |
 | --- | --- | --- |

@@ -19,12 +19,7 @@ export type ChipPlace = 'own' | 'first' | 'none';
 
 /** Whether a part draws a list of objects, or a field the machinery reads by its shape as a list. */
 const listsObjects = (part: ViewPart) =>
-  part === 'Items' ||
-  part === 'Questions' ||
-  part === 'Budgets' ||
-  part === 'Changes' ||
-  part === 'Asks' ||
-  part === 'Parts';
+  part === 'Items' || part === 'Questions' || part === 'Budgets' || part === 'Changes' || part === 'Asks' || part === 'Parts';
 
 /** Whether a node is a group its author titled. */
 const isTitledGroup = (node: TopNode) => node.part === 'Group' && node.titled;
@@ -41,13 +36,11 @@ const chipPlaceOfSpec = spec<(source: ViewSource, node: TopNode) => ChipPlace>({
     },
     aListOfObjectsHasItsOwn: {
       description: 'In the default view, a list of objects or a shaped field that holds something has a chip of its own',
-      condition: ({ input: [source, node], output }) =>
-        source !== 'default' || node.empty || !listsObjects(node.part) || output === 'own',
+      condition: ({ input: [source, node], output }) => source !== 'default' || node.empty || !listsObjects(node.part) || output === 'own',
     },
     theRestShareTheFirst: {
       description: 'In the default view, any other field that holds something is on the first chip',
-      condition: ({ input: [source, node], output }) =>
-        source !== 'default' || node.empty || listsObjects(node.part) || output === 'first',
+      condition: ({ input: [source, node], output }) => source !== 'default' || node.empty || listsObjects(node.part) || output === 'first',
     },
     aGroupHasItsOwn: {
       description: 'In an authored view, a titled group that holds something has a chip of its own',

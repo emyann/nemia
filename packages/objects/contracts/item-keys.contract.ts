@@ -5,32 +5,32 @@
  * declares, with the number declared right after it (a file and its line); the tag is the first string that lists the words it may take. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { JsonType } from './field-widget.contract.ts';
+import type { FieldWidget } from './field-widget.contract.ts';
 
-/** A key the items' schema declares, in its order: its name, its `type` as a list, and whether it lists the words it may take (`enum`). */
-export type ItemKey = { readonly name: string; readonly types: readonly JsonType[]; readonly enumerated: boolean };
+/**
+ * A key the items' schema declares, in its order: its name, and the widget its own schema picks (`widgetOf`, whose laws say which: a string
+ * is prose, one that lists the words it may take is words, its null aside).
+ */
+export type ItemKey = { readonly name: string; readonly widget: FieldWidget };
 
 /** The keys whose values name an item, joined in this order (empty where none can), and the key whose value is its tag (null for none). */
 export type ItemKeys = { readonly name: readonly string[]; readonly tag: string | null };
 
-/** Whether the types but null are exactly the one type `t`. */
-const only = (types: readonly JsonType[], t: JsonType) => types.some((x) => x === t) && types.every((x) => x === t || x === 'null');
-
 /** Whether a key holds a text: a string that lists no words. */
-const isText = (key: ItemKey) => only(key.types, 'string') && !key.enumerated;
+const isText = (key: ItemKey) => key.widget === 'prose';
 
 /** Whether a key holds one of the words its schema lists. */
-const isWord = (key: ItemKey) => only(key.types, 'string') && key.enumerated;
+const isWord = (key: ItemKey) => key.widget === 'words';
 
 /** Whether a key holds a number. */
-const isNumber = (key: ItemKey) => only(key.types, 'number') || only(key.types, 'integer');
+const isNumber = (key: ItemKey) => key.widget === 'number';
 
 /** The place of the first text among the keys, -1 for none. */
 const firstText = (keys: readonly ItemKey[]) => keys.findIndex(isText);
 
 /** The key declared right after the first text, where it holds a number. */
 const numberAfter = (keys: readonly ItemKey[]) => {
-  const next = firstText(keys) === -1 ? undefined : keys[firstText(keys) + 1];
+  const next = firstText(keys) === -1 ? undefined : keys.at(firstText(keys) + 1);
   return next !== undefined && isNumber(next) ? next : undefined;
 };
 
@@ -38,13 +38,13 @@ const itemKeysOfSpec = spec<(keys: readonly ItemKey[]) => ItemKeys>({
   ensures: {
     namedByItsFirstText: {
       description: 'An item is named first by the first text its schema declares',
-      condition: ({ input: [keys], output }) => firstText(keys) === -1 || output.name[0] === keys[firstText(keys)]?.name,
+      condition: ({ input: [keys], output }) => firstText(keys) === -1 || output.name.at(0) === keys.at(firstText(keys))?.name,
     },
     aNumberBesideItJoins: {
       description: 'A number declared right after that text joins the name, and nothing after it does',
       condition: ({ input: [keys], output }) => {
         const beside = numberAfter(keys);
-        return beside === undefined || (output.name.length === 2 && output.name[1] === beside.name);
+        return beside === undefined || (output.name.length === 2 && output.name.at(1) === beside.name);
       },
     },
     nothingElseJoins: {

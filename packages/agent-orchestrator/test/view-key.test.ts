@@ -88,6 +88,29 @@ describe('REFUSED: an element that is no node, or that could hide a field, each 
     );
 });
 
+describe('a node of `Items` names its items by keys its list declares', () => {
+  const listed = (items: unknown) =>
+    JSON.stringify({ type: 'object', properties: { found: { type: 'array', items } }, required: ['found'], additionalProperties: false });
+  const named = {
+    type: 'object',
+    properties: { file: { type: 'string' }, kind: { type: 'string', enum: ['a'] } },
+    required: ['file', 'kind'],
+    additionalProperties: false,
+  };
+  const load = (name: string[], tag: string | null) => {
+    const node = { type: 'Items', props: { items: { $state: '/output/found' }, name, tag }, children: [] };
+    return parseWorkflow('a', STEP, reading({ 'x.schema.json': listed(named), 'x.view.json': viewOf(['x'], { x: node }) }));
+  };
+  test('accepted: keys it declares', () => {
+    assert.ok(load(['file'], 'kind').output?.view);
+    assert.ok(load([], null).output?.view);
+  });
+  test('REFUSED: a name or a tag no item declares', () => {
+    refusesView(() => load(['path'], 'kind'));
+    refusesView(() => load(['file'], 'state'));
+  });
+});
+
 describe("an agent's view and its step's", () => {
   const files = {
     'x.schema.json': SCHEMA,

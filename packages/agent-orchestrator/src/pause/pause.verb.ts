@@ -106,8 +106,8 @@ export const pauseParked = Effect.fn('pauseParked')(function* (
  * session's tool call in flight at once: each session parks and goes on as the same try once the store is resumed, so it is asked no try
  * and no stop. For each check at work (`interruptsOf`), it writes the ask that runs it again once the store is resumed,
  * naming the task (`interrupted`), and only then asks the engine to stop it (`stopAsked`), so a stop is never taken with no ask to pick
- * it up. A check whose step already has an ask for that try is left at work (`skipped`). A stop the engine refuses — the task settled
- * since it was read — is passed over: the tick sets its ask aside (`pauseAskVoid`).
+ * it up. A check whose step already has an ask for that try, or whose run was pruned since it was read, is left at work (`skipped`). A stop
+ * the engine refuses — the task settled since it was read — is passed over: the tick sets its ask aside (`pauseAskVoid`).
  */
 export const pauseNow = Effect.fn('pauseNow')(function* (said: { why?: string; by?: string; actor?: Actor }, now: Date = new Date()) {
   const home = yield* StoreRoot;

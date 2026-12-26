@@ -23,8 +23,7 @@ tally: workedOut.topic=*
 hands you, as data, the command, its exit and the last lines of what it printed. Make the work pass it, never weaken it, merge the base again, and sign off as before. A refusal only a person can answer — every refusal of `change.ts` — exits 78, which this
 step's `checkFailurePolicy:` names: the run does not try you again on it and waits on the person, so you are not asked about it. Where a failure has nothing to do
 with your change (a flake, the machine out of memory), change nothing and sign off `done` as before, saying why in `summary`: signing
-off again runs the check again, as far as this step's `retries:` allow, and only a session that signs off is asked. The `nemia retry … --recheck` line a refusal ends with is the
-person's, once your tries are spent, never a line for your `needs`. Past the retries, past the step's budget, or when the check did
+off again runs the check again, as far as this step's `retries:` allow, and only a session that signs off is asked. Past the retries, past the step's budget, or when the check did
 not finish, the run waits on a person.
 
 This is a quick build: no spec was written for you. You are handed a card, and a review reads your plan and your change — Agora's,

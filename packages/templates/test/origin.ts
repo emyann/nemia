@@ -105,6 +105,9 @@ export function bareOrigin(repo: string) {
 export const fixesOf = (written: { remedies: readonly Remedy[] | null } | undefined) =>
   (written?.remedies ?? []).map((one) => [one.name, 'acts' in one ? one.acts.map((act) => actLine(ACT_WORDS, act)) : []] as const);
 
+/** The commands of a condition's fixes, in order, the recommended fix's first. */
+export const commandsOf = (written: Parameters<typeof fixesOf>[0]) => fixesOf(written).flatMap(([, commands]) => commands);
+
 /** The tip of `branch` in the bare repository `bare`, or null where it has none. */
 export function tip(bare: string, branch: string) {
   const ran = spawnSync('git', ['-C', bare, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { encoding: 'utf8' });

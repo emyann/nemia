@@ -335,7 +335,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   behind it. Nothing is pushed afterwards, and GitHub deletes the head branch. Where the checkout is not clean on `main`, the merge stands and
   the program says so in the condition's words; the next landing brings it up.
 - **A landing that failed:** nothing was merged and the checkout is untouched. The land step is a wait node: the landing program writes
-  `landed` False with the cause and what to do. A red `ci`, once re-run, and a conflict no refresh
+  `landed` False with the cause, and beside it the ways out, which `nemia decide <run>` and the board list. A red `ci`, once re-run, and a conflict no refresh
   mends go back to implement by themselves, twice in all for a run; the third waits on you, says what was tried, and is sent back once
   more with `nemia refresh <run> --base --message "<what to fix>"` (the board's Send back) or checked again. A `ci` left red for a head the
   run's branch has since left is judged again by itself. This needs the daemon of the release that carries sdlc 20.3.0: install it before
@@ -346,7 +346,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   (`--gate review`); the next review's pass is approved again by whoever approved the first: an approval is for one try.
 - **A failed landing:** the landing program writes `turn` and `landed`, and says in the condition's words which read refused: a pull request that
   is not the run's own, a draft, a head that is not the branch's tip, one that GitHub calls unmergeable, a result branch the head leaves out, a refresh that
-  failed. Read it and name the cause. A pull request merged by hand reads as landed: nothing is merged twice, and a restart of the program lands
+  failed. `nemia decide <run>` and the board list the ways out of it, each a command to run or a step to take elsewhere. A pull request merged by hand reads as landed: nothing is merged twice, and a restart of the program lands
   nothing twice. A condition can be written by hand at any time (`nemia condition <run> land <name> --status True`), and the program leaves it alone; the board
   and `nemia get runs <run>` show that command, with why, only where the program is down, not started or absent, or the wait is past its hour. After the merge,
   the step waits on the condition `base-ci`, which the factory's `ci-watch` program writes from main's `ci` at the merge commit: a refusal that says main

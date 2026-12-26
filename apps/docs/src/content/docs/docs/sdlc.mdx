@@ -401,6 +401,25 @@ A factory without approve-candidates upgrades as usual:
 nemia factory upgrade myapp --to 20.12.0 --dry-run
 ```
 
+## Upgrading to 21.0.0
+
+In version 21.0.0, a landing that stops lists its ways out. `nemia decide` and the board show each one: the commands to run, in order,
+or what to do elsewhere and where. A run whose labels match none of your rules is given the label to choose and the check to run again.
+
+github-landing and local-landing move to 3.0.0. They need sdlc 21 and Nemia 1.108 or later, and an older Nemia refuses the upgrade.
+
+1. Update Nemia to 1.108 or later.
+2. Upgrade the factory and its add-ons together, github-landing here:
+
+```bash
+nemia factory upgrade myapp --to 21.0.0 --add-on github-landing --dry-run
+```
+
+Then run the command the preview prints. Name accept-files and security-review in the same command if your factory has them. Runs already
+started keep the landing scripts they began with. The landing programs move at once.
+
+A rule of `pullRequestLabels` whose key starts with a dash is now refused: rename that key first.
+
 ## Moving onto it from another template
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two

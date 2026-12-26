@@ -4,8 +4,8 @@ metadata:
   name: accept-files
   description: Holds a run of build or quick before its landing until a person accepts each file it changed under the paths the factory names.
 spec:
-  version: 1.0.0
-  needs: { template: { name: sdlc, version: ">=20.12 <21" } }
+  version: 1.1.0
+  needs: { template: { name: sdlc, version: ">=20.12 <22" } }
   hires: { build/accept-files: grace, quick/accept-files: grace }
   settings:
     acceptPaths:

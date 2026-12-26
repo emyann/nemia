@@ -151,8 +151,11 @@ export default {
     );
 
     await closeReceipt(page);
-    const raiseRow = async (p: Page, name: string) =>
-      (await openedPart(p, name)).locator(`[data-part-asks] [data-offer="raise"][data-step="${name}"]`);
+    const raiseRow = async (p: Page, name: string) => {
+      const asks = (await openedPart(p, name)).locator('[data-part-asks]');
+      const holder = name === over.step ? await openFold(asks.locator(`[data-fixes="${name}"]`), 'other-way') : asks;
+      return holder.locator(`[data-offer="raise"][data-step="${name}"]`);
+    };
     const amountOf = (row: Locator, name: string) =>
       row.getByRole('textbox', { name: new RegExp(`^The cap to raise ${name} to, in dollars`) });
     for (const [name, startsAt, button] of [

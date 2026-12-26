@@ -233,7 +233,7 @@ test('a read the api refused still rejects with its status and reason, not as an
   assert.deepEqual([err.status, err.reason], [404, 'NotFound']);
 });
 
-test("read.ts hands out the decode the objects' client reads every answer with, its three refusals, the api's ask for a token, a failed read's words, and nothing else", async () => {
+test("read.ts hands out the decode the objects' client reads every answer with, its three refusals, the api's ask for a token, a failed read's words, every page of a list, and nothing else", async () => {
   assert.deepEqual(Object.keys(await import('../src/lib/api/read.ts')).sort(), [
     'BUILT_APART',
     'ReadRefusal',
@@ -241,6 +241,7 @@ test("read.ts hands out the decode the objects' client reads every answer with, 
     'WriteRefusal',
     'askToken',
     'decoded',
+    'everyPage',
     'failureOf',
     'onTokenAsked',
     'tokenAskOf',

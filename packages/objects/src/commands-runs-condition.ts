@@ -4,11 +4,12 @@
  */
 import type { Args, CommandWords } from './command.ts';
 import { NAMESPACE_FOUND, RUN_NAMED } from './commands-flags.ts';
-import { isConditionLink, isConditionReason, isConditionSubject } from './run-step.ts';
+import { isConditionLink, isConditionReason, isConditionSubject } from './condition-form.ts';
+import { remediesTyped } from './remedy.ts';
 import { CHECK_UNBLOCKS, WRITTEN_CONDITION_STATUSES } from './words.ts';
 
 /** The command's form, which each refusal ends on. */
-const CONDITION_SHAPE = `nemia condition <runId> [<step>] <name> --status ${WRITTEN_CONDITION_STATUSES.join('|')} [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock ${CHECK_UNBLOCKS.join('|')}]`;
+const CONDITION_SHAPE = `nemia condition <runId> [<step>] <name> --status ${WRITTEN_CONDITION_STATUSES.join('|')} [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock ${CHECK_UNBLOCKS.join('|')}] [--remedies '<json>']`;
 
 /**
  * The refusal of what a line says its condition is about: a subject that is no short line, a link that is no web address or that has no
@@ -28,8 +29,24 @@ function aboutRefusal({ subject, link, condition }: Args) {
 }
 
 /**
+ * The refusal of `--remedies` with no step to unblock, beside a status that is not False, or that is no list of remedies; null where none
+ * is. Whether each command they name may be run is the api's to refuse, which reads the commands table this one is of.
+ * @param args The command line's arguments, by key.
+ */
+function remediesRefusal({ remedies, status, condition }: Args) {
+  if (typeof remedies !== 'string') return null;
+  if (condition === undefined)
+    return `--remedies says the ways out of a step's check, and no step is named: name the step before the condition, or leave --remedies out: ${CONDITION_SHAPE}.`;
+  if (status !== 'False')
+    return `--remedies says the ways out of a False, and here the status is ${typeof status === 'string' ? status : 'left out'}: write --status False, or leave --remedies out: ${CONDITION_SHAPE}.`;
+  if (remediesTyped(remedies) === undefined)
+    return `--remedies takes a JSON list of ways out, each a name with its commands or a hint: --remedies '[{"name":"Check again","acts":[{"command":"retry","args":{"runId":{"value":"<runId>"},"step":{"value":"<step>"},"mode":{"value":"recheck"}}}]}]', in ${CONDITION_SHAPE}.`;
+  return null;
+}
+
+/**
  * The refusal of `nemia condition` given no status, one that is none of `WRITTEN_CONDITION_STATUSES`, a try that is no whole number
- * from 1, an `--unblock` with no step to unblock, or what `aboutRefusal` refuses; null where none is.
+ * from 1, an `--unblock` with no step to unblock, or what `remediesRefusal` or `aboutRefusal` refuses; null where none is.
  * @param args The command line's arguments, by key.
  */
 function conditionRefusal(args: Args) {
@@ -46,7 +63,7 @@ function conditionRefusal(args: Args) {
     return `--unblock says who unblocks a step's check, and no step is named: name the step before the condition, or leave --unblock out: ${CONDITION_SHAPE}.`;
   if (typeof unblock === 'string' && status !== 'False')
     return `--unblock says who unblocks a False, and here the status is ${status}: write --status False, or leave --unblock out: ${CONDITION_SHAPE}.`;
-  return aboutRefusal(args);
+  return remediesRefusal(args) ?? aboutRefusal(args);
 }
 
 /**
@@ -59,7 +76,7 @@ export const CONDITION_WORDS = {
   port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.condition' }, { endpoint: 'runs.duty', tool: false }],
   usage:
-    '<runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock recheck|retry|person]',
+    '<runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock recheck|retry|person] [--remedies \'<json>\']',
   help: [
     'write a condition a check of the step waits on (condition: <name> in its checks:): True lets',
     'the step go on, False refuses it as a failed check is (it counts against retries:, then waits',
@@ -77,6 +94,10 @@ export const CONDITION_WORDS = {
     "machine's memory kill, while retries: has tries left), retry (the step is tried again, told the",
     'message) or person (the step waits on you at once, no retry spent). Left out, the check is',
     "judged as a command's refusal is.",
+    '--remedies: with --status False, the ways out of it as a JSON list, the recommended one first: each a',
+    'name with the commands to run (acts: a command and its arguments, each a value, a choice or an open',
+    'word) or, where no command is the fix, a hint and a link. The message then says only what went wrong.',
+    'Left out, Nemia works them out. nemia decide prints them.',
     '<name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True',
     'says you did it, and is kept with who and when; --status Unknown takes that back. Only a person',
     'writes it, at the gate or once the step is approved; a wait is met by the work it names.',
@@ -141,9 +162,16 @@ export const CONDITION_WORDS = {
         takes: `--unblock takes ${CHECK_UNBLOCKS.join(', ')}: ${CONDITION_SHAPE}.`,
         twice: `nemia condition takes --unblock once: ${CONDITION_SHAPE}.`,
       },
+      {
+        flag: '--remedies',
+        kind: 'text',
+        key: 'remedies',
+        takes: `--remedies takes the ways out of a False, as a JSON list, quoted: ${CONDITION_SHAPE}.`,
+        twice: `nemia condition takes --remedies once, every way out in its list: ${CONDITION_SHAPE}.`,
+      },
     ],
     unknown: (arg) =>
-      `nemia condition does not take ${arg}. It takes the run, the step where the condition is a step's, the condition's name, --status, --message, --try, --reason, --subject, --link and --unblock: ${CONDITION_SHAPE}.`,
+      `nemia condition does not take ${arg}. It takes the run, the step where the condition is a step's, the condition's name, --status, --message, --try, --reason, --subject, --link, --unblock and --remedies: ${CONDITION_SHAPE}.`,
     missing: `nemia condition takes the run, the step where the condition is a step's, and the condition's name: ${CONDITION_SHAPE}.`,
   },
   check: conditionRefusal,

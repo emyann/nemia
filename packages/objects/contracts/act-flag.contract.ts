@@ -29,8 +29,7 @@ const flagSaidSpec = spec<(flag: FlagFacts) => boolean>({
     },
     aValueOnlySetIsSaid: {
       description: 'A flag that only sets a value is said where the act gives that value and nothing else on the line says it',
-      condition: ({ input: [f], output }) =>
-        !f.keyed && f.setsWhatIsGiven && !f.setsTheDefault && !f.setByAnother ? output : true,
+      condition: ({ input: [f], output }) => (!f.keyed && f.setsWhatIsGiven && !f.setsTheDefault && !f.setByAnother ? output : true),
     },
     anotherValueIsNotSaid: {
       description: 'A flag that only sets a value is never said for an act that gives another value, or none',

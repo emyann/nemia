@@ -17,7 +17,9 @@ import { ChatSpeaker } from './nemia.ts';
 import { RunDrift } from './run.ts';
 import { Answers, TakenBack } from './run-approve.ts';
 import { Paused } from './server-api.ts';
-import { ConditionReason, StepCondition } from './run-step.ts';
+import { ConditionReason } from './condition-form.ts';
+import { remediesSaid } from './remedy.ts';
+import { StepCondition } from './run-step.ts';
 import {
   CHECK_UNBLOCKS,
   DUTY_PHASES,
@@ -608,7 +610,9 @@ export const RunConditionWrite = Schema.Struct({
       'True: it holds, the step goes on. False: it does not, the step is refused as a failed check is. Unknown: not decided yet.',
   }),
   try: Schema.Finite.annotate({ description: 'The try of the step the status speaks of, from 1; it must be the one the step is on.' }),
-  message: Schema.String.annotate({ description: "The writer's words with the status: what it saw, and what to do where it is False." }),
+  message: Schema.String.annotate({
+    description: "The writer's words with the status: what it saw, and never what to do, which remedies says.",
+  }),
   reason: Schema.optionalKey(ConditionReason).annotate({
     description:
       "A CamelCase code of the writer's own (Queued) for where the condition stands, with any status. Left out, it has none, and a write without one clears the one before. A program that declares its states for the condition gives one of them at every write.",
@@ -625,6 +629,11 @@ export const RunConditionWrite = Schema.Struct({
     description:
       "Who unblocks a False: recheck (run the check again, as after a machine's memory kill), retry (try the step again, told the message) or person (waits on a person at once, no retry spent). Allowed with False only; left out, the step's checkFailurePolicy: decides.",
   }),
+  remedies: Schema.optionalKey(
+    remediesSaid(
+      'The ways out of a False, the recommended one first, each a name with the commands to run in order or a hint in words. Allowed with False only; left out, Nemia works them out.',
+    ),
+  ),
 }).annotate({ identifier: 'RunConditionWrite' });
 export type RunConditionWrite = typeof RunConditionWrite.Type;
 

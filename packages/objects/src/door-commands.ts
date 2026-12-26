@@ -107,6 +107,8 @@ export { CLIENT_WORDS, type ClientCommand, EDIT_WORDS } from './commands-client.
 export { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 export { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
 export { NO_TRUST, PRINTS } from './commands-flags.ts';
+export { ACT_WORDS, type ActRefused, type ActTable, actCall, actJudged, actLine, actRequest, actServed, remediesServed } from './act.ts';
+export { toolRequestOf } from './tool-request.ts';
 export { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';
 export { FACTORY_MANUAL } from './commands-factories-manual.ts';
 export {

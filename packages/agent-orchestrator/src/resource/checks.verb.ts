@@ -1,22 +1,14 @@
 /** A step's session output and its check's, as a run's page is given them: the end of each, and what a refused check said. */
 import { Effect } from 'effect';
 import type { Blocker, CheckUnblock, ConditionByHand, ConditionReason, OomKilledBy, Remedy } from 'objects';
-import {
-  attemptVerdict,
-  checkBlocker,
-  checkFailureAction,
-  checkUnblock,
-  checkVerdictOf,
-  type CheckVerdict,
-  type Offered,
-  verdictWord,
-} from '../check/index.ts';
+import { attemptVerdict, checkFailureAction, checkUnblock, checkVerdictOf, type CheckVerdict, verdictWord } from '../check/index.ts';
 import { outOfMemory } from '../out-of-memory/index.ts';
 import { killedMemoryOf, phaseOfView } from '../views/views-words.ts';
 import type { Views } from '../summary/reads.verb.ts';
 import { checkTasksOf, type ConditionWritten, type Run, type StepRecord } from '../record/record.ts';
 import { checkLine, hasChecks, stepChecks, type StepSpec } from '../step/step.ts';
 import { isWaitNode } from '../wait-node/index.ts';
+import { checkBlocker, type Offered } from './blocker.ts';
 import { asked, type Engine } from '../runtime-client.ts';
 
 /**

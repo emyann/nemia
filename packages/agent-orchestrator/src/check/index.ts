@@ -44,4 +44,4 @@ export {
 } from './check-policy.ts';
 export { checksDue, checksPhase, checkStandings, currentCheckTask, decidingCheckTask, stepChecksDue } from './checks-due.ts';
 export { checksOf, checksWritten, waitChecksOf } from './checks-plan.ts';
-export { type BlockedCheck, checkBlocker, type Offered } from './check-remedies.ts';
+export { checkRemedies, remedyPressable } from './check-remedies.ts';

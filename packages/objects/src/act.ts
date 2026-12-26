@@ -251,8 +251,8 @@ export function actJudged(table: ActTable, act: Act) {
 /** A word that a shell reads as it is written, whatever shell it is. */
 const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/;
 
-/** `word` as a shell reads it back: as it is where it is plain, else between single quotes. */
-const quoted = (word: string) => (PLAIN.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`);
+/** `text` as a shell reads it back: as it is where it is plain, else between single quotes. */
+const quoted = (text: string) => (PLAIN.test(text) ? text : `'${text.replaceAll("'", String.raw`'\''`)}'`);
 
 /** What a line shows of an argument: its value, or what is still to be chosen or filled in, between angle brackets. */
 const shownOf = (argument: ActArgument) => {

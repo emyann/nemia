@@ -23,7 +23,7 @@ import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import { mergeAsk, mergeOffer, stepWorking, type MergeAsk, type MergeSaid } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
-import { broughtBack } from '../setup/brought-back.store.ts';
+import { broughtBack, unlessPruned } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
@@ -166,7 +166,7 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
   if ('refusal' in first) return yield* Effect.fail(mergeRefused(id, first));
   const { ask } = first;
   const mark = yield* broughtBack(run);
-  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask, ...mark });
+  const written = yield* unlessPruned(id, (yield* RunDoor).asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask, ...mark }));
   if (!written.written) {
     const now = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
     if ('refusal' in now) return yield* Effect.fail(mergeRefused(id, now));

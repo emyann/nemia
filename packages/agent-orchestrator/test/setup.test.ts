@@ -11,10 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { plantAsk, plantMarker, rewriteRun, runRecord, runsNow } from '../testing.ts';
+import { askNames, plantAsk, plantMarker, rewriteRun, runRecord, runsNow } from '../testing.ts';
 import type { Place } from '../src/place/place.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
-import { advanceRun, approveRun, mergeRun, prune, retryRun, roundRun, runWith as runEngine, startRun } from '../src/runner.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
+import { acceptRun, advanceRun, approveRun, mergeRun, prune, retryRun, roundRun, runWith as runEngine, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { runObject } from '../src/object/run.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -308,15 +309,17 @@ test('a run called off and torn down is told to start a new run, and offered no 
   assert.doesNotMatch(worktree?.message ?? '', /retry/);
 });
 
-/** `implement` of a run of `files` succeeded, its worktree removed through the place and the run marked pruned, as a prune leaves both. */
-const prunedMidway = async (files: Record<string, string>) => {
-  const made = await worked(files);
+/** What `worked` made, its worktree removed through the place and the run marked pruned, as a prune leaves both. */
+const prunedByHand = (made: Awaited<ReturnType<typeof worked>>) => {
   const removed = stage.place().place.askNow('remove', { repo: made.repo, workspaces: [made.workspace], branches: [] });
   assert.ok('answer' in removed && removed.answer.removed.length === 1, JSON.stringify(removed));
   const worktrees = [{ path: made.workspace, bytes: 1 }];
   plantMarker(ROOT, made.id, 'pruned', JSON.stringify({ at: new Date().toISOString(), worktrees }));
   return made;
 };
+
+/** `implement` of a run of `files` succeeded, then the run pruned (`prunedByHand`). */
+const prunedMidway = async (files: Record<string, string>) => prunedByHand(await worked(files));
 
 test('REFUSED: an ask that is not written leaves the run pruned', async () => {
   const { id } = await prunedMidway({ ...GATED, 'review.md': REVIEW });
@@ -352,6 +355,62 @@ describe('each other ask on a torn-down run brings its worktree back and goes on
     await stage.runWith(stage.board().e, mergeRun(id));
     assert.deepEqual((await pass(id)).looped, ['review']);
     assert.ok(fs.existsSync(path.join(workspace, 'fix.ts')));
+  });
+});
+
+describe('REFUSED as raced: an ask of a run pruned between its read and its write is not written, and asked again it is taken', () => {
+  type Made = Awaited<ReturnType<typeof worked>>;
+  const looped = async (again: boolean) => {
+    const made = await worked(LOOP);
+    stage.board().settle(made.id + '-review', 'succeeded', { ...SIGNED, again });
+    await pass(made.id);
+    return made;
+  };
+
+  const raced = async <A, E>(made: Made, verb: () => Effect.Effect<A, E, Effect.Services<Parameters<typeof stage.runWith>[1]>>) => {
+    const { id } = made;
+    const between = Effect.gen(function* () {
+      const real = yield* RunDoor;
+      const write = (...args: Parameters<typeof real.asks.write>) =>
+        Effect.andThen(
+          Effect.sync(() => prunedByHand(made)),
+          real.asks.write(...args),
+        );
+      return yield* verb().pipe(Effect.provideService(RunDoor, { ...real, asks: { ...real.asks, write } }));
+    });
+    const before = askNames(ROOT, id);
+    await assert.rejects(stage.runWith(stage.board().e, between), refusedFor('Conflict', 'Raced', { kind: 'Run', name: id }));
+    assert.deepEqual(askNames(ROOT, id), before, 'no ask is left under the mark');
+    assert.ok(runRecord(ROOT, id).pruned, 'and the mark stands');
+    await stage.runWith(stage.board().e, verb());
+    assert.equal(runRecord(ROOT, id).pruned, undefined, 'asked again, the ask takes the mark back');
+    return pass(id);
+  };
+
+  test('a retry', async () => {
+    const made = await worked(ONE, 'failed');
+    assert.deepEqual((await raced(made, () => retryRun(made.id, 'implement', { mode: 'continue' }))).tried, ['implement']);
+  });
+
+  test('an approval', async () => {
+    const made = await worked({ ...GATED, 'review.md': REVIEW });
+    assert.deepEqual((await raced(made, () => approveRun(made.id, 'implement'))).filed, ['review']);
+  });
+
+  test('a round', async () => {
+    const made = await looped(true);
+    assert.deepEqual((await raced(made, () => roundRun(made.id, 'review'))).looped, ['review']);
+  });
+
+  test('an acceptance', async () => {
+    const made = await looped(true);
+    await raced(made, () => acceptRun(made.id, 'review', 'as it stands'));
+  });
+
+  test('a merge', async () => {
+    const made = await looped(false);
+    world().branch(made.repo, 'main', { 'fix.ts': 'export const fixed = false;\n' });
+    assert.deepEqual((await raced(made, () => mergeRun(made.id))).looped, ['review']);
   });
 });
 

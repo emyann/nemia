@@ -733,7 +733,10 @@ export type AskOf = 'try' | 'round' | 'gate' | 'loop' | 'base';
  */
 export type AskKey = { of: AskOf; step: string; n: number };
 
-/** Whether the write of an ask takes the run's pruned mark back (`unprune`), where the ask is written; absent where it leaves the marks. */
+/**
+ * Whether the write of an ask takes the run's pruned mark back (`unprune`), where the ask is written; absent where the verb read none, and
+ * the ask is then not written if the run carries one by its write.
+ */
 export type TakesMark = { readonly unprune?: true };
 
 /** A person's request beside a run, of its verb and which, as its verb writes it, and whether it takes the run's pruned mark back. */
@@ -749,9 +752,12 @@ export type PersonRequest = TakesMark &
 /**
  * What writing a person's ask did, and `where` a person finds its file: written; or not, since a file already stood at its name — `stray`
  * says why that file is not an ask of its kind, read as the tick reads it, and is null when it reads as one or is gone since — or not,
- * since the hold it was to put could not be (`unheld`): the run is held already, or was called off.
+ * since the hold it was to put could not be (`unheld`): the run is held already, or was called off — or not, since the run was pruned
+ * after the verb read it (`pruned`), and the ask takes no mark back.
  */
-export type AskWritten = { written: true; where: string } | { written: false; where: string; stray: string | null; unheld?: true };
+export type AskWritten =
+  | { written: true; where: string }
+  | { written: false; where: string; stray: string | null; unheld?: true; pruned?: true };
 
 /**
  * A try's row in `tries`: its place in the run (`step`, `try`), whether it ended, and the figures its session and checks gave, each null
@@ -987,7 +993,7 @@ export type RunStore = {
      * Write a person's ask, whole and exclusively, keyed by its kind, its step and its number: never over a file at its name, which is
      * answered as `written: false`, with why that file is no ask of its kind (`AskWritten`). An approval's `hold` is put in the same
      * transaction: both are written, or, where the run takes no hold, neither. With `unprune`, the run's pruned mark is taken
-     * back in it too, only where the ask is written.
+     * back in it too, only where the ask is written; without it, an ask of a run that carries the mark by then is not written.
      */
     readonly write: (id: string, ask: PersonRequest) => AskWritten;
     /** Where a person finds the ask `key` of the run: the key a message names for them to read. */

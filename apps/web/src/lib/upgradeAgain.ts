@@ -76,20 +76,23 @@ const wordOf = (given: TemplateGiven, open: string) => ('name' in given ? given.
 /** Whether `source` names a block of a catalog, as the command's `--block` takes it: `<kind>/<name>@<catalog>`. */
 const isBlock = (source: string) => /^[a-z]+\/[^/@]+@/.test(source);
 
+/** `words`, or undefined for none: a flag with no word is not one the command takes. */
+const orNone = (words: readonly string[]) => (words.length === 0 ? undefined : words);
+
 /** The words the command gives for the upgrade `ask`, by its keys. */
-const wordsOf = ({ to, template, addOns = [], detach, sets, renames, accept, decline, downgrade }: FactoryUpgradeWrite) => {
+const wordsOf = ({ to, template, addOns = [], detach = [], sets = [], renames = [], accept = [], decline = [], ...ask }: FactoryUpgradeWrite) => {
   const sources = addOns.map((one) => wordOf(one, 'add-on'));
   const words: Args = {
     to,
     template: template && wordOf(template, 'template'),
-    addOns: sources.filter((one) => !isBlock(one)),
-    blocks: sources.filter(isBlock),
-    detach,
-    sets,
-    renames: renames?.map(({ block, name }) => `${block}=${name}`),
-    accept,
-    decline,
-    downgrade,
+    addOns: orNone(sources.filter((one) => !isBlock(one))),
+    blocks: orNone(sources.filter(isBlock)),
+    detach: orNone(detach),
+    sets: orNone(sets),
+    renames: orNone(renames.map(({ block, name }) => `${block}=${name}`)),
+    accept: orNone(accept),
+    decline: orNone(decline),
+    downgrade: ask.downgrade,
   };
   return words;
 };

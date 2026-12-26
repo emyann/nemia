@@ -30,6 +30,7 @@ export const SettingsAsked: Story = {
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
     await expect(within(canvasElement).getByRole('textbox', { name: 'region=text' })).toHaveValue('');
     await expect(within(canvasElement).getByRole('button', { name: 'Set region' })).toBeDisabled();
+    await expect(within(canvasElement).getByText("nemia factory upgrade mill --to 2.1.0 --set 'region=<text>' --dry-run")).toBeVisible();
     await fits(canvasElement);
   },
 };
@@ -49,7 +50,7 @@ export const SettingsGiven: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-fix-of="Set region"]')).toBeNull());
     await expect(filed.previewed).toEqual({ to: '2.1.0', sets: ['region=eu'] });
     await waitFor(() => expect(document.activeElement).toContainElement(canvasElement.querySelector('[data-refused]')));
-    await userEvent.click(await view.findByRole('button', { name: /^nightly/ }));
+    await userEvent.click(await view.findByRole('button', { name: 'Choose nightly' }));
     await userEvent.click(await within(document.body).findByRole('option', { name: 'true' }));
     await userEvent.click(view.getByRole('button', { name: 'Set nightly' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-upgrade-plan]')).not.toBeNull());

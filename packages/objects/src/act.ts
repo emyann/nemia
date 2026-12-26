@@ -505,7 +505,7 @@ export function actServed(table: ActTable, act: Act, namespace: string) {
  */
 export const remediesServed = (table: ActTable, remedies: readonly Remedy[], namespace: string) =>
   remedies.flatMap((remedy) => {
-    if (!('acts' in remedy)) return [remedy] satisfies ServedRemedy[];
-    const acts = remedy.acts.flatMap((act) => actServed(table, act, namespace) ?? []);
-    return acts.length < remedy.acts.length ? [] : ([{ name: remedy.name, acts }] satisfies ServedRemedy[]);
+    const acts = 'acts' in remedy ? remedy.acts.flatMap((act) => actServed(table, act, namespace) ?? []) : [];
+    const served: ServedRemedy = 'acts' in remedy ? { name: remedy.name, acts } : remedy;
+    return 'acts' in remedy && acts.length < remedy.acts.length ? [] : [served];
   });

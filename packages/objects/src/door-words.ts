@@ -9,6 +9,7 @@ export {
   type BeforeFrom,
   CHECK_RESULTS,
   CHECK_BLOCKS,
+  type CheckBlock,
   CHECK_UNBLOCKS,
   DEFINITION_ORIGINS,
   EDGE_KINDS,

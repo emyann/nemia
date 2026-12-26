@@ -1,6 +1,6 @@
 /**
- * What a step takes, as its page and the panel beside a run say them (`stepTakesOf`, `takesOf`), and when it ran (`ranOf`). The laws are proved
- * by `contracts/step-side.contract.ts`. Pure.
+ * What a step takes, as its page and the panel beside a run say it (`stepTakesOf`, `takesOf`), and when it ran (`ranOf`). The laws of
+ * what it takes are proved by `contracts/step-side.contract.ts`. Pure.
  */
 import type { WithOwn, IntoTakes, TakesOf, Unmade } from '../../contracts/step-side.contract.ts';
 import { handoffsOf } from './handoffs.ts';

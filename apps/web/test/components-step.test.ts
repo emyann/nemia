@@ -19,14 +19,12 @@ import { coded, type Word } from './run.fixture.ts';
 import './tsx.ts';
 import {
   at,
-  classesAt,
   closeoutSaying,
   cut,
   endingRun,
   fieldDrawn,
   filed,
   planCloseout,
-  ranOnce,
   routedWith,
   runOf,
   runWith,

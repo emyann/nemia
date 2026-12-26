@@ -130,7 +130,7 @@ function AskedRow({
 
 /**
  * The gate held around this (`GateHeld`), beside the step's main view.
- * @param props.chipOf The view a thing it asks is answered on: a field of the closeout's, or, null, that of what it asks beside its questions.
+ * @param props.chipOf The view a thing it asks is answered on: a field of the closeout's, or, null, what it asks beside its questions.
  * @param props.way The way to the step's views.
  * @param props.onFollow What a press on one of them does besides, once its view is asked for, handed the row pressed.
  */

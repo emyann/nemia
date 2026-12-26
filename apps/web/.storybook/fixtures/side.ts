@@ -23,7 +23,7 @@ export const specOf = (agent: string, consumes: string[], produces: string | nul
   }) satisfies NonNullable<StepView['spec']>;
 
 /** A try's time on the clock, with what its session cost, or sharing the session of an earlier try. */
-export const clock = (n: number, cost: number | null, sessionOf: number | null = null, said: string | null = null) =>
+const clock = (n: number, cost: number | null, sessionOf: number | null = null, said: string | null = null) =>
   ({
     try: n,
     round: 1,
@@ -64,7 +64,7 @@ export function twoSteps(maker: StepView, taker: StepView, loop = false) {
 }
 
 /** The caps a gate proposes or set for the steps after it. */
-export const caps = (from: 'proposed' | 'approved') => ({
+const caps = (from: 'proposed' | 'approved') => ({
   from,
   steps: [
     { step: 'implement', usd: 14, said: '$14', why: 'A contract and four parts with their stories.', workflow: 10, above: true, measured: null, spent: 0 },

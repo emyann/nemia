@@ -53,6 +53,7 @@ type RunView = import('../src/lib/api/judged.ts').RunView;
 type StepLayers = import('../src/lib/api/layers.ts').StepLayers;
 type TaskPart = import('../src/lib/api/layers.ts').TaskPart;
 const { SessionOwn } = await import('../src/components/step/session/SessionOwn.tsx');
+const { SaidAway } = await import('../src/components/step/session/saidAway.ts');
 const { SessionTalk } = await import('../src/components/step/session/SessionTalk.tsx');
 const { foldTranscript, tailStart } = await import('../src/lib/transcript.ts');
 const { sessionItems } = await import('../src/lib/sessionItems.ts');
@@ -361,7 +362,7 @@ const talk = (events: TranscriptEvent[], live = false) =>
 
 /** One of the step's own items drawn on its own, as the family's `drawOwn` hands it over. */
 const own = (what: import('../src/lib/sessionItems.ts').SessionOwn) =>
-  renderToStaticMarkup(createElement(SessionOwn, { own: what, step: 'implement', marks: 'session' }));
+  renderToStaticMarkup(createElement(SessionOwn, { own: what, marks: 'session' }));
 
 test('the brief is drawn folded: a line that opens, and its words nowhere until it is opened', () => {
   const html = talk([{ id: 'u-1:0', at, role: 'user', kind: 'text', text: 'Implement what was asked.' }]);
@@ -416,8 +417,8 @@ test('a turn still at work is drawn open, each line in the state its call is in'
   );
 });
 
-test('a StructuredOutput call is drawn as the closeout, named, with its outcome, one line that links to what it said in the part above — not as a line of work', () => {
-  const html = talk([
+test('a StructuredOutput call is drawn as the closeout, named, with its outcome, one line that leads to what it said — not as a line of work', () => {
+  const events: TranscriptEvent[] = [
     {
       id: 'toolu_closeout',
       at,
@@ -428,11 +429,20 @@ test('a StructuredOutput call is drawn as the closeout, named, with its outcome,
         input: { outcome: 'blocked', summary: 'WORD.txt is not writable', needs: 'A writable WORD.txt', artifacts: [] },
       },
     },
-  ]);
+  ];
+  const html = renderToStaticMarkup(
+    createElement(
+      SaidAway,
+      { value: { href: '/runs/r-1/steps/implement#said' } },
+      createElement(SessionTalk, { who: 'implement', turns: foldTranscript(events), live: false }),
+    ),
+  );
   assert.match(html, /aria-label="Closeout"/);
   assert.match(html, />Closeout</);
   assert.match(html, /data-session-outcome="blocked"/);
-  assert.match(html, /<button[^>]*data-session-to-said="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Read it, above</);
+  const link = /<a\b[^>]*data-session-to-said="true"[^>]*>(?:(?!<\/a>)[\s\S])*>Read it</.exec(html)?.[0] ?? '';
+  assert.match(link, /href="\/runs\/r-1\/steps\/implement#said"/);
+  assert.doesNotMatch(talk(events), /data-session-to-said/, 'and no way is offered where there is none');
   assert.doesNotMatch(html, /WORD\.txt is not writable|A writable WORD\.txt/, 'what it said is drawn once, in the part');
   assert.doesNotMatch(html, /data-session-step=/, 'never a line of work');
 });
@@ -518,6 +528,7 @@ test('the Activity tab draws the session compact, over the last of its turns, an
   );
   assert.ok(classesAt(html, 'data-session-talk="latest"').includes('gap-2'), 'drawn compact');
   assert.ok(textsOf(html).includes('Open the session'), 'and the whole of it is one click away');
+  assert.ok(html.includes(`href="/runs/${run.id}/steps/${step.name}/session"`), 'on the page of its session');
 });
 
 test('while its conversation is first read, the Activity tab draws the shape of its turns, and says what it reads to a screen reader alone', async () => {

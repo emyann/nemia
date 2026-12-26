@@ -32,6 +32,9 @@ export const PART_SLOTS = ['head', 'asks', 'approved', 'got', 'said', 'offered',
 /** One of `PART_SLOTS`. */
 type PartSlot = (typeof PART_SLOTS)[number];
 
+/** The anchor of what a step said on its page, where its session's closeout leads. */
+export const SAID_ANCHOR = 'said';
+
 /** The sizes a part is drawn at: on the graph's node, in the waiting card's modal, and whole (the ledger, the bar, the step's page). */
 export type PartSize = 'S' | 'M' | 'L';
 

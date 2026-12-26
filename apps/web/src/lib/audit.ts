@@ -8,6 +8,7 @@ import { namespaceOf } from './factories.ts';
 type WrittenLink =
   | { readonly to: '/runs/$runId'; readonly params: { readonly runId: string } }
   | { readonly to: '/runs/$runId/steps/$step'; readonly params: { readonly runId: string; readonly step: string } }
+  | { readonly to: '/runs/$runId/steps/$step/session'; readonly params: { readonly runId: string; readonly step: string } }
   | { readonly to: '/inbox/$name'; readonly params: { readonly name: string } }
   | { readonly to: '/factories/$factory/inbox/$name'; readonly params: { readonly factory: string; readonly name: string } }
   | { readonly to: '/factories/$factory/proposals/$name'; readonly params: { readonly factory: string; readonly name: string } }
@@ -17,15 +18,23 @@ type WrittenLink =
   | { readonly to: '/tokens'; readonly params?: undefined }
   | { readonly to: '/roles'; readonly params?: undefined };
 
-/** What a write names: its factory, its object, and the step of it, undefined where it names none. */
-type Named = { readonly factory: string; readonly name: string; readonly step: string | undefined };
+/** What a write names: its factory, its object, and the step and the part of it, each undefined where it names none. */
+type Named = {
+  readonly factory: string;
+  readonly name: string;
+  readonly step: string | undefined;
+  readonly subresource: string | undefined;
+};
 
-/** The page of each kind of object that has one of its own: a run, or a run's step; a card, in the default factory's inbox or its own's. */
+/**
+ * The page of each kind of object that has one of its own: a run, a run's step, or its session for words said to it; a card, in the default
+ * factory's inbox or its own's.
+ */
 const PAGE_OF: Readonly<Record<string, (named: Named) => WrittenLink>> = {
-  runs: ({ name, step }) =>
+  runs: ({ name, step, subresource }) =>
     step === undefined
       ? { to: '/runs/$runId', params: { runId: name } }
-      : { to: '/runs/$runId/steps/$step', params: { runId: name, step } },
+      : { to: subresource === 'say' ? '/runs/$runId/steps/$step/session' : '/runs/$runId/steps/$step', params: { runId: name, step } },
   cards: ({ factory, name }) =>
     factory === DEFAULT_NAMESPACE
       ? { to: '/inbox/$name', params: { name } }
@@ -55,6 +64,7 @@ export function writtenHref(ref: AuditObjectRef | undefined, verb: string) {
   const factory = namespaceOf(namespace);
   if (resource === 'agents' && name !== undefined && namespace !== undefined)
     return { to: '/factories/$factory/agents/$agent', params: { factory, agent: name } } satisfies WrittenLink;
-  if (name !== undefined && PAGE_OF[resource] !== undefined) return PAGE_OF[resource]({ factory, name, step });
+  if (name !== undefined && PAGE_OF[resource] !== undefined)
+    return PAGE_OF[resource]({ factory, name, step, subresource: ref.subresource });
   return LIST_OF[resource]?.(factory) ?? null;
 }

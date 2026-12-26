@@ -42,6 +42,7 @@ describe('factoryRedirect: each address of before the factory’s paths reaches 
       ['/agents/skills/factory/tidy', '/factories/kit/skills/tidy'],
       ['/runs/abc', '/runs/abc'],
       ['/runs/abc/steps/review', '/runs/abc/steps/review'],
+      ['/runs/abc/steps/review/session', '/runs/abc/steps/review/session'],
       ['/inbox/card', '/inbox/card'],
     ];
     for (const [from, to] of rows) {

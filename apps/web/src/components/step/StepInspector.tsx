@@ -3,7 +3,8 @@ import { ArrowLeft } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '../../lib/api/agents';
-import { runsNoSession, type RunDetail, type StepView } from '../../lib/runView';
+import { sessionLink } from '../../lib/factoryAddress';
+import { runsNoSession, useChosenTries, type RunDetail, type StepView } from '../../lib/runView';
 import { waitsAtGate, stepState } from '../../lib/status';
 import { foldTranscript, sessionToRead } from '../../lib/transcript';
 import { useStepTranscript, type Following } from '../../lib/useStepTranscript';
@@ -60,6 +61,7 @@ export function StepInspector({
   onTalk: () => void;
 }) {
   const card = useRef<HTMLDivElement>(null);
+  const toCard = useMemo(() => ({ onPress: onSaid }), [onSaid]);
   useEffect(() => {
     if (said && view === 'card' && card.current) toSaidIn(card.current, step.name);
   }, [said, view, step.name]);
@@ -71,11 +73,11 @@ export function StepInspector({
     );
   if (view === 'told') return <WhatItWasTold run={run} step={step} onBack={onBack} />;
   return (
-    <section data-step-scope={step.name} aria-label="Its conversation" className="flex flex-col gap-2">
+    <section aria-label="Its conversation" className="flex flex-col gap-2">
       <Button variant="outlined" size="xsmall" icon={ArrowLeft} onPress={onBack} className="self-start">
         Back
       </Button>
-      <SaidAway value={onSaid}>
+      <SaidAway value={toCard}>
         <Activity key={`${run.id}/${step.name}`} run={run} step={step} />
       </SaidAway>
     </section>
@@ -94,7 +96,7 @@ function WhatItWasTold({ run, step, onBack }: { run: RunDetail; step: Step; onBa
   const unchecked = useUnchecked();
   const part = stepPartOf(run, step.name, new Date(ticking), agents.data, unchecked);
   return (
-    <section data-step-scope={step.name} aria-label="What it was told" className="flex min-w-0 flex-col gap-4">
+    <section aria-label="What it was told" className="flex min-w-0 flex-col gap-4">
       <Button variant="outlined" size="xsmall" icon={ArrowLeft} onPress={onBack} className="self-start">
         Back
       </Button>
@@ -143,6 +145,7 @@ function Activity({ run, step }: { run: RunDetail; step: Step }) {
 export function ActivityTail({ run, step, following }: { run: RunDetail; step: Step; following: Following }) {
   const turns = useMemo(() => foldTranscript(following.events), [following.events]);
   const tail = turns.slice(-ACTIVITY_TURNS);
+  const tries = useChosenTries();
 
   if (!step.taskId) return <p className="text-on-surface-variant">{runsNoSession(step) ? 'No session.' : 'Not filed yet.'}</p>;
   if (!sessionToRead(step)) return <p className="text-on-surface-variant">No session yet.</p>;
@@ -155,8 +158,7 @@ export function ActivityTail({ run, step, following }: { run: RunDetail; step: S
           {tail.length < turns.length && ` The last ${tail.length} of ${turns.length}.`}
         </p>
         <Link
-          to="/runs/$runId/steps/$step"
-          params={{ runId: run.id, step: step.name }}
+          {...sessionLink(run.factory, run.id, step.name, tries)}
           className="shrink-0 font-medium text-on-surface underline-offset-2 hover:underline"
         >
           Open the session

@@ -157,10 +157,13 @@ export const TheCard: StoryObj<typeof meta> = {
   },
 };
 
-/** The step's conversation, opened by "Its session": Back to the card, its compact tail followed as it runs, the way to the whole. */
+/**
+ * The step's conversation, opened by "Its session": Back to the card, its compact tail followed as it runs, the way to the whole, which
+ * keeps the try the address shows.
+ */
 export const ItsConversation: StoryObj<typeof meta> = {
   tags: ['network'],
-  parameters: { at: AT, msw: { handlers: followed } },
+  parameters: { at: `${AT}&try=design:1`, msw: { handlers: followed } },
   loaders: [talkLoaded],
   render: () => (
     <Sheet>
@@ -172,7 +175,10 @@ export const ItsConversation: StoryObj<typeof meta> = {
     await pick(canvasElement, 'Its session');
     await canvas.findByText('The panel is the step’s card now.');
     await expect(canvas.getByRole('button', { name: 'Back' })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: 'Open the session' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Open the session' })).toHaveAttribute(
+      'href',
+      '/runs/r-1/steps/design/session?try=design%3A1',
+    );
     await expect(canvasElement.querySelector('[data-step-side]'), "in the card's place").toBeNull();
   },
 };

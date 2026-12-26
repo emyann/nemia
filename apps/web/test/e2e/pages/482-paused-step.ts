@@ -129,7 +129,7 @@ export default {
       await settled(page);
       await photograph(graph, path.join(OUT, `paused-step-run-${theme}.png`));
 
-      await page.goto(new URL(`/factories/default/runs/${FAKE.id}/steps/${FAKE.refused}`, page.url()).href, { waitUntil: 'load' });
+      await page.goto(new URL(`/factories/default/runs/${FAKE.id}/steps/${FAKE.refused}/session`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const band = page.locator('[data-band="stopped"]');
       await expectVisible(band, "the parked step's session page says nothing more arrives");

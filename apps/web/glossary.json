@@ -136,6 +136,11 @@
       }
     },
     {
+      "term": "Session's stand",
+      "meaning": "how far a step's session is (`sessionStandOf`, `apps/web/src/lib/sessionStand.ts`, proved by `apps/web/contracts/session-stand.contract.ts`): the step runs none, no task of it is filed yet, none has started, or one started and has a conversation to read. The session's page says each in its quiet line, and the step's page offers the way to it unless there is none.",
+      "type": "SessionStand"
+    },
+    {
       "term": "Step kind",
       "meaning": "which of the board's five groups a step is drawn in (work, gate, done, to come, failed), taken from its phase and whether it ran (`kindOf`).",
       "type": "StepKind",

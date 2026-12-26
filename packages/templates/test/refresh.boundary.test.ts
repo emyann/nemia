@@ -261,7 +261,7 @@ test('with no worktree holding the branch, the install runs in the scratch one, 
   assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [w.runs[RUN].tip, w.moved]);
   assert.equal(gitIn(w.repo, 'worktree', 'list', '--porcelain').match(/^worktree /gm)?.length, 1, 'the scratch worktree is gone');
 
-  const fails = world('derived');
+  const fails = world('clean');
   const refused = JSON.stringify(written(turn(fails, given(commands(fails).cut, installs(fails).fails), true)).remedies);
   assert.ok(
     refused.includes(`a checkout of \`${RESULT}\``) && !refused.includes('nemia-refresh-'),
@@ -344,6 +344,39 @@ test('a conflict outside the derived paths is sent back to the implementer, not 
   assert.deepEqual(r.asked.at(-1), ['refresh', RUN, '--base']);
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
+});
+
+test('a conflict outside the derived paths is sent back where the factory’s command would fail on it: neither command is run', () => {
+  const w = world('other');
+  const { fails } = commands(w);
+  for (const flags of [given(fails), given(fails, installs(w).fails), given(commands(w).cut, installs(w).fails)]) {
+    const r = turn(w, flags);
+    const said = written(r);
+    assert.deepEqual([said.status, said.reason, said.unblock], ['Unknown', 'SentBack', null], said.message);
+    assert.ok(said.message.includes('other.txt') && !said.message.includes(DERIVED), said.message);
+    assert.deepEqual(r.asked.at(-1), ['refresh', RUN, '--base']);
+    assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
+    assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
+  }
+  const third = turn(w, { ...given(fails), merges: SENT_BACKS });
+  untouched(w, third);
+  assert.deepEqual(commandsOf(written(third)), ['nemia refresh r-1 --base', 'nemia retry r-1 land --recheck']);
+});
+
+test('REFUSED: a command that fails with no path unmerged, for a person, sent to see it fail; with a derived path unmerged, the send-back is offered instead', () => {
+  const clean = world('clean');
+  const plain = turn(clean, given(commands(clean).fails));
+  untouched(clean, plain);
+  assert.deepEqual(commandsOf(written(plain)), ['nemia retry r-1 land --recheck']);
+  assert.ok(JSON.stringify(written(plain).remedies).includes('git merge'));
+  const derived = world('derived');
+  const conflicted = turn(derived, given(commands(derived).fails));
+  untouched(derived, conflicted);
+  assert.deepEqual(commandsOf(written(conflicted)), [
+    "nemia refresh r-1 --base --message '<what to fix>'",
+    'nemia retry r-1 land --recheck',
+  ]);
+  assert.ok(!JSON.stringify(written(conflicted).remedies).includes('git merge'), 'nobody is sent to merge by hand');
 });
 
 test("a merge the verb refuses to ask is a person's: False, with the verb's words and the refusal's", () => {

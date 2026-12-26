@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, herChat, openChat, photograph, themeOf, isRunAction } from '../board.ts';
+import { fed, herChat, openChat, passTaken, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AROUND_THE_GATE, ASKING, writeAsking } from '../seed.ts';
 import type { Locator, Request } from 'playwright';
@@ -80,6 +80,7 @@ export default {
         approve.click(),
       ]);
       if (approved.status() !== 202) throw new Refused(`the api takes the approval from the chat — it answered ${approved.status()}`);
+      await passTaken(page);
       fed(id, gated, 'approved');
       const settledPart = panel.locator(`[data-chat-brought="settled"][data-step="${gated}"]`);
       await expectVisible(settledPart.locator(`section[aria-label="The approval of ${gated}"]`), 'read again, the step shows its approval');

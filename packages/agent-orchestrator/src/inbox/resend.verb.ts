@@ -10,7 +10,7 @@ import { CardDoor } from '../cards/cards.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { unattachedRefusal } from '../factory/factory.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
-import { noCardFixes, resendCall, resendCardFixes, unofferedFixes } from '../fixes/fixes.ts';
+import { noCardFixes, resendCall, resendCardFixes, unknownRunFixes, unofferedFixes } from '../fixes/fixes.ts';
 import { EngineService } from '../runtime-client.ts';
 import { WorkflowError } from '../step/step.ts';
 import { cardRuns, runPhaseOf, type SummaryHow } from '../summary/summary.verb.ts';
@@ -187,8 +187,8 @@ export const resendRun = Effect.fn('resendRun')(function* (asked: ResendRunAsked
   if (run === undefined)
     return yield* Effect.fail(
       new NotFound({
-        details: { kind: 'Run', name: id },
-        message: `There is no run ${id}: read the runs with nemia get runs. Nothing was filed.`,
+        details: { kind: 'Run', name: id, remedies: unknownRunFixes('resend') },
+        message: `There is no run ${id}. Nothing was filed.`,
       }),
     );
   if (run.from !== undefined)

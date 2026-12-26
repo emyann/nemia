@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
+import { unknownRunFixes } from '../src/fixes/fixes.ts';
 import { advanceRun, runWith as runEngine, startFromInbox, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { RESEND } from '../src/inbox/commands.verb.ts';

@@ -38,6 +38,8 @@ test('no refusal message holds a nemia command, but those the baseline counts, w
 test('REFUSED: a command in the message of a refusal built, thrown by refuse, or worded by a function named for one', () => {
   const file = 'packages/agent-orchestrator/src/a.ts';
   const planted = {
+    'a class taken under the name Refused': "throw new Refused({ message: 'File it: nemia inbox add x' });",
+    'a Status declared by its shape': "throw declaredAs(ALL, { message: 'File it: nemia inbox add x' });",
     'a message': "throw new Invalid({ message: 'No card: nemia inbox add it.' });",
     'a template, once whole': 'throw new NotFound({ message: `No ${name}: nemia get runs, nemia get ${kind}.` });',
     'a cause': "throw new WorkflowError([{ reason: 'FieldValueInvalid', message: 'Set it: nemia edit it.' }]);",

@@ -9,7 +9,7 @@ import { Effect } from 'effect';
 import { labelEdits, parseLabelEdits, type Labels } from './labels.ts';
 import type { Labelled } from 'objects';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
-import { labelCall, noCardFixes } from '../fixes/fixes.ts';
+import { labelCall, noCardFixes, unknownRunFixes } from '../fixes/fixes.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { idRefusal } from '../forget/forget.ts';
@@ -76,8 +76,8 @@ export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: read
   if (run === undefined)
     return yield* Effect.fail(
       new NotFound({
-        details: { kind: 'Run', name: id },
-        message: `${command}: the store has no run ${id}. Label one nemia get runs lists, by its id.`,
+        details: { kind: 'Run', name: id, remedies: unknownRunFixes('label') },
+        message: `${command}: the store has no run ${id}.`,
       }),
     );
   const was = run.labels ?? {};

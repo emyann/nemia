@@ -440,9 +440,7 @@ const startParts = Effect.fnUntraced(function* (f: Sending, node: StepSpec, at: 
       continue;
     }
     const err = started.failure;
-    return refuse(
-      `${name}: the run of ${node.workflow ?? ''} for its part ${part.name} could not be started — ${err instanceof Error ? err.message : String(err)}`,
-    );
+    return refuse(`${name}: the run of ${node.workflow ?? ''} for its part ${part.name} could not be started — ${refusalLine(err)}`);
   }
   run.steps[name] = { ...at, sent: { runs } };
   return true;

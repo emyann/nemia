@@ -28,7 +28,7 @@ import { files, textOf } from 'test-kit/repo';
 const HELD = /^(?:packages\/agent-orchestrator|apps\/api)\/src\/.+(?<!\.test)\.ts$/;
 
 /** The classes a refusal is thrown as: the five of `refusal.ts`, and each named for what it refuses or cannot read. */
-const REFUSAL_CLASS = /^(?:NotFound|AlreadyExists|Conflict|Invalid|Forbidden|Unloaded\w+|Unreadable\w+|\w+Refused|\w+Error)$/;
+const REFUSAL_CLASS = /^(?:NotFound|AlreadyExists|Conflict|Invalid|Forbidden|Unloaded\w+|Unreadable\w+|\w*Refused|\w+Error)$/;
 
 /** The name of a function that words a refusal, or of the call that throws one. */
 const REFUSING = /(?:Refusal|Refused)$|^refuse(?:[A-Z]|$)/;
@@ -39,7 +39,7 @@ const COMMAND = /\bnemia [a-z<$]/;
 /** Whether `node` is where a refusal's words are written. */
 const refusing = (node: Node) => {
   if (isNewExpression(node)) return isIdentifier(node.expression) && REFUSAL_CLASS.test(node.expression.text);
-  if (isCallExpression(node)) return isIdentifier(node.expression) && node.expression.text === 'refuse';
+  if (isCallExpression(node)) return isIdentifier(node.expression) && /^(?:refuse|declaredAs)$/.test(node.expression.text);
   if (isFunctionDeclaration(node)) return node.name !== undefined && REFUSING.test(node.name.text);
   if (!isVariableDeclaration(node) || !isIdentifier(node.name) || !REFUSING.test(node.name.text)) return false;
   const given = node.initializer;

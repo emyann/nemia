@@ -158,7 +158,10 @@ const cardPlace = Effect.fn('cardPlace')(function* (
         message: noWorkflowRefusal(card, offered, card.workflow),
         details: {
           causes: [{ reason: 'FieldValueNotFound', field: 'workflow' }],
-          remedies: noWorkflowFixes(cardStartCall(card.name), offered.workflows),
+          remedies: noWorkflowFixes(
+            cardStartCall(card.name),
+            card.factory === undefined && offered.workflows.length === 0 ? undefined : offered.workflows,
+          ),
         },
       }),
     );

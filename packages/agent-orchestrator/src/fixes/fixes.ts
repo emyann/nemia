@@ -110,13 +110,15 @@ export const unofferedFixes = (factory: { readonly name: string; readonly workfl
 /**
  * A card with no workflow to start it on: one its factory offers, or words where it offers none.
  * @param call The call refused.
- * @param offered The workflows there are to name.
+ * @param offered The workflows its factory offers; undefined where the card has no factory, and any may be named.
  */
-export const noWorkflowFixes = (call: RefusedCall, offered: readonly string[]) =>
+export const noWorkflowFixes = (call: RefusedCall, offered: readonly string[] | undefined) =>
   served(
-    offered.length > 0
-      ? pickWorkflow(call, offered)
-      : [{ name: 'Attach a workflow first', hint: "There is no workflow to name yet: attach one to the card's factory, then name it." }],
+    offered === undefined
+      ? [{ name: 'Name a workflow', ...again(call, { [workflowKey(call)]: { open: 'workflow' } }) }]
+      : offered.length > 0
+        ? pickWorkflow(call, offered)
+        : [{ name: 'Attach a workflow first', hint: "There is no workflow to name yet: attach one to the card's factory, then name it." }],
   );
 
 /** Files a factory on a repository, then makes it offer a workflow. */
@@ -197,6 +199,19 @@ const CARD_NAMED = {
   'inbox resend': { name: { open: 'card' } },
   label: { resource: { open: 'cards/name' } },
 } satisfies Readonly<Record<string, Act['args']>>;
+
+/** The argument each command that acts on a run names it by, left open. */
+const RUN_NAMED = {
+  resend: { runId: { open: 'run' } },
+  label: { resource: { open: 'runs/id' } },
+} satisfies Readonly<Record<string, Act['args']>>;
+
+/**
+ * No run of the id given: another named in the call made again.
+ * @param command The command refused.
+ */
+export const unknownRunFixes = (command: keyof typeof RUN_NAMED) =>
+  served([{ name: 'Name another run', ...again({ command, args: {} }, RUN_NAMED[command]) }]);
 
 /**
  * No card of the name given: another named in the call made again, or the idea filed.

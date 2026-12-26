@@ -326,7 +326,7 @@ const queueRefused = (
   { by, message }: NonNullable<ReturnType<typeof queueRefusal>>,
   card: InboxCard,
   startedAs: readonly string[],
-  offered: readonly string[],
+  offered: readonly string[] | undefined,
 ) => {
   const at = { kind: 'Card', name: card.name } as const;
   if (by === 'started')
@@ -347,7 +347,7 @@ const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: s
   const why = queueRefusal(card, startedAs, listed?.queued?.place ?? null, workflow);
   if (why) {
     const filed = yield* factoryOrNone(card.factory).pipe(Effect.orElseSucceed(() => undefined));
-    throw queueRefused(why, card, startedAs, filed?.workflows ?? []);
+    throw queueRefused(why, card, startedAs, filed?.workflows);
   }
   const whyFactory = queueFactoryRefusal(card, file, yield* setting('defaultFactoryStarts'));
   if (whyFactory) {

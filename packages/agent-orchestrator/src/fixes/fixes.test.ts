@@ -21,6 +21,7 @@ import {
   noHandedCardFixes,
   noRunFixes,
   noWorkflowFixes,
+  unknownRunFixes,
   queueCall,
   queuedFixes,
   queueFactoryFixes,
@@ -80,6 +81,12 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
     noWorkflowFixes(cardStartCall('fix-it'), DEV.workflows),
     [["nemia start fix-it --workflows '<build|quick>'"]],
   ],
+  "noWorkflowFixes(queueCall('fix-it'), undefined)": [
+    noWorkflowFixes(queueCall('fix-it'), undefined),
+    [["nemia start fix-it --workflows '<build|quick>'"]],
+  ],
+  "unknownRunFixes('resend')": [unknownRunFixes('resend'), [["nemia start fix-it --workflows '<build|quick>'"]]],
+  "unknownRunFixes('label')": [unknownRunFixes('label'), [["nemia start fix-it --workflows '<build|quick>'"]]],
   "noWorkflowFixes(cardStartCall('fix-it'), [])": [noWorkflowFixes(cardStartCall('fix-it'), []), [[]]],
   "noFactoryFixes(START_CALL, ['shop', 'dev'])": [
     noFactoryFixes(START_CALL, ['shop', 'dev']),

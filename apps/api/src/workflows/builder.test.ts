@@ -17,7 +17,7 @@ import { Effect, Layer } from 'effect';
 import { AgentDoor, type AgentDoorShape, Invalid } from 'agent-orchestrator';
 import { addFactory, agentDoorMemory, definitionsIndexed } from 'agent-orchestrator/testing';
 import { app, appOf, liveOf } from '../app.ts';
-import { stepOfField, type Status } from 'objects';
+import { stepOfField, type Status, type Workflow } from 'objects';
 import { isRoleKey, putSchemasBack } from './builder.ts';
 import { asWorkflowListing, listedIn } from '../../test/definitions.ts';
 import { definitionRevisionNow, StoreRoot, workflowVersion as versionIn } from 'agent-orchestrator';
@@ -34,6 +34,8 @@ import {
   renderStep,
   NODE_KEY_MEANINGS,
   NODE_KEYS,
+  readFrontmatter,
+  splitFrontmatter,
   WorkflowError,
 } from 'agent-orchestrator/workflow';
 /**
@@ -1535,6 +1537,33 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     assert.match(fs.readFileSync(path.join(dir, 'build.md'), 'utf8'), /^checkFailurePolicy:$/m, 'written as a map');
     const [, read] = (await listedSteps('policed')) as [ListedStep, ListedStep];
     assert.equal(read.spec.checkFailurePolicy, line);
+  });
+  test("a gate that names a role and files by settings is served as its file writes it, and today's in the step resolved; what is served, sent back, writes it again", async () => {
+    const dir = planned('signed');
+    const gate = {
+      role: 'signer',
+      files: { paths: '${{ settings.signed }}', changes: "modified ${{ case(settings.added, 'added', '') }}" },
+    };
+    const settings =
+      'signed: { type: string, description: Signed., default: "docs/** *.lock" }, added: { type: boolean, description: Added too., default: true }';
+    write(path.join(dir, 'WORKFLOW.md'), `---\ndescription: Signs files.\nsettings: { ${settings} }\n---\n`);
+    const file = path.join(dir, 'plan.md');
+    write(file, `---\nkind: step\nplace: git\ngate: ${JSON.stringify(gate)}\n---\nPlan it.\n`);
+    const served = (await (await app.request('/api/workflows/signed')).json()) as Workflow;
+    const plan = served.spec.nodes.find((node) => node.name === 'plan');
+    assert.deepEqual(plan?.keys.gate, gate);
+    assert.deepEqual(served.status.steps.find((step) => step.name === 'plan')?.spec.gate, {
+      role: 'signer',
+      files: { paths: ['docs/**', '*.lock'], changes: ['modified', 'added'] },
+    });
+    const res = await app.request('/api/workflows/signed', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ metadata: { resourceVersion: served.metadata.resourceVersion }, spec: { nodes: served.spec.nodes } }),
+    });
+    assert.equal(res.status, 200, await res.clone().text());
+    const { entries } = readFrontmatter('plan', splitFrontmatter('plan', fs.readFileSync(file, 'utf8')).block ?? '');
+    assert.deepEqual(entries.find(({ key }) => key === 'gate')?.value, gate);
   });
   test('a save of a folder that changed since it was read — a step edited, added or removed by hand, a schema or the README edited — is a 409 that says to read it again, and nothing is written over the change', async () => {
     const dir = planned('edited');

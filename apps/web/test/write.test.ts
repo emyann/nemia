@@ -310,6 +310,29 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { skill: null, written: [] }, 201);
     await assert.rejects(copySkill('s'), (e: unknown) => e instanceof UnreadAnswer && e.route === 'POST /api/skills/s/copy');
   });
+  test("builder: a gate left as listed is sent as its file writes it, its settings' expressions kept; one the person cleared is not sent", async (t) => {
+    const today = { role: 'signer', files: { paths: ['docs/**'], changes: ['modified' as const] } };
+    const gate = { role: 'signer', files: { paths: '${{ settings.signed }}', changes: 'modified' } };
+    const listed = {
+      name: 'sign',
+      spec: stepSpec({ agent: null, gate: today }),
+      body: 'Sign it.',
+      own: null,
+      hired: null,
+      layers: null,
+      mcp: [],
+    };
+    const base = workflow({ steps: [listed], nodes: [{ name: 'sign', keys: { gate } }] });
+    const sent = answering(t, workflowObject());
+    const gateSent = async (spec: typeof listed.spec) => {
+      await saveWorkflow('w', { base, steps: [{ ...listed, spec }], schemas: [] });
+      const body = JSON.parse(String(sent.at(-1)?.init?.body)) as { spec: { nodes: { keys: { gate?: unknown } }[] } };
+      return body.spec.nodes[0]?.keys.gate;
+    };
+    assert.deepEqual(await gateSent({ ...listed.spec, model: 'opus' }), gate);
+    assert.equal(await gateSent({ ...listed.spec, gate: null }), undefined);
+    assert.equal(await gateSent({ ...listed.spec, gate: true }), true);
+  });
   test('REFUSED: builder — a save answered with no workflow is unread; a refusal keeps its steps and status; a step is sent as its file writes it', async (t) => {
     const [own] = workflow().steps;
     const bare = {
@@ -318,7 +341,7 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
       body: 'Say it.',
       own: null,
     };
-    const save = { version: 'v1', steps: [own, bare], schemas: [] };
+    const save = { base: workflow({ version: 'v1' }), steps: [own, bare], schemas: [] };
     const sent = answering(t, { ...workflowObject(), status: null });
     await assert.rejects(saveWorkflow('w', save), unread('PUT /api/workflows/w', ['status'], { input: null }));
     const { spec, metadata } = JSON.parse(String(sent[0]?.init?.body)) as { spec: { nodes: unknown[] }; metadata: unknown };

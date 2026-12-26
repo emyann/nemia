@@ -125,9 +125,9 @@ const recordedFor = (factory: string, owner: string) =>
 
 /**
  * A factory `name` applied from the tests' team with the workflow's script at 0.1.0, the person's line of it in its tree, and the
- * template at 0.2.0 changing the same line, the upgrade filed: one conflict, the script's line.
+ * template at 0.2.0 changing the same line, the upgrade filed with the words `attached`: one conflict, the script's line.
  */
-async function scripted(t: TestContext, name: string) {
+async function scripted(t: TestContext, name: string, ...attached: string[]) {
   const repo = scratch(`wf-upgrade-conflict-${name}-repo-`);
   fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
   stage.place().world.repository(repo, {});
@@ -142,11 +142,19 @@ async function scripted(t: TestContext, name: string) {
     spec.version = '0.2.0';
   });
   fs.writeFileSync(path.join(at, SCRIPT), SCRIPT_AT.theirs);
-  await printedBy(t, 'factory', 'upgrade', name, '--to', '0.2.0');
+  const upgrade = ['factory', 'upgrade', name, '--to', '0.2.0', ...attached];
+  const plan = attached.length === 0 ? [] : ['--plan', await planOf(upgrade)];
+  await printedBy(t, ...upgrade, ...plan);
   assert.deepEqual(
     (await reconciled(factory(name))).upgrade?.conflicts.map((c) => c.at),
     [SCRIPT_LINE],
   );
+}
+
+/** The digest of the plan the upgrade `argv` previews, which a person files it with. */
+async function planOf(argv: string[]) {
+  const plan = await factoryTyped([...argv, '--dry-run'], stage.board().e, undefined, stage.place().place, ENV);
+  return (plan as { next: { digest: string } }).next.digest;
 }
 
 /** The person's own text for the script's line, in a file of its own. */
@@ -759,5 +767,68 @@ describe("a tree whose step carries a harness's block: the resolution's proposal
     const tree = treeDir(ROOT, name);
     assert.equal(textIn(tree, SCRIPT), SCRIPT_AT.composed);
     assert.match(textIn(tree, IMPLEMENT), /^claude:\n {2}fence:\n {4}disallowedTools: Bash\(\*:4318\*\), Bash\(\*:4317\*\)$/m);
+  });
+});
+
+/**
+ * An add-on `signed-files`, in a folder of its own: a gated command node before dev's ship, its gate naming the role the add-on
+ * brings and the files its settings give, as an author writes it.
+ */
+function signedFiles() {
+  const dir = path.join(scratch('wf-upgrade-conflict-add-on-'), 'signed-files');
+  const about = (kind: string, name: string, spec: unknown) =>
+    stringify({ apiVersion: 'nemia.dev/v1alpha1', kind, metadata: { name, description: 'Signs files.' }, spec }, { lineWidth: 0 });
+  const files = {
+    'nemia.yaml': about('AddOn', 'signed-files', {
+      version: '1.0.0',
+      needs: { template: { name: 'team', version: '>=0.1' } },
+      hires: { 'dev/sign': 'reviewer' },
+      settings: {
+        signedPaths: { type: 'string', description: 'The files signed.', default: 'docs/**' },
+        signedAdded: { type: 'boolean', description: 'Whether an added file is signed.', default: false },
+      },
+      insert: [{ workflow: ['dev'], node: 'sign', before: 'ship' }],
+    }),
+    'steps/sign.md': `---\n${stringify({ kind: 'command', place: 'git', run: 'true', gate: SIGNED_GATE }, { lineWidth: 0 })}---\n`,
+    'roles/signer/role.yaml': about('Role', 'signer', {
+      rules: [{ resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] }],
+    }),
+  };
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  }
+  return dir;
+}
+
+/** The gate of the add-on's node, a role and files whose paths and changes its settings give. */
+const SIGNED_GATE = {
+  role: 'signer',
+  files: { paths: '${{ settings.signedPaths }}', changes: "modified removed ${{ case(settings.signedAdded, 'added', '') }}" },
+};
+
+describe("an upgrade that attaches an add-on whose node's gate names a role and files by settings: resolved, proposed, approved, and merged", () => {
+  const s = story(test);
+  const name = 'signed';
+  const SIGN = 'workflows/dev/sign.md';
+  let proposed = '';
+  s.test('a factory with a line of its script in conflict, its upgrade attaching the add-on', async (t) => {
+    await scripted(t, name, '--add-on', signedFiles());
+  });
+  s.test('resolved, the workflow is proposed with the gate as the add-on writes it, its expressions unfilled', async (t) => {
+    await printedBy(t, 'factory', 'resolve', name, SCRIPT_LINE, '--file', scriptChoice());
+    proposed = recordedFor(name, 'Workflow/dev') ?? '';
+    assert.deepEqual(await proposalsOf(name), [proposed]);
+    const { nodes } = (await proposalIn(name, proposed)).spec.objects[0].spec;
+    assert.deepEqual(nodes.find((step: { name: string }) => step.name === 'sign').keys.gate, SIGNED_GATE);
+  });
+  s.test("approved, the upgrade applies, and the applied node's gate is the add-on's", async () => {
+    const approved = await stage.runWith(stage.board().e, approveProgram(OWNER, name, proposed, PLACE));
+    assert.equal(approved.status.phase, 'applied', approved.status.message);
+    const merged = await reconciled(factory(name));
+    assert.deepEqual([merged.version, merged.conditions[0].reason], ['0.2.0', 'Upgraded']);
+    const tree = treeDir(ROOT, name);
+    assert.equal(textIn(tree, SCRIPT), SCRIPT_AT.composed);
+    assert.deepEqual(parse(splitFrontmatter('sign', textIn(tree, SIGN)).block ?? '').gate, SIGNED_GATE);
   });
 });

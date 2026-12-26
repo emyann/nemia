@@ -1,8 +1,6 @@
 import { Body, Cell, Column, Focusable, Label, Row, Table, TableBody, TableHeader, TooltipTrigger } from '@/components/ui/ds';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { FINISHED_SIZE, type FinishedPage } from '@/lib/api/runs';
-import { runLinesQuery } from '@/lib/api/run';
 import { titleOf } from '@/lib/factory';
 import { ink } from '@/lib/meaning';
 import { agoWords } from '@/lib/runWords';
@@ -40,14 +38,13 @@ const Ago = ({ at, asOf }: { at: string; asOf: Date }) => {
 };
 
 /**
- * One finished run's row: its title as a link over its meta line (`RunMeta`, its workflow linked to its page, which is its lines'
- * `runLinesQuery` the route's loader read), when it finished, its time at work, its cost and how it ended, a plain word, red only where
- * it failed. Times are said against `asOf`. The row opens the run's page, as its title does, on a press or Enter, through the board's
- * router (the kit's interactive row); a control inside it does its own thing.
+ * One finished run's row: its title as a link over its meta line (`RunMeta`, its workflow linked to its page, whose address the list
+ * carries), when it finished, its time at work, its cost and how it ended, a plain word, red only where it failed. Times are said against
+ * `asOf`. The row opens the run's page, as its title does, on a press or Enter, through the board's router (the kit's interactive row); a
+ * control inside it does its own thing.
  */
 function FinishedRow({ run, asOf }: { run: FinishedPage['runs'][number]; asOf: Date }) {
   const ended = ENDED[run.outcome];
-  const workflowPage = useQuery(runLinesQuery(run.id)).data?.workflowPage ?? null;
   const navigate = useNavigate();
   return (
     <Row
@@ -67,7 +64,7 @@ function FinishedRow({ run, asOf }: { run: FinishedPage['runs'][number]; asOf: D
             </TextLink>
             <HeldTooltip repeats>{titleOf(run)}</HeldTooltip>
           </TooltipTrigger>
-          <RunMeta run={run} workflowPage={workflowPage} />
+          <RunMeta run={run} workflowPage={run.workflowPage} />
         </span>
       </Cell>
       <Cell data-finished>

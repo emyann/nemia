@@ -1,8 +1,8 @@
 /**
- * REGATED, the run the runs page writes for itself and takes back, as a pass of the run controller lists it at each moment of both. The
- * board reads the lines of each finished run it lists (`runLinesQuery`), so a pass that lists REGATED finished just before its record
- * goes is a row whose lines answer 404. Written record last and taken back record first, no pass lists it finished. No browser, so
- * `npm test` runs it: each pass is the e2e's own (`statusPass`), over a store of the test's.
+ * REGATED, the run the runs page writes for itself and takes back, as a pass of the run controller lists it at each moment of both. A
+ * pass that lists REGATED finished just before its record goes is a finished row nobody finished, whose page answers 404. Written record
+ * last and taken back record first, no pass lists it finished. No browser, so `npm test` runs it: each pass is the e2e's own
+ * (`statusPass`), over a store of the test's.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,10 +35,10 @@ test('written record last, REGATED is listed as a run not finished: it waits at 
   regatedStore('written');
   const state = passedState();
   assert.notEqual(state, null, 'a pass lists REGATED once it is written');
-  assert.notEqual(state, 'finished', 'REGATED waits on a person: its card is drawn, and no finished row asks its lines');
+  assert.notEqual(state, 'finished', 'REGATED waits on a person: its card is drawn, and no finished row');
 });
 
-test('taken back files first, a pass between lists REGATED finished, whose record goes next: the row the runs page read a 404 for', () => {
+test('taken back files first, a pass between lists REGATED finished, whose record goes next: a finished row of a run that is gone', () => {
   const root = regatedStore('files-first');
   assert.notEqual(passedState(), 'finished');
   for (const file of regatedFiles(root)) fs.rmSync(file, { recursive: true, force: true });

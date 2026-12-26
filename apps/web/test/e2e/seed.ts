@@ -2369,8 +2369,7 @@ export function writeRegated(root: string, now: number, named?: { role: string; 
  * goes first, with its asks and markers (`dropStoredRun`): no pass that starts after this lists it. Then `settled` waits on a pass
  * that starts after every pass already in flight, since one of those may have read the record before it went. Only then do its files
  * go (`regatedFiles`), which no pass reads once no record names them. Taken back files first, a pass in flight judges the run with its
- * journals gone and records it finished: a row of the finished runs whose record is gone, whose lines the board reads and the api
- * answers 404.
+ * journals gone and records it finished: a row of the finished runs whose record is gone, and whose page the api answers 404.
  * @param root The store's root folder.
  * @param settled Waits on a pass of the run controller that starts after it is called and after every pass in flight.
  */

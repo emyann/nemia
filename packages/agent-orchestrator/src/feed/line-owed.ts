@@ -11,6 +11,7 @@ import type { LineOwed } from '../../contracts/line-owed.contract.ts';
  * @param last What the feed said of it last, or null where it has said nothing.
  * @param now What the pass judged of it.
  * @param atRest Whether the pass found the run at rest, whose notes moving alone are a change of wording.
+ * @public Read by the verifier, which proves an exported function.
  */
 export const lineOwed: LineOwed = (last, now, atRest) => {
   if (last === null || last.word !== now.word) return true;

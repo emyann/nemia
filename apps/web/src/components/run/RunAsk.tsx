@@ -2,9 +2,9 @@
  * What the run asks of a person, framed once at the top of its page: the first ask (`runAsksOf`) in a frame in the yours container: a
  * step's gate (`Gate`), which says itself what it asks; else headed `Waits on you` with its line, over the form that answers it — the
  * asking step's part at M, with its answer or its Continue, the one filled action — or, for a decision with no step, what there is to
- * decide. Any further ask follows as a line that shows its step in the frame's bar. Where every ask is
- * sent and the run has not picked them up, each one's button greyed (`SentAsk`), in a frame that waits on nobody. Nothing for a run that
- * asks nothing.
+ * decide. Any further ask follows as a line that shows its step in the frame's bar, one that is sent among them. Where every ask is sent
+ * and the run has not picked them up, each one's button greyed (`SentAsk`), in a frame that waits on nobody. Nothing for a run that asks
+ * nothing.
  */
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';

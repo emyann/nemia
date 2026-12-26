@@ -90,7 +90,10 @@ export default {
     const sent = `[data-sent-ask="${FAKE.blocked}"] button:disabled`;
     await expectVisible(part.locator(sent), "the step's part says the answer is sent, its button greyed, once the run is read again");
     await backToRun(page);
-    await expectVisible(page.locator(`section[aria-label="Sent"] ${sent}`), 'the top of the page says it too');
+    await expectVisible(
+      page.locator(`section[aria-label="Waits on you"] [data-ask="sent"] [data-ask-link="${FAKE.blocked}"]`),
+      'the top of the page, on the next ask, says it on a line of its own',
+    );
     await expectCount(
       page.locator(`[data-run-ask="needs"][data-step="${FAKE.blocked}"]`),
       0,

@@ -20,7 +20,6 @@ export default {
    * One step, one head, at every size: a step of the first run in flight with a bar on Runs, read as the glance its bar shows (M),
    * in the panel beside the run and on its own page. Its word, its state's tag, is the same at all
    * three, and its spend the same in each.
-   * The bar follows a live step's conversation, a stream that never idles, so the page is left on the run with no bar open.
    */
   name: 'step-sizes',
   route: '/runs',
@@ -61,7 +60,6 @@ export default {
       throw new Refused(
         `${step} of ${run} says one word and one spend at every size — glance ${JSON.stringify(m)}, ledger ${JSON.stringify(ledger)}, bar ${JSON.stringify(barred)}`,
       );
-    await page.goto(new URL(`/runs/${run}`, page.url()).href, { waitUntil: 'load' });
-    await idle(page);
+    await settled(page);
   },
 } satisfies PageSpec;

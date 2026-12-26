@@ -19,7 +19,7 @@ const WaitingBar = lazy(() => import('../run/WaitingBar').then((m) => ({ default
 
 /**
  * The bar the address opens, keyed by what it shows, so a switch to another thing starts from nothing; none while it is closed. A step's
- * is keyed by its run alone, so a switch to another step of the run keeps the tab a person picked. The gauges say `feed`, the workflow
+ * is keyed by its run alone, and draws its panel afresh for each step itself. The gauges say `feed`, the workflow
  * feed's state. A bar's code is loaded when it first opens, the shape of a panel standing meanwhile, so no page's first load holds a
  * run's parts it does not draw; the gauges are the frame's own and light, and the start's bar is in the entry beside the button that
  * opens it (`RunsStart`).

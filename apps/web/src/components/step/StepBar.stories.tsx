@@ -76,7 +76,20 @@ function Moved() {
   );
 }
 
-/** Moved to another step and back: each time that step's first chip, never what was pressed on the last. */
+/** Scrolls the panel's body to its foot. */
+const toFoot = async (canvas: HTMLElement) => {
+  const body = canvas.querySelector('[data-bar-body]')!;
+  body.scrollTop = body.scrollHeight;
+  await expect(body.scrollTop, 'the panel is longer than its room').toBeGreaterThan(0);
+};
+
+/** Refuses a panel that opened anywhere but at its top, or that did not take the focus. */
+const startsAfresh = async (canvas: HTMLElement) => {
+  await expect(canvas.querySelector('[data-bar-body]')!.scrollTop, 'the panel stands at its top').toBe(0);
+  await expect(canvas.querySelector('[data-bar]'), 'and has the focus').toHaveFocus();
+};
+
+/** Moved to another step and back: each time that step's first chip from the top, never what was pressed or scrolled to on the last. */
 export const MovedToAnotherStep: StoryObj<typeof meta> = {
   parameters: { at: panelAt('design') },
   render: () => <Moved />,
@@ -84,13 +97,17 @@ export const MovedToAnotherStep: StoryObj<typeof meta> = {
     const move = canvas.getByRole('button', { name: 'Move' });
     await userEvent.click(canvas.getByRole('button', { name: 'Instructions' }));
     await waitFor(() => expect(viewDrawn(canvasElement)).toBe('told'));
+    await toFoot(canvasElement);
     await userEvent.click(move);
     await waitFor(() => expect(canvasElement.querySelector('[data-step-panel="intake"]')).not.toBeNull());
+    await startsAfresh(canvasElement);
     await expect(viewDrawn(canvasElement)).toMatch(/^out:/);
     await userEvent.click(canvas.getByRole('button', { name: 'Instructions' }));
     await waitFor(() => expect(viewDrawn(canvasElement)).toBe('told'));
+    await toFoot(canvasElement);
     await userEvent.click(move);
     await waitFor(() => expect(canvasElement.querySelector('[data-step-panel="design"]')).not.toBeNull());
+    await startsAfresh(canvasElement);
     await expect(viewDrawn(canvasElement)).toBe('out:root');
     await settled(canvasElement);
   },

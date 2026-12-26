@@ -103,11 +103,33 @@ export const AnsweredAtItsGate: Story = {
 
 /** A node with no agent, a command that failed: the message it is served with is its title, and no session is offered. */
 export const NoAgent: Story = {
-  args: { place: 'command', height: 800 },
+  args: { place: 'command', height: 900 },
   parameters: { at: panelAt('land') },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('heading', { name: 'exit 1: the branch does not hold its base' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Open the session' })).toBeNull();
+    await panelFits(canvasElement);
+  },
+};
+
+/** A condition over a phone's window: the route it took and what that started, on its one chip, and no session. */
+export const RouteNarrow: Story = {
+  args: { place: 'routed', width: 304, height: 1100 },
+  parameters: { at: panelAt('choose') },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(viewDrawn(canvasElement)).toBe('out:+route');
+    await expect(canvas.queryByRole('link', { name: 'Open the session' })).toBeNull();
+    await panelFits(canvasElement);
+  },
+};
+
+/** A wait over a phone's window: each condition it stands on, on its one chip. */
+export const WaitNarrow: Story = {
+  args: { place: 'waited', width: 304, height: 1300 },
+  parameters: { at: panelAt('land') },
+  play: async ({ canvasElement }) => {
+    await expect(viewDrawn(canvasElement)).toBe('out:+conditions');
+    await expect(canvasElement.querySelectorAll('[data-condition-row]')).toHaveLength(4);
     await panelFits(canvasElement);
   },
 };

@@ -29,7 +29,8 @@ export function StepBar({ run: id, step: name }: { run: string; step: string }) 
 
 /**
  * The bar of the step `name` of the run `id`, as `run` was last read and `error` its read's failure, if any: the whole bar is a cut frame
- * in the step's hue, its state word and Open beside Close, and its body the step.
+ * in the step's hue, its state word and Open beside Close, and its body the step. It is mounted by its run and step, so a bar moved to
+ * another step, or back, shows that step's first view from its top, and takes the focus as it does when it opens.
  * @param props.id The run's id.
  * @param props.name The step's name.
  * @param props.run The run, as it was last read; undefined while it is read.
@@ -53,6 +54,7 @@ export function StepPanel({
   const step = run?.steps.find((s) => s.name === name);
   return (
     <BarPanel
+      key={`${id}/${name}`}
       title={name}
       description={run ? titleOf(run) : id}
       hue={run && step ? hueOfStep(run, name) : 'none'}
@@ -64,8 +66,7 @@ export function StepPanel({
 }
 
 /**
- * What the step bar holds for the step `name` of the run `id`, as `run` was last read and `error` its read's failure, if any: the step,
- * mounted by its run and name, so a bar moved to another step, or back, keeps nothing of what was shown of the last.
+ * What the step bar holds for the step `name` of the run `id`, as `run` was last read and `error` its read's failure, if any.
  */
 function StepBody({ id, name, run, error, now }: { id: string; name: string; run: RunDetail | undefined; error: unknown; now?: Date }) {
   if (run && readGone(error)) return <RunGone run={run} />;
@@ -86,7 +87,7 @@ function StepBody({ id, name, run, error, now }: { id: string; name: string; run
         <Skeleton shape="rectangle" className="h-40" />
       </Reading>
     );
-  return <StepInspector key={`${id}/${name}`} run={run} step={step} now={now} />;
+  return <StepInspector run={run} step={step} now={now} />;
 }
 
 /** A bar's body for the run `id` not read yet: that it is read, or, with `error`, why the read failed. */

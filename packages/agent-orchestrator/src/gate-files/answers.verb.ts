@@ -157,7 +157,7 @@ export const filesAnsweredAt = Effect.fnUntraced(function* (
 /**
  * Send a gate's work back: the ask of the loop before it, on the round it is on, with the files accepted beside it, kept once a pass
  * files it; or, with no loop before it, a try of the gated step itself. Written only while the run is at the stamp the gate was judged at,
- * and refused as raced otherwise (`unlessRaced`): what follows the gate may have been filed, and landed, since.
+ * and refused as raced otherwise (`unlessRaced`): what follows the gate may have been filed, and finished, since.
  * @param run The run's record.
  * @param steps The run's steps.
  * @param gate The gated step.

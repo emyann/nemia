@@ -116,8 +116,9 @@ of its kind, never from an older file that looks alike:
 
 ## Refusals
 
-- **A refusal of a start, or of filing a card, says its ways out as data**: `details.remedies`, built in `src/fixes/fixes.ts` (a row of
-  `fixes.test.ts` each) and never in the message, which says only what went wrong. A caller that holds the refused call hands it in, and a
+- **A refusal of a start, of filing a card or of a factory's upgrade says its ways out as data**: `details.remedies`, built in
+  `src/fixes/fixes.ts` and, for an upgrade, `src/fixes/upgrade-fixes.ts` (a row of the test beside each) and never in the message, which
+  says only what went wrong. A condition carries no ways out, so its words keep theirs (`faultWords`, `settingWords`). A caller that holds the refused call hands it in, and a
   way out then ends with that call made again. What a message of `src` still says as a `nemia` command is counted by file
   (`tools/guards/test/refusal-commands.test.ts`), and the count only shrinks.
 - **A new refusal chooses its kind, never a status**: the api reads the kind off `agent-orchestrator` and answers it by one

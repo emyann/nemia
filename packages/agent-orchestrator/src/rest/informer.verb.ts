@@ -465,6 +465,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
  * @param verify Whether each answer from memory is judged afresh too.
  * @param git Where the tips a kept value is checked against are read.
  * @param same Whether a value from memory and one judged afresh agree.
+ * @param ids The runs the request reads, where it names them: only those are stamped, so it costs the same whatever the store holds.
  */
 export const informerRead = <T>(
   e: Engine,
@@ -472,7 +473,8 @@ export const informerRead = <T>(
   verify: boolean,
   git: BranchReader,
   same?: (kept: T, fresh: T) => boolean,
-) => Effect.andThen(memo.firstPass.await, informerReadNow(e, memo, verify, git, same));
+  ids?: readonly string[],
+) => Effect.andThen(memo.firstPass.await, informerReadNow(e, memo, verify, git, same, ids));
 
 /** What a read judges runs by besides the runs: where branches stand, the store's runs, what the pass made, and whether it is verified. */
 type JudgedBy = {

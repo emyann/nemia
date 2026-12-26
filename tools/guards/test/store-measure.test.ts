@@ -1400,6 +1400,13 @@ test('a seed of rounds writes a build run the api reads as finished, its loop on
   assert.deepEqual([...first.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   assert.equal(first.readUInt32BE(16), 320);
   assert.equal(first.readUInt32BE(20), 200);
+  const json = path.join(scratch('store-measure-rounds-json-'), 'heap.json');
+  const from = ['--from', path.join(out, 'wf'), '--engine', path.join(out, 'ae')];
+  const measured = report([...from, '--passes', '2', '--json', json], { TMPDIR: scratch('store-measure-rounds-tmp-') }, true, HEAP);
+  assert.equal(measured.status, 0, measured.stderr);
+  const { asked, reads } = JSON.parse(fs.readFileSync(json, 'utf8')) as HeapMeasure;
+  assert.equal(asked.step, 'design', 'a run whose steps are frozen names its first step');
+  assert.ok(Number.isFinite(reads.stepRead?.ms.p50), "and that step's read is measured");
 });
 
 test('a rounds read-back that is not a finished run of every round and picture written is refused, naming what read otherwise', () => {

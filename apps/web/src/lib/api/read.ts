@@ -2,10 +2,10 @@
  * What the board's reads and writes of the api are refused with — in the api's words (`ReadRefusal`, `WriteRefusal`), or as an answer this
  * board does not read (`UnreadAnswer`) — and the decode that words the last (`decoded`). Every read and write is made by the objects'
  * client (`objects.ts`), which reads a refusal's words once. And what a page says where a read fails, by its kind, the same on every
- * page (`troubleOf`, `troubleLine`, proved by `contracts/read-trouble.contract.ts`).
+ * page (`troubleOf`, `troubleLine`, proved by `contracts/read-trouble.contract.ts`). And every page of a list read as one (`everyPage`).
  */
 import { Result, Schema, SchemaIssue } from 'effect';
-import { refusedIn, type RefusedPlace, type StatusCause, type StatusReason, type TokenRefusal } from 'objects';
+import { LIST_PAGE, refusedIn, type RefusedPlace, type StatusCause, type StatusReason, type TokenRefusal } from 'objects';
 import type { ReadFailure, Trouble, TroubleKind, TroubleWords } from '../../../contracts/read-trouble.contract.ts';
 
 /**
@@ -230,3 +230,37 @@ export function onTokenAsked(listener: () => void) {
 
 /** The token the api last asked for, or null while it has asked for none. */
 export const tokenAsked = () => asked;
+
+/** The page of a list asked: the most a page holds, and past the first page the `continue` the page before answered, sent as it is. */
+type PageAsked = { limit: string; continue?: string };
+
+/** A page of a list: its items, where it stands, and, for the runs, each it could not judge. */
+type Paged = { metadata: { continue?: string }; items: readonly unknown[]; unjudged?: readonly unknown[] };
+
+/**
+ * Every page of a list read as one: `page` asked for a page of `LIST_PAGE.most`, and again with each `continue` its answer gives, until
+ * one gives none; the first page's shape, every page's items (and runs not judged) in order, the last page's metadata. A page that gives
+ * back the `continue` it was asked with is an api that would be asked forever, refused naming the restart.
+ * @param page Reads one page of the list, given its limit and the `continue` of the page before.
+ */
+export async function everyPage<L extends Paged>(page: (asked: PageAsked) => Promise<L>) {
+  const limit = String(LIST_PAGE.most);
+  const first = await page({ limit });
+  const pages = [first];
+  let next = first.metadata.continue;
+  while (next !== undefined && next !== '') {
+    const answer = await page({ limit, continue: next });
+    pages.push(answer);
+    if (answer.metadata.continue === next)
+      throw new UnreadAnswer('a list the board read', `The api answered a page the same \`continue\` it was asked with. ${BUILT_APART}`);
+    next = answer.metadata.continue;
+  }
+  const { metadata } = pages.at(-1) ?? first;
+  const unjudged = pages.flatMap((p) => p.unjudged ?? []);
+  return Object.assign(
+    {},
+    first,
+    { metadata, items: pages.flatMap((p) => p.items) },
+    first.unjudged === undefined && unjudged.length === 0 ? {} : { unjudged },
+  );
+}

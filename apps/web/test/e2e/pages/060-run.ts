@@ -95,12 +95,14 @@ export default {
     );
     await expectVisible(answer.getByRole('button', { name: 'Answer and continue' }), 'and its button');
     await expectVisible(answer.getByRole('radio', { name: /^a new session/ }), 'a new session as an option to the nudge');
-    const again = (await openedPart(page, FAKE.refused)).locator(`[data-part-asks] [data-offer="try-again"][data-step="${FAKE.refused}"]`);
+    const fixes = (await openedPart(page, FAKE.refused)).locator(`[data-part-asks] [data-fixes="${FAKE.refused}"]`);
+    await expectVisible(fixes.locator('[data-fix-press]').first(), `a fix to press for ${FAKE.refused}, whose check refused`);
+    const again = (await openFold(fixes, 'other-way')).locator(`[data-offer="try-again"][data-step="${FAKE.refused}"]`);
     await expectVisible(
       again.getByRole('button', { name: 'Try again' }),
       `Try again for ${FAKE.refused}, whose check refused, in its part`,
     );
-    await expectVisible(again.getByRole('radio', { name: /^its check again/ }), 'its check run again as an option');
+    await expectCount(again.getByRole('radio', { name: /^its check again/ }), 0, 'its check again is a fix above, and no option here');
     await photograph(answer, path.join(OUT, `run-answer-offer-${await themeOf(page)}.png`));
     await photograph(again, path.join(OUT, `run-try-again-offer-${await themeOf(page)}.png`));
 

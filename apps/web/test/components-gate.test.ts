@@ -43,6 +43,7 @@ const { FieldWidgetView } = await import('../src/components/field/widgets/FieldW
 const facts = await import('../src/components/step/Facts.tsx');
 const { RecommendButton } = await import('../src/components/gate/Questions.tsx');
 type Question = import('../src/lib/api/tries.ts').Question;
+type Blocking = import('../src/lib/blocking.ts').Blocking;
 const Answering = await import('../src/components/gate/Decide.tsx');
 const { container, ringed } = await import('../src/lib/meaning.ts');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -255,45 +256,14 @@ test('the Decide section copies its commands and runs none: a button per command
   );
 });
 
-test('a failed check’s row: the box starts on the move the store says, and a person’s fix is said whole above it', () => {
-  const said = 'A merge is left unfinished in the worktree. Run git merge --abort there, then recheck.';
-  const failed = (check: string, move: 'recheck' | 'retry' | 'person', whole: string) =>
-    ({
-      check,
-      cause: whole.slice(0, 20),
-      whole,
-      word: move === 'recheck' ? 'machine' : move === 'retry' ? 'change' : 'person',
-      move,
-    }) as const;
-  const html = offersMarkup(
-    (
-      [
-        ['ci', 'recheck', 'e2e shard 4 failed'],
-        ['local', 'retry', 'exit 1'],
-        ['turn', 'person', said],
-      ] as const
-    ).map(([check, move, whole]) => ({
-      step: check,
-      case: 'try-again',
-      kind: 'retry',
-      recheck: true,
-      unfinished: false,
-      failed: failed(check, move, whole),
-    })),
-  );
-  const rows = new Map(
-    [...html.matchAll(/<li [^>]*?data-offer="[^"]+" data-kind="[^"]+" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
-      m[1],
-      m[2],
-    ]),
-  );
-  const chosen = (step: string) => kitRadios(rows.get(step)!).find(([, on]) => on)?.[0];
-  assert.deepEqual(['ci', 'local', 'turn'].map(chosen), ['recheck', 'continue', 'recheck'], 'the box starts on the store’s move');
-  assert.match(
-    unescaped(rows.get('turn')!),
-    /data-whole[^>]*>turn: A merge is left unfinished in the worktree\. Run git merge --abort there, then recheck\./,
-  );
-  for (const step of ['ci', 'local']) assert.ok(!rows.get(step)!.includes('data-whole'), `${step}: only a person’s fix is said whole`);
+test('a step a check stopped: its fixes first, and the row of its own controls folded under them; with nothing to press, the row alone', () => {
+  const row = (blocking: readonly Blocking[]) =>
+    offersMarkup([{ step: 'turn', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking }]);
+  const blocker = { reason: 'CheckFailed' as const, message: 'No label matches.', remedies: [], pressable: true };
+  const stopped = row([{ check: 'turn', try: 1, blocker }]);
+  assert.match(stopped, /<li data-fixes="turn"[\s\S]*data-fold="other-way"/);
+  assert.doesNotMatch(row([]), /data-fixes|other-way/);
+  assert.match(row([]), /data-offer="try-again"/);
 });
 
 /** Whether the class list `cls` carries every class of the drawn form `form`. */
@@ -308,9 +278,9 @@ const drawnYours = (cls: string) => holds(cls, container.yours) && !touches(cls,
 test('the answers: a box for a step that asks, Try again for a refused check with a recheck, its box closed while a recheck is chosen', () => {
   const html = offersMarkup([
     { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
-    { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, failed: null },
-    { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, failed: null },
-    { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null },
+    { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] },
+    { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] },
+    { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] },
   ]);
   assert.match(html, /^<section aria-label="Answer"/);
   const rows = new Map(
@@ -808,6 +778,7 @@ test('a raise of a step that signed off blocked asking questions as data draws t
       said: '$1.50',
       modes: ['continue', 'fresh'],
       own: 'blocked',
+      blocking: [],
       needs: 'Two questions.',
       unfinished: false,
       questions: [cut, where],

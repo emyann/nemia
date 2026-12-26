@@ -3,7 +3,7 @@
  * what the rail says, each over a row as the light answer gives it.
  */
 import { describe, test } from 'vitest';
-import { isConditionReason, RUN_OUTCOMES } from 'objects';
+import { isConditionReason, RUN_OUTCOMES, type Blocker } from 'objects';
 import assert from 'node:assert/strict';
 import type { RunView } from '../src/lib/api/judged.ts';
 import type { StepState } from '../src/lib/status.ts';
@@ -233,7 +233,7 @@ describe("waitOf, waitSentence, openWord, waitTag: the one sentence and the butt
       assert.equal(waitKindOf[state] !== null, waits.includes(state), state);
     }
     assert.equal(
-      sentenceOf({ kind: 'budget', step: 'land', done: 0, unblock: null }),
+      sentenceOf({ kind: 'budget', step: 'land', done: 0, fixes: false }),
       PERSON['budget-exhausted'].sentence!({ step: 'land', done: 0 }),
     );
     assert.equal(waitKindOf['budget-exhausted'], 'budget');
@@ -241,10 +241,41 @@ describe("waitOf, waitSentence, openWord, waitTag: the one sentence and the butt
   });
   test('REFUSED: a check that did not finish is said as no refusal, and nobody is told to call the run off', () => {
     const row = landing('failed ✗ check (unfinished)');
-    assert.deepEqual(waitOf(row), { kind: 'unfinished', step: 'land', done: 3, failed: null, unblock: null });
+    assert.deepEqual(waitOf(row), { kind: 'unfinished', step: 'land', done: 3, failed: null, fixes: false });
     assert.doesNotMatch(waitSentence(row), /refused|call the run off/);
     assert.equal(waitOf(landing('failed ✗ check (exit 1)'))?.kind, 'check', 'a numeric exit is the refusal');
     assert.equal(waitOf(landing('failed ✗ check (exit 137)'))?.kind, 'check');
+  });
+  test('a check has a fix to press by what the api serves of it, never by its word', () => {
+    const fix = { name: 'Check again', acts: [] };
+    const hint = { name: 'Free the disk', hint: 'Remove what the build left.' };
+    const fixes = (blocker?: Blocker) => {
+      const row = landing('failed ✗ check (exit 1)');
+      const check = {
+        name: 'turn',
+        command: 'npm test',
+        started: null,
+        ended: null,
+        taskId: null,
+        verdict: { result: 'failed', exit: 1 },
+        unblock: 'person',
+        oomKilled: null,
+        refused: null,
+        ...(blocker && { blocker }),
+      } as const;
+      return waitOf({ ...row, steps: row.steps.map((one) => (one.name === 'land' ? { ...one, check, checks: [check] } : one)) })?.fixes;
+    };
+    const stopped = (over: Partial<Blocker>) => ({
+      reason: 'CheckFailed' as const,
+      message: 'It stopped.',
+      remedies: [fix],
+      pressable: true,
+      ...over,
+    });
+    assert.equal(fixes(stopped({})), true);
+    assert.equal(fixes(stopped({ remedies: [hint] })), false, 'a hint is read, not pressed');
+    assert.equal(fixes(stopped({ pressable: false })), false, 'a record');
+    assert.equal(fixes(), false);
   });
   test('a check that did not finish is read off its verdict, never off the words beside it', () => {
     const said = (row: RunView, message: string, verdict: RunView['steps'][number]['verdict']) =>
@@ -258,7 +289,7 @@ describe("waitOf, waitSentence, openWord, waitTag: the one sentence and the butt
   });
   test("REFUSED: a held run at its gate, as the api lists it with no step waiting, says the hold's sentence, not an approval's", () => {
     const atGate = summary([...DONE, ['land', 'awaiting approval']], { status: 'running', moving: false, holding, waitingOnYou: [] });
-    assert.deepEqual(waitOf(atGate), { kind: 'hold', step: null, done: 3, unblock: null });
+    assert.deepEqual(waitOf(atGate), { kind: 'hold', step: null, done: 3, fixes: false });
     assert.equal(waitSentence(atGate), ROWS.hold.says);
     assert.doesNotMatch(waitSentence(atGate), /you hold/i, "the hold is said, never as the reader's");
     const liftsItself = { ...atGate, holding: { ...holding, waitingOnYou: false } };

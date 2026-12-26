@@ -1,5 +1,5 @@
 /**
- * A step's part (src/lib/stepPart.ts), the one model every size of a step is drawn from: its six slots in one order at every size, a
+ * A step's part (src/lib/stepPart.ts), the one model every size of a step is drawn from: its eight slots in one order at every size, a
  * slot that does not apply saying none, a step to come showing its declared fields as dashes, Got's lines in the order of their sources,
  * the packet a step hands named alike in its Gave and its taker's Got, and the files its folders hold that its closeout did not name.
  */
@@ -157,6 +157,33 @@ test('the slots come out in one order at every size, a smaller size leaving some
   );
   const drawn = sizes.filter((size) => slotsOf(part, size).some((s) => s.slot === 'approved'));
   assert.deepEqual(drawn, ['L'], 'an approval, with what is still to do, is drawn where the part is whole');
+});
+
+test('what the try shown was offered is drawn whole on the page alone, once its fixes can no longer be pressed', () => {
+  const offered = (pressable: boolean) => {
+    const own = implement();
+    const blocker = { reason: 'CheckFailed' as const, message: 'No label matches.', remedies: [], pressable };
+    const [shown] = step().tries;
+    const check = { ...conditionOf('turn', null), blocker };
+    const ci = { ...conditionOf('ci', null), blocker: { ...blocker, message: 'CI is red.' } };
+    return stepPartOf(
+      detail({ steps: [{ ...own, tries: [{ ...shown, try: 1, check, checks: [check, ci] }], shown: 1 }] }),
+      'implement',
+      NOW,
+    );
+  };
+  const sizes: PartSize[] = ['S', 'M', 'L'];
+  assert.deepEqual(
+    sizes.filter((size) => slotsOf(offered(false), size).some((s) => s.slot === 'offered')),
+    ['L'],
+  );
+  const { offered: left } = offered(false);
+  assert.deepEqual(
+    left === 'none' ? [] : left.map((one) => one.message),
+    ['No label matches.', 'CI is red.'],
+    'each check that stopped it',
+  );
+  assert.equal(offered(true).offered, 'none');
 });
 
 test('a slot that does not apply says none, the head never', () => {

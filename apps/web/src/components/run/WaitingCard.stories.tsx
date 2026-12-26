@@ -201,17 +201,16 @@ const boxed =
     </div>
   );
 
-/** What a card of a failed check says: its line, its cause word and its move, and that the foot stands inside the card. */
-const failedSays = async (canvasElement: HTMLElement, said: { line: string; word: string; move: string; face: string; name: string }) => {
+/** What a card of a failed check says: its line and Fix it, and that the foot stands inside the card. */
+const failedSays = async (canvasElement: HTMLElement, line: string) => {
   await document.fonts.ready;
   const canvas = within(canvasElement);
   await expect(canvasElement.querySelector('[data-now-words]')?.textContent?.replace(/\s+/g, ' ').trim(), 'the check and its cause').toBe(
-    said.line,
+    line,
   );
-  await expect(canvasElement.querySelector('[data-cause]')?.getAttribute('data-cause'), 'whose failure it is, in one word').toBe(said.word);
-  const button = canvas.getByRole('button', { name: said.name });
-  await expect(button.textContent, 'the move the store says').toBe(said.face);
-  await expect(button, 'marked by its move').toHaveAttribute(`data-${said.move}`, 'implement');
+  const button = canvas.getByRole('button', { name: 'Fix it implement' });
+  await expect(button.textContent, 'one press, whatever stopped it').toBe('Fix it');
+  await expect(button, 'marked by what it does').toHaveAttribute('data-fix', 'implement');
   const [card, foot] = ['article[data-run]', '[data-foot]'].map((part) => canvasElement.querySelector(part)!.getBoundingClientRect());
   await expect(button.getBoundingClientRect().right <= card.right && foot.right <= card.right, 'the button stands inside the card').toBe(
     true,
@@ -220,52 +219,31 @@ const failedSays = async (canvasElement: HTMLElement, said: { line: string; word
   await expect(canvasElement.scrollWidth <= canvasElement.clientWidth, 'nothing scrolls sideways').toBe(true);
 };
 
-/** A failed `local` check the machine's memory ended, where the page is narrow: its line, Recheck and the machine's word. */
+/** A failed `local` check the machine's memory ended, where the page is narrow: its line and Fix it. */
 export const LocalFailedNarrow: Given = {
   args: { run: LOCAL_OOM },
   render: boxed(360),
-  play: ({ canvasElement }) =>
-    failedSays(canvasElement, {
-      line: 'local: out of memory',
-      word: 'machine',
-      move: 'recheck',
-      face: 'Recheck',
-      name: 'Recheck implement',
-    }),
+  play: ({ canvasElement }) => failedSays(canvasElement, 'local: out of memory'),
 };
 
 /** The same card where the page is wide. */
 export const LocalFailedWide: Given = { args: { run: LOCAL_OOM }, render: boxed(760), play: LocalFailedNarrow.play };
 
-/** A failed `ci` the change failed, where the page is narrow: the writer's first sentence, Try again and the change's word. */
+/** A failed `ci` the change failed, where the page is narrow: the writer's first sentence. */
 export const CiFailedNarrow: Given = {
   args: { run: CI_RED },
   render: boxed(360),
-  play: ({ canvasElement }) =>
-    failedSays(canvasElement, {
-      line: 'ci: e2e shard 4 failed',
-      word: 'change',
-      move: 'retry',
-      face: 'Try again',
-      name: 'Try again implement',
-    }),
+  play: ({ canvasElement }) => failedSays(canvasElement, 'ci: e2e shard 4 failed'),
 };
 
 /** The same card where the page is wide. */
 export const CiFailedWide: Given = { args: { run: CI_RED }, render: boxed(760), play: CiFailedNarrow.play };
 
-/** A failed `turn` only a person can mend, where the page is narrow: the writer's sentence cut short, Fix it and the person's word. */
+/** A failed `turn` only a person can mend, where the page is narrow: the writer's sentence cut short. */
 export const TurnFailedNarrow: Given = {
   args: { run: TURN_UNFINISHED },
   render: boxed(360),
-  play: ({ canvasElement }) =>
-    failedSays(canvasElement, {
-      line: 'turn: A merge is left unfinished in the worktree',
-      word: 'person',
-      move: 'fix',
-      face: 'Fix it',
-      name: 'Fix it implement',
-    }),
+  play: ({ canvasElement }) => failedSays(canvasElement, 'turn: A merge is left unfinished in the worktree'),
 };
 
 /** The same card where the page is wide. */

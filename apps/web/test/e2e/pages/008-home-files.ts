@@ -10,6 +10,7 @@ import { WEB } from '../world.ts';
  */
 const RUN_PAGE_PARTS = {
   StepPart: 'components/step/part/StepPart.tsx',
+  Blocked: 'components/remedy/Blocked.tsx',
   PacketChip: 'components/step/PacketChip.tsx',
   Markdown: 'components/markdown/Markdown.tsx',
   StepBar: 'components/step/StepBar.tsx',
@@ -26,9 +27,9 @@ const chunkOf = (href: string) => (href.split('/').pop() ?? '').replace(/-[\w-]{
 export default {
   /**
    * Home's first load, as the built board serves it: its `index.html` and the stylesheet it links. It preloads none of the run page's parts
-   * (a step's part, its packet chip, Markdown, the step's bar, the start form, her chat, the folder tree, Motion's
-   * features, the markdown editor), which load where a person opens
-   * them, and its stylesheet names no woff file, each font face being shipped as woff2 alone.
+   * (a step's part, the fixes of what blocks one, its packet chip, Markdown, the step's bar, the start form, her chat, the folder tree,
+   * Motion's features, the markdown editor), which load where a person opens them, and its stylesheet names no woff file, each font face
+   * being shipped as woff2 alone.
    */
   name: 'home-files',
   route: '/',

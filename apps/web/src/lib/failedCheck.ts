@@ -1,16 +1,11 @@
 /**
- * A failed check as a run's card and row say it: which check, why in a few words, whose failure it is, and the move that unblocks it
- * (`failedCheckOf`, proved by contracts/failed-check.contract.ts). Read from the codes the store serves on a step's `check`; the board
- * decides no move, it shows the store's. Pure.
+ * A failed check as a run's card and row say it: which check, and why in a few words (`failedCheckOf`, proved by
+ * contracts/failed-check.contract.ts). Read from the codes the store serves on a step's `check`; what gets the step out of it is the
+ * api's to say, in the check's `blocker`. Pure.
  */
 import type { StepCheck } from 'objects';
 import type { FailedCheckInput, FailedCheckOf } from '../../contracts/failed-check.contract.ts';
 import { CAUSE_MAX, CAUSE_WORDS } from './words.ts';
-
-export type { FailedCheck } from '../../contracts/failed-check.contract.ts';
-
-/** The word of whose a failure is, by the move that unblocks it. */
-const wordOf = (move: FailedCheckInput['unblock']) => (move === 'recheck' ? 'machine' : move === 'retry' ? 'change' : 'person');
 
 /** The whole cause a check says: its memory kill, its not finishing, its writer's whole words, its last refused line, else its exit. */
 const wholeOf = (c: FailedCheckInput) => {
@@ -22,20 +17,18 @@ const wholeOf = (c: FailedCheckInput) => {
 };
 
 /**
- * A check that did not pass as the card says it: its name, its cause cut to `CAUSE_MAX` with the whole beside it, whose failure it is and
- * the move the store says unblocks it; null where the store says nothing unblocks it. Pure.
+ * A check that did not pass as the card says it: its name, and its cause cut to `CAUSE_MAX` with the whole beside it;
+ * null where it blocks nothing. Pure.
  * @param check The deciding check's codes and words, null where the step has none.
  */
 export const failedCheckOf: FailedCheckOf = (check) => {
-  if (check === null || check.unblock === null) return null;
+  if (check === null || !check.blocks) return null;
   const whole = wholeOf(check);
   const lead = check.oomKilled === null && check.result !== 'unfinished' && check.lead !== null ? check.lead : whole;
   return {
     check: check.name,
     cause: lead.length > CAUSE_MAX ? lead.slice(0, CAUSE_MAX) : lead,
     whole,
-    word: wordOf(check.unblock),
-    move: check.unblock,
   };
 };
 
@@ -81,7 +74,7 @@ export const failedInputOf = (check: StepCheck | null) => {
     name: check.name,
     result: check.condition?.status === 'False' ? 'failed' : (check.verdict?.result ?? null),
     exit: check.verdict?.exit ?? null,
-    unblock: check.unblock,
+    blocks: check.blocker !== undefined,
     oomKilled: check.oomKilled,
     message: said,
     lead: firstSentence(said),

@@ -2,7 +2,6 @@ apps/web/src/lib/api/objects.ts#Roles and bindings may be changed: read them aga
 apps/web/src/lib/api/objects.ts#The add may be written: read the factory's adds again before sending it again.
 apps/web/src/lib/api/objects.ts#The agent may be written: read it again on its page before writing it again.
 apps/web/src/lib/api/objects.ts#The api answered a Table the board did not ask for. {}
-apps/web/src/lib/api/objects.ts#The api answered a page the same `continue` it was asked with. {}
 apps/web/src/lib/api/objects.ts#The card may be changed, or not: read the card again before sending it again.
 apps/web/src/lib/api/objects.ts#The card may be dropped: look in the inbox before dropping it again.
 apps/web/src/lib/api/objects.ts#The card may be filed: look in the inbox before filing it again.

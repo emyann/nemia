@@ -7,7 +7,20 @@
 import { execFileSync } from 'node:child_process';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { type Act, ACT_WORDS, actCall, actJudged, actLine, actRequest, parseArgv, toolRequestOf } from 'objects';
+import {
+  type Act,
+  ACT_WORDS,
+  actAsked,
+  actBlanks,
+  actCall,
+  actConfirmed,
+  actJudged,
+  actLine,
+  actRequest,
+  actWith,
+  parseArgv,
+  toolRequestOf,
+} from 'objects';
 
 const v = (value: string | number | boolean | string[]) => ({ value });
 const RETRY = { runId: v('r-1'), step: v('implement') };
@@ -180,6 +193,53 @@ describe('an act', () => {
       const read = parseArgv(specOf(act.command), shellWords(line, act.command));
       assert.deepEqual({ ...read, ...args }, read, name);
     }
+  });
+});
+
+describe('an act offered to a person', () => {
+  const label: Act = {
+    command: 'label',
+    args: { resource: v('runs/r-1'), labels: { choice: ['area=api', 'area=board'] }, overwrite: v(true) },
+  };
+  const raise: Act = { command: 'retry', args: { ...RETRY, budget: { open: 'amount' }, message: { open: 'what to fix' } } };
+
+  test('says what is left to give, in order: a choice with its values, an open one with its word, an amount apart from a text', () => {
+    assert.deepEqual(actBlanks(ACT_WORDS, label), [{ key: 'labels', choice: ['area=api', 'area=board'] }]);
+    assert.deepEqual(actBlanks(ACT_WORDS, raise), [
+      { key: 'budget', open: 'amount', amount: true },
+      { key: 'message', open: 'what to fix', amount: false },
+    ]);
+  });
+
+  test('takes what is given: an item of a list, an amount and a text, each in its line and its request', () => {
+    const labelled = actWith(ACT_WORDS, label, { labels: 'area=board' });
+    assert.equal(actLine(ACT_WORDS, labelled), 'nemia label runs/r-1 area=board --overwrite');
+    assert.deepEqual(actRequest(ACT_WORDS, labelled, 'shop')?.body, { labels: ['area=board'], overwrite: true });
+    const half = actWith(ACT_WORDS, raise, { budget: 12.5 });
+    assert.deepEqual(
+      actBlanks(ACT_WORDS, half).map((one) => one.key),
+      ['message'],
+    );
+    assert.equal(actRequest(ACT_WORDS, half, 'shop'), null, 'nothing is sent while one is left');
+    const raised = actWith(ACT_WORDS, half, { message: 'the lint' });
+    assert.deepEqual(actRequest(ACT_WORDS, raised, 'shop')?.body, { budget: 12.5, message: 'the lint' });
+    assert.deepEqual(actJudged(ACT_WORDS, actWith(ACT_WORDS, raise, { budget: 0 })), { reason: 'ArgumentInvalid', argument: 'budget' });
+  });
+
+  test('is asked about by the verb and the resource its call reaches, its choices made or not', () => {
+    const run = { namespace: 'shop', name: 'r-1', resource: 'runs' };
+    assert.deepEqual(actAsked(ACT_WORDS, label, 'shop'), { ...run, verb: 'create', subresource: 'labels' });
+    assert.deepEqual(actAsked(ACT_WORDS, raise, 'shop'), { ...run, verb: 'create', subresource: 'retry' });
+    const forgotten: Act = { command: 'delete', args: { resource: v('runs/r-1') } };
+    assert.deepEqual(actAsked(ACT_WORDS, forgotten, 'shop'), { ...run, verb: 'delete' });
+    assert.equal(actAsked(ACT_WORDS, { command: 'inbox files', args: { name: v('c-1') } }, 'shop'), null);
+  });
+
+  test('is confirmed where its command is asked of the person, whatever the words it is a read under', () => {
+    const confirmed = (command: string) => actConfirmed(ACT_WORDS, { command, args: {} });
+    const twoFaced = ACT_WORDS.find((w) => typeof w.class === 'object');
+    assert.ok(twoFaced);
+    assert.deepEqual([confirmed('delete'), confirmed(twoFaced.name), confirmed('label'), confirmed('retry')], [true, true, false, false]);
   });
 });
 

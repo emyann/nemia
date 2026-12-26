@@ -230,8 +230,18 @@ function Kept({ entry, ...rest }: ComponentProps<typeof CardActions>) {
   );
 }
 
+/**
+ * Loads the ways out before the story draws: a refusal draws them lazily (`LazyBlocked`), and their module, fetched and transformed cold,
+ * can take longer than a read's wait. What the story waits on is then what the refusal shows.
+ */
+const waysOutLoaded = async () => {
+  await import('../remedy/Blocked');
+  return {};
+};
+
 /** A start refused from its form, the form closed since: the way out still starts the card, with the workflow picked and its brief. */
 export const RefusedThenClosed: Story = {
+  loaders: [waysOutLoaded],
   parameters: { msw: refusesOnce },
   render: (args) => (
     <QueryClientProvider

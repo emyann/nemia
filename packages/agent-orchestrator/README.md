@@ -2413,6 +2413,10 @@ A **condition** is a node of `kind: condition` with `routes:`: a map from each a
   with no `Edit` rule, or no tool that writes; on Codex, `sandbox: read-only`), and a start refuses one that nothing hired. Its brief
   names each route with what it reaches — a step by its note's first line, a workflow node by its card — or that it ends the run.
 
+Each step says its routing as data on the run object (`route`, `stepRoute`, proved by `contracts/step-route.contract.ts`): the route a
+condition took or, at its gate, proposes, with who answered it (`by`: table, script, judge or person), and on a node passed by, the
+condition that took another route and which. No reader takes it from the step's sentence.
+
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
 condition names no `agent:`. No condition has a workspace of its own: it cuts no worktree and commits nothing, and a step after it takes
 its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it.
@@ -2565,7 +2569,7 @@ On a route not taken, a node that was never filed reads **`skipped`**, and so do
 out on every pass from the conditions' answers and carries nothing between passes. `skipped` neither satisfies `after` nor stops a
 follower: a join runs once every parent is satisfied or skipped and at least one is satisfied, and a fan-in merges only the parents that
 ran. The run succeeds when every node is satisfied, `sent` or skipped and at least one ran. `nemia get runs` and `nemia decide` say
-`skipped (triage: docs)`.
+`skipped (triage: docs)`, and plain `skipped` for a node behind a condition that was skipped itself, which took no route.
 
 A person changes the route, or answers an `unsure`, with **`nemia route <run> <condition> <route>`**, or asks the condition again with
 `nemia retry <run> <condition>`; a `gate: true` on a condition holds its answered route until `nemia approve`. Both are refused once a
@@ -3365,7 +3369,7 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   waits. A step that signs off blocked or unsigned, or that its check refuses, is not at its gate: it reads what it reads. Nor is a
   looping step that asks for another round (`again: true`): the gate is on what comes after it, and a round is its loop's.
 - **`wf approve <run> <step> [--message "<words>"]`** writes the ask `approve-<step>-<try>` among the run's, never over one there, beside
-  the retry asks: the try it approves, the time and the words — and nothing else. The tick reads approvals with the run on every
+  the retry asks: the try it approves, the time and the words, with the answers to the step's questions and the note beside them as data where it answered any (`answersInOrder`). The tick reads approvals with the run on every
   pass, as it reads a cancellation, and never copies one into the record; the ask stays where it was written while it opens the
   gate, and the next tick files what waits. Refused by name, exit 2, with nothing written: a run not there, a step the run does not
   have, a cancelled run, a step not gated — naming the gates there are — one not signed off yet, each status with what to do instead,

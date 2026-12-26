@@ -1,27 +1,36 @@
 /**
- * What the canvases read of a routed run (src/lib/routing.ts): a step's sentence read for its route or its card, the route each condition
+ * What the canvases read of a routed run (src/lib/routing.ts): the route a table or a person gave a condition, the route each condition
  * took, the graph's conditions and workflow nodes, a condition's routes, and the routes that lead to a node.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { nodeKinds, routedOf, routesOf, routesTo, takenRoutes } from '../src/lib/routing.ts';
+import { nodeKinds, routeGiven, routesOf, routesTo, takenRoutes } from '../src/lib/routing.ts';
+import type { StepRoute } from 'objects';
 import type { RunGraph } from '../src/lib/api/graph.ts';
 
-test('routedOf reads the words the listing writes of a routed step, and nothing else', () => {
-  assert.deepEqual(routedOf('routed: web'), { kind: 'routed', route: 'web' });
-  assert.deepEqual(routedOf('skipped (triage: web)'), { kind: 'skipped', condition: 'triage', route: 'web' });
-  assert.equal(routedOf('sent → r-1-handoff'), null, "what a node sent is the step's own sent, not read from its sentence");
-  assert.deepEqual(routedOf('awaiting approval · proposes docs'), { kind: 'proposes', route: 'docs' });
-  assert.equal(routedOf('skipped'), null, 'a skipped node whose condition is not said names no route');
-  assert.equal(routedOf('unverified · done'), null);
+/** A route taken, answered by `by`. */
+const took = (route: string, by: 'table' | 'script' | 'judge' | 'person') => ({ kind: 'took', route, by }) satisfies StepRoute;
+
+test('routeGiven: a route its table or a person gave, and none a session answered, only proposed, or of a node passed by', () => {
+  const rows: [StepRoute | undefined, string | null][] = [
+    [took('web', 'table'), 'web'],
+    [took('web', 'person'), 'web'],
+    [took('web', 'judge'), null],
+    [took('web', 'script'), null],
+    [{ kind: 'proposes', route: 'web', by: 'table' }, null],
+    [{ kind: 'skipped', condition: 'triage', route: 'web' }, null],
+    [undefined, null],
+  ];
+  for (const [route, given] of rows) assert.equal(routeGiven(route === undefined ? {} : { route }), given, JSON.stringify(route));
 });
 
-test("takenRoutes: a condition's own word first, else the route a node it passed by names", () => {
+test('takenRoutes: the route of each condition that took one, whoever answered it', () => {
   const taken = takenRoutes([
-    { name: 'triage', message: 'routed: web' },
-    { name: 'judge', message: 'unverified' },
-    { name: 'docs', message: 'skipped (judge: backend)' },
-    { name: 'backend', message: 'skipped (triage: elsewhere)' },
+    { name: 'plan' },
+    { name: 'triage', route: took('web', 'table') },
+    { name: 'judge', route: took('backend', 'judge') },
+    { name: 'gated', route: { kind: 'proposes', route: 'docs', by: 'table' } },
+    { name: 'docs', route: { kind: 'skipped', condition: 'judge', route: 'backend' } },
   ]);
   assert.deepEqual(
     [...taken],

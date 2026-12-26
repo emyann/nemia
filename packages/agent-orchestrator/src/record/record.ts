@@ -6,6 +6,7 @@
  * (`RunStore`). Pure: `record.store.ts` reads and writes the record.
  */
 import type { JoinedPart } from '../../contracts/parts-joined.contract.ts';
+import type { Answer } from '../../contracts/answer.contract.ts';
 import type { FileAt, GateFilesRead } from '../../contracts/gate-files.contract.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
 import type { PictureHeld } from '../filed/pictures/pictures.ts';
@@ -184,6 +185,8 @@ export type PrunedFiles = { at: string; bytes: number };
 /**
  * A person's word at a gate, as its file says it (`nemia approve`): the step, the try it approves, when, and what they said with it — the
  * words every step after the gate is handed under `## Approved` (`approvedSection`). `message` is absent on an approval given without any.
+ * `answers`: the person's answers to the questions the step asked, in the order asked, and `note` the words they gave beside them, both as
+ * data where `message` says them; absent on an approval that answered none and on a file older code wrote, and never read off its words.
  * `budgets`: the caps it sets for the steps after the gate, by step, in dollars — the budgets the gated step proposed, with the amounts the
  * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
  * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`answersFor`); absent where it
@@ -196,6 +199,8 @@ export type Approval = {
   try: number;
   at: string;
   message?: string;
+  answers?: readonly Answer[];
+  note?: string;
   budgets?: Record<string, number>;
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];

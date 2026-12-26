@@ -33,6 +33,16 @@ export const accessModeOf = (factory: string | null) =>
   });
 
 /**
+ * The strictest access mode of the store's factories: `refuse` where any is at refuse, else `record`. Fails with the door's refusal
+ * where the list or a record does not read.
+ */
+export const strictestAccessMode = Effect.gen(function* () {
+  const door = yield* FactoryDoor;
+  const modes = yield* Effect.forEach(yield* door.factories.list(), accessModeOf);
+  return (modes.includes('refuse') ? 'refuse' : 'record') satisfies AccessMode;
+});
+
+/**
  * Whether the record `record` is a call that switching `factory` to refuse would refuse now: no role grants it today, and the factory is
  * the one the request acted in or the caller's own.
  * @param record The kept call.

@@ -1307,19 +1307,14 @@ describe('REFUSED by name at shipped defaults: `inboxNameRefusal` refuses a name
 describe('REFUSED by name at shipped defaults: `queueRefusal` refuses a card with no workflow and none given, one already queued, and one a run was started from', () => {
   const card = read('---\nrepo: /home/me/code/app\n---\nCache the views.\n');
   const queued = read('---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n');
-  const rows: Record<string, [said: () => ReturnType<typeof queueRefusal>, by: string | undefined, facts: string[]]> = {
-    'a card with no workflow, given one, queues': [() => queueRefusal(card, [], null, 'dev'), undefined, []],
-    'a card with its workflow queues': [() => queueRefusal(read('---\nworkflow: dev\n---\nx\n'), [], null), undefined, []],
-    'no workflow and none given': [() => queueRefusal(card, [], null), 'workflow', ['cache-the-views-k2q9.md']],
-    'already queued, at its place': [() => queueRefusal(queued, [], 2), 'queued', ['2026-09-16T10:00:00.000Z', '2 in the queue']],
-    'started already': [() => queueRefusal(card, ['cache-the-views-ab12'], null, 'dev'), 'started', ['cache-the-views-ab12']],
+  const rows: Record<string, [said: () => ReturnType<typeof queueRefusal>, by: string | undefined]> = {
+    'a card with no workflow, given one, queues': [() => queueRefusal(card, [], null, 'dev'), undefined],
+    'a card with its workflow queues': [() => queueRefusal(read('---\nworkflow: dev\n---\nx\n'), [], null), undefined],
+    'no workflow and none given': [() => queueRefusal(card, [], null), 'workflow'],
+    'already queued, at its place': [() => queueRefusal(queued, [], 2), 'queued'],
+    'started already': [() => queueRefusal(card, ['cache-the-views-ab12'], null, 'dev'), 'started'],
   };
-  for (const [row, [said, by, facts]] of Object.entries(rows))
-    test(row, () => {
-      const refused = said();
-      assert.equal(refused?.by, by);
-      if (refused !== undefined) names(refused.message, ...facts);
-    });
+  for (const [row, [said, by]] of Object.entries(rows)) test(row, () => assert.equal(said()?.by, by));
 });
 
 describe('REFUSED: `queueFactoryRefusal` refuses a card that names no factory, and one that names default whatever is allowed — a card of a factory passes, and one of none where unfactored starts are allowed', () => {

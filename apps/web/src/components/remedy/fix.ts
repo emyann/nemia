@@ -40,9 +40,9 @@ const blanksOf = (acts: readonly Act[]) => acts.map((act) => actBlanks(ACT_WORDS
  * What a fix starts with: the one value of each choice that lists no other.
  * @param fix The fix: its commands, and the refused call made again.
  */
-export const givenAt = ({ acts, again }: Commands) =>
+export const givenAt = (fix: Commands) =>
   Object.fromEntries(
-    blanksOf([...acts, ...(again === undefined ? [] : [again])]).flatMap((blanks, at) =>
+    blanksOf([...fix.acts, ...(fix.again === undefined ? [] : [fix.again])]).flatMap((blanks, at) =>
       blanks.flatMap((one) =>
         'choice' in one && one.choice.length === 1 ? [[givenKey(at, one.key), String(one.choice[0])] as const] : [],
       ),
@@ -94,7 +94,8 @@ type AgainFilled = { readonly blanks: readonly ActBlank[]; readonly line: string
  * @param fix The fix: its commands, whose places come before the call's, and the call.
  * @param given What was given.
  */
-export const againOf = ({ acts, again }: Commands, given: Given) => {
+export const againOf = (fix: Commands, given: Given) => {
+  const { acts, again } = fix;
   if (again === undefined) return undefined;
   const blanks = actBlanks(ACT_WORDS, again);
   const picked = blanks.flatMap((one) => {

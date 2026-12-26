@@ -28,7 +28,8 @@ type StartedFrom = { readonly from?: { readonly inbox: string } | undefined; rea
  * The call that starts a run, where a person or an agent made one: a card's by its name, none for a workflow's node or a schedule.
  * @param start What the start is told of who started it.
  */
-export const startCallOf = ({ from, startedBy, scheduled }: StartedFrom) => {
+export const startCallOf = (start: StartedFrom) => {
+  const { from, startedBy, scheduled } = start;
   if (startedBy !== undefined || scheduled !== undefined) return undefined;
   const call: RefusedCall = from === undefined ? START_CALL : cardStartCall(from.inbox);
   return call;
@@ -70,7 +71,7 @@ export const labelCall = (object: string) => ({ command: 'label', args: { resour
 const workflowKey = (call: RefusedCall) => (call.command === 'start' ? 'workflows' : 'workflow');
 
 /** The key each command takes a label under. */
-const labelKey = (call: RefusedCall) => (call.command === 'label' ? 'labels' : 'label');
+const labelArgument = (call: RefusedCall) => (call.command === 'label' ? 'labels' : 'label');
 
 /** `call` made again with `args` changed, the items of `was` replaced; nothing where no call was made. */
 const again = (call: RefusedCall | undefined, args: Act['args'] = {}, was?: Readonly<Record<string, string>>) =>
@@ -251,7 +252,7 @@ export const labelFixes = (factory: string, refused: readonly LabelRefused[], ca
       const name = refused.length === 1 ? 'Pick a value' : `Pick a value for ${key}`.slice(0, 60);
       if (call === undefined) return { name, hint: `Give ${key} one of ${takes.join(', ')}, or leave it out.` };
       const choice = takes.map((one) => `${key}=${one}`);
-      return { name, ...again(call, { [labelKey(call)]: { choice } }, { [labelKey(call)]: `${key}=${value}` }) };
+      return { name, ...again(call, { [labelArgument(call)]: { choice } }, { [labelArgument(call)]: `${key}=${value}` }) };
     }),
     factory,
   );

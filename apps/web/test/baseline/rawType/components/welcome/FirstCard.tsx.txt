@@ -1,2 +1,1 @@
 apps/web/src/components/welcome/FirstCard.tsx#text-body-medium
-apps/web/src/components/welcome/FirstCard.tsx#text-body-small

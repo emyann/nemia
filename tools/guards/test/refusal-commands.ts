@@ -1,9 +1,9 @@
 /**
- * The count `refusal-commands.test.ts` holds: the refusal messages of the orchestrator and the api that still hold a `nemia` command,
- * by file. A refusal's fix is its remedy, a command the client draws or runs, and its message says only what went wrong. Read off the syntax
- * tree, so a comment is no message: a text counts where it is written inside a refusal built (`new Invalid(…)` and the classes beside it), a
- * call of `refuse`, or a function whose name says it words one (`unattachedRefusal`, `cardRefused`, `refuseUnattached`). A usage line and
- * a help text are none of these.
+ * The count `refusal-commands.test.ts` holds: the refusal messages of the orchestrator and the api that still hold a `nemia`
+ * command, by file. A refusal's fix is its remedy, a command the client draws or runs, and its message says only what went wrong.
+ * Read off the syntax tree, so a comment is no message: a text counts where it is written inside a refusal built (`new Invalid(…)`
+ * and the classes beside it), a call of `refuse`, or a function whose name says it words one (`unattachedRefusal`, `cardRefused`,
+ * `refuseUnattached`). A usage line and a help text are none of these.
  *
  * Run as a program it prints today's counts as the baseline's text, for the change that lowers them:
  * `node tools/guards/test/refusal-commands.ts` from the root.

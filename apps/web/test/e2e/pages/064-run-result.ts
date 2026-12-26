@@ -71,7 +71,11 @@ export default {
         expectVisible(read.locator('[data-field="head"][data-widget="commit"]').getByText(SHAPED.head), 'its commit'),
       );
       await readCloseout(gave, 'findings', (read) =>
-        expectCount(read.locator('[data-field="findings"][data-widget="table"] tbody tr'), SHAPED.findings.length, 'its table'),
+        expectCount(
+          read.locator('[data-field="findings"][data-widget="items"] [data-item]'),
+          SHAPED.findings.length,
+          'its findings, a row each',
+        ),
       );
       await readCloseout(gave, 'touched', (read) =>
         expectCount(read.locator('[data-field="touched"][data-widget="list"] li'), SHAPED.touched.length, 'its list'),

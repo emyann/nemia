@@ -272,20 +272,22 @@ export default {
         'review says its outcome, done, said by the agent',
       );
       await readCloseout(review.locator('[data-part-gave]'), 'findings', async (read) => {
-        const findings = read.locator('section[data-field="findings"][data-widget="table"]');
-        const files = findings.locator('td[data-cell="file"]');
-        await expectCount(files, 3, 'its findings are a table, a row each');
+        const findings = read.locator('section[data-field="findings"][data-widget="items"]');
+        const items = findings.locator('[data-item]');
+        await expectCount(items, 3, 'its findings are a list, a row each');
         for (const [i, [file, line]] of [
           ['apps/web/src/components/conversation/ToolContent.tsx', '142'],
-          ['apps/web/test/e2e/pages/250-outcome.ts', 'null'],
+          ['apps/web/test/e2e/pages/250-outcome.ts', '—'],
           ['apps/web/src/lib/outcome.ts', '48'],
         ].entries()) {
-          const text = (await files.nth(i).textContent())?.trim();
+          await items.nth(i).getByRole('button').click();
+          const field = (name: string) => items.nth(i).locator(`[data-item-field="${name}"] dd`);
+          const text = (await field('file').textContent())?.trim();
           if (text !== file) throw new Refused(`finding ${i + 1}'s file reads ${file} — it reads ${JSON.stringify(text)}`);
-          const at = (await findings.locator('td[data-cell="line"]').nth(i).textContent())?.trim();
-          if (at !== line)
-            throw new Refused(`finding ${i + 1}'s line reads ${line}, a null one said as null — it reads ${JSON.stringify(at)}`);
+          const at = (await field('line').textContent())?.trim();
+          if (at !== line) throw new Refused(`finding ${i + 1}'s line reads ${line}, a null one a dash — it reads ${JSON.stringify(at)}`);
         }
+        await items.first().getByRole('button').click();
         await expectVisible(findings.locator('strong', { hasText: 'without an ellipsis' }), "a finding's text is the markdown it is");
       });
       await readCloseout(review.locator('[data-part-gave]'), 'again', async (read) => {
@@ -314,8 +316,10 @@ export default {
       );
       await readCloseout(planGave, 'files', (read) =>
         expectVisible(
-          read.locator('section[data-field="files"][data-widget="table"] td[data-cell="path"]', { hasText: 'apps/web/src/lib/outcome.ts' }),
-          'its files a table, the path beside the change',
+          read.locator('section[data-field="files"][data-widget="items"] [data-item-field="path"]', {
+            hasText: 'apps/web/src/lib/outcome.ts',
+          }),
+          'its files a list, the path of the one picked read whole',
         ),
       );
       await readCloseout(planGave, 'steps', (read) =>

@@ -16,6 +16,7 @@ const PARTS = [
   'List',
   'Count',
   'First',
+  'Items',
   'Table',
   'Rows',
   'Link',

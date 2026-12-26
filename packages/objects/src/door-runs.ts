@@ -132,6 +132,8 @@ export type { RunCodes, StepCodes, TryCodes } from './codes.ts';
 export { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
 export { authoredViewOf } from './authored-view.ts';
 export { gateViewOf } from './gate-view.ts';
+export { knownViewOf } from './view-known.ts';
+export { viewChipsOf, type ViewChip } from './view-chips.ts';
 export type { FieldNode } from '../contracts/authored-view.contract.ts';
 export {
   defaultViewOf,

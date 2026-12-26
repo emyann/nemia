@@ -56,11 +56,19 @@ async function madeFactory(page: Page) {
   storeReconciled();
 }
 
-/** The dry runs the sheet asked, which a page waits for after each change it makes. */
-const dryRun = (page: Page) =>
-  page.waitForResponse(
-    (r) => r.request().method() === 'POST' && r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
-  );
+/**
+ * Makes a change that asks the sheet's dry run, and waits for its answer and for the sheet to have drawn it: the line that says it is
+ * reading goes with the answer, and moves what stands under it. A change that fails is what is said, not the answer that never came.
+ */
+async function dryRun(page: Page, change: () => Promise<unknown>) {
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
+    ),
+    change(),
+  ]);
+  await expectCount(page.locator('[data-add-on-reading]'), 0, 'the sheet has read what the change brings');
+}
 
 export default {
   /**
@@ -92,22 +100,16 @@ export default {
       await row.getByRole('button', { name: `Add ${BLOCK}`, exact: true }).click();
       const sheet = there.locator('[data-catalog-add-sheet]');
       await expectVisible(sheet, 'the sheet opens');
-      const picked = dryRun(there);
+      const option = there.getByRole('option', { name: FACTORY, exact: true });
       await sheet.getByRole('button', { name: /Factory/ }).click();
-      await there.getByRole('option', { name: FACTORY, exact: true }).click();
-      await picked;
+      await dryRun(there, () => option.click());
       await expectVisible(sheet.locator('[data-add-section="brings"]'), "the real dry run's brings");
       await expectVisible(sheet.locator('[data-add-section="starts"]'), 'the start the workflow suggests');
       await photographBothWidths(there, OUT, 'catalog-add', 'sheet');
-      const renamed = dryRun(there);
       const name = sheet.getByRole('textbox', { name: 'Name' });
       await name.fill(RENAMED);
-      await name.blur();
-      await renamed;
-      const ticked = dryRun(there);
-      await sheet.getByRole('checkbox').check({ force: true });
-      await ticked;
-      await there.waitForFunction(() => document.querySelector('[data-add-on-reading]') === null);
+      await dryRun(there, () => name.blur());
+      await dryRun(there, () => sheet.getByRole('checkbox').check({ force: true }));
       const filed = there.waitForResponse(
         (r) => r.request().method() === 'POST' && !r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
       );

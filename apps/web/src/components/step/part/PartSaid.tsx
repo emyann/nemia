@@ -16,13 +16,18 @@ import { Body, Label } from '@/components/ui/ds';
 /** What the step said, as its part's model has it. */
 type Said = Exclude<StepPartModel['said'], 'none'>;
 
-/** What the step `step` said of its shown try (`said`); its account folded, its statement as it came where it could not be read. */
-export function PartSaid({ step, said }: { step: StepView; said: Said }) {
+/**
+ * What the step `step` said of its shown try (`said`); its account folded, its statement as it came where it could not be read.
+ * @param props.step The step.
+ * @param props.said What it said, as its part's model has it.
+ * @param props.id Its anchor, on the step's page alone, since a bar may draw the same step beside it.
+ */
+export function PartSaid({ step, said, id }: { step: StepView; said: Said; id?: string | undefined }) {
   const shown = step.tries.find((t) => t.try === step.shown);
   const outcome = shown ? outcomeOf(shown, 'No closeout on the record of this try.') : null;
   return (
     <Body size="medium" component="div" className="contents">
-      <section data-part-said={step.name} aria-label="What it said" className="min-w-0 scroll-mt-4 space-y-2">
+      <section id={id} data-part-said={step.name} aria-label="What it said" className="min-w-0 scroll-mt-4 space-y-2">
         <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
           Said
         </Label>

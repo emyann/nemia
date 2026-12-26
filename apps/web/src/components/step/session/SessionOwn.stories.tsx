@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
+import { SaidAway } from './saidAway';
 import { SessionOwn } from './SessionOwn';
 
 /** What a step's session has that the one turn shape has none for: its brief folded on the look's trace, its told words, its closeout. */
-const meta: Meta<typeof SessionOwn> = { title: 'Run/SessionOwn', args: { step: 'implement', marks: 'session' } };
+const meta: Meta<typeof SessionOwn> = { title: 'Run/SessionOwn', args: { marks: 'session' } };
 export default meta;
 
 /** Where an item stands in its story: a panel's width, on the card's ground, laid out as the talk lays its items out. */
@@ -48,7 +49,10 @@ export const Told: StoryObj<typeof SessionOwn> = {
   ),
 };
 
-/** Its closeout: that it signed off, and how, linking to what it said. */
+/** Where the step's page is, at what it said. */
+const SAID_AT = '/runs/r-1/steps/implement#said';
+
+/** Its closeout: that it signed off, and how, linking to what it said on the step's page. */
 export const Closeout: StoryObj<typeof SessionOwn> = {
   args: {
     own: {
@@ -62,9 +66,12 @@ export const Closeout: StoryObj<typeof SessionOwn> = {
       },
     },
   },
+  play: async ({ canvas }) => expect(canvas.getByRole('link', { name: 'Read it' })).toHaveAttribute('href', SAID_AT),
   render: (args) => (
     <div style={PANEL}>
-      <SessionOwn {...args} />
+      <SaidAway value={{ href: SAID_AT }}>
+        <SessionOwn {...args} />
+      </SaidAway>
     </div>
   ),
 };

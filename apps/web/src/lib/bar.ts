@@ -153,7 +153,7 @@ const sameBar = (one: Bar, other: Bar) => barValue(one) === barValue(other);
 export const nextBar = (open: Bar | undefined, pressed: Bar) => (open && sameBar(open, pressed) ? undefined : pressed);
 
 /**
- * The page Open visits from the bar: a run's page, a step's session, a workflow's step's page, or none for what is no
+ * The page Open visits from the bar: a run's page, a step's page, a workflow's step's page, or none for what is no
  * page, the start of a run, the gauges and the runs waiting on you.
  */
 type BarPage =
@@ -175,7 +175,7 @@ const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
   }) satisfies Extract<BarPage, { search: PagePlace }> as Extract<BarPage, { search: PagePlace }>;
 
 /**
- * The page the bar's Open visits for `bar`: a run's page for a run, the step's session for a step, the
+ * The page the bar's Open visits for `bar`: a run's page for a run, the step's page for a step, the
  * step's page for a workflow's step, read in `place`, the place the page under the bar is read in, and none for the start of a run, the
  * gauges, the runs waiting on you, a token and the new-token form, which have no page of their own: each row of the waiting runs opens its
  * run's.

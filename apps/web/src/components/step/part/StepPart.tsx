@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import type { AgentListing } from '@/lib/api/agents';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { useUnchecked } from '@/lib/useUnchecked';
-import { slotsOf, stepPartOf, type PartSize, type StepPartModel } from '@/lib/stepPart';
+import { SAID_ANCHOR, slotsOf, stepPartOf, type PartSize, type StepPartModel } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { CutFrame, type FrameHue } from '../../look';
@@ -35,6 +35,9 @@ const WIDTH: Record<PartSize, string> = { S: 'w-56', M: 'w-[416px] max-w-full', 
 
 /** The space inside each size's frame. */
 const INSIDE: Record<PartSize, string> = { S: 'gap-1.5 p-2.5', M: 'gap-3.5 p-4', L: 'gap-4 p-4' };
+
+/** The anchor of what the step said at each size: whole alone, as its page draws it, so a card over that page repeats none. */
+const SAID_AT: Record<PartSize, string | undefined> = { S: undefined, M: undefined, L: SAID_ANCHOR };
 
 /** The approval of a step, where it has one, with what it asks around its gate, the caps it set and the changes it left. */
 function PartApproved({ run, step, approval }: { run: RunDetail; step: StepView; approval: StepPartModel['approved'] }) {
@@ -78,7 +81,7 @@ function Slot({
   if (slot === 'asks') return <AsksSlot run={run} step={step} asks={part.asks} size={size} />;
   if (slot === 'approved') return <PartApproved run={run} step={step} approval={part.approved} />;
   if (slot === 'got') return part.got === 'none' ? null : <PartGot run={run} got={part.got} />;
-  if (slot === 'said') return part.said === 'none' ? null : <PartSaid step={step} said={part.said} />;
+  if (slot === 'said') return part.said === 'none' ? null : <PartSaid step={step} said={part.said} id={SAID_AT[size]} />;
   if (slot === 'offered') return <PartOffered offered={part.offered} />;
   if (slot === 'gave') return part.gave === 'none' ? null : <PartGave run={run.id} step={step} gave={part.gave} size={size} />;
   return part.detail === 'none' ? null : <PartDetail run={run} step={step} detail={part.detail} />;

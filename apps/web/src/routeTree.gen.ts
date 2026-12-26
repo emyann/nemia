@@ -65,9 +65,11 @@ import { Route as FactoriesFactorySkillsSkillRouteImport } from './routes/factor
 import { Route as RunsRunIdStepsStepRouteImport } from './routes/runs.$runId_.steps.$step'
 import { Route as WorkflowsFromWorkflowStepRouteImport } from './routes/workflows_.$from.$workflow_.$step'
 import { Route as FactoriesFactoryWorkflowsFromWorkflowRouteImport } from './routes/factories.$factory_.workflows_.$from.$workflow'
+import { Route as RunsRunIdStepsStepSessionRouteImport } from './routes/runs.$runId_.steps.$step_.session'
 import { Route as WorkflowsFromWorkflowStepEditRouteImport } from './routes/workflows_.$from.$workflow_.$step_.edit'
 import { Route as FactoriesFactoryRunsRunIdStepsStepRouteImport } from './routes/factories.$factory_.runs.$runId_.steps.$step'
 import { Route as FactoriesFactoryWorkflowsFromWorkflowStepRouteImport } from './routes/factories.$factory_.workflows_.$from.$workflow_.$step'
+import { Route as FactoriesFactoryRunsRunIdStepsStepSessionRouteImport } from './routes/factories.$factory_.runs.$runId_.steps.$step_.session'
 import { Route as FactoriesFactoryWorkflowsFromWorkflowStepEditRouteImport } from './routes/factories.$factory_.workflows_.$from.$workflow_.$step_.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -363,6 +365,12 @@ const FactoriesFactoryWorkflowsFromWorkflowRoute =
     path: '/factories/$factory/workflows/$from/$workflow',
     getParentRoute: () => rootRouteImport,
   } as any)
+const RunsRunIdStepsStepSessionRoute =
+  RunsRunIdStepsStepSessionRouteImport.update({
+    id: '/runs/$runId_/steps/$step_/session',
+    path: '/runs/$runId/steps/$step/session',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const WorkflowsFromWorkflowStepEditRoute =
   WorkflowsFromWorkflowStepEditRouteImport.update({
     id: '/workflows_/$from/$workflow_/$step_/edit',
@@ -379,6 +387,12 @@ const FactoriesFactoryWorkflowsFromWorkflowStepRoute =
   FactoriesFactoryWorkflowsFromWorkflowStepRouteImport.update({
     id: '/factories/$factory_/workflows_/$from/$workflow_/$step',
     path: '/factories/$factory/workflows/$from/$workflow/$step',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const FactoriesFactoryRunsRunIdStepsStepSessionRoute =
+  FactoriesFactoryRunsRunIdStepsStepSessionRouteImport.update({
+    id: '/factories/$factory_/runs/$runId_/steps/$step_/session',
+    path: '/factories/$factory/runs/$runId/steps/$step/session',
     getParentRoute: () => rootRouteImport,
   } as any)
 const FactoriesFactoryWorkflowsFromWorkflowStepEditRoute =
@@ -445,9 +459,11 @@ export interface FileRoutesByFullPath {
   '/factories/$factory/proposals/': typeof FactoriesFactoryProposalsIndexRoute
   '/factories/$factory/runs/': typeof FactoriesFactoryRunsIndexRoute
   '/factories/$factory/workflows/$from/$workflow': typeof FactoriesFactoryWorkflowsFromWorkflowRoute
+  '/runs/$runId/steps/$step/session': typeof RunsRunIdStepsStepSessionRoute
   '/workflows/$from/$workflow/$step/edit': typeof WorkflowsFromWorkflowStepEditRoute
   '/factories/$factory/runs/$runId/steps/$step': typeof FactoriesFactoryRunsRunIdStepsStepRoute
   '/factories/$factory/workflows/$from/$workflow/$step': typeof FactoriesFactoryWorkflowsFromWorkflowStepRoute
+  '/factories/$factory/runs/$runId/steps/$step/session': typeof FactoriesFactoryRunsRunIdStepsStepSessionRoute
   '/factories/$factory/workflows/$from/$workflow/$step/edit': typeof FactoriesFactoryWorkflowsFromWorkflowStepEditRoute
 }
 export interface FileRoutesByTo {
@@ -507,9 +523,11 @@ export interface FileRoutesByTo {
   '/factories/$factory/proposals': typeof FactoriesFactoryProposalsIndexRoute
   '/factories/$factory/runs': typeof FactoriesFactoryRunsIndexRoute
   '/factories/$factory/workflows/$from/$workflow': typeof FactoriesFactoryWorkflowsFromWorkflowRoute
+  '/runs/$runId/steps/$step/session': typeof RunsRunIdStepsStepSessionRoute
   '/workflows/$from/$workflow/$step/edit': typeof WorkflowsFromWorkflowStepEditRoute
   '/factories/$factory/runs/$runId/steps/$step': typeof FactoriesFactoryRunsRunIdStepsStepRoute
   '/factories/$factory/workflows/$from/$workflow/$step': typeof FactoriesFactoryWorkflowsFromWorkflowStepRoute
+  '/factories/$factory/runs/$runId/steps/$step/session': typeof FactoriesFactoryRunsRunIdStepsStepSessionRoute
   '/factories/$factory/workflows/$from/$workflow/$step/edit': typeof FactoriesFactoryWorkflowsFromWorkflowStepEditRoute
 }
 export interface FileRoutesById {
@@ -570,9 +588,11 @@ export interface FileRoutesById {
   '/factories/$factory_/proposals/': typeof FactoriesFactoryProposalsIndexRoute
   '/factories/$factory_/runs/': typeof FactoriesFactoryRunsIndexRoute
   '/factories/$factory_/workflows_/$from/$workflow': typeof FactoriesFactoryWorkflowsFromWorkflowRoute
+  '/runs/$runId_/steps/$step_/session': typeof RunsRunIdStepsStepSessionRoute
   '/workflows_/$from/$workflow_/$step_/edit': typeof WorkflowsFromWorkflowStepEditRoute
   '/factories/$factory_/runs/$runId_/steps/$step': typeof FactoriesFactoryRunsRunIdStepsStepRoute
   '/factories/$factory_/workflows_/$from/$workflow_/$step': typeof FactoriesFactoryWorkflowsFromWorkflowStepRoute
+  '/factories/$factory_/runs/$runId_/steps/$step_/session': typeof FactoriesFactoryRunsRunIdStepsStepSessionRoute
   '/factories/$factory_/workflows_/$from/$workflow_/$step_/edit': typeof FactoriesFactoryWorkflowsFromWorkflowStepEditRoute
 }
 export interface FileRouteTypes {
@@ -634,9 +654,11 @@ export interface FileRouteTypes {
     | '/factories/$factory/proposals/'
     | '/factories/$factory/runs/'
     | '/factories/$factory/workflows/$from/$workflow'
+    | '/runs/$runId/steps/$step/session'
     | '/workflows/$from/$workflow/$step/edit'
     | '/factories/$factory/runs/$runId/steps/$step'
     | '/factories/$factory/workflows/$from/$workflow/$step'
+    | '/factories/$factory/runs/$runId/steps/$step/session'
     | '/factories/$factory/workflows/$from/$workflow/$step/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -696,9 +718,11 @@ export interface FileRouteTypes {
     | '/factories/$factory/proposals'
     | '/factories/$factory/runs'
     | '/factories/$factory/workflows/$from/$workflow'
+    | '/runs/$runId/steps/$step/session'
     | '/workflows/$from/$workflow/$step/edit'
     | '/factories/$factory/runs/$runId/steps/$step'
     | '/factories/$factory/workflows/$from/$workflow/$step'
+    | '/factories/$factory/runs/$runId/steps/$step/session'
     | '/factories/$factory/workflows/$from/$workflow/$step/edit'
   id:
     | '__root__'
@@ -758,9 +782,11 @@ export interface FileRouteTypes {
     | '/factories/$factory_/proposals/'
     | '/factories/$factory_/runs/'
     | '/factories/$factory_/workflows_/$from/$workflow'
+    | '/runs/$runId_/steps/$step_/session'
     | '/workflows_/$from/$workflow_/$step_/edit'
     | '/factories/$factory_/runs/$runId_/steps/$step'
     | '/factories/$factory_/workflows_/$from/$workflow_/$step'
+    | '/factories/$factory_/runs/$runId_/steps/$step_/session'
     | '/factories/$factory_/workflows_/$from/$workflow_/$step_/edit'
   fileRoutesById: FileRoutesById
 }
@@ -821,9 +847,11 @@ export interface RootRouteChildren {
   FactoriesFactoryProposalsIndexRoute: typeof FactoriesFactoryProposalsIndexRoute
   FactoriesFactoryRunsIndexRoute: typeof FactoriesFactoryRunsIndexRoute
   FactoriesFactoryWorkflowsFromWorkflowRoute: typeof FactoriesFactoryWorkflowsFromWorkflowRoute
+  RunsRunIdStepsStepSessionRoute: typeof RunsRunIdStepsStepSessionRoute
   WorkflowsFromWorkflowStepEditRoute: typeof WorkflowsFromWorkflowStepEditRoute
   FactoriesFactoryRunsRunIdStepsStepRoute: typeof FactoriesFactoryRunsRunIdStepsStepRoute
   FactoriesFactoryWorkflowsFromWorkflowStepRoute: typeof FactoriesFactoryWorkflowsFromWorkflowStepRoute
+  FactoriesFactoryRunsRunIdStepsStepSessionRoute: typeof FactoriesFactoryRunsRunIdStepsStepSessionRoute
   FactoriesFactoryWorkflowsFromWorkflowStepEditRoute: typeof FactoriesFactoryWorkflowsFromWorkflowStepEditRoute
 }
 
@@ -1221,6 +1249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FactoriesFactoryWorkflowsFromWorkflowRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/runs/$runId_/steps/$step_/session': {
+      id: '/runs/$runId_/steps/$step_/session'
+      path: '/runs/$runId/steps/$step/session'
+      fullPath: '/runs/$runId/steps/$step/session'
+      preLoaderRoute: typeof RunsRunIdStepsStepSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workflows_/$from/$workflow_/$step_/edit': {
       id: '/workflows_/$from/$workflow_/$step_/edit'
       path: '/workflows/$from/$workflow/$step/edit'
@@ -1240,6 +1275,13 @@ declare module '@tanstack/react-router' {
       path: '/factories/$factory/workflows/$from/$workflow/$step'
       fullPath: '/factories/$factory/workflows/$from/$workflow/$step'
       preLoaderRoute: typeof FactoriesFactoryWorkflowsFromWorkflowStepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/factories/$factory_/runs/$runId_/steps/$step_/session': {
+      id: '/factories/$factory_/runs/$runId_/steps/$step_/session'
+      path: '/factories/$factory/runs/$runId/steps/$step/session'
+      fullPath: '/factories/$factory/runs/$runId/steps/$step/session'
+      preLoaderRoute: typeof FactoriesFactoryRunsRunIdStepsStepSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/factories/$factory_/workflows_/$from/$workflow_/$step_/edit': {
@@ -1310,11 +1352,14 @@ const rootRouteChildren: RootRouteChildren = {
   FactoriesFactoryRunsIndexRoute: FactoriesFactoryRunsIndexRoute,
   FactoriesFactoryWorkflowsFromWorkflowRoute:
     FactoriesFactoryWorkflowsFromWorkflowRoute,
+  RunsRunIdStepsStepSessionRoute: RunsRunIdStepsStepSessionRoute,
   WorkflowsFromWorkflowStepEditRoute: WorkflowsFromWorkflowStepEditRoute,
   FactoriesFactoryRunsRunIdStepsStepRoute:
     FactoriesFactoryRunsRunIdStepsStepRoute,
   FactoriesFactoryWorkflowsFromWorkflowStepRoute:
     FactoriesFactoryWorkflowsFromWorkflowStepRoute,
+  FactoriesFactoryRunsRunIdStepsStepSessionRoute:
+    FactoriesFactoryRunsRunIdStepsStepSessionRoute,
   FactoriesFactoryWorkflowsFromWorkflowStepEditRoute:
     FactoriesFactoryWorkflowsFromWorkflowStepEditRoute,
 }

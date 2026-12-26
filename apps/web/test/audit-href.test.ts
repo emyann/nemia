@@ -1,7 +1,7 @@
 /**
- * Where a recorded write leads on the board (`writtenHref`): a run, a run's step, a card of the default factory and of another, a
- * proposal, a factory's agent, a factory, the tokens, a factory's roles and the store-wide ones; the run or card a delete took a part
- * of; and none for a delete of the whole, a resource with no page and a write that names nothing.
+ * Where a recorded write leads on the board (`writtenHref`): a run, a run's step and its session, a card of the default factory and of
+ * another, a proposal, a factory's agent, a factory, the tokens, a factory's roles and the store-wide ones; the run or card a delete took a
+ * part of; and none for a delete of the whole, a resource with no page and a write that names nothing.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -13,6 +13,15 @@ test('a write leads to the page of what it wrote, where the board has one', () =
     params: { runId: 'r-1' },
   });
   assert.deepEqual(writtenHref({ resource: 'runs', name: 'r-1', step: 'build' }, 'create'), {
+    to: '/runs/$runId/steps/$step',
+    params: { runId: 'r-1', step: 'build' },
+  });
+  assert.deepEqual(
+    writtenHref({ resource: 'runs', subresource: 'say', name: 'r-1', step: 'build' }, 'create'),
+    { to: '/runs/$runId/steps/$step/session', params: { runId: 'r-1', step: 'build' } },
+    'words said to a step lead to its conversation',
+  );
+  assert.deepEqual(writtenHref({ resource: 'runs', subresource: 'retry', name: 'r-1', step: 'build' }, 'create'), {
     to: '/runs/$runId/steps/$step',
     params: { runId: 'r-1', step: 'build' },
   });

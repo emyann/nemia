@@ -569,6 +569,20 @@ export function statsPass() {
   passOver(STATS_PASS, "did not record the runs' stats");
 }
 
+/** One pass over the run `id` alone, as the tick takes it over every run (`advanceRun`). */
+const advanceOf = (id: string) =>
+  `import { advanceRun, engine, RunDoor, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; await runWith(engine(process.env), builtin(Effect.provide(Effect.flatMap(Effect.flatMap(RunDoor, (door) => door.runs.read(${JSON.stringify(id)})), (run) => advanceRun(run)), storeConfigLayer(process.env))));`;
+
+/**
+ * The run `id` of the seeded store passed over once, as the tick would, and no other run: the asks waiting on it are taken and what is
+ * ready is filed. For a run a page wrote that starts no session, since what is ready is run. Throws, with what the process printed, where
+ * the pass failed.
+ * @param id The run's id.
+ */
+export function runPass(id: string) {
+  passOver(advanceOf(id), `did not pass over the run ${id}`);
+}
+
 /**
  * `script` run in a process of the api's package on the api's environment.
  * @param script The module's text.

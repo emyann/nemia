@@ -5,6 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { agentsQuery } from '@/lib/api/agents';
 import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
+import { mayAll, SEVERAL } from '../../../.storybook/fixtures/remedies';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { scales } from '../../../.storybook/scales';
 import { linesOf, NO_TIME, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
@@ -68,6 +69,39 @@ const BLOCKED_TRY: StepTry = {
   check: null,
 };
 
+/** `ASKING` with its design stopped by a check the api offers fixes of. */
+const CHECK_FAILED = {
+  name: 'turn',
+  command: 'condition: turn',
+  started: null,
+  ended: null,
+  taskId: null,
+  verdict: { result: 'failed', exit: 1 },
+  unblock: null,
+  oomKilled: null,
+  refused: null,
+  blocker: SEVERAL,
+} as const;
+const STOPPED: Run = {
+  ...ASKING,
+  status: {
+    ...ASKING.status,
+    steps: ASKING.status.steps.map((step) =>
+      step.name === 'design'
+        ? {
+            ...step,
+            phase: 'failed',
+            reason: 'CheckFailed',
+            via: null,
+            message: 'failed ✗ check (exit 1)',
+            needs: null,
+            check: CHECK_FAILED,
+          }
+        : step,
+    ),
+  },
+};
+
 /**
  * The button of `action` on a card of `run`, and the modal it opens, read from the run's answers, seeded: each step's tries none, but
  * `tries`, by step, where given.
@@ -98,12 +132,13 @@ const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTr
 };
 
 /**
- * A waiting card's Approve or Answer and the modal it opens, read from the run's answers, seeded: the gate, or the step's part at M where
- * it waits on an answer. The modal grows out of its press; the gate's own states are `Run/Gate`.
+ * A waiting card's Approve, Answer or Fix it and the modal it opens, read from the run's answers, seeded: the gate, or the step's part at
+ * M where it waits on an answer or a check stopped it. The modal grows out of its press; the gate's own states are `Run/Gate`.
  */
 const meta: Meta<{ step: string }> = {
   title: 'Run/ApproveModal',
   tags: ['network', 'overlay'],
+  parameters: { msw: [mayAll()] },
   args: { step: GATED.name },
   render: ({ step }) => pressed(AT_ITS_GATE, { verb: 'approve', step }),
 };
@@ -160,5 +195,18 @@ export const AnswerOpen: StoryObj<{ step: string }> = {
     await waitFor(() => expect(within(asks).getByText(QUESTION)).toBeVisible());
     await expect(within(asks).getByRole('radio', { name: /Beside each part/ })).toBeInTheDocument();
     await expect(dialog.querySelector('[data-gate]'), 'and no gate: the step waits on an answer, not an approval').toBeNull();
+  },
+};
+
+/** Fix it, at a step a check stopped: a press opens the modal on what stopped it and its fixes, the first to press. */
+export const FixOpen: StoryObj<{ step: string }> = {
+  args: { step: 'design' },
+  render: ({ step }) => pressed(STOPPED, { verb: 'fix', step }),
+  play: async ({ canvasElement, args }) => {
+    const name = `Fix it ${args.step}`;
+    await userEvent.click(within(canvasElement).getByRole('button', { name }));
+    const dialog = await waitFor(() => within(document.body).getByRole('dialog', { name }));
+    await waitFor(() => expect(within(dialog).getByText(SEVERAL.message)).toBeVisible());
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Check again' })).toBeEnabled());
   },
 };

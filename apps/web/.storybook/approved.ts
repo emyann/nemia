@@ -30,6 +30,8 @@ export const LIGHT = 'light';
 /** The stories also approved in the light theme, by Storybook's id. */
 export const LIGHT_CANARIES: readonly string[] = [
   'look-run--every-state',
+  'run-blocked--several',
+  'run-blocked--second-refused',
   'frame-sidebar--factory-runs',
   'look-factorymark--every-state',
   'look-stattile--with-a-breakdown',

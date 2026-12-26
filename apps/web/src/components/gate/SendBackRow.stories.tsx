@@ -13,6 +13,7 @@ type Offer = Extract<Answer, { case: 'send-back' }>;
 const FAILED: Offer = {
   step: 'publish',
   case: 'send-back',
+  blocking: [],
   kind: 'retry',
   loop: 'review',
   said: 'tests: failed at 0a1b2c3d4e5f: unit, pages (https://ci.example.com/builds/4821). The work was sent back twice: once for a conflict, once for a failed build.',

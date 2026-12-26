@@ -2,7 +2,8 @@
  * A step's part: one model (`stepPartOf`, lib/stepPart.ts) drawn at three sizes — on the graph's node (S), in the waiting card's
  * modal (M), and
  * whole in the ledger, the step bar and the step's page (L) — by leaving slots out, never by reordering them (`slotsOf`): its head, what
- * it asks of you, its approval, what it got, what it said, what it gave, and its detail. So the node, the card, the ledger's row, the bar
+ * it asks of you, its approval, what it got, what it said, what an earlier try was offered, what it gave,
+ * and its detail. So the node, the card, the ledger's row, the bar
  * and the step's page cannot disagree. Each step keeps its own try picker, the address keeping the choice (`?try=`), and every slot is
  * of that try.
  */
@@ -15,6 +16,7 @@ import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { CutFrame, type FrameHue } from '../../look';
 import { Approved } from '../../gate/Gate';
+import { LazyBlocked } from '../../remedy/LazyBlocked';
 import { SentAsk } from '../../gate/SentAsk';
 import { sentAt } from '@/lib/sent';
 import { PartAsks } from './PartAsks';
@@ -41,6 +43,17 @@ function PartApproved({ run, step, approval }: { run: RunDetail; step: StepView;
   return <Approved run={run.id} step={step.name} approval={approval} asks={step.stepAsks} budgets={budgets} changes={changes} />;
 }
 
+/** What an earlier try was offered to get out of its stop, a record with no press; nothing where it was offered none. */
+const PartOffered = ({ offered }: { offered: StepPartModel['offered'] }) =>
+  offered === 'none' ? null : (
+    <div className="space-y-6">
+      {offered.map((blocker, at) => (
+        // oxlint-disable-next-line react/no-array-index-key -- a record is kept by its place, and never moves
+        <LazyBlocked key={at} blocker={blocker} />
+      ))}
+    </div>
+  );
+
 /** What the step asks of a person, or their answer where it is sent and not picked up, which the graph's node says by its word. */
 function AsksSlot({ run, step, asks, size }: { run: RunDetail; step: StepView; asks: StepPartModel['asks']; size: PartSize }) {
   const sent = size === 'S' ? null : sentAt(run, step.name);
@@ -66,6 +79,7 @@ function Slot({
   if (slot === 'approved') return <PartApproved run={run} step={step} approval={part.approved} />;
   if (slot === 'got') return part.got === 'none' ? null : <PartGot run={run} got={part.got} />;
   if (slot === 'said') return part.said === 'none' ? null : <PartSaid step={step} said={part.said} />;
+  if (slot === 'offered') return <PartOffered offered={part.offered} />;
   if (slot === 'gave') return part.gave === 'none' ? null : <PartGave run={run.id} step={step} gave={part.gave} size={size} />;
   return part.detail === 'none' ? null : <PartDetail run={run} step={step} detail={part.detail} />;
 }

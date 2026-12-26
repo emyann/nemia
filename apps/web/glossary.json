@@ -95,7 +95,7 @@
     },
     {
       "term": "Offer",
-      "meaning": "what the board offers a person for a waiting step, in the run's Answer section and its banner: its `kind` is the key of the step's `commands` whose line it presses (`retry`, `approve`, `say`), its `case` why the step waits (`answer`, `try-again`, `denied`, `raise`, `continue`, `enough`), and a person's words for each case are `OFFERS`'. A try already asked is a note beside the step, not an offer.",
+      "meaning": "what the board offers a person for a waiting step, in the run's Answer section and its banner: its `kind` is the key of the step's `commands` whose line it presses (`retry`, `approve`, `say`), its `case` why the step waits (`answer`, `try-again`, `denied`, `raise`, `continue`, `enough`), and a person's words for each case are `OFFERS`'. One a check stopped carries the blockers that can be acted on (`Blocking`, `apps/web/src/lib/blocking.ts`), each drawn with its remedies to press (`apps/web/src/components/remedy/Blocked.tsx`), the offer's own controls folded under them (`apps/web/src/components/gate/StepFixes.tsx`). A try already asked is a note beside the step, not an offer.",
       "type": "Offer",
       "retired": [
         {

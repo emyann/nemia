@@ -1260,10 +1260,11 @@ What was built:
   - a directory, or a file that is not there.
 
   Nor is a copy ever written through a link a step made in its files directory, whether on the way to it or in its place.
-- `missingArtifacts` now says why, as `MissingArtifact`. A file named from the workspace is read from the directory first. Where
-  it is not there, the workspace names a link that leads out of it and a directory, and names `not collected` for a file whose
-  copy something the step made in its files directory refused (`copyBlocked`), even when the file is on the branch. Any other
-  file is the branch's to answer, as before collection, so a run from before it reads as it did. `artifactLines` gives each reason its own line on `wf decide`'s screen: not in the
+- The listing of declared files the run does not have now says why (removed since: `filesLacked` reads them as the step signs
+  off). A file named from the workspace is read from the directory first. Where it is not there, the workspace names a link
+  that leads out of it and a directory, and names `not collected` for a file whose copy something the step made in its files
+  directory refused (`copyBlocked`), even when the file is on the branch. Any other file is the branch's to answer, as before
+  collection, so a run from before it reads as it did. Each reason has its own line on `wf decide`'s screen: not in the
   workspace, a directory, not collected, not in the directory, outside the workspace, outside the directory.
 - `artifactsContract`, on every brief, says both ways. Put a file in the directory and name it by absolute path, or leave it in
   the workspace and name it by its path from the root. (Amended since, in *Shipped: the supervisor*: a step in the repository's own checkout (retired) is told
@@ -1273,19 +1274,19 @@ What was measured:
 
 - `test/run.test.ts`:
   - `artifactPlace` on workspace paths, `docs/../RESPONSE.md` and `..notes.md` among them, and on five spellings of climbing out;
-  - `artifactLines` with every reason, compared whole;
+  - the screen's lines with every reason, compared whole;
   - the contract's two ways and its refusals.
 - `test/store.test.ts` (4 new), on a real repository with `start`, `advance` and `main`:
   - A step names `RESPONSE.md`, `./.e2e/shot.png` (which git ignores) and an absolute path in its directory. A pass hands off,
     collects both workspace files, and dies filing the check. `RESPONSE.md` is then amended, and the next pass copies only it,
-    files the check, and `missingArtifacts` is empty. Once the check is filed, a change in the workspace is not collected.
+    files the check, and no declared file is missing. Once the check is filed, a change in the workspace is not collected.
   - A path that climbs out to a real file, a link in the workspace to that file, a directory, and a file never written. Nothing is
     collected. With `fs` spied, neither the tick nor `wf decide` passes the outside file's path to any call. `wf decide` prints
     the three lines under the step.
   - A link in the files directory on the way to a copy, and another in a copy's place. What they lead to is left as it was, and
     `wf decide` names both files not collected, though both are on the branch.
   - A run from before collection, its step past hand-off with its check on the record, its worktree still there, `docs/RESPONSE.md`
-    committed on the branch and nothing in its files directory: `missingArtifacts` names only a file git ignores, which is on no
+    committed on the branch and nothing in its files directory: the listing names only a file git ignores, which is on no
     branch, as `not collected`, and a pass collects nothing.
   - The earlier tests of absolute paths inside and outside the directory now expect a reason, `missing` or `outside`, and are
     otherwise unchanged.
@@ -5503,16 +5504,16 @@ counted off the feed). The birth at zero in `src/meter/step.test.ts` (two export
 
 ## Shipped: what a result changed, read from the place (git-out card H, 2026-10-06)
 
-Nothing in `src` asks git what a result branch changed: `nemia decide`, the api's decision and a declared file's branch ask the run's
+Nothing in `src` asks git what a result branch changed: `nemia decide` and the api's decision ask the run's
 place, live, when a decision is read (`docs/design-2026-09-29-git-out.md`, open question 2):
 
 - **`report`** (`place/git/verbs/report.ts`) answers `Changes`: the base and each tip, each branch's files with their status and counts,
-  the diffs asked for and whether each path asked is on each branch, keyed by branch, and texts at the base. `changesOf` and `presentOn`
-  (`src/branches/changes.store.ts`) read it; `radius` is pure over its files, with the workspaces out of `atBase['package.json']`.
+  the diffs asked for, keyed by branch, and texts at the base. `changesOf`
+  (`src/branches/changes.store.ts`) reads it; `radius` is pure over its files, with the workspaces out of `atBase['package.json']`.
 - **Nothing is kept.** No snapshot, no `runs/<id>/place/report.json`: a run in flight meets nothing stored that changed, and its next
   decision reads `report`. The trial merges stay on `trial`, and `nemia refresh --base` takes the base's commit from the trial's `at`.
 - **Not known is said.** A report refused or not heard is "what this run changed is not known: <said>" on `nemia decide`, the api and the
-  board, never a branch that changed nothing; a declared file whose branch could not be read is "not known", never "not there".
+  board, never a branch that changed nothing.
 - **Counts in our words**: "3 files: +14 −1", and ", 1 binary" where there is one (`countsLine`); `diffStat`'s git sentence is gone, as
   are `artifacts`, `readArtifact`, `touchedBy`, `workspacesOf` and `sensitiveDiff`. `.oxlintrc.json` is check-affecting.
 

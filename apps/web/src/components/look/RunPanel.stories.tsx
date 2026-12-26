@@ -85,6 +85,23 @@ export const AnswersAsked: Story = {
   },
 };
 
+/** The same run, your answers sent and not picked up. */
+const SENT = {
+  ...RUN('72wy'),
+  steps: RUN('72wy').steps.map((step) =>
+    step.name === 'design' ? { ...step, pendingAsk: { act: 'retry' as const, at: '2026-11-15T17:59:00.000Z' } } : step,
+  ),
+};
+
+/** Your answers sent: the gate that waited on you says sent. */
+export const AnswersSent: Story = {
+  args: { run: SENT, now: nowOf(SENT), clock: 'waited 5m', asOf: AS_OF, className: GRID },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('design sent')).toBeVisible();
+    await expect(within(canvasElement).queryByText('design waits on you')).toBeNull();
+  },
+};
+
 /** Waiting on you to decide, its land failed: no gates, and its check's last line. */
 export const Decides: Story = {
   args: { run: RUN('vqvd'), now: nowOf(RUN('vqvd')), clock: 'waited 6m', asOf: AS_OF, className: GRID },

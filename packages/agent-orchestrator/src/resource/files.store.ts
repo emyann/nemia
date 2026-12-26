@@ -18,14 +18,12 @@ import type { Closeout } from '../closeout/index.ts';
 type SaidOfFile = { says?: string; before?: { path: string; from: BeforeFrom; url: string } | { path: string }; beforeOf?: string };
 
 /**
- * A file a closeout named. A file under the step's files directory (`artifactsDir`), at its top or in a folder beneath it, by a path
- * the artifacts route serves (`statUnder`), is that path as its `name`, where the api serves it, its kind and its size: named by its
- * absolute path there, or from the workspace root, at which path the run collected it. Anything else is
- * the path as the closeout gave it: a file the directory does not have, one reached through a link, or an
- * absolute path anywhere else — which
- * is not looked at, as `nemia decide` does not look at it (`artifactPlace`). A file of the files directory that is not there on a run
- * `nemia prune --artifacts` pruned is the path and what removed it, when (`filesPrunedWords`): gone, not missing. `prunedAt` is
- * that moment alone, for a page that draws it as it draws every other time.
+ * A file a closeout named. A file under the step's files directory (`artifactsDir`), at its top or in a folder beneath it, by a path the
+ * artifacts route serves (`statUnder`), is that path as its `name`, where the api serves it, its kind and its size: named by its absolute
+ * path there, or from the workspace root, at which path the run collected it. Anything else is the path as the closeout gave it: a file
+ * the directory does not have, one reached through a link, or an absolute path anywhere else — which is not looked at (`artifactPlace`).
+ * A file of the files directory that is not there on a run `nemia prune --artifacts` pruned is the path and what removed it, when
+ * (`filesPrunedWords`): gone, not missing. `prunedAt` is that moment alone, for a page that draws it as it draws every other time.
  */
 export type StepArtifact = SaidOfFile &
   (

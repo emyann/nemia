@@ -8,7 +8,7 @@ import { storeQuery } from '@/lib/api/store';
 import { yourStore } from '../../../.storybook/fixtures/agents';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
 import { oneWaits } from '../../../.storybook/fixtures/runs';
-import { DRAWN_RUNS, waits, works } from '../../../.storybook/fixtures/sidebar';
+import { DRAWN_RUNS, sent, waits, works } from '../../../.storybook/fixtures/sidebar';
 import { HomePage } from './HomePage';
 
 /** What a story of Home draws: the factories the api lists, the runs not finished, and the default factory's own light answer. */
@@ -97,6 +97,18 @@ export const Busy: Story = {
     await expect(rowOf(canvasElement, 'nemia').getByText('1 in flight')).toBeVisible();
     await expect(rowOf(canvasElement, 'harbour').getByText('at rest')).toBeVisible();
     await expect(rowOf(canvasElement, 'nemia').getByText('builtin:sdlc 3.11.0', { exact: false })).toBeVisible();
+  },
+};
+
+/** The first run's answer is sent and not picked up: its row says sent with the look's wait, with no yellow edge; the others still ask. */
+export const Sent: Story = {
+  args: { open: { ...DRAWN_RUNS, waiting: [sent('a-1', 'nemia'), ...DRAWN_RUNS.waiting.slice(1)] } },
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector('li[data-home-waiting="a-1"]');
+    await expect(row?.querySelector('[data-sent] [data-pending]')).not.toBeNull();
+    await expect(row).toHaveTextContent('sent');
+    await expect(row).not.toHaveAttribute('data-wait-edge');
+    await expect(canvasElement.querySelectorAll('li[data-home-waiting][data-wait-edge]')).toHaveLength(3);
   },
 };
 

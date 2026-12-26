@@ -31,9 +31,9 @@ export function useApprove(runId: string, step: string, { onApproved, namespace 
   const namespaceNow = useRunNamespace(runId, namespace);
   return useMutation({
     mutationFn: (how: ApprovalBody) => namespaceNow().then((ns) => approveStep(ns, runId, step, how)),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await runsMoved(queryClient, runId);
       onApproved?.();
-      void runsMoved(queryClient, runId);
     },
   });
 }

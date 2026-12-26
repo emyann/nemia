@@ -25,6 +25,8 @@ export interface StepCodes {
   readonly via: AnswerVia | null;
   /** Why its session or its check, filed, waits for room to start (the api's `queuedFor`); absent or null where nothing waits. */
   readonly queuedFor?: RunStepStatus['queuedFor'];
+  /** A person's ask of the step the run has not picked up yet (the api's `pendingAsk`); absent where none waits. */
+  readonly pendingAsk?: RunStepStatus['pendingAsk'];
 }
 import type { Stands } from '../../contracts/run-result.contract.ts';
 import { container, dotted, filled, hairline, meaningOf, paint, ringed, type Hue } from './meaning.ts';
@@ -52,6 +54,7 @@ export type StepState =
   | 'cancelled'
   | 'skipped'
   | 'sent'
+  | 'answer-sent'
   | 'unreadable'
   | 'unknown';
 
@@ -111,6 +114,7 @@ export const STEP_FACTS: Record<StepState, StepFacts> = {
   waiting: row(null, 'toCome', null, 'unstarted'),
   'waiting-for-slot': row(null, 'toCome', null, 'ended'),
   queued: row(null, 'queued', null, 'unstarted'),
+  'answer-sent': row(null, 'queued', null, 'ended'),
   held: row(null, 'toCome', null, 'ended'),
   cancelled: row(null, 'toCome', null, 'ended'),
   skipped: row(null, 'skipped', null, 'ended'),
@@ -158,7 +162,9 @@ const ROOM_WAITS: ReadonlySet<StepState> = new Set(['working', 'checking', 'wait
 /**
  * A step's state from its codes, whether the run was called off, and whether a person holds the run: `held` for a state a hold stops
  * (`HELD_BY_A_HOLD`) on a run not called off, and `queued` where its session or its check, filed, waits for memory, a slot or the
- * server's pause to start (`queuedFor`), so that a task the engine has not admitted never reads as at work. `runHeld` has no
+ * server's pause to start (`queuedFor`), so that a task the engine has not admitted never reads as at work. `answer-sent` before all
+ * where a person's ask of it waits for the run to pick it up (`pendingAsk`): its codes still say what it asked before, which nobody
+ * answers twice. `runHeld` has no
  * default, so the compiler names every caller that has to say it: a caller that forgot the hold would draw a held run's gate as asking
  * a person.
  * @param codes The step's codes: its phase, reason, and what it waits on and via what.
@@ -166,6 +172,7 @@ const ROOM_WAITS: ReadonlySet<StepState> = new Set(['working', 'checking', 'wait
  * @param runHeld Whether a person holds the run.
  */
 export function stepState(codes: StepCodes, runCancelled: boolean, runHeld: boolean) {
+  if (codes.pendingAsk && !runCancelled && !runHeld) return 'answer-sent';
   const coded = codeState(codes, runCancelled);
   const state = codes.queuedFor && codes.on === null && ROOM_WAITS.has(coded) ? 'queued' : coded;
   return runHeld && !runCancelled && HELD_BY_A_HOLD.has(state) ? 'held' : state;
@@ -256,7 +263,8 @@ const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
  * rest is at rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip`
  * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and, dotted, one the engine does not know,
  * grey ringed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
- * the store's pause parked between two calls, and for a session or a check queued for room on the machine (`queued`). Both say `queued` but
+ * the store's pause parked between two calls, for a step whose answer is sent and not picked up yet (`answer-sent`), and for a session or
+ * a check queued for room on the machine (`queued`). Both say `queued` but
  * are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step to come, a hairline; a
  * `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
  */
@@ -279,6 +287,7 @@ export const stateDrawn: Record<StepState, Drawn> = {
   waiting: { hue: 'sage', form: 'hairline' },
   'waiting-for-slot': { hue: 'sage', form: 'hairline' },
   queued: { hue: 'grey', form: 'ringed' },
+  'answer-sent': { hue: 'grey', form: 'ringed' },
   held: { hue: 'grey', form: 'filled' },
   cancelled: { hue: 'grey', form: 'container', mark: 'line-through' },
   skipped: { hue: 'grey', form: 'ringed', mark: 'italic' },

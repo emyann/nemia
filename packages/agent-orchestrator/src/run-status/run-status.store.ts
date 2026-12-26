@@ -15,6 +15,7 @@ import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { runEndingOf } from '../run-ending/run-ending.ts';
 import { runPutIfThere } from '../runs/rows.store.ts';
+import { ASKS_OF, stepsAsked } from '../runs/asks-beside.store.ts';
 import { statusColumns } from './run-row.ts';
 import { comparedText, fingerprintOf, stateOfDoc, servedStatus, type StatusDoc, type StatusRecord } from './run-status.ts';
 
@@ -168,15 +169,16 @@ export const partStates = Effect.fn('partStates')(function* (ids: readonly strin
 /**
  * One run's row as the run read alone is laid: its revision, which a list stamps the run with, and the wall time and clock its status
  * record serves (`servedStatus`), a going run's measured to `asOf`. None where the run has no row; `timed` holds neither where the run
- * is not yet observed, is left unjudged, or its record is older than the frame.
+ * is not yet observed, is left unjudged, or its record is older than the frame. `pending` holds each ask of a person's the run has not
+ * picked up, by its step, read against the same record a list reads it against.
  * @param id The run's id.
  * @param asOf The instant the read is made at, in epoch ms.
  */
 export const runRowOf = Effect.fn('runRowOf')(function* (id: string, asOf: number) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
-  const [row] = yield* keyspace.rows.all<{ readonly revision: number; readonly status: string | null }>(
-    'SELECT revision, status FROM runs WHERE namespace = ? AND name = ?',
+  const [row] = yield* keyspace.rows.all<{ readonly revision: number; readonly status: string | null; readonly asks: string | null }>(
+    `SELECT revision, status, ${ASKS_OF} FROM runs WHERE namespace = ? AND name = ?`,
     ['', id],
   );
   if (row === undefined) return undefined;
@@ -186,5 +188,7 @@ export const runRowOf = Effect.fn('runRowOf')(function* (id: string, asOf: numbe
     ...(served?.wallMs === undefined ? {} : { wallMs: served.wallMs }),
     ...(served?.clock === undefined ? {} : { clock: served.clock }),
   };
-  return { revision: row.revision, timed };
+  const steps = row.asks !== null && record !== null && 'status' in record ? stepsAsked(record.status.steps, row.asks) : [];
+  const pending = new Map(steps.flatMap(({ name, pendingAsk }) => (pendingAsk === undefined ? [] : [[name, pendingAsk] as const])));
+  return { revision: row.revision, timed, pending };
 });

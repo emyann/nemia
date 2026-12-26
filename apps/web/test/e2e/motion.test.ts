@@ -917,7 +917,7 @@ test(
     await opened(id, false, async (page) => {
       await playedAgain(page, id);
       await page.getByRole('button', { name: 'Read again' }).click();
-      await page.locator('[data-run-ask="asked"]').waitFor();
+      await page.locator('[data-run-ask="sent"]').waitFor();
       await framesFor(page, 100);
       assert.deepEqual(await played(page), [], 'the step stopped waiting on them');
       await page.getByRole('button', { name: 'Read again' }).click();

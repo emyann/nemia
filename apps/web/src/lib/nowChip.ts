@@ -32,8 +32,18 @@ const FAILED: ReadonlySet<StepState> = new Set(
   (Object.keys(STEP_FACTS) as StepState[]).filter((state) => STEP_FACTS[state].stands === 'failed'),
 );
 
-/** The states at rest: parked by the pause, queued for room, called off, passed by, unknown, sent on, or done. */
-const AT_REST: ReadonlySet<StepState> = new Set(['paused', 'queued', 'cancelled', 'skipped', 'unknown', 'sent', 'verified', 'unverified']);
+/** The states at rest: parked by the pause, queued for room, its answer sent, called off, passed by, unknown, sent on, or done. */
+const AT_REST: ReadonlySet<StepState> = new Set([
+  'paused',
+  'queued',
+  'answer-sent',
+  'cancelled',
+  'skipped',
+  'unknown',
+  'sent',
+  'verified',
+  'unverified',
+]);
 
 /** What a step not started stands as, by the thing it waits on: another run, a run slot, the pause, a hold, or the run's setup. */
 const ON: Record<WaitOn, NowStands> = {

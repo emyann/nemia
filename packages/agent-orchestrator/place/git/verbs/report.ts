@@ -1,10 +1,9 @@
 /**
- * `report`: what each result branch changed against a run's base, read in git's object store alone, which touches no checkout. Takes
- * `{ repo, baseRef, onto, branches, diffOf, present, atBase }`, the last three lists of paths from the repository's root; answers
- * `Changes`: `at`, the base, the commit `onto` names now (null where git has none) and each branch's tip; `files`, each branch's changed
- * files against the base, renames found, with null counts for a binary file; `diffs`, for each branch, the whole diff of each path of
- * `diffOf` it changed, a rename's two ends as one; `present`, for each branch, whether each path of `present` is a file, a directory or
- * absent at its tip; and `atBase`, the text of each path of `atBase` at the base, null where none is.
+ * `report`: what each result branch changed against a run's base, read in git's object store alone, which touches no checkout. Takes `{
+ * repo, baseRef, onto, branches, diffOf, atBase }`, the last two lists of paths from the repository's root; answers `Changes`: `at`, the
+ * base, the commit `onto` names now (null where git has none) and each branch's tip; `files`, each branch's changed files against the
+ * base, renames found, with null counts for a binary file; `diffs`, for each branch, the whole diff of each path of `diffOf` it changed,
+ * a rename's two ends as one; and `atBase`, the text of each path of `atBase` at the base, null where none is.
  *
  * A branch git does not have is left out of every answer, never answered as one that changed nothing. Refuses a repository that is no
  * directory, a base git cannot read, and a git command that fails, in git's words. Throws when git cannot be started at all.
@@ -128,16 +127,6 @@ function* diffsOf(repo: string, range: string, files: readonly ChangedFile[], di
   return diffs;
 }
 
-/** Whether each path of `paths` is a file, a directory or absent at `rev`. */
-function* presentAt(repo: string, rev: string, paths: readonly string[]) {
-  const present: Record<string, 'file' | 'directory' | 'absent'> = {};
-  for (const p of paths) {
-    const kind = yield* kindAt(repo, rev, p);
-    present[p] = kind === 'blob' ? 'file' : kind === 'tree' ? 'directory' : 'absent';
-  }
-  return present;
-}
-
 /** The text of each path of `paths` at `rev`, or null where it has no file. */
 function* textsAt(repo: string, rev: string, paths: readonly string[]) {
   const texts: Record<string, string | null> = {};
@@ -147,7 +136,7 @@ function* textsAt(repo: string, rev: string, paths: readonly string[]) {
 }
 
 /** What the branches git has changed against the base, each part of `Changes` read in turn. */
-function* changes({ repo, baseRef, onto, branches, diffOf, present, atBase }: PlaceRequests['report']) {
+function* changes({ repo, baseRef, onto, branches, diffOf, atBase }: PlaceRequests['report']) {
   if (!(yield* commitOf(repo, baseRef))) return refused(`git cannot read the base ${baseRef} in ${repo}`);
   const tips: Record<string, string> = {};
   for (const branch of branches) {
@@ -156,12 +145,10 @@ function* changes({ repo, baseRef, onto, branches, diffOf, present, atBase }: Pl
   }
   const files: Record<string, ChangedFile[]> = {};
   const diffs: Record<string, Record<string, string>> = {};
-  const presents: Record<string, Record<string, 'file' | 'directory' | 'absent'>> = {};
   for (const b of Object.keys(tips)) files[b] = yield* filesOf(repo, `${baseRef}...${b}`);
   for (const [b, changed] of Object.entries(files)) diffs[b] = yield* diffsOf(repo, `${baseRef}...${b}`, changed, diffOf);
-  for (const b of Object.keys(tips)) presents[b] = yield* presentAt(repo, b, present);
   const at = { baseRef, onto: (yield* commitOf(repo, onto)) ?? null, tips };
-  return { at, files, diffs, present: presents, atBase: yield* textsAt(repo, baseRef, atBase) };
+  return { at, files, diffs, atBase: yield* textsAt(repo, baseRef, atBase) };
 }
 
 /** The verb's body. */

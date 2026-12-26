@@ -46,8 +46,11 @@ const doneState = (s: StepState, nothing: boolean) => s === 'verified' || s === 
 /** The step has not started: waiting its turn or a run slot, or held by a person. */
 const notStarted = (s: StepState) => s === 'waiting' || s === 'waiting-for-slot' || s === 'held';
 
-/** The rest, at rest: paused between two calls, filed and waiting for room to start, called off, or a state the engine does not know. */
-const atRest = (s: StepState) => s === 'paused' || s === 'queued' || s === 'cancelled' || s === 'unknown';
+/**
+ * The rest, at rest: paused between two calls, filed and waiting for room to start, its answer sent, called off, or a state the engine
+ * does not know.
+ */
+const atRest = (s: StepState) => s === 'paused' || s === 'queued' || s === 'answer-sent' || s === 'cancelled' || s === 'unknown';
 
 /** A join not passed, a part of which needs a person. */
 const partNeeds = (s: StepState, asks: boolean) => s === 'waiting' && asks;
@@ -86,7 +89,7 @@ const stepMarkSpec = spec<(state: StepState, waits: boolean, nothing: boolean, a
       condition: ({ input: [state, , nothing], output }) => (output === 'off') === (state === 'skipped' || sentNone(state, nothing)),
     },
     restExactlyForTheRest: {
-      description: 'A step paused, queued for room, called off or unknown is drawn at rest, and no other is',
+      description: 'A step paused, queued for room, whose answer is sent, called off or unknown is drawn at rest, and no other is',
       condition: ({ input: [state], output }) => (output === 'rest') === atRest(state),
     },
   },

@@ -1,7 +1,7 @@
 /**
- * What a repository run's branches changed, as its place's `report` says it on each read (`changesOf`), and what is at a path on a branch
- * (`presentOn`). Nothing is kept between reads: a decision reads the place live, and an answer the place refuses or never gives is said
- * as not known (`notKnown`), never as a branch that changed nothing.
+ * What a repository run's branches changed, as its place's `report` says it on each read (`changesOf`). Nothing is kept between reads: a
+ * decision reads the place live, and an answer the place refuses or never gives is said as not known (`notKnown`), never as a branch that
+ * changed nothing.
  *
  * Beneath the verbs, beside `branches.store.ts`: it asks the place it is handed and reads nothing else, and `runner.ts`
  * re-exports `changesOf`.
@@ -51,7 +51,7 @@ export type BranchChanges = {
   readonly notes: readonly Note[] | { readonly error: string };
 };
 
-/** What a read of `run`'s branches asks of `report`: the branches, and any of the diffs, paths and texts it wants of them. */
+/** What a read of `run`'s branches asks of `report`: the branches, and any of the diffs and texts it wants of them. */
 type Ask = Partial<PlaceRequests['report']> & Pick<PlaceRequests['report'], 'branches'>;
 
 /** The whole `report` request of `ask` on `run`'s repository and base. */
@@ -61,7 +61,6 @@ const requestOf = (run: RepositoryRun, ask: Ask) =>
     baseRef: run.baseRef,
     onto: run.branch,
     diffOf: [],
-    present: [],
     atBase: [],
     ...ask,
   }) satisfies PlaceRequests['report'];
@@ -155,17 +154,4 @@ function notesFrom(files: readonly string[], diffOf: (p: string) => string | { e
     notes.push({ file, text: addedText(diff) });
   }
   return notes;
-}
-
-/**
- * What is at each of `paths` at the tip of `branch` of `run`, as `place` answers: a file, a directory, or absent — absent for every
- * path of a branch the place has not, whose files are on no branch — or what the place said instead of answering.
- * @param place The run's place, which reads the repository.
- * @param run The repository run.
- * @param branch The branch whose tip is read.
- * @param paths The paths looked for, each from the repository's root.
- */
-export function presentOn(place: Place, run: RepositoryRun, branch: string, paths: readonly string[]) {
-  const read = heardOf(place.askNow('report', requestOf(run, { branches: [branch], present: paths })));
-  return 'unknown' in read ? read : (read.present[branch] ?? {});
 }

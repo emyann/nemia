@@ -36,7 +36,7 @@ function Page({ olderShown }: { olderShown: boolean }) {
             Next try
           </Button>
         </ButtonGroup>
-        {open && <Gate run={run} step={olderShown ? older : design} place="part" now={NOW} />}
+        {open && <Gate run={run} step={olderShown ? older : design} place="page" now={NOW} />}
       </div>
     </QueryClientProvider>
   );

@@ -56,8 +56,8 @@ export const Little: Story = {
   play: async ({ args, canvas, canvasElement, userEvent }) => {
     await compared(canvasElement);
     await expect(cuts(canvasElement)).toEqual([true, true, false]);
-    await userEvent.click(canvas.getByRole('button', { name: 'All of Approach' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'All of Risks' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'All of it, Approach' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'All of it, Risks' }));
     await expect(args.readAll).toHaveBeenNthCalledWith(1, 'approach');
     await expect(args.readAll).toHaveBeenNthCalledWith(2, 'risks');
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);

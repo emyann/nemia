@@ -173,13 +173,13 @@ export default {
       const inspector = stepBar(page, id, 'design');
       await readCloseout(inspector.locator('[data-part-gave]'), 'open', async (read) => {
         const asked = read.locator('section[data-questions="open"]');
-        await expectVisible(asked.locator(`li[data-question="${done.title}"]`), "design's question is drawn under its field, read-only");
+        await expectVisible(asked.locator(`div[data-question="${done.title}"]`), "design's question is drawn under its field, read-only");
         for (const label of done.recommended)
           await expectVisible(
-            asked.locator(`li[data-option="${label}"] [data-recommended]`),
+            asked.locator(`li[data-option="${label}"] [data-tile-note]`, { hasText: 'Its pick' }),
             `${label}, which it recommends, marked recommended`,
           );
-        await expectCount(asked.locator('[data-recommended]'), done.recommended.length, 'each label it recommends marked, and no other');
+        await expectCount(asked.locator('[data-tile-note]'), done.recommended.length, 'each label it recommends marked, and no other');
         await expectCount(asked.locator('input, textarea, button'), 0, 'with nothing to answer it with: design is done');
       });
       await settled(page);

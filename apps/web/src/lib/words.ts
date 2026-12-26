@@ -563,7 +563,7 @@ export const SERIES = {
 } as const;
 
 /** What opens the whole of something cut: its face, and its name to a screen reader. */
-export const READ_ALL = { face: 'All of it', named: (title: string) => `All of ${title}` } as const;
+export const READ_ALL = { face: 'All of it', named: (title: string) => `All of it, ${title}` } as const;
 
 /**
  * How a try was reached, by the cause that replaced the one before it (`tryLabel`): the store's own word where it reads as one, and words

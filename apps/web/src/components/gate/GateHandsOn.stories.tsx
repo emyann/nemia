@@ -81,7 +81,7 @@ export const GateView: Story = {
   play: async ({ canvasElement }) => {
     const view = await viewed(canvasElement, ['25 files', '7 checks']);
     await expect(view.querySelectorAll('[data-first] li').length).toBe(3);
-    await opensAt('All of Approach', 'approach');
+    await opensAt('All of it, Approach', 'approach');
     await opensAt('All 9, Risks', 'risks');
     await opensAt('Read the spec', 'approach');
   },

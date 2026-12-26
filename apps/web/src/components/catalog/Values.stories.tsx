@@ -54,7 +54,7 @@ export const LongItem: StoryObj<{ items: unknown[] }> = {
     <div className="space-y-6">
       {[360, 900].map((width) => (
         <div key={width} data-width={width} className="@container/view" style={{ width, maxWidth: '100%' }}>
-          <List items={items} all={{ face: 'All of it', name: 'All of Risks', open: () => undefined }} />
+          <List items={items} all={{ face: 'All of it', name: 'All of it, Risks', open: () => undefined }} />
         </div>
       ))}
     </div>

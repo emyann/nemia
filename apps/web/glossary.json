@@ -356,8 +356,17 @@
     },
     {
       "term": "Way out",
-      "meaning": "one of the two answers the board supplies on every question a step asks, after its options, as the Agent SDK's `AskUserQuestion` supplies \"Other\": \"Something else\" (`else`), which needs the person's words, and \"None of these\" (`none`), which stands without words, chooses no option and is sent as `none: true`. Held in the draft the series of questions writes (`apps/web/contracts/question-draft.contract.ts`, `apps/web/src/lib/question-draft/questionDraft.ts`), drawn by `QuestionSeries` (`apps/web/src/components/gate/Questions.tsx`).",
+      "meaning": "one of the two answers the board supplies on every question a step asks, after its options, as the Agent SDK's `AskUserQuestion` supplies \"Other\": \"Something else\" (`else`), which needs the person's words, and \"None of these\" (`none`), which stands without words, chooses no option and is sent as `none: true`. Held in the draft the questions write (`apps/web/contracts/question-draft.contract.ts`, `apps/web/src/lib/question-draft/questionDraft.ts`), drawn by `Questions` (`apps/web/src/components/catalog/Questions.tsx`).",
       "type": "WayOut"
+    },
+    {
+      "term": "View state",
+      "meaning": "how what a closeout's view draws stands: `pending`, nothing given yet; `open`, it waits for a person's answer; `settled`, given or answered, and it stands; `superseded`, from another try than the one that stands. Worked out with whether the viewer may answer it (`viewStandOf`, `apps/web/src/lib/viewStand.ts`, proved by `apps/web/contracts/view-state.contract.ts`), and told to each part of the view in its context (`apps/web/src/lib/viewContext.ts`), which names no place and no size.",
+      "type": "ViewState"
+    },
+    {
+      "term": "Gate draft",
+      "meaning": "the answers a person is giving to the questions of one gate, one draft for each run, step and try, kept in the page alone (`apps/web/src/lib/useGateDraft.ts`): a question drawn at the gate or in the closeout's reader writes it, the gate's one press sends it, and it is dropped once the api has taken it."
     },
     {
       "term": "Factory mark",

@@ -92,7 +92,8 @@ export const NotYoursAll: Story = {
     await expect(canvasElement.querySelector('[data-gate-press], [data-send-back], [data-file-answer]')).toBeNull();
     await expect(gate.queryByRole('checkbox')).toBeNull();
     await expect(gate.queryByRole('textbox')).toBeNull();
-    await expect(canvasElement.querySelector('[data-gate-questions]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-questions] :is(fieldset, input, textarea, button)')).toBeNull();
+    await expect(canvasElement.querySelector('[data-questions]')).toHaveAttribute('data-questions-state', 'open');
   },
 };
 export const NotYoursAllNarrow: Story = {

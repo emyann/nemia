@@ -28,8 +28,8 @@ const askIn = (name: string) =>
 const posted = (verb: string) => (r: { request: () => { method: () => string }; url: () => string }) =>
   r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, ASKING.id, `/steps/${ASKING.gated}/${verb}`);
 
-/** The gate's questions answered as a person would: the pick already made kept, and the question with none answered by a click. */
-async function answer(page: Page, gate: Locator) {
+/** That the gate opens with its pick chosen and the question with none open. */
+async function opensAt(gate: Locator) {
   const { cut, where } = ASKING;
   const asked = gate.locator('[data-gate-questions]');
   const cutChosen = await chosenOn(asked, cut.title);
@@ -37,18 +37,35 @@ async function answer(page: Page, gate: Locator) {
     throw new Refused(
       `the gate opens with ${JSON.stringify(cut.recommended)} chosen and the question with no recommendation open — it chose ${JSON.stringify(cutChosen)}`,
     );
+}
+
+/** The question with no pick answered as a person would, by a click on its option, in the gate or in the closeout's reader. */
+async function answer(page: Page, asked: Locator) {
+  const { where } = ASKING;
   await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[1].label}"]`).click();
   await settled(page);
 }
 
+/** That the closeout, read once approved, frames each option the person chose and says who answered, with nothing to press. */
+async function answeredIn(read: Locator) {
+  const { cut, where } = ASKING;
+  await expectVisible(read.locator('[data-questions-state="settled"]'), 'the approved closeout shows its questions answered');
+  const chosen = await read.locator('li[data-chosen]').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-option')));
+  if (chosen.join() !== [cut.recommended, where.options[1].label].join())
+    throw new Refused(`the closeout marks what the person chose, and that alone — it marks ${JSON.stringify(chosen)}`);
+  await expectVisible(read.locator('[data-given]', { hasText: `Answered by operator` }), 'and says who answered');
+  await expectVisible(read.locator('[data-given]', { hasText: ASKING.note }), 'with their note');
+  await expectCount(read.locator('[data-questions] :is(input, textarea, button)'), 0, 'with nothing left to answer');
+}
+
 export default {
   /**
-   * A gate whose step asks questions as data: they are drawn in what its part asks of you, and what it gave draws them no more,
-   * and before the press, which waits — disabled, what is unanswered said under it — until each has a choice. The recommended one
-   * is chosen as the gate opens, a click chooses the other; then the approval goes with its note, and the api writes the approval's
-   * words in the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
-   * with a send-back to the gated step, the objection their note, written as the next try's words. Each write is taken back, and the run
-   * with them.
+   * A gate whose step asks questions as data: they are drawn in what its part asks of you, and in the closeout's reader, over one draft.
+   * The gate's press waits — disabled, what is unanswered said under it — until each has a choice. The recommended one is chosen as the
+   * gate opens, a click in the reader chooses the other, and the gate shows it; then the approval goes with its note, the api writes the
+   * approval's words in the package's: whose questions they answer, each answer, the note, and the reader marks what was chosen and says
+   * who answered. Taken back, the questions open afresh, and the same answers, given at the gate, go with a send-back to the gated step,
+   * the objection their note, written as the next try's words. Each write is taken back, and the run with them.
    */
   name: 'gate-questions',
   route: '/runs',
@@ -64,9 +81,6 @@ export default {
       const asked = gate.locator('[data-gate-questions]');
       await expectVisible(asked, `${gated}'s gate asks its questions`);
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question it asks');
-      await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', (read) =>
-        expectVisible(read.locator('[data-questions="open"]'), 'and its reader still draws them, read-only: they are answered above it'),
-      );
       const approve = gate.getByRole('button', { name: 'Answer and approve', exact: true });
       if (await approve.isEnabled()) throw new Refused('Approve waits for every answer — it was enabled with one left');
       const waits = (await gate.locator('[data-gate-waits]').textContent()) ?? '';
@@ -75,9 +89,13 @@ export default {
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-questions-unanswered-${theme}.png`));
 
-      await openedPart(page, gated);
-
-      await answer(page, gate);
+      await opensAt(gate);
+      await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', (read) =>
+        answer(page, read.locator('[data-questions="open"][data-questions-state="open"]')),
+      );
+      const inGate = await chosenOn(asked, where.title);
+      if (inGate.join() !== where.options[1].label)
+        throw new Refused(`an option pressed in the reader is chosen at the gate — it chose ${JSON.stringify(inGate)}`);
       const note = gate.getByRole('textbox', { name: `A word for the steps after ${gated}` });
       await note.fill(ASKING.note);
       await expectVisible(
@@ -106,11 +124,14 @@ export default {
         `the approval shows in ${gated}'s part, its words the answers`,
       );
 
+      await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', answeredIn);
+
       dropStoredAsks(id);
       fed(id, gated, 'awaiting approval');
       await openedPart(page, gated);
       await expectVisible(asked, `with the approval taken back, ${gated} asks its questions again`);
-      await answer(page, gate);
+      await opensAt(gate);
+      await answer(page, asked);
       await openSendBack(gate);
       await gate.getByRole('textbox', { name: 'What to change' }).fill(ASKING.objection);
       const sendBack = gate.getByRole('button', { name: 'Send it back', exact: true });

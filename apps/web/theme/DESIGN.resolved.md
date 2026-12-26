@@ -573,7 +573,7 @@ Three jobs, three faces, and a fourth for a label's numerals.
 - **JetBrains Mono for what is typed or copied** (`mono`): an identifier,
   a command, a path, a log. It has a medium weight and tells `&&` from
   `66`, which the face before it did not. It also writes a tile's index and
-  its `recommended` (*Choices*).
+  its note (*Choices*).
 
 The board sets the fourth beside the kit: a printed label's numerals in
 Archivo at its widest and heavy (width 125, weight 800), black ink on the
@@ -757,8 +757,10 @@ Every tile opens with a small mono index: a number for a setting, which a
 screen reader does not say, and for a question's option the letter it is
 answered by, on the board and at the terminal, which it does. It is outlined,
 and turned over to ink once chosen; where several may be chosen a check takes
-its place. The pick of whoever asks wears `recommended`, mono and quiet, after
-its name. A question's two ways out are no answers it offers, so they are two
+its place. A word or two may follow its name, mono and quiet: a question's
+option says `Its pick` for the pick of whoever asks. Once the question is
+answered its tiles are only read: the one chosen keeps the frame, and says
+`chosen` there too. A question's two ways out are no answers it offers, so they are two
 small radios under its tiles, with no letter. A tile's line is read, so it is
 `on-surface`; only a disabled tile's is quieter.
 

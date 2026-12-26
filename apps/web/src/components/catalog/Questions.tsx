@@ -10,7 +10,7 @@
  * A press writes the context's draft and sends nothing. What moves is the tile pressed and the one it leaves, once, from the press; a
  * question read is drawn at once.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { actorWords, optionLetter } from 'objects';
 import type { Question } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
@@ -167,10 +167,10 @@ function ReadTiles({ q, said }: { q: Frozen<Question>; said: Said }) {
 }
 
 /** A question's head: its number where it is one of several, its title, its body, and that it takes several where it does. */
-function QuestionHead({ q, n }: { q: Frozen<Question>; n: number | null }) {
+function QuestionHead({ q, n, id }: { q: Frozen<Question>; n: number | null; id: string }) {
   return (
     <div className="space-y-1">
-      <Title size="small" component="p" className="break-words text-on-surface">
+      <Title size="small" component="p" id={id} className="break-words text-on-surface">
         {n !== null && `${n}. `}
         {q.title}
       </Title>
@@ -210,6 +210,7 @@ function GivenLine({ given }: { given: ViewApproval }) {
  * @param props.context How they stand, whether the viewer may answer, the answers in progress and those given.
  */
 export function Questions({ questions, field, context }: { questions: readonly Frozen<Question>[]; field?: string; context: ViewContext }) {
+  const base = useId();
   const { state, may, data, does } = context;
   if (state === 'pending') return <Dash />;
   const given = state === 'settled' ? data.given : null;
@@ -218,15 +219,15 @@ export function Questions({ questions, field, context }: { questions: readonly F
       {questions.map((q, i) => {
         const recorded = given?.answers?.find((one) => one.question === q.title) ?? null;
         const said = questionSaidOf({ state, answer: may.answer }, entryOf(data.draft, q.title), recorded);
-        const head = <QuestionHead q={q} n={questions.length > 1 ? i + 1 : null} />;
+        const id = `${base}-${i}`;
+        const head = <QuestionHead q={q} n={questions.length > 1 ? i + 1 : null} id={id} />;
         return does.answer === null ? (
           <div key={q.title} data-question={q.title} className="min-w-0 space-y-3">
             {head}
             <ReadTiles q={q} said={said} />
           </div>
         ) : (
-          <fieldset key={q.title} data-question={q.title} className="min-w-0 space-y-3">
-            <legend className="sr-only">{q.title}</legend>
+          <fieldset key={q.title} aria-labelledby={id} data-question={q.title} className="min-w-0 space-y-3">
             {head}
             <PressedTiles q={q} said={said} draft={data.draft} onDraft={does.answer} />
             <OwnWords q={q} said={said} draft={data.draft} onDraft={does.answer} />

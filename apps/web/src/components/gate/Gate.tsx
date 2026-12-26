@@ -125,17 +125,16 @@ const decideNote = (questions: readonly Frozen<Question>[]) => {
   return questions.some((q) => recommendedOf(q).length > 0) ? `${count} · its picks are marked` : count;
 };
 
-type DecideProps = { questions: readonly Frozen<Question>[]; asksFiles: boolean; context: ViewContext };
+type DecideProps = { questions: readonly Frozen<Question>[]; asksFiles: boolean; answers: boolean; context: ViewContext };
 
 /**
  * The questions the step asks, answered or, for a viewer who may not, read; or that it asks none, said to who may answer a gate that asks
  * a yes for no file, since one that does asks something.
  */
-function Decide({ questions, asksFiles, context }: DecideProps) {
-  const { answer } = context.may;
-  if (questions.length === 0 && (asksFiles || !answer)) return null;
+function Decide({ questions, asksFiles, answers, context }: DecideProps) {
+  if (questions.length === 0 && (asksFiles || !answers)) return null;
   return (
-    <GateSection name="decide" title={answer ? 'Decide' : 'Questions'} note={answer ? decideNote(questions) : undefined}>
+    <GateSection name="decide" title={answers ? 'Decide' : 'Questions'} note={answers ? decideNote(questions) : undefined}>
       {questions.length > 0 && (
         <div data-gate-questions>
           <Questions questions={questions} context={context} />
@@ -368,7 +367,7 @@ function GateOfTry({ run, step, place, onClose, now }: GateProps) {
         {owed.files && <GateOwed files={owed.files} answers={owed.answers} onAnswers={hears && owed.setAnswers} />}
         {shows.has('files') && <GateFiles run={run.id} step={step} />}
         <Asked run={run.id} step={step} so={so} hears={hears} />
-        <Decide questions={questions} asksFiles={owed.files !== null} context={context} />
+        <Decide questions={questions} asksFiles={owed.files !== null} answers={hears !== null} context={context} />
         {shows.has('hands-on') && part.gave !== 'none' && (
           <GateHandsOn run={run} step={step} gave={part.gave} next={nextOf(run, step.name)} />
         )}

@@ -1,13 +1,15 @@
 /**
  * What an act says, worked out from it alone (`Act`, remedy.ts: a command of the commands table with its arguments): whether it may be
  * kept (`actJudged`), its command line (`actLine`), the tool of the MCP port that does it (`actCall`) and the request of the api that call
- * makes (`actRequest`). Nobody writes one of them beside an act. The command's own words are all that is read: its positionals and flags,
+ * makes (`actRequest`); and, for whoever offers it to a person, what is left to give (`actBlanks`, `actWith`), what to ask of whether
+ * they may do it (`actAsked`) and whether they confirm it first (`actConfirmed`). Nobody writes one of them beside an act. The command's own words are all that is read: its positionals and flags,
  * its `check`, its links and what each word is on the port, so a command added to the table is an act with nothing said here. An act names
  * no namespace where its command takes none: whoever asks for its call gives the one of the object it is offered for. Pure.
  */
 import type { ActArgumentFacts, ActFacts, ActRefusal, ActRefusalOf } from '../contracts/act-refusal.contract.ts';
 import type { FlagSaidOf } from '../contracts/act-flag.contract.ts';
 import { Api, RESOURCE_PLURALS } from './api.ts';
+import type { ResourceAttributes } from './auth.ts';
 import {
   type Args,
   CLI,
@@ -26,6 +28,7 @@ import { kindRoutesOf } from './discovery.ts';
 import { kindRouteOf } from './kind-route.ts';
 import { offPortWhy, wordKeysOf } from './port-words.ts';
 import type { Act, ActArgument, ActCall, ActValue, Remedy, ServedAct, ServedRemedy } from './remedy.ts';
+import { REQUEST_ATTRIBUTES } from './request-attributes.ts';
 import { toolRequestOf } from './tool-request.ts';
 import { type GeneralVerb, routeToolOf, type ToolWords, toolWordsOf } from './tool-words.ts';
 
@@ -110,9 +113,11 @@ function argumentFits(place: Place, argument: ActArgument) {
 /** `one`, a value chosen or filled in, as the command takes it at `place`: an item of a list where it takes several. */
 const asTaken = (place: Place | undefined, one: string | number) => (takesMany(place) ? [String(one)] : one) satisfies ActValue as ActValue;
 
+/** Whether the argument at `place` is an amount, which is given as a number. */
+const isAmount = (place: Place | undefined) => place !== undefined && place.by !== 'sets' && place.word.kind === 'amount';
+
 /** What stands for an open argument while its act is judged: its word, or an amount. */
-const standIn = (place: Place | undefined, word: string) =>
-  place !== undefined && place.by !== 'sets' && place.word.kind === 'amount' ? 1 : word;
+const standIn = (place: Place | undefined, word: string) => (isAmount(place) ? 1 : word);
 
 /** Every value an argument may take, a list of one but for a choice. */
 const valuesOf = (spec: Spec, key: string, argument: ActArgument) => {
@@ -484,6 +489,16 @@ function routedTo(verb: GeneralVerb, given: ActCall['arguments']) {
   return { tool: routeToolOf(Api, route.endpoint), args };
 }
 
+/** The tool `call` calls, and what it is given: of a general verb's, the endpoint's own for the kind it names; null where there is none. */
+function calledTool(table: ActTable, act: Act, call: ActCall) {
+  const tool = table
+    .filter((w) => w.name === act.command)
+    .flatMap(toolsFor)
+    .find((one) => one.name === call.tool);
+  if (tool === undefined) return null;
+  return tool.kind === 'link' ? { tool, args: { ...tool.defaults, ...call.arguments } } : routedTo(tool.verb, call.arguments);
+}
+
 /**
  * The request of the api an act makes (`toolRequestOf`): that of its call, the endpoint of a general verb found for the kind it names. Null
  * where it has no call, such as a command of this machine's own, and where a choice or an open argument is still to be filled.
@@ -494,14 +509,82 @@ function routedTo(verb: GeneralVerb, given: ActCall['arguments']) {
 export function actRequest(table: ActTable, act: Act, namespace: string) {
   const call = actCall(table, act, namespace);
   if (call === null || call.fill.length > 0) return null;
-  const tool = table
-    .filter((w) => w.name === act.command)
-    .flatMap(toolsFor)
-    .find((one) => one.name === call.tool);
-  if (tool === undefined) return null;
-  if (tool.kind === 'link') return toolRequestOf(tool, { ...tool.defaults, ...call.arguments });
-  const routed = routedTo(tool.verb, call.arguments);
-  return routed === null ? null : toolRequestOf(routed.tool, routed.args);
+  const called = calledTool(table, act, call);
+  return called === null ? null : toolRequestOf(called.tool, called.args);
+}
+
+/** `value` where it is a name, undefined where it is none. */
+const nameIn = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined);
+
+/**
+ * What to ask of whether a caller may do an act (`POST /api/selfsubjectaccessreviews`): the verb and the resource of the endpoint its
+ * call reaches, with the object it names and the namespace it is in. Asked before its choices are made too, whatever they are. Null
+ * where it has no call.
+ * @param table The commands an act may name.
+ * @param act The act, one that may be kept (`actJudged`).
+ * @param namespace The namespace of the object the act is offered for.
+ */
+export function actAsked(table: ActTable, act: Act, namespace: string) {
+  const call = actCall(table, act, namespace);
+  const called = call === null ? null : calledTool(table, act, call);
+  if (called === null) return null;
+  const { verb, resource, subresource } = REQUEST_ATTRIBUTES[called.tool.endpoint];
+  const name = nameIn(called.args.name);
+  const within = nameIn(called.args.namespace);
+  return {
+    verb,
+    resource,
+    ...(subresource === null ? {} : { subresource }),
+    ...(name === undefined ? {} : { name }),
+    ...(within === undefined ? {} : { namespace: within }),
+  } satisfies ResourceAttributes as ResourceAttributes;
+}
+
+/**
+ * Whether a person confirms an act before it is sent: one whose command is asked of them, or that is a read only under some of its words,
+ * or that the table does not hold. One that only reads, or that an agent may do unasked or answers for them, is sent as it is pressed.
+ * @param table The commands an act may name.
+ * @param act The act, one that may be kept (`actJudged`).
+ */
+export function actConfirmed(table: ActTable, act: Act) {
+  const held = table.find((w) => w.name === act.command)?.class;
+  return held !== 'read' && held !== 'act' && held !== 'answer';
+}
+
+/** What is left to give of an argument of an act: the values it is chosen from, or the word that names it and whether it is an amount. */
+export type ActBlank =
+  | { readonly key: string; readonly choice: readonly (string | number)[] }
+  | { readonly key: string; readonly open: string; readonly amount: boolean };
+
+/**
+ * What a person gives an act before it is sent, in the order of its arguments: each choice to make and each open argument to fill.
+ * @param table The commands an act may name.
+ * @param act The act, one that may be kept (`actJudged`).
+ */
+export function actBlanks(table: ActTable, act: Act) {
+  const spec = table.find((w) => w.name === act.command)?.spec;
+  return Object.entries(act.args).flatMap(([key, argument]): ActBlank[] => {
+    if ('choice' in argument) return [{ key, choice: argument.choice }];
+    if (!('open' in argument)) return [];
+    return [{ key, open: argument.open, amount: isAmount(spec === undefined ? undefined : placeOf(spec, key)) }];
+  });
+}
+
+/**
+ * An act with what a person gave it: each choice and each open argument they gave a value of is that value, an item of a list where its
+ * command takes several; one they gave none stays to be given. Whether it may be sent is `actJudged`'s to say.
+ * @param table The commands an act may name.
+ * @param act The act as it is offered.
+ * @param given What they gave, by the argument's key.
+ */
+export function actWith(table: ActTable, act: Act, given: Readonly<Record<string, string | number>>) {
+  const spec = table.find((w) => w.name === act.command)?.spec;
+  const args = Object.entries(act.args).map(([key, argument]) => {
+    const value = given[key];
+    if ('value' in argument || value === undefined) return [key, argument] as const;
+    return [key, { value: asTaken(spec === undefined ? undefined : placeOf(spec, key), value) }] as const;
+  });
+  return { command: act.command, args: Object.fromEntries(args) } satisfies Act as Act;
 }
 
 /**

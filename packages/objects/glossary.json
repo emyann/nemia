@@ -1136,7 +1136,7 @@
     },
     {
       "term": "Act",
-      "meaning": "one command of a remedy: its name in the commands table and its arguments, each a value, a choice from listed values or an open one the person fills. It is judged where it is written (`actJudged`, proved by `packages/objects/contracts/act-refusal.contract.ts`), and its command line, its MCP tool call and its api request are worked out from it (`packages/objects/src/act.ts`), never written beside it.",
+      "meaning": "one command of a remedy: its name in the commands table and its arguments, each a value, a choice from listed values or an open one the person fills. It is judged where it is written (`actJudged`, proved by `packages/objects/contracts/act-refusal.contract.ts`), and its command line, its MCP tool call and its api request are worked out from it (`packages/objects/src/act.ts`), never written beside it, as are what a person still gives it, what to ask of whether they may do it, and whether they confirm it first.",
       "type": "Act"
     },
     {

@@ -2,7 +2,7 @@
  * The rest of the store's verbs the client holds, typed as a person types them under this machine's context, against one seeded store
  * served by the api (`served.ts`): `nemia record --include concluded`, `logs`, `daemon --include passes`, `series`, `memory`, the retired
  * `chat speakers|allow|disallow`
- * and `say --as`, `bind`, `token add --user` and `auth whoami`, `status`, `subscribe`, `unsubscribe`, `pairings ls|approve`,
+ * and `say --as`, `bind`, `token add --user`, `auth whoami` and `auth can-i`, `status`, `subscribe`, `unsubscribe`, `pairings ls|approve`,
  * `open --no-browser` and `stats`, each its exit code, what it
  * changed in the store, and the lines it prints. The same verbs under a remote context are `rest-remote.test.ts`'s.
  *
@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { stringify } from 'yaml';
+import type { SelfSubjectAccessReview } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { servedStore, write } from './served.ts';
 
@@ -206,6 +207,25 @@ test('`nemia auth whoami` prints the user the context token signs in and its gro
   assert.match((await typed(['token', 'add', 'whoami-bad', '--agent', 'operator'], 2)).err, /--user/);
   assert.match((await typed(['token', 'add', 'whoami-bad'], 2)).err, /--user/);
   await typed(['token', 'rm', 'whoami-ops']);
+});
+
+test('`nemia auth can-i` exits 0 for a call the caller may do and 1 for one it may not, naming a role that would allow it', async () => {
+  assert.match((await typed(['auth', 'can-i', 'create', 'runs/approve', '-n', 'default'])).out, /^yes$/m);
+  const minted = await typed(['token', 'add', 'can-i-kim', '--user', 'kim']);
+  const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1];
+  assert.ok(token, minted.out);
+  const kim = (argv: string[]) => store.nemia(argv, undefined, { WF_SESSION_TOKEN: token });
+  const no = await kim(['auth', 'can-i', 'create', 'runs/approve']);
+  assert.equal(no.code, 1, no.err);
+  assert.match(no.out, /^no$/m);
+  assert.match(no.out, /ClusterRole\/admin/);
+  const json = await kim(['auth', 'can-i', 'get', 'cards', 'one', '-A', '--json']);
+  assert.equal(json.code, 1, json.err);
+  assert.deepEqual((JSON.parse(json.out) as SelfSubjectAccessReview).spec.resourceAttributes, [
+    { verb: 'get', resource: 'cards', name: 'one' },
+  ]);
+  assert.equal((await store.nemia(['auth', 'can-i', 'frob', 'cards'])).code, 2, 'REFUSED: no verb of a role rule');
+  assert.equal((await store.nemia(['auth', 'can-i', 'get', 'crads'])).code, 2, 'REFUSED: no resource of a role rule');
 });
 
 test('`nemia bind` hands a role to a user and takes it back by the binding named as the role, and whoever else it names stays', async () => {

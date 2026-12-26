@@ -153,6 +153,9 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   route at call time (`kindRouteOf` over `kindRoutesOf(Api)`, the same reading discovery lists) and call it through the app's own fetch.
   `apply` is `src/mcp/apply.ts`: it reads the object served, plans by the rule the CLI shares (`objects`' `applyReadOf` and `applyPlanOf`),
   and sends the write planned as its endpoint's own tool; a kind's body is written in that rule, never here.
+- **A call is judged by the package's `callJudged`**, for the wrapper of every handler (`grantJudged`, `src/objects/answer-bound.ts`), which
+  records and refuses, and for `auth.canI` (`src/auth/auth.ts`), which only says it: a new rule of who may call goes there, never into
+  one of the two. `reviewedCallOf` (`src/caller/reviewed.ts`) finds the endpoint asked words name; `reviewed.test.ts` walks them all.
 - **No read answers past the app's bound** (`AnswerBound`, `ANSWER_MOST`): every group is built with `readsBounded`
   (`src/objects/answer-bound.ts`), never `HttpApiBuilder.group`, which gives each GET handler through `readHandled`: its success measured
   (`jsonLengthPast`) before HttpApi encodes it, inside the endpoint's effect where no middleware reaches, and past the bound a 422 naming

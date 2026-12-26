@@ -80,7 +80,16 @@ export {
 export { Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup, UserRole } from './token.ts';
 export { UngrantedCall, UngrantedCallList, UngrantedCallStatus, UngrantedCallsGroup, UngrantedRow } from './ungranted.ts';
 export { User, UserList, UserStatus, UserToken, UsersGroup } from './user.ts';
-export { AuthGroup, SelfSubjectReview, UserInfo } from './auth.ts';
+export {
+  AccessDecision,
+  AuthGroup,
+  ResourceAttributes,
+  REVIEWED_MOST,
+  SelfSubjectAccessReview,
+  SelfSubjectAccessReviewSpec,
+  SelfSubjectReview,
+  UserInfo,
+} from './auth.ts';
 export {
   auditAt,
   AuditEntry,

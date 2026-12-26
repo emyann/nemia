@@ -28,7 +28,7 @@ Find it once, then read every `<kit>/…` path with it.
 | File                              | Whose   | What it is                                                                 |
 | :-------------------------------- | :------ | :------------------------------------------------------------------------- |
 | `DESIGN.md`                       | project | The look, as decided. The only file edited                                 |
-| `theme/theme.css`                 | project | Generated: the 49 colour roles in both schemes, the font hooks             |
+| `theme/theme.css`                 | project | Generated: the 49 colour roles and the project's own colours in both schemes, the font hooks |
 | `theme/theme.v4.css`              | project | Generated: the Tailwind mapping with the project's type, corners, motion   |
 | `theme/DESIGN.resolved.md`        | project | Generated: the complete DESIGN.md, every value filled in. Read it, never edit it |
 | `<kit>/DESIGN.md`                 | kit     | The kit's neutral default, the starting file. Copied, not changed: an update rewrites it |
@@ -84,7 +84,12 @@ matter and one CSS block.
   `tertiary-key` for the brief's main colours, `neutral-key` to tint the
   surfaces. Then write a role (`primary`, `surface`, `on-surface`, …) only
   where an exact colour matters: a written role holds in the written scheme
-  only, a key holds in both.
+  only, a key holds in both. A colour with a meaning no Material role has (a
+  success, a player's side) is not forced onto one: name it `<name>-key`
+  (`success-key`), and the generator writes its four roles in both schemes
+  (`bg-success`, `text-on-success`, `bg-success-container`,
+  `text-on-success-container`). An error is not one: it is Material's `error`.
+  How to name and pin one: "A colour of the project's own" in `design-md.md`.
 - **`typography`**: at least `fontFamily` on `display-large` and
   `body-large`. The first is the brand face (display, headline, title), the
   second the plain face (body, label), and a role that writes no family keeps
@@ -151,8 +156,9 @@ matter and one CSS block.
   kit's default.
 
 A DESIGN.md that arrives from elsewhere, or a brief with colour names of its
-own, is mapped by you onto `seed`, the keys and the 49 roles: see "Colour
-names that are not the kit's" in `design-md.md`. The other names may stay in
+own, is mapped by you onto `seed`, the keys and the 49 roles, or onto a
+`<name>-key` of the project's own where the meaning is not Material's: see
+"Colour names that are not the kit's" in `design-md.md`. The other names may stay in
 the file. They are ignored and listed as warnings. A file in the format's own
 words (no `scheme`, no `seed`, sizes written `title-md` and `rounded.sm`)
 generates as it is, with what was assumed listed: take that as a first
@@ -166,7 +172,8 @@ npx tsx <kit>/tokens/generate-theme.mjs DESIGN.md --out theme
 
 It writes `theme/theme.css`, `theme/theme.v4.css` and
 `theme/DESIGN.resolved.md`, and prints one line naming them with the number of
-warnings. Record the command once in the project's `package.json`, with the
+warnings, and the project's own colours when it names any: a name there that is
+a misspelt Material key (`primry`) is to be corrected. Record the command once in the project's `package.json`, with the
 real path in place of `<kit>`:
 
 ```json
@@ -183,7 +190,9 @@ theme, or a pair that reads badly. They are also in `## Generator warnings`
 at the end of `theme/DESIGN.resolved.md`. For each one, decide:
 
 - **an unknown name** (`colors.brand-pink`, `typography.h1`, `rounded.pill`):
-  map it to a name the kit reads, or leave it and say it is ignored;
+  map it to a name the kit reads, make it a colour of the project's own
+  (`brand-pink-key`), or leave it and say it is ignored. A `<name>-key` listed
+  here has a name that is not free: the line says why, choose another;
 - **assumed** (`scheme`, `colors.seed`): the file wrote none and the kit read
   it from the token the line names. Write the key into DESIGN.md, the value
   the line gives or the one the brief means;

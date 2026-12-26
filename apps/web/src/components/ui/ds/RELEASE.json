@@ -1,5 +1,5 @@
 {
-  "version": "0.16.0",
+  "version": "0.17.0",
   "kit": {
     "DESIGN.md": {
       "exact": "d0602de1f4ce9dcc8898d55b69399bd675fb60e333138d11d08710af29344c5d",
@@ -134,8 +134,8 @@
       "loose": "a1e9426fc9556f242f732569df036dec2adaeff83c0ad10b39a633303bbe166e"
     },
     "components/GrowSurface.tsx": {
-      "exact": "f333dbb68d7ccc94a28ea3552a3010b0d1b1eb8815ea6b3bb5fe09bff430e254",
-      "loose": "374b91c7ce1b6a71b7c58f51dd00034462c2a39d3ec2227ad7075082caf61dff"
+      "exact": "3754c0f7f2f50e500aa63411e49f6bd647270b2c3c00dd094e6f5b3a07e79bc1",
+      "loose": "63a1205dd36bf4189ce7aaad53e27fa471afbd3a424c86c25c4f6fab531045dc"
     },
     "components/IconButton.tsx": {
       "exact": "b74a3ddac305376725d56075725c7e67a6c4612ca579c168714e12f2d13d2e55",
@@ -390,12 +390,12 @@
       "loose": "cb0b2f4f16e4cbf0c46c40256514b088602a8c000aeef16993d6a86aadaf545c"
     },
     "tokens/design-md.mjs": {
-      "exact": "5516b7e6cba2b84e712e2cbd42ffd32317a9fe4ac4a3a1d95ee6e5a84643260f",
-      "loose": "15d4654e2c3093ac0826b19fc05d5bc7f5692078f701f9901bc4954653d0cdc3"
+      "exact": "5d5536ef8962207f6f0e1226c4884960533df4db186e8af214f5f64153e41bbc",
+      "loose": "156c834889aa7fb60977a81e7c533e0d54d7c348ef86bb2ebef4e74d2d50b9ea"
     },
     "tokens/generate-theme.mjs": {
-      "exact": "ad8a434b0c9a78f1207d759638dc39b4ae295455d6f79b92f6fe901c44a0306c",
-      "loose": "940c0278ca9efe64c6d72da778199c4704218cf50cb1d74d52894ea3ad10f529"
+      "exact": "34bedca8e4c82bc09a56da7951f0c911f10a92169047f6b9653cdacb01e9b46d",
+      "loose": "852805d4a3cbf0e35df24899f5d472644062c54520c7ef98f1bff5729938f806"
     },
     "tokens/preset-editorial.css": {
       "exact": "497e143b6c917a080fd3c5a748851b05b694424d5f8e7623106a15ca9fdbe28a",
@@ -420,12 +420,12 @@
       "loose": "813c15166b0c58eded0016509ef50d5617243024f6d73dd5528848a518ff28a3"
     },
     ".claude/skills/ds-identity/SKILL.md": {
-      "exact": "a78b2e9ea23b552c34662049612fe2ae4bf2e1a6380635bac2bfc1c0b2b28aa4",
-      "loose": "aa5cc56df7fff5f8842a70877a883ee234b9b477d1ac951e9173b28868b4b31b"
+      "exact": "4a31e69ab8d42d0d699f846b9cd9784f2e52a908dfcfef3b01ebb88143b471c7",
+      "loose": "a74e081ee46bd48ec56f04ce93aeab2bb35600c435b51dae5d48c31a190421a1"
     },
     ".claude/skills/ds-identity/design-md.md": {
-      "exact": "4ec748d118b2ec420b9980888599552ea2b7b1bd0df6f3f74c44e169a7cdd51c",
-      "loose": "a91029ad15ffe6534c7ee3b2329d0254b9d6bd2b023a5a538e0c1a40abb2ce3c"
+      "exact": "dc29e03175cc235208e814d055f5146782f6a58322f1985aceb1cb239eacdd4e",
+      "loose": "31a309b3dd8458e44260cf467315f7a5bba2de28ec003b3b9194f8fbc632e8c7"
     },
     ".claude/skills/ds-spec/SKILL.md": {
       "exact": "759de7bb1531162ed91df1d5eefd87f909e04f58379d8f0154fa4a9d471153ac",

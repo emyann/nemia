@@ -1,4 +1,4 @@
-import { machineBarOf, partOf } from '../board.ts';
+import { machineBarOf, stepPageOf } from '../board.ts';
 import { expectCount, expectInside, expectNone, expectTexts, expectVisible, Refused } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -23,7 +23,7 @@ export default {
       'the page is headed by the session, and whose it is',
     );
     await expectVisible(top.getByRole('link', { name: 'Open the step', exact: true }), 'a way back to the step');
-    await expectCount(partOf(page, SESSION.step), 0, "the step's part is on the step's own page, not here");
+    await expectCount(stepPageOf(page, SESSION.step), 0, "the step's part is on the step's own page, not here");
     await expectVisible(top.locator(`a[href="/runs/${FAKE.id}"]`, { hasText: FAKE.title }), 'a link back to the run, by what it asked');
     await expectCount(top.locator('[data-following]'), 0, 'a settled task is read once, not followed');
 
@@ -101,7 +101,7 @@ export default {
 
     await closeout.locator('[data-session-to-said]').click();
     await page.waitForURL((url) => url.pathname === `/runs/${FAKE.id}/steps/${SESSION.step}`);
-    const part = partOf(page, SESSION.step);
+    const part = stepPageOf(page, SESSION.step);
     await expectVisible(
       part.locator('[data-step-tag]', { hasText: /^waiting$/i }),
       "the closeout leads to the step's page, its chip in its part",
@@ -113,7 +113,7 @@ export default {
       return at && bar && at.y >= 0 && at.y < bar.y ? null : `it stands at ${at?.y}, the machine bar at ${bar?.y}`;
     }, 'at what the step said, in view');
     await expectCount(talk, 0, 'the step’s page draws no conversation');
-    await page.getByRole('link', { name: 'Open the session', exact: true }).click();
+    await page.locator('[data-step-aside]').getByRole('link', { name: 'Open the session', exact: true }).click();
     await expectVisible(page.locator('[data-session-talk="latest"]'), 'its Open the session leads back, at the latest');
 
     const scrolled = () => talk.evaluate((element) => element.scrollTop);

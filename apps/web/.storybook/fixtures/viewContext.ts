@@ -1,8 +1,5 @@
-/** What the stories of a view's parts are drawn from: the run's facts a closeout's view reads, and a context of facts a story alters. */
-import type { ViewContext, ViewRun } from '../../src/lib/viewContext';
-
-/** A run at rest, named `id`, of which nothing waits on the person. */
-export const atRestRun = (id = 'r-1') => ({ id, cancelledAt: null, waitingOnYou: [] }) satisfies ViewRun;
+/** What the stories of a view's parts are drawn from: a context of facts a story alters. */
+import type { ViewContext } from '../../src/lib/viewContext';
 
 /** A context read only, settled with no approval; `data` and `does` alter what it reads and what it can do. */
 export const contextOf = ({

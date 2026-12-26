@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { askedAt, fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord, dollars } from '../../../src/lib/money.ts';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
@@ -24,7 +24,7 @@ async function expectUnderTheLine(page: Page) {
   await page.goto(new URL(`/runs/${underId}`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
   await openedPart(page, gated);
-  const proposed = page.locator(`section[aria-label="The gate of ${gated}"] [data-gate-section="budgets"]`);
+  const proposed = (await askedAt(page, 'Budgets')).locator('[data-gate-section="budgets"]');
   await expectVisible(
     proposed.locator('[data-still-to-spend]'),
     `under its line of $${BUDGETING.line.under}, ${gated}'s gate draws the run's line`,
@@ -69,7 +69,7 @@ export default {
       const theme = await themeOf(page);
       await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
-      const proposed = gate.locator('[data-gate-section="budgets"]');
+      const proposed = (await askedAt(page, 'Budgets')).locator('[data-gate-section="budgets"]');
       await expectVisible(proposed, `${gated}'s gate draws the budgets it proposes`);
       await expectRows(proposed, { above: `$${above.usd}`, under: `$${under.usd}` }, 'proposed');
       await expectVisible(
@@ -90,7 +90,7 @@ export default {
         if ((await field(one.step).inputValue()) !== dollars(one.usd))
           throw new Refused(`${one.step}'s field holds the proposal, ${dollars(one.usd)} — it holds ${await field(one.step).inputValue()}`);
       await settled(page);
-      await photograph(gate, path.join(OUT, `gate-budgets-proposed-${theme}.png`));
+      await photograph(page, path.join(OUT, `gate-budgets-proposed-${theme}.png`));
 
       const before = await proposed.locator('[data-still-to-spend]').textContent();
       await field(under.step).fill(String(under.given));

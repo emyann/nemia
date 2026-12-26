@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, isRunAction, openedPart, photograph, themeOf } from '../board.ts';
+import { askedAt, fed, isRunAction, openedPart, photograph, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AROUND_THE_GATE, aroundRecord, HELD, writeAround } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -25,10 +25,11 @@ async function approveHolding(page: Page) {
   const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
   await expectVisible(gate.locator(`[data-ask="${wait.name}"][data-ask-stands="waits"]`), 'the gate says the wait, still open');
   await expectVisible(gate.getByRole('link', { name: HELD.title }), 'and links the run it waits for by its title');
-  await expectVisible(gate.locator(`[data-ask="${toDo.name}"][data-ask-stands="toDo"]`), 'and the thing to do, still open');
-  await gate.locator(`[data-change="${node}/${declined}"] label`).click();
+  const asked = await askedAt(page, 'To do');
+  await expectVisible(asked.locator(`[data-ask="${toDo.name}"][data-ask-stands="toDo"]`), 'and the thing to do, still open');
+  await asked.locator(`[data-change="${node}/${declined}"] label`).click();
   await settled(page);
-  await photograph(gate, path.join(OUT, `gate-asks-open-${await themeOf(page)}.png`));
+  await photograph(page, path.join(OUT, `gate-asks-open-${await themeOf(page)}.png`));
   const approve = gate.getByRole('button', { name: /^Approve, file .*1 card and hold$/ });
   const [approved] = await Promise.all([page.waitForResponse(answering('POST', 'approve'), { timeout: WAIT_MS }), approve.click()]);
   if (approved.status() !== 202)

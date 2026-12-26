@@ -91,7 +91,7 @@ export const Enough: Story = {
   },
 };
 
-/** Little room and no other whole to open, as in the reader: nothing is cut, since nothing could reach the rest. */
+/** Little room and no other whole to open, as on the step's page: nothing is cut, since nothing could reach the rest. */
 export const NoOtherWhole: Story = {
   args: { readAll: null },
   play: async ({ canvasElement }) => {

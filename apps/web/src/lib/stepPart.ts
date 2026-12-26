@@ -1,13 +1,10 @@
 /**
- * A step's part: the one model every size of a step is drawn from — the graph's node (S), the waiting card's modal (M), and the
- * ledger, the bar
- * and the step's page (L) — eight slots in an order that never changes (`PART_SLOTS`), a size leaving slots out and never reordering
- * them (`slotsOf`). The head says who, what and where the step stands (the words the step's card said, written here once:
- * `headOf`, which the glance draws too); then what it asks of a person, the approval a person gave it, what it got, by
- * source, what it said, what an earlier try of it was offered, what it gave — the thing it makes and its takers, its declared fields, its
- * files, its values and how many files it left unnamed, which the digest says in a few lines and the reader opens whole — and the detail
- * of the try shown.
- * A slot that does not apply to the step says `none`. Pure, so each state is proven without a browser.
+ * A step's part: the one model its sizes are drawn from — the graph's node (S) and the waiting card's modal (M), a size leaving slots
+ * out of `PART_SLOTS` and never reordering them (`slotsOf`) — and the step's page, which draws the whole of it in regions of its own.
+ * The head says who, what and where the step stands (`headOf`, which the glance draws too); then what it asks of a person, the approval a
+ * person gave it, what it got, by source, what it said, what an earlier try of it was offered, what it gave — the thing it makes and its
+ * takers, its declared fields, its files, its values and how many files it left unnamed — and the detail of the try shown.
+ * What does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
 import type { Blocker, HandedHow, StepPhase, TaskSource } from 'objects';
 import { blockingOf, offeredIn } from './blocking.ts';
@@ -27,16 +24,13 @@ import { stateWordsOf } from './words.ts';
 import { stepQueuedSaid } from './queued.ts';
 
 /** The slots of a step's part, in the one order every size draws them in. */
-export const PART_SLOTS = ['head', 'asks', 'approved', 'got', 'said', 'offered', 'gave', 'detail'] as const;
+export const PART_SLOTS = ['head', 'asks', 'said', 'gave'] as const;
 
 /** One of `PART_SLOTS`. */
 type PartSlot = (typeof PART_SLOTS)[number];
 
-/** The anchor of what a step said on its page, where its session's closeout leads. */
-export const SAID_ANCHOR = 'said';
-
-/** The sizes a part is drawn at: on the graph's node, in the waiting card's modal, and whole (the ledger, the bar, the step's page). */
-export type PartSize = 'S' | 'M' | 'L';
+/** The sizes a part is drawn at: on the graph's node, and in the waiting card's modal. */
+export type PartSize = 'S' | 'M';
 
 /**
  * The slots each size draws: a smaller size leaves slots out, never reorders them. The graph's node (S) draws its head, what it asks, and
@@ -44,8 +38,7 @@ export type PartSize = 'S' | 'M' | 'L';
  */
 const SLOTS_AT: Record<PartSize, ReadonlySet<PartSlot>> = {
   S: new Set(['head', 'asks', 'gave']),
-  M: new Set(['head', 'asks', 'said', 'gave']),
-  L: new Set(PART_SLOTS),
+  M: new Set(PART_SLOTS),
 };
 
 /** What a slot says where it does not apply to the step. */
@@ -83,7 +76,7 @@ type Who = { name: string; initial: string; role: string };
 
 /**
  * The head: the step's name, who it is given, its state and the word for it, its model, its time, its spend, its try and round, its
- * check, its gate, its session's five facts, its one note and its one action, and the tries a picker offers with the one shown. Each
+ * session's five facts, its one note, and the tries a picker offers with the one shown. Each
  * fact that does not apply says `none`, as do the facts read from the run's own answer while it is read.
  */
 export type PartHead = {
@@ -105,13 +98,10 @@ export type PartHead = {
   model: string;
   time: CardTime | None;
   spend: CardSpend | None;
-  /** Its try and round, its check's word and its gate's words: each `none` where it does not apply, or while the answer is read. */
+  /** Its try and round: `none` where it does not apply, or while the answer is read. */
   round: string;
-  check: string;
-  gate: string;
   facts: HeadFact[] | None;
   note: CardNote | None;
-  action: { words: string; runId: string; step: string };
   tries: readonly number[];
   shown: number | null;
 };
@@ -321,14 +311,6 @@ function spendOf(step: StepView, kind: StepKind) {
 /** The check's refusal, or null where its check did not refuse. */
 const refusalOf = (step: StepView) => (step.check?.refused ? `It failed its check (${step.check.refused.exit}).` : null);
 
-/** What the step's check says: its verdict's word, the exit of one that failed, `not run yet` before its verdict; none without a check. */
-function checkOf(step: StepView) {
-  const verdict = step.check?.verdict;
-  if (!step.check) return 'none';
-  if (!verdict) return 'not run yet';
-  return verdict.result === 'failed' && verdict.exit !== null ? `failed (exit ${verdict.exit})` : verdict.result;
-}
-
 /** What the gate asks, or what a person said when they approved it; null for a step with no gate. */
 function gateWords(step: StepView, now: Date) {
   if (step.gate?.awaiting) return step.needs ?? 'It waits for your approval.';
@@ -372,14 +354,12 @@ function whoOf(name: string | null, agents: HeadInput['agents']) {
 const UNLISTED = { phase: 'pending', reason: 'Unknown', on: null, via: null } as const;
 
 /** The head's facts read from the run's own answer, each `none` while it is read. */
-type OwnFacts = Pick<PartHead, 'time' | 'spend' | 'round' | 'check' | 'gate' | 'facts' | 'note' | 'tries' | 'shown'>;
+type OwnFacts = Pick<PartHead, 'time' | 'spend' | 'round' | 'facts' | 'note' | 'tries' | 'shown'>;
 
 const UNREAD: OwnFacts = {
   time: 'none',
   spend: 'none',
   round: 'none',
-  check: 'none',
-  gate: 'none',
   facts: 'none',
   note: 'none',
   tries: [],
@@ -392,8 +372,6 @@ const ownFacts = (own: StepView, steps: readonly StepView[], kind: StepKind, now
     time: timeOf(own, kind, now),
     spend: waits ? 'none' : spendOf(own, kind),
     round: placeOf(own, steps, kind),
-    check: checkOf(own),
-    gate: gateWords(own, now) ?? 'none',
     facts: factsOf(own, unchecked),
     note: noteOf(own, now) ?? 'none',
     tries: own.tries.map((t) => t.try),
@@ -422,7 +400,7 @@ const modelOf = (row: HeadInput['run']['steps'][number] | undefined, own: StepVi
 /**
  * The head of the step `step` of `run`: what the run's row knows at once (its state, or what a card
  * node did to its cards, its agent or the conditions it waits on, its model), and once the run's own answer
- * is read, its tries, time, facts, spend, check, gate and note — each `none` until then, or where it does not apply, as a wait node's
+ * is read, its tries, time, facts, spend and note — each `none` until then, or where it does not apply, as a wait node's
  * spend, which runs no session.
  */
 export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput) {
@@ -446,7 +424,6 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
     waits: waitsOf(names, row, own),
     model: modelOf(row, own),
     ...(own && detail ? ownFacts(own, detail.steps, kind, now, unchecked, isWait) : UNREAD),
-    action: { words: state === 'awaiting-approval' ? 'Read and approve' : 'Open the step', runId: run.id, step },
   } satisfies PartHead;
 }
 
@@ -587,7 +564,7 @@ type GaveField = { name: string; widget: FieldWidget; given: boolean; value: unk
  * What the step gave, of the try shown: the thing it produces and the run's steps that consume it, its declared fields in its schema's
  * order, then its files, its values, and how many files its folders hold that its closeout did not name.
  */
-type PartGave = {
+export type PartGave = {
   thing: string | null;
   consumers: readonly string[];
   fields: readonly GaveField[];
@@ -661,8 +638,8 @@ const unnamedOf = (step: StepView) => stepFilesOf(step).unnamed.length;
 
 /**
  * What the step gave, of the try shown; none where it declares nothing and gave nothing — its loop's replies to findings counting as
- * something given, which the reader draws from the closeout beside its fields. Every declared field is here, a field whose questions the
- * part asks of a person too: the digest counts its questions and only the reader draws them.
+ * something given, which the step's page draws beside its fields. Every declared field is here, a field whose questions the
+ * part asks of a person too: the digest counts its questions and only the page draws them.
  */
 function gaveOf(step: StepView, steps: readonly StepView[]) {
   const thing = step.spec?.produces ?? null;
@@ -706,7 +683,7 @@ const detailOf = (step: StepView) => ({
   debug: { try: step.shown },
 });
 
-/** A step's part: its eight slots, each `none` where it does not apply; the head always does. */
+/** A step's part: each of its parts `none` where it does not apply; the head always does. */
 export type StepPartModel = {
   head: PartHead;
   asks: PartAsks | None;

@@ -50,7 +50,7 @@ export const Told: StoryObj<typeof SessionOwn> = {
 };
 
 /** Where the step's page is, at what it said. */
-const SAID_AT = '/runs/r-1/steps/implement#said';
+const SAID_AT = '/runs/r-1/steps/implement?chip=report';
 
 /** Its closeout: that it signed off, and how, linking to what it said on the step's page. */
 export const Closeout: StoryObj<typeof SessionOwn> = {

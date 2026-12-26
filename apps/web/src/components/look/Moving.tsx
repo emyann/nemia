@@ -6,14 +6,15 @@
  * (`switch.recipe.ts`); `MovingGroup` holds the items of one list and `Moving` is one of them, a card that rises in and closes the
  * gap by its place, or a row that rises in and folds; `useEmptied` says when the list's empty form may be drawn, after the last item
  * has gone; and `PageFade` brings a page's content in when the person moves to another page, rising, or along its tabs the way they
- * went. Whoever asked their system for reduced motion sees none of it: items come and go at once.
+ * went; and `SlideAlong` brings in the view a choice of a strip opens, the same way. Whoever asked their system for
+ * reduced motion sees none of it: items come and go at once.
  */
 import { AnimatePresence, LayoutGroup, LazyMotion, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ComponentPropsWithoutRef, type ComponentType, type ElementType, type ReactNode } from 'react';
 import { RecipesProvider } from '@/components/ui/ds';
 import { extendGridListRecipe } from '@/components/ui/ds/components/GridList';
 import { extendTableRecipe } from '@/components/ui/ds/components/Table';
-import { MOTION, motionOf, type PageWay } from '@/lib/motion';
+import { MOTION, motionOf, pageWayOf, type PageWay } from '@/lib/motion';
 import { growButtonRecipe, growPlateRecipe } from './grow.recipe';
 import { switchPlateRecipe } from './switch.recipe';
 import { travelling } from './Travelled';
@@ -153,6 +154,43 @@ export function PageFade({ way = 'rise', className, children }: { way?: PageWay;
   const motion = motionOf({ moved: 'page', still, first, way }, MOTION);
   return (
     <m.div data-page-fade className={className} initial={motion.initial ?? false} animate={motion.animate} transition={motion.transition}>
+      {children}
+    </m.div>
+  );
+}
+
+/**
+ * The view the choice `at` of a strip opens, which comes in once as another choice is made: along the strip, the way the person went, or
+ * rising where either is not of it. Its first draw is at once, whatever holds it, and the view it replaces goes at once.
+ * @param props.at The choice whose view this is.
+ * @param props.strip The strip's choices, in their order.
+ * @param props.className Classes for the view's own place.
+ * @param props.children The view.
+ */
+export function SlideAlong({
+  at,
+  strip,
+  className,
+  children,
+}: {
+  at: string;
+  strip: readonly string[];
+  className?: string;
+  children: ReactNode;
+}) {
+  const still = useReducedMotion() ?? false;
+  const [shown, setShown] = useState<{ at: string; way: PageWay | null }>({ at, way: null });
+  if (shown.at !== at) setShown({ at, way: pageWayOf(strip, shown.at, at) });
+  const motion = motionOf({ moved: 'page', still, first: shown.way === null, way: shown.way ?? 'rise' }, MOTION);
+  return (
+    <m.div
+      key={at}
+      data-slide-along={at}
+      className={className}
+      initial={motion.initial ?? false}
+      animate={motion.animate}
+      transition={motion.transition}
+    >
       {children}
     </m.div>
   );

@@ -2,6 +2,7 @@ import { createContext, use, type HTMLAttributes, type ReactNode } from 'react';
 import { paint } from '@/lib/meaning';
 import { cn } from '@/components/ui/ds/utils';
 import { cutFoot, cutPoints, cutShape, type CutSize } from './cut';
+import { LINES } from './ScanLines';
 
 /** The hue of a cut frame's edge: what waits on a person, a session at work, what failed, or none, a quiet outline. */
 export type FrameHue = 'yours' | 'alive' | 'failure' | 'none';
@@ -28,7 +29,8 @@ const InFrame = createContext(false);
  * drawn whole, over a cut corner too. `size` is its cut. `fill` is for a frame given a height — a panel that grows to the room it is
  * in — where what it holds is laid out down the whole of it, and scrolls inside rather than past it. `ground` is the class of its
  * ground layer, the card's by default (a run's tone mixes its own, `runRecipe`); `glow` whether its shape casts the glow, which only a
- * frame that waits on a person does, and by default every such frame.
+ * frame that waits on a person does, and by default every such frame. `lines` draws the look's scan lines on its ground, inside the
+ * cut, in the grain's place: the plate of what a step takes and hands out.
  */
 export function CutFrame({
   hue = 'none',
@@ -36,6 +38,7 @@ export function CutFrame({
   fill = false,
   ground = 'bg-surface-container-low',
   glow,
+  lines = false,
   className,
   children,
 }: {
@@ -44,6 +47,7 @@ export function CutFrame({
   fill?: boolean;
   ground?: string;
   glow?: boolean;
+  lines?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -59,9 +63,9 @@ export function CutFrame({
         <span data-cut-edge className="absolute inset-0" style={{ backgroundColor: EDGE[hue], clipPath: cutShape(size) }} />
         <span
           data-cut-ground
-          data-grain={inFrame ? undefined : 'quiet'}
+          data-grain={inFrame || lines ? undefined : 'quiet'}
           className={cn('absolute inset-0', ground)}
-          style={{ clipPath: `polygon(${cutPoints(size, 1)})` }}
+          style={{ clipPath: `polygon(${cutPoints(size, 1)})`, ...(lines && { backgroundImage: LINES }) }}
         />
       </span>
       <div className={cn('relative', fill && 'flex h-full min-h-0 flex-col')}>

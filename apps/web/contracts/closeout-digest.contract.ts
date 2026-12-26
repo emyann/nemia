@@ -1,16 +1,14 @@
 /**
  * What a step's closeout is said as, read from its declared fields alone and never from the step's name: its digest (`digestOf`,
- * src/lib/closeoutDigest.ts) — the lead field, a count per list, its choice and its values that are links — and the reader's outline
- * (`outlineOf`) — one part for each field that holds something, in the schema's order, then the replies and the values, and the fields
- * left empty or not given named apart, since no part is drawn for them. A field is read as `digestFieldOf` hands it: by its widget
- * (`widgetOf`, contracts/field-widget.contract.ts), whether it was given, whether it holds nothing, its text where its value is a string
- * and its length where its value is a list.
+ * src/lib/closeoutDigest.ts): the lead field, a count per list, its choice and its values that are links. A field is read as
+ * `digestFieldOf` hands it: by its widget (`widgetOf`, contracts/field-widget.contract.ts), whether it was given, whether it holds
+ * nothing, its text where its value is a string and its length where its value is a list.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { FieldWidget } from 'objects';
 
 /**
- * A declared field of a closeout, as the digest and the outline read it: its name, the widget that draws it, whether the closeout gave
+ * A declared field of a closeout, as the digest reads it: its name, the widget that draws it, whether the closeout gave
  * it, whether what it gave holds nothing (null, a blank string, an empty list, an object with no keys), its value where that is a string
  * (null for any other), and its length where that is a list (null for any other).
  */
@@ -27,7 +25,7 @@ export type DigestField = {
 export type DigestValue = { readonly name: string; readonly value: string; readonly link: string | null };
 
 /**
- * What a closeout is said as in a few lines: its lead field's text (the reader clamps it), a count for each list it holds, its choice
+ * What a closeout is said as in a few lines: its lead field's text (the board clamps it), a count for each list it holds, its choice
  * (the first field drawn as a word of a list it names, as `handsOver`), and the values it handed on that are links.
  */
 export type CloseoutDigest = {
@@ -35,24 +33,6 @@ export type CloseoutDigest = {
   readonly counts: readonly { readonly field: string; readonly count: number }[];
   readonly choice: { readonly field: string; readonly word: string } | null;
   readonly links: readonly { readonly name: string; readonly link: string }[];
-};
-
-/** One part of the reader's outline: a field that holds something (with its length where it is a list), the replies, or the values. */
-export type ReaderPart =
-  | { readonly kind: 'field'; readonly field: string; readonly count: number | null }
-  | { readonly kind: 'replies'; readonly count: number }
-  | { readonly kind: 'values'; readonly count: number };
-
-/**
- * The reader's outline: a part for each field that holds something (in the schema's order), then the replies and the values where there
- * are any, which the reader draws in that order, and the names of the fields given empty and of those not given, neither drawn.
- */
-export type ReaderOutline = {
-  readonly fields: readonly { readonly field: string; readonly count: number | null }[];
-  readonly replies: number | null;
-  readonly values: number | null;
-  readonly empty: readonly string[];
-  readonly missing: readonly string[];
 };
 
 /** Whether a field holds something: given, and not empty. */
@@ -120,56 +100,3 @@ const digestOfSpec = spec<(fields: readonly DigestField[], values: readonly Dige
 
 /** `digestOf`'s type, which src/lib/closeoutDigest.ts takes. */
 export type DigestOf = Implementation<typeof digestOfSpec>;
-
-/** Whether two lists of names hold the same names in the same order. */
-const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((name, i) => name === b.at(i));
-
-const outlineOfSpec = spec<(fields: readonly DigestField[], replies: number, values: number) => ReaderOutline>({
-  requires: ({ input: [fields, replies, values] }) =>
-    Number.isInteger(replies) &&
-    replies >= 0 &&
-    Number.isInteger(values) &&
-    values >= 0 &&
-    fields.every((f) => f.count === null || Number.isInteger(f.count)),
-  ensures: {
-    onePartPerFieldThatHolds: {
-      description: 'The outline has one field part for each field that holds something, and none for another',
-      condition: ({ input: [fields], output }) => output.fields.length === fields.filter(holds).length,
-    },
-    eachPartIsItsField: {
-      description: 'Each field part is a field that holds something, with its length where it is a list, in the schema order',
-      condition: ({ input: [fields], output }) =>
-        output.fields.every((p, i) => {
-          const field = fields.filter(holds).at(i);
-          return field !== undefined && p.field === field.name && p.count === field.count;
-        }),
-    },
-    repliesWhereAny: {
-      description: 'The replies are counted exactly where the closeout replied to a finding, and none otherwise',
-      condition: ({ input: [, replies], output }) => (replies > 0 ? output.replies === replies : output.replies === null),
-    },
-    valuesWhereAny: {
-      description: 'The values are counted exactly where the closeout handed a value on, and none otherwise',
-      condition: ({ input: [, , values], output }) => (values > 0 ? output.values === values : output.values === null),
-    },
-    emptyNamesTheEmpty: {
-      description: 'The note names each field given empty, in the schema order, and no other',
-      condition: ({ input: [fields], output }) =>
-        same(
-          output.empty,
-          fields.filter((f) => f.given && f.empty).map((f) => f.name),
-        ),
-    },
-    missingNamesTheUngiven: {
-      description: 'The note names each declared field not given, in the schema order, and no other',
-      condition: ({ input: [fields], output }) =>
-        same(
-          output.missing,
-          fields.filter((f) => !f.given).map((f) => f.name),
-        ),
-    },
-  },
-});
-
-/** `outlineOf`'s type, which src/lib/closeoutDigest.ts takes. */
-export type OutlineOf = Implementation<typeof outlineOfSpec>;

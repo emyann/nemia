@@ -20,10 +20,11 @@ type Question = import('../src/lib/api/tries.ts').Question;
 const Answering = await import('../src/components/gate/Decide.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { formContextOf } = await import('../src/lib/viewContext.ts');
-const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
+const { ViewNode } = await import('../src/components/closeout/ViewNode.tsx');
+const { fieldKey, fieldPartOf } = await import('objects');
 type View = import('../src/lib/viewParts.ts').View;
 type ViewContext = import('../src/lib/viewContext.ts').ViewContext;
-type Field = Parameters<typeof FieldWidgetView>[0]['field'];
+type Field = { name: string; widget: import('objects').FieldWidget; value: unknown };
 type Answer = import('../src/lib/asks.ts').Answer;
 
 export const at = '2026-09-13T00:00:00.000Z';
@@ -432,13 +433,17 @@ export const readingOf = (
   } satisfies ViewContext;
 };
 
-/** One declared field drawn read only: by its own node of `view`, or the one its widget picks. */
-export const fieldDrawn = (field: Omit<Field, 'given'>, { questions, view }: { questions?: readonly Question[]; view?: View } = {}) =>
-  createElement(FieldWidgetView, {
-    field: { ...field, given: true },
-    view,
-    context: readingOf({ [field.name]: field.value }, questions === undefined ? {} : { [field.name]: questions }),
+/** One declared field drawn read only, under no title: by its own node of `view`, or the one its widget picks. */
+export const fieldDrawn = ({ name, widget, value }: Field, { questions, view }: { questions?: readonly Question[]; view?: View } = {}) => {
+  const key = fieldKey(name);
+  const own = { root: key, elements: { [key]: fieldPartOf(widget, { name, schema: null, shape: null, value }, questions ? [name] : []) } };
+  return createElement(ViewNode, {
+    view: view?.elements[key] ? view : own,
+    at: key,
+    context: readingOf({ [name]: value }, questions === undefined ? {} : { [name]: questions }),
+    named: true,
   });
+};
 
 /** What `wf get runs` says of a run at its gate, as the api gives it (`RunToDecide`). */
 const SHIP_SAYS = 'Merge this run onto the base branch, or abort on any failure.';

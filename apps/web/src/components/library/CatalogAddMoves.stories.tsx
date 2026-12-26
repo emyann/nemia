@@ -18,7 +18,7 @@ const PLAN = addPlan({ addOns: [{ ...WRITER, to: '1.0.0' }, ...PLANNED_MOVES] })
 
 /**
  * The sheet that adds a catalog's item where the factory's other add-ons must move too: the dry run is refused until they are asked. The
- * add-ons to move and the plan each rise in once; under reduced motion each is drawn at once.
+ * refusal opens and the plan rises once; under reduced motion each is drawn at once.
  */
 const meta: Meta<typeof CatalogAddSheet> = {
   title: 'Pages/CatalogAddMoves',
@@ -66,10 +66,10 @@ const picked = async (mark: string) => {
 
 /** The open sheet, once the add is previewed with the add-ons to move. */
 const withThem = async () => {
-  const open = await picked('data-upgrade-moves-press');
-  await userEvent.click(within(open).getByRole('button', { name: 'Preview with them' }));
+  const open = await picked('data-fix-press');
+  await userEvent.click(within(open).getByRole('button', { name: 'Move the add-ons too' }));
   await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
-  await waitFor(() => expect(open.querySelector('[data-upgrade-moves]')).toBeNull());
+  await waitFor(() => expect(open.querySelector('[data-refused]')).toBeNull());
   return open;
 };
 
@@ -80,13 +80,11 @@ const fits = async () => {
   await expect(open.scrollWidth).toBeLessThanOrEqual(open.clientWidth);
 };
 
-/** The factory's other add-ons must move too: each with its versions, and the one press that previews the add with them. */
+/** The factory's other add-ons must move too: the api's words, and the one press that previews the add with them. */
 export const NeedsAddOns: Story = {
   play: async () => {
-    const open = await picked('data-upgrade-moves-press');
-    const moves = [...open.querySelectorAll('[data-upgrade-move]')].map((li) => li.textContent);
-    await expect(moves).toEqual(['night-shift 1.0.0 → 2.2.0', 'weigh-twice 2.0.0 → 2.2.0']);
-    await expect(open.querySelector('[data-refused]')).toBeNull();
+    const open = await picked('data-fix-press');
+    await expect(open.querySelector('[data-blocked-message]')).toHaveTextContent('weigh-twice 2.0.0 → 2.2.0');
     await expect(open.querySelector('[data-upgrade-press]')).toBeNull();
     atRest();
   },
@@ -106,7 +104,7 @@ export const NeedsAddOnsNarrow: Story = {
 export const WithAddOns: Story = {
   play: async () => {
     const open = await withThem();
-    await expect(filed.previewed).toEqual({ addOns: [WRITER, ...MOVES.map((one) => one.given)] });
+    await expect(filed.previewed).toEqual({ addOns: [WRITER, ...MOVES] });
     const lines = [...open.querySelectorAll('[data-add-section="brings"] li')].map((li) => li.textContent);
     await expect(lines.slice(0, 3)).toEqual([`Attach ${WRITER.name}`, 'Move night-shift 1.0.0 → 2.2.0', 'Move weigh-twice 2.0.0 → 2.2.0']);
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-upgrade-plan'));
@@ -132,7 +130,7 @@ export const FiledWithAddOns: Story = {
     await userEvent.clear(name);
     await userEvent.type(name, 'weekly');
     await userEvent.tab();
-    const ask = { addOns: [WRITER, ...MOVES.map((one) => one.given)], renames: [{ block: WRITER.name, name: 'weekly' }] };
+    const ask = { addOns: [WRITER, ...MOVES], renames: [{ block: WRITER.name, name: 'weekly' }] };
     await waitFor(() => expect(filed.previewed).toEqual(ask));
     await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
     await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
@@ -147,23 +145,23 @@ export const OtherFactory: Story = {
   play: async () => {
     const open = await withThem();
     await pick(open, 'mill');
-    await waitFor(() => expect(open.querySelector('[data-upgrade-moves-press]')).not.toBeNull());
+    await waitFor(() => expect(open.querySelector('[data-fix-press]')).not.toBeNull());
     await expect(filed.previewed).toEqual({ addOns: [WRITER] });
     await waitFor(() => expect(open.querySelector('[data-upgrade-plan]')).toBeNull());
     atRest();
   },
 };
 
-/** The window left and come back to: the add-ons to move stay as they are, the focus on their press, and nothing is asked again. */
+/** The window left and come back to: the way out stays as it is, the focus on its press, and nothing is asked again. */
 export const WindowBack: Story = {
   play: async () => {
-    const open = await picked('data-upgrade-moves-press');
-    const press = open.querySelector<HTMLElement>('[data-upgrade-moves-press]')!;
+    const open = await picked('data-fix-press');
+    const press = open.querySelector<HTMLElement>('[data-fix-press]')!;
     press.focus();
     filed.previewed = null;
     window.dispatchEvent(new Event('visibilitychange'));
     await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
-    await expect(open.querySelector('[data-upgrade-moves-press]')).toBe(press);
+    await expect(open.querySelector('[data-fix-press]')).toBe(press);
     await expect(open.querySelector('[data-add-on-reading]')).toBeNull();
     await expect(document.activeElement).toBe(press);
     await expect(filed.previewed).toBeNull();
@@ -171,13 +169,14 @@ export const WindowBack: Story = {
   },
 };
 
-/** A refusal no move settles: the api's words, and no press offers to move anything. */
+/** An add-on no move settles: gone without in one press, with everything else the add asked. */
 export const AddOnStuck: Story = {
   parameters: { msw: { handlers: [upgradeHandler(PLAN, undefined, STUCK)] } },
   play: async () => {
-    const open = await picked('data-refused');
-    await expect(open.querySelector('[data-refused]')).toHaveTextContent('night-shift');
-    await expect(open.querySelector('[data-upgrade-moves-press]')).toBeNull();
+    const open = await picked('data-fix-press');
+    await userEvent.click(within(open).getByRole('button', { name: 'Go without night-shift' }));
+    await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
+    await expect(filed.previewed).toEqual({ addOns: [WRITER], detach: ['night-shift'] });
     atRest();
   },
 };

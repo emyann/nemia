@@ -5,8 +5,11 @@
 import { type Again, againValues, type RefusalRemedy } from 'objects';
 import { WriteRefusal } from './api/read.ts';
 
-/** What a person picked of a refused call: the argument by its command's key, its value, and the item of a list it takes the place of. */
-export type Picked = { readonly key: string; readonly value: string | number; readonly was: string | null };
+/**
+ * What a press changes of a refused call: the argument by its command's key, its value, the fix's own or what the person gave, and the item
+ * of a list it takes the place of. An argument that takes several is one of these for each.
+ */
+export type Picked = { readonly key: string; readonly value: string | number | boolean; readonly was: string | null };
 
 /** How a page makes a refused call again. */
 export type Remake = {
@@ -14,8 +17,12 @@ export type Remake = {
   readonly command: string;
   /** The arguments the page can change, by the command's keys. */
   readonly keys: readonly string[];
-  /** Makes it again with what was picked, everything else as it was. */
+  /** The arguments the page gives by itself whatever is pressed, such as what the call is of; what a fix says of them changes nothing. */
+  readonly holds?: readonly string[];
+  /** Makes it again with every argument the fix changes, everything else as it was. */
   readonly make: (picked: readonly Picked[]) => void;
+  /** Whether a call a press made is still out: that press waits on it, and the others with it. */
+  readonly out?: boolean;
 };
 
 /** A refusal as a page holds it: the api's words, its ways out, and the call made again, where the page can. */
@@ -38,12 +45,16 @@ export const refusalOf = (error: unknown, remake?: Remake) =>
   }) satisfies Refusal;
 
 /**
- * Whether `remake` makes the call `again` asks for: the same command, each argument to pick one it can change.
+ * Whether `remake` makes the call `again` asks for: the same command, each argument one it can change, or, where the fix says its value,
+ * one the page gives by itself.
  * @param remake How the page makes its call again; undefined where it cannot.
  * @param again What changes in the refused call.
  */
 export const remakes = (remake: Remake | undefined, again: Again) =>
-  remake?.command === again.command && Object.entries(again.args).every(([key, given]) => 'value' in given || remake.keys.includes(key));
+  remake?.command === again.command &&
+  Object.entries(again.args).every(
+    ([key, given]) => remake.keys.includes(key) || ('value' in given && remake.holds?.includes(key) === true),
+  );
 
 /**
  * What was picked for the argument `key`, as text; undefined where nothing was.

@@ -102,12 +102,14 @@ async function movedWith(page: Page, there: Page) {
   await idle(there);
   await rowOf(there, BEHIND, 'add').getByRole('button', { name: 'Add', exact: true }).click();
   const sheet = there.locator('[data-add-on-sheet]');
-  await expectVisible(sheet.locator(`[data-upgrade-move="${HELD.name}"]`), 'the sheet names the add-on that must move too');
+  const refusal = sheet.locator('[data-refused="upgrade"]');
+  await expectVisible(refusal.locator('[data-fix-press]'), 'the sheet offers to move the add-on that must move too');
+  const why = await refusal.locator('[data-blocked-message]').innerText();
+  if (!why.includes(HELD.name)) throw new Refused(`the refusal names ${HELD.name}: ${why}`);
   if ((await sheet.locator('[data-upgrade-press]').count()) !== 0) throw new Refused('nothing is filed before the move was previewed');
-  await sheet.locator('[data-upgrade-moves-press]').click();
+  await refusal.locator('[data-fix-press]').click();
   const said = sheet.locator('[data-plan-section="addons"]');
-  await expectVisible(said.or(sheet.locator('[data-refused]')), 'Preview with it is answered');
-  if ((await said.count()) === 0) throw new Refused(`Preview with it draws a plan — ${await sheet.locator('[data-refused]').innerText()}`);
+  await expectVisible(said, 'the way out draws a plan');
   const lines = await said.innerText();
   for (const line of [`Attach ${ADD_ON}`, `Move ${HELD.name} ${HELD.version}`])
     if (!lines.includes(line)) throw new Refused(`the plan says "${line}", it says "${lines}"`);

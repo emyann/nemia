@@ -26,12 +26,14 @@ export type BlockedPress = {
 
 /**
  * What the page holds of the fix `fix`: its commands as filled now, how many of them went, the one refused, and the press. What was given
- * and what went stay through a refusal, so a second press starts at the command that was refused.
+ * and what went stay through a refusal, so a second press starts at the command that was refused. A press of no command moves nothing, so
+ * nothing is read again for it: the call made again is its page's.
  * @param fix The commands to run.
  * @param press Where it is pressed.
+ * @param last Whether it is the fix last pressed, whose press waits while the call its page made for it is out.
  * @param onOut Told while a press is out.
  */
-export function usePress(fix: Commands, press: BlockedPress, onOut: (out: boolean) => void) {
+export function usePress(fix: Commands, press: BlockedPress, last: boolean, onOut: (out: boolean) => void) {
   const [given, setGiven] = useState<Given>(() => givenAt(fix));
   const [taken, setTaken] = useState<readonly string[]>([]);
   const commands = filledOf(fix.acts, given, press.namespace);
@@ -42,7 +44,7 @@ export function usePress(fix: Commands, press: BlockedPress, onOut: (out: boolea
       const pressed = await runPress(commands, taken, () => press.stands(fix), setTaken);
       if (pressed.end === 'refused') void press.moved();
       if (pressed.end !== 'done') return pressed;
-      await press.moved();
+      if (commands.length > 0) await press.moved();
       setTaken([]);
       press.done();
       if (again?.picked) press.again?.make(again.picked);
@@ -60,7 +62,7 @@ export function usePress(fix: Commands, press: BlockedPress, onOut: (out: boolea
     sent,
     refused: run.data?.end === 'refused' && asks[sent] === run.data.ask ? { at: sent, words: run.data.error.message } : null,
     send: () => run.mutate(),
-    pending: run.isPending,
+    pending: run.isPending || (last && press.again?.out === true),
     failed: run.error,
   };
 }

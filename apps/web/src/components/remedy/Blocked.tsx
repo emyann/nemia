@@ -69,7 +69,8 @@ function Blanks({ filled, given, onGiven }: { filled: readonly Pick<Filled, 'bla
         ) : (
           <CutTextField
             key={at}
-            label={labelOf(blank.open)}
+            label={blank.before === undefined ? labelOf(blank.open) : `${blank.before}${blank.open}`}
+            lead={blank.before}
             value={given[at] ?? ''}
             onChange={set}
             className="min-w-0 @md:w-64"
@@ -182,21 +183,25 @@ function Confirm({
   );
 }
 
-/** What a fix's press is given besides the blocker's own: whether it is the filled one, what the roles say, and whether a press is out. */
+/**
+ * What a fix's press is given besides the blocker's own: whether it is the filled one, what the roles say, whether a press is out, and
+ * whether it is the one last made.
+ */
 type PressedProps = {
   fix: Commands;
   press: BlockedPress;
   filledPress: boolean;
   roles: Parameters<typeof maySaid>[2];
   out: boolean;
+  last: boolean;
   onOut: (out: boolean) => void;
 };
 
 /** A fix that is commands to run, pressed here: what it needs, its commands, and the press. */
-function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
+function Runs({ fix, press, filledPress, roles, out, last, onOut }: PressedProps) {
   const why = useId();
   const [asking, setAsking] = useState(false);
-  const { given, setGiven, commands, again, sent, refused, send, pending, failed } = usePress(fix, press, onOut);
+  const { given, setGiven, commands, again, sent, refused, send, pending, failed } = usePress(fix, press, last, onOut);
   const steps = again === undefined ? commands : [...commands, again];
   const { may, needs } = maySaid(fix.acts, press, roles);
   const stand = fixStandOf({
@@ -272,7 +277,13 @@ const sends = (fix: Fix, press: BlockedPress) =>
  */
 export function Blocked({ blocker, press }: { blocker: Blocking; press?: BlockedPress | undefined }) {
   const [out, setOut] = useState(false);
+  const [last, setLast] = useState<number | null>(null);
   const pressed = blocker.pressable ? press : undefined;
+  const waits = out || pressed?.again?.out === true;
+  const onOut = (at: number, isOut: boolean) => {
+    setOut(isOut);
+    if (isOut) setLast(at);
+  };
   const asked = pressed
     ? blocker.remedies.flatMap((fix) => ('acts' in fix ? fix.acts.flatMap((act) => actAsked(ACT_WORDS, act, pressed.namespace) ?? []) : []))
     : [];
@@ -304,7 +315,15 @@ export function Blocked({ blocker, press }: { blocker: Blocking; press?: Blocked
                 </Tag>
               )}
               {pressed && 'acts' in fix ? (
-                <Runs fix={fix} press={pressed} filledPress={at === lead} roles={roles} out={out} onOut={setOut} />
+                <Runs
+                  fix={fix}
+                  press={pressed}
+                  filledPress={at === lead}
+                  roles={roles}
+                  out={waits}
+                  last={at === last}
+                  onOut={(isOut) => onOut(at, isOut)}
+                />
               ) : (
                 <Said fix={fix} />
               )}

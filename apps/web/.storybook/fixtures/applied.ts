@@ -5,7 +5,7 @@
  * the keys the tab reads; the story's query client holds each under its query's key (`appliedSeeded`).
  */
 import { http, HttpResponse } from 'msw';
-import type { AddOnToMove, AgentList, FactoryUpgradePlan, FactoryUpgraded, FactoryUpgradeWrite, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
+import type { Act, AgentList, FactoryUpgradePlan, FactoryUpgraded, FactoryUpgradeWrite, ProgramList, RefusalFix, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
 import type { Factory } from '../../src/lib/api/factories';
 import { ReadRefusal } from '../../src/lib/api/read';
 import {
@@ -20,6 +20,7 @@ import {
 import { factorySettingsQuery } from '../../src/lib/api/settings';
 import { settingsOf } from './factorySettings';
 import { FACTORY, seeded } from './proposals';
+import { waysOut } from './remedies';
 import { scales } from '../scales';
 import { settingsSeeded, settingsFactory } from './settings';
 
@@ -242,29 +243,48 @@ export const upgradePlan = (over: Partial<FactoryUpgradePlan> = {}) => ({
 /** The bodies a story's upgrade was last sent with, as the handler of `upgradeHandler` read them: the filing's, and the dry run's. */
 export const filed: { body: unknown; previewed: unknown } = { body: null, previewed: null };
 
-/** A dry run refused: the api's words, and the add-ons it says must move, which answer it once asked; none where no move settles it. */
-export type DryRefusal = { message: string; addOns?: readonly AddOnToMove[] };
+/** An upgrade refused: the api's words, which say only why, and its ways out. */
+type Refused = { message: string; remedies: ReturnType<typeof waysOut> };
+
+/** What refuses a dry run, by what it asks; null where nothing does. */
+export type DryRefusal = (ask: FactoryUpgradeWrite) => Refused | null;
+
+/** The way out `name`: the upgrade of `mill` previewed again with `args`. */
+const again = (name: string, args: Act['args']) =>
+  ({
+    name,
+    again: { command: 'factory upgrade', args: { factory: { value: 'mill' }, ...args, dryRun: { value: 'All' } } },
+  }) satisfies RefusalFix;
 
 /**
  * The api's upgrade endpoint for a story: the plan under `?dryRun=All`, the filing otherwise, whose body it keeps in `filed`.
  * @param plan What the dry run answers.
- * @param refusal The api's words refusing the filing; none files it.
- * @param dry What refuses a dry run that does not ask its add-ons moved; none answers the plan to every one.
+ * @param refusal What refuses the filing, the api's words alone or with their ways out; none files it.
+ * @param dry What refuses a dry run; none answers the plan to every one.
  */
-export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string, dry?: DryRefusal) =>
+export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string | Refused, dry: DryRefusal = () => null) =>
   http.post('/api/factories/:name/upgrade', async ({ request }) => {
     const body = (await request.json()) as FactoryUpgradeWrite;
     if (new URL(request.url).searchParams.get('dryRun') === 'All') {
       filed.previewed = body;
-      if (dry === undefined) return HttpResponse.json(plan);
-      const { message, addOns } = dry;
-      const asked = (body.addOns ?? []).map((one) => JSON.stringify(one));
-      if (addOns?.every(({ given }) => asked.includes(JSON.stringify(given)))) return HttpResponse.json(plan);
-      const details = { kind: 'Factory', name: plan.name, ...(addOns === undefined ? {} : { addOns }) };
-      return HttpResponse.json({ kind: 'Status', status: 'Failure', reason: 'Invalid', message, code: 422, details }, { status: 422 });
+      const refused = dry(body);
+      if (refused === null) return HttpResponse.json(plan);
+      const { message, remedies } = refused;
+      const details = { kind: 'Factory', name: plan.name, remedies };
+      return HttpResponse.json(
+        { apiVersion: 'nemia/v1', kind: 'Status', status: 'Failure', reason: 'Invalid', message, code: 422, details },
+        { status: 422 },
+      );
     }
     filed.body = body;
-    if (refusal !== undefined) return HttpResponse.json({ kind: 'Status', status: 'Failure', message: refusal, code: 409 }, { status: 409 });
+    if (refusal !== undefined) {
+      const { message, remedies } = typeof refusal === 'string' ? { message: refusal, remedies: [] } : refusal;
+      const details = { kind: 'Factory', name: plan.name, ...(remedies.length === 0 ? {} : { remedies }) };
+      return HttpResponse.json(
+        { apiVersion: 'nemia/v1', kind: 'Status', status: 'Failure', reason: 'Conflict', message, code: 409, details },
+        { status: 409 },
+      );
+    }
     const done: FactoryUpgraded = {
       name: plan.name,
       to: plan.to,
@@ -275,28 +295,61 @@ export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string, dry?:
     return HttpResponse.json(done);
   });
 
-/** The add-ons `mill` must also move, one by its name and one by its place. */
-export const MOVES = [
-  { name: 'night-shift', from: '1.0.0', to: '2.2.0', given: { name: 'night-shift' } },
-  { name: 'weigh-twice', from: '2.0.0', to: '2.2.0', given: { path: '/srv/add-ons/weigh-twice' } },
-];
+/** The add-ons `mill` must also move, one by its name and one by its place, as an upgrade that moves them gives each. */
+export const MOVES = [{ name: 'night-shift' }, { path: '/srv/add-ons/weigh-twice' }];
 
-/** The refusal of an upgrade of `mill` whose add-ons only have to move. */
-export const BEHIND = { message: 'mill needs these add-ons moved too: night-shift 1.0.0 → 2.2.0, weigh-twice 2.0.0 → 2.2.0.', addOns: MOVES };
+/** The refusal of an upgrade of `mill` whose add-ons only have to move, until it asks both. */
+export const BEHIND: DryRefusal = ({ addOns = [] }) => {
+  const asked = addOns.map((one) => JSON.stringify(one));
+  if (MOVES.every((one) => asked.includes(JSON.stringify(one)))) return null;
+  return {
+    message: 'mill has add-ons at other versions: night-shift 1.0.0 → 2.2.0, weigh-twice 2.0.0 → 2.2.0. Nothing was written.',
+    remedies: waysOut([again('Move the add-ons too', { addOns: { value: ['night-shift', '/srv/add-ons/weigh-twice'] } })]),
+  };
+};
 
 /** Those moves, as a plan asked with them names each. */
-export const PLANNED_MOVES = MOVES.map(({ name, from, to }) => ({ name, from, to }));
+export const PLANNED_MOVES = [
+  { name: 'night-shift', from: '1.0.0', to: '2.2.0' },
+  { name: 'weigh-twice', from: '2.0.0', to: '2.2.0' },
+];
 
 /** The plan of the same upgrade, asked with them. */
 export const MOVED = upgradePlan({ addOns: PLANNED_MOVES });
 
+/** The refusal of an upgrade of `mill` with an add-on no move settles, until it goes without it. */
+export const STUCK: DryRefusal = ({ detach = [] }) =>
+  detach.includes('night-shift')
+    ? null
+    : {
+        message: 'The add-on night-shift 1.0.0 cannot be read at /srv/add-ons/night-shift. Nothing was written.',
+        remedies: waysOut([
+          { name: 'Put night-shift back', hint: 'Put the add-on night-shift 1.0.0 back at /srv/add-ons/night-shift, then try again.' },
+          again('Go without night-shift', { detach: { value: ['night-shift'] } }),
+        ]),
+      };
 
-/** The refusal of an upgrade of `mill` with an add-on no move settles. */
-export const STUCK = {
-  message:
-    "nemia factory upgrade --dry-run: mill's add-ons do not go with mill 2.1.0:\nThe add-on night-shift 1.0.0 cannot be read at /srv/add-ons/night-shift: put it back there, or go without it with --detach night-shift.\nNothing was written.",
+/** The settings `mill` 2.1.0 requires with no default, one to fill and one to choose, and the way out that sets each. */
+const REQUIRED = {
+  region: again('Set region', { sets: { open: 'text', before: 'region=' } }),
+  nightly: again('Set nightly', { sets: { choice: ['nightly=true', 'nightly=false'] } }),
 };
 
+/** The refusal of an upgrade of `mill` that gives no value for a setting it requires, until each has one. */
+export const UNSET: DryRefusal = ({ sets = [] }) => {
+  const unset = Object.entries(REQUIRED).filter(([key]) => !sets.some((one) => one.startsWith(`${key}=`)));
+  if (unset.length === 0) return null;
+  return {
+    message: `mill 2.1.0 needs a value for ${unset.map(([key]) => key).join(' and ')}. Nothing was written.`,
+    remedies: waysOut(unset.map(([, fix]) => fix)),
+  };
+};
+
+/** The refusal of a filing whose plan has moved since its preview. */
+export const STALE: Refused = {
+  message: 'What the upgrade of mill would change has moved since its preview. Nothing was written.',
+  remedies: waysOut([again('Preview it', {})]),
+};
 
 /** What the `Applied` condition of `mill` says where only its add-ons have other versions. */
 export const DRIFT =

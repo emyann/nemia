@@ -1,7 +1,7 @@
 /**
  * What a verb that takes a person's ask of a torn-down run says of its pruned mark (`broughtBack`): the write of the ask takes it back,
- * and the next pass makes its worktree again (`setUp`, `setup.verb.ts`); and how a write the
- * run was pruned before is refused (`unlessPruned`). A file of its own, since the pass files merges and a merge is one of those verbs.
+ * and the next pass makes its worktree again (`setUp`, `setup.verb.ts`); and how a write that lost a race to a prune, or to anything else
+ * that moved the run, is refused (`unlessRaced`). A file of its own, since the pass files merges and a merge is one of those verbs.
  */
 import fs from 'node:fs';
 import { Clock, Effect } from 'effect';
@@ -38,10 +38,24 @@ export const broughtBack = Effect.fn('broughtBack')(function* (run: Run) {
 });
 
 /**
- * What the write of an ask did, refused as `Raced` where the run was pruned after the verb read it (`AskWritten.pruned`): what every verb
- * that asks `broughtBack` writes its ask through.
+ * The refusal of an ask of a run that moved from the stamp it was judged at (`AskWritten.moved`), as `Raced`: the step may wait at its gate
+ * no more. Asked again, the ask is judged on the run as it stands, and refused for good where the gate is over.
+ * @param id The run.
+ */
+const movedSince = (id: string) =>
+  new Conflict({
+    message: `${id} moved on while its gate was being answered, so nothing was sent back. See where the run stands, and answer again if the step still waits at its gate.`,
+    details: { kind: 'Run', name: id, causes: [{ reason: 'Raced' }] },
+  });
+
+/**
+ * What the write of an ask did, refused as `Raced` where the run was pruned after the verb read it (`AskWritten.pruned`), or moved from the
+ * stamp the ask was judged at (`AskWritten.moved`): what every verb that asks `broughtBack` writes its ask through.
  * @param id The run.
  * @param write The write of the ask, carrying what `broughtBack` answered.
  */
-export const unlessPruned = <E, R>(id: string, write: Effect.Effect<AskWritten, E, R>) =>
-  Effect.flatMap(write, (written) => (!written.written && written.pruned ? Effect.fail(pruningNow(id)) : Effect.succeed(written)));
+export const unlessRaced = <E, R>(id: string, write: Effect.Effect<AskWritten, E, R>) =>
+  Effect.flatMap(write, (written) => {
+    const lost = written.written ? undefined : written.pruned ? pruningNow(id) : written.moved ? movedSince(id) : undefined;
+    return lost === undefined ? Effect.succeed(written) : Effect.fail(lost);
+  });

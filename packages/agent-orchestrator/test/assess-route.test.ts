@@ -334,8 +334,8 @@ test("a gated condition's row says the route it proposes beside its gate", () =>
 });
 
 describe('a listing says each step of a routed run its route as data, beside the sentence it always said', () => {
-  const routedOf = (change: Partial<StepSpec>, filed: Record<string, TaskPhase>, route?: string) => {
-    const steps = TRIAGE.map((s) => (s.name === 'triage' ? { ...s, ...change } : s));
+  const routedOf = (change: Partial<StepSpec>, filed: Record<string, TaskPhase>, route?: string, given = TRIAGE) => {
+    const steps = given.map((s) => (s.name === 'triage' ? { ...s, ...change } : s));
     const held = passOf({ filed, steps });
     const outputs: Record<string, object> = { plan: { surface: 'web' }, ...(route === undefined ? {} : { triage: { route } }) };
     const closeoutOf = (name: string) =>
@@ -366,6 +366,28 @@ describe('a listing says each step of a routed run its route as data, beside the
     assert.deepEqual(said('triage')[1], { kind: 'took', route: 'backend', by: 'judge' });
     assert.ok(!String(said('triage')[0]).includes('backend'), String(said('triage')[0]));
     assert.deepEqual(said('build-web'), ['skipped (triage: backend)', { kind: 'skipped', condition: 'triage', route: 'backend' }]);
+  });
+  test('a condition passed by took no route, so the nodes behind it name none, though its table would answer one', () => {
+    const table = (after: string, routes: Record<string, string[]>) => ({
+      after: [after],
+      kind: 'condition' as const,
+      routes,
+      route: { kind: 'table' as const, from: 'scope.surface', table: { web: 'web', docs: 'docs' } },
+    });
+    const steps: StepSpec[] = [
+      { ...step('plan'), produces: 'scope', output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
+      { ...step('triage'), ...table('plan', { web: ['log'], docs: ['inner'] }) },
+      { ...step('inner'), ...table('triage', { web: ['build-web'], docs: ['build-backend'] }) },
+      step('build-web', ['inner']),
+      step('build-backend', ['inner']),
+      step('log', ['triage']),
+    ];
+    const said = routedOf({}, { plan: 'succeeded' }, undefined, steps);
+    assert.deepEqual(said('inner'), ['skipped (triage: web)', { kind: 'skipped', condition: 'triage', route: 'web' }]);
+    assert.deepEqual(['build-web', 'build-backend'].map(said), [
+      ['skipped', undefined],
+      ['skipped', undefined],
+    ]);
   });
 });
 

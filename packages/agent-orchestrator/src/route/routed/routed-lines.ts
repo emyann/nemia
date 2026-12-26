@@ -24,10 +24,6 @@ export type RoutedRow = (CodedStep & { message: string; note?: string }) | { bes
 export const routeLine = (run: Pick<Run, 'id'>, condition: StepSpec) =>
   `nemia route ${run.id} ${condition.name} <${routeWords(condition).join('|')}>`;
 
-/** The condition a skipped node is off the route of: the one whose routes start it, or a condition before it. */
-const conditionBefore = (step: StepSpec, steps: readonly StepSpec[]) =>
-  conditionOf(step, steps) ?? steps.find((s) => step.after.includes(s.name) && s.routes !== undefined);
-
 /** What `routedRows` reads of a listing (`ListingInput`): the run, its steps, and each step's closeout as the list is given it. */
 export type RoutedInput = {
   readonly steps: readonly StepSpec[];
@@ -50,7 +46,8 @@ export const listedWords = (read: Pick<AssessRead, 'steps' | 'run' | 'phaseOf' |
 
 /**
  * What each step says of the run's routing as data (`stepRoute`), by name: the route a condition took or proposes, and the condition that
- * passed a node by. A step that says nothing of it has no entry. The rows' sentences are worded from it (`routedRows`).
+ * passed a node by. A condition passed by itself passes none by: its table may answer still, but it took no route. A step that says
+ * nothing of it has no entry. The rows' sentences are worded from it (`routedRows`).
  * @param input What it reads of the listing: the run, its steps, and each step's closeout as the list is given it.
  * @param words Every step's word on this pass (`runWords`), judged once by the caller.
  */
@@ -63,11 +60,10 @@ export function routesSaid(input: RoutedInput, words: ReadonlyMap<string, StepSt
     return said?.kind === 'route' ? { route: said.route, by: said.by } : null;
   };
   const beforeOf = (step: StepSpec) => {
-    const condition = conditionBefore(step, steps);
-    const answer = condition === undefined ? null : answerOf(condition);
-    return (
-      condition === undefined || answer === null ? null : { condition: condition.name, route: answer.route }
-    ) satisfies RouteBefore | null;
+    const condition = conditionOf(step, steps);
+    if (condition === undefined || stepMeaningOf(wordOf(condition.name)).follows === 'passes') return null;
+    const answer = answerOf(condition);
+    return (answer === null ? null : { condition: condition.name, route: answer.route }) satisfies RouteBefore | null;
   };
   const said = new Map<string, StepRouteSaid>();
   if (!steps.some((s) => s.routes !== undefined)) return said;

@@ -2561,7 +2561,7 @@ On a route not taken, a node that was never filed reads **`skipped`**, and so do
 out on every pass from the conditions' answers and carries nothing between passes. `skipped` neither satisfies `after` nor stops a
 follower: a join runs once every parent is satisfied or skipped and at least one is satisfied, and a fan-in merges only the parents that
 ran. The run succeeds when every node is satisfied, `sent` or skipped and at least one ran. `nemia get runs` and `nemia decide` say
-`skipped (triage: docs)`.
+`skipped (triage: docs)`, and plain `skipped` for a node behind a condition that was skipped itself, which took no route.
 
 A person changes the route, or answers an `unsure`, with **`nemia route <run> <condition> <route>`**, or asks the condition again with
 `nemia retry <run> <condition>`; a `gate: true` on a condition holds its answered route until `nemia approve`. Both are refused once a

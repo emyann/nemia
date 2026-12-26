@@ -86,7 +86,7 @@ export const ToAWorkflow: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Send on' }));
     await waitFor(() => expect(sent).toEqual([{ workflow: 'intake' }]));
     await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Send on' })).toBeEnabled());
-    await expect(args.onRefused).not.toHaveBeenCalledWith(expect.any(String));
+    await expect(args.onRefused).not.toHaveBeenCalledWith(expect.objectContaining({ message: expect.any(String) }));
     const said = canvasElement.querySelector('[data-resent="ship-it-k2rq-resent"]');
     await waitFor(() => expect(said).toHaveTextContent('queued on intake'));
     await expect(said).toHaveTextContent('Run ship-it-k2rq called off.');
@@ -135,6 +135,8 @@ export const Refused: Story = {
   },
   play: async ({ args, canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Send on' }));
-    await waitFor(() => expect(args.onRefused).toHaveBeenCalledWith(expect.stringContaining('still at work')));
+    await waitFor(() =>
+      expect(args.onRefused).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('still at work') })),
+    );
   },
 };

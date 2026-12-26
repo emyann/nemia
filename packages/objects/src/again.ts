@@ -5,7 +5,7 @@
  * that names a command or an argument the table has not is left out, and the refusal still goes out. Pure.
  */
 import type { AgainValues } from '../contracts/again-values.contract.ts';
-import { type ActTable, actJudged, actLine, actServed, lineSaying, type Said, saidOf, severalTaken, shownOf } from './act.ts';
+import { type ActTable, actJudged, actLine, actServed, actWith, lineSaying, type Said, saidOf, severalTaken, shownOf } from './act.ts';
 import { Schema } from 'effect';
 import type { Args, CommandWords } from './command.ts';
 import { type Act, type Again, type RefusalFix, RefusalRemedy } from './remedy.ts';
@@ -59,6 +59,18 @@ export function againLine(table: ActTable, again: Again, typed?: Typed) {
     return [key, held] as const;
   });
   return lineSaying(words, { ...given, ...Object.fromEntries(changed) });
+}
+
+/**
+ * The line that makes a refused call again with what a person picked of it, for whoever holds the call and not its words: what it still
+ * needs stays between angle brackets.
+ * @param table The commands a remedy may name.
+ * @param again What changes in the refused call.
+ * @param given The values picked, by the keys of what changes.
+ */
+export function againPicked(table: ActTable, again: Again, given: Readonly<Record<string, string | number>>) {
+  const words = table.find((w) => w.name === again.command);
+  return words === undefined ? again.line : (actLine(table, actWith(table, wholeOf(words, again), given)) ?? again.line);
 }
 
 /** `again` as it is served, with its line; null where the table does not take it. */

@@ -991,7 +991,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const unplaced = repoRefusal(opts, folder, factory, home);
   if (unplaced) return yield* Effect.fail(refusedAt(unplaced, 'query.repo'));
   const refusedGates = refusedAtStart(opts, steps);
-  if (refusedGates) return yield* Effect.fail(gatesRefused(refusedGates, opts.gates ?? [], steps, call));
+  if (refusedGates) return yield* Effect.fail(gatesRefused(refusedGates, opts, steps, call));
   const inputs = yield* tried(() => inputsOf(opts.inputs ?? [], opts.cardFiles));
   const refusedInputs = inputRefusal(inputs);
   if (refusedInputs) return yield* Effect.fail(inputsRefused(refusedInputs, opts, inputs));

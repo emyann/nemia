@@ -7,6 +7,7 @@ import type { Run } from '../record/record.ts';
 import { cardNodeRefusal } from '../inbox/index.ts';
 import { type Factory, unattachedRefusal, unfilledRefusal, unfilledSteps } from '../factory/factory.ts';
 import {
+  cardlessFixes,
   gateFixes,
   goneFileFixes,
   noRunFixes,
@@ -153,14 +154,15 @@ export const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'kind' |
   const node = cardNodeRefusal(steps, card);
   return node === null
     ? undefined
-    : `the node ${node} sends the run's own card back to the inbox, and this run has no card: file the idea as a card (nemia inbox add "<idea>") and start the card (nemia start <card>). Nothing was started.`;
+    : `the node ${node} sends the run's own card back to the inbox, and this run has no card. ${NOT_STARTED}`;
 };
 
-/** The ways out of a gate at a step the workflow does not have; none for another refusal of a gate. */
-const gateRemedies = (gates: readonly string[], steps: readonly StepSpec[], call: RefusedCall | undefined) => {
+/** The ways out of a gate at a step the workflow does not have, or of a node that needs a card; none for another refusal. */
+const gateRemedies = (gates: readonly string[], steps: readonly StepSpec[], card: string | null, call: RefusedCall | undefined) => {
   const unknown = gates.find((gate) => !steps.some((step) => step.name === gate));
   const at = steps.filter((step) => !isJoin(step)).map((step) => step.name);
-  return unknown === undefined ? {} : { remedies: gateFixes(call, unknown, at) };
+  if (unknown !== undefined) return { remedies: gateFixes(call, unknown, at) };
+  return cardNodeRefusal(steps, card) === null ? {} : { remedies: cardlessFixes() };
 };
 
 /** The ways out of a card's file no longer kept, where that is the first input refused; none for another refusal of an input. */
@@ -173,14 +175,22 @@ const goneRemedies = (opts: StartedFrom, inputs: readonly InputFile[]) => {
 /**
  * A gate the start is refused for, or a workflow that cannot be started by hand.
  * @param message Why.
- * @param gates The steps the run was to be gated at.
+ * @param opts The start: the steps it was to be gated at, and the card it is from.
  * @param steps The workflow's steps.
  * @param call The start refused.
  */
-export const gatesRefused = (message: string, gates: readonly string[], steps: readonly StepSpec[], call: RefusedCall | undefined) =>
+export const gatesRefused = (
+  message: string,
+  opts: StartedFrom & { readonly gates?: readonly string[] },
+  steps: readonly StepSpec[],
+  call: RefusedCall | undefined,
+) =>
   new Invalid({
     message,
-    details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.gates' }], ...gateRemedies(gates, steps, call) },
+    details: {
+      causes: [{ reason: 'FieldValueInvalid', field: 'payload.gates' }],
+      ...gateRemedies(opts.gates ?? [], steps, opts.from?.inbox ?? null, call),
+    },
   });
 
 /**

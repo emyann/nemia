@@ -215,6 +215,9 @@ export const noCardFixes = (command?: keyof typeof CARD_NAMED) =>
 export const noHandedCardFixes = (call: RefusedCall | undefined, card: string) =>
   served([{ name: 'Name another card', ...again(call, { cards: { open: 'card' } }, { cards: card }) }, fileACard]);
 
+/** A run of no card, of a workflow with a node that sends its card back: the idea filed as one, which is then started. */
+export const cardlessFixes = () => served([fileACard]);
+
 /**
  * A run a start waits on, or is handed, that the store does not have: another in its place.
  * @param call The start refused; undefined where no command named the run, a card's line say.

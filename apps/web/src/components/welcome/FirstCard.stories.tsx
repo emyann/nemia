@@ -99,7 +99,7 @@ export const Refused: Story = {
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Fix a typo"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
     await userEvent.click(start);
-    await waitFor(() => expect(page.querySelector('[data-first-refused]')).toHaveTextContent('wires quick to no repository'));
+    await waitFor(() => expect(page.querySelector('[data-refused="first"]')).toHaveTextContent('wires quick to no repository'));
   },
 };
 

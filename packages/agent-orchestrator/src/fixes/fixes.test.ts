@@ -7,6 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACT_WORDS, fixLines, type RefusalRemedy } from 'objects';
 import {
+  cardlessFixes,
   cardRepoFixes,
   cardStartCall,
   FILE_CALL,
@@ -134,6 +135,7 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
     [["nemia start '<brief>' --label '<team=core|team=board>'"], ["nemia start '<brief>' --label '<area=core|area=board>'"]],
   ],
   "labelFixes('dev', [TEAM])": [labelFixes('dev', [TEAM]), [[]]],
+  'cardlessFixes()': [cardlessFixes(), [["nemia inbox add '<idea>'"]]],
   "rulesFixes('dev', START_CALL)": [rulesFixes('dev', START_CALL), [['nemia factory words dev --clear-rules', "nemia start '<brief>'"]]],
   "untrustedFixes('dev', cardStartCall('fix-it'))": [
     untrustedFixes('dev', cardStartCall('fix-it')),

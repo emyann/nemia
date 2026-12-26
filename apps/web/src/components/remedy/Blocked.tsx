@@ -6,18 +6,22 @@
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
-import { ACT_WORDS, actAsked, type Blocker } from 'objects';
+import { ACT_WORDS, actAsked, type Blocker, type RefusalRemedy } from 'objects';
 import { CopyId, CutFrame, CutPress, CutSelect, CutTextField, Moving, MovingGroup } from '@/components/look';
 import { Body, Button, ModalDialog, Tag, Title } from '@/components/ui/ds';
 import { mayKey, mayQuery, type CallMay } from '@/lib/api/roles';
 import { CUT_MODAL } from '@/lib/classes';
 import { fixStandOf } from '@/lib/fixStand';
+import { remakes } from '@/lib/refusal';
 import { FIXES } from '@/lib/words';
 import { givenKey, type Commands, type Filled, type Given } from './fix';
 import { usePress, type BlockedPress } from './usePress';
 
+/** What blocks as this part draws it: a step's `Blocker`, or a refusal, whose fixes may end with the refused call made again. */
+export type Blocking = Pick<Blocker, 'message' | 'pressable'> & { readonly remedies: readonly RefusalRemedy[] };
+
 /** A fix of what blocks. */
-type Fix = Blocker['remedies'][number];
+type Fix = RefusalRemedy;
 
 /** Narrow, everything of a fix takes its whole width; from 28rem its fields and its press stand beside one another. */
 const FIX = 'flex min-w-0 flex-col items-stretch gap-3 @md:items-start';
@@ -45,7 +49,7 @@ function maySaid(
 }
 
 /** What each command of a fix still needs, a choice to make or a field to fill, side by side where there is room. */
-function Blanks({ filled, given, onGiven }: { filled: readonly Filled[]; given: Given; onGiven: (next: Given) => void }) {
+function Blanks({ filled, given, onGiven }: { filled: readonly Pick<Filled, 'blanks'>[]; given: Given; onGiven: (next: Given) => void }) {
   const each = filled.flatMap(({ blanks }, at) => blanks.map((blank) => ({ blank, at: givenKey(at, blank.key) })));
   if (each.length === 0) return null;
   return (
@@ -129,7 +133,7 @@ function Said({ fix, note }: { fix: Fix; note?: string }) {
           )}
         </Body>
       ) : (
-        <Lines lines={fix.acts.map((act) => act.line)} />
+        <Lines lines={[...fix.acts, ...(fix.again === undefined ? [] : [fix.again])].map((one) => one.line)} />
       )}
       {note !== undefined && (
         <Body size="small" colorRole="on-surface-variant">
@@ -192,15 +196,16 @@ type PressedProps = {
 function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
   const why = useId();
   const [asking, setAsking] = useState(false);
-  const { given, setGiven, commands, sent, refused, send, pending, failed } = usePress(fix, press, onOut);
+  const { given, setGiven, commands, again, sent, refused, send, pending, failed } = usePress(fix, press, onOut);
+  const steps = again === undefined ? commands : [...commands, again];
   const { may, needs } = maySaid(fix.acts, press, roles);
   const stand = fixStandOf({
     hint: false,
     pressable: true,
-    typed: fix.acts.some((act) => act.call === null),
+    typed: !sends(fix, press),
     may,
     out: out || pending,
-    filled: commands.every((one) => one.request !== null),
+    filled: commands.every((one) => one.request !== null) && again?.picked !== null,
   });
   if (stand === 'typed') return <Said fix={fix} note={FIXES.terminal} />;
   return (
@@ -213,8 +218,8 @@ function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
         else send();
       }}
     >
-      {stand !== 'greyed' && <Blanks filled={commands} given={given} onGiven={setGiven} />}
-      <Lines lines={commands.map((one) => one.line)} sent={sent} refused={refused} />
+      {stand !== 'greyed' && <Blanks filled={steps} given={given} onGiven={setGiven} />}
+      <Lines lines={steps.map((one) => one.line)} sent={sent} refused={refused} />
       <CutPress
         type="submit"
         data-fix-press
@@ -240,7 +245,7 @@ function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
       )}
       <Confirm
         name={fix.name}
-        lines={commands.slice(sent).map((one) => one.line)}
+        lines={steps.slice(sent).map((one) => one.line)}
         isOpen={asking}
         onNo={() => setAsking(false)}
         onYes={() => {
@@ -252,25 +257,27 @@ function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
   );
 }
 
-/** Whether the board can send every command of `fix`: a hint is no command, and one with no call is typed. */
-const sends = (fix: Fix): fix is Commands => 'acts' in fix && fix.acts.every((act) => act.call !== null);
+/** Whether the board can send all of `fix`: a hint is no command, and one with no call, or that the page cannot make again, is typed. */
+const sends = (fix: Fix, press: BlockedPress) =>
+  'acts' in fix && fix.acts.every((act) => act.call !== null) && (fix.again === undefined || remakes(press.again, fix.again));
 
 /**
  * What blocks, and what gets out of it: its message, then its fixes in order, the first tagged as recommended. A fix is filled in place
  * and pressed once: its commands, in sight before the press, are sent in order as the requests `objects` derives, with the presser's own
- * rights; the first refused stops them, its words under it, and a second press starts there. One the caller may not do is greyed, naming
+ * rights; the first refused stops them, its words under it, and a second press starts there. A refused call made again comes last, by the
+ * page that made it, and is typed where the page cannot. One the caller may not do is greyed, naming
  * the role that can; a hint is read. With no `press`, or once it can no longer be acted on, it is the record of what was offered.
  * @param props.blocker What blocks, as the api serves it.
  * @param props.press Where it is pressed; none for a record.
  */
-export function Blocked({ blocker, press }: { blocker: Blocker; press?: BlockedPress | undefined }) {
+export function Blocked({ blocker, press }: { blocker: Blocking; press?: BlockedPress | undefined }) {
   const [out, setOut] = useState(false);
   const pressed = blocker.pressable ? press : undefined;
   const asked = pressed
     ? blocker.remedies.flatMap((fix) => ('acts' in fix ? fix.acts.flatMap((act) => actAsked(ACT_WORDS, act, pressed.namespace) ?? []) : []))
     : [];
   const roles = useQuery(mayQuery(asked));
-  const lead = pressed?.lead ? blocker.remedies.findIndex(sends) : -1;
+  const lead = pressed?.lead ? blocker.remedies.findIndex((fix) => sends(fix, pressed)) : -1;
   return (
     <div
       role="group"

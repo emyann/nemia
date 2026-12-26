@@ -182,7 +182,9 @@ export const AfterRefused: Story = {
     const list = await within(document.body).findByRole('list', { name: 'Runs after' });
     await userEvent.click(within(list).getByRole('button', { name: 'Take first-slice off' }));
     await waitFor(() =>
-      expect(args.onRefused).toHaveBeenLastCalledWith({ action: 'from', message: expect.stringContaining('being written') }),
+      expect(args.onRefused).toHaveBeenLastCalledWith(
+        expect.objectContaining({ action: 'from', message: expect.stringContaining('being written') }),
+      ),
     );
     await waitFor(() => expect(within(list).getByText('first-slice')).toBeVisible());
   },

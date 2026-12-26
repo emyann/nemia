@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { namespaceOf } from '@/lib/factories';
+import { listPicked, pickOf, refusalOf } from '@/lib/refusal';
+import { RefusalBox } from '../remedy/RefusalBox';
 import { useNavigate } from '@tanstack/react-router';
 import { X } from 'lucide-react';
 import { CARD_FILES_MOST } from 'objects';
@@ -98,20 +101,6 @@ function LabelsField({ labels, onChange }: { labels: readonly string[]; onChange
   );
 }
 
-/** What a filing was refused with, in the api's words. */
-function NotFiled({ message }: { message: string }) {
-  return (
-    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        Not filed. The api refused it:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {message}
-      </Body>
-    </div>
-  );
-}
-
 /**
  * The factory and workflow a new card runs in: the factory picked among those offered, and the workflows it offers by name. While the
  * factories are read the field says so and takes no press; a read that failed says why under it.
@@ -158,6 +147,52 @@ function PlaceFields({
   );
 }
 
+/** What the form files but its labels and its workflow, which a way out of a refusal picks again. */
+type Filing = {
+  idea: string;
+  factory: Parameters<typeof cardFiling>[0]['factory'];
+  after: readonly string[];
+  given: File[];
+  starts: boolean;
+  onDone: () => void;
+};
+
+/** The filing of the form's card, and its start where `starts` asks it, with the refusal it last met. */
+function useFiling({ idea, factory, after, given, starts, onDone }: Filing) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const file = useMutation({
+    mutationFn: async (asked: { label: readonly string[]; workflow: string | null }) => {
+      const filed = await fileCard({
+        ...cardFiling({ idea, factory, workflow: asked.workflow }),
+        label: asked.label,
+        after,
+        given,
+      });
+      const queued = starts && factory !== null && asked.workflow !== null;
+      if (queued) await queueCard({ name: filed.name, factory: factory.name });
+      return { name: filed.name, started: queued, missing: labelsMissingSaid(filed.labelsMissing) };
+    },
+    onSuccess: ({ name, started, missing }) => {
+      sayWritten(started ? 'started' : 'filed', name, () => void navigate({ to: '/inbox/$name', params: { name } }), missing?.sentence);
+      void queryClient.invalidateQueries({ queryKey: ['inbox'] });
+      onDone();
+    },
+  });
+  const refusal =
+    file.error &&
+    refusalOf(file.error, {
+      command: 'inbox add',
+      keys: ['label', 'workflow'],
+      make: (made) =>
+        file.mutate({
+          label: listPicked(file.variables.label, made, 'label'),
+          workflow: pickOf(made, 'workflow') ?? file.variables.workflow,
+        }),
+    });
+  return { file, refusal };
+}
+
 /**
  * The form of a new card, in the side sheet: its title and details, the factory and workflow it runs in, the cards it runs after (found
  * by their words), its labels (suggested from those in use, with how many cards hold each), its files, and whether it starts once it
@@ -166,8 +201,6 @@ function PlaceFields({
  * refuses nothing; a refusal stays in the form, in the api's words.
  */
 export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDone: () => void }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const factories = useQuery(factoriesQuery);
   const offered = factoriesOffered(factories.data ?? []);
   const [title, setTitle] = useState('');
@@ -180,69 +213,54 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
   const [starts, setStarts] = useState(false);
   const factory = offered.find((f) => f.name === (chosen ?? factoryPreset(shown, offered))) ?? null;
   const picked = factory?.workflows?.includes(workflow) ? workflow : null;
-  const file = useMutation({
-    mutationFn: async () => {
-      const filed = await fileCard({
-        ...cardFiling({ idea: bodyOf(title, details), factory, workflow: picked }),
-        label: labels,
-        after,
-        given,
-      });
-      const queued = starts && factory !== null && picked !== null;
-      if (queued) await queueCard({ name: filed.name, factory: factory.name });
-      return { name: filed.name, started: queued, missing: labelsMissingSaid(filed.labelsMissing) };
-    },
-    onSuccess: ({ name, started, missing }) => {
-      sayWritten(started ? 'started' : 'filed', name, () => void navigate({ to: '/inbox/$name', params: { name } }), missing?.sentence);
-      void queryClient.invalidateQueries({ queryKey: ['inbox'] });
-      onDone();
-    },
-  });
+  const { file, refusal } = useFiling({ idea: bodyOf(title, details), factory, after, given, starts, onDone });
   return (
-    <form
-      aria-label="New card"
-      className="flex flex-col gap-4"
-      onPaste={(event) => {
-        const pasted = [...event.clipboardData.files];
-        if (pasted.length > 0) setGiven(inputsAdded(given, pasted));
-      }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        file.mutate();
-      }}
-    >
-      <CutTextField label="Title" value={title} onChange={setTitle} isRequired />
-      <CutTextArea label="Details" value={details} onChange={setDetails} placeholder="What it is about." />
-      <PlaceFields
-        read={factories}
-        offered={offered}
-        factory={factory}
-        picked={picked}
-        onFactory={(name) => {
-          setChosen(name);
-          setWorkflow('');
+    <div className="flex flex-col gap-4">
+      <form
+        aria-label="New card"
+        className="flex flex-col gap-4"
+        onPaste={(event) => {
+          const pasted = [...event.clipboardData.files];
+          if (pasted.length > 0) setGiven(inputsAdded(given, pasted));
         }}
-        onWorkflow={setWorkflow}
-      />
-      <AfterField after={after} onChange={setAfter} />
-      <LabelsField labels={labels} onChange={setLabels} />
-      <StartInputs
-        label="Files"
-        note={`A picture its text names, ![shot](shot.png), is shown on its page. ${CARD_FILES_MOST} files at most.`}
-        files={given}
-        onChange={setGiven}
-        isDisabled={file.isPending}
-      />
-      <Checkbox isSelected={starts} onChange={setStarts} isDisabled={factory === null || picked === null}>
-        Start it once it is filed
-      </Checkbox>
-      {file.isError && <NotFiled message={file.error.message} />}
-      <div className="flex items-center gap-3">
-        <CutPress pending={file.isPending} type="submit" isDisabled={title.trim() === ''}>
-          {file.isPending ? 'Filing…' : 'File card'}
-        </CutPress>
-      </div>
-    </form>
+        onSubmit={(event) => {
+          event.preventDefault();
+          file.mutate({ label: labels, workflow: picked });
+        }}
+      >
+        <CutTextField label="Title" value={title} onChange={setTitle} isRequired />
+        <CutTextArea label="Details" value={details} onChange={setDetails} placeholder="What it is about." />
+        <PlaceFields
+          read={factories}
+          offered={offered}
+          factory={factory}
+          picked={picked}
+          onFactory={(name) => {
+            setChosen(name);
+            setWorkflow('');
+          }}
+          onWorkflow={setWorkflow}
+        />
+        <AfterField after={after} onChange={setAfter} />
+        <LabelsField labels={labels} onChange={setLabels} />
+        <StartInputs
+          label="Files"
+          note={`A picture its text names, ![shot](shot.png), is shown on its page. ${CARD_FILES_MOST} files at most.`}
+          files={given}
+          onChange={setGiven}
+          isDisabled={file.isPending}
+        />
+        <Checkbox isSelected={starts} onChange={setStarts} isDisabled={factory === null || picked === null}>
+          Start it once it is filed
+        </Checkbox>
+        <div className="flex items-center gap-3">
+          <CutPress pending={file.isPending} type="submit" isDisabled={title.trim() === ''}>
+            {file.isPending ? 'Filing…' : 'File card'}
+          </CutPress>
+        </div>
+      </form>
+      <RefusalBox refusal={refusal} not="Not filed" namespace={namespaceOf(factory?.name)} onDone={() => file.reset()} />
+    </div>
   );
 }
 

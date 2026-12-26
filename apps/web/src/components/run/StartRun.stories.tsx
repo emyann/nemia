@@ -7,6 +7,7 @@ import { StartRun } from './StartRun';
 import { noRuns } from '../../../.storybook/fixtures/runs';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { refusal } from '../../../.storybook/fixtures/refusal';
+import { mayAll } from '../../../.storybook/fixtures/remedies';
 
 /** A file named `name` of `size` bytes, as a browser hands one; its size set, so a story lists a large one without holding it. */
 const fileOf = (name: string, size: number, type = 'image/png') => {
@@ -142,6 +143,60 @@ export const UploadsAgain: Story = {
     await waitFor(() => expect(SENT.starts).toHaveLength(2));
     await expect(SENT.uploads).toBe(2);
     await expect(SENT.starts).toEqual([[idOf(1)], [idOf(2)]]);
+  },
+};
+
+/** What each start of a story asked, in order: its workflow and its brief. */
+const asked: Array<Pick<RunStart, 'workflow' | 'brief'>> = [];
+
+/** A refusal whose one way out picks a workflow of `choice`. */
+const pickOne = (message: string, choice: string[]) =>
+  refusal(404, message, {
+    causes: [{ reason: 'FieldValueNotFound', field: 'payload.workflow' }],
+    remedies: [
+      {
+        name: 'Pick a workflow',
+        acts: [],
+        again: { command: 'start', args: { workflows: { choice } }, line: 'nemia start "<workflows>" "<brief>"' },
+      },
+    ],
+  });
+
+/** The api refuses the first two starts, each with its own choice, and takes the third. */
+const refusesTwice = [
+  ...noRuns,
+  mayAll(),
+  http.post('/api/namespaces/default/runs', async ({ request }) => {
+    const { workflow, brief } = (await request.json()) as RunStart;
+    asked.push({ workflow, brief });
+    if (asked.length === 1) return HttpResponse.json(pickOne('no workflow note', ['mend', 'tidy']), { status: 404 });
+    if (asked.length === 2) return HttpResponse.json(pickOne('no workflow mend', ['sort']), { status: 404 });
+    return HttpResponse.json({ id: 'sort-the-notes-a1b2' }, { status: 201 });
+  }),
+];
+
+/**
+ * A start refused with a way out: another workflow picked in it and pressed makes the same start again. Refused again, the new ways out
+ * take the place of the old; taken, the run is linked in the form.
+ */
+export const StartedAgain: Story = {
+  parameters: { msw: refusesTwice },
+  play: async ({ canvasElement, userEvent }) => {
+    asked.length = 0;
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Start a run' }), 'Sort the notes');
+    await userEvent.click(canvas.getByRole('button', { name: 'Start' }));
+    for (const workflow of ['mend', 'sort']) {
+      await userEvent.click(await canvas.findByRole('button', { name: /Workflows/ }));
+      await userEvent.click(await within(document.body).findByRole('option', { name: workflow }));
+      const press = canvas.getByRole('button', { name: 'Pick a workflow' });
+      await waitFor(() => expect(press).toBeEnabled());
+      await userEvent.click(press);
+      await waitFor(() => expect(asked.at(-1)?.workflow).toBe(workflow));
+    }
+    await expect(await canvas.findByRole('link', { name: /sort-the-notes/ })).toBeVisible();
+    await waitFor(() => expect(canvasElement.querySelector('[data-refused]')).toBeNull());
+    await expect(asked.map(({ brief }) => brief)).toEqual(['Sort the notes', 'Sort the notes', 'Sort the notes']);
   },
 };
 

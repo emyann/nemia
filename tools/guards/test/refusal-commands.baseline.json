@@ -142,7 +142,6 @@
   "packages/agent-orchestrator/src/sources/copy.store.ts": 1,
   "packages/agent-orchestrator/src/start/commands.verb.ts": 4,
   "packages/agent-orchestrator/src/start/inputs.ts": 1,
-  "packages/agent-orchestrator/src/start/refused.ts": 1,
   "packages/agent-orchestrator/src/start/sent.store.ts": 2,
   "packages/agent-orchestrator/src/status/status.ts": 1,
   "packages/agent-orchestrator/src/steps/steps.ts": 1,

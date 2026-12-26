@@ -10,7 +10,9 @@
  * one, to derive its files again from the merged tree, and the result is pushed for CI to judge. Both run what the branch holds, so
  * each runs behind the wall (`walled`, `exec.ts`), with no sign-in; the commit and the push are this program's. Where one could not
  * be run (`Unread`), the merge is taken back and the next pass asks again; the condition `ci` waits on it, and the program merges it once
- * the condition `landed` is due. It imports `exec.ts` alone, as a carried script may import a sibling the run froze with it.
+ * the condition `landed` is due. It imports `exec.ts` and `remedies.ts`, as a carried script may import a sibling the run froze with it.
+ *
+ * A refusal says only why, and carries what mends it (`Refusal.mend`), which its program writes as the condition's fixes.
  *
  * The bound is mechanical, since the review read a head that no longer lands as is: the head pushed is git's plain merge of the reviewed
  * head and the base (`git merge-tree --write-tree`), differing from it only in the paths `--derives` names. An install or a command that
@@ -24,6 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ENTERS_NONE, Refusal, git, pushTo, run, walled } from './exec.ts';
+import { MENDS } from './remedies.ts';
 
 /** What the program hands the refresh: the pull request at the reviewed tip of `branch`, the base, the factory's command and paths. */
 type Asked = {
@@ -37,8 +40,6 @@ type Asked = {
   derives: string;
   /** The factory's command that installs the merged tree's dependencies before `command`, or empty where it names none. */
   install: string;
-  /** The line a person types to run the land step again, which a refusal ends with. */
-  retry: string;
 };
 
 /**
@@ -68,11 +69,13 @@ const merging = (at: string) => run('git', ['-C', at, 'rev-parse', '-q', '--veri
 /**
  * Whether the reviewed tip lacks the base as the remote has it now, after a `git fetch origin`; refuses a fetch that fails, since a
  * landing that read a stale base would refresh against the wrong one.
+ * @param onto The base branch.
+ * @param tip The reviewed commit.
  */
-export function lacksBase(onto: string, tip: string, retry: string) {
+export function lacksBase(onto: string, tip: string) {
   const fetched = run('git', ['fetch', 'origin']);
   if (fetched.status !== 0)
-    throw new Refusal(`\`git fetch origin\` failed, so the base this landing merges onto is unknown: ${fetched.err}\n${retry}`);
+    throw new Refusal(`\`git fetch origin\` failed, so the base this landing merges onto is unknown: ${fetched.err}`);
   return run('git', ['merge-base', '--is-ancestor', `origin/${onto}`, tip]).status !== 0;
 }
 
@@ -98,19 +101,20 @@ const nestedIn = (at: string) =>
  * The worktree `at` read as a refresh needs it: clean, with no merge in progress, and no repository of its own inside it, which a merge
  * would enter and run by that repository's configuration. Refuses one a person is working in, and one that holds a repository, naming it.
  */
-function quiet(at: string, branch: string, retry: string) {
+function quiet(at: string, branch: string) {
   const nested = nestedIn(at);
   if (nested.length)
     throw new Refusal(
       `${nested.join(', ')} is a repository inside the worktree \`${branch}\` is checked out in, and git would run what its configuration ` +
-        `names as the landing merges the base there: a person moves it away, then the step is retried. Nothing is merged or pushed.\n${retry}`,
+        'names as the landing merges the base there. Nothing is merged or pushed.',
+      MENDS.nested(nested.join(', ')),
     );
   const dirty = gitAt(at, `whether ${at} is clean`, 'status', '--porcelain', '--untracked-files=no', ENTERS_NONE);
   if (dirty || merging(at))
     throw new Refusal(
       `\`${at}\` has \`${branch}\` checked out with ${dirty ? `uncommitted changes:\n${dirty}\n ` : 'a merge in progress, and'} the ` +
-        'landing merges the base into it there: a person commits or puts the changes aside (or `git merge --abort`s), then the step ' +
-        `is retried. Nothing is merged or pushed.\n${retry}`,
+        'landing merges the base into it there. Nothing is merged or pushed.',
+      MENDS.unclean(at),
     );
 }
 
@@ -126,17 +130,16 @@ const ended = (status: number | null) => (status === null ? 'did not finish' : `
 
 /**
  * The factory's install of `a` run in the worktree `at`, a merge of the base in progress there, so the refresh reads the dependencies
- * the merged tree names. Refuses, its stderr quoted, where it failed.
+ * the merged tree names. Refuses, its stderr quoted, where it failed. A person is sent to `where`, since a scratch `at` is removed.
  */
-function install(at: string, a: Asked) {
+function install(at: string, where: string, a: Asked) {
   if (!a.install) return;
   const ran = walled(a.run, at, a.install, COMMAND_SECONDS);
   if (ran.status !== 0)
     throw new Refusal(
       `the factory's install (\`${a.install}\`) ${ended(ran.status)} on the base merged into \`${a.branch}\`, so the refresh was not ` +
-        `run, the landing took the merge back and pushed nothing. It said:\n${ran.err}\n` +
-        `  Fix what it names (the factory's \`landingInstall\`, or the dependencies on the base), or run it by hand in \`${at}\` after ` +
-        `\`git merge --no-ff --no-commit origin/${a.onto}\`.\n${a.retry}`,
+        `run, the landing took the merge back and pushed nothing. It said:\n${ran.err}`,
+      MENDS.commandFailed('landingInstall', where, a.onto),
     );
 }
 
@@ -144,42 +147,41 @@ function install(at: string, a: Asked) {
  * The trial in the worktree `at`, a merge of the base in progress there and the factory's install run: the factory's command run, and the
  * index it left read against git's plain merge. Refuses where the command failed, left a path unmerged or a change out of the index, or
  * changed anything outside the derived paths. With no command named, none is run, and a path left unmerged or a difference from git's
- * plain merge still refuses.
+ * plain merge still refuses. A person is sent to `where`, as `install` sends them.
  */
-function tried(at: string, a: Asked) {
+function tried(at: string, where: string, a: Asked) {
   const ran = a.command ? walled(a.run, at, a.command, COMMAND_SECONDS) : undefined;
   if (ran && ran.status !== 0)
     throw new Refusal(
       `the factory's refresh (\`${a.command}\`) ${ended(ran.status)} on the base merged ` +
-        `into \`${a.branch}\`, so the refresh took the merge back and pushed nothing. It said:\n${ran.err}\n` +
-        `  Fix what it names on the branch, or run it by hand in \`${at}\` after \`git merge --no-ff --no-commit origin/${a.onto}\`` +
-        `${a.install ? '' : ": a refresh that needs what the base added to the dependencies names the factory's install in `landingInstall`"}.\n${a.retry}`,
+        `into \`${a.branch}\`, so the refresh took the merge back and pushed nothing. It said:\n${ran.err}`,
+      MENDS.commandFailed('landingRefresh', where, a.onto, a.install === ''),
     );
   const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U', ENTERS_NONE);
   if (unmerged)
     throw unmergedAt(
       unmerged.split('\n'),
       `merging \`${a.onto}\` into \`${a.branch}\` leaves ${unmerged.split('\n').join(', ')} unmerged after the factory's refresh, which ` +
-        `resolves only the paths it derives (${a.derives || 'none'}): the work merges its base and goes round again, the landing ` +
-        `sending it back. Nothing is pushed.\n${a.retry}`,
+        `resolves only the paths it derives (${a.derives || 'none'}). Nothing is pushed.`,
     );
   const unstaged = gitAt(at, 'what the refresh left out of the index', 'diff', '--name-only', ENTERS_NONE);
   if (unstaged)
     throw new Refusal(
       `the factory's ${a.install ? 'install or refresh' : 'refresh'} changed ${unstaged.split('\n').join(', ')} and left ${unstaged.includes('\n') ? 'them' : 'it'} out of the ` +
-        `index: an install changes no tracked file, and a refresh \`git add\`s each file it derives. Fix the command, then the step is retried. Nothing is pushed.\n${a.retry}`,
+        'index. Nothing is pushed.',
+      MENDS.unstaged(),
     );
   const index = gitAt(at, 'the tree the refresh made', 'write-tree');
   const plain = run('git', ['-C', at, 'merge-tree', '--write-tree', a.tip, `origin/${a.onto}`]);
   if (plain.status !== 0 && plain.status !== 1)
-    throw new Refusal(`\`git merge-tree --write-tree\` failed, so the refresh cannot be bounded: ${plain.err}\n${a.retry}`);
+    throw new Refusal(`\`git merge-tree --write-tree\` failed, so the refresh cannot be bounded: ${plain.err}`, MENDS.git(where));
   const tree = plain.out.split('\n')[0].trim();
   const outside = gitAt(at, 'what the refresh changed', 'diff', '--name-only', tree, index, '--', '.', ...excluded(a.derives));
   if (outside)
     throw new Refusal(
       `the base merged into \`${a.branch}\` and refreshed differs from git's plain merge in ${outside.split('\n').join(', ')}, outside the ` +
-        `paths the factory derives (${a.derives || 'none'}), and a landing lands nothing the review did not read but those: fix the ` +
-        `factory's refresh or its \`landingDerives\`, or merge the base into the branch and send it round. Nothing is pushed.\n${a.retry}`,
+        `paths the factory derives (${a.derives || 'none'}), and a landing lands nothing the review did not read but those. Nothing is pushed.`,
+      MENDS.outside(),
     );
 }
 
@@ -200,7 +202,8 @@ function pushed(at: string, a: Asked) {
     gitAt(at, 'the branch put back on its reviewed tip', 'reset', '-q', '--hard', a.tip);
     throw new Refusal(
       `\`git push origin ${head.slice(0, 12)}:refs/heads/${a.branch}\` was declined, so the refreshed merge was taken back and ` +
-        `\`${a.branch}\` is at the reviewed tip again: ${push.err}\n${a.retry}`,
+        `\`${a.branch}\` is at the reviewed tip again: ${push.err}`,
+      MENDS.pushDeclined(a.branch),
     );
   }
   return head;
@@ -215,15 +218,16 @@ function pushed(at: string, a: Asked) {
  */
 export function refresh(a: Asked) {
   const held = checkedOut(a.branch);
-  if (held) quiet(held, a.branch, a.retry);
+  if (held) quiet(held, a.branch);
   const at = held ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-refresh-')), 'tree');
+  const where = held ?? `a checkout of \`${a.branch}\``;
   if (!held) git('a scratch worktree of the branch', 'worktree', 'add', '-q', at, a.branch);
   try {
     const merged = run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', `origin/${a.onto}`]);
-    if (!merging(at)) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in \`${at}\`: ${merged.err}\n${a.retry}`);
+    if (!merging(at)) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in ${where}: ${merged.err}`, MENDS.git(where));
     try {
-      install(at, a);
-      tried(at, a);
+      install(at, where, a);
+      tried(at, where, a);
       return pushed(at, a);
     } catch (err) {
       if (merging(at)) run('git', ['-C', at, 'merge', '--abort']);

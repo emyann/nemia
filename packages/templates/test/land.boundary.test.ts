@@ -19,7 +19,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { gitIn } from './origin.ts';
+import { commandsOf, gitIn } from './origin.ts';
 import { scratch } from 'test-kit/scratch';
 import {
   BASE_RULE,
@@ -328,7 +328,8 @@ test('a merge GitHub declines writes False, naming the pull request and the retr
   const landed = only(r);
   assert.deepEqual([...stateOf(landed), landed.unblock], ['landed', 'False', 'MergeDeclined', 'person']);
   assert.deepEqual(aboutOf(landed), PULL);
-  assert.ok(landed.message.includes('#7') && landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
+  assert.ok(landed.message.includes('#7'), landed.message);
+  assert.deepEqual(commandsOf(landed), ['nemia retry r-1 land --recheck']);
   assert.ok(landed.message.includes('prohibits the merge'), 'GitHub’s own words are said');
 });
 
@@ -505,7 +506,8 @@ test('with no remote, a local check that fails writes False, takes the merge bac
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'echo broke the build >&2; exit 1' });
   const landed = only(r);
   assert.deepEqual([...stateOf(landed), landed.unblock], ['landed', 'False', 'Failed', 'person']);
-  assert.ok(landed.message.includes('broke the build') && landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
+  assert.ok(landed.message.includes('broke the build'), landed.message);
+  assert.deepEqual(commandsOf(landed), ["nemia refresh r-1 --base --message '<what to fix>'", 'nemia retry r-1 land --recheck']);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });
 
@@ -544,7 +546,8 @@ test('with no remote, a run sent back twice already is refused its third conflic
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true', merges: 2 });
   const landed = only(r);
   assert.deepEqual([landed.status, landed.reason, landed.unblock], ['False', 'Conflicting', 'person']);
-  assert.ok(landed.message.includes('other.txt') && landed.message.includes('nemia refresh r-1 --base'), landed.message);
+  assert.ok(landed.message.includes('other.txt'), landed.message);
+  assert.deepEqual(commandsOf(landed), ['nemia refresh r-1 --base', 'nemia retry r-1 land --recheck']);
   assert.deepEqual(
     r.asked.map((a) => a[0]),
     ['step'],
@@ -640,10 +643,8 @@ test('a run sent back twice already waits on a person at its third conflict: Fal
   const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, merges: 2 });
   const turn = only(r);
   assert.deepEqual([turn.status, turn.reason, turn.unblock], ['False', 'RefreshRefused', 'person']);
-  assert.ok(
-    turn.message.includes('other.txt') && turn.message.includes('2 times') && turn.message.includes('nemia refresh r-1 --base'),
-    turn.message,
-  );
+  assert.ok(turn.message.includes('other.txt') && turn.message.includes('2 times'), turn.message);
+  assert.deepEqual(commandsOf(turn), ['nemia refresh r-1 --base', 'nemia retry r-1 land --recheck']);
   assert.deepEqual(
     r.asked.map((a) => a[0]),
     ['step'],
@@ -700,15 +701,23 @@ test('a pull request that is not one open merge to come is written with a state 
       landed: ['False', 'SeveralPullRequests'],
       about: [null, null],
     },
-    { pulls: [merged({ oid: tip })], turn: ['False', 'Squashed'], landed: ['False', 'Squashed'], about: PULL },
+    {
+      pulls: [merged({ oid: tip }), merged({ oid: tip })],
+      turn: ['False', 'SeveralPullRequests'],
+      landed: ['False', 'SeveralPullRequests'],
+      about: [null, null],
+      fix: 'nemia cancel r-1',
+    },
+    { pulls: [merged({ oid: tip })], turn: ['False', 'Squashed'], landed: ['False', 'Squashed'], about: PULL, fix: 'nemia cancel r-1' },
     { pulls: [merged(null)], turn: ['False', 'Missing'], landed: ['False', 'Missing'], about: PULL },
   ];
-  for (const { pulls, turn, landed, about } of rows) {
+  for (const { pulls, turn, landed, about, fix = 'nemia retry r-1 land --recheck' } of rows) {
     const rules = [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify(pulls) }];
     const first = only(pass([run(w, 'r-1', '00')], rules));
     assert.deepEqual([stateOf(first), aboutOf(first)], [['turn', ...turn], about], first.message);
     const second = only(pass([run(w, 'r-1', '00', TURNED)], rules));
     assert.deepEqual([stateOf(second), aboutOf(second)], [['landed', ...landed], about], second.message);
+    assert.deepEqual(commandsOf(second), [fix]);
   }
 });
 

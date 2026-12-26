@@ -11,6 +11,8 @@
  * `AwaitingFiles` is a gate before the land step that has yet to accept a file at the head that
  * would land: the condition stays Unknown and the run holds no slot.
  */
+import type { Barred } from './remedies.ts';
+
 export const LAND_STATES = {
   github: {
     turn: [
@@ -75,11 +77,11 @@ export type StateOf<W extends keyof States, C extends keyof States[W]> = States[
  * What the program writes of the condition `C` where the factory lands by `W`: its status, its state, its words, what it is about where
  * it is about one thing, and with a False who unblocks it (`nemia condition --unblock`): `recheck`, CI is due again, so the check is run
  * again; `person`, no step can mend it. A land step is a wait node with no session, so even a False that is the change's own is a
- * person's: no try mends it.
+ * person's: no try mends it, and each carries its fixes (`remedies.ts`).
  */
 export type Written<W extends keyof States, C extends keyof States[W]> = {
   message: string;
   reason: StateOf<W, C>;
   subject?: string;
   link?: string;
-} & ({ status: 'True' | 'Unknown' } | { status: 'False'; unblock: 'recheck' | 'person' });
+} & ({ status: 'True' | 'Unknown' } | Barred);

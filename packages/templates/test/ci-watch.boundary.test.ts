@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BRANCH, asked, pass, placed, runOf, served, step } from './ci-watch.ts';
-import { CI_URL, type Rule, gitIn } from './origin.ts';
+import { CI_URL, type Rule, commandsOf, gitIn } from './origin.ts';
 import { DERIVED, listed, parents, stands, world } from './land.ts';
 
 /** The pull request every fixture serves, as a write's subject and link name it. */
@@ -312,7 +312,7 @@ test('base-ci: green at the merge commit writes True; red after a re-run writes 
   assert.deepEqual(saidIn(red), [['False', 'Failed', '#7', CI_URL]]);
   assert.match(red.written[0]?.message ?? '', /turned the base branch red/);
   assert.equal(red.written[0]?.unblock, 'person', 'the merge is on the base already: no step mends it');
-  assert.match(red.written[0]?.message ?? '', /Then: nemia retry \S+ land --recheck$/m, 'a wait node takes only a recheck');
+  assert.deepEqual(commandsOf(red.written[0]), ['nemia retry r-1 land --recheck'], 'a wait node takes only a recheck');
   assert.equal(asked(red.calls, 'run rerun').length, 0, 'a run past its first attempt is not re-run again');
 });
 
@@ -512,7 +512,8 @@ test('a land step sent back twice already waits on a person at its third conflic
     r.written.map((x) => [x.step, x.status, x.unblock, x.reason]),
     [['land', 'False', 'person', 'Conflicting']],
   );
-  assert.ok(r.written[0]?.message.includes('2 times') && r.written[0].message.includes('nemia refresh r-1 --base'), r.written[0]?.message);
+  assert.ok(r.written[0]?.message.includes('2 times'), r.written[0]?.message);
+  assert.deepEqual(commandsOf(r.written[0]), ['nemia refresh r-1 --base', 'nemia retry r-1 land --recheck']);
   assert.deepEqual(
     r.asked.map((a) => a[0]),
     ['step'],
@@ -736,12 +737,8 @@ test('with a conflict and a red sent back already the third waits on a person, s
     third.err,
   );
   const message = third.written[0]?.message ?? '';
-  for (const part of [
-    'a conflict with the base; ci failed at 0123456789ab',
-    'nemia refresh r-1 --base --message',
-    'nemia retry r-1 land --recheck',
-  ])
-    assert.ok(message.includes(part), message);
+  assert.ok(message.includes('a conflict with the base; ci failed at 0123456789ab'), message);
+  assert.deepEqual(commandsOf(third.written[0]), [`nemia refresh r-1 --base --message '<what to fix>'`, 'nemia retry r-1 land --recheck']);
   assert.deepEqual(
     third.asked.map((a) => a[0]),
     ['step'],

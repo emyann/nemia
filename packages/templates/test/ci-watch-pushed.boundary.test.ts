@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { BRANCH, asked, pass, placed, served, step } from './ci-watch.ts';
-import { type Called, type Rule, bareOrigin, gitIn, listed, tip } from './origin.ts';
+import { type Called, type Rule, bareOrigin, commandsOf, fixesOf, gitIn, listed, tip } from './origin.ts';
 
 /** What the step's closeout says of its pull request. */
 const TOLD = { title: 'Cache the entries', description: 'It keeps them.\n\nA test proves it.' };
@@ -98,6 +98,8 @@ function wrote(r: ReturnType<typeof pass>) {
     message: one?.message ?? '',
     reason: one?.reason,
     about: [one?.subject, one?.link],
+    fixes: fixesOf(one).map(([name]) => name),
+    commands: commandsOf(one),
   };
 }
 
@@ -273,43 +275,79 @@ describe('REFUSED for a retry: what the step’s session answers', () => {
       status: 1,
       err: 'pull request create failed: GraphQL: title is too long (createPullRequest)',
     };
-    const { status, unblock, message, reason } = wrote(passed(pushable().repo, [refusal, ...github('[]')]));
-    assert.deepEqual([status, unblock, reason], ['False', 'retry', 'Refused']);
+    const { status, unblock, message, reason, fixes } = wrote(passed(pushable().repo, [refusal, ...github('[]')]));
+    assert.deepEqual([status, unblock, reason, fixes], ['False', 'retry', 'Refused', []], 'the next session answers it, by no fix');
     assert.ok(message.includes('title is too long'), message);
   });
 });
 
 describe('REFUSED for a person: what no try answers, nothing pushed', () => {
   const at = 'a'.repeat(40);
-  const rows: readonly { what: string; rules: readonly Rule[]; labels?: string; run?: { labels: Record<string, string> }; one?: true }[] = [
-    { what: 'gh signed out', rules: [{ when: 'auth status', status: 1, err: 'You are not logged into any GitHub hosts.' }] },
-    { what: 'a draft', rules: github(right(at, { isDraft: true })), one: true },
-    { what: 'another base', rules: github(right(at, { baseRefName: 'next' })), one: true },
-    { what: 'two open pull requests', rules: github(JSON.stringify([...JSON.parse(right(at)), ...JSON.parse(right(at, { number: 8 }))])) },
-    { what: 'a malformed rule', rules: github('[]'), labels: 'work=fix:fix work' },
-    { what: 'a label the repository lacks', rules: github('[]'), labels: 'work=fix:fix work=docs:docs' },
-    { what: 'a run no rule matches', rules: github('[]'), run: { labels: { work: 'feature' } } },
+  const again = 'nemia retry r-1 implement --recheck';
+  const rows: readonly {
+    what: string;
+    fix: string;
+    rules: readonly Rule[];
+    labels?: string;
+    run?: { labels: Record<string, string> };
+    one?: true;
+    commands?: string[];
+  }[] = [
+    {
+      what: 'gh signed out',
+      fix: 'Sign in to GitHub',
+      rules: [{ when: 'auth status', status: 1, err: 'You are not logged into any GitHub hosts.' }],
+    },
+    { what: 'a draft', fix: 'Mark the pull request ready', rules: github(right(at, { isDraft: true })), one: true },
+    { what: 'another base', fix: 'Change the base of the pull request', rules: github(right(at, { baseRefName: 'next' })), one: true },
+    {
+      what: 'two open pull requests',
+      fix: 'Leave the run one pull request',
+      rules: github(JSON.stringify([...JSON.parse(right(at)), ...JSON.parse(right(at, { number: 8 }))])),
+    },
+    { what: 'a malformed rule', fix: 'Fix the label rules', rules: github('[]'), labels: 'work=fix:fix work' },
+    { what: 'a rule whose key starts with a dash', fix: 'Fix the label rules', rules: github('[]'), labels: 'work=fix:fix -work=fix:fix' },
+    { what: 'a rule on a key Nemia keeps', fix: 'Fix the label rules', rules: github('[]'), labels: 'kind=bug:bug work=fix:fix' },
+    { what: 'a rule whose value is no label’s', fix: 'Fix the label rules', rules: github('[]'), labels: 'work=fix:fix work=a/b:fix' },
+    { what: 'only rules on a label Nemia sets', fix: 'Fix the label rules', rules: github('[]'), labels: 'workflow=quick:fix' },
+    {
+      what: 'a run no rule matches, one of them on a label Nemia sets',
+      fix: 'Label the run and check again',
+      rules: github('[]'),
+      labels: 'workflow=quick:fix work=cleanup:internal',
+      commands: ['nemia label runs/r-1 work=cleanup --overwrite', again],
+    },
+    { what: 'a label the repository lacks', fix: 'Create the label on GitHub', rules: github('[]'), labels: 'work=fix:fix work=docs:docs' },
+    {
+      what: 'a run no rule matches',
+      fix: 'Label the run and check again',
+      rules: github('[]'),
+      run: { labels: { work: 'feature' } },
+      commands: [`nemia label runs/r-1 '<work=fix|work=cleanup>' --overwrite`, again],
+    },
   ];
-  for (const { what, rules, labels, run, one } of rows)
+  for (const { what, fix, rules, labels, run, one, commands: typed = [again] } of rows)
     test(what, () => {
       const { repo, bare } = pushable();
       const r = passed(repo, rules, { ...(labels === undefined ? {} : { labels }), ...(run ? { run } : {}) });
-      const { status, unblock, reason, about } = wrote(r);
+      const { status, unblock, reason, about, fixes, commands, message } = wrote(r);
       assert.deepEqual([status, unblock, reason, tip(bare, BRANCH), writes(r.calls)], ['False', 'person', 'Blocked', null, []]);
+      assert.deepEqual([fixes[0], commands], [fix, typed]);
+      assert.ok(!message.includes('nemia '), 'the message says why, and no command');
       assert.deepEqual(about, one ? ['#7', ADDRESS] : [null, null]);
     });
 
   test('no origin', () => {
-    const { status, unblock, reason } = wrote(passed(placed().repo, github('[]')));
-    assert.deepEqual([status, unblock, reason], ['False', 'person', 'Blocked']);
+    const { status, unblock, reason, fixes } = wrote(passed(placed().repo, github('[]')));
+    assert.deepEqual([status, unblock, reason, fixes[0]], ['False', 'person', 'Blocked', 'Add the remote']);
   });
 
   test('no gh on the PATH', () => {
     const { repo, bare } = pushable();
     const bin = scratch('wf-ci-watch-nogh-');
     fs.symlinkSync(execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim(), path.join(bin, 'git'));
-    const { status, unblock } = wrote(passed(repo, [], { more: { NO_GH_PATH: bin } }));
-    assert.deepEqual([status, unblock, tip(bare, BRANCH)], ['False', 'person', null]);
+    const { status, unblock, fixes } = wrote(passed(repo, [], { more: { NO_GH_PATH: bin } }));
+    assert.deepEqual([status, unblock, tip(bare, BRANCH), fixes[0]], ['False', 'person', null, 'Install the GitHub CLI']);
   });
 });
 

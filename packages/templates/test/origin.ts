@@ -11,6 +11,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ACT_WORDS, actLine, type Remedy } from 'objects';
 import { scratch } from 'test-kit/scratch';
 
 /** A call the stub `gh` was given: the folder it ran in, and its arguments. */
@@ -96,6 +97,16 @@ export function bareOrigin(repo: string) {
   gitIn(repo, 'remote', 'add', 'origin', bare);
   return bare;
 }
+
+/**
+ * The fixes a condition was written with, each by its name and the commands it runs in order, as they are typed: none where it was written
+ * with none, and no command for a hint.
+ */
+export const fixesOf = (written: { remedies: readonly Remedy[] | null } | undefined) =>
+  (written?.remedies ?? []).map((one) => [one.name, 'acts' in one ? one.acts.map((act) => actLine(ACT_WORDS, act)) : []] as const);
+
+/** The commands of a condition's fixes, in order, the recommended fix's first. */
+export const commandsOf = (written: Parameters<typeof fixesOf>[0]) => fixesOf(written).flatMap(([, commands]) => commands);
 
 /** The tip of `branch` in the bare repository `bare`, or null where it has none. */
 export function tip(bare: string, branch: string) {

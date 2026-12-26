@@ -1,7 +1,8 @@
 /**
  * What `ci-watch.ts` writes for one condition of one step's try, decided from what it read: whether the step has reached the condition
  * (`conditionDue`), what is done for the condition `pushed`, the run's branch on the remote and its pull request (`pushedWrite`), for
- * `ci`, CI at the head of that pull request (`headWrite`), and for `base-ci`, CI at the merge commit on the base branch (`mergeWrite`).
+ * `ci`, CI at the head of that pull request (`headWrite`), and for `base-ci`, CI at the merge commit on the base branch (`mergeWrite`);
+ * and whether what a program says of a condition is written at all, over what the api serves of it (`writeDue`, for `condition.ts`).
  * Pure, reading no process and calling nothing; the laws are proved by `contracts/ci-write.contract.ts`, beside the template. It imports
  * only that contract's types, by a whole `import type`, which the run's type stripping erases, so the frozen copy, where no
  * `contracts/` sits, loads nothing of it.
@@ -26,10 +27,12 @@ import type {
   RejudgeAct,
   RejudgeRead,
   RejudgeWrite,
+  Said,
   WaitState,
+  WriteDue,
 } from '../../contracts/ci-write.contract.ts';
 
-export type { Act, Asked, Ci, CiWait, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red, RejudgeAct, RejudgeRead };
+export type { Act, Asked, Ci, CiWait, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red, RejudgeAct, RejudgeRead, Said };
 
 /**
  * Whether the step has reached a condition: it is checking its try, a check of it waits on the condition, and every check listed before
@@ -112,3 +115,18 @@ export const waitState: WaitState = (ci, started) => {
   if (ci !== 'pending') return 'Expected';
   return started.some((one) => one) ? 'Running' : 'Queued';
 };
+
+/**
+ * Whether a condition is written: nothing is served of it, or what is served says another thing or offers other fixes.
+ * @param was What the api serves of the condition for the try; undefined where it serves none.
+ * @param said What the program is about to write.
+ * @param sameRemedies Whether the fixes served are the ones about to be written, none on either side being the same.
+ */
+export const writeDue: WriteDue = (was, said, sameRemedies) =>
+  was === undefined ||
+  !sameRemedies ||
+  was.status !== said.status ||
+  (was.reason ?? '') !== (said.reason ?? '') ||
+  (was.message ?? '') !== (said.message ?? '') ||
+  (was.subject ?? '') !== (said.subject ?? '') ||
+  (was.link ?? '') !== (said.link ?? '');

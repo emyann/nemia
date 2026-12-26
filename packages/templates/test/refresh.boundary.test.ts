@@ -18,7 +18,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { gitIn, tip as tipIn } from './origin.ts';
+import { commandsOf, gitIn, tip as tipIn } from './origin.ts';
 import {
   BASE_RULE,
   DERIVED,
@@ -91,7 +91,7 @@ const stateOf = (r: Ran) => [written(r).status, written(r).reason];
 function untouched(w: World, r: Ran) {
   assert.deepEqual(stateOf(r), ['False', 'RefreshRefused']);
   assert.equal(written(r).unblock, 'person', 'the land step is a wait node: no try of it mends a refresh');
-  assert.match(written(r).message, /nemia retry r-1 land --recheck/);
+  assert.ok(commandsOf(written(r)).includes('nemia retry r-1 land --recheck'), 'its fixes end with the recheck');
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
@@ -260,6 +260,13 @@ test('with no worktree holding the branch, the install runs in the scratch one, 
   assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [w.runs[RUN].tip, w.moved]);
   assert.equal(gitIn(w.repo, 'worktree', 'list', '--porcelain').match(/^worktree /gm)?.length, 1, 'the scratch worktree is gone');
+
+  const fails = world('derived');
+  const refused = JSON.stringify(written(turn(fails, given(commands(fails).cut, installs(fails).fails), true)).remedies);
+  assert.ok(
+    refused.includes(`a checkout of \`${RESULT}\``) && !refused.includes('nemia-refresh-'),
+    `sent to a folder that is gone: ${refused}`,
+  );
 });
 
 test('a branch that holds the base runs no install, and the turn is given', () => {
@@ -344,5 +351,6 @@ test("a merge the verb refuses to ask is a person's: False, with the verb's word
   const r = turn(w, { ...given(commands(w).cut), refused: 'it merges cleanly' });
   const said = written(r);
   assert.deepEqual([said.status, said.reason, said.unblock], ['False', 'RefreshRefused', 'person']);
-  assert.ok(said.message.includes('it merges cleanly') && said.message.includes('nemia retry r-1 land --recheck'), said.message);
+  assert.ok(said.message.includes('it merges cleanly'), said.message);
+  assert.ok(commandsOf(said).includes('nemia retry r-1 land --recheck'));
 });

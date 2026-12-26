@@ -8,6 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { Remedy } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { type Called, type Gh, type Rule, bareOrigin, ghIn, gitIn } from './origin.ts';
 
@@ -52,7 +53,14 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
 `;
 
 /** A condition as the api serves it for a try. */
-export type Served = { status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string; subject?: string; link?: string };
+export type Served = {
+  status?: 'True' | 'False' | 'Unknown';
+  message?: string;
+  reason?: string;
+  subject?: string;
+  link?: string;
+  remedies?: unknown[];
+};
 
 /** What a served run's land step shows: the conditions it waits on, each as served, none where the step does not wait on it. */
 export type Land = { turn?: Served; ci?: Served; landed?: Served; baseCi?: Served };
@@ -73,6 +81,7 @@ export type Ran = {
     reason: string | null;
     subject: string | null;
     link: string | null;
+    remedies: Remedy[] | null;
   }[];
   calls: Called[];
   /** The calls the program made of `nemia step` and `nemia refresh`, as typed after `nemia`. */
@@ -91,6 +100,7 @@ const waiting = (name: string, served?: Served) => ({
     reason: served?.reason ?? null,
     subject: served?.subject ?? null,
     link: served?.link ?? null,
+    ...(served?.remedies ? { remedies: served.remedies } : {}),
   },
 });
 
@@ -313,6 +323,7 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       reason: argv.includes('--reason') ? at('--reason') : null,
       subject: argv.includes('--subject') ? at('--subject') : null,
       link: argv.includes('--link') ? at('--link') : null,
+      remedies: argv.includes('--remedies') ? (JSON.parse(at('--remedies')) as Remedy[]) : null,
     };
   });
   const toNemia = (fs.existsSync(askedLog) ? fs.readFileSync(askedLog, 'utf8').split('\n').filter(Boolean) : []).map(

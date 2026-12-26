@@ -167,7 +167,7 @@ function Holding({ width, fixes }: Args & { width: number }) {
       <div data-width={width} style={{ width }} className="space-y-4">
         <Read />
         <RefusalBox
-          refusal={{ message: 'the upgrade needs a value for region', remedies: waysOut(fixes), remake }}
+          refusal={{ message: 'night-shift 2.1.0 needs a value for region. Nothing was written.', remedies: waysOut(fixes), remake }}
           not="Not previewed"
           namespace="night-shift"
           onDone={() => undefined}
@@ -213,10 +213,10 @@ export const LeadText: Story = {
   play: async ({ canvasElement }) => {
     for (const width of [360, 1000]) {
       const box = at(canvasElement, width);
-      const field = await within(box).findByRole('textbox', { name: 'region=text' });
+      const field = await within(box).findByRole('textbox', { name: 'region' });
       await expect(box.querySelector('[data-field-lead]')).toHaveTextContent('region=');
       await userEvent.type(field, 'eu');
-      await expect(within(box).getByText(/--set region=eu/)).toBeVisible();
+      await expect(box.querySelector('[data-fix-of="Set region"] [data-run-id]')).toHaveTextContent('--set region=eu');
       await expect(box.scrollWidth <= box.clientWidth, 'nothing scrolls sideways').toBe(true);
     }
     await userEvent.click(within(at(canvasElement, 360)).getByRole('button', { name: 'Set region' }));
@@ -240,7 +240,7 @@ export const PageOut: Story = {
   render: (args) => <Holding width={360} {...args} />,
   play: async ({ canvasElement }) => {
     const box = within(canvasElement);
-    await userEvent.type(await box.findByRole('textbox', { name: 'region=text' }), 'eu');
+    await userEvent.type(await box.findByRole('textbox', { name: 'region' }), 'eu');
     const [without, set] = [box.getByRole('button', { name: 'Go without audit' }), box.getByRole('button', { name: 'Set region' })];
     const before = reads;
     await userEvent.click(without);

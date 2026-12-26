@@ -246,31 +246,32 @@ export const filed: { body: unknown; previewed: unknown } = { body: null, previe
 /** An upgrade refused: the api's words, which say only why, and its ways out. */
 type Refused = { message: string; remedies: ReturnType<typeof waysOut> };
 
-/** What refuses a dry run, by what it asks; null where nothing does. */
-export type DryRefusal = (ask: FactoryUpgradeWrite) => Refused | null;
+/** What refuses a dry run, by what it asks and the factory it asks of; null where nothing does. */
+export type DryRefusal = (ask: FactoryUpgradeWrite, factory: string) => Refused | null;
 
-/** The way out `name`: the upgrade of `mill` previewed again with `args`. */
-const again = (name: string, args: Act['args']) =>
+/** The way out `name`: the upgrade of `factory` previewed again with `args`. */
+const again = (name: string, factory: string, args: Act['args']) =>
   ({
     name,
-    again: { command: 'factory upgrade', args: { factory: { value: 'mill' }, ...args, dryRun: { value: 'All' } } },
+    again: { command: 'factory upgrade', args: { factory: { value: factory }, ...args, dryRun: { value: 'All' } } },
   }) satisfies RefusalFix;
 
 /**
  * The api's upgrade endpoint for a story: the plan under `?dryRun=All`, the filing otherwise, whose body it keeps in `filed`.
  * @param plan What the dry run answers.
- * @param refusal What refuses the filing, the api's words alone or with their ways out; none files it.
+ * @param refusal What refuses the filing, the api's words alone or with their ways out, by the factory it names; none files it.
  * @param dry What refuses a dry run; none answers the plan to every one.
  */
-export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string | Refused, dry: DryRefusal = () => null) =>
-  http.post('/api/factories/:name/upgrade', async ({ request }) => {
+export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string | ((factory: string) => Refused), dry: DryRefusal = () => null) =>
+  http.post('/api/factories/:name/upgrade', async ({ request, params }) => {
+    const factory = String(params.name);
     const body = (await request.json()) as FactoryUpgradeWrite;
     if (new URL(request.url).searchParams.get('dryRun') === 'All') {
       filed.previewed = body;
-      const refused = dry(body);
+      const refused = dry(body, factory);
       if (refused === null) return HttpResponse.json(plan);
       const { message, remedies } = refused;
-      const details = { kind: 'Factory', name: plan.name, remedies };
+      const details = { kind: 'Factory', name: factory, remedies };
       return HttpResponse.json(
         { apiVersion: 'nemia/v1', kind: 'Status', status: 'Failure', reason: 'Invalid', message, code: 422, details },
         { status: 422 },
@@ -278,8 +279,8 @@ export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string | Refu
     }
     filed.body = body;
     if (refusal !== undefined) {
-      const { message, remedies } = typeof refusal === 'string' ? { message: refusal, remedies: [] } : refusal;
-      const details = { kind: 'Factory', name: plan.name, ...(remedies.length === 0 ? {} : { remedies }) };
+      const { message, remedies } = typeof refusal === 'string' ? { message: refusal, remedies: [] } : refusal(factory);
+      const details = { kind: 'Factory', name: factory, ...(remedies.length === 0 ? {} : { remedies }) };
       return HttpResponse.json(
         { apiVersion: 'nemia/v1', kind: 'Status', status: 'Failure', reason: 'Conflict', message, code: 409, details },
         { status: 409 },
@@ -295,16 +296,16 @@ export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string | Refu
     return HttpResponse.json(done);
   });
 
-/** The add-ons `mill` must also move, one by its name and one by its place, as an upgrade that moves them gives each. */
+/** The add-ons a factory of `mill` must also move, one by its name and one by its place, as an upgrade that moves them gives each. */
 export const MOVES = [{ name: 'night-shift' }, { path: '/srv/add-ons/weigh-twice' }];
 
 /** The refusal of an upgrade of `mill` whose add-ons only have to move, until it asks both. */
-export const BEHIND: DryRefusal = ({ addOns = [] }) => {
+export const BEHIND: DryRefusal = ({ addOns = [] }, factory) => {
   const asked = addOns.map((one) => JSON.stringify(one));
   if (MOVES.every((one) => asked.includes(JSON.stringify(one)))) return null;
   return {
-    message: 'mill has add-ons at other versions: night-shift 1.0.0 → 2.2.0, weigh-twice 2.0.0 → 2.2.0. Nothing was written.',
-    remedies: waysOut([again('Move the add-ons too', { addOns: { value: ['night-shift', '/srv/add-ons/weigh-twice'] } })]),
+    message: `${factory} has add-ons at other versions: night-shift 1.0.0 → 2.2.0, weigh-twice 2.0.0 → 2.2.0. Nothing was written.`,
+    remedies: waysOut([again('Move the add-ons too', factory, { addOns: { value: ['night-shift', '/srv/add-ons/weigh-twice'] } })]),
   };
 };
 
@@ -318,39 +319,40 @@ export const PLANNED_MOVES = [
 export const MOVED = upgradePlan({ addOns: PLANNED_MOVES });
 
 /** The refusal of an upgrade of `mill` with an add-on no move settles, until it goes without it. */
-export const STUCK: DryRefusal = ({ detach = [] }) =>
+export const STUCK: DryRefusal = ({ detach = [] }, factory) =>
   detach.includes('night-shift')
     ? null
     : {
         message: 'The add-on night-shift 1.0.0 cannot be read at /srv/add-ons/night-shift. Nothing was written.',
         remedies: waysOut([
           { name: 'Put night-shift back', hint: 'Put the add-on night-shift 1.0.0 back at /srv/add-ons/night-shift, then try again.' },
-          again('Go without night-shift', { detach: { value: ['night-shift'] } }),
+          again('Go without night-shift', factory, { detach: { value: ['night-shift'] } }),
         ]),
       };
 
 /** The settings `mill` 2.1.0 requires with no default, one to fill and one to choose, and the way out that sets each. */
 const REQUIRED = {
-  region: again('Set region', { sets: { open: 'text', before: 'region=' } }),
-  nightly: again('Set nightly', { sets: { choice: ['true', 'false'], before: 'nightly=' } }),
+  region: (factory: string) => again('Set region', factory, { sets: { open: 'text', before: 'region=' } }),
+  nightly: (factory: string) => again('Set nightly', factory, { sets: { choice: ['true', 'false'], before: 'nightly=' } }),
 };
 
 /** The refusal of an upgrade of `mill` that gives no value for a setting it requires, until each has one. */
-export const UNSET: DryRefusal = ({ sets = [] }) => {
+export const UNSET: DryRefusal = ({ sets = [] }, factory) => {
   const unset = Object.entries(REQUIRED).filter(([key]) => !sets.some((one) => one.startsWith(`${key}=`)));
   if (unset.length === 0) return null;
   return {
     message: `mill 2.1.0 needs a value for ${unset.map(([key]) => key).join(' and ')}. Nothing was written.`,
-    remedies: waysOut(unset.map(([, fix]) => fix)),
+    remedies: waysOut(unset.map(([, fix]) => fix(factory))),
   };
 };
 
 /** The refusal of a filing whose plan has moved since its preview. */
-export const STALE: Refused = {
-  message: 'What the upgrade of mill would change has moved since its preview. Nothing was written.',
-  remedies: waysOut([again('Preview it', {})]),
-};
+export const STALE = (factory: string) =>
+  ({
+    message: `What the upgrade of ${factory} would change has moved since its preview. Nothing was written.`,
+    remedies: waysOut([again('Preview it', factory, {})]),
+  }) satisfies Refused;
 
-/** What the `Applied` condition of `mill` says where only its add-ons have other versions. */
+/** What the `Applied` condition of the factory made from `mill` says where only its add-ons have other versions. */
 export const DRIFT =
-  "mill's add-ons have other versions: night-shift 1.0.0 → 2.2.0. Its runs go on as they are. Preview the upgrade in the factory's settings, or with nemia factory upgrade mill --add-on night-shift --dry-run.";
+  `${FACTORY}'s add-ons have other versions: night-shift 1.0.0 → 2.2.0. Its runs go on as they are. Preview the upgrade in the factory's settings, or with nemia factory upgrade ${FACTORY} --add-on night-shift --dry-run.`;

@@ -32,6 +32,9 @@ const labelOf = (key: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+/** The label of a blank: the key its text ahead names (`region=` as `region`), or else its own key in words. */
+const blankLabel = (before: string | undefined, key: string) => before?.replace(/[\s=:]+$/, '') ?? labelOf(key);
+
 /** What the caller may do of each command, before and after the roles are read, and the roles that would let them do what they may not. */
 function maySaid(
   acts: Commands['acts'],
@@ -59,7 +62,7 @@ function Blanks({ filled, given, onGiven }: { filled: readonly Pick<Filled, 'bla
         return 'choice' in blank ? (
           <CutSelect
             key={at}
-            label={blank.before?.replace(/[\s=:]+$/, '') ?? labelOf(blank.key)}
+            label={blankLabel(blank.before, blank.key)}
             choices={blank.choice.map((one) => ({ id: String(one), label: String(one) }))}
             value={given[at] ?? ''}
             onChange={set}
@@ -69,7 +72,7 @@ function Blanks({ filled, given, onGiven }: { filled: readonly Pick<Filled, 'bla
         ) : (
           <CutTextField
             key={at}
-            label={blank.before === undefined ? labelOf(blank.open) : `${blank.before}${blank.open}`}
+            label={blankLabel(blank.before, blank.open)}
             lead={blank.before}
             value={given[at] ?? ''}
             onChange={set}
@@ -117,11 +120,11 @@ function Lines({
   );
 }
 
-/** A fix with no press: a hint with its link, or commands that are a record or are typed. */
-function Said({ fix, note }: { fix: Fix; note?: string }) {
+/** A fix with no press: a hint with its link, or commands that are a record or are typed, its name a heading at `level`. */
+function Said({ fix, note, level }: { fix: Fix; note?: string; level: 'h3' | 'h4' }) {
   return (
     <div className={FIX}>
-      <Title size="small" component="h4" className="m-0 break-words">
+      <Title size="small" component={level} className="m-0 break-words">
         {fix.name}
       </Title>
       {'hint' in fix ? (
@@ -212,7 +215,7 @@ function Runs({ fix, press, filledPress, roles, out, last, onOut }: PressedProps
     out: out || pending,
     filled: commands.every((one) => one.request !== null) && again?.picked !== null,
   });
-  if (stand === 'typed') return <Said fix={fix} note={FIXES.terminal} />;
+  if (stand === 'typed') return <Said fix={fix} note={FIXES.terminal} level="h3" />;
   return (
     <form
       className={FIX}
@@ -325,7 +328,7 @@ export function Blocked({ blocker, press }: { blocker: Blocking; press?: Blocked
                   onOut={(isOut) => onOut(at, isOut)}
                 />
               ) : (
-                <Said fix={fix} />
+                <Said fix={fix} level={pressed ? 'h3' : 'h4'} />
               )}
             </li>
           ))}

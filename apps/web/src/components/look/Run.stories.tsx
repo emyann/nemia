@@ -259,11 +259,11 @@ const actionRow = (four: keyof typeof TARGET_RUNS, verb: string, width: number) 
     },
   }) satisfies Story;
 
-/** A quick run's short graph, its Approve under it, in a narrow column. */
-export const ActionRowShortNarrow: Story = actionRow('vqvd', 'Approve', 360);
+/** A quick run's short graph, its Fix it under it and why it waits kept beside its clock, in a narrow column. */
+export const ActionRowShortNarrow: Story = actionRow('vqvd', 'Fix it', 360);
 
-/** A quick run's short graph, its Approve under it at the right, in a wide column. */
-export const ActionRowShortWide: Story = actionRow('vqvd', 'Approve', 720);
+/** A quick run's short graph, its Fix it under it at the right, in a wide column. */
+export const ActionRowShortWide: Story = actionRow('vqvd', 'Fix it', 720);
 
 /** A build's long graph, its Answer under it, in a narrow column. */
 export const ActionRowLongNarrow: Story = actionRow('72wy', 'Answer', 360);

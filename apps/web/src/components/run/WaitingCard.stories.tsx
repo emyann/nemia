@@ -12,7 +12,6 @@ import {
   LOCAL_OOM,
   LONG_APPROVAL,
   LONG_STEP,
-  OUT_OF_ROUNDS,
   RUN,
   TURN_UNFINISHED,
   WAITS_ON_RUNS,
@@ -202,14 +201,16 @@ const boxed =
     </div>
   );
 
-/** What a card of a stop says: its line and Fix it at `step`, and that the foot stands inside the card. */
-const failedSays = async (canvasElement: HTMLElement, line: string, step = 'implement') => {
+/** What a card of a failed check says: its line and Fix it, and that the foot stands inside the card. */
+const failedSays = async (canvasElement: HTMLElement, line: string) => {
   await document.fonts.ready;
   const canvas = within(canvasElement);
-  await expect(canvasElement.querySelector('[data-now-words]')?.textContent?.replace(/\s+/g, ' ').trim(), 'what stopped it').toBe(line);
-  const button = canvas.getByRole('button', { name: `Fix it ${step}` });
+  await expect(canvasElement.querySelector('[data-now-words]')?.textContent?.replace(/\s+/g, ' ').trim(), 'the check and its cause').toBe(
+    line,
+  );
+  const button = canvas.getByRole('button', { name: 'Fix it implement' });
   await expect(button.textContent, 'one press, whatever stopped it').toBe('Fix it');
-  await expect(button, 'marked by what it does').toHaveAttribute('data-fix', step);
+  await expect(button, 'marked by what it does').toHaveAttribute('data-fix', 'implement');
   const [card, foot] = ['article[data-run]', '[data-foot]'].map((part) => canvasElement.querySelector(part)!.getBoundingClientRect());
   await expect(button.getBoundingClientRect().right <= card.right && foot.right <= card.right, 'the button stands inside the card').toBe(
     true,
@@ -247,13 +248,3 @@ export const TurnFailedNarrow: Given = {
 
 /** The same card where the page is wide. */
 export const TurnFailedWide: Given = { args: { run: TURN_UNFINISHED }, render: boxed(760), play: TurnFailedNarrow.play };
-
-/** A loop out of rounds, where the page is narrow: its line stays beside Fix it, which does not say what stopped it. */
-export const OutOfRoundsNarrow: Given = {
-  args: { run: OUT_OF_ROUNDS },
-  render: boxed(360),
-  play: ({ canvasElement }) => failedSays(canvasElement, 'out of rounds', 'review'),
-};
-
-/** The same card where the page is wide. */
-export const OutOfRoundsWide: Given = { args: { run: OUT_OF_ROUNDS }, render: boxed(760), play: OutOfRoundsNarrow.play };

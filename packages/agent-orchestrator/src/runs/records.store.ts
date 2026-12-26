@@ -73,7 +73,7 @@ import type { RunId } from '../record/record.model.ts';
 import { runKey, RUN_MARKERS } from './run-keys.ts';
 import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
-import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, type AskRow } from './rows.store.ts';
+import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, standsAt, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
 import { DUTIES_OF, dutiesFrom, dutiesMadeIn } from './duties.store.ts';
@@ -701,7 +701,8 @@ const id = (run: Run) => run.id;
 /**
  * A person's ask written at its name in `open`, the run's pruned mark taken back with it where it says so; an ask already there answered
  * with why it is no ask of its kind, if it is not. One that takes no mark back is not written where the run carries one now, read in the
- * same transaction: the mark was put after the verb read the run, and no pass honours an ask under it.
+ * same transaction: the mark was put after the verb read the run, and no pass honours an ask under it. One judged at a stamp is not
+ * written once the run has moved from it, read there too: what it was judged on, a step waiting at its gate, may be over.
  */
 function askWrittenBy(open: Opened) {
   const method: Shape['asks']['write'] = (id, person) =>
@@ -722,6 +723,8 @@ function askWrittenBy(open: Opened) {
             );
             if (there === undefined && !person.unprune && (yield* pruneStandsIn(tx, id)))
               return { written: false, where: key, stray: null, pruned: true } satisfies AskWritten;
+            if (there === undefined && person.stamp !== undefined && !(yield* standsAt(tx, id, person.stamp)))
+              return { written: false, where: key, stray: null, moved: true } satisfies AskWritten;
             const hold = person.of === 'gate' && there === undefined ? person.hold : undefined;
             if (hold !== undefined && (yield* holdPutIn(tx, id, hold, person.unprune)) === null)
               return { written: false, where: key, stray: null, unheld: true } satisfies AskWritten;

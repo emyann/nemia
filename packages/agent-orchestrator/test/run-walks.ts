@@ -866,6 +866,20 @@ const ASK_WALKS: Record<string, Walk[]> = {
       },
       says: [...ASKS.map(() => [true, true, false, true, null]), [true]],
     },
+    {
+      name: 'an ask judged at a stamp is not written once the run has moved from it, and is at the stamp the run has',
+      walk: ({ door }) => {
+        const run = made(door, 'w-write-stamp');
+        const then = done(door.runs.stamp(idOf(run.id)));
+        act(door.runs.rewrite({ ...run, brief: 'moved on' }));
+        const late = done(door.asks.write(idOf(run.id), { ...ASKS[0].asked, stamp: then }));
+        const held = done(door.asks.held(idOf(run.id), { of: 'try', step: 'implement', n: 2 }));
+        const now = done(door.runs.stamp(idOf(run.id)));
+        const given = done(door.asks.write(idOf(run.id), { ...ASKS[0].asked, stamp: now }));
+        return [late.written, !late.written && late.moved, held, given.written];
+      },
+      says: [false, true, 'none', true],
+    },
   ],
   'asks.where': [
     {

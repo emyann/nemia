@@ -7,9 +7,9 @@ import { StepRows } from './StepRows';
 import { Receipts } from './Receipts';
 import { FirstHint } from '../welcome/FirstHint';
 import { readGone } from '@/lib/api/gone';
-import { useRunView, type RunDetail } from '@/lib/runView';
+import { useChosenTries, useRunView, type RunDetail } from '@/lib/runView';
 import { titleOf } from '@/lib/factory';
-import { factoryLevel, runLevel, runsLevel, Trail } from '../nav/Trail';
+import { factoryLevel, runLevel, runsLevel, stepLevel, Trail } from '../nav/Trail';
 import { seatFactory } from '../nav/nav';
 import { useSeat } from '../nav/useSeat';
 import { GraphMark, pressStep } from '../look';
@@ -102,17 +102,29 @@ export function RunOverview({ run }: { run: RunDetail }) {
 
 /**
  * Where a run's page, or one of its steps', is: its factory where the page sits under one, the runs, the run `runId` by its `name` (its
- * id while it is still read, or where it is gone), and the `step` whose page this is, none on the run's own.
+ * id while it is still read, or where it is gone), and the `step` whose page this is, none on the run's own; or, on the page of that step's
+ * `session`, the step, its link keeping the try the address shows, and the session last.
  */
-export function RunTrail({ runId, name = runId, step }: { runId: string; name?: string; step?: string }) {
+export function RunTrail({
+  runId,
+  name = runId,
+  step,
+  session = false,
+}: {
+  runId: string;
+  name?: string;
+  step?: string;
+  session?: boolean;
+}) {
   const factory = seatFactory(useSeat());
+  const tries = useChosenTries();
   return (
     <Trail
       levels={[
         ...factoryLevel(factory),
         runsLevel(factory),
         step === undefined ? { name } : runLevel(factory, runId, name),
-        ...(step === undefined ? [] : [{ name: step }]),
+        ...(step === undefined ? [] : session ? [stepLevel(factory, runId, step, tries), { name: 'Session' }] : [{ name: step }]),
       ]}
     />
   );

@@ -287,6 +287,12 @@ const asksOf = (judged: RunReading['judged'], name: string) => {
   return asks ? { asks } : {};
 };
 
+/** What a step says of its run's routing, as the step serves it (`route`); nothing for a step that says none. */
+const routeOf = (judged: RunReading['judged'], name: string) => {
+  const route = judged.routes.get(name);
+  return route === undefined ? {} : { route };
+};
+
 /** Where a part stands for its join, in the served word. */
 const partStandingOf = ({ standing }: JoinPart) => {
   const over: PartStandingWord = standing.kind === 'released' && standing.by === 'hand' ? 'released' : 'succeeded';
@@ -378,6 +384,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     ...stepSaid(judged, name),
     status: stepWord(at, name),
     ...sentOf(run.steps[name]?.sent),
+    ...routeOf(judged, name),
     ...joinOf(run, name),
     current: latest ? tryShort(latest) : null,
     filed: filedIn(filedOf(run.steps[name], views, yield* StoreRoot)),

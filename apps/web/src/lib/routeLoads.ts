@@ -3,6 +3,7 @@
  * and `validateSearch` are in the board's first load, and a page's file is not. They import no component.
  */
 import type { QueryClient } from '@tanstack/react-query';
+import { redirect } from '@tanstack/react-router';
 import { agentQuery, agentsQuery, customInstructionsQuery, factoryAgentsQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import { ensured } from '@/lib/ensured';
@@ -12,10 +13,11 @@ import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { skillsQuery } from '@/lib/api/skills';
 import { storeQuery } from '@/lib/api/store';
 import { workflowsQuery, type PagePlace } from '@/lib/api/workflows';
-import { definitionSearch } from '@/lib/factoryAddress';
+import { definitionSearch, objectHome } from '@/lib/factoryAddress';
 import { pagePlaceOf } from '@/lib/factories';
 import { trailOf } from '@/lib/finished';
 import { loadWorkflowsIn } from '@/lib/placed';
+import { loadRun } from '@/lib/runView';
 import { STATS_TABS, type StatsTab } from '@/lib/stats';
 
 /** What the runs page reads of its address: the factory its path names, none for every factory's, its trail and its label selector. */
@@ -36,6 +38,27 @@ export const loadRuns = (client: QueryClient, at: RunsAt, firstPage: () => never
       throw error;
     }),
   ]);
+
+/**
+ * What the page of a run's step, or of that step's session, loads before it draws: its run (`loadRun`). A run of another factory than the
+ * address names is loaded again at the address it belongs at (`objectHome`), the search kept, so `?try=` survives it.
+ * @param client The board's query client.
+ * @param at The run, the step and the factory the address names, none at the store's level.
+ * @param search The address's search, as it is written there.
+ * @param page Which of the step's pages the address is.
+ */
+export const loadStepPage = async (
+  client: QueryClient,
+  at: { runId: string; step: string; factory?: string },
+  search: string,
+  page: 'step' | 'session',
+) => {
+  const loaded = await loadRun(client, at.runId);
+  const step = `/runs/${encodeURIComponent(at.runId)}/steps/${encodeURIComponent(at.step)}`;
+  const home = loaded.gone ? undefined : objectHome(page === 'session' ? `${step}/session` : step, loaded.namespace, at.factory);
+  if (home) throw redirect({ href: `${home}${search}`, replace: true });
+  return loaded;
+};
 
 /**
  * What the Agents page loads before it draws: your agents and your folders, and the skills, which it draws once they come.

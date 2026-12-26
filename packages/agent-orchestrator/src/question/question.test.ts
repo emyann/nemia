@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { closeoutSchemaOf, looseAt, parseCloseout } from '../closeout/closeout.ts';
 import {
   answerRefusal,
+  answersInOrder,
   answerText,
   approvedAnswerText,
   askedQuestions,
@@ -310,6 +311,17 @@ describe('answerRefusal', () => {
   ];
   for (const [name, questions, answers, facts, instead] of rows)
     test(name, () => namesFor(name, answerRefusal(questions, answers, instead), ...facts));
+});
+
+test('answersInOrder: one a question in the order asked, own words trimmed and left out where blank, `none` only where true', () => {
+  const answers: Answer[] = [
+    { question: where.title, chose: [], own: '  Neither, yet. ', none: true },
+    { question: cut.title, chose: ['a'], own: '  ', none: false },
+  ];
+  assert.deepEqual(answersInOrder([cut, where], answers), [
+    { question: cut.title, chose: ['a'] },
+    { question: where.title, chose: [], own: 'Neither, yet.', none: true },
+  ]);
 });
 
 describe('answerText and approvedAnswerText', () => {

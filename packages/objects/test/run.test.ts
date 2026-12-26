@@ -22,6 +22,7 @@ import {
   RunStepStatus,
   RunTimeline,
   StepCheck,
+  StepRoute,
   StepTries,
   WAIT_ON,
 } from 'objects';
@@ -398,4 +399,20 @@ test('a run at a join serves how far it is and each part by its run, at the step
   assert.deepEqual(Schema.encodeSync(Run)(Schema.decodeUnknownSync(Run)(joined)), joined);
   const unsaid = { ...joined.status, joining: { ...joined.status.joining, asking: 'r-web' } };
   assert.throws(() => Schema.decodeUnknownSync(Run)({ ...joined, status: unsaid }));
+});
+
+test("a step's route is one of its three kinds, each with its own fields; another kind, or a taken route with nobody named, is refused", () => {
+  const read = Schema.decodeUnknownSync(StepRoute);
+  for (const route of [
+    { kind: 'took', route: 'web', by: 'table' },
+    { kind: 'proposes', route: 'web', by: 'person' },
+    { kind: 'skipped', condition: 'triage', route: 'web' },
+  ])
+    assert.deepEqual(read(route), route);
+  for (const route of [
+    { kind: 'sent', route: 'web', by: 'table' },
+    { kind: 'took', route: 'web' },
+    { kind: 'took', route: 'web', by: 'agent' },
+  ])
+    assert.throws(() => read(route), JSON.stringify(route));
 });

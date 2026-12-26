@@ -1,4 +1,5 @@
 import { linkOptions, useRouter } from '@tanstack/react-router';
+import { stepLink } from '@/lib/factoryAddress';
 import { Breadcrumb, Breadcrumbs } from '../ui/ds';
 
 /** Where a level of a trail leads, as `linkOptions` gives a link: a route, its params, its search and its hash. */
@@ -68,6 +69,19 @@ export const runLevel = (factory: string | undefined, runId: string, name: strin
     factory === undefined
       ? linkOptions({ to: '/runs/$runId', params: { runId } })
       : linkOptions({ to: '/factories/$factory/runs/$runId', params: { factory, runId } }),
+});
+
+/**
+ * The level of a run's step, by its name, leading to its page (`stepLink`).
+ *
+ * @param factory the factory the page sits in, none at the store's level
+ * @param runId the run's id
+ * @param step the step's name
+ * @param tries the try each step shows, as the address names it, kept in the link; none where it names none
+ */
+export const stepLevel = (factory: string | undefined, runId: string, step: string, tries: string | undefined) => ({
+  name: step,
+  to: stepLink(factory, runId, step, tries),
 });
 
 /**

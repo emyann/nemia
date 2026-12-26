@@ -265,7 +265,7 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that face too, is one more.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 371, effect: 15 },
+  'agent-orchestrator/run': { all: 372, effect: 15 },
   'agent-orchestrator/workflow': { all: 297, effect: 15 },
 };
 

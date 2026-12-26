@@ -61,6 +61,22 @@ describe('the adapters read a run as served into what the contracted functions t
     assert.deepEqual(rowsOf(rowNodesOf(HANDS_ON)).folded, [], 'a node that sent has a row of its own');
   });
 
+  test('a condition is the result line’s route, and its row’s fact, where its table answered; not where a judge did', () => {
+    const [first] = MERGED.steps;
+    const routedBy = (by: 'table' | 'judge') =>
+      ({
+        ...MERGED,
+        graph: { ...MERGED.graph, nodes: [{ name: 'triage', kind: 'condition' }] },
+        steps: [first, { ...stepIn(MERGED, 'approve-candidates'), name: 'triage', route: { kind: 'took', route: 'web', by } }],
+      }) satisfies RunDetail;
+    const said = (run: RunDetail) => [
+      resultNodesOf(run).find((n) => n.name === 'triage')?.routed,
+      factNodeOf(run, stepIn(run, 'triage')).routed,
+    ];
+    assert.deepEqual(said(routedBy('table')), ['triage', 'web']);
+    assert.deepEqual(said(routedBy('judge')), [null, null]);
+  });
+
   test('an intake that ends on its closeout: what it made, with no route and nothing sent', () => {
     assert.deepEqual(resultSourceOf(resultNodesOf(ENDS_ON_ITS_CLOSEOUT)), { kind: 'made', step: 'intake', route: null });
     assert.equal(factNodeOf(ENDS_ON_ITS_CLOSEOUT, stepIn(ENDS_ON_ITS_CLOSEOUT, 'intake')).made, 'intent');

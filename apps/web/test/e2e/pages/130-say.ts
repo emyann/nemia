@@ -9,17 +9,17 @@ import { heard, OUT, store, taskJournalWritten, taskJournalAppended, taskJournal
 
 export default {
   /**
-   * The steering channel: words said to draft's running session from its page go through the api to the session's say file and onto its
-   * record, where the step's detail reads them back. In a page of its own whose one refusal is the point, words sent after the
-   * session ended while the page still shows it running are refused in the package's words under the composer, which keeps them to send
-   * again, and nothing is said or journalled. The page follows a live session, whose stream never finishes (`follows`). It takes its
-   * writes back, draft's task journal,
-   * the engine's feed, its conversation and its run file as seeded, at work and told nothing, so each page after it, in either theme,
-   * reads the store as it was: the session's end goes on the feed as the runtime writes it, and the feed cut back empties the api's memo of
-   * runs at rest; its run file says it completed, which ends its follow, and the workflow feed says the step settled.
+   * The steering channel: words said to draft's running session from its session's page go through the api to the session's say file
+   * and onto its record, where the detail on the step's own page, a press away and back, reads them. In a page of its own whose one
+   * refusal is the point, words sent after the session ended while the page still shows it running are refused in the package's words
+   * under the composer, which keeps them to send again, and nothing is said or journalled. The page follows a live session, whose
+   * stream never finishes (`follows`). It takes its writes back, draft's task journal, the engine's feed, its conversation and its run
+   * file as seeded, at work and told nothing, so each page after it, in either theme, reads the store as it was: the session's end goes
+   * on the feed as the runtime writes it, and the feed cut back empties the api's memo of runs at rest; its run file says it completed,
+   * which ends its follow, and the workflow feed says the step settled.
    */
   name: 'say',
-  route: `/runs/${SAYING.run}/steps/${SAYING.step}`,
+  route: `/runs/${SAYING.run}/steps/${SAYING.step}/session`,
   follows: true,
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;
@@ -34,8 +34,11 @@ export default {
     const fieldOf = (p: Page) => boxOf(p).getByRole('textbox', { name: 'Message' });
     const sendOf = (p: Page) => boxOf(p).getByRole('button', { name: 'Send' });
     try {
-      const top = page.locator('header[aria-label="The step"]');
-      await expectVisible(top.getByRole('heading', { level: 1, name: SAYING.step, exact: true }), 'the page is headed by the step');
+      const top = page.locator('header[aria-label="The session"]');
+      await expectVisible(
+        top.getByRole('heading', { level: 1, name: `${SAYING.step}’s session`, exact: true }),
+        'the page is headed by the session',
+      );
       await expectVisible(top.locator('[data-following]'), 'a session in flight is followed live');
       const talk = page.getByRole('log', { name: "The step's conversation" });
       await expectVisible(talk.locator('[data-session-bubble="agent"]', { hasText: SAYING.line }), "the session's words so far");
@@ -117,14 +120,18 @@ export default {
       );
       await expectCount(talk.getByText(SAYING.words, { exact: true }), 1, 'the words are drawn once');
       if ((await fieldOf(page).inputValue()) !== '') throw new Refused('the box is emptied once the words are said');
+      await settled(page);
+      await photograph(page, path.join(OUT, `say-said-${await themeOf(page)}.png`), { fullPage: true });
+
+      await page.goto(new URL(`/runs/${SAYING.run}/steps/${SAYING.step}`, page.url()).href, { waitUntil: 'load' });
       const detail = await openFold(await openedPart(page, SAYING.step), 'detail');
       await expectVisible(
         detail.locator('[data-note]', { hasText: 'said to 1×' }),
         "the step's note, in its part's detail, says it was said to, in wf get runs's words",
       );
-
-      await settled(page);
-      await photograph(page, path.join(OUT, `say-said-${await themeOf(page)}.png`), { fullPage: true });
+      await page.getByRole('link', { name: 'Open the session', exact: true }).click();
+      await expectVisible(told, 'back on its page, the session still holds the words');
+      await expectCount(talk.getByText(SAYING.words, { exact: true }), 1, 'drawn once');
 
       const refused = await page.context().newPage();
       try {

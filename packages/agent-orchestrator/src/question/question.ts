@@ -423,6 +423,22 @@ function answerBlocks(asked: readonly Question[], answers: readonly Answer[], no
 }
 
 /**
+ * `answers` to `asked`, which `answerRefusal` let through, as an approval records them: one for each question in the order asked, the
+ * labels as chosen, the person's own words trimmed and left out where blank, and `none` only where it is true.
+ * @param asked The questions asked, in the order asked.
+ * @param answers The person's answers, each naming its question by title.
+ */
+export const answersInOrder = (asked: readonly Question[], answers: readonly Answer[]) =>
+  asked.flatMap((q) => {
+    const a = answers.find((one) => one.question === q.title);
+    if (a === undefined) return [];
+    const own = a.own?.trim();
+    return [
+      { question: a.question, chose: [...a.chose], ...(own ? { own } : {}), ...(a.none === true ? { none: true } : {}) } satisfies Answer,
+    ];
+  });
+
+/**
  * The words a step's next try reads for `answers` to `asked`, which `answerRefusal` let through: each question in the order asked, what was
  * chosen with what it means, and the person's own words; then `note`, when there is one; and last, who answered (`by`): the caller's actor,
  * or where the person answered in-process, on the board unless the terminal says otherwise.

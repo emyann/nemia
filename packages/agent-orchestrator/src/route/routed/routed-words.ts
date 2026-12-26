@@ -14,6 +14,10 @@ import { approvalOf } from '../../wait-point/wait-point.ts';
 import { noFileOwed } from '../../gate-files/gate-files.ts';
 import { downstreamOf } from '../../workspace/index.ts';
 import { nodeFate, tableRoute } from '../route.ts';
+import type { RouteAnswer } from '../../../contracts/step-route.contract.ts';
+
+/** What a condition answered: a route and who gave it, or `unsigned`, a table with no row for its producer's fact. */
+type Answered = ({ kind: 'route' } & RouteAnswer) | { kind: 'unsigned' };
 
 /**
  * Whether a condition's route is settled for the run: a node after it has been filed, or sent its card. Until then a table's copy on the
@@ -36,7 +40,9 @@ function tableRead(
   const [thing = '', ...field] = by.from.split('.');
   const producer = producerOf(steps, thing)?.name ?? thing;
   const said = satisfiesAfter(wordOf(producer)) ? closeoutOf(producer) : undefined;
-  return said ? tableRoute(by, routes, said.output?.[field.join('.')]) : undefined;
+  if (!said) return undefined;
+  const pick = tableRoute(by, routes, said.output?.[field.join('.')]);
+  return (pick.kind === 'route' ? { kind: 'route', route: pick.route, by: 'table' } : pick) satisfies Answered;
 }
 
 /**
@@ -64,17 +70,14 @@ export function answeredRoute(
   const keeps = kept !== undefined && kept.try === tryOf(run, condition.name) && routes.includes(kept.route);
   const by = condition.route;
   if (keeps && (kept.by !== 'table' || by?.kind !== 'table' || routeSettled(condition, run, steps)))
-    return { kind: 'route', route: kept.route } satisfies { kind: 'route'; route: string } | { kind: 'unsigned' } | undefined;
+    return { kind: 'route', route: kept.route, by: kept.by } satisfies Answered;
   if (by?.kind === 'table')
-    return (tableRead(by, routes, closeoutOf, wordOf, steps) ?? (keeps ? { kind: 'route', route: kept.route } : undefined)) satisfies
-      | { kind: 'route'; route: string }
-      | { kind: 'unsigned' }
-      | undefined;
+    return (tableRead(by, routes, closeoutOf, wordOf, steps) ??
+      (keeps ? { kind: 'route', route: kept.route, by: kept.by } : undefined)) satisfies Answered | undefined;
   if (by !== undefined && satisfiesAfter(wordOf(condition.name))) {
     const route = closeoutOf(condition.name)?.output?.route;
-    return (typeof route === 'string' && routes.includes(route) ? { kind: 'route', route } : undefined) satisfies
-      | { kind: 'route'; route: string }
-      | { kind: 'unsigned' }
+    return (typeof route === 'string' && routes.includes(route) ? { kind: 'route', route, by: by.kind } : undefined) satisfies
+      | Answered
       | undefined;
   }
   return undefined;

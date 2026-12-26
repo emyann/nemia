@@ -216,7 +216,7 @@
     },
     {
       "term": "Approval",
-      "meaning": "a person's word on the try a step is on, said one way on the Run (`gate.approval`, `packages/objects/src/run.ts`): an approval at its gate, or, of a looping step out of rounds, its work accepted as it stands — both `nemia approve`.",
+      "meaning": "a person's word on the try a step is on, said one way on the Run (`gate.approval`, `packages/objects/src/run.ts`): an approval at its gate, or, of a looping step out of rounds, its work accepted as it stands — both `nemia approve`. One that answered the questions the step asked keeps the answers as data (`gate.approval.answers`, `GateAnswers`) and the person's note apart from them (`gate.approval.note`), beside the words they became (`message`); an approval given before answers were kept has neither.",
       "retired": [
         {
           "spelling": "accepted",
@@ -669,6 +669,11 @@
       "term": "Field shape",
       "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, changes for an applying node to carry out, asks of the person around its gate, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
       "type": "FieldShape"
+    },
+    {
+      "term": "Step route",
+      "meaning": "what a step says of its run's routing, as data beside its sentence (`route` on the step, `packages/objects/src/run-route.ts`), one of three kinds: `took`, the route a condition took; `proposes`, the one it takes once a person approves its gate; or `skipped`, on a node passed by, the condition before it and the route that condition took. The first two say who answered it (`by`): the condition's table, its script, its judge, or a person by hand (`nemia route`).",
+      "type": "StepRoute"
     },
     {
       "term": "Step ask",

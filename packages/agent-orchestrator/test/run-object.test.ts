@@ -36,6 +36,9 @@ import {
 import { tryShort } from '../src/object/run.verb.ts';
 import { Informer, informerMemo, passStarted } from '../src/rest/informer.verb.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
+import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
+import { runList } from '../src/run-list/run-list.verb.ts';
+import { runStatusesPassed } from '../src/run-status/run-status.verb.ts';
 import { SUMMARY_MAX, summaryLine } from '../src/closeout/envelope.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
 import { NotFound } from '../src/refusal/refusal.ts';
@@ -228,6 +231,72 @@ test('a run serves each handoff its steps read, so every consumes edge of its gr
   const edges = answer.status.graph.edges.flatMap((edge) => (edge.kind === 'consumes' ? [edge] : []));
   assert.ok(edges.length > 0);
   for (const edge of edges) assert.ok(served.get(edge.to)?.includes(edge.thing), `${edge.to} serves ${edge.thing}`);
+});
+
+test("a finished run serves each step's route read alone: its judgement let go, and its recorded status written before runs said it", async () => {
+  const dir = scratch('wf-run-object-route-');
+  const surface = {
+    type: 'object',
+    properties: { surface: { type: 'string', enum: ['web', 'docs'] } },
+    required: ['surface'],
+    additionalProperties: false,
+  };
+  const files: Record<string, string> = {
+    'WORKFLOW.md': '---\ndescription: A test workflow.\n---\n',
+    'plan.md': '---\nkind: step\nplace: git\nproduces: scope\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.schema.json': JSON.stringify(surface),
+    'triage.md':
+      '---\nkind: condition\nplace: git\nroutes: { build: ship, docs: write }\nroute: { from: scope.surface, table: { web: build, docs: docs } }\n---\nroute it\n',
+    'ship.md': '---\nkind: step\nplace: git\n---\nship it\n',
+    'write.md': '---\nkind: step\nplace: git\n---\nwrite it\n',
+  };
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+  const repo = scratch('wf-run-object-repo-');
+  stand().world.repository(repo, {});
+  const { id } = await runPlaced(startRun({ brief: 'object me', repo, workflowDir: dir }));
+  await advanced(id);
+  engine().settle(`${id}-plan`, 'succeeded', { closeout: { ...SIGNED, surface: 'web' } });
+  await advanced(id);
+  engine().settle(`${id}-ship`, 'succeeded', { closeout: SIGNED });
+  await advanced(id);
+
+  const memo = informerMemo();
+  passStarted(memo);
+  const readAlone = () => viaRoot(Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), Informer, memo));
+  const routesOf = (answer: { status: { steps: readonly { name: string; route?: unknown }[] } }) =>
+    Object.fromEntries(answer.status.steps.map((s) => [s.name, s.route]));
+  const routes = {
+    plan: undefined,
+    triage: { kind: 'took', route: 'build', by: 'table' },
+    ship: undefined,
+    write: { kind: 'skipped', condition: 'triage', route: 'build' },
+  };
+  const whole = await readAlone();
+  assert.ok(!('unjudged' in whole));
+  assert.equal(whole.status.phase, 'succeeded');
+  assert.deepEqual(routesOf(whole), routes);
+  memo.whole.clear();
+  const again = await readAlone();
+  assert.ok(!('unjudged' in again));
+  assert.deepEqual(routesOf(again), routes, 'judged again off the record once its judgement was let go');
+
+  const keyspace = await viaRoot(keyspaceAt(keyspaceFile(ROOT)));
+  await viaRoot(runStatusesPassed(e()));
+  const listed = async () => (await viaRoot(runList({}))).items.find((item) => item.metadata.name === id);
+  const today = await listed();
+  assert.ok(today);
+  assert.deepEqual(routesOf(today), routes, 'a list item recorded now says it too');
+  const recorded = await viaRoot(keyspace.rows.all<{ readonly status: string }>('SELECT status FROM runs WHERE name = ?', [id]));
+  const old = JSON.parse(recorded[0]?.status ?? '') as { status: { steps: { route?: unknown }[] } };
+  for (const step of old.status.steps) delete step.route;
+  await viaRoot(keyspace.within((tx) => tx.rows.run('UPDATE runs SET status = ? WHERE name = ?', [JSON.stringify(old), id])));
+  const before = await listed();
+  assert.ok(before, 'a status recorded before runs said it is an item still');
+  assert.ok(before.status.steps.every((s) => !('route' in s)));
+  Schema.decodeUnknownSync(RunObject.Run)(before);
+  const alone = await readAlone();
+  assert.ok(!('unjudged' in alone));
+  assert.deepEqual(routesOf(alone), routes);
 });
 
 test('a lane into a node that starts a run for each part says how many its maker listed, before the node acts and after', async () => {

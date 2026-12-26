@@ -15,7 +15,7 @@ import type {
   SpendShown,
   TookOf,
 } from '../../contracts/run-overview.contract.ts';
-import { routedOf } from './routing.ts';
+import { routeGiven } from './routing.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import { standsOf } from './runResult.ts';
 import { stepState } from './status.ts';
@@ -145,13 +145,12 @@ export function resultNodesOf(run: RunDetail) {
   const kinds = new Set(run.graph.nodes.filter((n) => n.kind === 'condition').map((n) => n.name));
   return run.steps.map((step) => {
     const done = doneIn(run, step);
-    const routed = routedOf(step.message);
     return {
       name: step.name,
       met: done ? metOf(step) : [],
       sent: step.sent !== undefined,
       made: done ? (step.spec?.produces ?? null) : null,
-      routed: kinds.has(step.name) && routed?.kind === 'routed' ? step.name : null,
+      routed: kinds.has(step.name) && routeGiven(step) !== null ? step.name : null,
     } satisfies ResultNode;
   });
 }
@@ -181,11 +180,10 @@ export function rowNodesOf(run: RunDetail) {
  */
 export function factNodeOf(run: RunDetail, step: StepView) {
   const state = stateOf(run, step);
-  const routed = routedOf(step.message);
   return {
     skipped: state === 'skipped',
     sent: sentKindOf(step),
-    routed: routed?.kind === 'routed' ? routed.route : null,
+    routed: routeGiven(step),
     met: metOf(step).length,
     made: doneIn(run, step) ? (step.spec?.produces ?? null) : null,
   } satisfies FactNode;

@@ -1,25 +1,29 @@
-import { machineBarOf, openedPart } from '../board.ts';
+import { machineBarOf, partOf } from '../board.ts';
 import { expectCount, expectInside, expectNone, expectTexts, expectVisible, Refused } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 
 export default {
   /**
-   * A settled step's session, read once, drawn by the one conversation family: its name and a link back to the run at the top, its part
-   * whole under it (its chip in the part's head), then the band that says nothing more arrives here, and the talk, the part and the talk
-   * scrolling together down to the machine bar at the window's foot — the brief folded to a line that opens, the calls and the thoughts
+   * A settled step's session, read once, drawn by the one conversation family: whose it is, a link back to the run
+   * and one to the step at the top, then the band that says nothing more arrives here, and the talk, which scrolls alone down to the
+   * machine bar at the window's foot — the brief folded to a line that opens, the calls and the thoughts
    * among them folded into one turn, the session's words from their markdown in the agent's bubble, a line the harness wrote on its own as
-   * a quiet marker, and the closeout's one line, which points up to what the step said in its part. The session has ended, so no composer
+   * a quiet marker, and the closeout's one line, which leads to what the step said in its part, on the step's own page, whose Open
+   * the session leads back. The session has ended, so no composer
    * is drawn at all: the band carries why, and where to go instead. Read back, the talk says so and a pill offers the way to the latest,
    * with no count: nothing of a step's session is counted unread. It is photographed from its start, scrolled up as a reader scrolls to it.
    */
   name: 'session',
-  route: `/runs/${FAKE.id}/steps/${SESSION.step}`,
+  route: `/runs/${FAKE.id}/steps/${SESSION.step}/session`,
   expect: async (page) => {
-    const top = page.locator('header[aria-label="The step"]');
-    await expectVisible(top.getByRole('heading', { level: 1, name: SESSION.step, exact: true }), 'the page is headed by the step');
-    const part = await openedPart(page, SESSION.step);
-    await expectVisible(part.locator('[data-step-tag]', { hasText: /^waiting$/i }), "the step's chip, in its part under the top");
+    const top = page.locator('header[aria-label="The session"]');
+    await expectVisible(
+      top.getByRole('heading', { level: 1, name: `${SESSION.step}’s session`, exact: true }),
+      'the page is headed by the session, and whose it is',
+    );
+    await expectVisible(top.getByRole('link', { name: 'Open the step', exact: true }), 'a way back to the step');
+    await expectCount(partOf(page, SESSION.step), 0, "the step's part is on the step's own page, not here");
     await expectVisible(top.locator(`a[href="/runs/${FAKE.id}"]`, { hasText: FAKE.title }), 'a link back to the run, by what it asked');
     await expectCount(top.locator('[data-following]'), 0, 'a settled task is read once, not followed');
 
@@ -33,11 +37,10 @@ export default {
       'with why, and where to go instead',
     );
     await expectCount(page.locator('[data-session-composer]'), 0, 'and no composer at all: the fact is said once, in one voice');
-    const scope = page.locator(`[data-step-scope="${SESSION.step}"]`);
-    const [box, foot] = [await scope.boundingBox(), { y: (await machineBarOf(page).boundingBox())?.y ?? 0 }];
+    const [box, foot] = [await talk.boundingBox(), { y: (await machineBarOf(page).boundingBox())?.y ?? 0 }];
     if (!box || Math.abs(box.y + box.height - foot.y) > 24) {
       throw new Refused(
-        `the part and the talk take the page's height down to the machine bar — they end at ${box ? Math.round(box.y + box.height) : 'nothing'} px, the bar starts at ${foot.y} px`,
+        `the talk takes the page's height down to the machine bar — it ends at ${box ? Math.round(box.y + box.height) : 'nothing'} px, the bar starts at ${foot.y} px`,
       );
     }
 
@@ -84,18 +87,6 @@ export default {
     const closeout = talk.locator('[data-session-closeout]');
     await expectVisible(closeout.locator('[data-session-outcome="blocked"]'), 'the closeout, named, with its outcome, on one line');
     await expectCount(closeout.getByText(SESSION.closeout.needs), 0, 'what it said is not drawn again in the talk');
-    await expectVisible(
-      part.locator('[data-part-said]').getByText(SESSION.closeout.needs),
-      'it is in the part above, what it needs said once',
-    );
-    await closeout.locator('[data-session-to-said]').click();
-    await expectNone(async () => {
-      const said = await part.locator('[data-part-said]').boundingBox();
-      const view = await scope.boundingBox();
-      return said && view && said.y >= view.y - 1 && said.y < view.y + view.height
-        ? null
-        : `it stands at ${said?.y}, the scroll at ${view?.y}`;
-    }, "the closeout's line scrolls up to what the step said");
     await expectCount(
       page.getByRole('link', { name: /Claude Code web/ }),
       0,
@@ -103,10 +94,27 @@ export default {
     );
     await expectCount(talk.locator('[data-session-message="told"]'), 0, 'nobody said anything to it: no turn of yours');
     await expectCount(
-      page.locator('main input:not([data-part-asks] *), main textarea:not([disabled]):not([data-part-asks] *)'),
+      page.locator('main input, main textarea'),
       0,
-      "nothing else to type into but the answer in what the step's part asks of you",
+      "nothing to type into: what the step asks of you is answered on the step's page",
     );
+
+    await closeout.locator('[data-session-to-said]').click();
+    await page.waitForURL((url) => url.pathname === `/runs/${FAKE.id}/steps/${SESSION.step}`);
+    const part = partOf(page, SESSION.step);
+    await expectVisible(
+      part.locator('[data-step-tag]', { hasText: /^waiting$/i }),
+      "the closeout leads to the step's page, its chip in its part",
+    );
+    const said = part.locator('[data-part-said]');
+    await expectVisible(said.getByText(SESSION.closeout.needs), 'where what it needs is said, once');
+    await expectNone(async () => {
+      const [at, bar] = [await said.boundingBox(), await machineBarOf(page).boundingBox()];
+      return at && bar && at.y >= 0 && at.y < bar.y ? null : `it stands at ${at?.y}, the machine bar at ${bar?.y}`;
+    }, 'at what the step said, in view');
+    await expectCount(talk, 0, 'the step’s page draws no conversation');
+    await page.getByRole('link', { name: 'Open the session', exact: true }).click();
+    await expectVisible(page.locator('[data-session-talk="latest"]'), 'its Open the session leads back, at the latest');
 
     const scrolled = () => talk.evaluate((element) => element.scrollTop);
     const toStart = async (why: string) => {

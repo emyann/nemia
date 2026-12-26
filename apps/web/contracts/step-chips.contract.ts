@@ -172,7 +172,7 @@ const stepTitleOfSpec = spec<(said: StepSaid) => string | null>({
       condition: ({ input: [said], output }) => said.summary !== null || said.session || output === said.message,
     },
     aSessionWithNoCloseoutHasNone: {
-      description: 'A step whose session has not signed off has no title but its name and its state',
+      description: 'A step with a session and no closeout has no title but its name and its state',
       condition: ({ input: [said], output }) => said.summary !== null || !said.session || output === null,
     },
   },

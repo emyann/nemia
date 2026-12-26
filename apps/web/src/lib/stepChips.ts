@@ -30,8 +30,9 @@ export const chipHolding: ChipHolding = (chips, sought) =>
   chips.find((chip) => chip.holds.includes(sought))?.key ?? chips.at(0)?.key ?? null;
 
 /**
- * The chips Nemia adds after the view's own, for what a closeout hands on beside its fields.
- * @param beside How many replies, files and values it hands on, and whether the view draws its files already.
+ * The chips Nemia adds after the view's own, for what a closeout hands on beside its fields: by how many replies, files and values it
+ * has, and whether the view draws its files already.
+ * @public tsverify proves it through this export.
  */
 export const ownChipsOf: OwnChipsOf = ({ replies, files, filesDrawn, values }) => [
   ...(replies > 0 ? [{ of: 'replies' as const, count: replies }] : []),
@@ -50,7 +51,6 @@ export const leftOutOf: LeftOutOf = (fields) => ({
 
 /**
  * The page's title: the closeout's summary, else the served message of a node that runs no session; null for its name and its state.
- * @param said What the step has said of itself.
  */
 export const stepTitleOf: StepTitleOf = ({ summary, message, session }) => summary ?? (session ? null : message);
 

@@ -36,6 +36,7 @@ const withOwn: WithOwn = (handOffs, handed, source) => {
 /**
  * The things the step takes: each hand-off into it, then each thing the run was handed that it consumes, from the run's source, and the
  * run's brief where it is handed nothing else.
+ * @public tsverify proves it through this export.
  * @param step The step.
  * @param handed What it consumes that no step makes (`unmade`).
  * @param arcs The hand-offs the graph draws for it.

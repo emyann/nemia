@@ -162,7 +162,7 @@ const Held = createContext<HeldGate | null>(null);
 /** The gate `GateHeld` holds around what reads it. */
 export function useHeldGate() {
   const held = useContext(Held);
-  if (held === null) throw new Error('A gate is drawn inside GateHeld, which holds what is answered: draw it there.');
+  if (held === null) throw new Error('Draw a gate inside GateHeld.');
   return held;
 }
 

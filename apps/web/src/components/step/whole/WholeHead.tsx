@@ -75,7 +75,7 @@ export function WholeHead({
           {said && (
             <Body size="small" component="span">
               <TextLink {...toView(PAGE_VIEWS.report)} data-full-report className="underline">
-                {step.tries.some((t) => t.round > 1) ? "This round's full report" : 'Its full report'}
+                Its full report
               </TextLink>
             </Body>
           )}

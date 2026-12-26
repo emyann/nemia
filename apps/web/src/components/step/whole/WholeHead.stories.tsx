@@ -29,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 export const Superseded: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('radio', { name: 'Round 2' })).toBeChecked();
-    await expect(canvas.getByRole('link', { name: "This round's full report" })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Its full report' })).toBeVisible();
   },
 };
 

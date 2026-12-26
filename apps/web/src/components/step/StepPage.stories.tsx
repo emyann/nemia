@@ -56,7 +56,7 @@ export const WithRounds: Story = {
   parameters: { at: stepAt('implement') },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('radio', { name: 'Round 3' })).toBeChecked();
-    await expect(canvas.getByRole('link', { name: "This round's full report" })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Its full report' })).toBeVisible();
     await expect(canvas.getByRole('radio', { name: /replies 2/ })).not.toBeChecked();
     await fits(canvasElement);
   },

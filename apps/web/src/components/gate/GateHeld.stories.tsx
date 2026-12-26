@@ -91,7 +91,7 @@ function HeldAround() {
   });
   return (
     <QueryClientProvider client={client}>
-      <div style={{ width: 320, maxWidth: '100%' }}>
+      <div className="space-y-6" style={{ width: 320, maxWidth: '100%' }}>
         <Button variant="outlined" onPress={() => setPast(!past)}>
           {past ? 'Take it back' : 'Read past the gate'}
         </Button>

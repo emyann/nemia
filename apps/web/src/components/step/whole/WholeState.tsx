@@ -9,6 +9,7 @@ import { Body } from '@/components/ui/ds';
 import { sessionLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { sessionStandIn } from '@/lib/sessionStand';
+import { STEP_FACTS } from '@/lib/status';
 import { stepFilesOf, type StepPartModel } from '@/lib/stepPart';
 import { Note, Waits } from '../part/PartHead';
 import { PartSaid } from '../part/PartSaid';
@@ -29,7 +30,7 @@ export function WholeState({ run, step, part, title }: { run: RunDetail; step: S
   const { head, said } = part;
   const message = messageOf(step);
   const { unnamed } = stepFilesOf(step);
-  const talks = step.phase === 'running' && sessionStandIn(run, step) === 'started';
+  const talks = STEP_FACTS[head.state].say !== 'ended' && sessionStandIn(run, step) === 'started';
   return (
     <div data-step-state={head.state} className="flex min-w-0 flex-col gap-4">
       <ViewLine name={head.word}>{message !== title && message !== head.word && message}</ViewLine>

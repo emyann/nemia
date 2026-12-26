@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { CutButton, CutFrame, LimitBar, TextLink } from '@/components/look';
-import { Body, Label, Title } from '@/components/ui/ds';
+import { Body, Label } from '@/components/ui/ds';
 import { durationWords } from '@/lib/duration';
 import { sessionLink, stepLink } from '@/lib/factoryAddress';
 import { memoryOf, NEAR_SAID } from '@/lib/inUse';
@@ -234,9 +234,9 @@ function Next({ run, step, gave, now }: { run: RunDetail; step: StepView; gave: 
           <li key={name} data-next={name}>
             <CutFrame size={12} ground="bg-surface-container">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3">
-                <Title size="small" component="span" className="min-w-0 font-mono break-words">
+                <Body size="medium" component="span" className="min-w-0 font-mono break-words">
                   <TextLink {...stepLink(run.factory, run.id, name, tries)}>{name}</TextLink>
-                </Title>
+                </Body>
                 <StateTag head={stepPartOf(run, name, now).head} />
               </div>
             </CutFrame>

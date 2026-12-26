@@ -82,8 +82,11 @@ type GateProps = {
 
 /**
  * The gate of `step` in `run`, as `place` draws it, a new one for each try.
- * @param props The run's view and its gated step, the place that draws the gate, what closes the sheet it is in, where it is in one, and
- *   the instant its waiting is said at, the clock where none is given.
+ * @param props.run The run's view.
+ * @param props.step Its gated step.
+ * @param props.place The place that draws the gate.
+ * @param props.onClose What closes the sheet it is in, where it is in one.
+ * @param props.now The instant its waiting is said at, the clock where none is given.
  */
 export function Gate({ run, step, ...drawn }: GateProps) {
   return (

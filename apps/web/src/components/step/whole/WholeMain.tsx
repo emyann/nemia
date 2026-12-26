@@ -103,13 +103,8 @@ function View({ run, step, part, title, ins, outs, shown }: MainProps) {
 
 /**
  * The main view.
- * @param props.run The run.
- * @param props.step The step.
- * @param props.part Its part.
- * @param props.title The page's title, null where it is the step's name.
- * @param props.ins What it takes.
- * @param props.outs What it hands out.
- * @param props.shown The key of the chip shown, null for none.
+ * @param props The run, the step and its part; the page's title, null where it is the step's name; what it takes and what it hands out;
+ *   and the key of the chip shown, null for none.
  */
 export function WholeMain(props: MainProps) {
   const at = props.shown ?? 'state';

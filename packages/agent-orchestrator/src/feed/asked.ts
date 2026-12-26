@@ -15,10 +15,9 @@ export type Asked = { blockers?: readonly EventBlocker[]; questions?: number; to
 export type Waiting = { readonly blockers: readonly EventBlocker[]; readonly questions: number };
 
 /**
- * What the line of a step that waits on a person says of the wait: its counts are 0 where it asks none.
+ * What the line of a step that waits on a person says of the wait: what blocks it, and its counts, 0 where it asks none. Its questions
+ * are counted off its closeout and not off the row, which has none until the step's checks have ended.
  * @param row The step's row of the listing.
- * @param wait What blocks the step, and how many questions its closeout asks, counted off the closeout and not the row, which has none
- *   until the step's checks have ended.
  */
 export const askedOf = (row: Pick<Listing['steps'][number], 'asking'>, { blockers, questions }: Waiting = { blockers: [], questions: 0 }) =>
   ({

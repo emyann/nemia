@@ -661,7 +661,7 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
       ...personSaid(personOnly),
     } satisfies Planned;
   }
-  yield* filedByAPerson(personOnly, name, line('--plan', digest), notDone);
+  yield* filedByAPerson(personOnly, name, notDone);
   const plan = textOf(args, 'plan');
   if (plan !== digest)
     return yield* Effect.fail(
@@ -706,8 +706,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const home = yield* StoreRoot;
   const asked = yield* upgradeAsked(args, verb, notDone);
   const personOnly = yield* tried(() => personOnlyOf(asked));
-  const line = personOnly ? yield* tried(() => nextOf(home, asked, args).line) : '';
-  yield* filedByAPerson(personOnly, asked.factory.name, line, notDone);
+  yield* filedByAPerson(personOnly, asked.factory.name, notDone);
   const { factory, from, to, source, render, base, switched, addOns, moves, accepts } = yield* tried(() =>
     planHeld(home, asked, args, verb, notDone),
   );

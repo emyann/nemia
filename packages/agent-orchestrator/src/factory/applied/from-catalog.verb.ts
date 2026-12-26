@@ -21,7 +21,7 @@ import type { AddOnMove } from './packages.ts';
 import { CatalogDoor } from '../../skills/catalog.store.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
 import { catalogNamed, sourceGiven, type BlockKind } from '../../template/door/templates.ts';
-import { type RefusedCall, templateFixes, unheldFixes, unlistedFixes } from '../../fixes/index.ts';
+import { fetchFixes, type RefusedCall, templateFixes, unheldFixes, unlistedFixes } from '../../fixes/index.ts';
 import { withValuesAt } from '../../frontmatter/frontmatter.ts';
 
 /**
@@ -125,8 +125,8 @@ const fetchedTree = Effect.fn('fetchedTree')(function* (from: PackageFrom) {
     if (Option.isNone(place))
       return yield* Effect.fail(
         new Invalid({
-          message: `${from.repository} at ${from.commit.slice(0, 7)} is not kept on this machine, and this program reaches no git place to fetch it: run it from the daemon, which fetches it.`,
-          details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] },
+          message: `${from.repository} at ${from.commit.slice(0, 7)} is not kept on this machine, and this program reaches no git place to fetch it.`,
+          details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }], remedies: fetchFixes() },
         }),
       );
     yield* Effect.provideService(snapshotted(from.repository, from.commit, tree, { kind: 'Catalog' }), PlaceService, place.value);

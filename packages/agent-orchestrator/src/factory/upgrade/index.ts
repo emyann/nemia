@@ -12,7 +12,6 @@ export {
   mergeTrees,
   planLines,
   approveLine,
-  declineLine,
   resolveLine,
   switchTrees,
   type Choice,

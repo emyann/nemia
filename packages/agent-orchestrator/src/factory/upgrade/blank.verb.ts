@@ -9,7 +9,7 @@ import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { leftoverRefusal } from '../../adopt/index.ts';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
-import { leftOutFixes, settingFixes, takenNameFixes, type UpgradeAsked, upgradeCall } from '../../fixes/index.ts';
+import { leftOutFixes, settingFixes, startFixes, takenNameFixes, type UpgradeAsked, upgradeCall } from '../../fixes/index.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import type { Unrendered } from '../applied/pins.ts';
 import { addOnMoves } from '../applied/packages.ts';
@@ -55,8 +55,13 @@ export const startsAccepted = Effect.fn('startsAccepted')(function* (
   if (unknown.length)
     return yield* Effect.fail(
       new Invalid({
-        message: `${asked.verb}: no workflow of ${asked.factory} suggests ${unknown.join(', ')}: ${suggested.length ? `the suggested starts are ${suggested.join(', ')}` : 'none suggests a start'}; name one of them with --accept or --decline. ${asked.notDone}`,
-        details: { kind: 'Factory', name: asked.factory, causes: [{ reason: 'FieldValueInvalid', field: 'accept' }] },
+        message: `${asked.verb}: no workflow of ${asked.factory} suggests ${unknown.join(', ')}: ${suggested.length ? `the suggested starts are ${suggested.join(', ')}` : 'none suggests a start'}. ${asked.notDone}`,
+        details: {
+          kind: 'Factory',
+          name: asked.factory,
+          causes: [{ reason: 'FieldValueInvalid', field: 'accept' }],
+          remedies: startFixes(unknown, suggested),
+        },
       }),
     );
   return accepts;

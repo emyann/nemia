@@ -300,7 +300,7 @@ function conditionOf(factory: Factory & { template: FactoryTemplate }, version: 
   const settle = 'problems' in read ? settleWords(read.addOns, factory.template.addOns ?? []) : '';
   const inSettings = read.version === version || isBuiltinSource(factory.template.source);
   const next = (to: string | undefined) =>
-    `Its runs go on as they are. Preview the upgrade ${inSettings ? "in the factory's settings, or " : ''}with ${previewWords(factory.name, { to, words: [], moves })}`;
+    `Its runs go on as they are. Preview the upgrade ${inSettings ? "in the factory's settings, or " : ''}with ${previewWords(factory.name, { to, moves })}`;
   if (read.version !== undefined && read.version !== version)
     return condition(
       'Applied',
@@ -1071,7 +1071,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
       digest,
       line: addLine(name, given, args, asked ? ['--plan', digest] : []),
     } satisfies AddPlanned;
-  yield* filedByAPerson(personOnly, name, addLine(name, given, args, ['--plan', digest]), 'Nothing was filed.');
+  yield* filedByAPerson(personOnly, name, 'Nothing was filed.');
   if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, args, textOf(args, 'plan')));
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);

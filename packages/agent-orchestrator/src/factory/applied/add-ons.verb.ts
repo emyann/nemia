@@ -14,7 +14,7 @@ import { addOnPlace, TemplateDoor } from '../../template/door/templates.store.ts
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { VERSION } from '../../version/version.store.ts';
 import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
-import type { RefusedCall } from '../../fixes/index.ts';
+import { changedFixes, plugFixes, type RefusedCall, renameFixes, replacedFixes, undetachedFixes } from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { addOnsUnfit, addOnsUnready, faultWords, type PinRead } from './pins.ts';
 import { renamesRefusal } from './renames.ts';
@@ -158,17 +158,13 @@ type AddOnsAsked = {
   call: RefusedCall;
 };
 
-/** What a refused rename says to do next. */
-const renameRefusalLine = (refused: NonNullable<ReturnType<typeof renamesRefusal>>, verb: string, notDone: string) => {
-  const fix = {
-    NotAttached:
-      'name a block this same command attaches with --block, as --rename takes it: --block workflow/<name>@<catalog> --rename workflow/<name>@<catalog>=<new name>',
-    NotAWorkflow: 'only a workflow block takes another name: an agent or a skill is found by its own name, so drop its --rename',
-    RenamedTwice: 'give each block one --rename',
-    NameTaken: 'give each block a name of its own',
-  }[refused.reason];
-  return `${verb}: cannot rename ${refused.block}: ${fix}. ${notDone}`;
-};
+/** Why a rename is refused, in words. */
+const RENAME_REFUSED = {
+  NotAttached: 'this call attaches no such block',
+  NotAWorkflow: 'only a workflow takes another name',
+  RenamedTwice: 'it is given two names',
+  NameTaken: 'another block is given the same name',
+} satisfies Record<NonNullable<ReturnType<typeof renamesRefusal>>['reason'], string>;
 
 /** The refusal of the renames `asked` makes where one is badly named or names a block it cannot rename; undefined where each is taken. */
 function renamesInvalid(asked: AddOnsAsked) {
@@ -177,14 +173,18 @@ function renamesInvalid(asked: AddOnsAsked) {
   const badName = asked.renames.find((r) => !BLOCK_NAME.test(r.name));
   if (badName !== undefined)
     return new Invalid({
-      message: `${verb}: ${JSON.stringify(badName.name)} is no name for a workflow: lowercase words joined by dashes, as --rename ${badName.block}=<name> takes it. ${notDone}`,
-      details,
+      message: `${verb}: ${JSON.stringify(badName.name)} is no name for a workflow: it is not lowercase words joined by dashes. ${notDone}`,
+      details: { ...details, remedies: renameFixes('BadName') },
     });
   const refused = renamesRefusal(
     asked.attach.map((given) => ({ given, block: catalogNamed(given)?.block ?? null })),
     asked.renames,
   );
-  return refused === null ? undefined : new Invalid({ message: renameRefusalLine(refused, verb, notDone), details });
+  if (refused === null) return undefined;
+  return new Invalid({
+    message: `${verb}: cannot rename ${refused.block}: ${RENAME_REFUSED[refused.reason]}. ${notDone}`,
+    details: { ...details, remedies: renameFixes(refused.reason) },
+  });
 }
 
 /**
@@ -207,11 +207,44 @@ function plugLost(
     const lost = moved.find(({ original }) => plugsInto.includes(original));
     if (lost !== undefined)
       return new Conflict({
-        message: `${asked.verb}: ${add.name} plugs into the workflow ${lost.original}, which ${asked.factory} holds as ${lost.one.as} (${lost.one.source}): attach the block without --rename, or attach ${add.name} apart from the renamed block. ${asked.notDone}`,
-        details: { kind: 'Factory', name: asked.factory, causes: [{ reason: 'FieldValueInvalid', field: 'renames' }] },
+        message: `${asked.verb}: ${add.name} plugs into the workflow ${lost.original}, which ${asked.factory} holds as ${lost.one.as} (${lost.one.source}). ${asked.notDone}`,
+        details: {
+          kind: 'Factory',
+          name: asked.factory,
+          causes: [{ reason: 'FieldValueInvalid', field: 'renames' }],
+          remedies: plugFixes(add.name, lost.original),
+        },
       });
   }
   return undefined;
+}
+
+/**
+ * The refusal of an add-on attached whose files changed under the version the factory has, or that would replace one of another form under
+ * its name; undefined where neither is so.
+ * @param one The add-on attached.
+ * @param held The add-ons the factory has.
+ * @param taken What is to have its name so far; undefined for nothing.
+ * @param asked What the filing asks, for the refusal's words and ways out.
+ */
+function attachRefused(one: FactoryAddOn, held: readonly FactoryAddOn[], taken: FactoryAddOn | undefined, asked: AddOnsAsked) {
+  const { factory, verb, notDone } = asked;
+  const before = held.find((other) => other.name === one.name);
+  if (one.from === undefined && before?.version === one.version && before.digest !== one.digest)
+    return new Conflict({
+      message: `${verb}: ${factory} has the add-on ${one.name} at ${one.version}, and ${one.source} holds other files under that version. ${notDone}`,
+      details: { kind: 'Factory', name: factory, remedies: changedFixes(one.name, one.source, one.version) },
+    });
+  if (taken === undefined || blockOf(taken) === blockOf(one)) return undefined;
+  return new Conflict({
+    message: `${verb}: ${one.name} is ${formOf(taken)} ${factory} already has (${taken.source}), and ${one.source} is ${formOf(one)} attached under the same name, which would replace it. ${notDone}`,
+    details: {
+      kind: 'Factory',
+      name: factory,
+      causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }],
+      remedies: replacedFixes(asked, one.name, taken === before),
+    },
+  });
 }
 
 /**
@@ -232,7 +265,7 @@ export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly 
       return yield* Effect.fail(
         new NotFound({
           message: `${verb}: ${factory} has no add-on named ${name}: ${has}. ${notDone}`,
-          details: { kind: 'Factory', name: factory },
+          details: { kind: 'Factory', name: factory, remedies: undetachedFixes(name) },
         }),
       );
     }
@@ -249,22 +282,8 @@ export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly 
       asked.call,
     );
     plugs.push({ add: one, plugsInto });
-    const before = held.find((other) => other.name === one.name);
-    if (one.from === undefined && before?.version === one.version && before.digest !== one.digest)
-      return yield* Effect.fail(
-        new Conflict({
-          message: `${verb}: ${factory} has the add-on ${one.name} at ${one.version}, and ${one.source} holds other files under that version: give the add-on a new version. ${notDone}`,
-          details: { kind: 'Factory', name: factory },
-        }),
-      );
-    const taken = wanted.get(one.name);
-    if (taken !== undefined && blockOf(taken) !== blockOf(one))
-      return yield* Effect.fail(
-        new Conflict({
-          message: `${verb}: ${one.name} is ${formOf(taken)} ${factory} already has (${taken.source}), and ${one.source} is ${formOf(one)} attached under the same name, which would replace it: detach ${one.name} first if that is meant. ${notDone}`,
-          details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }] },
-        }),
-      );
+    const clash = attachRefused(one, held, wanted.get(one.name), asked);
+    if (clash !== undefined) return yield* Effect.fail(clash);
     wanted.set(one.name, one);
   }
   const lost = plugLost([...wanted.values()], plugs, asked);

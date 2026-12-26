@@ -235,7 +235,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     const before = bytesUnder(FACTORIES);
     await assert.rejects(
       stage.main(['factory', 'resolve', 'crew', LINE, '--ours']),
-      refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }, ['File the upgrade']),
+      refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }, ['Preview the upgrade']),
     );
     assert.deepEqual(bytesUnder(FACTORIES), before, 'nothing is resolved');
   });
@@ -425,7 +425,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
       assert.deepEqual(bytesUnder(tree()), mergedTree);
       await assert.rejects(
         stage.main(['factory', 'resolve', 'crew', LINE, '--ours']),
-        refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }, ['File the upgrade']),
+        refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }, ['Preview the upgrade']),
       );
     },
   );

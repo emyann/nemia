@@ -154,7 +154,9 @@ const settingFix = (asked: UpgradeAsked, sets: readonly string[], { key, why, ty
           : `Ask again without ${key}, or name one of ${declared.join(', ')} in its place.`,
     };
   const given =
-    type === 'boolean' ? { choice: [`${key}=true`, `${key}=false`] } : { open: type === 'number' ? 'number' : 'value', before: `${key}=` };
+    type === 'boolean'
+      ? { choice: ['true', 'false'], before: `${key}=` }
+      : { open: type === 'number' ? 'number' : 'value', before: `${key}=` };
   const was = word !== undefined && sets.includes(word) ? { sets: word } : undefined;
   return { name: named(`Set ${key}`), ...previewWith(asked, { sets: given }, was) };
 };
@@ -242,19 +244,13 @@ export const sameVersionFixes = () =>
 export const previewFixes = (asked: UpgradeAsked) => served([{ name: 'Preview it', ...previewWith(asked, {}) }], asked.factory);
 
 /**
- * A choice for a conflict of an upgrade nobody filed: the upgrade filed, then the choice.
+ * A choice for a conflict of an upgrade nobody filed: that upgrade's preview, which gives the line a person files it with.
  * @param asked The factory and the choice refused.
- * @param to The version to file; undefined where the person says which.
+ * @param to The version to preview; undefined where the person says which.
  */
 export const unfiledFixes = (asked: UpgradeAsked, to?: string) =>
   served(
-    [
-      {
-        name: 'File the upgrade',
-        acts: [{ command: UPGRADE, args: { factory: { value: asked.factory }, to: to === undefined ? { open: 'x.y.z' } : { value: to } } }],
-        ...again(asked.call),
-      },
-    ],
+    [{ name: 'Preview the upgrade', ...previewWith(asked, { to: to === undefined ? { open: 'x.y.z' } : { value: to } }) }],
     asked.factory,
   );
 
@@ -339,6 +335,77 @@ const LEFT_OUT: RefusalFix = { name: 'Leave the add-on out', hint: 'Ask again wi
  */
 export const takenNameFixes = (asked: UpgradeAsked) =>
   served([{ name: 'Detach your workflow', acts: [editFactory(asked.factory)], ...again(asked.call) }, LEFT_OUT], asked.factory);
+
+/** What settles a rename refused, by why it is: words, since the name is the call's own to give. */
+const RENAMES = {
+  BadName: { name: 'Give it another name', hint: 'Name the workflow in lowercase words joined by dashes.' },
+  NotAttached: { name: 'Rename what you add', hint: 'Rename only a workflow the same call adds.' },
+  NotAWorkflow: { name: 'Keep its name', hint: 'Ask again without renaming it: an agent or a skill is found by its own name.' },
+  RenamedTwice: { name: 'Rename it once', hint: 'Give it one new name.' },
+  NameTaken: { name: 'Give each its own name', hint: 'Give each workflow a name of its own.' },
+} satisfies Readonly<Record<string, RefusalFix>>;
+
+/**
+ * A rename of a workflow added that is refused.
+ * @param why Why it is.
+ */
+export const renameFixes = (why: keyof typeof RENAMES) => served([RENAMES[why]]);
+
+/**
+ * An add-on that finds a workflow by its own name, which the factory holds under another: the workflow under its name, or no add-on.
+ * @param addOn The add-on's name.
+ * @param workflow The workflow's own name.
+ */
+export const plugFixes = (addOn: string, workflow: string) =>
+  served([{ name: named(`Keep the name ${workflow}`), hint: `Add ${workflow} under its own name, or leave ${addOn} out.` }]);
+
+/**
+ * An add-on whose files changed under the version the factory has.
+ * @param name The add-on's name.
+ * @param source Where it is taken from.
+ * @param from The version the factory has.
+ */
+export const changedFixes = (name: string, source: string, from: string) =>
+  served([keeping({ name, source, from, standing: 'Changed', detaches: false })]);
+
+/**
+ * An add-on under a name another has: that one detached first where the factory holds it, or this one left out.
+ * @param asked The factory and the call refused.
+ * @param name The name both have.
+ * @param held Whether the factory holds the other, rather than the same call adding it.
+ */
+export const replacedFixes = (asked: UpgradeAsked, name: string, held: boolean) =>
+  served(
+    [...(held ? [{ name: named(`Replace ${name}`), ...previewWith(asked, { detach: { value: [name] } }) }] : []), LEFT_OUT],
+    asked.factory,
+  );
+
+/**
+ * An add-on to detach that the factory does not have.
+ * @param name The name given.
+ */
+export const undetachedFixes = (name: string) =>
+  served([{ name: named(`Leave ${name} out`), hint: `Ask again without detaching ${name}.` }]);
+
+/**
+ * Starts accepted or declined that no workflow suggests.
+ * @param unknown The names given.
+ * @param suggested The starts there are.
+ */
+export const startFixes = (unknown: readonly string[], suggested: readonly string[]) =>
+  served([
+    {
+      name: suggested.length === 0 ? 'Name no start' : 'Name a suggested start',
+      hint: `Ask again without ${unknown.join(', ')}${suggested.length === 0 ? '' : `, or with one of ${suggested.join(', ')}`}.`,
+    },
+  ]);
+
+/** What only a person files, asked by an agent's session: words, since the person is who acts. */
+export const personFixes = () =>
+  served([{ name: 'Have a person file it', hint: 'A person files it, on the board or from their own shell.' }]);
+
+/** A commit to fetch where no git place is reached: words, since where it is run is what changes. */
+export const fetchFixes = () => served([{ name: 'Run it on the daemon', hint: 'Run it through the daemon, which fetches it.' }]);
 
 /** An add-on that does not go with the factory: it left out. */
 export const leftOutFixes = () => served([LEFT_OUT]);

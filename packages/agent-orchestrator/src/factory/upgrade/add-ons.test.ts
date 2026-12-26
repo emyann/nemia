@@ -391,13 +391,10 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     ]);
     assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/);
-    const clash = await factory('upgrade', 'blocks', '--add-on', 'agent-writer@shelf', '--dry-run').then(
-      () => undefined,
-      (err: { details?: unknown }) => err.details,
-    );
-    assert.deepEqual(
-      clash,
-      { kind: 'Factory', name: 'blocks', causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }] },
+    const clash = { kind: 'Factory', name: 'blocks', causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }] };
+    await assert.rejects(
+      factory('upgrade', 'blocks', '--add-on', 'agent-writer@shelf', '--dry-run'),
+      refusedAbout('Conflict', clash, ['Replace agent-writer', 'Leave the add-on out']),
       'an add-on named as the block taken alone would replace it unasked, so it is refused',
     );
     const both = await filed('blocks', '--add-on', 'notes@shelf');
@@ -570,7 +567,7 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     const lost = { ...about, causes: [{ reason: 'FieldValueInvalid', field: 'renames' }] };
     await assert.rejects(
       factory('upgrade', 'plugged', '--block', block, '--rename', `${block}=news`, '--add-on', 'translate@others', '--dry-run'),
-      refusedAbout('Conflict', lost),
+      refusedAbout('Conflict', lost, ['Keep the name release-notes']),
       'an add-on that plugs into the workflow by its own name would lose it',
     );
     assert.equal(factoryText(ROOT, 'plugged'), before);
@@ -654,7 +651,7 @@ test('REFUSED, nothing written: no plan, no add-on, other files under its versio
     assert.deepEqual(err.details, { kind: 'Template', name: 'team', causes: [{ reason: 'FieldValueInvalid', field: 'addOns' }] });
     return true;
   });
-  await assert.rejects(factory('upgrade', 'refusing', '--detach', 'audit'), refusedAbout('NotFound', about));
+  await assert.rejects(factory('upgrade', 'refusing', '--detach', 'audit'), refusedAbout('NotFound', about, ['Leave audit out']));
   released(dir, { insert: [{ workflow: ['dev'], node: 'audit', before: 'deploy' }] });
   const unfit = await refusalOf('upgrade', 'refusing', '--add-on', dir, '--dry-run');
   assert.deepEqual([unfit._tag, causesOf(unfit)], ['Invalid', ['FieldValueInvalid addOns[audit]']]);
@@ -662,7 +659,10 @@ test('REFUSED, nothing written: no plan, no add-on, other files under its versio
   released(dir, { insert: [{ workflow: ['dev'], node: 'audit', before: 'ship' }] });
   await filed('refusing', '--add-on', dir);
   fs.appendFileSync(path.join(dir, 'steps/audit.md'), 'Changed under its version.\n');
-  await assert.rejects(factory('upgrade', 'refusing', '--add-on', dir, '--dry-run'), refusedAbout('Conflict', about));
+  await assert.rejects(
+    factory('upgrade', 'refusing', '--add-on', dir, '--dry-run'),
+    refusedAbout('Conflict', about, ['Give audit a new version']),
+  );
 });
 
 /** A factory `name` made from no template, with the workflow `mine` of its repository attached, an agent hired, and rules. */

@@ -511,13 +511,6 @@ export const resolveLine = (name: string, at: string) => `nemia factory resolve 
  */
 export const approveLine = (name: string, proposal: string) => `nemia proposals approve ${proposal} -n ${name}`;
 
-/**
- * The line that declines the proposal `proposal` of the factory `name`, so its workflow's conflicts are resolved again.
- * @param name The factory's name.
- * @param proposal The proposal's id.
- */
-export const declineLine = (name: string, proposal: string) => `nemia proposals decline ${proposal} -n ${name}`;
-
 /** The most lines of a side a status keeps of a conflict. */
 const KEPT_LINES = 200;
 

@@ -89,7 +89,13 @@ const routedRun = () =>
     },
     steps: [
       step({ name: 'plan', ...coded('verified ✓') }),
-      step({ name: 'triage', ...coded('succeeded'), message: 'routed: web', closeout: null }),
+      step({
+        name: 'triage',
+        ...coded('succeeded'),
+        message: 'routed: web',
+        route: { kind: 'took', route: 'web', by: 'table' },
+        closeout: null,
+      }),
       step({
         name: 'handoff',
         phase: 'succeeded',

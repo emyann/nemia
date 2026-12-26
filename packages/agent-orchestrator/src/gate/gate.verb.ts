@@ -29,6 +29,7 @@ import { answersRefused } from '../changes/index.ts';
 import { appliesChanges, gateChanges, widensOf } from '../gate-changes/gate-changes.ts';
 import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
+import type { AnswersSaid } from '../question/asked.verb.ts';
 
 /**
  * The refusal an approval's decider gave, as the run's: its cause and the field it is about, and the words.
@@ -120,6 +121,10 @@ const answersRefusal = (
 };
 
 type ChangeAnswer = { readonly node: string; readonly name: string };
+
+/** The answers a person gave the step's questions and their note, as the approval keeps them; nothing of an approval in words alone. */
+const answersKept = (said: Pick<AnswersSaid, 'answers' | 'note'> | undefined) =>
+  said === undefined ? {} : { answers: said.answers, ...(said.note === undefined ? {} : { note: said.note }) };
 
 /** What `answersRefused` says of the answers given at `stepName`'s gate, over the changes listed there as the machinery judges them now. */
 const answersJudged = Effect.fnUntraced(function* (
@@ -216,6 +221,9 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
  * refused before anything is written (`answersRefused`): `Invalid` for an unlisted, doubled or unanswered one, `Forbidden` for one
  * an agent accepts. Every item not named and widening nothing stands as a yes, and declining all of them still approves the step.
  *
+ * The approval carries the person's answers to the questions the step asked, and the note beside them, as data (`answers.said`), where
+ * `message` is the words they became; an approval given in words alone, or in none, carries neither.
+ *
  * At a gate that asks a yes for files (`gate: { files }`) the approval carries each file it accepts at its content: every one listed where
  * `files` names none. Refused while the files are not read, or for an answer `fileAnswersRefused` refuses. A file declined is no approval:
  * it sends the work back (`declineAtGate`).
@@ -235,10 +243,14 @@ export const approveRun = Effect.fn('approve')(function* (
   message?: string,
   given: readonly StepBudget[] = [],
   caller?: ProposalCaller,
-  answers: { readonly accepted: readonly ChangeAnswer[]; readonly declined: readonly ChangeAnswer[] } = { accepted: [], declined: [] },
+  answers: {
+    readonly accepted: readonly ChangeAnswer[];
+    readonly declined: readonly ChangeAnswer[];
+    readonly said?: Pick<AnswersSaid, 'answers' | 'note'>;
+  } = { accepted: [], declined: [] },
   files: readonly (FileSaid & { readonly answer: 'accept' })[] = [],
 ) {
-  const { accepted, declined } = answers;
+  const { accepted, declined, said } = answers;
   const actor = caller && actorOf(caller);
   const run = yield* runToApprove(id);
   const steps = yield* stepsOf(run);
@@ -281,6 +293,7 @@ export const approveRun = Effect.fn('approve')(function* (
   const granted: GateResult = {
     at: new Date().toISOString(),
     ...(message !== undefined ? { message } : {}),
+    ...answersKept(said),
     ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
     ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(accepted.length ? { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) } : {}),

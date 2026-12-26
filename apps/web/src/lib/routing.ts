@@ -1,35 +1,23 @@
 /**
  * What the canvases draw of a routed workflow: which node is no plain step (the graph's `nodes`), and on a run, the route
- * each condition took. The run object carries no route of its own, so it is read off the step's sentence, in the words the orchestrator's
- * listing writes them (`routedRows`): `routed: <route>` on a condition, `skipped (<condition>: <route>)` on a node off the route, and
- * `· proposes <route>` after a gated condition's word. What a workflow node sent is the step's own `sent`, never read from a sentence.
- * Its state is never read from there: that is the codes' (`status.ts`). Pure.
+ * each condition took, read off what each step serves of its routing (`RunStepStatus.route`), never off its sentence. Its state is the
+ * codes' (`status.ts`), and what a workflow node sent the step's own `sent`. Pure.
  */
+import type { StepRoute } from 'objects';
 import type { RunGraph } from './api/graph.ts';
 import type { Frozen } from './frozen.ts';
 
-/** What a step's sentence says of its routing: the route its condition answered or proposes, the card a workflow node sent. */
-export type Routed =
-  | { kind: 'routed'; route: string }
-  | { kind: 'proposes'; route: string }
-  | { kind: 'skipped'; condition: string; route: string };
-
-const ROUTED = /^routed: (\S+)/;
-const PROPOSES = / · proposes (\S+)$/;
-const SKIPPED = /^skipped \((\S+): (\S+)\)/;
+/** A step as its routing is read: what it says of it, absent where it says nothing. */
+type Routing = { readonly route?: StepRoute };
 
 /**
- * What `message`, a step's sentence, says of its routing; null for a sentence that says none.
- * @param message The step's sentence, as the listing writes it.
+ * The route a condition took by its table or by a person's hand, which its own row says; null for one its script or its judge answered,
+ * whose row says how its session ended, for a route only proposed, and for a step that took none.
+ * @param step The step, with what it serves of its routing.
  */
-export function routedOf(message: string) {
-  const skipped = SKIPPED.exec(message);
-  if (skipped?.[1] && skipped[2]) return { kind: 'skipped', condition: skipped[1], route: skipped[2] } satisfies Routed | null;
-  const routed = ROUTED.exec(message);
-  if (routed?.[1]) return { kind: 'routed', route: routed[1] } satisfies Routed | null;
-  const proposes = PROPOSES.exec(message);
-  if (proposes?.[1]) return { kind: 'proposes', route: proposes[1] } satisfies Routed | null;
-  return null satisfies Routed | null;
+export function routeGiven(step: Routing) {
+  const { route } = step;
+  return route?.kind === 'took' && (route.by === 'table' || route.by === 'person') ? route.route : null;
 }
 
 /**
@@ -41,21 +29,12 @@ export function nodeKinds(graph: Frozen<RunGraph>) {
 }
 
 /**
- * The route each condition of a run took, by its name: its own sentence's (`routed: <route>`), else the one a node it passed by names
- * (`skipped (<condition>: <route>)`), which is how a condition its session answered is known. None for a condition not answered yet.
- * @param steps The run's steps, each with its name and its sentence.
+ * The route each condition of a run took, by its name, whoever answered it. None for a condition that has answered none, or that only
+ * proposes one at its gate.
+ * @param steps The run's steps, each with its name and what it serves of its routing.
  */
-export function takenRoutes(steps: ReadonlyArray<{ name: string; message: string }>) {
-  const taken = new Map<string, string>();
-  for (const step of steps) {
-    const routed = routedOf(step.message);
-    if (routed?.kind === 'routed') taken.set(step.name, routed.route);
-  }
-  for (const step of steps) {
-    const routed = routedOf(step.message);
-    if (routed?.kind === 'skipped' && !taken.has(routed.condition)) taken.set(routed.condition, routed.route);
-  }
-  return taken;
+export function takenRoutes(steps: ReadonlyArray<{ readonly name: string } & Routing>) {
+  return new Map(steps.flatMap(({ name, route }) => (route?.kind === 'took' ? [[name, route.route] as const] : [])));
 }
 
 /**

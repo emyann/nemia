@@ -14,7 +14,7 @@ import { main as cli } from '../src/cli/main.ts';
 import { engineOf, over } from '../src/runtime-client.ts';
 import { closeoutReader, taskPhasesRead } from '../src/views/views.verb.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';
-import { listedWords, routedRows } from '../src/route/routed/routed-lines.ts';
+import { listedWords, routedRows, routesSaid } from '../src/route/routed/routed-lines.ts';
 import { staged } from './story.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { typed } from './typed.ts';
@@ -115,6 +115,9 @@ test('exit 0 with an answer naming a declared route takes it: the route is copie
   assert.deepEqual(runRecord(ROOT, id).steps.pick?.route, kept, 'written once for the try');
   const words = await wordsOf(b, id);
   assert.deepEqual([words.pick, words.docs], ['unverified', 'skipped']);
+  const { rows, routes } = await routingOf(b, id);
+  assert.deepEqual(routes.get('pick'), { kind: 'took', route: 'web', by: 'script' });
+  assert.equal(rows.get('pick'), undefined, 'its row says how its command ended, and nothing of the route');
 });
 
 const ENDS: [string, Record<string, unknown>, string][] = [
@@ -135,14 +138,15 @@ for (const [name, end, word] of ENDS)
     assert.equal((await wordsOf(b, id)).pick, word);
   });
 
-/** The routed row of each step on a pass now, as `nemia get runs` lays it, over the closeouts the tick reads. */
-const rowsOf = async (b: Board, id: string) => {
+/** The routed row of each step on a pass now, as `nemia get runs` lays it, and its route as data, over the closeouts the tick reads. */
+const routingOf = async (b: Board, id: string) => {
   const run = runRecord(ROOT, id);
   const steps = stepsRecorded(ROOT, run);
   const { views, phaseOf } = await stage.runWith(b.e, taskPhasesRead(run).pipe(over(b.e)));
   const signedOff = closeoutReader(views, run, steps);
   const read = { steps, run, phaseOf, signedOff, asked: () => false, verdictOf: () => undefined, spendOf: () => undefined };
-  return routedRows({ steps, run, closeoutOf: signedOff }, listedWords(read));
+  const input = { steps, run, closeoutOf: signedOff };
+  return { rows: routedRows(input, listedWords(read)), routes: routesSaid(input, listedWords(read)) };
 };
 
 test('an unsure script reads blocked and offers nemia route; the route a person gives files its node, and the run goes on', async () => {
@@ -150,7 +154,7 @@ test('an unsure script reads blocked and offers nemia route; the route a person 
   b.end(`${id}-pick`, 'succeeded', { exitCode: 0, terminationMessage: '{"unsure":"half web, half docs"}' });
   await tick();
   assert.equal((await wordsOf(b, id)).pick, 'blocked');
-  const blocked = (await rowsOf(b, id)).get('pick');
+  const blocked = (await routingOf(b, id)).rows.get('pick');
   assert.ok(blocked && 'note' in blocked && blocked.note?.includes(`nemia route ${id} pick <web|docs>`), JSON.stringify(blocked));
   await stage.main(['route', id, 'pick', 'web']);
   await tick();
@@ -159,7 +163,9 @@ test('an unsure script reads blocked and offers nemia route; the route a person 
   const words = await wordsOf(b, id);
   assert.deepEqual([words.pick, words.docs], ['unverified', 'skipped']);
   assert.notEqual(words.web, 'unreachable');
-  const routed = (await rowsOf(b, id)).get('pick');
+  const { rows, routes } = await routingOf(b, id);
+  assert.deepEqual(routes.get('pick'), { kind: 'took', route: 'web', by: 'person' });
+  const routed = rows.get('pick');
   assert.ok(routed && 'message' in routed && routed.message === 'routed: web', JSON.stringify(routed));
   assert.equal(routed.note, undefined, 'no route offered once a node after it is filed');
 });

@@ -9,7 +9,7 @@
  * is refused here (`viewChecked`). Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
-import { itemKeysSaid, type FieldShape, type ViewElement, type ViewPart, type ViewPartProps } from 'objects';
+import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
 import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
 import type { ViewUse } from '../../contracts/view-refusals.contract.ts';
@@ -222,14 +222,34 @@ const GATE_SECTIONS: Record<FieldShape, string | null> = {
   commit: null,
 };
 
+/** The branches a schema's `anyOf` and `oneOf` hold. */
+const branchesIn = (schema: Record<string, unknown>) =>
+  [schema.anyOf, schema.oneOf].flatMap((held) => (Array.isArray(held) ? (held as unknown[]) : []));
+
 /** Whether a field's schema may hold a list: it says `array`, itself or in a branch, or says no type at all. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
 const mayList = (schema: unknown): boolean => {
   if (!isRecord(schema)) return true;
-  const branches = [schema.anyOf, schema.oneOf].flatMap((held) => (Array.isArray(held) ? (held as unknown[]) : []));
+  const branches = branchesIn(schema);
   if (branches.length > 0) return branches.some(mayList);
   return schema.type === undefined || [schema.type].flat().includes('array');
 };
+
+/** A schema and every branch in it, however deep: each says something of what it takes. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
+const saidIn = (schema: unknown): Record<string, unknown>[] => (isRecord(schema) ? [schema, ...branchesIn(schema).flatMap(saidIn)] : []);
+
+/**
+ * The keys a list's schema declares for an item, those of any one of the objects an item may be; none where it declares none. The names
+ * alone, read here since this file takes no value of `objects`, whose default view names items by some of them.
+ */
+const itemKeysIn = (schema: unknown) => [
+  ...new Set(
+    saidIn(schema)
+      .flatMap((list) => saidIn(list.items))
+      .flatMap((one) => (isRecord(one.properties) ? Object.keys(one.properties) : [])),
+  ),
+];
 
 /**
  * What is wrong with the keys a node of `Items` names and tags its items by, and the fix, each said after the node's name: one the items'
@@ -240,7 +260,7 @@ const keyFaults = (node: ReturnType<typeof writtenNodeOf>, properties: StepOutpu
   const [, output, token, ...under] = (pathOf(node.props.items) ?? '').split('/');
   if (output !== 'output' || token === undefined || under.length > 0) return [];
   const field = token.replaceAll('~1', '/').replaceAll('~0', '~');
-  const declared = itemKeysSaid(properties[field]);
+  const declared = itemKeysIn(properties[field]);
   if (declared.length === 0) return [];
   const { name, tag } = node.props;
   return [...(Array.isArray(name) ? (name as unknown[]) : []), tag]

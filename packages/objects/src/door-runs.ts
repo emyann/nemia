@@ -130,7 +130,6 @@ export {
 export { RUN_PHASE_OF, runCodesLegal, STEP_PHASE_OF, stepCodesLegal, tryCodesLegal } from './codes.ts';
 export type { RunCodes, StepCodes, TryCodes } from './codes.ts';
 export { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
-export { itemKeysSaid } from './item-keys.ts';
 export { authoredViewOf } from './authored-view.ts';
 export { gateViewOf } from './gate-view.ts';
 export { knownViewOf } from './view-known.ts';

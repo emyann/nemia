@@ -6,6 +6,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { fieldNodeOf } from 'objects';
 import { parseAgent } from '../src/agents/agents.ts';
 import { parseWorkflow } from '../src/workflow.ts';
 import { refusedFor } from './assessed.ts';
@@ -109,15 +110,26 @@ describe('a node of `Items` names its items by keys its list declares', () => {
     refusesView(() => load(['path'], 'kind'));
     refusesView(() => load(['file'], 'state'));
   });
-  test('an item of several objects is read as the default view reads it: branches in branches, and what is said beside them', () => {
-    const one = (key: string) => ({
+  describe('of items that may be one of several objects', () => {
+    const TEXT = { type: 'string' };
+    const one = (...keys: string[]) => ({
       type: 'object',
-      properties: { [key]: { type: 'string' } },
-      required: [key],
+      properties: Object.fromEntries(keys.map((key) => [key, TEXT])),
+      required: keys,
       additionalProperties: false,
     });
-    assert.ok(load(['a'], null, { anyOf: [{ anyOf: [one('a'), one('b')] }, one('c')] }).output?.view);
-    refusesView(() => load(['path'], null, { ...named, anyOf: [{ required: ['file'] }, { required: ['kind'] }] }));
+    const ROWS: Record<string, { items: unknown; declared: string }> = {
+      'branches in branches': { items: { anyOf: [{ anyOf: [one('all', 'a'), one('all', 'b')] }, one('all', 'c')] }, declared: 'a' },
+      'keys said beside the branches': { items: { ...named, anyOf: [{ required: ['file'] }, { required: ['kind'] }] }, declared: 'kind' },
+    };
+    for (const [row, { items, declared }] of Object.entries(ROWS))
+      test(`${row}: accepted, a key one of them declares and those the default view picks; REFUSED, any other`, () => {
+        const picked = fieldNodeOf({ name: 'found', schema: { type: 'array', items }, shape: null, value: [{}] }, []);
+        assert.ok(picked?.type === 'Items' && Array.isArray(picked.props.name) && picked.props.name.length > 0);
+        assert.ok(load(picked.props.name as string[], null, items).output?.view);
+        assert.ok(load([declared], null, items).output?.view);
+        refusesView(() => load(['path'], null, items));
+      });
   });
 });
 

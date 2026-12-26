@@ -287,7 +287,7 @@ test(
       );
       const boxes = frames.map((frame) => frame.box);
       assert.ok(
-        boxes.some((box) => box < boxes[0]! && box > boxes.at(-1)!),
+        boxes.some((box) => box < boxes[0] && box > boxes.at(-1)!),
         `the list closes the gap by degrees: ${boxes}`,
       );
       assert.equal(frames.at(-1)?.count, 1);

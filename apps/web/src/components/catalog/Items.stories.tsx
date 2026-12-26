@@ -85,7 +85,7 @@ async function pressed(canvasElement: HTMLElement) {
   await pickedAt(canvasElement, 1);
   await userEvent.click(rows[0]);
   await pickedAt(canvasElement, 0);
-  rows[0]!.blur();
+  rows[0].blur();
   return last;
 }
 

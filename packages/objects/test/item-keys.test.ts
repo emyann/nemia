@@ -1,4 +1,4 @@
-/** A list's schema read into the keys that name its items (`keysDeclared`, `src/item-keys.ts`), which `itemKeysOf`'s contract starts from. */
+/** A list's schema read into the keys that name its items (`keysDeclared`, `src/item-keys.ts`), what `itemKeysOf` chooses from. */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { itemKeysOf, keysDeclared } from '../src/item-keys.ts';

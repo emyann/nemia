@@ -88,13 +88,16 @@ export default {
       );
     }
     await readCloseout(gave, 'files', async (read) => {
-      const files = read.locator('[data-field="files"][data-widget="table"]');
+      const files = read.locator('[data-field="files"][data-widget="items"]');
       await expectCount(
-        files.locator('tbody tr'),
+        files.locator('[data-item]'),
         GATED.output.files.length,
-        `its ${GATED.output.files.length} files are a table, a row each, by the widget its schema picks`,
+        `its ${GATED.output.files.length} files are a list of items, a row each, by the widget its schema picks`,
       );
-      await expectVisible(files.getByText(GATED.output.files[0].path), 'each file drawn by its path');
+      await expectVisible(
+        files.locator('[data-item-detail]').getByText(GATED.output.files[0].path),
+        'the first one read whole, its path in it',
+      );
     });
     const before = await section.evaluate((part) => {
       const asks = part.querySelector('[data-part-asks]');

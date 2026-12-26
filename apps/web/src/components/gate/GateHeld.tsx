@@ -6,7 +6,7 @@
  *
  * The state is of one try: `GateHeld` starts it again with the next, and it is always the step's current one, whichever the address shows.
  */
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { type Question } from '../../lib/api/tries.ts';
 import { type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { askedIn, askedSaid } from '../../lib/asks';
@@ -14,6 +14,7 @@ import { atCurrentTry, type RunDetail, type StepView } from '../../lib/runView';
 import { answersFrom, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import type { AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';
+import { gateOfStep } from '../../lib/gate';
 import { useApprove } from '../../lib/useApprove';
 import { useFileAnswers } from '../../lib/useFileAnswers';
 import { useGateDraft } from '../../lib/useGateDraft';
@@ -55,9 +56,9 @@ export type Hears = {
 
 /**
  * What a person answers with, each its own request, and what the api has taken of them, null while it has taken none; `forget` drops their
- * draft once it has.
+ * draft once it has. What was taken is said only until the run is read past its gate: a gate that waits again asks again.
  */
-function useSending(run: string, step: string, forget: () => void) {
+function useSending(run: string, step: string, waits: boolean, forget: () => void) {
   const answered = useContext(Answered);
   const onApproved = () => {
     forget();
@@ -72,6 +73,14 @@ function useSending(run: string, step: string, forget: () => void) {
     : sendBack.data
       ? takenOf({ asked: sendBack.data, step }, step)
       : null;
+  const past = taken !== null && !waits;
+  const [approved, declined, asked] = [approval.reset, declining.reset, sendBack.reset];
+  useEffect(() => {
+    if (!past) return;
+    approved();
+    declined();
+    asked();
+  }, [past, approved, declined, asked]);
   return { approval, declining, sendBack, taken };
 }
 
@@ -108,7 +117,7 @@ function useGate(run: RunDetail, step: StepView) {
   const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
   const [accepted, setAccepted] = useState<Unchecked>(new Set());
   const [amounts, setAmounts] = useState<Amounts>({});
-  const sending = useSending(run.id, step.name, forget);
+  const sending = useSending(run.id, step.name, gateOfStep(run, step) !== null, forget);
   const owed = useFileAnswers(step);
   return {
     run,

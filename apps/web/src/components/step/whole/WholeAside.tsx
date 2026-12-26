@@ -166,7 +166,7 @@ function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; hea
   const kind = run.graph.nodes.find((node) => node.name === step.name)?.kind ?? 'step';
   return (
     <Block name={session ? 'Session' : kind}>
-      <div className="grid min-w-0 grid-cols-2 gap-2 @2xl/page:grid-cols-4 @5xl/page:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-2 gap-2 @2xl/page:grid-cols-4 @4xl/page:grid-cols-2">
         {head.who !== 'none' && <Tile name="Agent" value={head.who.name} />}
         {ran !== null ? (
           <Tile name="Time" value={durationWords(ran.ms, 'minute')} />

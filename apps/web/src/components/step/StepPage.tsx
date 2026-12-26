@@ -129,18 +129,18 @@ export function StepWhole({ run, step, now: given }: { run: RunDetail; step: Ste
         <div className={`${FRAME_AREA} flex min-w-0 flex-col gap-6`}>
           <WholeHead run={run} step={step} head={part.head} title={title} told={views.told} said={views.report} />
           <AsksBand run={run} step={step} part={part} asked={asked} />
-          <div className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-6 @5xl/page:grid-cols-[minmax(0,1fr)_17.5rem] @5xl/page:grid-rows-[auto_1fr]">
-            <div className="min-w-0 @5xl/page:col-start-2 @5xl/page:row-span-2 @5xl/page:row-start-1">
+          <div className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-6 @4xl/page:grid-cols-[minmax(0,1fr)_17.5rem] @4xl/page:grid-rows-[auto_1fr]">
+            <div className="min-w-0 @4xl/page:col-start-2 @4xl/page:row-span-2 @4xl/page:row-start-1">
               <WholeAside run={run} step={step} part={part} asked={asked} at={at} now={now} />
             </div>
-            <div className="min-w-0 @5xl/page:col-start-1 @5xl/page:row-start-1">
+            <div className="min-w-0 @4xl/page:col-start-1 @4xl/page:row-start-1">
               <WholePlate
                 ins={ins.map((chip) => ({ key: chip.key, name: chip.thing, count: countOf(run, chip) }))}
                 outs={outs}
                 shown={shown}
               />
             </div>
-            <div className="flex min-w-0 flex-col gap-10 @5xl/page:col-start-1 @5xl/page:row-start-2">
+            <div className="flex min-w-0 flex-col gap-10 @4xl/page:col-start-1 @4xl/page:row-start-2">
               <WholeMain run={run} step={step} part={part} title={title} ins={ins} outs={outs} shown={shown} />
               {part.detail !== 'none' && <PartDetail run={run} step={step} detail={part.detail} />}
             </div>

@@ -5,12 +5,14 @@ import { expect, waitFor } from 'storybook/test';
 import { Button, ButtonGroup } from '@/components/ui/ds';
 import { whoamiQuery } from '@/lib/api/tokens';
 import type { StepView } from '@/lib/runView';
-import { asking, forgetSent, gateHandlers, gateRun, KEEP } from '../../../.storybook/fixtures/gate';
+import { asking, forgetSent, gateHandlers, gateRun, gateSent, KEEP } from '../../../.storybook/fixtures/gate';
 import { clientFor } from '../../../.storybook/fixtures/runPage';
 import { NOW } from '../../../.storybook/fixtures/steps';
 import { signedIn } from '../../../.storybook/gateRole';
 import { optionIn } from '../../../.storybook/questionsAt';
 import { Gate } from './Gate';
+import { GateAside } from './GateAside';
+import { GateHeld } from './GateHeld';
 
 /** The gate of a step that asks one question, closed and opened, on its first try and its second, over one page's client. */
 function Page({ olderShown }: { olderShown: boolean }) {
@@ -74,5 +76,45 @@ export const OlderTryShown: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('fieldset[data-question]').length).toBe(1);
     await expect(optionIn(canvasElement, 'Its closeouts')).toHaveAttribute('data-selected', 'true');
+  },
+};
+
+/** A gate held around the whole page, as a step's page holds it, which the run is read past and then waits again. */
+function HeldAround() {
+  const [past, setPast] = useState(false);
+  const waiting = gateRun({});
+  const run = past ? { ...waiting, waitingOnYou: [] } : waiting;
+  const [client] = useState(() => {
+    const made = clientFor(waiting);
+    made.setQueryData(whoamiQuery.queryKey, signedIn('owner'));
+    return made;
+  });
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ width: 320, maxWidth: '100%' }}>
+        <Button variant="outlined" onPress={() => setPast(!past)}>
+          {past ? 'Take it back' : 'Read past the gate'}
+        </Button>
+        <GateHeld run={run} step={run.steps[0]}>
+          {!past && <GateAside at={() => ({ to: '/' })} onFollow={() => undefined} />}
+        </GateHeld>
+      </div>
+    </QueryClientProvider>
+  );
+}
+
+/** An approval taken back: the gate that waits again asks again, and says nothing of the word it was given. */
+export const AsksAgain: Story = {
+  render: () => <HeldAround />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const press = () => canvasElement.querySelector<HTMLButtonElement>('[data-gate-press]');
+    await waitFor(() => expect(press()).not.toBeNull());
+    await userEvent.click(press() as HTMLButtonElement);
+    await waitFor(() => expect(gateSent.approve).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-gate="taken"]')).not.toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Read past the gate' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Take it back' }));
+    await waitFor(() => expect(press()).not.toBeNull());
+    await expect(canvasElement.querySelector('[data-gate="taken"]')).toBeNull();
   },
 };

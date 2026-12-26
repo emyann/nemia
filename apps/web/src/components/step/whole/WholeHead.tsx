@@ -10,6 +10,7 @@ import { PAGE_VIEWS, setChip } from '@/lib/chipAddress';
 import { titleOf } from '@/lib/factory';
 import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartHead } from '@/lib/stepPart';
+import { summaryShown } from '@/lib/transcript';
 import { StateTag } from '../part/PartHead';
 import { TryPicker } from '../part/TryPicker';
 
@@ -65,7 +66,7 @@ export function WholeHead({
         </div>
       ) : (
         <Headline size="small" component="h1" data-step-title className="max-w-240 min-w-0 font-body-large font-medium break-words">
-          {title}
+          {summaryShown(title)}
         </Headline>
       )}
       {(said || step.tries.length > 1) && (

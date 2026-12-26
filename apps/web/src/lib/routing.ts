@@ -15,7 +15,8 @@ type Routing = { readonly route?: StepRoute };
  * whose row says how its session ended, for a route only proposed, and for a step that took none.
  * @param step The step, with what it serves of its routing.
  */
-export function routeGiven({ route }: Routing) {
+export function routeGiven(step: Routing) {
+  const { route } = step;
   return route?.kind === 'took' && (route.by === 'table' || route.by === 'person') ? route.route : null;
 }
 

@@ -260,7 +260,7 @@ describe("an ask a verb would not write is refused in that verb's words, reason 
     const answered = { at: AT, message: 'The answers, in words.', answers, note: 'go' };
     assert.deepEqual(approvalIn(ask('a11', answered), 'plan', 1), { step: 'plan', try: 1, ...answered });
     const inWords = { at: AT, message: "The person's answers to plan's questions:\n\n1. Which?\n   Chose: a — A.\n\nNote: go" };
-    assert.deepEqual(approvalIn(ask('a12', inWords), 'plan', 1), { step: 'plan', try: 1, ...inWords }, 'nothing is read off its words');
+    assert.deepEqual(approvalIn(ask('a12', inWords), 'plan', 1), { step: 'plan', try: 1, ...inWords });
     for (const [key, held] of [
       ['answers', 'a'],
       ['answers', [{ question: 'Which?' }]],

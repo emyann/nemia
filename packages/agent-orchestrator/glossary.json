@@ -984,7 +984,8 @@
           "packages/agent-orchestrator/contracts/raise.contract.ts",
           "packages/agent-orchestrator/contracts/standing.contract.ts",
           "packages/agent-orchestrator/contracts/step-machine.contract.ts",
-          "packages/agent-orchestrator/contracts/step-meaning.contract.ts"
+          "packages/agent-orchestrator/contracts/step-meaning.contract.ts",
+          "packages/agent-orchestrator/contracts/step-route.contract.ts"
         ],
         "reader": "ownStatus",
         "tables": [

@@ -35,6 +35,8 @@ export default {
       if (storedAsks(id)[`approve-${gated}-1`] === undefined)
         throw new Refused(`the approval is written in the run's asks, as nemia approve does, as approve-${gated}-1`);
       await expectCount(framed, 0, 'approved, the top asks nothing more, and the frame offers the gate no more');
+      const sent = page.locator(`section[aria-label="Sent"] [data-sent-ask="${gated}"] button:disabled`);
+      await expectVisible(sent, 'and says the approval is sent, its button greyed, until the run picks it up');
     } finally {
       dropStoredAsks(id);
       fed(id, gated, 'awaiting approval');

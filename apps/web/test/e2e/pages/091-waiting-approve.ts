@@ -71,6 +71,7 @@ export default {
     if (Object.keys(storedAsks(id)).length !== 1)
       throw new Refused(`one approval is written — the run's asks hold ${Object.keys(storedAsks(id))}`);
     await expectCount(button, 0, `the card leaves Approve ${gated} once the board has read the run approved`);
+    await expectVisible(card.locator(`button[data-sent="${gated}"]:disabled`), 'and holds it greyed, sent, until the run picks it up');
 
     try {
       dropStoredAsks(id);

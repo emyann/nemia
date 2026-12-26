@@ -229,7 +229,11 @@ export default {
     if (words !== GATED.words) throw new Refused(`the approval's words are shown as they were written — it shows ${JSON.stringify(words)}`);
     await expectVisible(approval.locator(`time[datetime="${took.at}"]`), 'with when it was given');
     await expectCount(gateOf(page), 0, 'and the gate is gone: nothing to approve');
-    await expectCount(page.locator('[data-run-ask]'), 0, 'and the one ask with it: nobody is waited on');
+    await expectVisible(
+      section.locator(`[data-sent-ask="${gated}"] button:disabled`),
+      'and its Approve stands greyed, sent, until the run picks it up',
+    );
+    await expectCount(page.locator('[data-run-ask]:not([data-run-ask="sent"])'), 0, 'and the one ask with it: nobody is waited on');
     const detail = await openFold(section, 'detail');
     await expectVisible(
       detail.locator('dd', { hasText: /^approved, try 1$/ }),
@@ -252,10 +256,9 @@ export default {
     if (asked?.step !== gated || asked?.try !== 2 || asked?.mode !== 'continue' || asked?.message !== GATED.objection) {
       throw new Refused(`the send-back is written as wf retry --message writes it — the run's ask ${ask} holds ${JSON.stringify(asked)}`);
     }
-    const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
     await expectVisible(
-      section.locator('[data-note]', { hasText: note }),
-      `${gated}'s section says what wf get runs says of the try asked (${note})`,
+      section.locator(`[data-sent-ask="${gated}"] button:disabled`),
+      `${gated}'s section says the send-back is sent, its button greyed`,
     );
     await expectCount(gateOf(page), 0, 'and offers the gate no more: it is sent back');
     await settled(page);

@@ -16,6 +16,7 @@ const listsObjects = (part: ViewPart) =>
  * Where a node directly under a view's root is read: on a chip of its own, on the first with the others, or on none.
  * @param source Who wrote the view.
  * @param node The node: its part, whether it has a title, and whether all it draws holds nothing.
+ * @public tsverify proves it by its name.
  */
 export const chipPlaceOf: ChipPlaceOf = (source, node) => {
   if (node.empty) return 'none';

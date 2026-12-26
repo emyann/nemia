@@ -13,6 +13,7 @@ import { VIEW_PARTS } from './words.ts';
 /**
  * What is drawn in a node's place.
  * @param node What the node is: whether its part is known, and what it draws, holds and reads.
+ * @public tsverify proves it by its name.
  */
 export const standInOf: StandInOf = (node) => {
   if (node.known) return 'itself';

@@ -744,7 +744,7 @@ const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
       ...known,
       standing,
       ...(asking ? { asks: true } : {}),
-      ...(assessed.status === 'failed' ? triedOn(read) : {}),
+      ...(standing.kind === 'yours' && standing.why === 'failed' ? triedOn(read) : {}),
     } satisfies ParentRun,
     atRest: keptAtRest({ known: true, unread: false, ending: runEndingOf(assessed.status), inFlight, due: somethingDue(assessed) }),
   };

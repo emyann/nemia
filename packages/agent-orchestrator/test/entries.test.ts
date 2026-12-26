@@ -908,7 +908,6 @@ const PINNED: Record<string, string[]> = {
     'checkArgv',
     'checkLogsOf',
     'checkTaskId',
-    'choicesOf',
     'composeBrief',
     'costLine',
     'cutName',

@@ -50,7 +50,7 @@ import type { RefusedCalls } from '../src/keys/index.ts';
 import { endWords, phaseOfView } from '../src/views/views-words.ts';
 import type { Verdict } from '../src/check/check.ts';
 import type { StepSpec } from '../src/workflow.ts';
-import { answerChoices } from '../src/decide/decide.ts';
+import { answerChoices } from '../src/decide-commands/decide-commands.ts';
 import { retriesNamed } from '../src/retry/index.ts';
 import { needsRefusedOf } from '../src/decide/decide.verb.ts';
 import { aRead, listing, names, phases, run, signedOffOnce, step, STEPS, stopOf } from './assessed.ts';

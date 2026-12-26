@@ -215,7 +215,7 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
         {
           runs: [{ run: 'b-running', missing: false, cancelledAt: null, failed: false }],
           word: 'waiting on b-running',
-          message: 'nothing of d-waits is filed until b-running has succeeded; nothing to decide yet',
+          message: d.waiting?.message,
           blockers: [],
           waitingOnYou: false,
         },

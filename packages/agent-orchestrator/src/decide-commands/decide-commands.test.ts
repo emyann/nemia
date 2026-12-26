@@ -5,8 +5,9 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { choicesOf, type DecideCommand, type Decision } from './decide.ts';
-import { saidBy } from './decide.verb.ts';
+import { choicesOf, type DecideCommand } from './decide-commands.ts';
+import type { Decision } from '../decide/decide.ts';
+import { saidBy } from '../decide/decide.verb.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 

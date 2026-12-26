@@ -6,7 +6,8 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Closeout } from '../closeout/closeout.ts';
-import { answerChoices, decision } from '../decide/decide.ts';
+import { answerChoices } from '../decide-commands/decide-commands.ts';
+import { decision } from '../decide/decide.ts';
 import type { Run, TaskPhase } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { SpendOf } from '../status/status.ts';

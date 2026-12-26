@@ -622,7 +622,7 @@ export { sessionRanSince } from './stats/ran-since.verb.ts';
 export { seriesMemo, type Health, type SeriesMemo, type SeriesRead } from './series/series.ts';
 export { statsQueryOf, type QueryKey, type Stats, type StatsQuery } from './stats/index.ts';
 export { list, listReading, pausedRead, unjudgedOf, type ListReading } from './list/list.verb.ts';
-export type { DecideCommand } from './decide/decide.ts';
+export type { DecideCommand } from './decide-commands/decide-commands.ts';
 export type { ListedStanding, RunsListed, Unjudged } from './list/list.ts';
 export { standingLine } from './list/list.ts';
 export { listedStanding } from './standing/standing.store.ts';

@@ -20,7 +20,7 @@ export type WaysTaken = {
   /** Another round of its loop. */
   readonly round: boolean;
   /** Its loop ended as it stands, on a person's reason. */
-  readonly accept: boolean;
+  readonly approve: boolean;
   /** The work of the loop before it sent back, with what to fix. */
   readonly sendBack: boolean;
   /** Whether a session does its work, which a person's words reach and a new one replaces: a command node and a remote agent have none. */
@@ -33,7 +33,7 @@ export type WaysTaken = {
  * One way out, which src/step-ways/step-ways.ts writes as a remedy: `tell` is `again` with a person's words, and `allow` is no command but
  * what to change for a new run, in words.
  */
-export type StepWay = 'recheck' | 'again' | 'tell' | 'round' | 'accept' | 'send-back' | 'fresh' | 'allow';
+export type StepWay = 'recheck' | 'again' | 'tell' | 'round' | 'approve' | 'send-back' | 'fresh' | 'allow';
 
 /** How far down each way stands: the less of the work it keeps, the further. */
 const PLACE: Readonly<Record<StepWay, number>> = {
@@ -41,7 +41,7 @@ const PLACE: Readonly<Record<StepWay, number>> = {
   again: 1,
   tell: 2,
   round: 3,
-  accept: 4,
+  approve: 4,
   'send-back': 5,
   fresh: 6,
   allow: 7,
@@ -72,7 +72,7 @@ const stepWaysSpec = spec<(taken: WaysTaken) => readonly StepWay[]>({
     },
     enoughWhereTaken: {
       description: 'Ending the loop as it stands is offered exactly where the run takes it',
-      condition: ({ input: [t], output }) => output.includes('accept') === t.accept,
+      condition: ({ input: [t], output }) => output.includes('approve') === t.approve,
     },
     theLoopsWorkWhereTaken: {
       description: 'Sending back the work of the loop before it is offered exactly where the run takes it',

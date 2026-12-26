@@ -1,6 +1,6 @@
 /**
  * The ways out Nemia offers of a run that waits on another which never succeeds without a person (agent-orchestrator,
- * src/wait/waited-ways.ts, `waitedWays`), the recommended one first. The run waited on failed, was called off or is not in the store
+ * src/waited-ways/waited-ways.ts, `waitedWays`), the recommended one first. The run waited on failed, was called off or is not in the store
  * (`waitStanding`), and the run that waits follows it (`--after`) or is held until it succeeds (`nemia hold --until`).
  *
  * Whether the run waited on takes another try is read off the refusal `nemia retry` asks (`retryRefusal`), step by step: a failed run whose
@@ -19,7 +19,7 @@ export type DeadWait = {
 };
 
 /**
- * One way out, which src/wait/waited-ways.ts writes as a remedy: try the run waited on again (`retry`), let what waits on it go on
+ * One way out, which src/waited-ways/waited-ways.ts writes as a remedy: try the run waited on again (`retry`), let what waits on it go on
  * (`release`), lift the hold (`lift`), call off the run that waits (`cancel`); `restart` is no command but what to do in words, starting
  * the work again without the run that is not there.
  */
@@ -59,5 +59,5 @@ const waitedWaysSpec = spec<(wait: DeadWait) => readonly WaitedWay[]>({
   },
 });
 
-/** `waitedWays`' type, which src/wait/waited-ways.ts takes. */
+/** `waitedWays`' type, which src/waited-ways/waited-ways.ts takes. */
 export type WaitedWaysOf = Implementation<typeof waitedWaysSpec>;

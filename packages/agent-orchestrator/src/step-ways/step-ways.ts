@@ -28,7 +28,7 @@ export const stepWays: StepWaysOf = (taken) => [
   ...where(taken.again, 'again'),
   ...where(taken.again && taken.session, 'tell'),
   ...where(taken.round, 'round'),
-  ...where(taken.accept, 'accept'),
+  ...where(taken.approve, 'approve'),
   ...where(taken.sendBack, 'send-back'),
   ...where(taken.fresh && (taken.session || !taken.again), 'fresh'),
   ...where(taken.ruled, 'allow'),
@@ -79,7 +79,7 @@ function waysTaken(step: StepSpec, read: AssessRead, own: StepStatus, raise: Ste
     again: tried('continue'),
     fresh: tried('fresh'),
     round: loops && !('refusal' in roundAsk(steps, run, step.name, phaseOf, signedOff, asked, roundAsks, spendOf, amount, verdictOf)),
-    accept: loops && !('refusal' in acceptAsk(steps, run, step.name, 'why', phaseOf, signedOff, asked, roundAsks, spendOf, verdictOf)),
+    approve: loops && !('refusal' in acceptAsk(steps, run, step.name, 'why', phaseOf, signedOff, asked, roundAsks, spendOf, verdictOf)),
     sendBack: loop !== null,
     session: step.run === undefined && !isRemoteHarness(step.harness),
     ruled: stepMeaningOf(own).deniedACall && refusedOf(read, step).denied.length > 0,
@@ -111,7 +111,7 @@ const NAMES: Readonly<Record<Exclude<StepWay, 'allow' | 'send-back'>, readonly [
   again: ['Go on from where it stopped', 'Raise its budget and go on'],
   tell: ['Go on with a note', 'Raise its budget and go on with a note'],
   round: ['Go round once more', 'Raise the budget and go round once more'],
-  accept: ['Accept the work as it stands', 'Accept the work as it stands'],
+  approve: ['Approve the work as it stands', 'Approve the work as it stands'],
   fresh: ['Try again in a new session', 'Raise its budget and try in a new session'],
 };
 
@@ -124,7 +124,7 @@ function actOf(way: keyof typeof NAMES, runId: string, step: string, raised: boo
     again: { command: 'retry', args: { ...at, ...cap } },
     tell: { command: 'retry', args: { ...at, ...cap, message: { open: 'note' } } },
     round: { command: 'retry', args: { ...at, round: { value: true }, ...cap } },
-    accept: { command: 'approve', args: { ...at, message: { open: 'reason' } } },
+    approve: { command: 'approve', args: { ...at, message: { open: 'reason' } } },
     fresh: { command: 'retry', args: { ...at, mode: { value: 'fresh' }, ...cap } },
   };
   return acts[way];

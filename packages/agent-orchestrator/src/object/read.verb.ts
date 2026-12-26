@@ -117,7 +117,7 @@ const offeredFor =
  * person's try still cuts its worktree again, as it does for a step that stops for itself (`stepStop`).
  */
 const tornDownOnCheck = (run: Run, stood: { readonly own: StepStatus } | undefined) =>
-  !run.cancelledAt && run.pruned !== undefined && !run.pruned.artifacts && stood?.own === 'failed (check)';
+  !run.cancelledAt && run.pruned !== undefined && !run.pruned.artifacts && stood !== undefined && stepMeaningOf(stood.own).checkFailed;
 
 /** The loop a failed step's work can be sent back to (`sendBackOf`), or null. */
 const loopSentBack = ({ steps, run, phaseOf, signedOff, asked, spendOf, verdictOf, roundAsks }: AssessRead, step: StepSpec) =>
@@ -128,7 +128,8 @@ const loopSentBack = ({ steps, run, phaseOf, signedOff, asked, spendOf, verdictO
  * @param at The run judged.
  * @param name The step's name.
  */
-export const stepStop = ({ run, steps, judged }: Judgement, name: string) => {
+export const stepStop = (at: Judgement, name: string) => {
+  const { run, steps, judged } = at;
   const step = steps.find((s) => s.name === name);
   const stood = judged.assessed.stepWords.get(name);
   if (step === undefined || stood === undefined) return undefined;

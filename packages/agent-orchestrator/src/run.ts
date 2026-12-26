@@ -116,8 +116,9 @@ export { branchFates, checkLogsOf, forgetRefusal, heldWorktree, idRefusal, runWo
 export type { AskName, ForgetHow, Forgot } from './forget/forget.ts';
 export { fromNote, inputRefusal, inputsLine, inputsNote } from './start/index.ts';
 export type { InputFile } from './start/index.ts';
-export { choicesOf, costLine, decision, runCostLines } from './decide/decide.ts';
-export type { DecideCommand, Decision, Merged } from './decide/decide.ts';
+export { costLine, decision, runCostLines } from './decide/decide.ts';
+export type { DecideCommand } from './decide-commands/decide-commands.ts';
+export type { Decision, Merged } from './decide/decide.ts';
 export { answerIn, deniedWords, harnessWaitLine, listing, onYouWords, shownNote, shownStatus, waitingWords } from './list/list.ts';
 export type { ListedPhase, Listing } from './list/list.ts';
 export { feedPhase, feedWords } from './feed/index.ts';

@@ -19,7 +19,7 @@ import { type BranchStanding, sendBackTo, type Spend, type SpendOf, spendKnown, 
 import { closeoutOf, deniedOf, unreadOf, type Parents } from '../views/views.verb.ts';
 import { wordOfView } from '../views/views-words.ts';
 import { holdMessage, holdNeedsYou, holdWord, type ParentRun, type Wait, waitMessage, waitWord } from '../wait/wait.ts';
-import { waitedBlocker } from '../wait/waited-ways.ts';
+import { waitedBlocker } from '../waited-ways/waited-ways.ts';
 import type { GateAsking } from '../step-asks/step-asks.ts';
 import { type ToDecide, toDecideWords } from '../ending/ending.ts';
 import type { Retry, RetryAsk } from '../retry/index.ts';

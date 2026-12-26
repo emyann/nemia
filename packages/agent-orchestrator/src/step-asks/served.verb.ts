@@ -14,7 +14,7 @@ import { tableRoute } from '../route/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { passParents, spendReader, taskPhasesRead, type Parents } from '../views/views.verb.ts';
 import { holdOf, releasedOf } from '../wait-point/wait-point.ts';
-import { waitedAct } from '../wait/waited-ways.ts';
+import { waitedAct } from '../waited-ways/waited-ways.ts';
 import { downstreamOf } from '../workspace/index.ts';
 import { waitsStood, type WaitStood } from './asks-read.verb.ts';
 import { askStateOf, heldFirst, stepAsksOf, type DoAsk, type GateAsking, type StepAskSaid } from './step-asks.ts';

@@ -66,7 +66,7 @@ export const RefusedCall: Story = {
   play: async ({ canvasElement }) => {
     const row = within(canvasElement);
     await waitFor(() => expect(row.getByRole('button', { name: 'Try again in a new session' })).toBeEnabled());
-    await expect(row.getByText(/allowedTools/)).toBeVisible();
+    await expect(row.getByText(/start the run again/)).toBeVisible();
   },
 };
 

@@ -52,7 +52,7 @@ import {
 } from '../src/retry/retry-ask.ts';
 import { tryOf } from '../src/record/record.ts';
 import type { OutputSchema, StepSpec } from '../src/workflow.ts';
-import { answerChoices } from '../src/decide/decide.ts';
+import { answerChoices } from '../src/decide-commands/decide-commands.ts';
 import { aRead, listing, names, namesFor, phases, run, step, STEPS, stopOf } from './assessed.ts';
 import { PRECEDENCE, REPLIES_OWED } from '../src/brief/index.ts';
 import type { Verdict } from '../src/check/check.ts';

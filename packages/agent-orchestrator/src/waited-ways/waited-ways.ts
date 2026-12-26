@@ -5,7 +5,7 @@
 import { ACT_WORDS, type Act, type Blocker, remediesServed, type Remedy, type WaitBlock } from 'objects';
 import type { Wait } from '../../contracts/hold.contract.ts';
 import type { DeadWait, WaitedWay, WaitedWaysOf } from '../../contracts/waited-ways.contract.ts';
-import { runNamespace } from '../run-list/run-list.ts';
+import { runNamespace } from '../run-list/index.ts';
 
 /** `way` alone where it is offered, else nothing. */
 const where = (offered: boolean, way: WaitedWay) => (offered ? [way] : []) satisfies readonly WaitedWay[];
@@ -14,12 +14,12 @@ const where = (offered: boolean, way: WaitedWay) => (offered ? [way] : []) satis
  * The ways out offered of a wait on a run that never succeeds, the one that keeps the most work first.
  * @param wait Why the run waited on never succeeds, whether a step of it takes another try, and whether what waits is held.
  */
-export const waitedWays: WaitedWaysOf = ({ why, tried, held }) => [
-  ...where(why === 'failed' && tried, 'retry'),
-  ...where(why !== 'missing', 'release'),
-  ...where(held, 'lift'),
+export const waitedWays: WaitedWaysOf = (wait) => [
+  ...where(wait.why === 'failed' && wait.tried, 'retry'),
+  ...where(wait.why !== 'missing', 'release'),
+  ...where(wait.held, 'lift'),
   'cancel',
-  ...where(why === 'missing' && !held, 'restart'),
+  ...where(wait.why === 'missing' && !wait.held, 'restart'),
 ];
 
 /** Why a run waited on never succeeds, null where it still may. */

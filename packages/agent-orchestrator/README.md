@@ -2663,7 +2663,7 @@ checks:
   is on, while it waits on you, can be acted on.
 - **Every other stop on a person is said the same way.** A step refused a call, unsigned, failed, stopped, out of rounds or past its budget
   serves its own `blocker` (`stepBlocker`, `src/step-ways/step-ways.ts`), and a run that waits on one that failed, was cancelled or is
-  missing, or is held until one, serves `blockers` on its `waiting` or `holding` (`waitedBlocker`, `src/wait/waited-ways.ts`). The message
+  missing, or is held until one, serves `blockers` on its `waiting` or `holding` (`waitedBlocker`, `src/waited-ways/waited-ways.ts`). The message
   says only why; the ways out are remedies, the one that keeps most of the work first. One is offered only while the run would take its
   command, and an amount, a note or a reason is an `open` argument. A step at its gate, or one that asked a question, is no blocker: it is
   approved or answered. `nemia decide` numbers the remedies of every blocker and runs the one you pick, asking for what is open; the board
@@ -5518,7 +5518,7 @@ holding a concurrency slot forever.
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |
 | `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `overBudgetLine`) |
 | `src/step-ways/step-ways.ts` | what a step that stops on a person for itself answers (`stepBlocker`): why, and which ways out the run takes now (`stepWays`, proved), the one that keeps most of its work first |
-| `src/wait/waited-ways.ts` | the same for a run waited on, or held until, that never succeeds without a person (`waitedBlocker`, `waitedWays`, proved) |
+| `src/waited-ways/waited-ways.ts` | the same for a run waited on, or held until, that never succeeds without a person (`waitedBlocker`, `waitedWays`, proved) |
 | `src/setup/setup.ts` | a run's setup — pure: its duties and where each stands (`setupOf`, `dutyStanding`), whether they hold the run (`setupHolds`), what a pass does about a missing workspace (`workspaceMove`), and the last failure and when to try again; `setup.verb.ts` beside it makes what is missing (`setUp`), and `brought-back.store.ts` takes a pruned mark back (`broughtBack`) |
 | `src/duty/duty.ts` | a duty of a run — pure: its moves (`dutyMove`) and their diagram, how it is served (`dutyStands`), what holds (`dutyHolds`), what is late (`dutyLate`) and who may answer (`dutyWriteRefusal`); `duties.ts` beside it is a run's list of them: who holds each, what waits, and what a person reads (`dutyWords`) |
 | `src/teardown/teardown.ts` | a run's teardown — pure: when it is due (`teardownDueAt`), where it stands (`teardownStanding`, `teardownDuty`), when the sweep looks again (`teardownLook`), what a person reads of each reason, and the teardown as served (`teardownOf`); `teardown.verb.ts` beside it is the sweep (`teardownOnce`, `teardown`) |

@@ -638,7 +638,7 @@ export function acceptAsk(
   if (roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, [], spendOf, verdictOf).some((r) => r.step === looping.name)) {
     return no(
       `${looping.name} asked for another round, and \`rounds: ${capOf(looping)}\` ${left === 1 ? 'has one' : `has ${left}`} left, so the next tick files round ${now + 1} itself: there is nothing for you to end yet. ` +
-        `Accept the work as it stands once its rounds are spent and it asks again — nemia decide ${run.id} offers it there.`,
+        `Approve the work as it stands once its rounds are spent and it asks again — nemia decide ${run.id} offers it there.`,
     );
   }
   if (satisfiesAfter(status)) {

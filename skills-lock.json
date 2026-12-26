@@ -11,7 +11,8 @@
       "source": "emyann/tsverify",
       "sourceType": "github",
       "skillPath": "skills/tsverify/SKILL.md",
-      "computedHash": "26c15dea6e81660c8197dd867f4aa0cfe10152c1c3596a8639646d080d502c8a",
+      "commit": "02990520ec650f25a0579b064310ea3ceba644ab",
+      "computedHash": "8fe7e70ab69e92e253827f82d3f10afe94a210ae6b5e48050596a7122663d979",
       "installMode": "copy"
     }
   }

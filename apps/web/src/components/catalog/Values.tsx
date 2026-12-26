@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { isObject } from 'effect/Predicate';
 import type { ViewPartProps } from 'objects';
 import { Markdown } from '../markdown/Markdown';
+import { Cut, CUT_AT, type OpensAll } from './Cut';
 
 /** A value as one line of text: a string as it is, anything else as its JSON. */
 const textOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
@@ -31,26 +32,24 @@ export const Cell = ({ value }: { value: unknown }) =>
   );
 
 /**
- * A list of scalars, a line each, a string as its markdown.
+ * A list of scalars, a line each, a string as its markdown; each item cut where the room is small and there is a whole to open.
  * @param props.items The list.
- * @param props.clamped Whether each item is cut at three lines, as at a gate.
+ * @param props.all What opens the whole list; none where this is the whole.
  */
-export function List({ items, clamped = false }: { items: readonly unknown[]; clamped?: boolean }) {
+export function List({ items, all }: { items: readonly unknown[]; all?: OpensAll }) {
   if (items.length === 0) return <Dash />;
   return (
-    <ul className="list-disc space-y-1 pl-4 marker:text-on-surface-variant">
-      {items.map((item, i) => (
-        <li key={i}>
-          {clamped ? (
-            <div className="line-clamp-3 wrap-anywhere">
+    <Cut all={all} of={items}>
+      <ul className="list-disc space-y-1 pl-4 marker:text-on-surface-variant">
+        {items.map((item, i) => (
+          <li key={i}>
+            <div data-cut-box className={all && CUT_AT.item}>
               <Cell value={item} />
             </div>
-          ) : (
-            <Cell value={item} />
-          )}
-        </li>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+    </Cut>
   );
 }
 

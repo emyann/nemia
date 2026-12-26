@@ -4,6 +4,7 @@
  * unnamed, each a chip that opens the viewer's sheet. On the graph's node, the first of them on one line.
  */
 import type { StepView } from '@/lib/runView';
+import type { ViewRun } from '@/lib/viewContext';
 import { fileKey, stepFilesOf, type PartSize, type StepPartModel } from '@/lib/stepPart';
 import { Artifacts, FileChips } from '../../run/Artifacts';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
@@ -40,7 +41,7 @@ function First({ gave }: { gave: Gave }) {
 
 /**
  * What the step `step` gave of its shown try (`gave`), at `size`: at M and L the digest of its closeout, then its files.
- * @param props.run The run's id.
+ * @param props.run The run's facts, as the reader takes them.
  * @param props.step The step.
  * @param props.gave What it gave, as its part's model has it.
  * @param props.size The size it is drawn at.
@@ -53,7 +54,7 @@ export function PartGave({
   size,
   title = 'Gave',
 }: {
-  run: string;
+  run: ViewRun;
   step: StepView;
   gave: Gave;
   size: PartSize;
@@ -68,10 +69,10 @@ export function PartGave({
           {title}
         </Label>
         <CloseoutDigest run={run} step={step} gave={gave} />
-        {gave.files.length > 0 && <Artifacts artifacts={gave.files} run={run} step={step.name} />}
+        {gave.files.length > 0 && <Artifacts artifacts={gave.files} run={run.id} step={step.name} />}
         {gave.unnamed > 0 && (
           <Fold name="unnamed" title={`${gave.unnamed} ${gave.unnamed === 1 ? 'file' : 'files'} it did not name`}>
-            <FileChips files={unnamed} run={run} step={step.name} />
+            <FileChips files={unnamed} run={run.id} step={step.name} />
           </Fold>
         )}
       </section>

@@ -3,26 +3,11 @@
  * its whole words, folded to two lines where they are longer, and the recommended fix by its name alone. The fix is no button: the row's
  * link opens the step, where it is pressed. It lays out by its own width: the fix stands at the reason's right, and under it when narrow.
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel } from '@/components/ui/ds';
 import type { WaitBlock } from '@/lib/bell';
+import { useCut } from '@/lib/useCut';
 import { cn } from '@/lib/utils';
-
-/** Whether the box `ref` holds, clamped to its first lines, cuts its text, read again as its width changes. */
-function useCut(text: string) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const read = () => setCut(el.scrollHeight > el.clientHeight + 1);
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [text]);
-  return { ref, cut };
-}
 
 /** The words as they were written, their line breaks kept, a word longer than the box broken. */
 const WORDS = 'whitespace-pre-wrap wrap-anywhere';

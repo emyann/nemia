@@ -3,7 +3,7 @@ import type { Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { Refusal } from '../gate/Ask';
 import { useApprove } from '../../lib/useApprove';
-import { AskedRow } from '../gate/Questions';
+import { AskedRow } from '../gate/QuestionsForm';
 import { Body, TextField } from '@/components/ui/ds';
 import { PendingButton } from '@/components/look';
 

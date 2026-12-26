@@ -7,11 +7,12 @@
 export { CopyId } from '@/components/look';
 export { GateBudgetRows as Budgets } from '../gate/GateBudgets';
 export { GateChangeRows as Changes } from '../gate/GateChanges';
-export { QuestionsRead as Questions } from '../gate/QuestionsRead';
 export { Markdown as Prose } from '../markdown/Markdown';
 export { Artifacts as Files } from '../run/Artifacts';
 export { Json } from '../step/Outcome';
 export { Asks } from './Asks';
 export { Count, First } from './Counted';
+export { Cut, CUT_AT } from './Cut';
 export { Items } from './Items';
+export { Questions } from './Questions';
 export { ChangeList, Dash, Figure, Link, List, Parts, Rows, Table, YesNo } from './Values';

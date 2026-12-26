@@ -7,7 +7,7 @@ import { DoRow, WaitRow } from './AskRows';
 function Row({ ask, width }: { ask: keyof typeof ASKS; width: number }) {
   return (
     <div className="@container/gate" style={{ width, maxWidth: '100%' }}>
-      {ASKS[ask].kind === 'wait' ? <WaitRow ask={ASKS[ask]} place="gate" /> : <DoRow ask={ASKS[ask]} />}
+      {ASKS[ask].kind === 'wait' ? <WaitRow ask={ASKS[ask]} state="open" /> : <DoRow ask={ASKS[ask]} />}
     </div>
   );
 }

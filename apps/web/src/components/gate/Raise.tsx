@@ -9,10 +9,12 @@ import type { RetryMode } from '../../lib/api/asks.ts';
 import { answersAsk, askedSaid, raiseTo, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { MODES, Refusal, useAsk, useRound } from './Ask';
-import { Asks, QuestionSeries, RecommendButton } from './Questions';
+import { Asks, RecommendButton } from './QuestionsForm';
 import { answersFrom, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
+import { formContextOf } from '../../lib/viewContext';
 import type { Frozen } from '../../lib/frozen';
 import { Body, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { Questions } from '@/components/catalog';
 import { PendingButton } from '@/components/look';
 import { AmountField } from '../field/AmountField';
 
@@ -83,6 +85,7 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Extract<Answe
       >
         {offer.by === 'retry' && (
           <RaiseWords
+            run={runId}
             step={offer.step}
             asks={asks}
             rechecking={rechecking}
@@ -219,6 +222,7 @@ const raiseWord = (by: RaiseBy, rechecking: boolean, asks: boolean) => {
  * anything to tell it, closed while its check again is chosen.
  */
 function RaiseWords({
+  run,
   step,
   asks,
   rechecking,
@@ -228,6 +232,7 @@ function RaiseWords({
   draft,
   onDraft,
 }: {
+  run: string;
   step: string;
   asks: boolean;
   rechecking: boolean;
@@ -247,7 +252,7 @@ function RaiseWords({
         : OFFERS.raise.placeholder;
   return (
     <>
-      {choosing && <QuestionSeries questions={questions} draft={draft} onDraft={onDraft} />}
+      {choosing && <Questions questions={questions} context={formContextOf(run, step, draft, onDraft)} />}
       {choosing && <RecommendButton questions={questions} draft={draft} onDraft={onDraft} />}
       <TextField
         aria-label={

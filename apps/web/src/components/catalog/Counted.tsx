@@ -5,8 +5,9 @@
  */
 import { useId } from 'react';
 import type { ViewPartProps } from 'objects';
-import { Body, Pressable } from '@/components/ui/ds';
+import { Body } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
+import { Cut, CUT_AT } from './Cut';
 import { Cell } from './Values';
 
 /**
@@ -24,52 +25,37 @@ export function Count({ items, one, many }: ViewPartProps['Count']) {
 }
 
 /**
- * The first items of a list, under its title and how many there are in all where some are left out.
+ * The first items of a list, under its title and how many there are in all where some are left out, with one way to the whole list: where
+ * some are left out, or one of those shown is cut for want of room.
  * @param props.title The list's title.
  * @param props.items The list, whole.
  * @param props.most The most items shown.
- * @param props.clamped Whether each item is cut at three lines, as at a gate.
- * @param props.onAll Opens the whole list; none where the list is whole already where this is drawn.
+ * @param props.onAll Opens the whole list; none where there is no other whole to open.
  */
-export function First({
-  title,
-  items,
-  most,
-  clamped = false,
-  onAll,
-}: ViewPartProps['First'] & { clamped?: boolean; onAll?: (() => void) | undefined }) {
+export function First({ title, items, most, onAll }: ViewPartProps['First'] & { onAll?: (() => void) | undefined }) {
   const head = useId();
   const shown = items.slice(0, most);
-  const cut = shown.length < items.length;
+  const leftOut = shown.length < items.length;
+  const all = onAll && { face: `All ${items.length}`, name: `All ${items.length}, ${title}`, open: onAll };
   return (
     <div className="min-w-0 space-y-1.5" data-first={shown.length}>
       <Body size="small" component="p" colorRole="on-surface-variant" id={head} className="wrap-anywhere">
-        {title} · {cut ? `the first ${shown.length} of ${items.length}` : items.length}
+        {title} · {leftOut ? `the first ${shown.length} of ${items.length}` : items.length}
       </Body>
-      <ul aria-labelledby={head} className="space-y-1.5">
-        {shown.map((item, i) => (
-          <Body key={i} size="medium" component="li" className="flex min-w-0 gap-2">
-            <span aria-hidden="true" className="text-on-surface-variant">
-              –
-            </span>
-            <div className={cn('min-w-0 flex-1 wrap-anywhere', clamped && 'line-clamp-3')}>
-              <Cell value={item} />
-            </div>
-          </Body>
-        ))}
-      </ul>
-      {cut && onAll !== undefined && (
-        <Pressable
-          className="min-h-6 underline underline-offset-4"
-          data-first-all
-          aria-label={`All ${items.length}, ${title}`}
-          onPress={onAll}
-        >
-          <Body size="medium" component="span">
-            All {items.length}
-          </Body>
-        </Pressable>
-      )}
+      <Cut all={all} of={items} leftOut={leftOut}>
+        <ul aria-labelledby={head} className="space-y-1.5">
+          {shown.map((item, i) => (
+            <Body key={i} size="medium" component="li" className="flex min-w-0 gap-2">
+              <span aria-hidden="true" className="text-on-surface-variant">
+                –
+              </span>
+              <div data-cut-box className={cn('min-w-0 flex-1 wrap-anywhere', all && CUT_AT.item)}>
+                <Cell value={item} />
+              </div>
+            </Body>
+          ))}
+        </ul>
+      </Cut>
     </div>
   );
 }

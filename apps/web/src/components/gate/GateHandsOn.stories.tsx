@@ -14,12 +14,7 @@ const HandsOn = ({ named, width, closeout }: { named: boolean; width: number; cl
   if (gave === 'none') return null;
   return (
     <div style={{ width, maxWidth: '100%' }}>
-      <GateHandsOn
-        run={run.id}
-        step={run.steps[0]}
-        gave={named ? gave : { ...gave, thing: null, consumers: [] }}
-        next={['build', 'check']}
-      />
+      <GateHandsOn run={run} step={run.steps[0]} gave={named ? gave : { ...gave, thing: null, consumers: [] }} next={['build', 'check']} />
     </div>
   );
 };
@@ -56,14 +51,14 @@ const narrow = async () => {
   };
 };
 
-/** The gate view as drawn: its nodes by what they show, in place of the plain form, nothing wider than the column. */
-async function viewed(canvasElement: HTMLElement, counts: readonly string[]) {
+/** The gate view as drawn: its nodes by what they show, not the plain form, nothing wider than the column, its text cut or `whole`. */
+async function viewed(canvasElement: HTMLElement, counts: readonly string[], whole = false) {
   const view = canvasElement.querySelector<HTMLElement>('[data-gate-view]')!;
   await expect(canvasElement.querySelector('[data-gate-lead]'), 'not the plain form').toBeNull();
   await expect([...view.querySelectorAll('[data-count]')].map((one) => one.textContent)).toEqual(counts);
   await expect(view.scrollWidth, 'nothing scrolls sideways').toBeLessThanOrEqual(view.clientWidth);
-  const text = view.querySelector('[data-gate-text]')!;
-  await expect(text.scrollHeight, 'its text is cut').toBeGreaterThan(text.clientHeight);
+  const text = view.querySelector('[data-view-text]')!;
+  await expect(text.scrollHeight > text.clientHeight, 'its text is cut').toBe(!whole);
   return view;
 }
 
@@ -86,8 +81,18 @@ export const GateView: Story = {
   play: async ({ canvasElement }) => {
     const view = await viewed(canvasElement, ['25 files', '7 checks']);
     await expect(view.querySelectorAll('[data-first] li').length).toBe(3);
+    await opensAt('All of Approach', 'approach');
     await opensAt('All 9, Risks', 'risks');
     await opensAt('Read the spec', 'approach');
+  },
+};
+
+/** The same with room: the text and the three risks are whole, and the way to all nine still stands. */
+export const GateViewWide: Story = {
+  args: { width: 900, closeout: viewedCloseout() },
+  play: async ({ canvasElement }) => {
+    const view = await viewed(canvasElement, ['25 files', '7 checks'], true);
+    await expect([...view.querySelectorAll('[data-read-all]')].map((way) => way.textContent)).toEqual(['All 9']);
   },
 };
 

@@ -22,7 +22,7 @@ import { cn } from '../../lib/utils';
 import { MODES, Refusal, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
 import { Facts, HEADING, pathRow, readRows, TrialMerges } from '../step/Facts';
-import { AskedRow, Asks, QuestionsForm } from './Questions';
+import { AskedRow, Asks, QuestionsForm } from './QuestionsForm';
 import { EnoughRow } from '../step/Enough';
 import { RaiseRow } from './Raise';
 import { SendBackRow } from './SendBackRow';

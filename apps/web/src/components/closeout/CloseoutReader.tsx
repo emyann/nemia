@@ -17,8 +17,10 @@ import { focusRing } from '@/components/ui/ds/utils';
 import { cn } from '@/lib/utils';
 import { CutTag } from '@/components/look';
 import type { View } from '@/lib/viewParts';
+import { HeadingUnder } from '@/lib/headingUnder';
+import { useViewContext } from '@/lib/useViewContext';
+import type { ViewContext, ViewRun } from '@/lib/viewContext';
 import { FieldWidgetView } from '../field/widgets/FieldWidgetView';
-import { madeOf } from './made';
 import { ViewNode } from './ViewNode';
 import { Replies } from '../step/Outcome';
 import { Values } from '../run/Artifacts';
@@ -70,7 +72,7 @@ function ReaderTitle({ step, gave }: { step: StepView; gave: Gave }) {
 
 /**
  * The reader of a step's closeout.
- * @param props.run The run's id.
+ * @param props.run The run's facts: its id, whether it was called off, and which steps wait on a person.
  * @param props.step The step whose closeout is read.
  * @param props.gave What the step gave, as its part's model has it.
  * @param props.at The field it opens at; none, and it opens at its start.
@@ -85,7 +87,7 @@ export function CloseoutReader({
   isOpen,
   onClose,
 }: {
-  run: string;
+  run: ViewRun;
   step: StepView;
   gave: Gave;
   at?: string | null;
@@ -107,20 +109,27 @@ export function CloseoutReader({
 
 /**
  * What the sheet holds: the outline of the closeout's parts and the one part picked, then the note of what is left undrawn.
- * @param props.run The run's id.
+ * @param props.run The run's facts: its id, whether it was called off, and which steps wait on a person.
  * @param props.step The step whose closeout is read.
  * @param props.gave What the step gave, as its part's model has it.
  * @param props.at The field it opens at; none, and it opens at its start.
  */
-export function ReaderBody({ run, step, gave, at = null }: { run: string; step: StepView; gave: Gave; at?: string | null }) {
+export function ReaderBody({ run, step, gave, at = null }: { run: ViewRun; step: StepView; gave: Gave; at?: string | null }) {
+  const context = useViewContext(run, step, null);
   const closeout = step.closeout;
-  if (closeout?.view?.source === 'authored')
-    return <AuthoredBody run={run} step={step} gave={gave} at={at} replies={closeout.replies ?? []} />;
-  return <TabbedBody step={step} gave={gave} at={at} />;
+  return (
+    <HeadingUnder value="h3">
+      {closeout?.view?.source === 'authored' ? (
+        <AuthoredBody step={step} gave={gave} at={at} replies={closeout.replies ?? []} context={context} />
+      ) : (
+        <TabbedBody step={step} gave={gave} at={at} context={context} />
+      )}
+    </HeadingUnder>
+  );
 }
 
 /** A closeout drawn as its outline of parts and the one part picked, first the field `at`'s, as the default view has it. */
-function TabbedBody({ step, gave, at }: { step: StepView; gave: Gave; at: string | null }) {
+function TabbedBody({ step, gave, at, context }: { step: StepView; gave: Gave; at: string | null; context: ViewContext }) {
   const closeout = step.closeout;
   const replies = closeout?.replies ?? [];
   const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
@@ -155,7 +164,7 @@ function TabbedBody({ step, gave, at }: { step: StepView; gave: Gave; at: string
             ))}
           </Select>
           <TabPanel key={key} id={key} className="min-w-0 flex-1 py-0" data-reader-part={shown.kind === 'field' ? shown.field : shown.kind}>
-            <Part part={shown} step={step} gave={gave} replies={replies} />
+            <Part part={shown} step={step} gave={gave} replies={replies} context={context} />
           </TabPanel>
         </Tabs>
       )}
@@ -178,22 +187,23 @@ function scrollToField(body: HTMLElement, field: string) {
 
 /**
  * A closeout whose step's author wrote its view, drawn whole: the view's nodes in the author's order, each field headed by its title,
- * then the replies and the values, then the note of what is left undrawn. It fills the sheet's width: a wide part takes it and scrolls
- * inside its own box, the files take it too, and any other part keeps a reading column (`ViewNode`). It takes the
+ * then the replies and the values, then the note of what is left undrawn. It is the view's container, at a width of its own since a
+ * container lends none to the sheet around it; a wide part scrolls inside its own box, the files take the whole width, and any other part
+ * keeps a reading column (`ViewNode`). It takes the
  * focus, so the keyboard scrolls the sheet, which has no tabs here. Opened at a field (`at`), it starts scrolled to that field.
  */
 function AuthoredBody({
-  run,
   step,
   gave,
   at,
   replies,
+  context,
 }: {
-  run: string;
   step: StepView;
   gave: Gave;
   at: string | null;
   replies: ReadonlyArray<Record<string, unknown>>;
+  context: ViewContext;
 }) {
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -212,9 +222,9 @@ function AuthoredBody({
       tabIndex={0}
       data-closeout-reader={step.name}
       data-closeout-view="authored"
-      className={cn('flex w-full min-w-0 max-w-6xl flex-col gap-6', focusRing())}
+      className={cn('@container/view flex w-4xl max-w-full min-w-0 flex-col gap-6', focusRing())}
     >
-      <ViewNode view={view} at={view.root} made={madeOf(run, step, 'whole')} />
+      <ViewNode view={view} at={view.root} context={context} />
       {replies.length > 0 && (
         <div className="space-y-2">
           <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
@@ -256,13 +266,14 @@ function Part({
   step,
   gave,
   replies,
+  context,
 }: {
   part: ReaderPart;
   step: StepView;
   gave: Gave;
   replies: ReadonlyArray<Record<string, unknown>>;
+  context: ViewContext;
 }) {
-  const closeout = step.closeout;
   if (part.kind === 'replies')
     return (
       <div className="space-y-2">
@@ -291,20 +302,7 @@ function Part({
       <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
         {partTitle(field.name)}
       </Label>
-      <FieldWidgetView
-        named={false}
-        name={field.name}
-        widget={field.widget}
-        value={field.value}
-        given={field.given}
-        view={closeout?.view as View | undefined}
-        step={step.name}
-        questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
-        budgets={step.gate?.budgets ?? null}
-        changes={step.gate?.changes ?? null}
-        asks={step.stepAsks ?? null}
-        awaiting={step.gate?.awaiting ?? false}
-      />
+      <FieldWidgetView field={field} view={step.closeout?.view as View | undefined} context={context} />
     </div>
   );
 }

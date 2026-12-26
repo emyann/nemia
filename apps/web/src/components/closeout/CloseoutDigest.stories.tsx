@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { INTENT, PR, closeoutRun } from '../../../.storybook/fixtures/closeout';
+import { atRestRun } from '../../../.storybook/fixtures/viewContext';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutDigest } from './CloseoutDigest';
 
@@ -25,7 +26,7 @@ function Digest({ width, run = closeoutRun({ values: [PR] }) }: { width: number;
   return (
     <Unread>
       <div style={style}>
-        <CloseoutDigest run="r-1" step={run.step} gave={run.gave} />
+        <CloseoutDigest run={atRestRun()} step={run.step} gave={run.gave} />
       </div>
     </Unread>
   );

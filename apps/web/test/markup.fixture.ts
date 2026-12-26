@@ -19,6 +19,11 @@ type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
 type Question = import('../src/lib/api/tries.ts').Question;
 const Answering = await import('../src/components/gate/Decide.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { formContextOf } = await import('../src/lib/viewContext.ts');
+const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
+type View = import('../src/lib/viewParts.ts').View;
+type ViewContext = import('../src/lib/viewContext.ts').ViewContext;
+type Field = Parameters<typeof FieldWidgetView>[0]['field'];
 type Answer = import('../src/lib/asks.ts').Answer;
 
 export const at = '2026-09-13T00:00:00.000Z';
@@ -421,6 +426,29 @@ export const atGate = (over: Partial<RunDetail['steps'][number]> = {}, run: Part
 /** A component rendered inside the query client its writes are made with. */
 export const withClient = (element: ReturnType<typeof createElement>) =>
   renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, element));
+
+/** A closeout's fields read once its step is at rest: their `output`, and the `questions` of each that asks some. */
+export const readingOf = (
+  output: Record<string, unknown>,
+  questions: Record<string, ReturnType<ViewContext['data']['questions']>> = {},
+) => {
+  const open = formContextOf('r-1', 'review', {}, () => {});
+  return {
+    ...open,
+    state: 'settled',
+    may: { answer: false },
+    data: { ...open.data, output, questions: (field) => questions[field] ?? null },
+    does: { answer: null, readAll: null },
+  } satisfies ViewContext;
+};
+
+/** One declared field drawn read only: by its own node of `view`, or the one its widget picks. */
+export const fieldDrawn = (field: Omit<Field, 'given'>, { questions, view }: { questions?: readonly Question[]; view?: View } = {}) =>
+  createElement(FieldWidgetView, {
+    field: { ...field, given: true },
+    view,
+    context: readingOf({ [field.name]: field.value }, questions === undefined ? {} : { [field.name]: questions }),
+  });
 
 /** What `wf get runs` says of a run at its gate, as the api gives it (`RunToDecide`). */
 const SHIP_SAYS = 'Merge this run onto the base branch, or abort on any failure.';

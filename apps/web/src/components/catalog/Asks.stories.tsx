@@ -8,7 +8,7 @@ import { Asks } from './Asks';
 const meta: Meta<typeof Asks> = {
   title: 'Run/Asks',
   component: Asks,
-  args: { asks: shapedRun().step.stepAsks ?? [] },
+  args: { asks: shapedRun().step.stepAsks ?? [], state: 'settled' },
   play: async ({ canvasElement }) => {
     const rows = [...canvasElement.querySelectorAll('[data-ask]')];
     await expect(rows.map((row) => row.getAttribute('data-ask-stands'))).toEqual(['waits', 'met', 'never', 'toDo', 'done']);
@@ -20,6 +20,9 @@ export default meta;
 
 /** With room, the state sits at the row's end. */
 export const Wide: StoryObj<typeof Asks> = {};
+
+/** While the step waits on the person, each line says what the approval would hold. */
+export const Open: StoryObj<typeof Asks> = { args: { state: 'open' } };
 
 /** In a phone's window the state goes under the words, and long names wrap. */
 export const Narrow: StoryObj<typeof Asks> = {

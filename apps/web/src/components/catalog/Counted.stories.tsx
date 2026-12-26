@@ -6,9 +6,9 @@ import { Count, First } from './Counted';
 const LONG =
   'The first night removes months of records at once and holds the disk while it does, so it is cut into batches of a hundred runs, each a pass of its own, and a run started that night still gets its turn.';
 
-/** The two parts that show some of a list, in a column `width` wide: a count of none, one and many, and the first few, cut or whole. */
+/** The two parts that show some of a list, in a view `width` wide: a count of none, one and many, and the first few, cut or whole. */
 const Counted = ({ width }: { width: number }) => (
-  <div style={{ width, maxWidth: '100%' }} className="space-y-6">
+  <div style={{ width, maxWidth: '100%' }} className="@container/view space-y-6">
     <ul className="flex flex-wrap gap-x-5 gap-y-1">
       <li>
         <Count items={[]} one="test" many="tests" />
@@ -24,37 +24,40 @@ const Counted = ({ width }: { width: number }) => (
       title="Cut, with a way to the rest"
       items={['A short one.', LONG, '**Bold**, and `code`.', 'd']}
       most={3}
-      clamped
       onAll={() => undefined}
     />
+    <First title="Every item, one long" items={[LONG]} most={3} onAll={() => undefined} />
     <First title="Cut, with no way to the rest" items={[LONG, 'b']} most={1} />
     <First title="Whole" items={['one', 'two']} most={3} />
     <First title="Objects" items={[{ step: 'review', usd: 7 }, 3]} most={3} />
   </div>
 );
 
-const meta: Meta<typeof Counted> = {
-  title: 'Run/Counted',
-  component: Counted,
-  play: async ({ canvasElement, canvas }) => {
+/** What is drawn of the counts and the lists, and that `ways` lists say how to read the rest. */
+const drawn = (ways: number) =>
+  (async ({ canvasElement, canvas }) => {
     await expect([...canvasElement.querySelectorAll('[data-count]')].map((one) => one.textContent)).toEqual([
       '0 tests',
       '1 file',
       '25 checks a person reads by eye',
     ]);
-    await expect([...canvasElement.querySelectorAll('[data-first]')].map((one) => one.querySelectorAll('li').length)).toEqual([3, 1, 2, 2]);
-    await expect(canvas.getAllByRole('button').length, 'only a cut list with a way to the rest has a press').toBe(1);
+    await expect([...canvasElement.querySelectorAll('[data-first]')].map((one) => one.querySelectorAll('li').length)).toEqual([
+      3, 1, 1, 2, 2,
+    ]);
+    await expect(canvas.getAllByRole('button').length, 'only what is cut and has a whole to open has a press').toBe(ways);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-  },
-};
+  }) satisfies StoryObj<typeof Counted>['play'];
+
+const meta: Meta<typeof Counted> = { title: 'Run/Counted', component: Counted };
 export default meta;
 
-/** With room. */
-export const Wide: StoryObj<typeof Counted> = { args: { width: 672 } };
+/** With room: every item shown is whole, so only the list that leaves some out has a press. */
+export const Wide: StoryObj<typeof Counted> = { args: { width: 900 }, play: drawn(1) };
 
-/** In a phone's window: the counts wrap, and a long item with them. */
+/** In a phone's window: the counts wrap, and a long item is cut, so its list has a press too. */
 export const Narrow: StoryObj<typeof Counted> = {
   args: { width: 360 },
+  play: drawn(2),
   beforeEach: async () => {
     const { innerWidth, innerHeight } = window;
     await page.viewport(360, 800);

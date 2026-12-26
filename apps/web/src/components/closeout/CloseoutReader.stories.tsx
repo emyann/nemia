@@ -3,12 +3,14 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Body } from '@/components/ui/ds';
 import { INTENT, closeoutRun } from '../../../.storybook/fixtures/closeout';
+import { atRestRun } from '../../../.storybook/fixtures/viewContext';
 import { shapedRun } from '../../../.storybook/fixtures/viewParts';
 import { Unread } from '../../../.storybook/unread';
+import type { ViewRun } from '@/lib/viewContext';
 import { CloseoutReader } from './CloseoutReader';
 
-/** The closeout a story opens, and the field it opens it at. */
-type Opened = { run: ReturnType<typeof closeoutRun>; at?: string };
+/** The closeout a story opens, the field it opens it at, and the run's facts where a story waits on the person. */
+type Opened = { run: ReturnType<typeof closeoutRun>; at?: string; facts?: ViewRun };
 
 /**
  * A step's closeout read whole in the kit's modal side sheet: an outline of its own fields, each with its count, one part at a time,
@@ -19,13 +21,13 @@ const meta: Meta<Opened> = {
   title: 'Run/CloseoutReader',
   tags: ['overlay'],
   args: { run: closeoutRun() },
-  render: ({ run, at }) => (
+  render: ({ run, at, facts = atRestRun() }) => (
     <Unread>
       <div style={{ height: 640 }}>
         <Body size="medium" component="p">
           The page, under the sheet.
         </Body>
-        <CloseoutReader run="r-1" step={run.step} gave={run.gave} at={at ?? null} isOpen onClose={() => undefined} />
+        <CloseoutReader run={facts} step={run.step} gave={run.gave} at={at ?? null} isOpen onClose={() => undefined} />
       </div>
     </Unread>
   ),
@@ -144,7 +146,7 @@ export const Wide: Story = {
   },
 };
 
-/** An intent's open questions, drawn read-only in the part of their own field: each option, the recommended one marked. */
+/** An intent's open questions once its step is at rest, read only in the part of their own field: each option, the pick marked. */
 export const Questions: Story = {
   args: {
     run: closeoutRun({
@@ -159,7 +161,8 @@ export const Questions: Story = {
     const sheet = await opened();
     await userEvent.click(within(sheet).getByRole('tab', { name: /Open/ }));
     await waitFor(() => expect(sheet.querySelector('[data-questions="open"]')).not.toBeNull());
-    await expect(sheet.querySelector('[data-recommended]')).not.toBeNull();
+    await expect(sheet.querySelector('[data-tile-note]')?.textContent).toBe('Its pick');
+    await expect(sheet.querySelector('[data-questions] :is(input, textarea, button)'), 'nothing to press').toBeNull();
     await expect(sheet.querySelectorAll('[data-reader-part]').length).toBe(1);
   },
 };

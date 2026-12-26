@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { askedSaid, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { Refusal, useAsk, useSendBack } from './Ask';
-import { AskedRow } from './Questions';
+import { AskedRow } from './QuestionsForm';
 import { Sentence } from '../run/RunLine';
 import { Body, TextField } from '@/components/ui/ds';
 import { PendingButton } from '@/components/look';

@@ -60,8 +60,8 @@ export type TileWords = {
   description?: ReactNode;
   /** The letter a question's option is answered by, read by a screen reader; without one the tile wears its number, which is not. */
   letter?: string;
-  /** Whether it is the one the asker would pick. */
-  recommended?: boolean;
+  /** A word or two after its title: whose pick it is, that it was chosen. */
+  note?: string;
 };
 
 /** A tile's place on a scale of two or three levels, its choices being ranked: its level, 1 the lowest, of so many. */
@@ -201,7 +201,7 @@ function TileLead({ rank, ...index }: { rank?: TileRank } & Parameters<typeof Ti
 }
 
 /**
- * A tile's drawing: its layers, then its index, its title with the word `recommended` where it is the asker's pick, and its line.
+ * A tile's drawing: its layers, then its index, its title with the note after it, and its line.
  * @param props.chosen Whether it is chosen: the one tile that wears the cut, the ticks and the rail.
  * @param props.disabled Whether it cannot be chosen: its edge at 12%, its words and index in the supporting ink.
  * @param props.checks Whether a check takes the index's place once chosen, for a choice of several.
@@ -212,7 +212,7 @@ export function TileFace({
   title,
   description,
   letter,
-  recommended = false,
+  note,
   chosen = false,
   disabled = false,
   checks = false,
@@ -234,11 +234,11 @@ export function TileFace({
               {title}
               {rank?.of === 3 && <span className="sr-only">{`, ${rank.level} of ${rank.of}`}</span>}
             </span>
-            {recommended && (
+            {note !== undefined && (
               <>
                 {' '}
-                <Body size="small" component="span" data-recommended colorRole="on-surface-variant" className="font-mono uppercase">
-                  recommended
+                <Body size="small" component="span" data-tile-note colorRole="on-surface-variant" className="font-mono uppercase">
+                  {note}
                 </Body>
               </>
             )}
@@ -256,13 +256,14 @@ export function TileFace({
 }
 
 /**
- * An option read where nobody can choose it: the tile `RadioTile` draws, never chosen, with no control in it.
- * @param words The tile's own (`TileWords`): its title, what it means, the letter it is answered by and whether it was recommended.
+ * An option read where nobody can choose it: the tile `RadioTile` draws, with no control in it, framed where it was `chosen`, a check in
+ * its index's place where the choice was of several (`checks`).
+ * @param tile The tile's own (`TileWords`): its title, what it means, the letter it is answered by and its note; and how it was answered.
  */
-export function StillTile(words: TileWords) {
+export function StillTile(tile: TileWords & { chosen?: boolean; checks?: boolean }) {
   return (
     <div className={TILE}>
-      <TileFace {...words} />
+      <TileFace {...tile} />
     </div>
   );
 }

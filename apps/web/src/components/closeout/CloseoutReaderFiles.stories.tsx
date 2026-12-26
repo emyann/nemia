@@ -8,6 +8,7 @@ import { barValue } from '@/lib/bar';
 import { compared, holds } from '../../../.storybook/filesFrame';
 import { closeoutRun } from '../../../.storybook/fixtures/closeout';
 import { CHANGES, EVERY_KIND, HANDED_BY, HANDED_TEXTS } from '../../../.storybook/fixtures/handed';
+import { atRestRun } from '../../../.storybook/fixtures/viewContext';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { atRest } from '../../../.storybook/play';
 import { Unread } from '../../../.storybook/unread';
@@ -45,7 +46,7 @@ const meta: Meta<{ run: ReturnType<typeof closeoutRun> }> = {
         <Body size="medium" component="p">
           The page, under the sheet.
         </Body>
-        <CloseoutReader run={HANDED_BY.run} step={run.step} gave={run.gave} isOpen onClose={() => undefined} />
+        <CloseoutReader run={atRestRun(HANDED_BY.run)} step={run.step} gave={run.gave} isOpen onClose={() => undefined} />
       </div>
     </Unread>
   ),
@@ -119,7 +120,7 @@ function ReaderOverRun() {
           The page, under the sheets.
         </Body>
         <CloseoutReader
-          run={RUN.metadata.name}
+          run={atRestRun(RUN.metadata.name)}
           step={{ ...step, name: STEP.name }}
           gave={gave}
           isOpen={open}

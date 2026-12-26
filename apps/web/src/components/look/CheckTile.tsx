@@ -34,11 +34,11 @@ export function CheckTileGroup({ layout = 'row', children, ...props }: CheckTile
 type CheckTileProps = Omit<ComponentProps<typeof Checkbox>, 'children' | 'className' | 'style'> & TileWords;
 
 /** One tile of the group, the whole of it pressed, saying what a radio tile says; a check takes its index's place once chosen. */
-export function CheckTile({ title, description, letter, recommended, ...props }: CheckTileProps) {
+export function CheckTile({ title, description, letter, note, ...props }: CheckTileProps) {
   return (
     <Checkbox {...props} className={TILE}>
       {({ isSelected, isDisabled }) => (
-        <TileFace {...{ title, description, letter, recommended }} chosen={isSelected} disabled={isDisabled} checks />
+        <TileFace {...{ title, description, letter, note }} chosen={isSelected} disabled={isDisabled} checks />
       )}
     </Checkbox>
   );

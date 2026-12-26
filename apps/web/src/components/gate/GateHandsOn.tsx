@@ -1,17 +1,18 @@
 /**
  * What a gated step hands on and to which steps: what its author wrote for its gate (`closeout.gateView`), or else the plain form, its
  * first text clamped to four lines and a count for each of its lists. Under either, a press opens the whole closeout in its view
- * (`CloseoutReader`), and a list the gate cuts ends with one that opens it at that field. The plain form is read from the closeout's
- * declared fields (`digestOf`), never from a field's name. Nothing here moves but the reader's sheet.
+ * (`CloseoutReader`), and a text or a list cut for want of room ends with one that opens it at that field. The plain form is read from
+ * the closeout's declared fields (`digestOf`), never from a field's name. Nothing here moves but the reader's sheet.
  */
 import { useState } from 'react';
 import { Body, Button } from '@/components/ui/ds';
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
 import type { StepView } from '@/lib/runView';
+import { useViewContext } from '@/lib/useViewContext';
+import type { ViewRun } from '@/lib/viewContext';
 import type { View } from '@/lib/viewParts';
 import { reasonWords } from '@/lib/waitLine';
 import { CloseoutReader, type Gave } from '../closeout/CloseoutReader';
-import { madeOf } from '../closeout/made';
 import { ViewNode } from '../closeout/ViewNode';
 import { Markdown } from '../markdown/Markdown';
 import { GateSection } from './GateSection';
@@ -41,18 +42,19 @@ function PlainForm({ gave }: { gave: Gave }) {
 
 /**
  * The section of what `step` hands on.
- * @param props.run The run's id.
+ * @param props.run The run's facts, as the closeout's view reads them.
  * @param props.step The gated step, as the run's view has it.
  * @param props.gave What it gave, as its part's model has it.
  * @param props.next The steps that wait on the gate, said where the step names nothing it makes.
  */
-export function GateHandsOn({ run, step, gave, next }: { run: string; step: StepView; gave: Gave; next: readonly string[] }) {
+export function GateHandsOn({ run, step, gave, next }: { run: ViewRun; step: StepView; gave: Gave; next: readonly string[] }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<string | null>(null);
   const read = (field: string | null) => {
     setAt(field);
     setOpen(true);
   };
+  const context = useViewContext(run, step, read);
   const view = step.closeout?.gateView as View | undefined;
   const to = gave.consumers.length > 0 ? gave.consumers : next;
   return (
@@ -69,8 +71,8 @@ export function GateHandsOn({ run, step, gave, next }: { run: string; step: Step
       {view === undefined ? (
         <PlainForm gave={gave} />
       ) : (
-        <div data-gate-view>
-          <ViewNode view={view} at={view.root} made={{ ...madeOf(run, step, 'gate'), openField: read }} />
+        <div data-gate-view className="@container/view">
+          <ViewNode view={view} at={view.root} context={context} />
         </div>
       )}
       <Button variant="outlined" size="small" data-closeout-read onPress={() => read(null)}>

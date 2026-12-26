@@ -8,13 +8,19 @@ import { useState } from 'react';
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
 import { reasonWords } from '@/lib/waitLine';
 import type { StepView } from '@/lib/runView';
+import type { ViewRun } from '@/lib/viewContext';
 import { Body, Button, Label, Tag } from '@/components/ui/ds';
 import { CutTag } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
 import { CloseoutReader, type Gave } from './CloseoutReader';
 
-/** The digest of the closeout of the step `step` of the run `run`, `gave` being what its part's model says it gave. */
-export function CloseoutDigest({ run, step, gave }: { run: string; step: StepView; gave: Gave }) {
+/**
+ * The digest of a step's closeout.
+ * @param props.run The run's facts, as the reader takes them.
+ * @param props.step The step.
+ * @param props.gave What its part's model says it gave.
+ */
+export function CloseoutDigest({ run, step, gave }: { run: ViewRun; step: StepView; gave: Gave }) {
   const [open, setOpen] = useState(false);
   const digest = digestOf(
     gave.fields.map(digestFieldOf),

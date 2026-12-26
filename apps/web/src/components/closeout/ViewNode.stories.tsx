@@ -3,11 +3,12 @@ import { expect } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Label } from '@/components/ui/ds';
 import type { View } from '@/lib/viewParts';
+import { contextOf } from '../../../.storybook/fixtures/viewContext';
 import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';
 import { shapedRun } from '../../../.storybook/fixtures/viewParts';
 import { compared } from '../../../.storybook/filesFrame';
 import { Unread } from '../../../.storybook/unread';
-import { ViewNode, type Made } from './ViewNode';
+import { ViewNode } from './ViewNode';
 
 const RUN = shapedRun();
 const CLOSEOUT = RUN.step.closeout!;
@@ -33,18 +34,19 @@ const VIEW = {
 } as unknown as View;
 
 /** What the machinery made of the reviewing step's shaped fields, and what it gave. */
-const MADE = {
-  step: RUN.step.name,
-  awaiting: true,
-  questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
-  budgets: RUN.step.gate?.budgets ?? null,
-  changes: RUN.step.gate?.changes ?? null,
-  asks: RUN.step.stepAsks ?? null,
-  files: { run: HANDED_BY.run, named: CHANGES },
-  output: CLOSEOUT.output,
-  headed: false,
-  drawn: 'part',
-} satisfies Made;
+const CONTEXT = contextOf({
+  state: 'open',
+  data: {
+    run: HANDED_BY.run,
+    step: RUN.step.name,
+    output: CLOSEOUT.output,
+    questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
+    budgets: RUN.step.gate?.budgets ?? null,
+    changes: RUN.step.gate?.changes ?? null,
+    asks: RUN.step.stepAsks ?? null,
+    files: CHANGES,
+  },
+});
 
 /** A view's nodes drawn by the board's registry: the board's own component for each part the catalog names. */
 const meta: Meta<{ view: View }> = {
@@ -52,13 +54,13 @@ const meta: Meta<{ view: View }> = {
   args: { view: VIEW },
   render: ({ view }) => (
     <Unread>
-      <div style={{ maxWidth: 720 }} className="space-y-6">
+      <div style={{ maxWidth: 720 }} className="@container/view space-y-6">
         {(view.elements[view.root]?.children ?? []).map((key) => (
           <section key={key} data-view-part={view.elements[key]?.type} className="min-w-0 space-y-2">
             <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
               {view.elements[key]?.type}
             </Label>
-            <ViewNode view={view} at={key} made={MADE} />
+            <ViewNode view={view} at={key} context={CONTEXT} />
           </section>
         ))}
       </div>

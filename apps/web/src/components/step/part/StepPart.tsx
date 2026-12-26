@@ -83,7 +83,7 @@ function Slot({
   if (slot === 'got') return part.got === 'none' ? null : <PartGot run={run} got={part.got} />;
   if (slot === 'said') return part.said === 'none' ? null : <PartSaid step={step} said={part.said} id={SAID_AT[size]} />;
   if (slot === 'offered') return <PartOffered offered={part.offered} />;
-  if (slot === 'gave') return part.gave === 'none' ? null : <PartGave run={run.id} step={step} gave={part.gave} size={size} />;
+  if (slot === 'gave') return part.gave === 'none' ? null : <PartGave run={run} step={step} gave={part.gave} size={size} />;
   return part.detail === 'none' ? null : <PartDetail run={run} step={step} detail={part.detail} />;
 }
 

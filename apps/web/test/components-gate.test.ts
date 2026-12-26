@@ -18,6 +18,7 @@ import {
   at,
   commandsOf,
   cut,
+  fieldDrawn,
   offersMarkup,
   proposalIn,
   routedWith,
@@ -39,9 +40,8 @@ const { Chips, DecideSection, DiffFileView, GroupBar, LessonChip, TouchedBranch 
 const { OFFERS } = await import('../src/lib/words.ts');
 const { instantWhole } = await import('../src/lib/instant.ts');
 type Decidable = import('../src/lib/api/decision.ts').Decidable;
-const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
 const facts = await import('../src/components/step/Facts.tsx');
-const { RecommendButton } = await import('../src/components/gate/Questions.tsx');
+const { RecommendButton } = await import('../src/components/gate/QuestionsForm.tsx');
 type Question = import('../src/lib/api/tries.ts').Question;
 type Blocking = import('../src/lib/blocking.ts').Blocking;
 const Answering = await import('../src/components/gate/Decide.tsx');
@@ -412,8 +412,8 @@ test('a step asking questions as data is answered by choosing: radios where it t
     ],
     'nothing is chosen until the person chooses, and each question offers its two ways out after its options',
   );
-  assert.equal([...design.matchAll(/data-recommended="true"/g)].length, 1, 'the one recommended option is marked');
-  assert.match(design, /data-option="a"[\s\S]*?a<\/span>[\s\S]*?data-recommended="true"[\s\S]*?The shape and the board first\./);
+  assert.equal([...design.matchAll(/data-tile-note/g)].length, 1, 'the one recommended option is marked');
+  assert.match(design, /data-option="a"[\s\S]*?a<\/span>[\s\S]*?data-tile-note[\s\S]*?The shape and the board first\./);
   for (const way of ['else', 'none'])
     assert.equal([...design.matchAll(new RegExp(`data-way="${way}"`, 'g'))].length, 2, `${way} on each question`);
   assert.match(design, /<strong>big<\/strong>/, 'a body is its markdown');
@@ -443,10 +443,8 @@ test('a question that takes several marks each label it recommends as a list, an
   const many: Question = { ...where, recommended: ['retry', 'gate'] };
   const html = renderToStaticMarkup(createElement(RecommendButton, { questions: [many], draft: {}, onDraft: () => {} }));
   assert.match(html, /data-recommend-all/);
-  const read = renderToStaticMarkup(
-    createElement(FieldWidgetView, { name: 'open', widget: 'questions', value: [many], given: true, questions: [many] }),
-  );
-  assert.equal([...read.matchAll(/data-recommended="true"/g)].length, 2);
+  const read = renderToStaticMarkup(fieldDrawn({ name: 'open', widget: 'questions', value: [many] }, { questions: [many] }));
+  assert.equal([...read.matchAll(/data-tile-note/g)].length, 2);
 });
 
 test('the Decide section puts the answers first, before what there is to decide, and its commands still only copy', () => {
@@ -888,13 +886,13 @@ test('a parts field is drawn as the ordered list of its parts, each with the par
     { name: 'objects', title: 'objects: Serve it', brief: 'b', after: [] },
     { name: 'board', title: 'board: Draw it', brief: 'b', after: ['objects'] },
   ];
-  const html = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: parts, given: true }));
+  const html = renderToStaticMarkup(fieldDrawn({ name: 'parts', widget: 'parts', value: parts }));
   assert.deepEqual(
     [...html.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]),
     ['objects', 'board'],
   );
   assert.match(html, /needs objects/);
-  const odd = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: 'none', given: true }));
+  const odd = renderToStaticMarkup(fieldDrawn({ name: 'parts', widget: 'parts', value: 'none' }));
   assert.doesNotMatch(odd, /data-parts/);
 });
 

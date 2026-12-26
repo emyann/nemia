@@ -5,7 +5,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { thingsNote, waitWords, type AskPlace, type AskView } from '../src/lib/askStands.ts';
+import { thingsNote, waitWords, type AskView } from '../src/lib/askStands.ts';
+import type { ViewState } from '../src/lib/viewStand.ts';
 import { pressWords } from '../src/lib/gatePress.ts';
 
 const ON = {
@@ -44,11 +45,11 @@ const NEVER = { never: true, needsYou: true, message: 'it failed, so it is not m
 const GONE = { ...NEVER, status: null, message: 'the store no longer has it, so it is never met' };
 
 describe('waitWords', () => {
-  test.each<{ what: string; ask: AskView; place: AskPlace; lead: string; facts: string[]; end: string }>([
+  test.each<{ what: string; ask: AskView; state: ViewState; lead: string; facts: string[]; end: string }>([
     {
       what: 'a wait on a run at work, at the gate',
       ask: wait(),
-      place: 'gate',
+      state: 'open',
       lead: 'Build waits for',
       facts: ['build', 'working', '$3.11 so far'],
       end: 'Nothing to do: approving now holds it until then.',
@@ -56,7 +57,7 @@ describe('waitWords', () => {
     {
       what: 'two steps that wait',
       ask: wait({ before: ['web', 'api'] }),
-      place: 'gate',
+      state: 'open',
       lead: 'Web and api wait for',
       facts: ['build', 'working', '$3.11 so far'],
       end: 'Nothing to do: approving now holds them until then.',
@@ -64,7 +65,7 @@ describe('waitWords', () => {
     {
       what: 'a card no run was started from',
       ask: wait({}, { kind: 'Card', run: null, status: null, step: null, costUsd: null }),
-      place: 'gate',
+      state: 'open',
       lead: 'Build waits for',
       facts: ['not started'],
       end: 'It needs its card started. Approving now holds it until then.',
@@ -72,7 +73,7 @@ describe('waitWords', () => {
     {
       what: 'a card no run was started from, after the approval',
       ask: wait({ holds: true }, { kind: 'Card', run: null, status: null, step: null, costUsd: null }),
-      place: 'after',
+      state: 'settled',
       lead: 'Build waits for',
       facts: ['not started'],
       end: 'It needs its card started. Held until then.',
@@ -83,7 +84,7 @@ describe('waitWords', () => {
         { command: 'nemia retry quick-3e8b' },
         { ...NEVER, kind: 'Card', run: 'quick-3e8b', message: 'quick-3e8b failed, so it is not met without you' },
       ),
-      place: 'gate',
+      state: 'open',
       lead: 'Build waits for',
       facts: [],
       end: 'quick-3e8b failed, so it is not met without you. Approving now holds it until you act.',
@@ -91,7 +92,7 @@ describe('waitWords', () => {
     {
       what: 'work the store no longer has, which only lifting the hold lets go',
       ask: wait({}, GONE),
-      place: 'gate',
+      state: 'open',
       lead: 'Build waits for',
       facts: [],
       end: 'The store no longer has it, so it is never met. Approving now holds it until you lift the hold.',
@@ -99,7 +100,7 @@ describe('waitWords', () => {
     {
       what: 'the same, after the approval',
       ask: wait({ holds: true }, GONE),
-      place: 'after',
+      state: 'settled',
       lead: 'Build waits for',
       facts: [],
       end: 'The store no longer has it, so it is never met. Held until you lift the hold.',
@@ -107,7 +108,7 @@ describe('waitWords', () => {
     {
       what: 'nothing after the gate to hold',
       ask: wait({ before: [] }),
-      place: 'gate',
+      state: 'open',
       lead: 'Waits for',
       facts: ['build', 'working', '$3.11 so far'],
       end: 'Nothing to do: approving holds nothing.',
@@ -115,7 +116,7 @@ describe('waitWords', () => {
     {
       what: 'work that asks the person',
       ask: wait({}, { needsYou: true, status: 'awaiting approval', costUsd: null }),
-      place: 'gate',
+      state: 'open',
       lead: 'Build waits for',
       facts: ['build', 'awaiting approval'],
       end: 'That work waits on you. Approving now holds it until then.',
@@ -123,17 +124,17 @@ describe('waitWords', () => {
     {
       what: 'work that never succeeds by itself',
       ask: wait({ command: 'nemia retry r-2' }, NEVER),
-      place: 'gate',
+      state: 'open',
       lead: 'Build waits for',
       facts: [],
       end: 'It failed, so it is not met without you. Approving now holds it until you act.',
     },
-    { what: 'one met', ask: wait({ state: 'met' }), place: 'gate', lead: 'Build waited for', facts: [], end: 'It holds nothing.' },
-    { what: 'one met, after the approval', ask: wait({ state: 'met' }), place: 'after', lead: 'Build waited for', facts: [], end: '' },
+    { what: 'one met', ask: wait({ state: 'met' }), state: 'open', lead: 'Build waited for', facts: [], end: 'It holds nothing.' },
+    { what: 'one met, after the approval', ask: wait({ state: 'met' }), state: 'settled', lead: 'Build waited for', facts: [], end: '' },
     {
       what: 'one that holds, after the approval',
       ask: wait({ holds: true }),
-      place: 'after',
+      state: 'settled',
       lead: 'Build waits for',
       facts: ['build', 'working', '$3.11 so far'],
       end: 'Held until then.',
@@ -141,7 +142,7 @@ describe('waitWords', () => {
     {
       what: 'one whose hold was lifted by hand',
       ask: wait(),
-      place: 'after',
+      state: 'settled',
       lead: 'Build waits for',
       facts: ['build', 'working', '$3.11 so far'],
       end: 'It holds nothing now.',
@@ -149,13 +150,13 @@ describe('waitWords', () => {
     {
       what: 'one never met, in a closeout',
       ask: wait({}, NEVER),
-      place: 'view',
+      state: 'superseded',
       lead: 'Build waits for',
       facts: [],
       end: 'It failed, so it is not met without you.',
     },
-  ])('$what', ({ ask, place, lead, facts, end }) => {
-    const { command, ...said } = waitWords(ask, place);
+  ])('$what', ({ ask, state, lead, facts, end }) => {
+    const { command, ...said } = waitWords(ask, state);
     assert.deepEqual(said, { lead, facts, why: 'It comes first.', end });
     assert.ok(command === null || command === ask.command, 'no command of the board’s own');
   });
@@ -164,7 +165,7 @@ describe('waitWords', () => {
     const on = { kind: 'Card', run: null, status: null } as const;
     const asks = [wait({ command }), wait({ command }, on), wait({ command }, NEVER), wait({ command }, { needsYou: true })];
     assert.deepEqual(
-      asks.map((ask) => waitWords(ask, 'gate').command),
+      asks.map((ask) => waitWords(ask, 'open').command),
       [null, command, command, null],
     );
   });

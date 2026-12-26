@@ -174,7 +174,7 @@ export const Question: Story = {
         <RadioTile
           value="keep"
           letter="a"
-          recommended
+          note="Its pick"
           title="Keep it as it is"
           description="Nothing repaints in this change. The fault stays until a card of its own fixes it."
         />
@@ -184,7 +184,7 @@ export const Question: Story = {
   ),
   play: async ({ canvas }) => {
     const [keep, fix] = canvas.getAllByRole('radio');
-    await expect(keep).toHaveAccessibleName(/^a Keep it as it is recommended/);
+    await expect(keep).toHaveAccessibleName(/^a Keep it as it is Its pick/);
     await expect(fix).toHaveAccessibleName(/^b Fix it here/);
   },
 };

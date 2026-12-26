@@ -11,10 +11,11 @@ import { Check, CircleAlert, Clock, type LucideIcon } from 'lucide-react';
 import { actorWords } from 'objects';
 import { Body, Checkbox, Label, Title } from '@/components/ui/ds';
 import { Moving, MovingGroup, TextLink } from '@/components/look';
-import { askStandsOf, waitWords, type AskPlace, type AskView } from '../../lib/askStands';
+import { askStandsOf, waitWords, type AskView } from '../../lib/askStands';
 import { ink } from '../../lib/meaning';
 import { useTick, type Ticked } from '../../lib/useTick';
 import { cn } from '../../lib/utils';
+import type { ViewState } from '../../lib/viewStand';
 import { when } from '../step/Facts';
 import { Refusal } from './Ask';
 
@@ -85,11 +86,11 @@ function Met({ ask }: { ask: AskView }) {
  * A wait, as one line that wraps: which steps wait, for what, where that is now, why, and what there is to do about it, with the command
  * that moves it where only the person does.
  * @param props.ask The wait.
- * @param props.place Where the line is drawn.
+ * @param props.state How the closeout that asks it stands.
  */
-export function WaitRow({ ask, place }: { ask: AskView; place: AskPlace }) {
+export function WaitRow({ ask, state }: { ask: AskView; state: ViewState }) {
   const stands = askStandsOf(ask);
-  const words = waitWords(ask, place);
+  const words = waitWords(ask, state);
   const Glyph = GLYPHS[stands];
   const yours = stands === 'never' || stands === 'yours';
   return (
